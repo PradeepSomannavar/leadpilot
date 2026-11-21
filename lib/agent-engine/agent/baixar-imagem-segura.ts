@@ -1,21 +1,6 @@
 /**
  * Baixa a imagem de `imagem_url` com a rede do CRM e confere o que chegou (Spec 25 R4).
  * Quem guarda e manda ao canal é o turno: o gateway nunca vê a URL da fonte.
- *
- * Ordem, e cada passo recusa antes do próximo:
- *  1. forma da URL e extensão (`formatoDeImagemPorUrl`) e guarda textual de saída
- *     (`assertSafeOutboundUrl`: esquema, http só fora de produção, host privado literal);
- *  2. DNS resolvido UMA vez; se QUALQUER endereço for especial, recusa
- *     (`ipEhEspecial`); conecta SOMENTE ao IP já validado, com a opção `lookup` do
- *     `node:https`. O hostname da URL segue sendo o do SNI e do Host, então o TLS não
- *     quebra e não se troca o hostname por IP;
- *  3. nunca segue redirect: qualquer 3xx é recusa;
- *  4. só status 200; teto de 5 MB lido em pedaços (para ao passar, sem ler o resto);
- *     timeout total de 8 s;
- *  5. content-type igual ao MIME da extensão, e bytes mágicos batendo com o mesmo MIME.
- *
- * As dependências de rede (`resolver`, `requisitar`) entram por parâmetro: os testes
- * injetam versões falsas e não abrem conexão nenhuma.
  */
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -61,11 +46,7 @@ async function resolverDeVerdade(host: string): Promise<Array<{ address: string;
   return enderecos.map((e) => ({ address: e.address, family: e.family }));
 }
 
-/**
- * Requisição real. Conecta ao `ip` já validado através da opção `lookup`: o socket
- * recebe o IP validado, e o SNI e o cabeçalho Host seguem como o hostname da URL.
- * O prazo total (headers + corpo) é um único timer, que destrói a conexão ao vencer.
- */
+/** Requisição real. Conecta ao `ip` já validado através da opção `lookup`: */
 function requisitarDeVerdade(args: {
   url: URL;
   ip: string;
@@ -265,9 +246,7 @@ const EXTENSAO_DO_MIME: Record<MimeDeImagem, string> = {
 
 /**
  * Grava a imagem baixada na pasta da conversa. O nome sai do CONTEÚDO (hash), então
- * repetir a mesma imagem na mesma conversa reaproveita o arquivo: 409 é sucesso.
- * `tenantId` vem do turno, nunca do modelo. O caminho passa pela mesma regra de posse
- * que o handler de mensagens aplica.
+ * repetir a mesma imagem na mesma conversa reaproveita o arquivo:
  */
 export async function guardarImagemNaConversa(
   admin: StorageDaConversa,

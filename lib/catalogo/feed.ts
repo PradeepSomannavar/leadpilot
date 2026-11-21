@@ -2,45 +2,7 @@ import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/**
- * A FONTE DE CATÁLOGO SINCRONIZADA — o feed da revenda vira PLANO de rodada.
- *
- * ─── O gesto real (issue #3587, fatia 2) ────────────────────────────────────
- *
- * A revenda já publica o estoque dela num feed JSON (ou CSV) que o site consome.
- * O que ela NÃO quer é reimportar planilha a cada mudança de preço: quer que o
- * CRM descubra sozinho o que nasceu, o que mudou de preço e o que saiu de linha.
- * Este módulo é a régua dessa descoberta, e ele é PURO de propósito — sem banco,
- * sem rede, sem `fetch` — para que a regra rode em teste unitário em todo `pnpm
- * test` e não dependa de PostgREST para ser verdadeira.
- *
- * ─── Três decisões que o resto do arquivo defende ───────────────────────────
- *
- * 1. **O id externo é a CHAVE.** Não o nome (muda de grafia a cada revisão do
- *    anúncio) e não a posição no feed (muda quando o fornecedor reordena). Sem
- *    id externo o item é RECUSADO — um catálogo que casa por nome duplica
- *    produto, e produto duplicado é dois preços para o mesmo item na conversa
- *    com o cliente.
- *
- * 2. **O que saiu do feed é DESATIVADO, nunca apagado.** A linha do produto é
- *    referenciada por histórico de conversa e por proposta enviada; apagá-la
- *    deixaria a proposta apontando para o nada. Quem sai de linha vira
- *    `ativo = false`, e a tela continua mostrando o que existiu.
- *
- * 3. **A rodada não aborta por causa de um item.** Item sem preço legível, id
- *    repetido ou foto que não é URL entram em `errosPorItem` com o motivo, e os
- *    outros itens entram normalmente. Recusar o feed inteiro por uma linha
- *    deixaria a revenda sem sincronizar nada por causa de um anúncio torto.
- *
- * ─── O que o feed NÃO decide ────────────────────────────────────────────────
- *
- * Preço é comparado em CENTAVOS (`precoParaCentavos`, a mesma régua da planilha
- * e do schema da API): "R$ 1.000,00", "1000" e "1.000" são o mesmo número, e um
- * feed que reescreve a formatação não pode reescrever o produto. Fotos são
- * comparadas NA ORDEM, porque a primeira é a capa. E a coluna de foto ausente
- * (ou a célula vazia) NÃO apaga a foto que a tela gravou — o feed só fala do que
- * ele traz.
- */
+/** A FONTE DE CATÁLOGO SINCRONIZADA — o feed da revenda vira PLANO de rodada. */
 
 export const FORMATOS_DO_FEED = ["json", "csv"] as const;
 export type FormatoDoFeed = (typeof FORMATOS_DO_FEED)[number];
@@ -58,10 +20,7 @@ export type CampoDoFeed = (typeof CAMPOS_DO_FEED)[number];
 
 /**
  * Campo do produto → chave do item no feed. O que não estiver mapeado usa os
- * apelidos abaixo, que são os nomes que os feeds de revenda realmente usam (em
- * português, inglês e espanhol). O mapeamento explícito TIRA o campo dos
- * apelidos: quem disse "o nome está em `title`" não quer que `nome` também
- * case — duas colunas no mesmo posto é a segunda verdade sobre o campo.
+ * apelidos abaixo, que são os nomes que os feeds de revenda realmente usam (em …
  */
 export type MapeamentoDoFeed = Partial<Record<CampoDoFeed, string>>;
 
@@ -163,21 +122,14 @@ export interface PlanoDaRodada {
   errosPorItem: ErroDoItem[];
   /**
    * A rodada INTEIRA recusada pelas travas da desativação (feed sem nenhum item
-   * reconhecível, ou que desativaria mais da metade do que veio desta fonte).
-   * `null` = pode aplicar. Com recusa, `desativar` vem vazio, e quem aplica não
-   * aplica nada: o cron conta como falha (e para o aviso da Central), a rota
-   * responde 422 e o "Conferir" da tela mostra o motivo.
+   * reconhecível, ou que desativaria mais da metade do que veio desta fonte). …
    */
   recusa: string | null;
 }
 
 /**
  * O TETO PROPORCIONAL: uma leitura que desativaria MAIS DA METADE dos produtos
- * ativos vindos desta fonte é recusada inteira. Abaixo de `MINIMO_PARA_O_TETO`
- * ativos a regra não vale — num catálogo de 4 itens, tirar 3 de linha é
- * plausível; num de 400, tirar 300 é feed quebrado (paginação cortada, filtro
- * trocado no ERP). Quem quer mesmo desativar a maior parte faz pela tela de
- * Produtos, e a rodada seguinte já os encontra desativados.
+ * ativos vindos desta fonte é recusada inteira.
  */
 export const MINIMO_PARA_O_TETO = 10;
 
@@ -239,11 +191,7 @@ export function chaveDoIdExterno(id: string): string {
 
 /**
  * O código do produto, derivado do id externo — `catalog_products.codigo` é
- * `text` sem teto, mas o resto do sistema (schema da API, planilha) trata 60
- * como o limite prático. Passando disso, o corte leva uma assinatura do texto
- * INTEIRO: dois ids que só diferem depois do caractere 60 não podem virar o
- * mesmo produto (o índice único `(organization_id, codigo)` recusaria o
- * segundo e o item sumiria do catálogo sem explicação).
+ * `text` sem teto, mas o resto do sistema (schema da API, planilha) trata 60 …
  */
 const LIMITE_DO_CODIGO = 60;
 
@@ -266,13 +214,7 @@ export function codigoDoIdExterno(id: string): string {
 /** Os esquemas que o servidor consegue baixar. `data:`/`file:` morreriam longe do item. */
 const ESQUEMAS_DE_FOTO = new Set(["http:", "https:"]);
 
-/**
- * As fotos do item, na ordem — ou a recusa do item.
- *
- * A recusa é do ITEM inteiro (como na planilha): guardar 3 das 5 fotos deixaria
- * a capa errada sem ninguém perceber, e o produto com a foto de outro anúncio é
- * pior que o item esperando a correção do feed.
- */
+/** As fotos do item, na ordem — ou a recusa do item. */
 function fotosDoItem(
   valor: unknown,
   t: Tradutor,
@@ -329,19 +271,7 @@ export type LeituraDoFeed =
 /** As chaves do envelope que os feeds usam quando o topo não é a lista. */
 const ENVELOPES = ["itens", "items", "produtos", "products", "data"];
 
-/**
- * O TEXTO do feed vira registros — e nada mais.
- *
- * JSON é o formato obrigatório; CSV entra pelo mesmo caminho porque o parser é
- * o RFC 4180 que o importador de contatos já usa (`parseCsv` detecta `,` e `;`,
- * e o Excel em português exporta com `;`). Copiar o parser para cá criaria a
- * segunda verdade sobre o que é um CSV.
- *
- * Um feed ilegível é RECUSA INTEIRA, e não "catálogo vazio": a diferença é a
- * única coisa que separa "a revenda não tem produtos" de "o site da revenda
- * respondeu uma página de erro em HTML" — e a segunda, tratada como a primeira,
- * desativaria o catálogo inteiro.
- */
+/** O TEXTO do feed vira registros — e nada mais. */
 export function lerFeed(conteudo: string, formato: FormatoDoFeed): LeituraDoFeed {
   const texto = conteudo.replace(/^\uFEFF/, "").trim();
   if (texto === "") return { ok: false, motivo: "The feed is empty." };
@@ -393,12 +323,7 @@ interface OpcoesDoPlano {
   t?: Tradutor;
 }
 
-/**
- * REGISTROS + o que já existe ⇒ o plano da rodada.
- *
- * Separado de `planejarFeed` porque quem já tem os registros na mão (a rota que
- * recebeu a lista inline, o teste) não precisa serializar nada.
- */
+/** REGISTROS + o que já existe ⇒ o plano da rodada. */
 export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPlano): PlanoDaRodada {
   const t = opcoes.t ?? semTraducao;
   const mapeamento = opcoes.mapeamento ?? {};
@@ -500,7 +425,6 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
       return;
     }
 
-    // ─── Comparação por VALOR, não por texto ─────────────────────────────────
     // Preço já está em centavos; foto é comparada com a ordem (a primeira é a
     // capa); descrição vazia no feed não apaga a que a tela escreveu.
     const camposNovos: CamposDoProduto = {};
@@ -531,11 +455,7 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
       mudou.push("quantidade");
     }
 
-    /**
-     * Produto que VOLTOU ao feed: reativar é parte de "atualizar". Sem isto, o
-     * item reapareceria no feed e continuaria invisível para o agente — e quem
-     * pôs o produto de volta não teria como saber que faltava um clique.
-     */
+    /** Produto que VOLTOU ao feed: reativar é parte de "atualizar". */
     const reativar = atual.ativo === false;
     if (reativar) mudou.push("ativo");
 
@@ -553,16 +473,8 @@ export function planejarRodada(registros: readonly unknown[], opcoes: OpcoesDoPl
 
   });
 
-  // ─── O que saiu do feed ───────────────────────────────────────────────────
   // Só o que é DESTA fonte e está ATIVO: produto manual (`id_externo` nulo) não
   // é do feed, e o que já está desativado não tem o que desativar de novo.
-  //
-  // DUAS TRAVAS, as duas recusam a rodada inteira (ver `recusa`). Sem elas, um
-  // feed quebrado na rodada automática tirava o catálogo da vista do agente,
-  // sem ninguém clicar e sem ninguém ver:
-  //  1. feed sem NENHUM item reconhecível (`[]` válido, ou toda linha recusada
-  //     porque o sistema da revenda trocou o nome da coluna);
-  //  2. o TETO PROPORCIONAL (`MINIMO_PARA_O_TETO`): mais da metade dos ativos.
   const ativos = [...porChave.values()].filter((produto) => produto.ativo);
   if (vistosNoFeed.size === 0) {
     if (ativos.length > 0) {

@@ -1,7 +1,6 @@
 /**
  * As portas de token das fatias R da Spec 33, juntas, na ordem em que entram em
- * `PUBLIC_PATHS`. Um arquivo por fatia para que as três andem em paralelo sem
- * disputar as mesmas linhas.
+ * `PUBLIC_PATHS`.
  */
 import { MODELOS_DA_CONFIGURACAO } from "./configuracao";
 import { MODELOS_DA_LEITURA } from "./leitura";

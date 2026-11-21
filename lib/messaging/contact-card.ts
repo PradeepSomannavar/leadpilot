@@ -1,12 +1,4 @@
-/**
- * Cartão de contato compartilhado (vCard) — a parte AGNÓSTICA.
- *
- * vCard é formato, não provider: montar e ler o cartão vale para qualquer
- * transporte. O PAYLOAD de cada canal, esse sim, mora na pasta do canal dele —
- * procure por `contact-card.ts` dentro das pastas de canal. Nomear provider
- * fora delas é o que o invariante 1 da doutrina de restrição de canal proíbe, e
- * o `pnpm lint:channels` reprova.
- */
+/** Cartão de contato compartilhado (vCard) — a parte AGNÓSTICA. */
 
 export interface SharedContact {
   contact_id?: string;

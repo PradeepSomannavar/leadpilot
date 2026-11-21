@@ -14,24 +14,11 @@ export interface ProactiveContext {
   nodeId?: string;
   jobId?: string;
   jobClaim?: JobClaim;
-  /**
-   * O que fazer quando o contato tem horário marcado (#3813).
-   *
-   * Viaja no contexto de propósito: o mesmo envio passa por MAIS de uma guarda
-   * (`send-whatsapp` → `sendMessageHandler` → `_handler`), e uma escolha que só
-   * valesse na primeira faria a segunda recusar o que a regra autorizou. Ausente
-   * = `adiar`, o comportamento de sempre.
-   */
+  /** O que fazer quando o contato tem horário marcado (#3813). */
   escolhaNoEnvio?: EscolhaNoEnvio;
 }
 
-/**
- * A guarda de agenda, agora com a escolha da regra/fluxo.
- *
- * `adiar` (padrão) lança `AgendaDeferredError` como sempre; `enviar` não lança;
- * `nao_enviar` lança `AgendaPuladoError`, que quem chama converte em pulo
- * REGISTRADO com motivo — nunca numa falha genérica.
- */
+/** A guarda de agenda, agora com a escolha da regra/fluxo. */
 function decidirProtecao(protection: Awaited<ReturnType<typeof protecaoAgendaPg>>, escolha?: EscolhaNoEnvio): void {
   const decisao = decidirNoEnvio(protection, escolha ?? ESCOLHA_PADRAO);
   if (decisao.acao === "adiar") throw new AgendaDeferredError(protection);

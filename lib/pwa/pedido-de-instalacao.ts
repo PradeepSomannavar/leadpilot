@@ -2,16 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-/**
- * O pedido de instalação que o Chromium oferece (`beforeinstallprompt`).
- *
- * Capturado no nível do MÓDULO, e o módulo é carregado pela raiz do app
- * (`app/providers.tsx`): o navegador dispara o evento uma vez, em geral já no
- * `/login`, e o login termina numa navegação sem recarregar a página — um
- * ouvinte montado só na tela de instalar nunca o veria.
- *
- * Sem `preventDefault`: a sugestão do próprio navegador continua aparecendo.
- */
+/** O pedido de instalação que o Chromium oferece (`beforeinstallprompt`). */
 interface PedidoDoNavegador extends Event {
   prompt(): Promise<unknown>;
 }

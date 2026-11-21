@@ -1,24 +1,4 @@
-/**
- * A IDENTIDADE VISUAL de cada rede — um lugar só (issue #4094).
- *
- * O aviso de mensagem nova precisa dizer DE ONDE veio sem que a pessoa leia, e
- * a lista de conversas já dizia isso pelo logo colorido. Duas cópias da mesma
- * tabela divergem na primeira cor ajustada, então a tabela mora aqui e é
- * consumida pelos dois: `components/inbox/ChannelLogo.tsx` (lista e cabeçalho)
- * e `lib/notifications/marca-do-aviso.tsx` (toast).
- *
- * Duas regras que este arquivo carrega:
- *
- * 1. **Cor é TOKEN, não hex.** Os valores vivem em `app/globals.css`
- *    (`--color-canal-*`, claro e escuro), porque um verde de marca pensado para
- *    fundo claro some no escuro. Todos os quatro passam no piso de componente
- *    da WCAG (3:1) contra o `--color-bg` do próprio tema — é o que
- *    `lib/channels/marca-do-canal.test.ts` mede.
- * 2. **Canal desconhecido não é erro.** O mapa tem fallback neutro, sem ícone,
- *    para que uma rede nova (ou um payload sem `channel_sessions`) não quebre o
- *    aviso nem exija mexer em quem chama. Quem decide o canal é
- *    `channelBrand()` (../presentation), que traduz transporte em rede.
- */
+/** A IDENTIDADE VISUAL de cada rede — um lugar só (issue #4094). */
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -65,11 +45,7 @@ const MARCAS: Record<CanalConhecido, MarcaDeCanal> = {
   },
 };
 
-/**
- * Sem marca: canal desconhecido, ausente, ou rede que ainda não tem cor. A cor
- * é a da borda forte do tema — neutra nos dois — e NÃO há ícone, porque
- * desenhar o logo errado é pior que não desenhar logo nenhum.
- */
+/** Sem marca: canal desconhecido, ausente, ou rede que ainda não tem cor. */
 const SEM_MARCA: MarcaDeCanal = {
   id: "unknown",
   rotulo: "Channel",
@@ -81,8 +57,7 @@ const SEM_MARCA: MarcaDeCanal = {
 export function marcaDoCanal(canal?: string | null): MarcaDeCanal {
   if (!canal) return SEM_MARCA;
   // `hasOwnProperty.call` e não `MARCAS[canal]`: a string vem do banco e
-  // `"constructor"`/`"toString"` alcançariam o protótipo, devolvendo um objeto
-  // que não é marca (o teste de fallback pegou exatamente isso).
+  // `"constructor"`/`"toString"` alcançariam o protótipo, devolvendo um objeto …
   if (!Object.prototype.hasOwnProperty.call(MARCAS, canal)) return SEM_MARCA;
   return MARCAS[canal as CanalConhecido];
 }

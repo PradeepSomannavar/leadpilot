@@ -1,11 +1,6 @@
 /**
  * O CPF/CNPJ de quem paga (spec da cobrança do revendedor §6.2, §7b). O Asaas
- * exige o documento para emitir Pix e boleto; ele vai DIRETO ao provedor e
- * nunca é gravado (§2.3, LGPD). Puro, sem servidor: a tela confere enquanto a
- * pessoa digita, a rota do checkout confere de novo antes de tocar o provedor,
- * e o adaptador confere como cinto. Aceita máscara (só a forma muda) e o CNPJ
- * alfanumérico da Receita Federal: 12 posições de dígito ou letra maiúscula e
- * 2 dígitos verificadores.
+ * exige o documento para emitir Pix e boleto;
  */
 import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
 import { isValidCpf } from "@/lib/legal/perfil-do-pais";

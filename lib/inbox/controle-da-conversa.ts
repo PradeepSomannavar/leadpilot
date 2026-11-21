@@ -4,12 +4,7 @@ import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * O convite amplia leitura e resposta, não a autoridade sobre o atendimento.
- * Reusa a régua anterior ao convite, que também protege fn_conversation_assign.
- * Assim a concessão nova não atravessa uma escrita feita com service role, e
- * quem já podia controlar a conversa mantém o comportamento distribuído.
- */
+/** O convite amplia leitura e resposta, não a autoridade sobre o atendimento. */
 export async function exigirControleDaConversa(
   supabase: SupabaseClient,
   ctx: HandlerCtx,

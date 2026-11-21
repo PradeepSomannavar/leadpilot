@@ -1,10 +1,4 @@
-/**
- * As duas chamadas de rede do OAuth do Google Ads: trocar o código e renovar.
- *
- * Irmão declarado de `lib/agenda/google/token.ts` — mesma fronteira (decisão
- * pura em `oauth.ts`, rede aqui), mesma disciplina (nenhuma das duas lança; a
- * renovação não grava nem funde nada, ver o cabeçalho do irmão).
- */
+/** As duas chamadas de rede do OAuth do Google Ads: trocar o código e renovar. */
 
 import { ENDERECO_DE_TOKEN, lerRespostaDeToken, type LeituraDeToken } from "./oauth";
 import type { AppDoGoogleAdsConfigurado } from "./config";
@@ -58,13 +52,7 @@ export async function trocarCodigoPorToken(
   );
 }
 
-/**
- * Renova o `access_token` com o `refresh_token`.
- *
- * ⚠️ A resposta vem SEM `refresh_token`. Passe o resultado por `fundirTokens`
- * antes de usar, se for persistir algo — o transporte de conversão (que só
- * precisa do `access_token` fresco para UMA chamada) não persiste nada aqui.
- */
+/** Renova o `access_token` com o `refresh_token`. */
 export async function renovarToken(
   app: AppDoGoogleAdsConfigurado,
   refreshToken: string,

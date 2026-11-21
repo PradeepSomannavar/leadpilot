@@ -1,8 +1,6 @@
 /**
  * Capacidades de COMÉRCIO e PRIVACIDADE — o que o cliente comprou, o que existe
  * à venda, e quem pediu para sair.
- *
- * Ver `docs/handoffs/BRIEFING-ia-360.md` §4 para o contrato dos campos.
  */
 import { declararTools } from "./tipos";
 

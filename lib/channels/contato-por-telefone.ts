@@ -12,41 +12,7 @@ export interface ContatoCandidato {
   phone_number: string | null;
 }
 
-/**
- * QUAL DAS GRAFIAS VENCE — a regra, separada da consulta de propósito.
- *
- * ## O defeito que ela fecha
- *
- * A busca era `.in("phone_number", variantes).limit(1)`, **sem `order by`**.
- * `+55 32 8479-3302` e `+55 32 98479-3302` são a mesma pessoa e são DUAS linhas
- * enquanto a fusão da migration `0198` não passou por elas — e sem ordenação o
- * Postgres devolve qualquer uma das duas. Não é hipótese de laboratório: a
- * própria `0198` chama o passo que trata o resto de "piso de segurança para o
- * unique", ou seja, ela já admite que pode sobrar par.
- *
- * O estrago, quando a linha errada volta: a resposta do cliente entra no
- * cadastro errado, o follow-up não a reconhece como resposta, e a mesma
- * pergunta é enviada de novo — exatamente o sintoma que a `0198` existe para
- * acabar.
- *
- * ## Por que a canônica, e por que ela sempre existe no par
- *
- * `canonicalPhoneBR` já define a forma que o CRM grava e mostra: celular BR
- * **com** o nono dígito. Para um par de grafias, `phoneLookupVariants` devolve
- * no máximo duas formas e **uma delas é sempre a canônica** — então preferi-la
- * decide o par inteiro, sem depender de ordenação nenhuma.
- *
- * Fixo e número estrangeiro têm variante única, e o índice parcial
- * `uniq_contacts_org_phone` garante no máximo uma linha ativa: ali não há o que
- * desempatar.
- *
- * ## O desempate final é arbitrário DE PROPÓSITO
- *
- * Se nenhuma candidata for a canônica — estado que não deveria existir —, vence
- * o menor `id`. Não é uma escolha com significado: é uma escolha **estável**.
- * Devolver "qualquer uma" é o defeito; devolver sempre a mesma é o conserto,
- * mesmo quando a regra de negócio não tem preferência.
- */
+/** QUAL DAS GRAFIAS VENCE — a regra, separada da consulta de propósito. */
 export function escolherContatoCanonico<T extends ContatoCandidato>(
   candidatos: readonly T[],
   rawPhone: string,
@@ -58,25 +24,10 @@ export function escolherContatoCanonico<T extends ContatoCandidato>(
   return [...pool].sort((a, b) => a.id.localeCompare(b.id))[0]!;
 }
 
-/**
- * Busca por todas as grafias e devolve UMA, sempre a mesma.
- *
- * `limit(4)` e não `limit(1)`: com `limit(1)` a escolha é do banco, e é ela que
- * era não-determinística. Quatro é folga sobre as duas grafias possíveis — se
- * aparecerem mais, é dado corrompido, e ainda assim a saída é estável.
- */
+/** Busca por todas as grafias e devolve UMA, sempre a mesma. */
 /**
  * Telefone EXTRA: a ficha guarda vários números (`contact_phones`), e a busca do
- * principal (`contacts.phone_number`) não os enxerga. Sem esta busca, a mensagem
- * que chega pelo segundo número abriria uma ficha nova — a duplicata que a
- * junção de fichas acabou de desfazer.
- *
- * Só ENTRA a ficha viva: a extra de uma ficha fundida não conta, pelo mesmo
- * motivo da busca do principal. O número é a forma canônica (a regra "um número,
- * uma ficha" grava assim), então não há variante a tentar.
- *
- * Devolve `null` quando nenhuma ficha viva tem o número como extra. Erro de
- * leitura vira `null` aqui — mesmo contrato do principal, que também engole.
+ * principal (`contacts.phone_number`) não os enxerga.
  */
 async function contatoDonoDoExtra(
   admin: SupabaseClient,
@@ -106,11 +57,7 @@ async function contatoDonoDoExtra(
 
 /**
  * Lista dos números extras de fichas vivas da organização: forma canônica → id
- * da ficha dona. Usada pelos pontos que decidem "já existe" para uma pilha de
- * números (importação, agenda do celular) sem uma consulta por número.
- *
- * Erro de leitura LANÇA — quem chama já lança quando o principal falha, e
- * engolir aqui deixaria a importação criar duplicata sem aviso.
+ * da ficha dona.
  */
 export async function contatosDonosDosExtras(
   admin: SupabaseClient,
@@ -145,9 +92,7 @@ export async function contatosDonosDosExtras(
 
 /**
  * A ficha dona do extra, com as MESMAS colunas que a busca do principal devolve.
- * `achado_pelo_extra` avisa quem chama que o número NÃO é principal da ficha: quem
- * grava telefone na ficha achada precisa saber, senão promoveria o extra a
- * principal (e o banco recusaria com 23505 — ver os ingestores de canal).
+ * `achado_pelo_extra` avisa quem chama que o número NÃO é principal da ficha:
  */
 async function buscarPeloExtra(
   admin: SupabaseClient,
@@ -166,8 +111,7 @@ async function buscarPeloExtra(
     .maybeSingle();
   if (!data) return null;
   // `phone_number` é o número que a busca achou (o extra), não o principal da
-  // ficha — que pode nem existir. Quem chama usa este número como a grafia do
-  // contato que chegou.
+  // ficha — que pode nem existir.
   return {
     ...(data as unknown as Record<string, unknown>),
     phone_number: dona.numero,
@@ -213,8 +157,7 @@ export async function encontrarContatoPorTelefone(
 
 /**
  * Como `encontrarContatoPorTelefone`, mas trazendo `is_blocked` E `is_personal`
- * NA MESMA consulta (bloqueado e pessoal na ligação são recusados). Sem
- * consulta extra: só as colunas a mais no `select` de `buscarPorVariantes`.
+ * NA MESMA consulta (bloqueado e pessoal na ligação são recusados).
  */
 export async function encontrarContatoPorTelefoneComBloqueio(
   admin: SupabaseClient,
@@ -243,14 +186,6 @@ export async function encontrarContatoPorTelefoneComBloqueio(
 /**
  * Como `encontrarContatoPorTelefone`, mas dizendo se a ficha achada está
  * ANONIMIZADA.
- *
- * A sincronização de contatos da coexistência precisa disso porque a marca da
- * 0750 (`fn_titular_apagado_a_pedido`) não existe para quem foi anonimizado
- * ANTES dela — o telefone já tinha sido zerado e não há de onde tirar a marca.
- * Essa ficha antiga continua sendo gente que pediu para ser apagada: se o
- * número dela ainda é encontrado por variante ou por extra, o nome e o telefone
- * da agenda NÃO voltam para ela. Uma coluna a mais no mesmo select, sem consulta
- * nova.
  */
 export async function encontrarContatoPorTelefoneComAnonimizacao(
   admin: SupabaseClient,

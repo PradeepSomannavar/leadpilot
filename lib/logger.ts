@@ -1,12 +1,4 @@
-/**
- * Structured JSON logger (zero-deps, pino-style API).
- *
- * Used in API routes and workers. Output is one JSON line per call so log
- * aggregators (Vercel runtime logs, Sentry breadcrumb sinks, etc.) can index
- * arbitrary fields without parsing free-form strings.
- *
- * Never log secrets, raw tokens, message bodies, CPF, or phone numbers.
- */
+/** Structured JSON logger (zero-deps, pino-style API). */
 
 import { registrarRequestIdLogado } from "@/lib/log/request-id-logado";
 

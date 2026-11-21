@@ -1,56 +1,4 @@
-/**
- * A RECORRÊNCIA DO NEGÓCIO — #3602, fatias 3 e 4.
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * `recurring_entries` descreve o que deve nascer todo mês, e o cron da rota
- * `app/api/v1/cron/recurring-entries` transforma o molde em conta a receber.
- * Até aqui o molde só nascia digitado à mão: quem vendia "setup + mensalidade"
- * ganhava o negócio no funil e a receita recorrente ficava só no número do
- * card (`crm_leads.recurring_value_cents`, fatia 1) — o financeiro não sabia
- * que ela existia.
- *
- * Esta função é o elo: no GANHO, com `recurring_value_cents` declarado, cria
- * UM molde ativo ligado ao negócio; na PERDA, desativa o molde DAQUELE
- * negócio.
- *
- * Doc 312 = A: o ganho só cria quando a empresa ligou
- * `settings.financeiro.recorrencia_no_ganho` (desligada de fábrica); o molde
- * para no último mês de `crm_leads.recurring_months` (`ends_on`, migration
- * 9371); e o re-ganho depois de uma perda reativa o MESMO molde. A perda
- * desativa mesmo com a opção desligada: desligar não pode deixar cobrança
- * ativa sem dono.
- *
- * ─── Por que molde, e não lançamento ───────────────────────────────────────
- *
- * Um `financial_entries` exige `account_id` e uma competência; o ganho não
- * sabe se a primeira mensalidade já venceu nem em que conta o dinheiro cai.
- * O molde é o mesmo caminho que a tela do financeiro usa: o cron decide a
- * competência, nasce PENDENTE, e quem confirma o pagamento é uma pessoa.
- *
- * ─── A conta: a primeira ativa da organização ──────────────────────────────
- *
- * `recurring_entries.account_id` é NOT NULL e `financial_accounts` não tem
- * conceito de "conta padrão" — decisão de produto em aberto (#3602). Enquanto
- * ela não existe, vale a PRIMEIRA conta ativa da organização (ordem de
- * criação): é determinística, cai na conta que todo mundo cria primeiro e, se
- * a organização não tem conta nenhuma, o ganho NÃO cria molde nenhum em vez
- * de inventar uma conta — sem conta não há onde o dinheiro cair.
- *
- * ─── Idempotência: a leitura some sozinha numa corrida ─────────────────────
- *
- * Antes de escrever, a função procura o molde do negócio. A garantia de
- * verdade é o índice único parcial `recurring_entries_org_lead_uidx`
- * (migration 9316): dois arrastos simultâneos passam pela mesma leitura, um
- * grava e o outro recebe `23505` — tratado como `ja_existia`, o mesmo desfecho
- * do cron quando o índice de competência pega.
- *
- * ─── O que esta função NUNCA faz ───────────────────────────────────────────
- *
- * Derrubar o movimento do negócio: toda falha vira `falhou` no retorno, nunca
- * exceção. O card já moveu, e o financeiro atrasado é melhor do que um arrasto
- * que não acontece.
- */
+/** A RECORRÊNCIA DO NEGÓCIO — #3602, fatias 3 e 4. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
@@ -98,11 +46,7 @@ export type DesfechoDaDesativacao =
 
 /**
  * `value_cents` é bigint. Aceito número inteiro positivo OU texto só com
- * dígitos (a forma que o PostgREST devolve bigint em algumas configurações);
- * qualquer outra coisa — `null`, zero, negativo, casa decimal — não é dinheiro
- * lançável e vira `ignorado`. A regra é a MESMA de `valorLancavel` em
- * `comanda-do-ganho.ts`: dois caminhos do ganho não podem discordar sobre o
- * que é um valor.
+ * dígitos (a forma que o PostgREST devolve bigint em algumas configurações) …
  */
 function valorLancavel(bruto: unknown): number | null {
   if (typeof bruto === "number") {
@@ -115,15 +59,7 @@ function valorLancavel(bruto: unknown): number | null {
   return null;
 }
 
-/**
- * O dia do mês do molde, a partir do `created_at` do negócio.
- *
- * Em UTC porque `created_at` é um INSTANTE e `day_of_month` é um dia civil: usar
- * o fuso do servidor faria o mesmo negócio nascer dia 4 numa instalação e dia 5
- * em outra. Dia válido por construção (1..31) — o clamp existe para data
- * ilegível não derrubar o ganho, e cai no dia 1 como qualquer default de
- * coluna.
- */
+/** O dia do mês do molde, a partir do `created_at` do negócio. */
 export function diaDoMesDoNegocio(criadoEm: string | null): number {
   if (!criadoEm) return 1;
   const data = new Date(criadoEm);
@@ -133,9 +69,7 @@ export function diaDoMesDoNegocio(criadoEm: string | null): number {
 
 /**
  * A última competência do contrato de `meses` meses que começa no mês de
- * `agora` (UTC), no dia do molde — mesma régua de `competenciaDoMes` do cron:
- * o dia que o mês não tem cai no último dia dele. Nulo = sem prazo (inclusive
- * duração ilegível, que o CHECK de `crm_leads` já recusa na escrita).
+ * `agora` (UTC), no dia do molde — mesma régua de `competenciaDoMes` do cron …
  */
 export function fimDaRecorrencia(
   meses: number | null | undefined,
@@ -173,9 +107,7 @@ export async function recorrenciaDoNegocio(
     return { estado: "ignorado", motivo: "opcao_desligada" };
   }
 
-  // `recurring_entries` é tabela do módulo financeiro (ADR-0002, #1907): sem o
-  // módulo instalado, a tela que mostraria o molde não existe, e gravá-lo
-  // criaria receita que ninguém enxerga.
+  // `recurring_entries` é tabela do módulo financeiro (ADR-0002, #1907):
   if (!(await moduloLigado(supabase, "financeiro"))) {
     return { estado: "ignorado", motivo: "modulo_financeiro_nao_instalado" };
   }
@@ -197,8 +129,7 @@ export async function recorrenciaDoNegocio(
     const molde = existente as { id: string; is_active?: boolean; desativada_pela_perda?: boolean };
     if (molde.is_active !== false) return { estado: "ja_existia", recorrenciaId: String(molde.id) };
     // Desligado, mas NÃO pela perda: foi alguém da equipe, no catálogo do
-    // financeiro. Reativar por cima seria voltar a cobrar o que uma pessoa
-    // decidiu parar de cobrar. A marca é do banco (trg_recorrencia_marca_de_perda).
+    // financeiro.
     if (molde.desativada_pela_perda !== true) {
       return { estado: "desligado_pela_equipe", recorrenciaId: String(molde.id) };
     }
@@ -231,8 +162,7 @@ export async function recorrenciaDoNegocio(
   if (!conta) return { estado: "ignorado", motivo: "sem_conta_financeira" };
 
   // A descrição vem do FUNIL, nunca do `crm_leads.title` (que costuma ser o
-  // nome ou o telefone do contato e fica fora da cascata de redact da LGPD):
-  // o molde sobrevive ao negócio e ao pedido do titular.
+  // nome ou o telefone do contato e fica fora da cascata de redact da LGPD) …
   const { data: funil } = await supabase
     .from("crm_pipelines")
     .select("name")
@@ -279,13 +209,7 @@ export async function recorrenciaDoNegocio(
   };
 }
 
-/**
- * Desativa o molde do negócio perdido — só o DELE, e só na organização dele.
- *
- * `is_active = false` e não `delete`: o molde explica lançamentos que já foram
- * gerados e pagos, e apagá-lo deixaria as contas a receber sem a origem. A
- * condição `is_active = true` no UPDATE torna a segunda perda um no-op.
- */
+/** Desativa o molde do negócio perdido — só o DELE, e só na organização dele. */
 export async function desativaRecorrenciaDoNegocio(
   supabase: SupabaseClient,
   entrada: { organizationId: string; leadId: string },

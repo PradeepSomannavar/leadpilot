@@ -1,39 +1,8 @@
-/**
- * A dica da tela Marca sobre o relatório de dados do titular (#2503).
- *
- * ─── O defeito que isto conserta ────────────────────────────────────────────
- *
- * A frase nomeia o CAMPO do cadastro e a LEI — e os dois são do PAÍS da
- * organização, não do idioma da interface: no Brasil ela manda conferir a
- * "Razão social" e fala de LGPD; em Portugal, "Denominação social" e RGPD
- * (`lib/legal/perfil-do-pais.ts`, dos #2502/#1946). Enquanto era literal, a
- * organização portuguesa lia uma instrução que apontava para um campo com
- * outro nome.
- *
- * ─── Por que template com placeholder, e não concatenação ───────────────────
- *
- * A chave do dicionário é o texto INTEIRO, com os placeholders; a tradução
- * acontece primeiro (`t`) e o vocabulário do país entra depois — mesmo desenho
- * do `"{n} dias"` das telas de retenção e do `"Dia {n}"` da régua de cobrança.
- * Concatenar pedaços traduzidos quebraria a ordem das palavras em qualquer
- * idioma que não o português, e não teria chave para o espanhol cobrar.
- *
- * Puro de propósito: o teste cobre BR e PT sem montar a tela; o call site (a
- * página lê `country` e passa o vocabulário) é conferido na fonte pelo próprio
- * teste.
- */
+/** A dica da tela Marca sobre o relatório de dados do titular (#2503). */
 export const DICA_DO_RELATORIO =
   'The {lei} report delivered to the client shows your company\'s {campo_alto}, not the name above — it\'s the legal name that\'s liable for the data. Check the "{campo}" field in Settings → Organization.';
 
-/**
- * A mesma frase SEM citar lei, para o país cuja citação ainda não foi revisada.
- *
- * Era `perfil.lei?.nome ?? "LGPD"` no call site (issue #2344): o `??` cobria o
- * tipo em TypeScript e afirmava a lei BRASILEIRA para um país cujo perfil não
- * tem lei nenhuma — exatamente a citação errada que o cabeçalho de
- * `lib/legal/perfil-do-pais.ts` proíbe. Sem lei revisada, o relatório não cita
- * lei, e a dica também não.
- */
+/** A mesma frase SEM citar lei, para o país cuja citação ainda não foi revisada. */
 export const DICA_DO_RELATORIO_SEM_LEI =
   'The report delivered to the client shows your company\'s {campo_alto}, not the name above — it\'s the legal name that\'s liable for the data. Check the "{campo}" field in Settings → Organization.';
 
@@ -48,16 +17,7 @@ export interface VocabularioDaEmpresa {
   rotuloNomeLegal: string;
 }
 
-/**
- * A frase pronta: traduz o template e preenche o vocabulário do país.
- *
- * `{campo_alto}` é a mesma palavra em CAIXA ALTA (a ênfase do texto original);
- * `{campo}` é o rótulo como o operador o lê no formulário. O rótulo passa por
- * `t` como na tela de Organização (`app/app/settings/tenant/_form.tsx`, que
- * mostra `t(perfil.empresa.rotuloNomeLegal)`): sem isso, a organização
- * brasileira com a tela em espanhol leria "Razão social" onde o campo diz
- * "Razón social".
- */
+/** A frase pronta: traduz o template e preenche o vocabulário do país. */
 export function dicaDoRelatorio(
   t: (texto: string) => string,
   vocabulario: VocabularioDaEmpresa,

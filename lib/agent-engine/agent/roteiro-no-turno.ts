@@ -1,53 +1,6 @@
 /**
  * O ROTEIRO DE ATENDIMENTO dentro do turno do agente — o único ponto por onde o
  * módulo opcional `fluxos_atendimento` (#1130, de @vgamkt) alcança a conversa.
- *
- * ─── Onde entra, e por quê ali ──────────────────────────────────────────────
- *
- * `executarTurnoDoAgente` chama `prepararRoteiroDoTurno` DEPOIS de tudo que já
- * silencia o turno: lead em atendimento humano, conversa não elegível, agente
- * pausado ou assistido, pedido explícito de humano e suspeita de opt-out (os
- * dois últimos retornam cedo) — e só quando o contato NÃO está bloqueado. Na
- * prova prática do #1130, o início por palavra-gatilho rodava ANTES dessas
- * travas: "para de me mandar mensagem sobre financiamento" bloqueava o contato
- * E abria um roteiro para ele. A ordem é o conserto; o teste de ordem
- * (`roteiro-no-turno.test.ts`) a vigia no texto do turno.
- *
- * ─── As entradas do turno ───────────────────────────────────────────────────
- *
- * Um roteiro sem roteiro vivo começa, neste turno, por uma de três portas, em
- * precedência: o ROTEADOR (o membro aponta um roteiro — decisão já tomada sobre
- * a mensagem), a PALAVRA-GATILHO (`settings.gatilhos`, o cliente pedindo) e a
- * ETAPA DO FUNIL (`settings.etapas_do_funil`, o card do contato numa etapa —
- * contexto do card, não da mensagem). A terceira é o #2630: sem ela, um card em
- * "Proposta enviada" não disparava o roteiro daquela etapa.
- *
- * ─── A etapa vale UMA VEZ POR ENTRADA, não por turno (revisão do #3253) ──────
- *
- * A #2630 pede "começar quando o card ENTRAR na etapa". O primeiro desenho
- * começava enquanto ele ESTAVA lá — todo turno sem roteiro vivo rearmava a etapa
- * —, e o mantenedor mediu o efeito: roteiro concluído com `pode_recomecar`
- * reabria na mensagem seguinte, e de novo a cada conclusão, com o card parado na
- * etapa. Quem decide isso é `escolherFluxoDoTurno`/`entradaJaGasta` (a entrada é
- * um evento, `crm_leads.stage_changed_at`, com o `created_at` de reserva), e não
- * este arquivo: o turno continua lendo a etapa em TODO turno — o que mudou é que
- * a etapa só liga se a entrada dela ainda não tiver sido gasta. O mecanismo do
- * próximo turno segue como a issue propôs. A palavra-gatilho e a etapa entram
- * pela MESMA chamada, que lê os roteiros ativos uma vez só (revisão do #3253).
- *
- * ─── Chave desligada = nada ─────────────────────────────────────────────────
- *
- * A primeira coisa é a chave da instalação. Desligada, a função devolve `null`
- * sem uma consulta de roteiro sequer — inclusive quando existe roteiro
- * 'coletando' de quando ela estava ligada: quem desliga o módulo desliga o
- * caminho inteiro.
- *
- * ─── Falha do roteiro não derruba o atendimento ─────────────────────────────
- *
- * Toda falha aqui vira aviso no log e `null` (ou o estado que já havia): o
- * cliente continua sendo atendido pela IA, só sem o roteiro neste turno. O log
- * NUNCA leva o texto do cliente — na prova, a linha "decisão do validador" do
- * autor gravava o CPF em texto aberto no `docker logs`.
  */
 import type { Logger } from '../obs/logger';
 import type { LeituraDaResposta, MensagemDoContexto, PerguntaDoFluxo } from './flow-validate';
@@ -143,8 +96,7 @@ export async function prepararRoteiroDoTurno(
   let estado: EstadoDeAtendimento | null;
   let iniciado = false;
   // O que o ROTEIRO lê: o LOTE do turno (a mensagem pinada e as que pegaram
-  // carona na rajada), cada uma com legenda + conteúdo derivado da mídia, das
-  // próprias linhas (não o corpo enquadrado do histórico do agente).
+  // carona na rajada), cada uma com legenda + conteúdo derivado da mídia, das …
   let lote: MensagemDoLote[] | null = null;
   const textoDe = (mensagens: readonly MensagemDoLote[]): string | null => {
     const legiveis = mensagens.flatMap((m) => (m.texto === null ? [] : [m.texto]));
@@ -166,19 +118,6 @@ export async function prepararRoteiroDoTurno(
     });
     if (estado === null) {
       // AS ENTRADAS DO TURNO, em ordem de precedência declarada:
-      //   roteador → palavra-gatilho → etapa do funil.
-      // O roteador é a decisão já tomada sobre ESTA mensagem (o membro aponta um
-      // roteiro) e ganha de todo o resto; a palavra-gatilho é o cliente pedindo
-      // agora, com todas as letras; e a etapa do funil é contexto do CARD, não
-      // da mensagem — entra quando ninguém falou nada. Sem a terceira, um card
-      // em "Proposta enviada" não disparava o roteiro daquela etapa (#2630). A
-      // etapa é lida em todo turno, mas só LIGA uma vez por entrada do card nela
-      // (revisão do #3253): quem já nasceu depois da entrada a gastou.
-      //
-      // A palavra-gatilho e a etapa são UMA decisão só (`escolherFluxoDoTurno`,
-      // revisão do #3253): as duas leem o mesmo conjunto de roteiros ativos, e
-      // lê-lo por porta fazia o turno ler a lista duas vezes quando a palavra não
-      // casava. O roteador segue separado, porque não lê roteiro nenhum.
       let alvo: string | null = t.flowPointerDoRoteador;
       let origem: "roteador" | "gatilho" | "etapa" = "roteador";
       if (alvo === null) {
@@ -220,8 +159,7 @@ export async function prepararRoteiroDoTurno(
   const mensagensDoLote = lote ?? [{ id: t.messageId, texto }];
   try {
     // Reivindica CADA mensagem do lote ANTES do validador: um retry da fila não
-    // paga a chamada de modelo de novo, nem grava ou conta duas vezes; e uma
-    // mensagem que outro turno já leu não é lida de novo.
+    // paga a chamada de modelo de novo, nem grava ou conta duas vezes;
     const novas: MensagemDoLote[] = [];
     for (const m of mensagensDoLote) {
       const primeiraVez = await reivindicarMensagemDoRoteiro(deps.pool, {
@@ -271,10 +209,7 @@ export async function prepararRoteiroDoTurno(
         : [],
     );
 
-    // Campos ENCERRADOS por não resposta (teto de tentativas) também vão: se a
-    // mensagem agora os informa, o valor é gravado mesmo com a pergunta fechada
-    // — antes, a resposta tardia era descartada e o dado se perdia (medido pelo
-    // autor: CPF informado depois de a pergunta esgotar caiu no vazio).
+    // Campos ENCERRADOS por não resposta (teto de tentativas) também vão:
     const esgotados: PerguntaDoFluxo[] = atual.situacao.esgotadas.map((n) => ({
       key: n.config.key,
       label: n.config.label,
@@ -304,9 +239,7 @@ export async function prepararRoteiroDoTurno(
     }
 
     // No turno que COMEÇOU o roteiro, a mensagem é o gatilho: só vale o que o
-    // validador leu nela ("quero financiar, sou a Lia, CPF…"). A captura
-    // determinística gravaria a própria frase de gatilho como resposta — medido
-    // ao vivo pelo autor (2fd0a0528, f4c48dfc7).
+    // validador leu nela ("quero financiar, sou a Lia, CPF…").
     const temValidacao = validacoes !== undefined && validacoes.length > 0;
     if (iniciado && !temValidacao) return montar(atual, iniciado);
 
@@ -341,11 +274,7 @@ export async function prepararRoteiroDoTurno(
 
 /**
  * O turno foi DESCARTADO (guard `resposta_obsoleta`, #1940): o cliente escreveu
- * de novo enquanto o modelo pensava. NADA mais deve sair dele — nem a pergunta
- * do roteiro. O turno da mensagem nova lê a conversa inteira, e a pergunta
- * pendente segue feita para ELE. Sem esta porta, o #1940 dava resposta dupla no
- * caso específico do roteiro: a guarda recusava o envio do modelo, `corposEnviados`
- * ficava vazio e a trava "a pergunta saiu?" mandava ela assim mesmo (#1943).
+ * de novo enquanto o modelo pensava.
  */
 export function perguntaDoRoteiroPodeSair(args: {
   /** O turno foi descartado como obsoleto — a pergunta NÃO sai. */
@@ -361,9 +290,7 @@ export function perguntaDoRoteiroPodeSair(args: {
 
 /**
  * TRAVA "A PERGUNTA SAIU?" (do autor, 5df1917e3): a pergunta pendente é
- * compromisso do roteiro, não sugestão. Se o modelo não a fez em NENHUMA das
- * mensagens do turno, o motor a envia em mensagem própria — pela mesma cadeia
- * de guardrails (`enviar` vem do turno e passa por `runBeforeSend`).
+ * compromisso do roteiro, não sugestão.
  */
 export async function garantirPerguntaDoRoteiro(
   deps: { pool: BancoDoRoteiro; log: Logger },

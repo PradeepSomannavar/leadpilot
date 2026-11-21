@@ -1,10 +1,4 @@
-/**
- * Sign in with ChatGPT para apps open source e auto-hospedados (SIWC).
- *
- * A antiga autenticação do Codex CLI era identity-only: os scopes dela não
- * autorizam o plano ChatGPT. Este módulo monta a autorização SIWC e faz as
- * trocas de código/refresh com client_id emitido para cada conta.
- */
+/** Sign in with ChatGPT para apps open source e auto-hospedados (SIWC). */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 export const CLIENTE_DINAMICO_SIWC = "dynamic_agent_client";
@@ -33,11 +27,6 @@ export interface TokensDoCodex {
   /**
    * Epoch ms a partir de quando ESTE par pode ser rotacionado de novo (#3371,
    * fatia 5). Gravado na rotação, junto com o `expires_at` do token NOVO.
-   *
-   * Existe porque a janela de 8 dias é MAIOR que a vida de um access_token: sem
-   * este marco, `renovacaoProxima(expires_at)` volta `true` em TODO turno logo
-   * depois de rotacionar, e a renovação automática vira um laço — foram ~500
-   * tentativas em ~26 h no incidente do cliente Obralivre.
    */
   proxima_renovacao_em?: number | null;
 }

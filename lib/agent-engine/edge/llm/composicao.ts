@@ -1,13 +1,6 @@
 /**
  * De que é feito o pedido de uma chamada — só TAMANHOS e o hash do prefixo,
- * nunca conteúdo. Vai para `llm_calls` (colunas da migration 9105) e é a régua
- * de "antes e depois" de toda economia de tokens: sistema, ferramentas e
- * mensagens pesam quanto, e quantas partes de mídia a entrada teve.
- *
- * Fica FORA de `stable-prefix.ts` porque aquele módulo proíbe material volátil
- * por doutrina, e as mensagens são voláteis. Usa a MESMA `serializeStablePrefix`,
- * então `prefixoHash` é igual ao de `stablePrefixHash` e `charsFerramentas` sai
- * por subtração, sem serializar duas vezes.
+ * nunca conteúdo.
  */
 import { createHash } from 'node:crypto';
 
@@ -32,8 +25,7 @@ export async function medirComposicao(input: {
   tools?: ToolSet | undefined;
   /**
    * O MESMO valor que o seam passou a `buildStablePrefix`. Sem ele, com o knob
-   * LLM_TOOL_SCHEMA_SEM_PADRAO ligado, as colunas descreveriam um esquema que não
-   * foi ao fio, e a comparação off×on mediria a régua, não a economia.
+   * LLM_TOOL_SCHEMA_SEM_PADRAO ligado, as colunas descreveriam um esquema que não …
    */
   esquemaSemPadrao?: boolean | undefined;
   messages: ModelMessage[];

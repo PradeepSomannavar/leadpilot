@@ -1,12 +1,7 @@
 import type { ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
 /**
  * Radar de Risco (desilhamento C1 da doutrina do sistema vivo) — lógica pura de
- * classificação. Uma demanda aberta que esfriou e não tem próximo passo garantido
- * está morrendo sem ninguém ver; o radar a torna visível. Ver docs/doctrine/sistema-vivo.md.
- *
- * Regra: se a IA agendou um follow-up (in_flight), o sistema ainda a mantém viva —
- * "em voo". Sem follow-up e fria = "em risco"; muito fria = "crítico". Fresca (< janela
- * mínima) sai do radar: nada a fazer ainda.
+ * classificação.
  */
 
 export type RiskBucket = "critico" | "em_risco" | "em_voo" | "em_dia";
@@ -23,13 +18,7 @@ export interface StageWindow {
 
 /**
  * A janela de esfriamento sai do estágio (`crm_stages.expected_duration_hours`),
- * não de uma constante global: "sem resposta há 2 dias" é normal numa
- * negociação de contrato e é abandono num agendamento de consulta.
- *
- * Fallback nas constantes atuais quando o pipeline ainda não configurou a
- * duração — o radar continua funcionando em quem nunca mexeu nisso. A razão
- * crítico/frio (3×) é a mesma das constantes, para o significado dos buckets
- * não mudar de estágio para estágio.
+ * não de uma constante global:
  */
 export function resolveStageWindow(
   stage?: { expected_duration_hours?: number | null } | null,
@@ -52,10 +41,7 @@ export interface RiskInput {
   agenda?: ProtecaoAgenda;
   /**
    * Janela do estágio — OBRIGATÓRIA. Era opcional durante a transição, e
-   * opcional aqui significa "esquecer é silencioso": o chamador que não passa
-   * volta a classificar tudo pela janela global e o esfriamento de uma clínica
-   * vira o de um contrato. Quem não tem estágio à mão passa
-   * `resolveStageWindow(null)` e o fallback fica explícito na chamada.
+   * opcional aqui significa "esquecer é silencioso":
    */
   window: StageWindow;
 }

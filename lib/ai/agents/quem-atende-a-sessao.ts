@@ -1,47 +1,12 @@
 /**
  * HÁ QUEM ATENDA ESTA SESSÃO? — o portão de custo do dreno do agent-engine
  * (`lib/agent-engine/edge/crm/drain.ts`), numa função só.
- *
- * O dreno pergunta isto antes de enfileirar o turno, e pula o evento quando a
- * resposta é não: sem agente publicado para a sessão e sem roteador que possa
- * resolver alguém, "pausei o agente" tem de significar "parou de gastar".
- *
- * Mora fora do dreno porque o worker de clima faz a MESMA pergunta antes de
- * perguntar ao Jev pelos pedidos do cliente (`workers/ai-sentiment-worker.pedidos.ts`):
- * o Jev só conta um pedido que a regra de hoje "deixou passar" onde o turno —
- * e com ele a regra — de fato rodaria. Duas cópias da pergunta divergiram uma
- * vez neste repositório (o resolvedor do worker elegia o agente único da
- * empresa publicado em OUTRO número, e o dreno pulava o turno ali). Uma função
- * só, e a paridade provada contra o dreno em
- * `tests/invariants/jev-pergunta-so-onde-o-dreno-atende.test.ts` (o portão do
- * dreno em si é congelado em `portao-de-capacidade-mede-quem-executa.test.ts`).
- *
- * Aqui também mora a outra pergunta que o worker faz sobre quem atende: as
- * palavras de passagem de quem pode atender a conversa
- * (`palavrasDeQuemPodeAtender`), provadas no mesmo arquivo de invariante.
- *
- * `null` quando o banco não devolve linha — o que um `select exists(...)` não
- * faz. O dreno segue nesse caso (o comportamento de sempre); o worker do Jev
- * não pergunta.
- *
- * `haQuemAtendaAOrganizacao` é a mesma pergunta, sem pausados, em qualquer
- * número: o "Não roda" das tarefas de pedido no cartão do Jev.
- *
- * `ignorarPausados`: só o worker do Jev pede. Pausar pela tela grava só
- * `paused_at` — a versão segue publicada e o ponteiro fica —, então o portão
- * do dreno abre, e o turno sai na pausa (`inbound-turn.ts`, `pausedAt`) ANTES
- * de a regra de hoje rodar. Sem a opção, o Jev contaria "pedidos que a regra
- * deixou passar" onde ela nem foi consultada. O dreno chama sem a opção, e o
- * SQL que ele manda sai idêntico ao de sempre: a pausa no dreno é outra frente.
  */
 import type pg from "pg";
 
 /**
  * O SQL do portão, com o número como predicado: `= $2` (o número da conversa,
- * o que o dreno pergunta) ou `is not null` (qualquer número da organização, o
- * que o cartão do Jev pergunta). Um texto só para as duas perguntas — o de uma
- * sessão, sem `ignorarPausados`, pergunta ao banco o mesmo que o dreno sempre
- * perguntou (os comentários dentro do SQL mudaram; os predicados, não).
+ * o que o dreno pergunta) ou `is not null` (qualquer número da organização, o …
  */
 function sqlDoPortao(doNumero: (coluna: string) => string, ignorarPausados: boolean): string {
   const semPausa = (agente: string): string => (ignorarPausados ? ` and ${agente}.paused_at is null` : "");
@@ -111,11 +76,7 @@ export async function haQuemAtendaASessao(
 
 /**
  * HÁ QUEM ATENDA EM ALGUM NÚMERO DA ORGANIZAÇÃO, sem os pausados? — o portão
- * que o worker do Jev pede (`haQuemAtendaASessao(..., { ignorarPausados: true })`),
- * sem fixar o número. É a pergunta do cartão do Jev para as tarefas de pedido
- * (`app/api/v1/ai/jev/route.ts`): onde nenhum número tem quem atenda, o worker
- * nunca as pergunta, e o cartão diz "Não roda" em vez de "Só observa" com
- * "percebeu 0" para sempre. `null` quando o banco não devolve linha.
+ * que o worker do Jev pede (`haQuemAtendaASessao(..., { ignorarPausados:
  */
 export async function haQuemAtendaAOrganizacao(
   db: Pick<pg.Pool, "query">,
@@ -126,12 +87,7 @@ export async function haQuemAtendaAOrganizacao(
 
 /**
  * As palavras de passagem (`handoff_keywords`, brutas) de todo agente que pode
- * atender esta conversa: as versões publicadas no número dela, o fallback e os
- * membros do roteador ativo nele, e os agentes das campanhas que a criaram. O
- * turno aplica as de UM deles, e qual depende do roteador (e da campanha mais
- * recente, `agenteDaCampanhaDaConversa`); a união pega o pedido que qualquer um
- * pegaria — o lado de não perguntar ao Jev. "Pode atender" é o mesmo "pode
- * executar" do portão acima: não arquivado, com a versão apontada publicada.
+ * atender esta conversa:
  */
 export async function palavrasDeQuemPodeAtender(
   db: Pick<pg.Pool, "query">,

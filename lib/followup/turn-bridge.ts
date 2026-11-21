@@ -4,17 +4,7 @@ import { isFollowupCasRecusado, parseServiceBoundary, StaleServiceBoundaryError 
 import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
 /**
  * Ponte engine ⇄ job_queue (Task 5.1, onda 5). Traduz o RESULTADO de um turno
- * `followup_turn` do agent-engine (lib/agent-engine/agent/followup-turn.ts) de
- * volta em progressão de enrollment — o lado followup sabe ler o grafo pinado e
- * escolher a aresta certa; o agent-engine só sabe QUE o turno terminou e chama
- * de volta aqui via callback injetado (a ponte nunca importa nada de
- * agent-engine — a dependência é numa direção só).
- *
- * Espelha o pattern de `engine.ts`: lógica pura (clampProposedAt) + interface
- * estreita de DB (TurnBridgeAdminClient, superset de AdminClient) + adapter de
- * produção (createPgAdminClient — o worker 24/7 fala `pg` puro, não Supabase;
- * ver `createSupabaseAdminClient` em engine.ts pro equivalente REST usado pela
- * rota de cron).
+ * `followup_turn` do agent-engine (lib/agent-engine/agent/followup-turn.ts) de …
  */
 import type pg from "pg";
 
@@ -26,13 +16,10 @@ import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } fr
 import { persistirRespostaFollowupPg } from "./persistir-resposta";
 import { contextoDoContato } from "@/lib/automation/texto-do-followup";
 
-/** Superset de AdminClient: a ponte precisa do snapshot COMPLETO do enrollment
- *  (current_node_id/version_id/steps_taken) pra montar o passo de conclusão —
- *  algo que AdminClient não tinha (só claim em lote). Extensão isolada aqui
- *  (não no AdminClient do engine) pra não obrigar o adapter pg-puro já
- *  aprovado em tests/invariants/followup-engine.test.ts a ganhar um método
- *  que ele não usa (HANDOFF Decisões — AdminClient é interface própria e
- *  estreita por consumidor). */
+/**
+ * Superset de AdminClient: a ponte precisa do snapshot COMPLETO do enrollment
+ * (current_node_id/version_id/steps_taken) pra montar o passo de conclusão …
+ */
 export interface TurnBridgeAdminClient extends AdminClient {
   assertFollowupJob?(orgId:string,jobId:string,enrollmentId:string,nodeId:string,claim?:JobClaim):Promise<void>;
   loadEnrollmentById(orgId: string, id: string): Promise<EnrollmentRow | null>;
@@ -60,19 +47,7 @@ export type TurnResult =
 
 /**
  * Traduz o resultado de um turno concluído em progressão do enrollment —
- * idempotente por `${node_id}:${steps_taken}` (mesma doutrina de
- * `applyResult` em engine.ts): uma 2ª chamada para o MESMO passo (ex.: job
- * retentado após o ack se perder) bate 23505 no insert do evento e vira no-op,
- * nunca avança/duplica.
- *
- * Desvio deliberado da assinatura esboçada no plano
- * (`completeTurnForEnrollment(db, enrollmentId, result)`): adiciona `orgId`
- * (toda escrita do AdminClient é org-scoped — CLAUDE.md, service role nunca
- * sem filtro manual) e `nodeId` (o node_id que o PAYLOAD do job carregava,
- * não o current_node_id lido agora) — serve de guarda de obsolescência: se o
- * enrollment já saiu desse nó por outro caminho enquanto o turno rodava
- * (ex.: cancelamento), a conclusão tardia vira no-op silencioso em vez de
- * reaplicar sobre o nó errado.
+ * idempotente por `${node_id}:${steps_taken}` (mesma doutrina de …
  */
 export async function completeTurnForEnrollment(
   db: TurnBridgeAdminClient,
@@ -88,17 +63,6 @@ export async function completeTurnForEnrollment(
   if (!enrollment) return; // enrollment sumiu (nunca deveria, mas nada a completar)
   if (enrollment.current_node_id !== nodeId) return; // turno tardio/obsoleto — o enrollment já saiu do nó
   // SÓ QUEM ESTÁ ANDANDO AVANÇA — lista positiva, e isso é o conserto.
-  //
-  // O guard nasceu excluindo completed/cancelled/dead e a Task 5.2 teve de
-  // acrescentar `paused_handoff` depois, porque um turno em voo reativava por
-  // baixo do `reactToHandoffClose`. Lista negativa tem esse modo de falha por
-  // construção: todo estado NOVO entra por omissão, e o sintoma é silencioso —
-  // o resultado stale (computado ANTES de o humano intervir) sobrescreve a
-  // decisão da pessoa e o fluxo volta a andar sozinho.
-  //
-  // Aconteceu de novo com `paused_manual` (migration 0145): sem esta troca, um
-  // envio que terminasse depois do clique desfazia a pausa em silêncio.
-  // Descartar o resultado é o comportamento CERTO, não perda de dado.
   if (enrollment.status !== "active" && enrollment.status !== "waiting_reply") return;
 
   if(jobId) await db.assertFollowupJob?.(orgId,jobId,enrollmentId,nodeId,jobClaim);
@@ -150,42 +114,6 @@ export async function completeTurnForEnrollment(
   if (result.kind === "deferred") {
     // ESTACIONAR, e não avançar nem completar: o envio ainda vai acontecer, no
     // job que o turno já re-agendou para `until`.
-    //
-    // Três escolhas aqui, e cada uma conserta um pedaço do mesmo defeito:
-    //
-    // 1. `steps_taken` NÃO sobe, e a chave do evento NÃO é a do passo. O passo
-    //    continua devendo a sua conclusão (`action_sent`/`turn_skipped`) com a
-    //    chave `${node}:${steps}`; gastar essa chave aqui faria o motor ler o
-    //    adiamento como "a ação já aconteceu" — no `match_reply` de confirmação
-    //    isso vira ler a resposta de uma pergunta que nunca saiu.
-    // 2. A chave carrega o JOB, o MOTIVO e o INSTANTE — porque a identidade de
-    //    um adiamento é a DECISÃO de adiar, não o job.
-    //
-    //    ⚠️ ESTA LINHA DIZIA que "o job re-agendado que adia DE NOVO grava um
-    //    adiamento novo", e isso era FALSO: `fn_followup_inline_settle` faz
-    //    `update ... where id=p_id` e devolve a MESMA linha para `pending` com
-    //    `run_after` novo — o id do job não muda nunca. Então dois adiamentos
-    //    do mesmo job no mesmo passo colidiam na chave.
-    //
-    //    A colisão não era só uma linha a menos no dossiê. `fn_followup_apply_step`
-    //    roda `fn_followup_patch` ANTES do insert do evento; o 23505 do insert
-    //    aborta a função inteira e DESFAZ o patch, e o adaptador engole o erro
-    //    (`if(error?.code==="23505") return;`). O caminho sem `applyEnrollmentStep`
-    //    perde o patch pelo mesmo motivo, por outra via (`if (!inserted) return`
-    //    antes do `updateEnrollment`). Resultado: `next_eval_at` NÃO avançava.
-    //
-    //    Medido na sequência janela → ritmo (#2658 + o freio do texto fixo): a
-    //    janela adia até a abertura e, na abertura, o teto diário adia até a
-    //    virada — mesmo job, mesmo nó, mesmo passo, mesma chave.
-    //
-    //    Com motivo e instante na chave, cada decisão tem identidade própria. O
-    //    retry da MESMA chamada continua no-op: `result.until` já está calculado
-    //    quando se chega aqui, então repetir a chamada repete a chave.
-    // 3. `next_eval_at` vai para a abertura da janela. É o que faz o motor
-    //    simplesmente não acordar durante a espera, em vez de gastar rechecks
-    //    nela. No `match_reply` soma-se a carência: a pergunta só sai em
-    //    `until`, e o lead precisa da carência INTEIRA depois disso para
-    //    responder — acordar em `until` leria silêncio como "não respondeu".
     const carencia = node.type === "match_reply" ? node.config.grace_timeout_ms : 0;
     const voltaEm = new Date(result.until.getTime() + carencia);
     const patch: EnrollmentPatch = {
@@ -219,9 +147,7 @@ export async function completeTurnForEnrollment(
 
   if (result.kind === "awaiting_reply") {
     // Só o RASTRO da espera: `steps_taken` não sobe, `next_eval_at` não muda (a
-    // carência já corre desde que o nó enfileirou o turno) e a chave não é a do
-    // passo — `${nó}:${passo}` ocupada aqui faria o motor ler a espera como
-    // "o turno já concluiu". Uma linha por job: o retry do mesmo job é no-op.
+    // carência já corre desde que o nó enfileirou o turno) e a chave não é a do …
     if (node.type !== "ai_classify") {
       throw new Error(`completeTurnForEnrollment: result 'awaiting_reply' but node "${node.id}" isn't 'ai_classify'`);
     }
@@ -238,8 +164,6 @@ export async function completeTurnForEnrollment(
 
   if (result.kind === "sent") {
     // match_reply (if_exists: confirm) enfileira a pergunta e permanece no nó.
-    // Completar o envio não avança — a resposta do lead é que avança.
-    // Lançar aqui devolvia o job pra pending e o pipeline mandava a pergunta de novo.
     if (node.type === "match_reply") return;
     if (node.type !== "action") {
       throw new Error(`completeTurnForEnrollment: result 'sent' but node "${node.id}" isn't 'action'`);
@@ -298,13 +222,8 @@ export async function completeTurnForEnrollment(
   );
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção: TurnBridgeAdminClient falado em `pg` puro — o worker
-// 24/7 (workers/agent-worker/main.ts) só tem um pg.Pool, nunca um SupabaseClient
-// (esse é o mundo das rotas Next.js, ver createSupabaseAdminClient em
-// engine.ts). SQL espelha 1:1 o adapter de teste já provado em
-// tests/invariants/followup-engine.test.ts.
-// ---------------------------------------------------------------------------
+// 24/7 (workers/agent-worker/main.ts) só tem um pg.Pool, nunca um SupabaseClient …
 
 function toIso(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -397,8 +316,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       return {
         lead_stage: lead?.stage_id ?? null,
         // #4586 — as duas caixas. A campanha de prospecção põe a etiqueta do
-        // nicho no CONTATO (`marcarEtiquetasDaCampanha`); o #4606 copia para o
-        // card, mas só no nascimento. Ver `etiquetas-do-lead.ts`.
+        // nicho no CONTATO (`marcarEtiquetasDaCampanha`);
         tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
@@ -470,29 +388,6 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
     async abrirAvisoRecuperacaoEsgotada(item) {
       // ⚠️ `insert ... select`, e NÃO `insert ... values`. A diferença é a
       // guarda de LGPD, e ela precisa estar DENTRO da escrita.
-      //
-      // Esta é a QUARTA porta para `appointment_recovery_review`, e as outras
-      // três já guardam anonimização — `fn_appointment_recover` recusa contato
-      // anonimizado, `fn_meet_redact_contact` resolve os abertos, e há um bloco
-      // de cura no baseline. Esta nascia sem, e a consequência é concreta:
-      //
-      //   a cascata de LGPD não cancelava `followup_enrollments` (medido, com
-      //   controle positivo). Um contato anonimizado com régua em curso chega
-      //   ao fim dela DEPOIS da redação — e reabriria, aqui, um aviso
-      //   apontando para o compromisso que a anonimização tinha desligado.
-      //   Desde o #701 a cascata cancela a régua, e ESTA guarda continua sendo a
-      //   segunda linha: um turno já reivindicado pode terminar depois do
-      //   cancelamento, e é nesta escrita que ele não vira aviso.
-      //
-      // Um `if` em TypeScript antes do insert resolveria o caso e deixaria a
-      // guarda a um refactor de distância de sumir. No `select` ela é parte da
-      // escrita: quem mudar a consulta tem de apagar a linha de propósito.
-      //
-      // O contato vem do COMPROMISSO, não do enrollment: é o vínculo que a
-      // anonimização de fato percorre.
-      //
-      // `on conflict do nothing` casa o índice parcial da 0224
-      // (inbox_appointment_revision_unique): repetir num reprocesso é no-op.
       await pool.query(
         `insert into agent_inbox_items
            (organization_id, kind, severity, title, body, ref_kind, ref_id, appointment_revision)

@@ -1,37 +1,7 @@
-/**
- * O CONTEÚDO de uma definição aprovada, legível.
- *
- * ─── Por que existe ────────────────────────────────────────────────────────
- *
- * A lista mostrava só nome, idioma e estado. Ver "APPROVED" sem ver o texto
- * obriga o operador a abrir a plataforma para saber o que a definição diz — e é
- * o texto que ele precisa para escolher qual mandar.
- *
- * ─── E por que os EXEMPLOS têm caso próprio ────────────────────────────────
- *
- * Medido no contrato da plataforma: o corpo aceita `{{n}}`, e o `example` com
- * valores de amostra é o que a revisão exige. Uma definição com variável e SEM
- * exemplo é recusada — e a recusa chega horas depois, sem que ninguém ligue uma
- * coisa à outra.
- *
- * Foi exatamente o que o formulário fazia: deixava digitar `{{1}}` e não
- * coletava o exemplo. Rejeição garantida, por omissão da nossa tela.
- */
+/** O CONTEÚDO de uma definição aprovada, legível. */
 import { LIMITES_DO_MODELO, numerosDoCorpo } from "./limites-do-modelo";
 
-/**
- * Os códigos de idioma que a plataforma aceita (`message_template_language`).
- *
- * LISTA, e não campo livre. O contrato descreve o formato mas não enumera os
- * valores, e digitar é onde o erro nasce: `esp`, `ES`, `es-AR` e `español` são
- * todos recusados, e a recusa vem como "language not supported" horas depois.
- * Escolher de uma lista não erra.
- *
- * Não é a lista INTEIRA da Meta (são dezenas): são os idiomas com que este
- * público trabalha, mais os que aparecem em conta de teste. Faltar um é um
- * pedido de uma linha; oferecer sessenta faz o operador procurar o dele numa
- * lista que não termina.
- */
+/** Os códigos de idioma que a plataforma aceita (`message_template_language`). */
 export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
   { codigo: "es", rotulo: "Spanish" },
   { codigo: "es_AR", rotulo: "Spanish (Argentina)" },
@@ -46,9 +16,7 @@ export const IDIOMAS_DA_DEFINICAO: { codigo: string; rotulo: string }[] = [
 
 /**
  * O idioma com que um modelo NOVO nasce: o da organização (`pt-BR` → `pt_BR`,
- * `es-PY` → `es`). Fora da lista, ou sem organização, o padrão do produto.
- * Nascia `es` em toda instalação — herança da tela do parceiro —, e um modelo
- * brasileiro enviado como espanhol é reprovado ou chega ao cliente errado.
+ * `es-PY` → `es`).
  */
 export function idiomaInicialDaDefinicao(locale: string | null | undefined): string {
   const codigo = (locale ?? "").trim().replace("-", "_");
@@ -64,17 +32,12 @@ export function idiomaInicialDaDefinicao(locale: string | null | undefined): str
 /**
  * Limites da plataforma. Passar deles é recusa, e o contador evita descobrir
  * tarde.
- *
- * Os números moram em `limites-do-modelo.ts` desde a #3635: a rota valida com
- * eles e a tela conta com eles, e duas cópias envelheceriam separadas.
  */
 export const LIMITE_CORPO = LIMITES_DO_MODELO.corpo;
 export const LIMITE_RODAPE = LIMITES_DO_MODELO.rodape;
 /**
  * Teto que ESTE formulário oferece e que `montarComponents` envia — não é o da
- * plataforma (10, ver `LIMITES_DO_MODELO.botoes`). A régua de validação usa o
- * da plataforma de propósito: um modelo criado no Gerenciador com 5 botões é
- * válido, e recusá-lo impediria de editá-lo pelo CRM.
+ * plataforma (10, ver `LIMITES_DO_MODELO.botoes`).
  */
 export const LIMITE_BOTOES = 3;
 
@@ -110,13 +73,7 @@ export interface ConteudoDaDefinicao {
   exemplos?: string[];
 }
 
-/**
- * Lê o payload cru como a plataforma o devolveu.
- *
- * Tolerante a caixa (`BODY` e `body` convivem: a leitura vem da Meta em
- * maiúsculas, a escrita do intermediário em minúsculas) e a campo ausente —
- * uma definição sem rodapé é normal, não erro.
- */
+/** Lê o payload cru como a plataforma o devolveu. */
 export function lerConteudo(components: unknown): ConteudoDaDefinicao {
   const lista = Array.isArray(components) ? components : [];
   const vazio: ConteudoDaDefinicao = {
@@ -165,17 +122,10 @@ export function lerConteudo(components: unknown): ConteudoDaDefinicao {
   return vazio;
 }
 
-/**
- * Quantos `{{n}}` distintos o texto usa.
- *
- * DISTINTOS, e pelo MAIOR índice: um texto que repete `{{1}}` duas vezes pede
- * um valor, não dois — e um que usa `{{1}}` e `{{3}}` pede três, porque a
- * plataforma numera por posição e recusa a lista com buracos.
- */
+/** Quantos `{{n}}` distintos o texto usa. */
 export function contarVariaveis(texto: string): number {
   // Uma leitura só para o `{{n}}` no repositório: a mesma que valida os
-  // exemplos (`lib/channels/limites-do-modelo.ts`). Duas regexes com o mesmo
-  // sentido divergem no dia em que alguém aceitar `{{ 1 }}` numa e não na outra.
+  // exemplos (`lib/channels/limites-do-modelo.ts`).
   const numeros = numerosDoCorpo(texto);
   return numeros.length === 0 ? 0 : numeros[numeros.length - 1]!;
 }
@@ -183,10 +133,6 @@ export function contarVariaveis(texto: string): number {
 /**
  * Monta os `components` de uma definição nova, com os exemplos que a revisão
  * exige.
- *
- * `example.body_text` é ARRAY DE ARRAYS — o formato do contrato, um conjunto de
- * amostras por variável. Mandar um array simples é recusado, e a mensagem de
- * erro não diz qual dos dois formatos ela queria.
  */
 export function montarComponents(input: {
   body: string;
@@ -222,8 +168,7 @@ export function montarComponents(input: {
   const corpo: Bruto = { type: "BODY", text: input.body };
   if (n > 0) {
     // Preenche o que faltar com um marcador: o exemplo VAZIO é recusado pela
-    // revisão, e um campo em branco esquecido no formulário não pode virar uma
-    // recusa que só aparece horas depois.
+    // revisão, e um campo em branco esquecido no formulário não pode virar uma …
     const amostras = Array.from({ length: n }, (_, i) => input.exemplos[i]?.trim() || "exemplo");
     corpo.example = { body_text: [amostras] };
   }
@@ -254,8 +199,7 @@ export function montarComponents(input: {
 
 /**
  * O conteúdo de uma definição EXISTENTE, na forma do formulário — é o que deixa
- * editar partindo do texto aprovado, em vez de redigitar tudo. O caminho de volta
- * é `montarComponents`, e os dois juntos fecham a ida e volta (ver o teste).
+ * editar partindo do texto aprovado, em vez de redigitar tudo.
  */
 export function paraFormulario(c: ConteudoDaDefinicao): {
   cabecalho: string;

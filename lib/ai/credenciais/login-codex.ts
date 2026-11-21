@@ -1,32 +1,6 @@
 /**
  * A CONTA DE UMA EMPRESA — onde o par de tokens do Codex mora, quem lê e quem
- * renova. Substitui a gravação por INSTALAÇÃO em `platform_config`
- * (`OPENAI_CODEX_TOKENS`), que deixou de existir pela decisão do mantenedor
- * (PR #1672): **uma conta ChatGPT por empresa**.
- *
- * ─── Onde a conta fica ─────────────────────────────────────────────────────
- *
- * Na MESMA tabela das chaves de API, `ai_provider_credentials`, com
- * `organization_id not null` e o segredo em AES-GCM nas colunas
- * `api_key_encrypted`/`api_key_iv`/`api_key_tag` (mesmíssimo `guardar.ts`).
- * Escrita pela RLS que só deixa o `admin` da empresa gravar; leitura da tela
- * pela view `ai_provider_credentials_safe`. Sem schema novo: o `provider` é
- * vocabulário aberto desde a migration 0127.
- *
- * O plaintext guardado é `JSON.stringify(tokens)` — o MESMO formato que a
- * gravação antiga escrevia em `platform_config`, agora cifrado na tabela da
- * empresa. Nenhum leitor genérico decifra isto como chave: `loadCredential`
- * (`lib/ai/credentials.ts`) e o caminho por `credentialId` de
- * `resolveOrgLlmConfig` recusam o provider `openai-assinatura` de propósito.
- *
- * ─── MÓDULO DESLIGADO = ESTE ARQUIVO NÃO DEVOLVE NADA ──────────────────────
- *
- * O interruptor continua sendo o da INSTALAÇÃO (`login_codex` em
- * `platform_config`). Com ele desligado as linhas FICAM no banco (são da
- * empresa, cifradas e protegidas por RLS), mas todos os leitores delas as
- * ignoram: `lerLoginCodex` e `guardarLoginCodex` consultam `moduloLigado` e
- * falham fechado, e os leitores genéricos nem chegam aqui — eles recusam o
- * provider. Nada decifra o JSON dos tokens e o manda como chave de API.
+ * renova.
  */
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { guardarCredencialDoLogin, rotacionarCredencial } from "@/lib/ai/credenciais/guardar";
@@ -50,11 +24,7 @@ export const ROTULO_DO_LOGIN_CODEX = "ChatGPT subscription";
 
 /**
  * A janela da trava de renovação no BANCO. Quem vence o `UPDATE` condicional
- * segura a renovação por este tempo; quem chega dentro dele perde (`em_curso`).
- * 30 s é ordem de grandeza de UMA troca de refresh_token, contra 8 dias de
- * janela de renovação — perder aqui custa uma espera, ganhar duas vezes custa a
- * sessão da empresa (refresh_token rotativo: o segundo POST chega com um token
- * que o primeiro acabou de trocar).
+ * segura a renovação por este tempo;
  */
 export const JANELA_DA_TRAVA_MS = 30_000;
 
@@ -78,10 +48,6 @@ export type ResultadoDeGuardarLogin =
 /**
  * GRAVA o par de tokens da empresa — insert novo, ou a MESMA linha quando ela
  * já existe (conectar de novo não pode deixar uma segunda linha atrás).
- *
- * `validated_at` nasce preenchido porque quem prova o login é a troca do
- * código (`trocarCodigoPorTokens`) — é a prova exigida por `loadCredential`,
- * que recusa credencial sem `validated_at` com `not_validated`.
  */
 export async function guardarLoginCodex(p: {
   admin: Admin;
@@ -95,8 +61,7 @@ export async function guardarLoginCodex(p: {
   }
   const segredo = JSON.stringify(p.tokens);
   // O `provider` entra DENTRO do literal do argumento, e não numa variável
-  // intermediária: sem contexto, o TypeScript alargaria o literal para `string`
-  // e a chamada perderia o tipo da união de provedores com chave.
+  // intermediária:
   const comum = {
     admin: p.admin,
     orgId: p.orgId,
@@ -122,9 +87,7 @@ export async function guardarLoginCodex(p: {
 
 /**
  * LÊ o par de tokens da empresa, decifrado. `null` quando o módulo está
- * desligado, quando não há linha, quando o envelope não abre ou quando o JSON
- * não é o formato gravado — nunca lança: quem chama é caminho de chamada, e
- * falha aqui vira queda, não 500.
+ * desligado, quando não há linha, quando o envelope não abre ou quando o JSON …
  */
 export async function lerLoginCodex(p: {
   admin: Admin;
@@ -177,8 +140,7 @@ export async function lerLoginCodex(p: {
 
 /**
  * DESCONECTA: apaga a linha da empresa. Com o módulo desligado também apaga —
- * desligar é a decisão de quem administra a instalação, e a conta continua
- * sendo da empresa.
+ * desligar é a decisão de quem administra a instalação, e a conta continua …
  */
 export async function desconectarLoginCodex(p: {
   admin: Admin;
@@ -208,23 +170,7 @@ export type ResultadoDaRenovacao =
       motivoDetalhe?: string;
     };
 
-/**
- * A TRAVA CONTRA RENOVAÇÃO SIMULTÂNEA — NO BANCO, não em memória.
- *
- * `app`, `worker` e `scheduler` são contêineres separados: um `Map` de processo
- * não os atravessa, e com refresh_token rotativo duas renovações em processos
- * diferentes revogam a sessão da empresa. O caminho escolhido é o UPDATE
- * CONDICIONAL em `updated_at` (o mantenedor citou os dois caminhos possíveis):
- *
- *   `update … set updated_at = now() where id = X and updated_at < now() - 30s`
- *
- * O Postgres serializa os dois UPDATEs na mesma linha e o segundo re-avalia a
- * condição contra a linha JÁ mudada — só um processo vence. Nada de coluna nova
- * e nada de transaction aberta durante a chamada à OpenAI.
- *
- * Quem perde devolve `em_curso` SEM chamar o provedor: o renova de novo seria
- * mandar um refresh_token que o vencedor acabou de trocar.
- */
+/** A TRAVA CONTRA RENOVAÇÃO SIMULTÂNEA — NO BANCO, não em memória. */
 export async function renovarComTravaDeBanco(p: {
   admin: Admin;
   orgId: string;
@@ -296,26 +242,16 @@ export async function renovarComTravaDeBanco(p: {
       token_type: renovados.token_type ?? (typeof json.token_type === "string" ? json.token_type : "Bearer"),
     };
     // O `expires_at` do token NOVO e o marco que fecha a janela desta rotação
-    // (#3371, fatia 5). É o que impede o turno seguinte de rotacionar outra vez
-    // com o par que este POST acabou de receber — e o que faz a condição de
-    // necessidade olhar o token novo, não o que foi lido antes da trava.
+    // (#3371, fatia 5).
     renovados = {
       ...renovados,
       proxima_renovacao_em: proximaRenovacaoEm(renovados.expires_at),
     };
   } catch (erro) {
     // A renovação falhou — e o MOTIVO fica registrado (#3371, fatia 3).
-    //
-    // Antes este `catch` era mudo e devolvia `falha` para tudo: refresh
-    // revogado, `invalid_grant`, DNS fora do ar e timeout ficavam idênticos. No
-    // incidente do cliente Obralivre a renovação tentou ~500 vezes em ~26 h e
-    // não sobrou UMA linha dizendo por quê — a tela mostrava `validation_error`
-    // vazio e o log, nada.
     const motivoDetalhe = detalheDaRecusaDeRenovacao(erro);
     // Devolve o relógio de aprovação ao valor lido, para que a próxima
-    // tentativa não espere 30 s por uma trava que ninguém segura — e grava o
-    // motivo no MESMO update, porque `validation_error` é o campo que a tela de
-    // Credenciais mostra a quem vai reconectar a conta.
+    // tentativa não espere 30 s por uma trava que ninguém segura — e grava o …
     await p.admin
       .from("ai_provider_credentials")
       .update({
@@ -325,8 +261,7 @@ export async function renovarComTravaDeBanco(p: {
       .eq("id", p.credentialId)
       .eq("organization_id", p.orgId);
     // Só o rótulo: a mensagem do provedor pode carregar o refresh_token
-    // recusado, e log não é lugar de segredo. Nada de access_token, nada de
-    // cabeçalho de autorização.
+    // recusado, e log não é lugar de segredo.
     logger.warn("[assinatura] renovação recusada — o motivo fica registrado", {
       organization_id: p.orgId,
       credential_id: p.credentialId,
@@ -347,34 +282,17 @@ export async function renovarComTravaDeBanco(p: {
   });
   if (!gravado.ok) {
     // A troca com o provedor deu certo e a gravação não: o motivo tem nome
-    // próprio, senão este caso (credencial que não aceita o par novo) ficaria
-    // indistinguível de "a OpenAI recusou o token".
+    // próprio, senão este caso (credencial que não aceita o par novo) ficaria …
     return { ok: false, motivo: "falha", motivoDetalhe: "credential_nao_gravada" };
   }
 
-  // O login voltou: o aviso único da Central fecha aqui (#3371, fatia 2). É o
-  // ponto por onde passam o botão de revalidar, a renovação automática e a do
-  // turno — sem isto, um timeout passageiro deixava o aviso aberto para sempre
-  // depois que a renovação seguinte deu certo. Best-effort: a rotação já gravou.
+  // O login voltou: o aviso único da Central fecha aqui (#3371, fatia 2).
   await fecharAvisoDaAssinatura(p.admin, p.orgId).catch(() => "falhou");
 
   return { ok: true, tokens: renovados };
 }
 
-/**
- * RENOVA AGORA, PORQUE O PROVEDOR ACABOU DE RECUSAR O TOKEN (#3371, fatia 4).
- *
- * É o caminho do 401 DENTRO do turno: o `401 · Provided authentication token is
- * expired` que o cliente Obralivre recebeu em 107 turnos seguidos. A renovação
- * proativa (`lerLoginCodexRenovandoSeProxima`, acima) só olha a janela de
- * vencimento — quando o token venceu por outro motivo, ou quando a janela passou
- * sem ninguém chamar, ela não tem o que fazer, e a chamada caía na política de
- * reserva sem NUNCA tentar renovar.
- *
- * Usa a MESMA trava de banco da renovação automática e do botão de revalidar:
- * um POST por janela, em qualquer processo. `userId: null` porque quem pediu foi
- * o turno, não uma pessoa — a auditoria não inventa autor.
- */
+/** RENOVA AGORA, PORQUE O PROVEDOR ACABOU DE RECUSAR O TOKEN (#3371, fatia 4). */
 export async function renovarAssinaturaNoTurno(p: {
   admin: Admin;
   orgId: string;
@@ -399,22 +317,6 @@ export async function renovarAssinaturaNoTurno(p: {
 /**
  * LÊ o par da empresa e, quando a janela de renovação abriu, RENOVA antes de
  * devolver — é este que o caminho do agente chama (#1639, parte 2).
- *
- * Duas decisões aqui, e só duas:
- *
- *  1. **`userId: null`.** Ninguém pediu esta renovação: é o relógio batendo na
- *     janela de 8 dias, dentro de uma chamada de conversa. A auditoria grava
- *     `null` de propósito, e não um usuário qualquer — quem nunca pediu nada não
- *     pode aparecer como quem pediu. O caminho MANUAL (botão "revalidar" em
- *     `revalidate/route.ts`) continua levando o `userId` de quem clicou.
- *  2. **Falha de renovação não derruba a leitura.** O token atual ainda pode
- *     valer; se estiver vencido, a chamada cai na reserva pela política que já
- *     existe (`decidirQuedaDoProvedor`). Derrubar o turno aqui seria trocar um
- *     problema de manutenção por um cliente sem resposta.
- *
- * A trava contra renovação simultânea é a DO BANCO (`renovarComTravaDeBanco`),
- * por uma razão de topologia: `app`, `worker` e `scheduler` são contêineres
- * separados, e um `Map` de processo não os atravessa.
  */
 export async function lerLoginCodexRenovandoSeProxima(p: {
   admin: Admin;
@@ -425,18 +327,14 @@ export async function lerLoginCodexRenovandoSeProxima(p: {
   const tokens = await lerLoginCodex(p);
   if (tokens === null) return null;
   // `precisaRenovar` e não `renovacaoProxima`: a janela de 8 dias é maior que a
-  // vida do access_token, então a régua antiga respondia "renove" em TODO turno
-  // logo depois de rotacionar (#3371, fatia 5 — ~500 POSTs em ~26 h). O marco
-  // gravado na rotação é quem fecha a janela daquele par.
+  // vida do access_token, então a régua antiga respondia "renove" em TODO turno …
   if (!precisaRenovar(tokens, p.agora)) return tokens;
 
   const linha = await linhaDoLogin(p.admin, p.orgId);
   if (linha === null) return tokens;
 
   let renovados: TokensDoCodex | null = null;
-  // O motivo da recusa atravessa o `throw` para chegar ao log deste nível: o
-  // caminho automático não tem quem leia o retorno, e um `catch` sem motivo era
-  // exatamente o silêncio do incidente (#3371, fatia 3).
+  // O motivo da recusa atravessa o `throw` para chegar ao log deste nível:
   let motivoDaRecusa: string | null = null;
   try {
     await renovarSeProxima({
@@ -463,12 +361,7 @@ export async function lerLoginCodexRenovandoSeProxima(p: {
     });
   } catch (erro) {
     // Renovação recusada, em curso noutro processo ou módulo desligado no meio
-    // do caminho. O token que já temos segue em uso; a queda, se for o caso,
-    // acontece na política da reserva e não aqui.
-    //
-    // O MOTIVO vai para o log (#3371, fatia 3): este `catch` é o último ponto
-    // em que a recusa ainda tem nome. `organizacao` + rótulo bastam para o
-    // plantão saber se reconecta a conta (revogado) ou espera (rede).
+    // do caminho. O token que já temos segue em uso;
     logger.warn("[assinatura] a renovação automática não renovou — o token atual segue em uso", {
       organization_id: p.orgId,
       motivo: motivoDaRecusa ?? detalheDaRecusaDeRenovacao(erro),

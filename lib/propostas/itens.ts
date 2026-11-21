@@ -21,13 +21,7 @@ export type ResolverItensResultado =
 
 /**
  * Ponto ÚNICO de resolução de preço de item de proposta — a rota de criação,
- * a rota de edição e a ferramenta MCP da IA chamam esta função e nenhuma
- * delas volta a calcular preço por conta própria (C3, D5 + §5.1/5.2).
- *
- * Preço de item com `product_id` vem SEMPRE do catálogo, nunca do `it`
- * recebido — mesmo que o chamador (IA ou payload adulterado) tenha mandado
- * um valor. `product_id` que não resolve na organização recusa o item
- * inteiro, para nunca aceitar produto de outra empresa nem inventar preço.
+ * a rota de edição e a ferramenta MCP da IA chamam esta função e nenhuma …
  */
 export async function resolverItensDaProposta(
   db: SupabaseClient,

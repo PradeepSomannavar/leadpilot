@@ -1,32 +1,6 @@
 /**
  * Reprocessa o arquivo de webhook do canal por QR que o banco recusou por um
- * instante — a primeira metade do cron `app/api/v1/cron/webhook-replay` (a
- * segunda, a entrada que responde antes de processar, mora em
- * `./reprocessar-entradas-aceitas.ts`).
- *
- * Mora em `lib/channels/` porque precisa nomear o transporte (a ingestão, o
- * contrato do envelope, o valor de `provider` no arquivo), e esta é a fronteira
- * onde isso é permitido (`docs/doctrine/restricao-de-canal.md`, invariante 1).
- * A rota fica só com autenticação e auditoria.
- *
- * A rota do webhook já devolve 503 quando o banco falha de forma transitória, e
- * o transporte reentrega — mas por pouco tempo (segundos, não minutos). Um banco
- * fora por mais que isso (reinício, backup, troca de servidor) perdia a mensagem
- * mesmo com o 503. O arquivo cru dela, porém, continua em `webhook_events_log`,
- * marcado `error` com o prefixo `transitoria:` por `lib/waha/desfecho-do-webhook.ts`.
- *
- *   - relê essas linhas (recebidas há mais de `ESPERA_MS`, para não disputar com
- *     a reentrega do próprio transporte) e as passa pela MESMA ingestão da rota;
- *   - a reentrega é segura: `unique (organization_id, external_id)` transforma a
- *     mensagem que já entrou por outro caminho num `23505`, tratado como dedup;
- *   - a cada falha transitória soma uma tentativa; em `MAX_TENTATIVAS` a linha
- *     vira `dead` e a organização recebe UM aviso na Central (família
- *     `MENSAGEM_QUE_NAO_ENTROU`) — desistir calado recriaria o defeito;
- *   - para na terceira falha transitória seguida da rodada: se o banco ainda não
- *     voltou, martelar as outras linhas só gasta o banco que está se recuperando.
- *
- * A ordem e o corte usam `received_at`: `webhook_events_log` não tem
- * `created_at` (`supabase/baseline.sql`, `create table public.webhook_events_log`).
+ * instante — a primeira metade do cron `app/api/v1/cron/webhook-replay` (a …
  */
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { avisoDeEventoMorto, MENSAGEM_QUE_NAO_ENTROU } from "@/lib/event-log/aviso-de-evento-morto";

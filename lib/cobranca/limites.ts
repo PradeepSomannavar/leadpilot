@@ -8,20 +8,6 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 /**
  * LIMITES DO PLANO NO APP — a língua entre os gatilhos do banco e as telas
  * (spec da cobrança do revendedor §5).
- *
- * Quem RECUSA é o banco: `trg_trava_assentos_do_plano` e
- * `trg_trava_canais_do_plano` levantam SQLSTATE `PT402` com a mensagem
- * `limite_do_plano:<recurso>:<teto>`. Este módulo só traduz a recusa para
- * 409 `plan_limit_reached` com a frase que diz o número e o caminho.
- *
- * ⚠️ A leitura é pela MENSAGEM, e não pelo SQLSTATE: `savePartnerSession` e
- * `saveGraphPartnerSession` devolvem só `error.message` à rota, e o código não
- * sobrevive até ela. A mensagem é o contrato; `limites.test.ts` confere no
- * `baseline.sql` que os gatilhos a escrevem assim, e os invariantes
- * `cobranca-assentos`/`cobranca-canais` conferem a mensagem que o Postgres entrega.
- *
- * Desde a PR 3a a empresa troca de plano sozinha: a frase aponta o item de menu
- * "Plano e cobrança".
  */
 
 export type RecursoComLimite = Extract<RecursoDoPlano, "assentos" | "canais">;
@@ -75,8 +61,7 @@ export function traduzirLimiteDoPlano(erro: unknown, idioma: Idioma): LimiteDoPl
 
 /**
  * O teto vigente do recurso. `null` = sem limite: cobrança desligada, org sem
- * assinatura (isenta) ou plano sem teto. Erro de banco LANÇA — quem chama decide
- * se aquilo é aviso (segue) ou trava.
+ * assinatura (isenta) ou plano sem teto.
  */
 export async function lerLimiteDoPlano(
   db: SupabaseClient,

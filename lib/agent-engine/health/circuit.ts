@@ -1,36 +1,4 @@
-/**
- * Circuito de saúde do número (F2-26; blueprint risco nº 1, achado 5.2). Tick
- * periódico que, por número/sessão, computa em janela móvel (knobs) o block rate e o
- * response rate e decide HOLD/UNHOLD de outbound — mitigação ATIVA do risco de ban.
- *
- * É um tick PRÓPRIO (runHealthLoop no main.ts), separado do watchdog (F2-14): a saúde
- * de entregabilidade é uma dimensão ORTOGONAL ao status-WORKING (um número WORKING
- * pode estar queimando). Reusa a primitiva de hold da F2-14 (enforceHolds, reason-
- * aware): o job fica retido sob QUALQUER hold e só é liberado quando NENHUM está
- * ativo — os dois nunca brigam pelo run_after. A fila RETÉM, nunca dropa (ban é
- * operação normal; segurar é não-destrutivo — o humano resolve).
- *
- * Fontes HONESTAS (só o que já é drenado/medido — nada inventado):
- *   - block rate = send_ledger.status='vetoed' (is_blocked, F2-06) / total de
- *     tentativas de outbound do número na janela. Atribuição ao número: exists em
- *     conversations (contact_id + channel_session_id) — o vínculo durável
- *     contato↔sessão no CRM, incluindo as conversas de GRUPO da mesma sessão
- *     (#2729: o envio do grupo queima o mesmo número, e o circuito é do número).
- *     É o sinal por-envio do "outbound que virou is_blocked"; contacts.is_blocked
- *     é o estado por-contato.
- *   - response rate = contatos (do número) contatados (send_ledger 'accepted') que
- *     responderam (evento ai_agent.dispatch_requested no event_log, F2-05) / contatados.
- *     ponytail: é um PROXY (janela grosseira; conversa iniciada por inbound infla o
- *     numerador) — por isso responseRateFloor nasce 0 (off, opt-in por número). Só
- *     vira circuito quando o operador o calibra com dado real; até lá é só observado.
- *
- * Estado (channel_session_health, 0012): health_hold_active + reason + held_at (base
- * do cool-down) + released_at (NULL = número novo, nunca liberado → nasce em hold).
- * Retomada: MANUAL (humano resolve o inbox_item → o próximo tick libera) ou
- * AUTOMÁTICA (cool-down decorrido E métricas recuperadas → libera e auto-resolve o
- * item). Número novo (born-held) só libera manualmente — a liberação inicial é ato
- * explícito de go-live (o gate F4-10 usa exatamente este mecanismo).
- */
+/** Circuito de saúde do número (F2-26; blueprint risco nº 1, achado 5.2). */
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type pg from 'pg';
@@ -55,8 +23,7 @@ function errMsg(err: unknown): string {
 
 /**
  * Valida o shape do jsonb de knobs (defesa em profundidade com o CHECK da 0012, que
- * só garante "é objeto"). Não-objeto → null (o load usa defaults + warn); objeto →
- * merge por campo sobre os defaults conservadores. Espelha spinning/store.ts.
+ * só garante "é objeto"). Não-objeto → null (o load usa defaults + warn);
  */
 function parseHealthKnobs(value: unknown): HealthKnobs | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -106,18 +73,7 @@ interface SessionRates {
 
 /**
  * Computa block/response rate do número na janela — só de fontes já drenadas/medidas.
- * Atribuição send_ledger→número: `exists` em conversations (contact_id +
- * channel_session_id) — send_ledger não guarda a sessão; a conversa do contato
- * naquele número é o vínculo durável. **Inclui as conversas de GRUPO da mesma
- * sessão (#2729)**: com a chave do grupo ligada a IA envia por ali, e um envio
- * que o circuito não vê é um bloqueio que ele não pausa antes de acontecer —
- * a conta passa a ser do NÚMERO, que é quem queima. Inbound via evento
- * ai_agent.dispatch_requested no event_log do CRM (payload.channel_session_id/
- * contact_id — as chaves que lib/waha/ingest.ts e o ingest de grupo emitem).
- *
- * @internal exportada para o invariante `saude-do-numero-conta-o-grupo`: a régua
- * é o SQL, então o teste tem de rodá-lo contra um Postgres de verdade — um dublê
- * de `query` provaria só que a função sabe chamar um dublê.
+ * Atribuição send_ledger→número:
  */
 export async function computeSessionRates(
   db: pg.Pool,
@@ -184,10 +140,7 @@ function pct(fraction: number): string {
 
 /**
  * O item que a trava de número novo abre na Central. É o ÚNICO sinal na tela de
- * que os retornos automáticos do número pararam, e por isso nasce `warn`, não
- * `info` (doc 109): no nível informação ele era o mais fácil de ignorar, e o
- * texto antigo não dizia que nada saía. Traduzido pelo idioma da organização
- * (título e corpo saem do banco como foram gravados, nunca por `t()` na tela).
+ * que os retornos automáticos do número pararam, e por isso nasce `warn`, não …
  */
 export const TITULO_DO_GO_LIVE = 'New number awaiting release (go-live)';
 // Uma linha só, sem `+`: a catraca do espanhol só resolve const de topo literal.
@@ -236,8 +189,7 @@ interface HealthRow {
 
 /**
  * Decide e aplica a transição de UMA sessão sob lock (FOR UPDATE) — dois ticks
- * concorrentes serializam na row do espelho, então nunca duplicam item nem hold.
- * Devolve o delta {held, released, alerts} desta sessão.
+ * concorrentes serializam na row do espelho, então nunca duplicam item nem hold. …
  */
 async function evaluateSession(
   harness: pg.Pool,
@@ -355,9 +307,7 @@ async function evaluateSession(
         delta.released = 1;
       } else {
         // Item aberto antes de o aviso subir para `warn`: reescrito UMA vez com o
-        // texto de hoje — quem atualiza com número ainda em aquecimento precisa
-        // ver que os retornos pararam. Depois disso o filtro `severity = 'info'`
-        // não casa mais nada.
+        // texto de hoje — quem atualiza com número ainda em aquecimento precisa …
         const item = textoDoGoLive(await idiomaDaOrg());
         await client.query(
           `update agent_inbox_items set severity = 'warn', title = $3, body = $4
@@ -402,10 +352,7 @@ async function evaluateSession(
 
 /**
  * Um tick do circuito: para cada número do espelho, computa taxas → decide hold/unhold
- * (sob lock) → enforce dos holds (reason-aware, uma vez no fim). Idempotente; um tick
- * perdido é recuperado no seguinte. Erro numa sessão não derruba as demais.
- * ponytail: laço por sessão (N minúsculo no MVP: 1 número piloto); se um tenant tiver
- * muitos números, o upgrade é uma agregação set-based — não antes de precisar.
+ * (sob lock) → enforce dos holds (reason-aware, uma vez no fim). Idempotente;
  */
 export async function channelHealthTick(harness: pg.Pool, log?: Logger): Promise<HealthTickResult> {
   const result: HealthTickResult = {

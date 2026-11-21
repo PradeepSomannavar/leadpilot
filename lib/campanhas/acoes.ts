@@ -1,16 +1,6 @@
 /**
  * As AÇÕES da campanha — preparar, iniciar, agendar, pausar, retomar, cancelar,
  * duplicar e testar.
- *
- * Moram aqui, e não em oito rotas, porque as oito fazem a mesma coisa em volta:
- * carregar a campanha da organização certa, perguntar à máquina de estados se a
- * transição vale, escrever, auditar. Espalhado, esse "em volta" diverge — e o
- * dia em que uma rota esquecer de conferir o estado é o dia em que uma campanha
- * cancelada volta a enviar.
- *
- * Cada função devolve `{ ok: false, codigo, mensagem, status }` em vez de lançar:
- * a rota traduz para `fail()` sem interpretar exceção, e o motivo chega ao
- * operador com o texto real (Regra nº 1).
  */
 import { randomUUID } from "node:crypto";
 
@@ -84,8 +74,7 @@ export type Recusa = {
   status: number;
   /**
    * O que a ação JÁ gravou antes de falhar. Só o cancelamento parcial preenche:
-   * a campanha virou `cancelled` e a fila não fechou. A rota audita isto — o
-   * estado mudou, e a trilha não pode dizer que nada aconteceu.
+   * a campanha virou `cancelled` e a fila não fechou.
    */
   gravado?: Record<string, unknown>;
 };
@@ -137,9 +126,7 @@ function recusaDeTransicao(de: StatusDaCampanha, para: StatusDaCampanha): Recusa
 /** O que toda campanha precisa ter antes de qualquer envio — inclusive o de teste. */
 function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
   // E2a (#3441) entrega CONTEÚDO e PÚBLICO; o despacho do e-mail é a fatia
-  // seguinte. Preparar/agendar uma campanha de e-mail agora só criaria um
-  // snapshot que nenhum worker sabe mandar — a recusa é explícita, e não um
-  // silêncio que alguém interpretaria como "quase pronto".
+  // seguinte.
   if (c.message_mode === "email") {
     return {
       ok: false,
@@ -180,9 +167,7 @@ function faltaParaEnviar(c: CampanhaCarregada): Recusa | null {
 
 /**
  * O modelo da campanha oficial, conferido AGORA — entre salvar e preparar a
- * plataforma pode ter pausado o modelo, ou alguém pode ter apagado a definição.
- * A mesma conferência de salvar (`conferirModeloDaCampanha`). Campanha de texto
- * devolve `{ ok: true }` sem modelo.
+ * plataforma pode ter pausado o modelo, ou alguém pode ter apagado a definição. …
  */
 export async function modeloDaCampanha(
   admin: SupabaseClient,
@@ -441,8 +426,7 @@ export async function cancelarAcao(
   agora: Date,
 ): Promise<Desfecho<{ cancelados: number; reconciliado?: true }>> {
   // Repetir o cancelamento não desfaz nada: termina de fechar a fila que uma
-  // tentativa anterior deixou aberta (a campanha já estava gravada `cancelled`
-  // quando o fechamento dos destinatários falhou). Sem pendência, continua 409.
+  // tentativa anterior deixou aberta (a campanha já estava gravada `cancelled` …
   if (c.status === "cancelled") return reconciliarFila(admin, c, agora);
   const recusa = recusaDeTransicao(c.status, "cancelled");
   if (recusa) return recusa;
@@ -458,10 +442,7 @@ export async function cancelarAcao(
   // mais esta campanha, então não há corrida com o worker por estes pendentes.
   const fila = await fecharFila(admin, c.id, agora);
   // Por broadcast, a lista está com o provedor: cancelar lá o que ainda não
-  // saiu, trazer o último retrato e fechar quem ficou `sending` (migration 0712).
-  // Numa transmissão todo mundo está `sending` — sem somar estes, o operador
-  // via «0 cancelados» com o cancelamento feito. Roda mesmo com a fila aberta:
-  // a repetição só fecha a fila, e o provedor não pode ficar mandando.
+  // saiu, trazer o último retrato e fechar quem ficou `sending` (migration 0712). …
   const fechadosNaTransmissao = await encerrarTransmissao(admin, c, agora);
   if (!fila.ok) {
     return filaNaoFechada({ cancelados: fechadosNaTransmissao, fila_fechada: false });
@@ -488,12 +469,7 @@ async function fecharFila(
   return { ok: true, fechados: (data ?? []).length };
 }
 
-/**
- * A campanha já está `cancelled`: só a fila que sobrou é fechada. Não mexe em
- * `cancelled_at` da campanha (o histórico do cancelamento fica como foi), nem
- * em quem está `sending` (pode estar na borda externa), nem no provedor — o
- * broadcast foi encerrado na primeira tentativa.
- */
+/** A campanha já está `cancelled`: só a fila que sobrou é fechada. */
 async function reconciliarFila(
   admin: SupabaseClient,
   c: CampanhaCarregada,
@@ -562,14 +538,7 @@ export async function duplicarAcao(
   return { ok: true, id: (data as { id: string }).id };
 }
 
-/**
- * O teste: a MESMA conexão, o MESMO renderizador, a MESMA camada de envio.
- *
- * Um teste que passasse por outro caminho provaria o outro caminho. E ele não
- * toca nos contadores da execução oficial — não cria destinatário, não gasta
- * fila —, mas gasta o ritmo do número, porque para o WhatsApp é uma mensagem
- * como qualquer outra.
- */
+/** O teste: a MESMA conexão, o MESMO renderizador, a MESMA camada de envio. */
 export async function testarAcao(
   admin: SupabaseClient,
   c: CampanhaCarregada,
@@ -629,8 +598,7 @@ export async function testarAcao(
   const modelo = doModelo.modelo;
 
   // Os campos personalizados que o TEXTO usa entram aqui pelo MESMO caminho da
-  // prévia: teste que não resolvia `{{lead.gancho}}` reprovaria o texto que o
-  // envio manda certo. Com modelo, quem diz se o negócio entra é o mapa.
+  // prévia:
   const campos = await camposDoDestinatario(admin, {
     organizationId: c.organization_id,
     contactId: linha.id,

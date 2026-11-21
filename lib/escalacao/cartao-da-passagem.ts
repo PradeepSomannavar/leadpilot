@@ -1,46 +1,4 @@
-/**
- * O CARTÃO "POR QUE A IA PASSOU PARA VOCÊ" — a decisão, fora do JSX.
- *
- * ═══ O que este módulo é ═══
- *
- * Uma função pura que recebe as linhas de `passagens_de_atendimento` daquela
- * conversa mais QUEM está olhando, e devolve o que a tela desenha: o estado do
- * episódio, as seções que existem, a frase do motivo em português e — o mais
- * importante — QUAL gesto oferecer. Nenhum I/O, nenhum React.
- *
- * ═══ Por que a decisão não mora no componente ═══
- *
- *   1. **Vocabulário de banco é proibido em tela.**
- *      `tests/unit/passagem-motivo-em-portugues.test.ts` varre `app/`,
- *      `components/` e `hooks/` procurando os códigos de `MOTIVOS_DA_PASSAGEM` e
- *      `MOTIVOS_DO_AVISO`. Um `motivo_codigo === "suspected_optout"` dentro do
- *      JSX reprova aquele gate, e ele está certo em reprovar: o código existe
- *      para a constraint recusar lixo, não para alguém ler. Aqui, em `lib/`, a
- *      comparação é legítima — e fica num lugar só.
- *   2. **A matriz é grande.** Sete estados × três posições de quem olha. Medir
- *      isso por render é caro e dá falso vermelho de layout; medir por `expect`
- *      numa função pura é uma linha por caso.
- *
- * ═══ O gesto: a decisão que mais custa se sair errada ═══
- *
- * Três armadilhas, todas com custo real:
- *
- *   · **Opt-out.** Um cartão que convida a "assumir e responder" empurra alguém
- *     a escrever para quem acabou de pedir para parar de receber mensagens. Por
- *     isso `suspected_optout` NUNCA oferece o convite de responder, em nenhuma
- *     combinação de dono — o gesto vira conferir o bloqueio na ficha.
- *   · **Conversa que já tem dono.** "Assumir e responder" ali oferece um gesto
- *     que a rota recusa. O cartão passa a dizer quem atende; o gesto que existe
- *     (transferir) mora no cabeçalho, e apontar para ele é mais honesto que
- *     duplicá-lo.
- *   · **Episódio fechado.** Passagem reconhecida (ou devolvida ao automático) é
- *     história: ela informa e não pede nada.
- *
- * ═══ O que este módulo NÃO decide ═══
- *
- * Como aquilo vira pixels. Isso é de `components/inbox/PassagemCard.tsx`, e a
- * prova de que a tela mostra o que a função decidiu é a prova em tela (DoD 12).
- */
+/** O CARTÃO "POR QUE A IA PASSOU PARA VOCÊ" — a decisão, fora do JSX. */
 import {
   FRASE_DO_MOTIVO,
   FRASE_DO_MOTIVO_DO_AVISO,
@@ -83,11 +41,7 @@ export interface QuemOlha {
   donoNome: string | null;
 }
 
-/**
- * O gesto que o cartão oferece. União discriminada de propósito: cada braço
- * carrega o que a tela precisa para desenhá-lo, e acrescentar um novo obriga o
- * componente a tratá-lo.
- */
+/** O gesto que o cartão oferece. União discriminada de propósito: */
 export type AcaoDoCartao =
   | { tipo: "assumir_e_responder" }
   | { tipo: "abrir_contato" }
@@ -137,15 +91,7 @@ function texto(valor: string | null | undefined): string | null {
   return limpo === "" ? null : limpo;
 }
 
-/**
- * As tentativas, item a item, DESCARTANDO o que não casa com o schema.
- *
- * `tentativas` é `jsonb` gravado a partir do que o modelo (ou um agente MCP
- * externo) escreveu, e o CHECK do banco garante só que é um array. Um
- * `parse` do array inteiro derrubaria o cartão por causa de um item torto — e o
- * motivo e a fala do cliente, que é o que a pessoa precisa ler, iriam junto.
- * Falhar fechado na AÇÃO, aberto na INFORMAÇÃO.
- */
+/** As tentativas, item a item, DESCARTANDO o que não casa com o schema. */
 function tentativasLegiveis(cru: unknown): TentativaDaPassagem[] {
   if (!Array.isArray(cru)) return [];
   const boas: TentativaDaPassagem[] = [];
@@ -163,8 +109,7 @@ function estadoDe(p: PassagemDaConversa): CartaoDaPassagem["estado"] {
 
 /**
  * A cascata de LGPD grava o rótulo em `body`, que é a coluna `not null` e a
- * única que ela garante ter reescrito. Um clone antigo pode ter sobra nas
- * outras — e sobra não pode ressuscitar na tela de quem atende.
+ * única que ela garante ter reescrito.
  */
 function foiAnonimizada(p: PassagemDaConversa): boolean {
   return p.body.trimStart().startsWith(ROTULO_DE_ANONIMIZADO);
@@ -190,13 +135,7 @@ function acaoDe(input: {
 const TITULO_PADRAO = "Why the AI handed this to you";
 const TITULO_OPT_OUT = "The client may have asked to stop receiving messages";
 
-/**
- * Monta os cartões de UMA conversa, em ordem cronológica.
- *
- * A ordenação é feita aqui e não confiada à rota: o cartão entra no fio da
- * conversa, que é cronológico, e um cartão fora de ordem diria que a IA passou a
- * conversa depois de já ter passado.
- */
+/** Monta os cartões de UMA conversa, em ordem cronológica. */
 export function montarCartoesDaPassagem(
   passagens: readonly PassagemDaConversa[],
   quem: QuemOlha,

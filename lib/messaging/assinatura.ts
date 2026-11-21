@@ -1,46 +1,4 @@
-/**
- * Assinatura do emissor nas mensagens enviadas ao cliente (issue #2066).
- *
- * Quando uma mensagem é enviada ao WhatsApp, quem fala aparece em negrito na
- * linha de cima (`*Nome*\n`), com o texto logo abaixo — para o cliente saber
- * com quem está falando quando a conversa passa de um atendente para outro ou
- * para a IA.
- *
- * ## Config é OPT-IN, e só o `true` LIGA
- *
- * Moram em `organizations.settings.assinatura_mensagens`:
- *
- * ```json
- * {
- *   "assinatura_mensagens": {
- *     "humanos": true,
- *     "ia": true,
- *     "nome_ia": "Assistente Virtual",
- *     "por_agente": false
- *   }
- * }
- * ```
- *
- * Seguindo a régua da casa (ver `colegasPodemMexerNaAgendaLigado` em
- * `lib/schemas/settings.ts`), **só o booleano `true` liga**: ausente, `false`,
- * a string `"true"` ou qualquer lixo é desligado — e, sendo o default `{}`
- * (tudo desligado), toda organização que já existia antes ganha o recurso sem
- * comportamento novo até um admin ligar. É decisão deliberada: uma assinatura
- * automática que o operador não pediu seria a mesma classe de surpresa que
- * quem liga a feature não controla.
- *
- * `por_agente` (#3310) segue a mesma régua: desligado, a IA assina com
- * `nome_ia`, como sempre; ligado, assina com o nome de cada agente que enviou
- * (`nome_ia` vira a reserva). Decisão do dono (doc 191, opção B): o nome que o
- * operador escolheu não muda sozinho numa atualização.
- *
- * ## O que este módulo NÃO decide
- *
- * Este módulo é puro (não toca banco nem rede): a decisão de LER o settings,
- * resolver o nome do atendente (`nomesDosAtendentes`) e aplicar a assinatura
- * SÓ ao texto que vai ao canal (nunca ao `messages.body` gravado) é do
- * chamador — `app/api/v1/messages/_handler.ts`.
- */
+/** Assinatura do emissor nas mensagens enviadas ao cliente (issue #2066). */
 import { z } from "zod";
 
 export interface ConfigAssinatura {
@@ -78,8 +36,7 @@ export function configAssinatura(settings: unknown): ConfigAssinatura {
 
 /**
  * As "iniciais em maiúsculo" do relato: a primeira letra de cada palavra em
- * maiúscula, o resto como veio. Não usa o title-case do JS porque ele rebaixa
- * "da" / "de" / "do" — e o relato pede iniciais, não um título próprio.
+ * maiúscula, o resto como veio.
  */
 export function capitalizarIniciais(nome: string): string {
   return nome
@@ -91,11 +48,7 @@ export function capitalizarIniciais(nome: string): string {
 
 /**
  * A linha de assinatura em negrito (`*Nome*\n`) que abre o que vai ao canal,
- * ou `null` quando não há o que assinar (config desligada para esta origem, ou
- * — no humano — o nome não pôde ser resolvido).
- *
- * A origem cobre só humano e IA: automação e sistemas externos ficam de fora,
- * como o relato pede.
+ * ou `null` quando não há o que assinar (config desligada para esta origem, ou …
  */
 export function linhaDeAssinatura(
   config: ConfigAssinatura,
@@ -121,8 +74,7 @@ export function linhaDeAssinatura(
 
 /**
  * Aplica a linha de assinatura sobre o texto que sai ao canal. Com assinatura
- * ausente ou texto vazio/nulo devolve o texto como veio — uma mídia sem legenda
- * não ganha uma linha de nome solta.
+ * ausente ou texto vazio/nulo devolve o texto como veio — uma mídia sem legenda …
  */
 export function aplicarAssinatura(
   assinatura: string | null,
@@ -134,8 +86,7 @@ export function aplicarAssinatura(
 
 /**
  * O que a porta de Configurações aceita gravar. O nome da IA não leva `*` nem
- * quebra de linha: qualquer um dos dois desmonta a linha `*Nome*\n` — o
- * negrito sai torto para o cliente e `semAssinatura` deixa de reconhecê-la.
+ * quebra de linha:
  */
 export const assinaturaEntradaSchema = z
   .object({
@@ -154,22 +105,7 @@ export const assinaturaEntradaSchema = z
 
 const LINHA_DE_ASSINATURA = /^\*[^*\n]+\*\n/;
 
-/**
- * O nome com que a IA assina quando `por_agente` está ligado (#3310).
- *
- * **O do AGENTE que enviou, e `nome_ia` como RESERVA.** `nome_ia` é um nome só
- * para a organização: numa conta com dois agentes no mesmo número (roteador de
- * intenção) o cliente lia o nome da agente A numa mensagem que a agente B
- * escreveu — e a conversa seguia com outra pessoa. A reserva vale para a
- * mensagem SEM agente (aviso do sistema, automação) e para quando a leitura do
- * nome falha; assinatura genérica é melhor que assinatura nenhuma, e muito
- * melhor que a errada.
- *
- * O nome do agente passa pela MESMA régua do `nome_ia` (`assinaturaEntradaSchema`):
- * `*` ou quebra de linha desmontam a linha `*Nome*\n` — o negrito sai torto para
- * o cliente e `semAssinatura` deixa de reconhecê-la na guarda de eco. A régua do
- * cadastro não alcança o nome do agente, então ela é aplicada na hora de assinar.
- */
+/** O nome com que a IA assina quando `por_agente` está ligado (#3310). */
 export function nomeDaAssinaturaDaIA(
   config: ConfigAssinatura,
   nomeDoAgente?: string | null,
@@ -184,8 +120,7 @@ const NOME_QUE_DESMONTA_A_LINHA = /[*\r\n]/;
 
 /**
  * O texto sem a linha de assinatura do começo, se houver. Quem precisa é a
- * guarda de eco da ingestão do canal: o eco devolve o que SAIU
- * (`*Nome*\ntexto`), e `messages.body` guarda só `texto`.
+ * guarda de eco da ingestão do canal:
  */
 export function semAssinatura(texto: string): string {
   return texto.replace(LINHA_DE_ASSINATURA, "");

@@ -1,15 +1,4 @@
-/**
- * Valida uma credencial do canal oficial ANTES de gravá-la.
- *
- * Mora aqui por duas razões que se somam: a catraca (`scripts/lint-channels.ts`)
- * proíbe nome de provider fora de `lib/channels/` — ela me pegou com a chamada à
- * Graph API dentro da rota — e a rota não deve saber com quem fala. Ela pergunta
- * "essa credencial presta?"; quem sabe como responder é o canal.
- *
- * Gravar primeiro e descobrir depois é o que faz o operador achar que conectou e só
- * entender que não na primeira mensagem que não sai, com o lead esperando do outro
- * lado. Esta é a mesma chamada que provou o ambiente na Fase 3b.
- */
+/** Valida uma credencial do canal oficial ANTES de gravá-la. */
 import { graphVersion } from "@/lib/graph-version";
 
 import { graphBaseUrl } from "./graph-base";
@@ -23,8 +12,7 @@ export async function validateMetaCredentials(input: {
   token: string;
   /**
    * Quando informado, a validação também pergunta se o número PERTENCE a esta WABA
-   * (issue #850, fatia F1). Opcional para não quebrar quem só quer saber se a
-   * credencial responde.
+   * (issue #850, fatia F1).
    */
   wabaId?: string;
   graphVersion?: string;
@@ -52,13 +40,7 @@ export async function validateMetaCredentials(input: {
       };
     }
 
-    // ─── O número pertence à WABA informada? ────────────────────────────────
-    // A checagem acima só pergunta se o NÚMERO responde à credencial. Conectar com
-    // o par trocado (número de uma conta e id de outra) grava uma sessão que ENVIA
-    // mas cujo webhook nunca chega: a Meta entrega na WABA à qual o número de fato
-    // pertence, e nenhuma rota desta instalação atende lá. É a pergunta que o
-    // override da fatia F1 torna obrigatória — ele aponta o webhook de um número
-    // pelo id, e o id não carrega a WABA. Quem responde é a Meta, não o operador.
+    // A checagem acima só pergunta se o NÚMERO responde à credencial.
     if (input.wabaId) {
       const pertence = await numeroPertenceAWaba({
         wabaId: input.wabaId,
@@ -82,15 +64,7 @@ export async function validateMetaCredentials(input: {
   }
 }
 
-/**
- * Este número está na lista de números DESTA WABA?
- *
- * `GET /{waba_id}/phone_numbers` é a única resposta direta que a Meta dá à pergunta
- * — o id do número não carrega a conta à qual pertence. Lista vazia é tratada como
- * "não pertence" com motivo próprio: credencial sem permissão na WABA devolve 200
- * com `data: []`, e dizer "não pertence" seria apontar o dedo para o operador
- * quando o problema é a credencial (mesma distinção de motivo da validação acima).
- */
+/** Este número está na lista de números DESTA WABA? */
 async function numeroPertenceAWaba(input: {
   wabaId: string;
   phoneNumberId: string;

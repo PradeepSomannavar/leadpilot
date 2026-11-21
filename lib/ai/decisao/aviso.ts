@@ -1,25 +1,6 @@
 /**
  * O AVISO DO JEV NA CENTRAL — para a falha que não passa sozinha, e que se
  * fecha sozinho quando o Jev volta a responder.
- *
- * Mora aqui, e não no worker de clima, para servir às duas pilhas pelo cliente
- * admin (o agent-engine já o usa): a tarefa do Jev que vier a avisar avisa pelo
- * MESMO aviso, e uma segunda cópia do dedupe abriria dois. HOJE só o worker do
- * clima abre e fecha: as tarefas do turno (a manipulação, o roteador) deixam a
- * falha que pede ação na "Última falha" do cartão, com o nome da tarefa. Com o
- * clima pausado, um aviso aberto antes da pausa só fecha quando ele religar.
- *
- * ═══ O TÍTULO É A CHAVE ═══
- *
- * `kind='other'` sem referência, e o título fixo como chave — o mesmo desenho de
- * `lib/agent-engine/edge/llm/run-model-call.ts`: kind novo exigiria reconstruir
- * o CHECK de `agent_inbox_items.kind`, e o título fixo faz uma chave recusada
- * virar UM aviso, não um por mensagem do dia. A busca casa o título em TODO
- * idioma visível (trocar o idioma não abre um segundo) e também os títulos
- * ANTIGOS (`TITULOS_ANTIGOS_DO_AVISO_DO_JEV`): sem eles, o aviso aberto numa
- * instalação que atualizou com ele na tela nunca mais se fecharia.
- *
- * Nunca lança: o aviso é o alerta, não a medição.
  */
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
@@ -43,27 +24,12 @@ export const TITULOS_DO_AVISO_DO_JEV = [
 /**
  * Organizações em que ESTE processo já sabe que não há aviso do Jev aberto.
  * Sem esta memória, cada medição bem-sucedida faria uma escrita na Central.
- *
- * ponytail: memória por processo. O dreno do agent-worker e o do cron são dois
- * processos; quem abriu o aviso é quem o esqueceu daqui, então é ele que o
- * fecha no próximo sucesso. Se um processo reiniciar, a primeira medição
- * confere uma vez.
  */
 const semAvisoDoJevAberto = new Set<string>();
 
 /**
  * Abre o aviso, ou ATUALIZA o aberto para o desfecho de agora (motivo, se a
- * reserva mediu, gravidade): sem isso, uma chave recusada coberta pela reserva
- * seguia dizendo "a IA de sempre mede no lugar dele" depois que a reserva
- * também caiu. O texto sai no idioma da organização porque a Central mostra o
- * corpo como veio.
- *
- * ponytail: busca e escrita em duas idas. Dois drenos medindo a mesma
- * organização no mesmo instante podem se encontrar no índice único parcial
- * `agent_inbox_other_por_titulo_aberto_unico` (migration 0539), que sustenta a
- * chave (org, título) deste grão: quem chega segundo recebe `23505`, que o
- * insert abaixo trata como "já havia aviso" — esta função nunca lança. Antes da
- * 0539 a corrida abria dois avisos iguais.
+ * reserva mediu, gravidade):
  */
 export async function avisarNaCentral(
   admin: Admin,
@@ -123,13 +89,7 @@ export async function avisarNaCentral(
   }
 }
 
-/**
- * O Jev voltou a responder: o aviso aberto deixa de ser verdade e se fecha. Sem
- * isto, depois de trocar a chave ou pôr crédito, a Central seguia dizendo que
- * o Jev parou até alguém fechá-la à mão.
- *
- * Só escreve na primeira medição depois de um aviso (ver `semAvisoDoJevAberto`).
- */
+/** O Jev voltou a responder: o aviso aberto deixa de ser verdade e se fecha. */
 export async function fecharAvisoDoJev(admin: Admin, organizationId: string): Promise<void> {
   if (semAvisoDoJevAberto.has(organizationId)) return;
   const { error } = await admin

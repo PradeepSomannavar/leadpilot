@@ -1,42 +1,12 @@
 /**
  * O ART. 15.º DO RGPD NO DOCUMENTO DE ACESSO — as alíneas que o relatório tem
  * de entregar, e de onde vem cada valor (issue #2340, continuação do doc 88).
- *
- * ─── O que o art. 15.º, n.º 1 pede ──────────────────────────────────────────
- *
- *   a) finalidades do tratamento .................. preenche o RESPONSÁVEL
- *   b) categorias de dados ....................... já sai no corpo do relatório
- *   c) destinatários ............................. preenche o RESPONSÁVEL
- *   d) prazo de conservação ...................... preenche o RESPONSÁVEL
- *   e) direitos de retificação, apagamento e oposição ... texto fixo da lei
- *   f) reclamação a uma autoridade de supervisão .. vem do PERFIL do país
- *   g) origem dos dados ......................... seção "Como seus dados
- *                                                  chegaram até nós"
- *   h) decisões automatizadas .................... os agentes de IA da org
- *
- * `b)` e `g)` ficaram de fora de propósito: o relatório já os entrega em outro
- * lugar. Este módulo é só a parte que faltava — a issue #2340 é a pré-condição
- * travada por `tests/unit/so-a-nuvemshop-cria-pedido-de-titular`.
- *
- * ─── Por que `settings.art15`, e não três colunas ────────────────────────────
- *
- * São textos de UM documento, preenchidos por quem responde por ele, sem tipo
- * e sem índice: um mapa em `organizations.settings` (jsonb, o mesmo lugar de
- * `settings.routing` e `settings.visibility_mode`) não custa migration nem
- * coluna nova, e quem já grava settings não ganha coluna para esquecer. O
- * schema Zod abaixo é a regra em um lugar só, como `routingConfigSchema`.
- *
- * Ausente o preenchimento o valor é `null` — e o relatório imprime "não
- * informado pelo controlador". Mentir numa alínea que a lei exige é pior do
- * que entregar a linha vazia: o titular vê que falta e o responsável vê o que
- * tem de preencher.
  */
 import { z } from "zod";
 
 /**
  * `organizations.settings.art15` — só as alíneas que o responsável preenche.
- * String vazia ou só espaço vira `null` (`trim`): campo com espaço não é
- * preenchimento.
+ * String vazia ou só espaço vira `null` (`trim`):
  */
 export const art15SettingsSchema = z.object({
   finalidades: z.string().trim().max(2000).nullish(),
@@ -61,9 +31,7 @@ const VAZIO: Art15DoControlador = {
 
 /**
  * Lê `organizations.settings.art15`. NUNCA lança: settings corrompido, string
- * no lugar de objeto ou valor fora do schema devolve o bloco vazio — o
- * documento sai com "não informado pelo controlador" em vez de derrubar um
- * export que já percorreu vinte tabelas (doutrina do `lerControlador`).
+ * no lugar de objeto ou valor fora do schema devolve o bloco vazio — o …
  */
 export function art15DoControlador(settings: unknown): Art15DoControlador {
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) return VAZIO;
@@ -77,16 +45,7 @@ export function art15DoControlador(settings: unknown): Art15DoControlador {
   };
 }
 
-/**
- * O cartão das alíneas (Configurações › Empresa) existe fora do Brasil. `null`
- * de país é Brasil (migration 0277) — a mesma convenção do seletor de
- * `tenant/_form.tsx`, para não depender do default implícito da coluna.
- *
- * Mora AQUI, e não no `_art15.tsx`: quem a chama é a página, que é Server
- * Component, e função exportada de módulo "use client" vira referência de
- * cliente no servidor — chamá-la lança "Attempted to call ... from the server"
- * e derruba a página inteira, inclusive no Brasil.
- */
+/** O cartão das alíneas (Configurações › Empresa) existe fora do Brasil. */
 export function alineasDoArt15Visiveis(pais: string | null): boolean {
   return (pais ?? "BR") !== "BR";
 }
@@ -96,9 +55,7 @@ export const NAO_INFORMADO_PELO_CONTROLADOR = "not provided by the controller";
 
 /**
  * A mesma frase no vocabulário do PAÍS: recebe `perfil.papel.controlador`
- * ("Controlador" → o texto brasileiro byte a byte; "Responsável pelo
- * tratamento" em Portugal). O PDF e o cartão de Configurações chamam esta
- * função, para a tela não prometer um texto que o documento não imprime.
+ * ("Controlador" → o texto brasileiro byte a byte;
  */
 export function naoInformadoPelo(papelDoControlador: string): string {
   return `not provided by the ${papelDoControlador.toLocaleLowerCase("pt-BR")}`;
@@ -106,25 +63,11 @@ export function naoInformadoPelo(papelDoControlador: string): string {
 
 /**
  * Alínea e) — o texto da lei, o mesmo para todo país que cita o art. 15.º.
- * Art. 15.º, n.º 1, al. e) do RGPD: direito de retificação (art. 16.º), de
- * apagamento (art. 17.º), de limitação do tratamento (art. 18.º) e de oposição
- * (art. 21.º), que este relatório acaba de exercer.
+ * Art. 15.º, n.º 1, al. e) do RGPD: direito de retificação (art.
  */
 export const DIREITOS_DA_ALINEA_E =
   "The right to ask the controller to rectify or erase your personal data and to restrict the processing concerning you, as well as the right to object to that processing (Articles 16, 17, 18 and 21 of the GDPR).";
 
-/**
- * A linha do n.º 3 que o relatório promete e que o worker cumpre: o `data.json`
- * sobe junto do `report.pdf` no mesmo diretório do bucket
- * (`workers/lgpd-export-worker.ts`), com TODAS as mensagens — ver
- * `messages_completas` em `lib/lgpd/export-collector.ts`.
- *
- * As palavras são as do n.º 3 no texto oficial pt-PT ("cópia dos dados pessoais
- * em fase de tratamento", "formato eletrónico de uso corrente"), conferido no
- * Jornal Oficial (L 119/1, 4.5.2016) em 2026-10-05. NÃO é "formato
- * estruturado [...] de leitura automática": essa é a fórmula do art. 20.º
- * (portabilidade). E NÃO diz "completa": as outras seções do `data.json` têm
- * teto de linhas, e as que o atingiram vêm listadas em `secoes_no_limite`.
- */
+/** A linha do n.º 3 que o relatório promete e que o worker cumpre: */
 export const COPIA_DO_NUMERO_3 =
   "A copy of your personal data being processed, in a commonly used electronic format, in the data.json file that accompanies this report (Art. 15(3)). Each section of the file has a maximum number of records; those that reached it, and may have more, are listed in secoes_no_limite.";

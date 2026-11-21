@@ -1,42 +1,6 @@
 /**
  * QUEM JÁ COMPROU NÃO É CAPTAÇÃO (#3644) — a regra, pura, e a leitura da última
  * venda.
- *
- * ═══ O defeito, medido ═══
- *
- * `garantirLeadDaConversa` decidia "é cliente?" só por `contacts.first_service_at`
- * (com a regra da agenda ligada). Quem COMPROU sem nunca ter agendado nada tem a
- * coluna nula, então a conversa do dia seguinte nascia no funil padrão —
- * "Aquisição › Abordagem" — como se a pessoa fosse lead frio. Em produção isso
- * distorce o funil de entrada (ele mede quem é novo) e esconde que a conversa é
- * pós-venda ou recompra.
- *
- * ═══ Por que a VENDA, e não mais uma data no contato ═══
- *
- * `crm_leads.status = 'won'` já é a verdade gravada de que houve compra, em
- * qualquer funil da organização, e o índice que a consulta usa já existe
- * (`crm_leads_org_contact`). Carimbar uma segunda coluna em `contacts` seria
- * criar um segundo lugar para o mesmo fato — e é daí que a divergência nasce
- * (a coluna ficaria para trás no dia em que o ganho for desfeito).
- *
- * ═══ O que este arquivo NÃO decide ═══
- *
- * O destino. Quem escolhe o funil continua sendo `funilDeEntrada`, com o
- * booleano que sai daqui — `is_client_pipeline`, ou o padrão quando não há
- * funil de clientes marcado. Nenhum nome de funil aparece neste arquivo.
- *
- * ═══ As duas decisões, e o que cada uma evita ═══
- *
- *   1. **cliente** — a conversa nasce no funil de clientes (ou no padrão, sem
- *      funil marcado). Evita medir recompra como captação.
- *   2. **pós-venda** (`pos_venda_dias`) — dentro da janela, NÃO nasce card
- *      nenhum: o "chegou certinho?" de dois dias depois da compra não é uma
- *      demanda nova. Fora da janela, ou com a janela em 0 (o padrão), nasce.
- *
- * ⚠️ TODA FALHA CAI NO COMPORTAMENTO DE ANTES: sem venda, sem data legível, sem
- * a chave ligada, o resultado é "não é cliente por venda" — e o lead nasce onde
- * nascia. Segurar a conversa por causa de uma leitura que falhou seria trocar um
- * funil errado (visível e corrigível) por uma pessoa que sumiu.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -75,14 +39,7 @@ const SEM_VENDA: DecisaoPelaVenda = {
 
 const UM_DIA_MS = 86_400_000;
 
-/**
- * Dias inteiros entre a venda e agora, nunca negativos.
- *
- * Data no FUTURO (relógio torto, importação com data errada) conta como `0`, e
- * não como "muito tempo atrás": é o lado que erra para o card nascer e para a
- * janela de pós-venda valer — o oposto seguraria a conversa por causa de um
- * carimbo que ninguém conferiu.
- */
+/** Dias inteiros entre a venda e agora, nunca negativos. */
 export function diasDesde(fechadaEm: string | null, agora: Date = new Date()): number | null {
   if (!fechadaEm) return null;
   const quando = new Date(fechadaEm).getTime();
@@ -97,15 +54,7 @@ function textoDoTempo(dias: number | null): string | null {
   return `${dias} ${dias === 1 ? "day" : "days"} ago`;
 }
 
-/**
- * O texto que a timeline mostra na atividade `lead_created`:
- *
- *   Cliente voltou a escrever · última venda há 12 dias (Vendas, R$ 1.200,00)
- *
- * Cada pedaço só entra se existir — nome de funil apagado, valor não informado
- * ou data ausente não deixam parêntese vazio nem "há null dias". O valor sai na
- * moeda do NEGÓCIO (`formatValorDoNegocio`), nunca convertido.
- */
+/** O texto que a timeline mostra na atividade `lead_created`: */
 export function motivoDaVolta(venda: VendaAnterior, dias: number | null): string {
   const partes: string[] = [];
   if (venda.pipelineNome) partes.push(venda.pipelineNome);
@@ -120,20 +69,7 @@ export function motivoDaVolta(venda: VendaAnterior, dias: number | null): string
   return `Customer wrote again · ${quando}${partes.length > 0 ? ` (${partes.join(", ")})` : ""}`;
 }
 
-/**
- * A REGRA, sem banco. Três perguntas, nesta ordem:
- *
- *   1. a chave está ligada? — desligada, o resultado é o comportamento de antes
- *      desta issue existir (nem cliente, nem pós-venda);
- *   2. existe venda ganha? — sem ela, ninguém vira cliente por venda;
- *   3. a conversa caiu DENTRO da janela de pós-venda? — então não nasce card.
- *
- * A janela conta o dia da venda como `0` e vale ATÉ `pos_venda_dias` inclusive
- * (`dias <= pos_venda_dias`): "30 dias" com a compra há exatos 30 dias é o último
- * dia da janela, e é o lado que erra para não abrir card — que é o pedido da
- * issue ("dentro dele, nenhuma negociação nova é aberta"). `pos_venda_dias = 0`
- * desliga a janela: nunca há pós-venda, o card sempre nasce.
- */
+/** A REGRA, sem banco. Três perguntas, nesta ordem: */
 export function decidirPelaVenda(entrada: {
   /** `settings.crm.cliente_pela_venda`. */
   pelaVenda: boolean;
@@ -155,23 +91,7 @@ export function decidirPelaVenda(entrada: {
   return { cliente: true, posVenda: false, diasDesdeAVenda: dias, motivo };
 }
 
-/**
- * A última venda GANHA do contato, em qualquer funil da organização.
- *
- * O negócio aberto não é assunto daqui — quem o recusa é o passo anterior de
- * `garantirLeadDaConversa` (`ja_existe`), e refazer a checagem aqui só criaria
- * uma segunda régua para o mesmo fato. O que esta leitura responde é "houve
- * compra?", com a data e o valor que o texto da timeline cita.
- *
- * ⚠️ CUSTA UMA CONSULTA A MAIS, e só quando a chave está ligada E não há negócio
- * aberto — ou seja, no caminho em que um card vai NASCER, nunca na mensagem
- * número dez de uma conversa que já tem card. O nome do funil é a SEGUNDA
- * consulta, e só quando existe venda: é enfeite de texto, e falhar nela não pode
- * custar o roteamento.
- *
- * Falha de leitura devolve `null` (ninguém é cliente por venda) e vai para o
- * log: o card nasce no funil de antes, que é visível e corrigível.
- */
+/** A última venda GANHA do contato, em qualquer funil da organização. */
 export async function lerVendaAnterior(
   db: SupabaseClient,
   organizationId: string,

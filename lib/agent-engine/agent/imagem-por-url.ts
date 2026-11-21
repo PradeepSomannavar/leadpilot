@@ -1,14 +1,6 @@
 /**
  * `send_message` com `imagem_url`: a foto que veio de um RESULTADO DE FERRAMENTA
  * (ex.: uma receita do banco externo, Spec 25 R4).
- *
- * Revisão à D7 aceita na triagem (Spec 25): o CRM baixa a imagem com a própria
- * rede (`baixar-imagem-segura.ts`), confere o conteúdo, guarda no Storage da conversa
- * (`guardarImagemNaConversa`) e manda ao canal só o `storagePath`, exatamente
- * como a foto do catálogo. O gateway de mensageria nunca recebe a URL da fonte.
- *
- * Aqui fica só o que a prévia e a extensão precisam: o formato da URL, sem rede,
- * e a procedência da URL dentro do turno.
  */
 
 /**
@@ -28,9 +20,7 @@ export type FormatoDeImagemPorUrl =
 
 /**
  * Só o FORMATO da URL, sem rede: parseável e extensão do caminho em
- * jpg/jpeg/png/webp. O esquema e o destino são decididos por
- * `baixarImagemSegura`, que usa a guarda canônica de saída. Usado também pela
- * prévia, que não faz rede nem upload.
+ * jpg/jpeg/png/webp.
  */
 export function formatoDeImagemPorUrl(bruta: string): FormatoDeImagemPorUrl {
   let url: URL;
@@ -62,8 +52,7 @@ export function descreverSemQuery(bruta: string): string {
 
 /**
  * Ferramentas cujo resultado pode trazer o endereço de uma foto: as duas que leem o
- * banco externo. O catálogo fica de fora: `crm_search_products` devolve só a contagem
- * de `fotos`, e a foto dele sai por `produto_codigo`.
+ * banco externo. O catálogo fica de fora:
  */
 export const FERRAMENTAS_QUE_TRAZEM_IMAGEM: ReadonlySet<string> = new Set([
   'crm_consultar_receita',
@@ -87,10 +76,7 @@ function enderecosEm(valor: unknown): string[] {
 
 /**
  * Os endereços que as ferramentas de dados devolveram NESTE turno. O `send_message`
- * só busca uma `imagem_url` que esteja aqui, igual, letra por letra. Endereço que
- * também estava nos argumentos da chamada não conta: é o pedido voltando na resposta,
- * não um dado que a ferramenta trouxe. Célula com vários endereços (galeria) não
- * autoriza nenhum deles: separá-los é da fatia que trouxer a foto de uma lista.
+ * só busca uma `imagem_url` que esteja aqui, igual, letra por letra.
  */
 export function criarProcedenciaDeImagens() {
   const vistas = new Set<string>();

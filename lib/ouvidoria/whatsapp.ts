@@ -1,68 +1,4 @@
-/**
- * OUVIDORIA — O CANAL DO WHATSAPP (#3611, fatia 2).
- *
- * ─── O defeito que esta camada fecha ────────────────────────────────────────
- *
- * A fatia 1 entregou o REGISTRO (`lib/ouvidoria/registro.ts`): uma linha em
- * `ouvidoria_manifestacoes`, com protocolo do servidor, sem card no funil. Só
- * que ninguém chega até ele — a pessoa que reclama pelo WhatsApp cai na
- * ingestão de sempre (`lib/channels/pos-entrada.ts`), que abre demanda no funil
- * e acorda o agente. Ou seja: a manifestação volta a ser oportunidade de venda,
- * que é exatamente o que a #3611 pede para não acontecer.
- *
- * ─── O que esta fatia entrega, e o que NÃO entrega ──────────────────────────
- *
- * Entrega o FLUXO da conversa: reconhece o pedido, junta o relato (que chega em
- * várias mensagens, como no WhatsApp de verdade), apresenta um resumo, pede
- * confirmação e — **só depois que a gravação deu certo** — devolve o protocolo.
- * E entrega o DESVIO: mensagem de uma conversa da Ouvidoria não cria negócio
- * nenhum no funil e não acorda o agente.
- *
- * Fica FORA, declarado no PR: anexos e e-mail de notificação (fatia 3), a tela
- * de gestão e os perfis autorizados (fatia 1 já reservou a leitura restrita), e
- * os canais Instagram/Facebook — o fluxo é do WhatsApp, e o desvio só vale para
- * `conversations.channel = 'whatsapp'`.
- *
- * ─── As três garantias que este arquivo existe para provar ──────────────────
- *
- * 1. **A confirmação NUNCA precede a gravação.** É a frase literal da issue
- *    ("confirmar o registro somente após a gravação bem-sucedida"). Se o insert
- *    falha, a pessoa recebe "não conseguimos registrar, nada foi gravado" e o
- *    rascunho continua de pé para a tentativa seguinte. Confirmar antes de
- *    gravar é o pior desfecho possível do módulo inteiro: a pessoa anota um
- *    protocolo que não existe em lugar nenhum, e a ouvidoria nunca fica sabendo
- *    da reclamação.
- *
- * 2. **A conversa da Ouvidoria não toca no funil.** Quem chama (a ingestão)
- *    recebe `tratado: true` e para ali: sem `garantirLeadDaConversa`, sem
- *    campanha, sem follow-up, sem despacho do agente. O rastro de que isso
- *    aconteceu é um log, não um card.
- *
- * 3. **Desligado não muda nada.** São duas chaves, como no registro: o módulo
- *    instalado (`modulos_instalados`, conferido por quem chama — a lista de
- *    `lib/modulos/desvios-da-entrada.ts`) e o `true` explícito de
- *    `settings.ouvidoria.ativa` (a régua de `ouvidoriaLigada`, conferida aqui).
- *    Ausente/lixo = `tratado: false`, e a mensagem segue o caminho de hoje — que
- *    é o controle de que esta fatia não sequestrou a ingestão.
- *
- * ─── Por que o estado mora em `conversations.metadata` ─────────────────────
- *
- * O rascunho (relato em construção, resumo, se já está confirmando) é estado de
- * CONVERSA, não fato de negócio: não vale migration, e a linha da conversa já
- * existe em toda mensagem que entra. Fica na chave `ouvidoria` do `metadata`,
- * com leitura e escrita por read-modify-write (as outras chaves são preservadas
- * — `metadata` é compartilhado com o Inbox). O rascunho EXPIRA em 24 h: um
- * relato abandonado não pode sequestrar a conversa para sempre — quem volta
- * depois de dois dias começa de novo, e o que já foi registrado continua na
- * tabela da fatia 1.
- *
- * ─── Multi-tenant sem sessão ────────────────────────────────────────────────
- *
- * Como no registro, este caminho roda com cliente de SERVIÇO: toda leitura e
- * toda escrita carrega `.eq("organization_id", …)`, e a organização vem do
- * canal que recebeu a mensagem — nunca do texto dela. O `organization_id` da
- * manifestação é o mesmo desta função; o contato é conferido pelo registro.
- */
+/** OUVIDORIA — O CANAL DO WHATSAPP (#3611, fatia 2). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -77,22 +13,10 @@ import { ouvidoriaLigada } from "@/lib/schemas/settings";
 /** A chave do rascunho dentro de `conversations.metadata`. */
 export const CHAVE_NO_METADATA = "ouvidoria";
 
-/**
- * A marca das mensagens que ESTE módulo enviou.
- *
- * Vai em `messages.metadata` para que a conversa diga, meses depois, quem
- * escreveu aquilo: não foi uma pessoa nem a IA — foi a Ouvidoria.
- */
+/** A marca das mensagens que ESTE módulo enviou. */
 export const MARCA_DA_RESPOSTA = "ouvidoria";
 
-/**
- * Quanto tempo um rascunho abandonado ainda vale.
- *
- * 24 h é o mesmo horizonte da janela de conversa do WhatsApp: passado isso o
- * número nem pode responder de graça, e um relato retomado no dia seguinte
- * contra um resumo de dois dias atrás é uma confirmação sobre texto que a
- * pessoa não lembra de ter escrito.
- */
+/** Quanto tempo um rascunho abandonado ainda vale. */
 export const VALIDADE_DO_RASCUNHO_MS = 24 * 60 * 60 * 1000;
 
 /** Quantos caracteres do relato o resumo mostra antes de cortar. */
@@ -115,18 +39,9 @@ export interface RascunhoDaOuvidoria {
   ultimaMensagemId: string | null;
 }
 
-// ---------------------------------------------------------------------------
 // Texto: o que a Ouvidoria diz
-// ---------------------------------------------------------------------------
 
-/**
- * As frases do fluxo, escritas UMA vez.
- *
- * Elas não são configuráveis de propósito: o texto da confirmação carrega a
- * garantia central do módulo ("só depois da gravação"), e uma frase editável
- * pela tela poderia prometer protocolo antes de existir um. Idiomas ficam para
- * quando houver tela.
- */
+/** As frases do fluxo, escritas UMA vez. */
 export function textoInicial(): string {
   return (
     "Ombudsman: we received your message. You can write your report in as many messages as you need — when you're finished, reply DONE."
@@ -153,8 +68,7 @@ export function textoDaConfirmacao(protocolo: string): string {
 
 /**
  * A frase da falha. Sem protocolo, sem "registrado", e dizendo o que de fato
- * aconteceu: NADA foi gravado. É o que impede a pessoa de anotar um número que
- * não existe.
+ * aconteceu: NADA foi gravado.
  */
 export function textoDaFalha(): string {
   return (
@@ -172,16 +86,9 @@ export function textoDoLimite(): string {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Reconhecimento do que a pessoa escreveu
-// ---------------------------------------------------------------------------
 
-/**
- * Minúsculas, sem acento e com os espaços colapsados.
- *
- * A comparação é sobre ESTA forma: no WhatsApp ninguém digita "CONFIRMAR" com o
- * polegar, e "Confirmo!" com acento e exclamação tem de valer.
- */
+/** Minúsculas, sem acento e com os espaços colapsados. */
 export function normalizar(texto: string): string {
   return texto
     .normalize("NFD")
@@ -196,29 +103,13 @@ function semPontuacaoFinal(texto: string): string {
   return normalizar(texto).replace(/[.!?]+$/u, "").trim();
 }
 
-/**
- * A mensagem PEDE a Ouvidoria?
- *
- * É a porta de entrada, e ela é estreita de propósito: a Ouvidoria pode estar
- * ligada numa empresa que também vende, e desviar TODA mensagem da organização
- * pararia o funil inteiro. O que entra é o pedido explícito — a palavra
- * "ouvidoria", a "manifestação" e os verbos de reclamar/denunciar, que é como
- * quem quer reclamar começa a conversa ("gostaria de fazer uma reclamação").
- *
- * Fora daqui: "elogio" e "sugestão" soltos, que aparecem em conversa comercial
- * ("uma sugestão de horário") e não são pedido de ouvidoria.
- */
+/** A mensagem PEDE a Ouvidoria? */
 export function pedeOuvidoria(texto: string | null): boolean {
   if (!texto || texto.trim() === "") return false;
   return /\b(ouvidoria|manifesta\w*|reclama\w*|denuncia\w*)\b/u.test(normalizar(texto));
 }
 
-/**
- * A pessoa terminou de escrever o relato?
- *
- * Só a mensagem CURTA conta. "pronto, e outra coisa: o boleto veio errado"
- * continua sendo relato — o que fecha a coleta é a palavra sozinha.
- */
+/** A pessoa terminou de escrever o relato? */
 export function ehFimDoRelato(texto: string | null): boolean {
   if (!texto) return false;
   return /^(pronto|terminei|acabei|fim|acabou|era isso|e isso|so isso|done|finished|im done|thats it|thats all|end)$/u.test(
@@ -242,9 +133,7 @@ export function ehCancelamento(texto: string | null): boolean {
   );
 }
 
-// ---------------------------------------------------------------------------
 // O relato e o resumo
-// ---------------------------------------------------------------------------
 
 /** O relato completo, do jeito que vai para a tabela: um pedaço por linha. */
 export function relatoCompleto(partes: readonly string[]): string {
@@ -254,15 +143,7 @@ export function relatoCompleto(partes: readonly string[]): string {
     .join("\n");
 }
 
-/**
- * O RESUMO apresentado antes da confirmação.
- *
- * Ele não reescreve o relato — não há modelo de linguagem neste caminho (a
- * ingestão não pode gastar uma chamada de LLM por mensagem recebida) e inventar
- * uma paráfrase de uma denúncia é pior do que repetir o texto. O que o resumo
- * faz é o que a pessoa precisa ver antes de confirmar: o relato inteiro, na
- * ordem, com os espaços colapsados, cortado num teto legível.
- */
+/** O RESUMO apresentado antes da confirmação. */
 export function resumirRelato(partes: readonly string[]): string {
   const inteiro = partes
     .map((parte) => parte.replace(/\s+/g, " ").trim())
@@ -276,9 +157,7 @@ export function resumirRelato(partes: readonly string[]): string {
   return `${base}…`;
 }
 
-// ---------------------------------------------------------------------------
 // O rascunho: ler, gravar, expirar
-// ---------------------------------------------------------------------------
 
 function ehObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === "object" && valor !== null && !Array.isArray(valor);
@@ -288,13 +167,7 @@ function objeto(valor: unknown): Record<string, unknown> | null {
   return ehObjeto(valor) ? valor : null;
 }
 
-/**
- * Lê o rascunho do `metadata` da conversa — ou `null`.
- *
- * `metadata` é jsonb escrito por fora (Inbox, scripts) e este leitor roda no
- * caminho da mensagem: nada aqui lança. Rascunho mais velho que a validade é
- * `null`, e `null` significa "conversa comum", que é o comportamento de hoje.
- */
+/** Lê o rascunho do `metadata` da conversa — ou `null`. */
 export function lerRascunho(
   metadata: unknown,
   agora: Date = new Date(),
@@ -327,9 +200,6 @@ export function lerRascunho(
 /**
  * O `metadata` novo com o rascunho posto — ou limpo (`null`), quando o fluxo
  * acabou.
- *
- * Preserva todas as outras chaves: `metadata` é compartilhado com o Inbox, e
- * sobrescrever o objeto inteiro apagaria configuração de outra tela.
  */
 export function comRascunho(
   metadata: unknown,
@@ -338,9 +208,7 @@ export function comRascunho(
   return { ...(objeto(metadata) ?? {}), [CHAVE_NO_METADATA]: rascunho };
 }
 
-// ---------------------------------------------------------------------------
 // A decisão pura
-// ---------------------------------------------------------------------------
 
 export type PassoDaOuvidoria =
   /** Abriu a conversa: boas-vindas e primeiro pedaço do relato. */
@@ -365,13 +233,7 @@ export interface PerguntaDoPasso {
   messageId: string | null;
 }
 
-/**
- * O que fazer com ESTA mensagem, dado o rascunho da conversa.
- *
- * Separada do I/O por um motivo prático: é aqui que mora a ordem que a issue
- * cobra (coletar → resumir → confirmar → gravar), e um teste desta função mede
- * a régua sem dublê. A decisão nunca grava: quem grava é `atenderOuvidoria`.
- */
+/** O que fazer com ESTA mensagem, dado o rascunho da conversa. */
 export function decidirPasso(input: PerguntaDoPasso): PassoDaOuvidoria {
   const { texto, rascunho } = input;
 
@@ -397,9 +259,7 @@ export function decidirPasso(input: PerguntaDoPasso): PassoDaOuvidoria {
   return "acumular";
 }
 
-// ---------------------------------------------------------------------------
 // As portas e o orquestrador
-// ---------------------------------------------------------------------------
 
 export interface PortasDaOuvidoria {
   /** Manda o texto para a conversa. A chave é a idempotência do envio. */
@@ -502,22 +362,7 @@ async function gravarRascunho(
   return true;
 }
 
-/**
- * Recebe uma mensagem de ENTRADA e conduz a conversa da Ouvidoria.
- *
- * Devolve sempre um `Atendimento` — nunca lança: quem chama é a ingestão, onde
- * uma exceção vira 500 para o provedor e tempestade de reentregas. A regra de
- * falha é ASSIMÉTRICA de propósito, e é a decisão mais importante deste
- * arquivo:
- *
- *   - não sabemos se a conversa é da Ouvidoria (módulo desligado, leitura da
- *     conversa falhou) → `tratado: false`, e a mensagem segue o caminho de hoje;
- *   - sabemos que É (rascunho de pé, ou o pedido explícito na mensagem) → daqui
- *     para frente `tratado: true` SEMPRE, mesmo se o envio falhar. Deixar cair
- *     no funil por causa de um erro nosso transformaria a reclamação em
- *     oportunidade de venda, que é o defeito que a issue inteira existe para
- *     fechar.
- */
+/** Recebe uma mensagem de ENTRADA e conduz a conversa da Ouvidoria. */
 export async function atenderOuvidoriaNoWhatsApp(
   supabase: SupabaseClient,
   entrada: EntradaDaOuvidoria,
@@ -588,9 +433,8 @@ export async function atenderOuvidoriaNoWhatsApp(
   try {
     if (passo === "reentrega") return { tratado: daOuvidoria, motivo: "reentrega" };
 
-    // ── INICIAR: boas-vindas, e a própria mensagem já é o primeiro pedaço. Quem
-    //    escreve "gostaria de fazer uma reclamação: o pedido não chegou" não
-    //    pode ter a reclamação descartada em nome da cortesia.
+    // escreve "gostaria de fazer uma reclamação: o pedido não chegou" não
+    // pode ter a reclamação descartada em nome da cortesia.
     if (passo === "iniciar") {
       const partes = entrada.texto && entrada.texto.trim() !== "" ? [entrada.texto] : [];
       await gravar({
@@ -616,9 +460,8 @@ export async function atenderOuvidoriaNoWhatsApp(
       return { tratado: true, motivo: "descartar" };
     }
 
-    // ── REGISTRAR: a gravação vem PRIMEIRO, e a resposta depende dela. É a
-    //    garantia central da issue, e a ordem não é estilo: um `await` invertido
-    //    aqui manda para o cliente um protocolo que não existe.
+    // garantia central da issue, e a ordem não é estilo: um `await` invertido
+    // aqui manda para o cliente um protocolo que não existe.
     if (passo === "registrar") {
       const texto = relatoCompleto(atual.partes);
       const resultado = await portas.registra({
@@ -629,8 +472,7 @@ export async function atenderOuvidoriaNoWhatsApp(
 
       if (!resultado.ok) {
         // O rascunho fica DE PÉ (inclusive o `ultimaMensagemId`, que impede a
-        // reentrega de contar duas vezes): a pessoa responde CONFIRMAR de novo
-        // e a tentativa recomeça, sem reescrever o relato.
+        // reentrega de contar duas vezes):
         await responder(textoDaFalha(), "falha");
         logger.error("[ouvidoria] manifestação NÃO registrada — o cliente não recebe protocolo", {
           organization_id: entrada.organizationId,
@@ -681,13 +523,7 @@ export async function atenderOuvidoriaNoWhatsApp(
       return { tratado: true, motivo: "acumular" };
     }
 
-    // ── RESUMIR: o resumo é apresentado e a conversa passa a esperar a
-    //    confirmação. Nada é gravado na tabela da fatia 1 aqui.
-    //
-    // A palavra que FECHOU a coleta ("pronto", "terminei") não entra no relato:
-    // ela é comando, não manifestação. Deixá-la dentro faria a linha gravada
-    // terminar em "pronto" — e a ouvidoria leria um pedido de reclamação com
-    // uma palavra de comando colada no fim.
+    // confirmação. Nada é gravado na tabela da fatia 1 aqui.
     const partesDoResumo = ehFimDoRelato(entrada.texto) ? atual.partes : partes;
     const resumo = resumirRelato(partesDoResumo);
     await gravar({
@@ -711,12 +547,7 @@ export async function atenderOuvidoriaNoWhatsApp(
   }
 }
 
-/**
- * As portas de PRODUÇÃO, no molde de `aviso-fora-do-horario.ts`: import
- * dinâmico nos dois lados caros (o handler de envio e a gravação), para que o
- * topo deste arquivo carregue num teste unitário sem ambiente, sem `@/lib/env`
- * e sem a cadeia de guardrails do envio.
- */
+/** As portas de PRODUÇÃO, no molde de `aviso-fora-do-horario.ts`: */
 export function portasDaOuvidoria(
   supabase: SupabaseClient,
   entrada: EntradaDaOuvidoria,

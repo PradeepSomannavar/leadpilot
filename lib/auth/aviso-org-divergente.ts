@@ -1,14 +1,6 @@
 /**
  * O AVISO das duas metades da #2335 — leitura (o `InterfaceRefresh` viu a
- * sessão mudar em outra aba) e escrita (o servidor recusou a mutação com
- * `org_divergente`). As duas portas chamam ESTA função, então a pessoa vê a
- * mesma janela, com o mesmo texto e o mesmo botão, venha o aviso de onde
- * vier.
- *
- * Por que não recarregar sozinho: trocar o documento sem o usuário pedir apaga
- * formulário em edição e a URL aberta (#2313). O aviso PERMANECE (o polling de
- * 30 s o reexibe com o mesmo `id`, sem empilhar) até a decisão — e a recarga
- * acontece só no clique.
+ * sessão mudar em outra aba) e escrita (o servidor recusou a mutação com …
  */
 import { toast } from "sonner";
 
@@ -30,9 +22,7 @@ export interface AvisoOrgDivergente {
 
 export function mostrarAvisoOrgDivergente(info: AvisoOrgDivergente = {}): void {
   const idioma = info.idioma ?? "en";
-  // Literal em cada ramo, sem `traduzir(frase)` com parâmetro livre: o guarda
-  // `i18n-espanhol-cobre-a-tela` reprova traduzir dado do operador — e um
-  // texto que muda quando traduzido não é o mesmo aviso nas duas portas.
+  // Literal em cada ramo, sem `traduzir(frase)` com parâmetro livre:
   const aviso = info.traduzir
     ? info.traduzir("This tab is on a different organization than the session. Reload?")
     : traduzir("This tab is on a different organization than the session. Reload?", idioma);

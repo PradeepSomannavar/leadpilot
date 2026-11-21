@@ -1,59 +1,6 @@
 /**
  * O BLUEPRINT DE FUNIS — o segundo TIPO que atravessa o MESMO envelope de
  * `lib/templates/blueprint.ts` (issue #1995, fatia 2).
- *
- * ─── O que muda, e o que NÃO muda ──────────────────────────────────────────
- *
- * O envelope é o mesmo: `formato` (`respostas-rapidas.blueprint`, string
- * congelada e neutra de marca), `versao` 1, `gerado_em` e `itens`. O que muda é
- * o `tipo` (`funis`) e a FORMA de cada item — aqui, um funil com as etapas na
- * ordem em que aparecem no quadro.
- *
- * `formato` continua sendo o mesmo rótulo de propósito: é o nome do ENVELOPE,
- * não do conteúdo. Trocá-lo por `funis.blueprint` faria o arquivo de funis ser
- * recusado como "não é um blueprint" por uma instalação que só conhece o
- * envelope antigo, quando o motivo verdadeiro é outro — e a mensagem de recusa
- * passaria a mentir. Quem distingue os dois arquivos é o `tipo`, e por isso ele
- * é conferido por IGUALDADE: blueprint de respostas rápidas enviado na rota de
- * funis é recusado com `tipo`, nunca aplicado "no melhor esforço".
- *
- * ─── O que o arquivo leva de cada funil ────────────────────────────────────
- *
- *   - `nome` e `descricao`: as colunas `crm_pipelines.name` e `.description`,
- *     com os MESMOS tetos do POST (`/api/v1/pipelines`: 80 e 280);
- *   - `etapas`: `crm_stages.name` (teto 80, o mesmo do POST de etapa), `color`
- *     (a coluna existe e tem CHECK `^#[0-9a-fA-F]{6}$`), `is_won` e `is_lost`
- *     (as duas marcas de fechamento).
- *
- * Fica de fora, e não é esquecimento:
- *
- *   - `id`, `slug`, `position`: são da origem. Slug é técnico e colide por
- *     construção (`uniq_crm_pipelines_org_slug` / `uniq_crm_stages_pipeline_slug`);
- *     a posição aqui é a POSIÇÃO NO ARRAY, e o import renumera 0..n na ordem do
- *     arquivo — trazer a fração da origem para uma organização que não tem
- *     aquele quadro seria ficção;
- *   - `is_default` / `is_client_pipeline`: são marcas EXCLUSIVAS por
- *     organização (índices parciais). Um arquivo que as trouxesse poderia
- *     derrubar o funil padrão do destino ou criar dois "de clientes"; o import
- *     só marca `is_default` quando a organização ainda não tem nenhum funil —
- *     a mesma regra do POST;
- *   - `vocabulary` / `settings` (jsonb): vocabulário e custom fields são
- *     decisão de estrutura da empresa, não recorte de configuração de quadro;
- *   - das etapas: `description`, `expected_duration_hours`, `win_probability`,
- *     `avisar_na_central`, `requires_human`. São ajustes finos que a própria
- *     tela edita depois — e cada um deles é uma decisão de produto sobre o que
- *     "migrar um funil" significa. O arquivo leva o esqueleto que faz o quadro
- *     funcionar: colunas na ordem, com nome, cor e as marcas de ganho/perda.
- *
- * ─── Por que funil, e por que agora ────────────────────────────────────────
- *
- * `lib/templates/blueprint.ts` explica por que a PRIMEIRA fatia foi resposta
- * rápida. Funil era o caso seguinte mais próximo: tabela própria
- * (`crm_pipelines`) + filha (`crm_stages`) com `ON DELETE CASCADE`, nenhuma FK
- * para dado de negócio no que é exportado, e o import cria linhas NOVAS — o
- * arquivo nunca aponta para negócio, conversa ou usuário. Automação e agente
- * continuam fora: `automation_rules.actions` guarda `pipeline_id` dentro de
- * jsonb sem FK e o agente carrega canal, que é conexão da organização.
  */
 import { z } from "zod";
 
@@ -124,14 +71,7 @@ export type LeituraDoBlueprintDeFunis =
   | { ok: true; itens: ItemDeFunil[] }
   | { ok: false; motivo: MotivoDeRecusa; detalhes?: unknown };
 
-/**
- * Serializa os funis (já na ordem da tela) com as etapas agrupadas por funil.
- *
- * `etapas` chega na ordem do quadro (o `order by position` da rota) e é
- * consumida nessa ordem: o mesmo contrato de "a ordem é a ordem do array" do
- * envelope de respostas rápidas. Etapa de funil que não está na lista é
- * ignorada — a rota já filtrou por `pipeline_id in (...)`.
- */
+/** Serializa os funis (já na ordem da tela) com as etapas agrupadas por funil. */
 export function blueprintDeFunis(
   funis: readonly FunilExportavel[],
   etapas: readonly EtapaExportavel[],
@@ -169,8 +109,7 @@ export function nomeDoArquivoDeFunis(agora: Date = new Date()): string {
 
 /**
  * O cabeçalho do envelope, validado ANTES dos itens — a mesma ordem (e o mesmo
- * motivo) do leitor de respostas rápidas: arquivo da versão 2 não pode ser
- * recusado por "funil inválido".
+ * motivo) do leitor de respostas rápidas:
  */
 const cabecalhoSchema = z.object({
   formato: z.string(),
@@ -214,9 +153,7 @@ const funilSchema = z.object({
 
 /**
  * As duas marcas de fechamento são EXCLUSIVAS por funil no banco
- * (`uniq_crm_stages_pipeline_won` / `_lost`, parciais em `is_archived = false`).
- * Um arquivo com duas etapas de ganho seria recusado pelo Postgres com um
- * erro de índice — o motivo certo é "itens", dito antes da escrita.
+ * (`uniq_crm_stages_pipeline_won` / `_lost`, parciais em `is_archived = false`). …
  */
 const itensSchema = z
   .array(funilSchema)
@@ -244,10 +181,6 @@ const itensSchema = z
 /**
  * Lê um blueprint de fora. Nada do corpo é confiado: o cabeçalho diz o que o
  * arquivo é, e só depois os itens passam pelo schema.
- *
- * A recusa por `tipo` é o ponto do desenho: o arquivo de respostas rápidas tem
- * o MESMO `formato` e a MESMA `versao`, então só o `tipo` impede que ele seja
- * aplicado como se fosse de funis (e vice-versa, no leitor de lá).
  */
 export function lerBlueprintDeFunis(bruto: unknown): LeituraDoBlueprintDeFunis {
   const cabecalho = cabecalhoSchema.safeParse(bruto);
@@ -277,18 +210,7 @@ export function lerBlueprintDeFunis(bruto: unknown): LeituraDoBlueprintDeFunis {
 /** O sufixo da cópia: `Nome (importado)`, `Nome (importado 2)`, … */
 const SUFIXO_DA_COPIA = " (importado)";
 
-/**
- * O nome com que o funil do arquivo nasce no destino.
- *
- * ⚠️ IMPORT NUNCA SOBRESCREVE. Nome que já existe (na régua de
- * `chaveDeNome`, a mesma de `validarNomeDeFunil` — caixa, acento e espaço não
- * distinguem) vira CÓPIA com sufixo, e o sufixo seguinte ganha número. O
- * original fica intocado, com as etapas dele.
- *
- * O corte respeita o teto de 80 do POST: um nome de 80 caracteres mais o
- * sufixo estouraria o contrato de escrita, e o import cairia num 422 que o
- * arquivo não explica. `trimEnd` porque o corte pode terminar em espaço.
- */
+/** O nome com que o funil do arquivo nasce no destino. */
 export function nomeDeCopia(nome: string, nomesExistentes: readonly string[]): string {
   const ocupados = new Set(nomesExistentes.map((existente) => chaveDeNome(existente)));
   for (const candidato of nomesDaCadeia(nome)) {
@@ -326,20 +248,7 @@ function assinaturaDasEtapas(etapas: readonly EtapaDoBlueprintDeFunil[]): string
   );
 }
 
-/**
- * ⚠️ APLICAR O MESMO ARQUIVO DUAS VEZES NÃO DUPLICA.
- *
- * O funil do arquivo já está aplicado quando a cadeia de nomes dele (`Nome`,
- * `Nome (importado)`, …) chega a um funil VIVO com as MESMAS etapas — nome na
- * régua de `chaveDeNome`, cor, ganho e perda, na mesma ordem. A cadeia é a
- * mesma de `nomeDeCopia`, então a cópia criada pelo primeiro import também é
- * reconhecida no segundo. A busca para no primeiro nome LIVRE: dali em diante
- * é onde o import criaria.
- *
- * Arquivado não conta: pular por causa dele deixaria quem importou sem o
- * quadro na lista. E etapa diferente (renomeada, cor trocada) é funil
- * diferente — vira cópia, como antes; o import continua nunca sobrescrevendo.
- */
+/** ⚠️ APLICAR O MESMO ARQUIVO DUAS VEZES NÃO DUPLICA. */
 export function funilJaAplicado(
   item: ItemDeFunil,
   existentes: readonly FunilDoDestino[],

@@ -1,15 +1,4 @@
-/**
- * Leitura de reference de skill instalável (Fase 2 do épico harness — Task 6).
- * Uma reference é um arquivo do PACOTE da skill (manifest, migration 0068) que não
- * cabe no corpo (>200 linhas — regra 9): o modelo pede sob demanda via a tool
- * read_skill_reference (inbound-turn.ts). Duas invariantes de segurança, ambas
- * validadas ANTES de tocar storage:
- *   1. só lê references de skills CASADAS neste turno (matchedSkills, fechado no
- *      closure do run) — pedir uma skill que não casou nunca vaza conteúdo dela;
- *   2. o ref_path pedido precisa estar no MANIFESTO da skill como kind:'reference'
- *      — path fora do manifesto (ou kind:'asset') é rejeitado antes do download.
- * Erros são sempre de ENSINO ({ ok:false, error }), nunca throw (convenção do run).
- */
+/** Leitura de reference de skill instalável (Fase 2 do épico harness — Task 6). */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LoadedSkill } from './skills';
 
@@ -41,8 +30,7 @@ export type ReadSkillReferenceResult =
 
 /**
  * `matchedSkills` é SEMPRE skillMatch.matched do turno corrente (closure de
- * inbound-turn.ts) — nunca todas as skills carregadas, por isso pedir uma skill
- * que não casou (mesmo que exista no tenant) devolve skill_not_active.
+ * inbound-turn.ts) — nunca todas as skills carregadas, por isso pedir uma skill …
  */
 export async function readSkillReference(
   deps: { admin: SupabaseClient },

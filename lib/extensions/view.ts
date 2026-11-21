@@ -51,9 +51,7 @@ export interface InstalledExtensionView {
   configuration: ExtensionConfiguration;
   /**
    * A paleta que o MANIFESTO desta versão declara em `contributions.theme`.
-   * `null` = a extensão não oferece tema: a tela não mostra o campo, para não
-   * oferecer uma escolha que o host recusaria (o gancho só aplica a paleta que
-   * o manifesto declarou — `temaAplicavel`, `lib/extensions/tema.ts`).
+   * `null` = a extensão não oferece tema:
    */
   theme_palette: PaletaDeTema | null;
   compatible: boolean;

@@ -12,40 +12,12 @@ export interface EstadoDoContato {
 /** O que o card precisa saber sobre a próxima ação proposta. */
 export interface ProximaAcao {
   label: string;
-  /**
-   * QUAL proposta o humano está vendo — não o texto dela.
-   *
-   * Texto igual não é proposta igual: o agente pode escrever "enviar proposta",
-   * o cliente mudar o pedido, e o agente escrever "enviar proposta" de novo,
-   * palavra por palavra, significando outra coisa. Se o humano tivesse ignorado
-   * a primeira, a segunda seria indistinguível dela.
-   *
-   * Também não é `updated_at`: aquele se move por estágio e por BANT — move
-   * DEMAIS. A regra é comparar a coisa que muda exatamente quando o que importa
-   * muda (migration 0073).
-   */
+  /** QUAL proposta o humano está vendo — não o texto dela. */
   seq: number;
   proposed_at: string;
 }
 
-/**
- * De qual LEAD é a próxima ação que o agente escreveu para um CONTATO.
- *
- * `lead_state` é por contato; o card é um negócio. Uma pessoa pode ter N
- * negócios abertos, então juntar por `contact_id` faria a MESMA proposta
- * aparecer em N cards — e aprovar num executaria pelos outros. Uma ação, N
- * botões: é o vazamento da Wave 1 em outra roupa.
- *
- * Por isso a proposta vai para o lead ATIVO do contato, e **quando há
- * ambiguidade não vai para nenhum** — a mesma polaridade de
- * `resolveActiveLeadForContact`, que é reusado aqui em vez de reescrito. Um
- * segundo roteador seria uma segunda regra para divergir da primeira.
- *
- * `candidatos` precisa conter TODOS os negócios abertos do contato na org, não
- * só os do pipeline aberto na tela: com a lista recortada por pipeline, dois
- * negócios ambíguos em boards diferentes pareceriam um único negócio em cada
- * um, e cada board mostraria a proposta como se fosse dele.
- */
+/** De qual LEAD é a próxima ação que o agente escreveu para um CONTATO. */
 /** Proposta que não achou dono — precisa de gente, não de palpite. */
 export interface PropostaAmbigua {
   contact_id: string;
@@ -56,15 +28,7 @@ export interface PropostaAmbigua {
 
 export interface RoteamentoDeProximasAcoes {
   porLead: Map<string, ProximaAcao>;
-  /**
-   * NÃO ADIVINHAR NÃO PODE VIRAR NÃO AVISAR.
-   *
-   * Recusar o palpite estava certo; parar aí estava errado. Sem esta lista, a
-   * IA propõe, ninguém vê, e a demanda apodrece em silêncio — que é exatamente
-   * a morte que este épico existe para matar. Quem chama transforma isto em
-   * item de caixa, e o humano desambigua: é a única coisa que ele faz melhor
-   * que a máquina aqui.
-   */
+  /** NÃO ADIVINHAR NÃO PODE VIRAR NÃO AVISAR. */
   ambiguas: PropostaAmbigua[];
 }
 
@@ -93,9 +57,7 @@ export function roteiaProximasAcoes(
     const rota = resolveActiveLeadForContact(doContato, opts);
     if (!rota.routed) {
       // Não aparece em card nenhum — mas SAI da invisibilidade pela caixa.
-      // `no_open_lead` fica de fora desta lista de propósito: lá não há negócio
-      // para desambiguar, e o item pediria uma escolha que não existe. Esse
-      // caso está reportado ao orquestrador como pendência própria.
+      // `no_open_lead` fica de fora desta lista de propósito:
       if (rota.reason === "ambiguous_open_leads") {
         ambiguas.push({
           contact_id: estado.contact_id,

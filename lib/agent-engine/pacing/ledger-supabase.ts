@@ -1,38 +1,4 @@
-/**
- * O `pacing_ledger` LIDO PELO LADO DO CRM — a ponte mínima, não uma segunda régua.
- *
- * ## Por que existe
- *
- * `loadPacingState`/`recordSend` (`./store.ts`) falam `pg.Pool`, porque o motor
- * do agente tem pool próprio. O consumidor do `event_log` roda dentro do Next e
- * fala Supabase. A MESMA tabela, o MESMO significado, outro client — é
- * exatamente o precedente declarado em `lib/automation/janela-do-canal.ts`:
- * *"a REGRA é importada de lá, pura; só a leitura da linha é reescrita"*.
- *
- * **O que NÃO pode existir é uma segunda REGRA.** `warmupCapFor` e
- * `dayStartInTz` vêm de `./engine`; os números (`throttleMs`, `jitterMaxMs`,
- * `warmupDailyCaps`) vêm de `knobsDoCanal`, que já lê `channel_knobs` pelo
- * mesmo client.
- *
- * ## ⚠️ A JANELA DE HORÁRIO NÃO ENTRA AQUI, e é decisão do dono
- *
- * `decidePacing` (`./engine`) junta três coisas: janela horária, warm-up/teto e
- * espaçamento. Para o AVISO INTERNO só as duas últimas valem — a janela protege
- * o CLIENTE de receber mensagem fora de hora, e a equipe de suporte é interna e
- * pediu para ser avisada na hora. Usar `decidePacing` inteiro aqui represaria
- * até as 7h o aviso de um caso aberto às 23h, que é justamente o que mais
- * precisa chegar.
- *
- * O que se mantém é o que protege o NÚMERO: espaçamento e teto diário de
- * warm-up. Um número banido leva junto o atendimento de todos os clientes
- * daquela organização — e o aviso gasta uma mensagem como qualquer outra.
- *
- * ## Falha de gravação é ABERTA
- *
- * Quem chama `registrarEnvioNoLedger` já mandou a mensagem. Não contar é pior
- * que não avisar; derrubar o chamador DEPOIS do envio produziria aviso em
- * dobro. Por isso o erro vira log e a função retorna.
- */
+/** O `pacing_ledger` LIDO PELO LADO DO CRM — a ponte mínima, não uma segunda régua. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
@@ -54,15 +20,7 @@ export type DecisaoDeEspacamento =
   | { liberado: true }
   | { liberado: false; motivo: "espacamento" | "teto_diario"; liberaEm: Date };
 
-/**
- * Lê `pacing_ledger` pelo PostgREST.
- *
- * Duas consultas e não uma agregação: o PostgREST não expõe `max()` junto de um
- * `count(*) filter (...)` numa chamada só sem uma view, e uma view nova seria
- * schema novo para responder o que duas leituras baratas já respondem. A
- * primeira traz a última linha (ordenada, limite 1); a segunda conta as do dia
- * local com `head: true`, que não transfere linha nenhuma.
- */
+/** Lê `pacing_ledger` pelo PostgREST. */
 export async function lerEstadoDoPacing(
   admin: SupabaseClient,
   organizationId: string,
@@ -96,9 +54,7 @@ export async function lerEstadoDoPacing(
     .maybeSingle();
 
   // Falha ABERTA na ação e NOMEADA no log: uma leitura que falha não pode calar
-  // o aviso, mas também não pode sumir. O desfecho sem dado é o CONSERVADOR —
-  // `sentToday: 0` liberaria o envio, e é por isso que o erro entra no log em
-  // vez de virar silêncio.
+  // o aviso, mas também não pode sumir.
   for (const [qual, erro] of [
     ["ultimo envio", ultimo.error],
     ["day's count", doDia.error],
@@ -125,13 +81,7 @@ export async function lerEstadoDoPacing(
   };
 }
 
-/**
- * Registra um envio efetivado. **Nunca lança** — ver o cabeçalho.
- *
- * O escritor "oficial" continua sendo `recordSend` (`./store.ts`): o que não
- * pode existir é uma segunda REGRA, e a regra desta tabela é "uma linha por
- * mensagem que saiu". A forma da linha é a mesma.
- */
+/** Registra um envio efetivado. **Nunca lança** — ver o cabeçalho. */
 export async function registrarEnvioNoLedger(
   admin: SupabaseClient,
   organizationId: string,
@@ -152,14 +102,7 @@ export async function registrarEnvioNoLedger(
   }
 }
 
-/**
- * A decisão PURA: dá para mandar agora, e se não dá, quando dá?
- *
- * Só as duas regras que protegem o NÚMERO. A ordem importa: o teto diário é
- * checado antes do espaçamento porque ele adia por horas e o outro por
- * segundos — perguntar na ordem inversa devolveria "espere 1,2 s" a um número
- * que só volta a enviar amanhã.
- */
+/** A decisão PURA: dá para mandar agora, e se não dá, quando dá? */
 export function decidirEspacamento(entrada: {
   agora: Date;
   estado: EstadoDoPacing;
@@ -175,8 +118,7 @@ export function decidirEspacamento(entrada: {
   const rng = entrada.rng ?? Math.random;
 
   // Idade do número em dias. `Math.max(0, …)` porque `number_activated_at` no
-  // futuro (typo do admin, relógio torto) tem de cair no degrau MAIS
-  // conservador — o warm-up falha fechado, nunca aberto.
+  // futuro (typo do admin, relógio torto) tem de cair no degrau MAIS …
   const idadeDias = estado.numberActivatedAt
     ? Math.max(0, (agora.getTime() - estado.numberActivatedAt.getTime()) / 86_400_000)
     : 0;
@@ -188,8 +130,7 @@ export function decidirEspacamento(entrada: {
 
   if (cap !== null && estado.sentToday >= cap) {
     // O contador zera na meia-noite LOCAL do tenant — é exatamente esse o
-    // instante em que este número volta a poder enviar. Um `+24h` cru daria uma
-    // hora arbitrária e faria o aviso sair no meio da madrugada seguinte.
+    // instante em que este número volta a poder enviar.
     const amanha = dayStartInTz(new Date(agora.getTime() + 86_400_000), entrada.timezone);
     return { liberado: false, motivo: "teto_diario", liberaEm: amanha };
   }
@@ -207,12 +148,7 @@ export function decidirEspacamento(entrada: {
   return { liberado: true };
 }
 
-/**
- * O adapter pronto: lê os knobs, lê o ledger, decide.
- *
- * Existe para o chamador não ter de saber a ordem das três leituras — e para a
- * REGRA (`decidirEspacamento`) continuar testável sem banco nenhum.
- */
+/** O adapter pronto: lê os knobs, lê o ledger, decide. */
 export async function criarPacingDoCanal(admin: SupabaseClient) {
   return {
     async decide(organizationId: string, channelSessionId: string, agora: Date) {

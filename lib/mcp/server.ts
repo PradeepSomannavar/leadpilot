@@ -1,14 +1,4 @@
-/**
- * Core do MCP server (Spec 11 §5.3).
- *
- * `createMcpServer(authResult, requestId)` retorna instancia `McpServer` com
- * todas as tools desta wave registradas. Cada tool e exposta com:
- *   - Zod raw shape como inputSchema (registerTool aceita ZodRawShape).
- *   - Handler async que (a) checa role + scope, (b) chama o handler da
- *     wave 2, (c) audita em api_audit_log, (d) retorna content[] padrao
- *     MCP. Erros viram `{ isError: true, content: [...] }` (e o codigo
- *     MCP fica no metadata, nao no JSON-RPC error envelope).
- */
+/** Core do MCP server (Spec 11 §5.3). */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 
@@ -38,11 +28,7 @@ function summarizeResult(result: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * `modulosLigados`: os módulos opcionais ligados na instalação. Capacidade de
- * módulo desligado nem é registrada — o cliente externo não a vê na lista.
- * Ausente vale como nenhum, pela mesma razão de `pickToolsFromMcp`.
- */
+/** `modulosLigados`: os módulos opcionais ligados na instalação. */
 export function createMcpServer(
   auth: McpAuthResult,
   requestId: string,
@@ -69,11 +55,7 @@ export function createMcpServer(
       async (rawArgs) => {
         const startedAt = Date.now();
         // A MESMA higiene do outro ingresso (`lib/ai/runtime/tools.ts`), pela
-        // mesma razão: um uuid de aterro em campo opcional vira filtro por um
-        // id que não existe, e o resultado vazio é lido como "não há". Aqui é o
-        // caminho do MCP externo; lá é o do agente. Os dois entram no mesmo
-        // handler, então os dois higienizam — deixar um de fora seria fechar a
-        // porta e esquecer a janela. Ver `lib/mcp/uuid-de-aterro.ts`.
+        // mesma razão:
         const higiene = higienizarUuidsDeAterro(
           tool.inputSchema as Record<string, z.ZodTypeAny>,
           (rawArgs ?? {}) as Record<string, unknown>,
@@ -93,13 +75,10 @@ export function createMcpServer(
 
         try {
           // ANTES de escopo e papel: quem está em laço estourando o teto não
-          // deve pagar o custo de mais nada. Dentro do `try` de propósito — o
-          // `catch` abaixo é quem AUDITA, e recusa sem rastro em
-          // `api_audit_log` faria "o agente parou" virar mistério.
+          // deve pagar o custo de mais nada.
           await verificarTetoMcp(auth, tool.category);
           // Empresa suspensa: só a privacidade responde (LGPD nunca é
-          // bloqueada). Depois do teto — a integração em laço não escreve
-          // auditoria sem freio — e antes de tudo que custa.
+          // bloqueada).
           if (auth.orgSuspensa && !tool.permiteOrgSuspensa) {
             throw new McpAuthError(
               -32002,
@@ -114,16 +93,11 @@ export function createMcpServer(
           const result = await tool.handler(args as never, ctx);
           const durationMs = Date.now() - startedAt;
           // Mesma regra do ingresso do agente (`lib/ai/runtime/tools.ts`, #484):
-          // o vazio que a tool declara não é sucesso. Sem isto, a mesma busca
-          // sem achado era `success: true` por aqui e `false` por lá.
+          // o vazio que a tool declara não é sucesso.
           const motivoDoVazio = tool.motivoDoVazio?.(result) ?? null;
 
           // RECUSA TAMBÉM NÃO É SUCESSO (#4343). Medido na prova do #3328:
-          // `crm_create_lead` recusou com `{ erro: "sem_destino" }`, nenhum
-          // negócio nasceu, e esta linha gravava `success: true` — a trilha
-          // afirmava uma mutação que não aconteceu. A régua é a mesma dos
-          // outros dois ingressos (`lib/mcp/desfecho-da-chamada.ts`), não uma
-          // lista de ferramentas: qualquer recusa no formato do catálogo conta.
+          // `crm_create_lead` recusou com `{ erro:
           const recusa = recusaDaChamada(result);
 
           await auditMcpToolCall({
@@ -134,8 +108,7 @@ export function createMcpServer(
             success: motivoDoVazio === null && recusa === null,
             resultSummary: summarizeResult(result),
             // Mede o texto de `content` (o que a ferramenta devolve ao modelo). O `structuredContent`,
-            // mais abaixo, leva o mesmo objeto para o cliente que prefere dado estruturado e NÃO entra
-            // nesta medida: um cliente que lê os dois campos recebe cerca do dobro do que a coluna diz.
+            // mais abaixo, leva o mesmo objeto para o cliente que prefere dado estruturado e NÃO entra …
             resultBytes: tamanhoDoResultado(result),
             ...(recusa !== null
               ? {

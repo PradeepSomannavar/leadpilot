@@ -1,42 +1,9 @@
-/**
- * Capacidades de ATENDIMENTO — cliente, conversa, mensagem.
- *
- * ESTE ARQUIVO FALA COM O HUMANO que configura o agente — `rotulo`,
- * `explicacao` e `oQueToca`. O texto que vai ao MODELO é a `description` do
- * HANDLER (`lib/mcp/tools/<dominio>.ts`), e ela NÃO tem cópia aqui: até
- * 2026-08-07 tinha, ninguém lia essa cópia, e 48 das 51 divergiam do que o
- * modelo realmente recebia. O campo foi removido em vez de sincronizado —
- * duplicata que ninguém lê não é documentação, é armadilha: um script de
- * medição de vazamento chegou a montar o prompt com o texto errado, sob um
- * comentário dizendo "a ferramenta como o modelo a vê".
- * Ver `docs/handoffs/BRIEFING-ia-360.md` §4.
- */
+/** Capacidades de ATENDIMENTO — cliente, conversa, mensagem. */
 import { declararTools } from "./tipos";
 
 export const TOOLS_ATENDIMENTO = declararTools([
-  // ── `risco` DESTAS DUAS REAVALIADO (#2158) ────────────────────────────────
-  //
   // Medido contra a convenção que JÁ EXISTE, em `RISCOS`
   // (`lib/mcp/tools/pacotes.ts`) — nenhum rótulo novo inventado:
-  //
-  //   "seguro"   = "Só consulta. O agente apenas lê a informação. Nada muda
-  //                no sistema."
-  //   "atencao"  = "Altera dados. O agente muda alguma coisa no sistema…"
-  //   "critico"  = "Efeito que não dá para desfazer…" — e ainda por cima sai
-  //                do pacote (`entraPorPacote`), exigindo marcação humana.
-  //
-  // As duas são leituras puras: mudá-las para "atencao" seria mentira no outro
-  // sentido ("altera dados" — não altera), e "critico" as tiraria do pacote
-  // Atender, que existe justamente para o agente saber com quem está falando.
-  // O que a issue apontava — o rótulo prometia mais do que o runtime entregava
-  // — passou a ser verdade DO LADO DO RUNTIME: em conversa, o escopo do contato
-  // do turno alcança a leitura também (#2158, `lib/mcp/tools/contacts.ts`).
-  //
-  // Fica registrado o limite da convenção: `risco` é POR FERRAMENTA, não por
-  // pacote, então não existe "seguro no vender / atencao no atender" para
-  // declarar — e a taxa de exposição de dado pessoal (leitura que devolve
-  // telefone/e-mail) não tem slot em `RISCOS`. Se um dia tiver, esta dupla é a
-  // primeira candidata.
   {
     name: "crm_search_contacts",
     category: "read",
@@ -62,44 +29,15 @@ export const TOOLS_ATENDIMENTO = declararTools([
     name: "crm_propose_contact_field",
     category: "write",
     // SEM `description` aqui, e não por esquecimento: o catálogo perdeu esse
-    // campo no `02d9acea` (eram 51 cópias que ninguém lia). Quem serve a
-    // descrição ao cliente MCP é `catalogo-servido.ts:58`, e ele lê
-    // `handler.description` — a de `lib/mcp/tools/contacts.ts:135`, que existe e
-    // continua valendo. O catálogo responde outra pergunta: o que o HUMANO lê na
-    // tela (`rotulo`, `explicacao`, `oQueToca`).
-    //
-    // Esta linha é o encontro de dois trabalhos que não se viram: a remoção do
-    // campo veio pela branch do Índice de Atrito e a ferramenta veio pelo #194.
-    // Nenhum dos dois gerou conflito de texto — o `tsc` é que reprovou no merge.
+    // campo no `02d9acea` (eram 51 cópias que ninguém lia).
     rotulo: "Note down information the client provided",
     explicacao:
       "Stores the provided data for human review. The company can allow, in Settings › Conversation distribution, filling in an empty phone or an empty name. A name requires a real message from the contact themselves in this conversation; a different pre-existing name and email still wait for confirmation.",
     oQueToca: "Client records",
     // `atencao`, não `critico`: nada sai para o cliente, e os ÚNICOS dados que
-    // entram na ficha por conta desta ferramenta são o telefone de um cadastro
-    // SEM número (#2593) e o nome de um cadastro SEM nome (#3784) — sozinhos,
-    // sem sobrescrever nada, com auditoria e rastro na linha do tempo, E SÓ COM
-    // A OPÇÃO DA ORGANIZAÇÃO LIGADA (as duas vêm desligadas). O resto continua
-    // esperando a confirmação humana, que é onde o peso mora. Marcar `critico`
-    // aqui faria a tela pedir cerimônia para uma anotação.
+    // entram na ficha por conta desta ferramenta são o telefone de um cadastro …
     risco: "atencao",
     // ⚠️ FORA de "atender", e a razão é o TETO — não o valor da capacidade.
-    //
-    // O pacote "Atender" exige 18 vagas, quase o teto inteiro por agente.
-    // Acrescentar esta capacidade ali empurraria para 19 um pacote que já é o
-    // maior — e, somado ao que um agente costuma trazer ligado, é ele que
-    // encosta no teto primeiro.
-    //
-    // ⚠️ A ARITMÉTICA DESTE PARÁGRAFO MUDOU e a decisão não. Ele dizia
-    // "18 + 3 = 21 num teto de 20: ligá-lo já era impossível". O teto foi para
-    // 25 quando o dono do produto ficou sem como ligar as capacidades de agenda,
-    // então 21 hoje CABE — o argumento de impossibilidade venceu. O que sustenta
-    // a escolha agora é folga, não bloqueio, e por isso a linha continua sendo
-    // candidata a voltar numa revisão dos pacotes.
-    //
-    // Fica em "vender", que tem folga, e continua alcançável em qualquer jornada
-    // pelo modo avançado. Quando o teto ou o tamanho do pacote for revisto, esta
-    // linha é candidata natural a voltar.
     pacotes: ["vender"],
   },
   {
@@ -150,14 +88,9 @@ export const TOOLS_ATENDIMENTO = declararTools([
       "Sends company material already registered — PDF catalog, price list, spec sheet — as a document on WhatsApp, with the accompanying caption. The file comes from the registered material, not from a link: nothing is read or looked up by the AI.",
     oQueToca: "Support",
     // `critico` como `crm_send_whatsapp_message`: alcança o cliente de verdade e
-    // não dá para desfazer. Crítica não entra por pacote (`entraPorPacote`), então
-    // ligar "Atender e responder" não dá ao agente o direito de mandar arquivo.
+    // não dá para desfazer.
     risco: "critico",
-    // `atender` é a jornada do envio, e o pacote tem vaga para a crítica: a conta
-    // dele vai de 21 para 22 vagas com esta capacidade, contra o teto de 27
-    // (`tests/unit/pacote-reserva-vaga-da-critica.test.ts`). Fica FORA de
-    // `evoluir` de propósito — era o único pacote que ainda cabia a partir do
-    // onboarding, e uma capacidade a mais ali fecharia o beco que a #162 mede.
+    // `atender` é a jornada do envio, e o pacote tem vaga para a crítica:
     pacotes: ["atender"],
   },
   {
@@ -169,9 +102,7 @@ export const TOOLS_ATENDIMENTO = declararTools([
     oQueToca: "Support",
     risco: "critico",
     // Nasce para automação externa (ex.: prospecção que acabou de captar um
-    // cliente novo), não para o agente conversacional em turno — por isso
-    // `apenasHumano` abaixo e o papel mínimo ficam acima do que o agente
-    // publicado alcança (ver tests/unit/capacidade-alcancavel-pelo-agente.test.ts).
+    // cliente novo), não para o agente conversacional em turno — por isso …
     pacotes: ["vender"],
     apenasHumano: true,
   },
@@ -183,15 +114,10 @@ export const TOOLS_ATENDIMENTO = declararTools([
       "Stores a text coming from another system (ERP, form) in the conversation, for the person handling it to review and send. Nothing goes to the customer because of this action: the text appears in the reply field with the source notice, and only the click of whoever is handling it sends the message.",
     oQueToca: "Support",
     // `atencao`, não `critico`: a ação em si não alcança o cliente — ela prepara
-    // uma sugestão que uma pessoa precisa confirmar. O peso do envio continua
-    // sendo do `crm_send_whatsapp_message`, que segue `critico`.
+    // uma sugestão que uma pessoa precisa confirmar.
     risco: "atencao",
     // "escalar", não "atender": o texto é deixado para uma PESSOA revisar e
-    // enviar, que é a jornada "Passar para um humano". E "atender" é o pacote
-    // que encosta no teto por agente: cada capacidade a mais ali é uma vaga que
-    // o dono precisa liberar para ligar a jornada — o mesmo motivo que tirou
-    // `crm_propose_contact_field` daqui. A conta que isso quebra está no e2e
-    // `capacidades-do-agente.spec.ts` (comentário de `TOOLS_DO_SEED`).
+    // enviar, que é a jornada "Passar para um humano".
     pacotes: ["escalar"],
   },
 ]);

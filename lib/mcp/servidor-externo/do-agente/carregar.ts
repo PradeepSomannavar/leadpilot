@@ -1,25 +1,6 @@
 /**
  * A carga dos servidores MCP DO AGENTE para um turno — a irmã de
- * `../carregar.ts` (o servidor compartilhado da organização), com o mesmo
- * contrato: rede ANTES do montador síncrono, e falha de terceiro vira ausência,
- * nunca exceção que derrube o turno.
- *
- * ── Quem monta, por modo ─────────────────────────────────────────────────────
- *
- * - `nenhuma` / `chave_estatica`: a regra de sempre. Turno sem contato monta.
- *   Turno COM contato só com `config.mcp_externo_no_atendimento` do agente, e
- *   então com os cabeçalhos `X-Deskcomm-*` resolvidos no banco.
- * - `oauth_por_contato`: SÓ em turno com contato. O token sai do banco por
- *   (organização, servidor, CONTATO DO TURNO), renovado se está para expirar;
- *   os cabeçalhos `X-Deskcomm-*` não vão (a identidade é o token). Sem token
- *   válido, o servidor volta como `sem_autorizacao` e o montador põe no lugar
- *   das ferramentas UMA ferramenta sintética que gera o link de autorização.
- *
- * ── Nenhuma rede sem escolha ─────────────────────────────────────────────────
- *
- * Só carrega servidor que tem pelo menos uma ferramenta escolhida em
- * `tool_ids` (`mcp_externo:<servidor_id>:...`), a mesma porta do item 7 do
- * servidor compartilhado: agente que não escolheu nada não fala com ninguém.
+ * `../carregar.ts` (o servidor compartilhado da organização), com o mesmo …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -69,8 +50,7 @@ export interface ServidorDoAgenteProntoNoTurno {
   pedirAcesso?: (escopos?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
   /**
    * As ferramentas de ESCRITA liberadas para ESTA conexão (#4445), resolvidas
-   * de `organizations.settings.mcp_externo_escrita` pelo id do servidor.
-   * Ausente/vazia = nenhuma escrita roda no atendimento.
+   * de `organizations.settings.mcp_externo_escrita` pelo id do servidor. …
    */
   escritasLiberadas?: readonly string[];
 }
@@ -251,13 +231,7 @@ async function carregarComChave(
 
 /**
  * Os servidores do agente para ESTE turno. `[]` sem rede quando o agente não
- * escolheu ferramenta de nenhum servidor dele, e `[]` quando o módulo opcional
- * `mcp_por_agente` está desligado (doc 252): o que já foi cadastrado fica
- * guardado e para de valer — a mesma porta para os dois runtimes.
- *
- * ponytail: leitura sem memo — só chega aqui o agente que escolheu ferramenta
- * de servidor dele, e desligar vale no turno seguinte. Memo
- * (`moduloLigadoComMemo`) se isto aparecer medido num perfil.
+ * escolheu ferramenta de nenhum servidor dele, e `[]` quando o módulo opcional …
  */
 export async function carregarServidoresDoAgenteNoTurno(
   supabase: SupabaseClient,
@@ -273,8 +247,7 @@ export async function carregarServidoresDoAgenteNoTurno(
     (s) => escolhidos.has(s.id),
   );
   // A liberação de ESCRITA (#4445) é por CONEXÃO: uma leitura do jsonb por
-  // turno, e o recorte de cada servidor pelo id dele. Sem
-  // o bolso, lista vazia — nenhuma escrita remota roda no atendimento.
+  // turno, e o recorte de cada servidor pelo id dele.
   const { data: organizacao } = await supabase
     .from("organizations")
     .select("settings")

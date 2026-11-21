@@ -1,20 +1,4 @@
-/**
- * RAG no turno do engine.
- *
- * Desde a 0181 a busca é sobre os MATERIAIS que o agente pode ler
- * (`ai_agent_versions.knowledge_source_ids`), e não sobre uma versão de índice
- * escalar. Cada material aponta para o índice dele, então acrescentar um
- * documento não derruba a FAQ e reindexar a FAQ não derruba o catálogo — o que
- * acontecia enquanto havia um ponteiro só por agente.
- *
- * O caminho LEGADO (uma `kbVersionId`) continua aqui e é o que responde no clone
- * que ainda não aplicou a migration: a direção segura é seguir respondendo com o
- * acervo antigo, nunca emudecer a busca por causa de schema desatualizado.
- *
- * Erros viram ensino ao modelo, convenção do harness: `{ ok:false, error }` —
- * nunca exceção. Uma exceção mataria o turno e, do lado do cliente, o assistente
- * teria emudecido no meio da conversa.
- */
+/** RAG no turno do engine. */
 import type pg from 'pg';
 
 import { embedText } from '@/lib/ai/embed';
@@ -79,15 +63,7 @@ export async function searchKnowledge(
     });
     const vec = `[${embedding.join(',')}]`;
 
-    // Pedimos ao banco SEM limiar (piso da similaridade) e cortamos aqui. O
-    // conjunto entregue ao modelo é o mesmo — `order by` é por distância e o
-    // `limit` vem depois do `where`, então os K melhores globais já são os K
-    // melhores acima do limiar sempre que existirem K deles.
-    //
-    // O que ganhamos é o `top_score`: a similaridade do melhor candidato mesmo
-    // quando ela não passa. Sem isso, "a base não tem essa informação" e "a base
-    // tem e o corte está apertado demais" são indistinguíveis — e são problemas
-    // com consertos opostos.
+    // Pedimos ao banco SEM limiar (piso da similaridade) e cortamos aqui.
     const { rows } = usaFontes
       ? await pool.query<KnowledgeHit>(
           `select chunk_id, knowledge_source_id, source_name, content, similarity, metadata
@@ -96,8 +72,7 @@ export async function searchKnowledge(
         )
       : model === MODELO_DE_EMBEDDING_DO_GOOGLE
         ? // O legado (`retrieve_top_k_chunks`) não filtra por modelo, e toda versão
-          // legada foi calculada com a OpenAI: comparar uma pergunta do Google
-          // com ela devolveria trechos errados com nota alta. Nada é melhor.
+        // legada foi calculada com a OpenAI:
           { rows: [] as KnowledgeHit[] }
         : await pool.query<KnowledgeHit>(
           `select chunk_id, knowledge_source_id, content, similarity, metadata
@@ -107,21 +82,12 @@ export async function searchKnowledge(
 
     const results = rows.filter((r) => r.similarity >= args.threshold);
     // Sem depender da ordem das linhas. O `filter` descarta o NaN que o pgvector
-    // devolve para chunk de embedding zerado — ele contaminaria o `Math.max` e
-    // anularia o top_score de linhas BOAS na mesma busca. Sobra o array vazio,
-    // cujo `Math.max()` é -Infinity: é o `Number.isFinite` abaixo que o
-    // transforma em `null` — `numeric` aceitaria 'NaN' e envenenaria a coluna.
+    // devolve para chunk de embedding zerado — ele contaminaria o `Math.max` e …
     const maiorScore = Math.max(...rows.map((r) => r.similarity).filter(Number.isFinite));
     const topScore = Number.isFinite(maiorScore) ? maiorScore : null;
 
     // Fire-and-forget: perder telemetria é infinitamente melhor que perder a
-    // resposta ao cliente. O `threshold` gravado é o do CHAMADOR, nunca o piso
-    // acima — gravar -1 faria toda busca parecer acima do limiar.
-    //
-    // Os parâmetros NOVOS entram no FIM, e não no meio: as posições 0..5 são o
-    // contrato que `search-knowledge.test.ts` mede posicionalmente para pegar a
-    // troca `threshold` ↔ piso. Enfiar um parâmetro no meio invalidaria a guarda
-    // sem que ela ficasse vermelha por um motivo real.
+    // resposta ao cliente.
     try {
       await pool.query(
         `insert into knowledge_searches
@@ -141,8 +107,7 @@ export async function searchKnowledge(
       );
     } catch (err) {
       // Engolido de propósito — o `catch` externo transformaria isto em
-      // `knowledge_unavailable` e o modelo diria ao cliente que a base caiu, por
-      // causa de uma linha de telemetria.
+      // `knowledge_unavailable` e o modelo diria ao cliente que a base caiu, por …
       deps?.log?.warn('busca de conhecimento não registrada', {
         error: (err instanceof Error ? err.message : String(err)).slice(0, 120),
       });

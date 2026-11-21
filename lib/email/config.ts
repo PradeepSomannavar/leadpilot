@@ -7,20 +7,13 @@ export type SmtpSecurity = "starttls" | "tls" | "none";
 
 /**
  * O formato que a CHECK `platform_smtp_settings_host` aceita (0333; ampliada
- * pela 0669). A validação de tela ESPELHA a constraint para o operador não
- * descobrir o formato pela mensagem do banco.
- *
- * O `_` entrou por decisão do item 2 da issue #2804: o `.env` sempre o aceitou,
- * e quem roda um relé na própria VPS em Docker (`meu_relay`,
- * `supabase_inbucket_…`) é o público do self-host. Segue recusando espaço,
- * barra e esquema — o que não é nome de máquina.
+ * pela 0669).
  */
 export const FONTE_DO_FORMATO_DO_ENDERECO = "^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$";
 
 /**
  * A régua vem da FONTE em string, e não de uma regex literal, para que o teste
- * compare letra a letra com o CHECK do SQL (`app/actions/settings/smtp.test.ts`).
- * A guarda de divergência veio do #3227, de @webtecnica.
+ * compare letra a letra com o CHECK do SQL (`app/actions/settings/smtp.test.ts`). …
  */
 export const FORMATO_DO_ENDERECO_DE_SERVIDOR = new RegExp(FONTE_DO_FORMATO_DO_ENDERECO);
 
@@ -60,12 +53,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig> {
   return (await lerSmtp()).config;
 }
 
-/**
- * O mesmo que `getSmtpConfig`, dizendo também se o BANCO respondeu. "Sem linha"
- * e "banco falhou" caem os dois no `.env`, mas só o primeiro permite afirmar
- * que a instalação não tem SMTP: quem decide por isso (o "esqueci a senha",
- * #2755) não pode tratar um soluço do banco como falta de configuração.
- */
+/** O mesmo que `getSmtpConfig`, dizendo também se o BANCO respondeu. */
 export async function lerSmtp(): Promise<{ config: SmtpConfig; bancoRespondeu: boolean }> {
   let bancoRespondeu = false;
   try {
@@ -169,10 +157,7 @@ export async function saveSmtpConfig(input: Omit<SmtpConfig, "source"> & { updat
   );
   if (error) {
     // O texto do Postgres NUNCA vai para o toast (issue #2804): ele nomeia
-    // constraint e relação, o que não diz nada a quem opera a tela. A violação
-    // PREVISTA (formato do endereço/remetente) ganha a mensagem do campo; o
-    // inesperado ganha a genérica — e o cru fica inteiro no log do servidor,
-    // que é onde alguém consegue agir sobre ele.
+    // constraint e relação, o que não diz nada a quem opera a tela.
     logger.error("[email.config] falha ao gravar o servidor SMTP", {
       code: error.code,
       detail: error.message,

@@ -1,40 +1,4 @@
-/**
- * Normalizador dedicado do RD Station — irmão de `lib/webhooks/respondi.ts`.
- *
- * ═══ O BUG, MEDIDO ═══
- *
- * O "webhook de lead" do RD Station (RD Station Marketing / CDP) manda o lead
- * dentro de um envelope `{ "leads": [ { ... } ] }`. `mapInboundPayload`
- * (inbound.ts) só olha CHAVE DE TOPO — objeto/array aninhado é descartado por
- * desenho ("v1"). Resultado: `name`/`phone`/`email` batem `null` para os TRÊS,
- * a rota devolve 400 "Nenhum campo mapeável" (depois de já ter gravado
- * `webhook_events_log` e a linha `recusado` em `webhook_lead_captures`), e
- * nenhum lead entra. Medido em produção (JBA, 2026-09-08): 5 recebimentos
- * reais recusados, 0 lead. Ver `JBA-RDSTATION-WEBHOOK-DIAGNOSTICO.txt`.
- *
- * É o mesmo caso do Respondi (achado 2026-08-25), e a solução é a mesma:
- * detecção ESTRITA da forma + normalizador dedicado, chamado ANTES do genérico
- * e SEM tocar no genérico. Qualquer outro envio (flat, Zapier, n8n, o botão
- * interno "Enviar lead de teste") segue `mapInboundPayload` inalterado.
- *
- * ═══ TELEFONE ═══
- *
- * O celular do formulário vem em `leads[0].mobile_phone` (fallback
- * `personal_phone`, depois os rótulos `Celular` das conversões). O
- * `leads[0].phone` do RD é o "telefone comercial" e chega `null` na esmagadora
- * maioria dos envios — NUNCA usar a ausência dele como sinal de "sem telefone".
- *
- * ═══ ESCOPO ═══
- *
- * Só a RECEPÇÃO do webhook. NÃO integra com a API do RD Station.
- *
- * ═══ BATCH ═══
- *
- * O RD real observado manda 1 item em `leads[]`. Este módulo lê o PRIMEIRO
- * item. `leads[]` com múltiplos itens está FORA deste fix — a rota
- * (`webhooks/in/[token]`) cria 1 lead por request; suportar N exigiria mudança
- * estrutural na rota. Documentado no checkpoint.
- */
+/** Normalizador dedicado do RD Station — irmão de `lib/webhooks/respondi.ts`. */
 import type { MappedLead } from "@/lib/webhooks/inbound";
 import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
 
@@ -49,8 +13,7 @@ function str(v: unknown): string | null {
 
 /**
  * `leads[0]` resolvido. Aceita `leads` como array OU, defensivamente, como
- * string JSON que parseia para um array (form-urlencoded, ou provedor que
- * serializa o campo). `null` quando a forma não é a do RD.
+ * string JSON que parseia para um array (form-urlencoded, ou provedor que …
  */
 function primeiroLead(payload: unknown): Record<string, unknown> | null {
   if (!isRecord(payload)) return null;
@@ -95,14 +58,7 @@ export interface RdStationPayloadShape {
   leads: unknown;
 }
 
-/**
- * True só quando o payload tem a forma inconfundível do RD Station: uma chave
- * `leads` (array, ou string JSON que parseia para array) cujo primeiro item é
- * um objeto com PELO MENOS um marcador do RD — `id` string acompanhado de um
- * campo de identidade, ou uma das conversões (`first_conversion`/
- * `last_conversion`). Deliberadamente estrita para nunca capturar por engano
- * um payload de outra origem (mesma postura de `isRespondiPayload`).
- */
+/** True só quando o payload tem a forma inconfundível do RD Station: */
 export function isRdStationPayload(payload: unknown): payload is RdStationPayloadShape {
   const lead = primeiroLead(payload);
   if (!lead) return false;
@@ -178,22 +134,6 @@ export function mapRdStationPayload(payload: unknown): RdStationMapped {
 /**
  * As chaves de anúncio do envelope do RD (issue #3149) — o clique com que a
  * pessoa chegou, e não o que ela respondeu.
- *
- * ─── Onde o RD põe o `fbclid` ────────────────────────────────────────────────
- *
- * O envelope tem TRÊS lugares para um campo do formulário, e um formulário
- * montado num anúncio pode entregar a chave em qualquer um deles: no item do
- * lead (`leads[0].fbclid`), na conversão mais recente ou na primeira
- * (`leads[0].last_conversion.content.fbclid`). Procurar num só perderia o
- * clique de quem usa os outros dois, e a falha seria silenciosa — o lead entra
- * sem atribuição e ninguém vê nada.
- *
- * A ordem é a da AUTORIDADE: `lead`, `first_conversion` e depois
- * `last_conversion`, que sobrepõe os anteriores por ser a conversão mais
- * recente. Mesma lista de chaves do caminho genérico (`CHAVES_DE_ANUNCIO`), e
- * mesmo destino: `source_metadata`, de onde a rota estampa a atribuição do
- * contato. Só as SETE chaves conhecidas entram — o resto do envelope continua
- * saindo como sempre saiu.
  */
 function chavesDeAnuncio(
   ...origens: Array<Record<string, unknown>>

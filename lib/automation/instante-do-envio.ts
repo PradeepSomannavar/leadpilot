@@ -1,16 +1,4 @@
-/**
- * O INSTANTE DO ENVIO — quem sabe que horas são no fuso do canal (#3687).
- *
- * `{{saudacao}}` só pode resolver na hora de MANDAR: cravar "Bom dia" na
- * preparação faria a mensagem chegar às 16h dizendo bom dia. Este helper existe
- * para que o motor não pague a leitura quando o texto não usa saudação — a régua
- * é a mesma de `{{resumo}}` em `send-email.ts`: uma consulta só quando há o que
- * resolver.
- *
- * O fuso é o da ORGANIZAÇÃO, como no follow-up (`texto-do-followup.ts`): a ação
- * de envio não tem, neste ponto, a sessão do canal em mãos — e o fuso da
- * organização é a mesma reserva que a janela usa (`fusoDaJanela`).
- */
+/** O INSTANTE DO ENVIO — quem sabe que horas são no fuso do canal (#3687). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { fusoDaOrganizacao } from "@/lib/automation/cron-de-data";

@@ -15,20 +15,6 @@ export interface LinhaDoContatoNoQuadro {
 /**
  * Anexa telefone, e-mail e links do CONTATO aos leads do quadro — o que o card
  * do funil mostra sem abrir o dossiê.
- *
- * PURA de propósito: recebe as linhas de contato que a etapa dos marcadores já
- * leu (`withMarcadoresDoContato`, na rota do quadro) em vez de consultar o
- * banco de novo. Uma leitura de `contacts` por quadro, não duas — e a regra
- * fica testável sem banco, já que um `route.ts` do Next só pode exportar os
- * métodos HTTP.
- *
- * Contato anonimizado (LGPD) é PULADO, mesmo que a linha ainda carregue algum
- * valor: o quadro é a superfície com mais exposição do produto, e "apagado a
- * pedido do titular" não pode reaparecer num card.
- *
- * Vazio não vira campo: só se escreve o que existe, para o payload não engordar
- * com três chaves nulas em todo card. Negócio sem contato (ou contato que não
- * veio na leitura) passa intacto — o card dele não pode sumir.
  */
 export function anexarDadosDoContato(leads: Lead[], contatos: LinhaDoContatoNoQuadro[]): Lead[] {
   const porContato = new Map<string, DadosDoContato>();

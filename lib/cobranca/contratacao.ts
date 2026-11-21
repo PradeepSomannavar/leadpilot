@@ -24,8 +24,7 @@ export function primeiroPagamentoPendente(a: {
 
 /**
  * Prova ASSINADA emitida pela action de signup em auditoria append-only.
- * Query, user_metadata ou INSERT de audit sem HMAC não autorizam criação. O POST ainda exige admin/MFA/org e usa
- * a reserva/idempotência nativa. Nada aqui chama o gateway ou libera acesso.
+ * Query, user_metadata ou INSERT de audit sem HMAC não autorizam
  */
 export async function lerIntencaoDeContratacao(
   db: SupabaseClient, userId: string, orgId: string, agora = Date.now(),
@@ -55,8 +54,7 @@ const LINHAS_DE_INTENCAO_CONFERIDAS = 5;
 
 /**
  * Provisionamento lê a intenção assinada, nunca um UUID de user_metadata. A
- * intenção é a mais nova VÁLIDA dentro da janela (até `agora`): uma linha mais
- * nova que não verifica não encobre a válida logo atrás dela.
+ * intenção é a mais nova VÁLIDA dentro da janela (até `agora`):
  */
 export async function lerIntencaoDoCadastro(
   db: SupabaseClient, userId: string, planoId: string, agora = Date.now(),

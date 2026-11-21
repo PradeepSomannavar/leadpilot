@@ -1,10 +1,4 @@
-/**
- * Contratos de entrada do conector de banco externo (Zod).
- *
- * Lugar único: a rota HTTP e a futura tool do agente validam o MESMO vocabulário.
- * Se divergirem, uma passa a aceitar `ssl_mode` que a outra recusa — e o modo de
- * falha aparece só em produção, quando alguém cola um valor que a tela ofereceu.
- */
+/** Contratos de entrada do conector de banco externo (Zod). */
 import { z } from "zod";
 
 import { LIMITE_FILTROS, LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE, LIMITE_RESPOSTA_BYTES } from "./limites";
@@ -51,8 +45,7 @@ const camposDeConexao = {
     .max(LIMITE_RESPOSTA_BYTES.maximo),
   /**
    * A coluna que identifica o cliente e o dado do contato que ela guarda. Os
-   * dois juntos ou nenhum (o CHECK do banco diz o mesmo): sem eles, a consulta
-   * do agente durante a conversa segue sem o filtro do cliente.
+   * dois juntos ou nenhum (o CHECK do banco diz o mesmo):
    */
   customer_key_column: z.string().trim().min(1).max(128).nullable(),
   customer_key_kind: z.enum(TIPOS_DE_IDENTIFICADOR).nullable(),
@@ -120,8 +113,7 @@ export const atualizarConexaoSchema = z
 
 /**
  * Leitura paginada. Sem FILTRO de propósito: filtro carrega VALOR, valor carrega
- * PII, e querystring vai para log de proxy. A consulta filtrada da IA passa pelo
- * núcleo `lib/external-db` direto (Fase 5), não por aqui.
+ * PII, e querystring vai para log de proxy.
  */
 export const leituraQuerySchema = z
   .object({
@@ -137,8 +129,7 @@ export const leituraQuerySchema = z
 
 /**
  * Troca das fontes liberadas: o modo E a lista inteira de uma vez (um UPDATE
- * atômico, sem estado pela metade). `strict` porque uma chave desconhecida aqui
- * é um cliente falando de um contrato que não existe.
+ * atômico, sem estado pela metade).
  */
 export const atualizarFontesSchema = z
   .object({

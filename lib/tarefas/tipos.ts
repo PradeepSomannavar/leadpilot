@@ -1,25 +1,4 @@
-/**
- * TAREFA — o lembrete de trabalho interno com prazo.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). O que muda em relação
- * ao original é o VOCABULÁRIO: lá a lista misturava tarefas com "agendamentos"
- * lidos de `custom_fields.agendamento_*` do lead, e trazia palavras de clínica
- * (consulta, procedimento, compareceu/faltou) direto no código. Aqui só existe
- * tarefa; compromisso com cliente é a Agenda (`lib/agenda/tipos.ts`), que já
- * tem tabela, horário, local e confirmação.
- *
- * ─── Por que este módulo NÃO tem rótulo em português ────────────────────────
- *
- * Rótulo é interface, e interface passa por `t()` — senão quem escolhe espanhol
- * lê "Concluída" no meio da tela. Aqui ficam os CÓDIGOS e a lógica pura de
- * prazo; a tela decide como cada código se chama. É também o que permite testar
- * a regra de atraso sem montar componente nenhum.
- *
- * ⚠️ A FORMA das duas listas abaixo é requisito de instrumento, não estilo: o
- * extrator de `tests/invariants/vocabulario-banco-x-typescript.test.ts` lê
- * `const X = [...] as const` e compara com o CHECK da migration 0210. Trocar
- * por um `Record` de objetos deixaria o par cego.
- */
+/** TAREFA — o lembrete de trabalho interno com prazo. */
 
 /** Onde o aviso de tarefa leva: quem recebe é sempre o responsável. */
 export const HREF_MINHAS_TAREFAS = "/app/tasks?assigned_to=me";
@@ -33,12 +12,6 @@ export type SituacaoDaTarefa = (typeof SITUACOES_DA_TAREFA)[number];
 /**
  * As situações em que a tarefa ainda PEDE AÇÃO — o que `?aberto=true` significa
  * na rota e o que o contador do menu conta.
- *
- * Existe como constante, e não como literal em cada lugar, porque são dois
- * consumidores com a mesma pergunta: `app/api/v1/tasks/route.ts` (o filtro) e
- * `components/shell/ContadorDeTarefas.tsx` (o número). Duas listas iguais
- * separadas divergem na primeira mudança de vocabulário — e a divergência aqui
- * seria muda: o menu contaria uma coisa e a tela mostraria outra.
  */
 export const SITUACOES_ABERTAS_DA_TAREFA = ["pending", "in_progress"] as const;
 
@@ -55,17 +28,7 @@ export interface NegocioDaTarefa {
   title: string;
 }
 
-/**
- * A REGRA da tarefa que se repete (#4595) — o que `crm_tasks.recurrence` guarda.
- *
- * `dias` é dia da semana LOCAL da organização, domingo = 0 (a régua de
- * `diaDaSemanaLocal` e do `dow` da jornada); `hora` é hora de PAREDE da
- * organização, 0–23. Nada de instante aqui: quem vira instante é
- * `proximaOcorrencia` (`lib/tarefas/recorrencia.ts`), com o fuso da org.
- *
- * `ativa` é o interruptor da SÉRIE: desligada, ela para de gerar e não apaga o
- * que já nasceu — as ocorrências passadas continuam sendo história.
- */
+/** A REGRA da tarefa que se repete (#4595) — o que `crm_tasks.recurrence` guarda. */
 export interface RegraDeRecorrencia {
   dias: number[];
   hora: number;
@@ -86,8 +49,7 @@ export interface Tarefa {
   contact_id: string | null;
   /**
    * A demanda de atendimento que originou o combinado (#2818). Nula = tarefa
-   * avulsa ou presa só a negócio/contato. É o vínculo que faz a tarefa criada de
-   * dentro do inbox voltar para a tela de quem precisa cumpri-la.
+   * avulsa ou presa só a negócio/contato.
    */
   demanda_id: string | null;
   assigned_to: string | null;
@@ -101,8 +63,7 @@ export interface Tarefa {
   updated_at: string;
   /**
    * Derivado (não é coluna): o negócio de `lead_id`, embutido pela rota para a
-   * lista de Tarefas dizer DE QUEM é a tarefa sem uma consulta por linha. Nulo
-   * quando a tarefa é avulsa — ou quando o negócio não está mais visível.
+   * lista de Tarefas dizer DE QUEM é a tarefa sem uma consulta por linha.
    */
   lead?: NegocioDaTarefa | null;
 }
@@ -135,30 +96,12 @@ export function estaEncerrada(tarefa: Pick<Tarefa, "status">): boolean {
 /**
  * O que a caixa da lista deve gravar quando alguém pede para concluir ou
  * reabrir (#2549).
- *
- * A TELA decide "encerrada" com `estaEncerrada` — vale para `done` **e**
- * `cancelled`, e por isso a tarefa cancelada mostra caixa marcada com o rótulo
- * "Reabrir a tarefa". O hook antigo decidia olhando só `done`; no `cancelled`
- * a condição era falsa e o clique gravava `done`, ou seja, a tarefa cancelada
- * era reaberta para CONCLUÍDA e a rota de edição registrava "Tarefa concluída"
- * na linha do tempo de um trabalho que ninguém fez.
- *
- * Aqui a decisão fica numa função pura ao lado de `estaEncerrada`, para que a
- * tela e o cliente partilhem a MESMA regra e para que o teste prenda o caso
- * sem montar hook, provider nem fetch: encerrada (`done` **ou** `cancelled`)
- * volta para `pending`; o que ainda pede ação vira `done`.
  */
 export function proximoEstadoAoAlternar(atual: SituacaoDaTarefa): SituacaoDaTarefa {
   return estaEncerrada({ status: atual }) ? "pending" : "done";
 }
 
-/**
- * Atrasada = tem prazo, o prazo passou, e ninguém a encerrou.
- *
- * `agora` é parâmetro para o teste poder fixar o relógio. Sem isso, um caso de
- * "vence hoje às 23h" fica verde de manhã e vermelho à noite — e um teste que
- * depende da hora em que a suíte roda não vigia nada.
- */
+/** Atrasada = tem prazo, o prazo passou, e ninguém a encerrou. */
 export function estaAtrasada(
   tarefa: Pick<Tarefa, "due_date" | "status">,
   agora: Date = new Date(),
@@ -221,10 +164,7 @@ export function calcularHorasUteisEntre(
 
 /**
  * Classifica a urgência do prazo de uma tarefa com base nas horas úteis restantes:
- * - "atrasada": prazo já estourou
- * - "vence_hoje": vence em até 24h úteis (prioridade máxima do dia)
- * - "atencao_48h": vence em até 48h úteis (alerta preventivo de 2 dias)
- * - "normal": mais de 48h úteis ou sem prazo
+ * - "atrasada":
  */
 export function calcularUrgenciaDoPrazo(
   tarefa: Pick<Tarefa, "due_date" | "status">,
@@ -252,14 +192,7 @@ export interface ResumoDasTarefas {
   atrasadas: number;
 }
 
-/**
- * Conta as tarefas que ainda pedem ação e as que já passaram do prazo.
- *
- * A MESMA régua da lista (`estaEncerrada` e `estaAtrasada`), e não uma segunda:
- * o selo do card e a faixa "Atrasadas" do dossiê olham a mesma tarefa, e se as
- * duas contassem de jeitos diferentes o card diria "1 atrasada" sobre um
- * negócio cuja lista não mostra nenhuma.
- */
+/** Conta as tarefas que ainda pedem ação e as que já passaram do prazo. */
 export function resumoDasTarefas(
   tarefas: readonly Pick<Tarefa, "due_date" | "status">[],
   agora: Date = new Date(),
@@ -274,13 +207,7 @@ export function resumoDasTarefas(
   return { abertas, atrasadas };
 }
 
-/**
- * As faixas da lista, na ordem em que a tela as mostra.
- *
- * "Atrasada" vem primeiro porque é a única que pede ação AGORA. "Encerrada"
- * vem por último e não some: quem acabou de marcar como feita precisa ver para
- * onde a linha foi, senão a tarefa parece ter sido apagada.
- */
+/** As faixas da lista, na ordem em que a tela as mostra. */
 export const FAIXAS_DE_PRAZO = [
   "atrasada",
   "hoje",
@@ -335,11 +262,6 @@ export function agrupaPorPrazo<T extends Pick<Tarefa, "due_date" | "status">>(
 /**
  * `YYYY-MM-DD` do prazo no fuso de quem olha, para casar com a célula do
  * calendário.
- *
- * ⚠️ NÃO é `due_date.slice(0, 10)`, que era o que o original fazia. Aquele
- * recorte lê o dia em UTC: uma tarefa marcada para 31/12 às 21h em Brasília
- * (`2026-12-31T21:00-03:00`) tem `2027-01-01` no ISO em UTC e cairia no mês
- * seguinte do calendário — a pessoa marca dezembro e a tarefa some para janeiro.
  */
 export function diaLocalDoPrazo(iso: string): string {
   const d = new Date(iso);

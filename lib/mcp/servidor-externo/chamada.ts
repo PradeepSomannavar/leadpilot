@@ -1,31 +1,4 @@
-/**
- * O caminho de CHAMADA das ferramentas de um servidor MCP externo (#2147).
- *
- * ── O contrato ──────────────────────────────────────────────────────────────
- *
- * Streamable HTTP do MCP, pelo cliente do próprio `@modelcontextprotocol/sdk`
- * (já é dependência do projeto — o servidor interno usa o lado servidor). Um
- * handshake `initialize`, `tools/list` para descobrir o que o ERP oferece e
- * `tools/call` para usar. Nada aqui conhece o ERP: qualquer servidor MCP
- * falando o protocolo serve, que é o ponto da issue ("um registro genérico de
- * MCP cobriria todos os outros sem que vocês precisem escrever um integrador
- * por sistema").
- *
- * ── A chave ─────────────────────────────────────────────────────────────────
- *
- * Sai no cabeçalho de autenticação do transport (`requestInit`), em TODA
- * requisição, que é como o ERP autentica. A chave não sai daqui para log, para
- * auditoria nem para o modelo: o que sobe é a resposta, e o que falha é o
- * motivo escrito.
- *
- * ── Conexão por chamada, sem reuso de sessão ────────────────────────────────
- *
- * Cada chamada abre, fala e fecha. É mais um handshake por chamada — o custo é
- * um round-trip ao lado do próprio ERP — e evita um pool de sessões vivas no
- * processo do worker, com TTL, reconexao e idempotência para gerenciar. A fatia
- * entrega o caminho; otimizar o transporte é trabalho de depois que houver
- * medição de latência real.
- */
+/** O caminho de CHAMADA das ferramentas de um servidor MCP externo (#2147). */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -41,9 +14,7 @@ import {
 
 /**
  * O que a chamada precisa saber do servidor: o endereço e, quando há, a
- * credencial Bearer. `chave` ausente/`null` = modo `nenhuma` (sem cabeçalho de
- * autenticação). Num servidor `oauth_por_contato`, a "chave" é o access token
- * DO CONTATO do turno, lido do banco por `credencial.ts` — nunca de argumento.
+ * credencial Bearer.
  */
 export interface ServidorChamavel {
   endpoint: string;
@@ -56,8 +27,7 @@ export interface FerramentaRemota {
   description?: string;
   /**
    * `annotations.readOnlyHint` do protocolo — DECLARAÇÃO do servidor remoto,
-   * não garantia (#2147, item 8). Serve de metade da prova de "isto é leitura";
-   * a outra metade é a marca de quem administra, em `tool_ids`.
+   * não garantia (#2147, item 8).
    */
   somenteLeitura?: boolean;
   inputSchema?: {
@@ -77,34 +47,23 @@ export interface ResultadoRemoto {
 export interface OpcoesDeChamada {
   /** Teto de uma chamada. Default 15s: o turno tem orçamento, e um ERP mudo não pode gastá-lo todo. */
   timeoutMs?: number;
-  /**
-   * O `fetch` de SAÍDA, no lugar do guard anti-SSRF (#2147, item 4).
-   *
-   * Só teste usa isto: o stub do ERP mora em `127.0.0.1`, que o guard recusa de
-   * propósito. Em produção o default é `fetchDeSaida` abaixo — quem chama sem
-   * opção nenhuma sai protegido.
-   */
+  /** O `fetch` de SAÍDA, no lugar do guard anti-SSRF (#2147, item 4). */
   fetch?: FetchLike;
   /**
    * Cabeçalhos do EXECUTOR — a identidade do contato do turno
-   * (`CABECALHOS_DO_CONTATO`), montada por `carregar.ts` a partir do banco.
-   * Vão em TODA requisição do transporte (listar e chamar). Nenhum caminho
-   * leva argumento de ferramenta até aqui: o argumento vai só no corpo do
-   * `tools/call`, e por isso não sobrescreve, remove nem acrescenta cabeçalho.
+   * (`CABECALHOS_DO_CONTATO`), montada por `carregar.ts` a partir do banco. …
    */
   cabecalhos?: Readonly<Record<string, string>>;
   /**
    * Recebe toda resposta 401/403 do servidor ANTES de o SDK transformá-la em
-   * erro — é daqui que sai o `WWW-Authenticate` (`insufficient_scope`, o
-   * `resource_metadata` da descoberta). O SDK não o expõe no erro.
+   * erro — é daqui que sai o `WWW-Authenticate` (`insufficient_scope`, o …
    */
   aoRecusar?: (status: number, desafio: string | null) => void;
 }
 
 /**
  * A identidade do contato do turno de atendimento, como o servidor externo a
- * recebe (#2147). Nomes reservados ao executor: o servidor DEVE filtrar por
- * eles e ignorar qualquer identificador vindo da conversa.
+ * recebe (#2147). Nomes reservados ao executor:
  */
 export const CABECALHOS_DO_CONTATO = {
   id: "X-Deskcomm-Contato-Id",
@@ -133,23 +92,6 @@ export interface GuardaDeSaida {
 /**
  * O `fetch` do transporte MCP com as TRÊS peças de anti-SSRF dos webhooks de
  * saída (#2147, item 4):
- *
- * 1. `assertSafeOutboundUrl` — esquema, literal privado, IPv6 literal, `http://`
- *    em produção. Recusa barata, sem rede.
- * 2. `assertDestinoResolvidoSeguro` — resolve o host e recusa se QUALQUER
- *    endereço cair em faixa especial (é o que reduz a janela do DNS rebinding;
- *    a janela residual está declarada em `outbound-ip.ts`).
- * 3. `redirect: "manual"` — dentro de `allowlistedFetch`, que segue um 3xx só
- *    se o `Location` também estiver na allowlist.
- *
- * A ALLOWLIST daquele chamado nasce do host CADASTRADO (item 4, metade do
- * agent-engine): o host tem de estar nela para o `allowlistedFetch` do turno
- * deixar a saída passar. Um host diferente do registrado falha fechado, antes
- * do DNS — é o que impede o ERP registrado de redirecionar a chamada para
- * outro lugar.
- *
- * `endpoint` nunca sai daqui para log: o guard trabalha com a URL da chamada e
- * o host só aparece em evento de segurança, que loga host e nunca querystring.
  */
 export function fetchDeSaida(endpoint: string | readonly string[], guarda?: GuardaDeSaida): FetchLike {
   // Uma lista quando o OAuth entra: o host do endpoint MCP E os hosts do
@@ -216,8 +158,7 @@ async function comOCliente<T>(
     // ponytail: sem HMAC extra — a chave Bearer do cadastro já autentica o Deskcomm perante o servidor.
     requestInit: { headers: { ...cabecalhos, ...autenticacao } },
     // O guard anti-SSRF entra POR AQUI (item 4): o SDK aceita `fetch` próprio e
-    // é por ele que toda requisição deste transporte passa. Sem opção nenhuma o
-    // default é `fetchDeSaida` — protegido, e não o fetch global.
+    // é por ele que toda requisição deste transporte passa.
     fetch: observandoRecusas(fetch ?? fetchDeSaida(servidor.endpoint), aoRecusar),
   });
   const cliente = new Client({ name: NOME_DO_CLIENTE_MCP, version: "0.1.0" });
@@ -230,14 +171,7 @@ async function comOCliente<T>(
   }
 }
 
-/**
- * A ÚNICA leitura de `annotations.readOnlyHint` do repositório (#3575).
- *
- * `=== true` EXATAMENTE: ausente, `false` ou string são "não declarado como
- * leitura". A declaração do servidor é metade da prova (a outra é a marca de
- * quem administra, em `tool_ids`), então ela não pode ser afrouxada — e não
- * pode ser reescrita em outro lugar: quem precisa da regra chama esta função.
- */
+/** A ÚNICA leitura de `annotations.readOnlyHint` do repositório (#3575). */
 export function declarouSomenteLeitura(
   annotations: { readOnlyHint?: unknown } | null | undefined,
 ): boolean {
@@ -246,8 +180,7 @@ export function declarouSomenteLeitura(
 
 /**
  * As ferramentas que o servidor anuncia. Nome fora do formato do protocolo é
- * descartado ali, antes de virar tool no modelo — um nome com espaço ou emoji
- * não sobreviveria ao montador de ferramentas do runtime.
+ * descartado ali, antes de virar tool no modelo — um nome com espaço ou emoji …
  */
 export async function listarFerramentasDoServidor(
   servidor: ServidorChamavel,
@@ -271,22 +204,12 @@ export async function listarFerramentasDoServidor(
         ? { description: ferramenta.description }
         : {}),
       // `readOnlyHint === true` EXATAMENTE (ver `declarouSomenteLeitura`):
-      // ausente, `false` ou outro valor é "não declarado como leitura", que
-      // vira escrita na classificação (item 8) — a declaração do servidor não
-      // é garantia.
       ...(declarouSomenteLeitura(ferramenta.annotations) ? { somenteLeitura: true } : {}),
       ...(ferramenta.inputSchema ? { inputSchema: ferramenta.inputSchema } : {}),
     })) as FerramentaRemota[];
 }
 
-/**
- * Chama `tools/call` no servidor e devolve `{ texto, dados }`.
- *
- * `isError: true` LANÇA, com a frase do servidor no corpo do erro: é como o
- * `403` do ERP da issue sobe para o runtime, que audita a chamada como falha e
- * devolve o motivo ao modelo. A permissão continua morando NO SERVIDOR — não
- * tentamos replicá-la aqui, que é justamente o que a issue pede.
- */
+/** Chama `tools/call` no servidor e devolve `{ texto, dados }`. */
 export async function chamarFerramentaRemota(
   servidor: ServidorChamavel,
   nome: string,

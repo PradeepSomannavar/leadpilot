@@ -1,41 +1,4 @@
-/**
- * Derivação do CONTRATO DE PARÂMETROS de um template da Meta (spike da Fase 3a).
- *
- * A razão de existir, em uma frase: "number of parameters does not match" acontece
- * porque a definição do template vive na Meta e alguém REDIGITA quantos parâmetros ela
- * tem do lado de cá. Duas declarações do mesmo fato divergem — é só questão de tempo.
- * Aqui o contrato é **derivado**, nunca redigitado (doutrina `restricao-de-canal.md`,
- * seção "Contrato de parâmetros").
- *
- * Esta função é PURA e tem DOIS consumidores, e é isso que fecha o buraco:
- *   1. o formulário da tela — um campo por slot, rotulado pelo texto ao redor;
- *   2. o montador do payload de envio — os mesmos slots viram `components[]`.
- * Mesma derivação nos dois lados ⇒ divergir vira impossível por construção, não por
- * disciplina.
- *
- * O endereço do slot é RECURSIVO porque carrossel aninha: o payload de envio tem
- * `{type:'carousel', cards:[{card_index, components:[...]}]}`, e cada card carrega
- * seus próprios header/body/buttons com índices próprios. Uma lista plana não
- * expressa isso — e contrato que não expressa gera formulário incompleto, que é
- * exatamente o defeito original com outra roupa.
- *
- * ─── Os dois erros que esta derivação existe para tornar inalcançáveis ───
- * Medidos contra a Graph API real (WABA de teste, 2026-07-28), não deduzidos:
- *
- *   132000  "Number of parameters does not match the expected number of params"
- *           detalhe: `body: number of localizable_params (2) does not match (3)`
- *           → CONTAGEM. É o erro que sangra no TomikCRM.
- *
- *   132012  "Parameter format does not match format in the created template"
- *           detalhe: `header: Format mismatch, expected IMAGE, received UNKNOWN`
- *           → FORMATO. Dispara quando o template tem header de mídia e o envio
- *             não manda o parâmetro de header.
- *
- * O ponto que justifica o desenho inteiro: **contar `{{n}}` só previne o 132000.**
- * É cego ao 132012, porque um header `format: IMAGE` não tem placeholder nenhum
- * para contar — ele é slot pelo FORMATO. Derivar de texto E de formato previne
- * os dois; contar placeholder previne metade e dá a sensação de estar coberto.
- */
+/** Derivação do CONTRATO DE PARÂMETROS de um template da Meta (spike da Fase 3a). */
 
 export type ButtonSubType = "url" | "copy_code" | "quick_reply";
 
@@ -64,19 +27,14 @@ export interface ParamSlot {
   /** '1'|'2' (posicional) ou 'customer_name' (nomeado) — a Meta aceita os dois. */
   key: string;
   expects: SlotExpects;
-  /** Texto imediatamente antes/depois do placeholder — é o rótulo do campo na tela.
-   *  Sem isto o formulário mostraria "Parâmetro 1", que não ajuda ninguém a preencher.
-   *  Vazio quando o slot é de mídia (não há texto ao redor). */
+  /** Texto imediatamente antes/depois do placeholder — é o rótulo do campo na tela. */
   contextBefore: string;
   contextAfter: string;
 }
 
 /**
  * `POSITIONAL` = `{{1}}`; `NAMED` = `{{customer_name}}`. Vem da própria Meta
- * (campo `parameter_format` do template) e **muda o payload de envio**:
- * posicional manda `{type:'text', text:'…'}`; nomeado exige
- * `{type:'text', parameter_name:'customer_name', text:'…'}`. Deduzir isto do
- * formato da chave seria adivinhação — a Meta declara, então a gente lê.
+ * (campo `parameter_format` do template) e **muda o payload de envio** …
  */
 export type ParameterFormat = "POSITIONAL" | "NAMED";
 
@@ -221,8 +179,7 @@ export function deriveTemplateContract(t: {
     name: t.name,
     language: t.language,
     // Default POSITIONAL: é o que a Meta assume quando o campo não vem, e é o
-    // formato de todo template legado. Nunca inferir da CHAVE ('1' vs 'nome') —
-    // um template NAMED com chave numérica existe e seria classificado errado.
+    // formato de todo template legado.
     parameterFormat: t.parameter_format === "NAMED" ? "NAMED" : "POSITIONAL",
     slots,
   };

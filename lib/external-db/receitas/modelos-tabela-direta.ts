@@ -1,22 +1,4 @@
-/**
- * MODELOS DE RECEITA — a configuração de um nicho, PRONTA.
- *
- * **O que é um modelo.** Um MODELO é só uma configuração que pré-preenche a
- * tela: ele não é código de nicho, não muda a receita e não vale mais do que
- * o que a pessoa preencheu. Quem quiser imóveis, veículos, cursos ou cardápio
- * mapeia o que o site guarda — e o modelo "JetEngine CCT" é o atalho para o
- * cadastro mais comum de tipos de conteúdo próprio do JetEngine.
- *
- * **Por que isto mora FORA da receita.** A receita `tabela-direta` é genérica
- * de propósito: ela sabe ler uma tabela plana com coluna de id, título e campos
- * mapeados, e não sabe o que é um CCT. Se as colunas do JetEngine morassem no
- * núcleo, a receita voltaria a ser de um nicho só — e uma receita de um nicho
- * só tende a ser EXTENSÃO, não núcleo (`docs/doctrine/extensoes.md`).
- *
- * **As colunas são SUGESTÃO.** O site de cada pessoa nomeia as coisas do jeito
- * dela, e o administrador ajusta na tela. O que o modelo acerta é a INTENÇÃO:
- * quais dados o nicho tem, de que tipo são e como se filtram.
- */
+/** MODELOS DE RECEITA — a configuração de um nicho, PRONTA. */
 import type {
   CampoMapeadoTabelaDireta,
   EsconderQuandoTabelaDireta,
@@ -56,14 +38,7 @@ export interface ModeloDeReceitaTabelaDireta {
   esconder_quando?: EsconderQuandoTabelaDireta;
 }
 
-/**
- * O MODELO "JETENGINE CCT" — tipo de conteúdo próprio do JetEngine.
- *
- * Os dados vêm de uma imobiliária medida (WordPress 6.x + JetEngine 3.5.8,
- * MySQL 8.0.45, 21/10/2026): o CCT grava numa tabela plana
- * `wp_jet_cct_imovel`, com `_ID` como id, `titulo` como título, `cct_status`
- * para controlar o que está publicado, e colunas para cada dado do imóvel.
- */
+/** O MODELO "JETENGINE CCT" — tipo de conteúdo próprio do JetEngine. */
 export const MODELO_JETENGINE_CCT: ModeloDeReceitaTabelaDireta = {
   id: "jetengine-cct",
   rotulo: "JetEngine — custom content type (CCT)",
@@ -89,14 +64,7 @@ export const MODELO_JETENGINE_CCT: ModeloDeReceitaTabelaDireta = {
   esconder_quando: { coluna: "situacao", valores: ["vendido", "alugado"] },
 };
 
-/**
- * O MODELO "EM BRANCO" — a tela sem nada mapeado.
- *
- * A pessoa escreve a tabela, a coluna do id, a coluna do título e mapeia os
- * dados que o site guarda. Tudo vem vazio de propósito: chutar a tabela ou as
- * colunas aqui seria levar o nicho para dentro de uma receita que existe para
- * não ser de um nicho.
- */
+/** O MODELO "EM BRANCO" — a tela sem nada mapeado. */
 export const MODELO_EM_BRANCO: ModeloDeReceitaTabelaDireta = {
   id: "em-branco",
   rotulo: "Blank",

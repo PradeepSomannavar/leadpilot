@@ -1,17 +1,5 @@
 import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/fronteira-server";
-/**
- * O `RetornoDb` sobre `pg.Pool` — o lado do motor do agente.
- *
- * Existe pelo mesmo motivo do adaptador do Supabase: a REGRA do retorno é uma só
- * (`./retorno.ts`) e o que muda entre os dois runtimes é apenas como se fala com
- * o banco. O motor roda fora do request, sem client do Supabase; o Next roda
- * dentro. Sem esta separação, a validação de janela e o guard anti-empilhamento
- * existiriam duas vezes e divergiriam no primeiro ajuste.
- *
- * `import type` no `pg`: o tipo é apagado na compilação, então este módulo pode
- * ser importado pelo bundle do Next sem arrastar o driver — mesma disciplina de
- * `lib/leads/agent-activity.ts`.
- */
+/** O `RetornoDb` sobre `pg.Pool` — o lado do motor do agente. */
 import type pg from "pg";
 
 import { situacaoDoRetorno, type RetornoAgendado, type RetornoDb } from "./retorno";

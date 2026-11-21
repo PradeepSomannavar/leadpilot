@@ -8,9 +8,7 @@ export type ActivityActorKind = "user" | "ai" | "system" | "rule" | "contact";
 
 /**
  * O lastro. **Cada chave aponta para UMA tabela** — a 0072 existe porque essa
- * correspondência estava quebrada: o turno guardava id de `llm_calls` dentro de
- * `run_ids`, e quem seguisse a trilha faria join contra `ai_agent_runs` e
- * receberia vazio, sem erro.
+ * correspondência estava quebrada:
  */
 export interface ActivityEvidence {
   /** → `ai_agent_runs` */
@@ -27,8 +25,7 @@ export interface EmitLeadActivityInput {
   contactId?: string | null;
   /**
    * Tipo da atividade — do vocabulário fechado (activity-vocabulary.ts). É
-   * `ActivityType` e não `string` de propósito: foi escrevendo tipo livre que a
-   * tela e o banco divergiram sem ninguém perceber.
+   * `ActivityType` e não `string` de propósito:
    */
   type: ActivityType;
   /** O QUE ORIGINOU (um ponteiro) — não confundir com evidence. */
@@ -42,18 +39,7 @@ export interface EmitLeadActivityInput {
   payload?: Record<string, unknown>;
 }
 
-/**
- * Grava UMA linha no barramento da vida do lead.
- *
- * Existe como função compartilhada pelo mesmo motivo do `resolveOwnerPatch`: há
- * três escritores de estágio hoje (rota de move, bulk, MCP) e vai haver um
- * quarto. Guarda em cada chamador protege os de hoje; guarda aqui protege
- * também o que ainda não foi escrito — e aqui o esquecimento não é erro
- * barulhento, é atividade que simplesmente nunca nasce.
- *
- * **Fire-and-forget de propósito**: a timeline não pode derrubar a operação que
- * ela descreve. Falha vira log, nunca exceção para o usuário.
- */
+/** Grava UMA linha no barramento da vida do lead. */
 /** A linha exatamente como vai para `crm_lead_activities`. */
 export interface LeadActivityRow {
   organization_id: string;
@@ -70,15 +56,7 @@ export interface LeadActivityRow {
   payload: Record<string, unknown>;
 }
 
-/**
- * A REGRA, separada da escrita.
- *
- * Existe porque os emissores não compartilham cliente: a API usa o client do
- * Supabase e o motor do agente usa `pg.Pool` direto (before-send roda fora do
- * request). Se cada um montasse a própria linha, a regra de lastro viveria em
- * dois lugares — e um deles ficaria para trás, que é como todo o resto desta
- * entrega já quebrou uma vez.
- */
+/** A REGRA, separada da escrita. */
 export function buildLeadActivityRow(input: EmitLeadActivityInput): LeadActivityRow {
   const { kind, agentId, userId } = actorParaAtividade(input.actor);
   const temLastro =
@@ -86,10 +64,7 @@ export function buildLeadActivityRow(input: EmitLeadActivityInput): LeadActivity
     (input.evidence?.trace_ids?.length ?? 0) > 0 ||
     (input.evidence?.llm_call_ids?.length ?? 0) > 0;
 
-  // Ator 'ai' SEM lastro seria recusado pela constraint (0071). Em vez de
-  // perder o registro ou inventar um run_id, grava como 'system' mantendo
-  // actor_agent_id: não afirma a autoria da IA sem prova, mas não apaga que o
-  // agente estava envolvido. Mesma regra do backfill da 0071.
+  // Ator 'ai' SEM lastro seria recusado pela constraint (0071).
   const actorKind: ActivityActorKind = kind === "ai" && !temLastro ? "system" : kind;
 
   return {
@@ -130,11 +105,7 @@ export function actorParaAtividade(actor: Actor): {
   }
   if (actor.type === "ai_agent") {
     // ⚠️ `agent_id`, NUNCA `id`. `id` carrega o run (ou o token, ou a string
-    // 'agent-engine') dependendo de quem chamou, e `actor_agent_id` tem FK para
-    // `ai_agents`: mandar `id` para lá derrubava o INSERT e a atividade sumia em
-    // silêncio. Sem `agent_id` a linha entra como sistema — perde-se a AUTORIA,
-    // que é ruim, em vez da LINHA INTEIRA, que é pior. Ver `Actor` em
-    // lib/api/handlers/types.ts.
+    // 'agent-engine') dependendo de quem chamou, e `actor_agent_id` tem FK para …
     return { kind: "ai", userId: null, agentId: actor.agent_id ?? null };
   }
   // webhook_source e afins: o produto agiu, não uma pessoa nem um agente.

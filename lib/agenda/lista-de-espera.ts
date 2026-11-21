@@ -1,46 +1,4 @@
-/**
- * LISTA DE ESPERA — QUEM QUER ENCAIXE E QUEM CABE NA VAGA QUE ABRIU.
- *
- * Função PURA: sem banco, sem relógio (`agora` é parâmetro) e sem rede. O que
- * mora aqui é a decisão — cabe ou não cabe, e em que ordem —, porque é ela que
- * precisa ser provada por teste em todos os cantos; a escrita mora em
- * `encaixe.ts`.
- *
- * ─── O que isto resolve, em uma frase ─────────────────────────────────────
- *
- * Uma desmarcação abre um horário. Hoje quem sabia disso era a recepcionista, e
- * o "quero encaixe" de quem pediu antes vivia num caderno. A inscrição é a
- * MARCA no sistema; esta função responde, quando o horário abre, *quem da fila
- * cabe nele*.
- *
- * ─── As quatro perguntas, nesta ordem, e por que a ordem importa ──────────
- *
- * 1. **A vaga comporta o serviço?** A duração vem do MOLDE
- *    (`calendar_event_types.duration_minutes`), nunca do que a pessoa disse: um
- *    encaixe de 30 min num buraco de 20 min é a agenda prometendo o que não
- *    cabe.
- * 2. **É o profissional que ela pediu?** Sem preferência (`owner_user_id`
- *    nulo), qualquer um serve — é o caso mais comum e o que a recepcionista faz
- *    à mão.
- * 3. **O horário cai numa janela que ela ofereceu?** Janela VAZIA significa
- *    "qualquer horário", mesma régua do `windows` do roteamento — e o oposto da
- *    da agenda, que documenta em `horarios-livres.ts`. Aqui é lista de espera,
- *    não jornada: quem não restringiu não pode ser excluído.
- * 4. **Dá tempo de avisar?** Duas antecedências se somam por MAIOR, não por
- *    menor: a da inscrição ("só consigo com 2 dias") e a do serviço
- *    (`minimum_notice_minutes`, que a 0177 já descreve como "o que impede a
- *    agenda de aceitar um encaixe que o atendente não tem como cumprir").
- *
- * Depois disso, a ORDEM: urgência (maior primeiro) e, no empate, ordem de
- * chegada. É a fila que a recepcionista já faz na cabeça, só que escrita.
- *
- * ─── Limite declarado: nada aqui cruza a meia-noite ───────────────────────
- *
- * Um serviço que começa 23:30 e termina 00:30 não cabe em janela nenhuma desta
- * régua, e a janela `22:00–02:00` é descartada (fim antes do início). É a mesma
- * limitação do motor de horários livres, e está escrita para ser encontrada
- * antes de alguém vender atendimento noturno — não depois.
- */
+/** LISTA DE ESPERA — QUEM QUER ENCAIXE E QUEM CABE NA VAGA QUE ABRIU. */
 import { z } from "zod";
 
 import { scheduleWindowSchema, type ScheduleWindow } from "@/lib/schemas/routing";
@@ -105,8 +63,7 @@ const MINUTOS_DA_OFERTA = z.number().int().min(1).max(1440);
 
 /**
  * Os prazos da oferta são escolha de cada organização (doc 208): sem valor
- * padrão, sem fallback. Configuração que não passa aqui deixa o recurso
- * desligado, e o `.catch` de leitura seria o defeito que a decisão proíbe.
+ * padrão, sem fallback.
  */
 export const configDaListaDeEsperaSchema = z
   .strictObject({
@@ -141,18 +98,7 @@ function paredeLocal(instante: Date, fuso: string): { dow: number; minutos: numb
   return { dow: diaDaSemanaLocal(instante, fuso), minutos: p.hora * 60 + p.minuto };
 }
 
-/**
- * O atendimento inteiro cai numa janela oferecida?
- *
- * ⚠️ O FIM TAMBÉM TEM DE CABER. Janela `09:00–12:00` com serviço de 60 min aceita
- * 11:00, não 11:30 — quem termina 12:30 está fora do que a pessoa disse que
- * podia. É a diferença entre "cabe o começo" e "cabe o atendimento", e a versão
- * anterior desta função comparava só o início.
- *
- * Janela com texto inválido não casa (`minutosDaParede` devolve `null`), e a
- * leitura da inscrição recusa a linha antes de chegar aqui: a falha é fechada,
- * do lado que não promete horário.
- */
+/** O atendimento inteiro cai numa janela oferecida? */
 export function cabeNaJanela(
   janelas: readonly ScheduleWindow[],
   inicio: Date,
@@ -175,9 +121,7 @@ export function cabeNaJanela(
 
 /**
  * A vaga serve para esta inscrição? Devolve o MOTIVO da recusa, e não um
- * booleano: é o motivo que o teste consegue cobrar caso a caso, e é ele que a
- * tela vai poder mostrar quando a equipe perguntar "por que fulano não foi
- * chamado?".
+ * booleano:
  */
 export function decideEncaixe(
   vaga: VagaAberta,
@@ -210,14 +154,7 @@ export function decideEncaixe(
   return { cabe: true };
 }
 
-/**
- * A fila inteira, já na ordem de chamada — urgência primeiro, chegada depois.
- *
- * `id` fecha o desempate para a ordem ser DETERMINÍSTICA: duas inscrições do
- * mesmo instante (import de planilha, dois cliques) não podem alternar entre
- * rodadas, senão o teste fica intermitente e a recepção vê ordem differente a
- * cada abertura de vaga.
- */
+/** A fila inteira, já na ordem de chamada — urgência primeiro, chegada depois. */
 export function ordenarFila(inscricoes: readonly InscricaoNaEspera[]): InscricaoNaEspera[] {
   return [...inscricoes].sort(
     (a, b) =>
@@ -234,9 +171,7 @@ export interface CandidatoAoEncaixe {
 
 /**
  * Quem da fila CABE, na ordem de chamada. `servico` é consultado sob demanda
- * porque duas inscrições podem ser de atendimentos diferentes — e um molde
- * apagado simplesmente não entra na conta. É uma lista, e não só o primeiro:
- * quem cabe na decisão ainda pode não poder ser avisado, e aí chama o seguinte.
+ * porque duas inscrições podem ser de atendimentos diferentes — e um molde …
  */
 export function candidatosAoEncaixe(
   vaga: VagaAberta,
@@ -267,10 +202,6 @@ export function escolherCandidato(
 /**
  * Até quando a vaga fica segurada para a primeira pessoa da fila, pelos prazos
  * da organização: o teto, ou a margem antes do início, o que vier primeiro.
- *
- * Devolve `null` quando não sobra o prazo mínimo — e aí a vaga NÃO é oferecida.
- * Uma oferta que nasce vencida é promessa que não se cumpre; o horário segue
- * livre para quem aparecer na conversa.
  */
 export function prazoDaOferta(
   vaga: VagaAberta,

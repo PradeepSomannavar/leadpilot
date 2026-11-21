@@ -1,34 +1,6 @@
 /**
  * Legibilidade e separação de cor do whitelabel — os três eixos que decidem se a marca
  * do cliente pode virar a cor do produto sem quebrar quem usa a ferramenta.
- *
- * Os três, e por que cada um é independente:
- *
- *  (a) **Contraste vertical, por PAPEL × SUPERFÍCIE.** Checar só o stop da semente é
- *      um gate que nasce verde e mente. Medido na Sage: `accent-600` contra `--color-bg`
- *      dá 5,51 — mas o anel de foco usa `accent-500` (`globals.css`, `:focus-visible`) e
- *      dá 3,79 contra bg e 3,60 contra `surface-elevated`. Com a semente pousada num
- *      piso de 3,0, o anel pousaria em ~2,07 e o gate continuaria verde. Por isso os
- *      pares saem EXTRAÍDOS do `globals.css` (`extrairRegua`), nunca listados à mão:
- *      lista à mão só pega quem foi inscrito.
- *
- *  (b) **Separação de matiz por ΔE sob dicromacia, não por ângulo.** A régua de ângulo
- *      ordena invertido — medido e reproduzido aqui:
- *        oliva `#7f8c3a` × warning claro: ΔH 44,7° (passaria) mas ΔE_deuteranopia 0,0231
- *        verde-água `#1abc9c` × success claro: ΔH 27,2° (mal passaria) mas ΔE 0,1262
- *      Maior ângulo, PIOR separação. A régua correta simula a dicromacia (matrizes
- *      Machado 2009) e mede ΔE em OKLab sobre a cor simulada.
- *
- *  (c) **Quem se move são as NOSSAS semânticas, nunca o accent.** O accent é a única
- *      cor deste sistema que não nos pertence: é a marca real de uma empresa, e torcê-la
- *      é falha de produto. `success`/`warning`/`error`/`info` rotacionam para longe até
- *      folgar. Quando não há saída, o algoritmo NÃO falha nem distorce — devolve um
- *      motivo dizendo que a redundância não-cromática (ícone, rótulo, forma) precisa ser
- *      ligada naquele papel. É o laço de retorno do invariante 7 da doutrina Sistema
- *      Vivo: a peça diz o que muda no sistema quando ela não consegue resolver.
- *
- * Tudo aqui é função pura. `extrairRegua` recebe o TEXTO do CSS, não o caminho: o
- * módulo não toca em `fs` (roda no servidor e no navegador) e a extração fica testável.
  */
 
 import type { Grau, Oklch, Rampa } from "./rampa";
@@ -71,31 +43,6 @@ export type TipoDePapel = keyof typeof PISOS;
 /**
  * A FRENTE DO TEXTO SOBRE UMA COR PINTADA — o par que a régua escolhe, com o
  * `PISOS.texto` (4,5) como CONTRATO declarado (issue #2373).
- *
- * Existe com este nome (e não só como `melhorFrenteSobre`) porque é dele que o
- * chip da etiqueta depende: cor de etiqueta é informação de produto, e a frente
- * que o chip pinta precisa ser reivindicável apontando para a régua, não para o
- * gosto de quem configurou a cor. `lib/tags/cor-da-etiqueta.ts` chama ESTA
- * função, e `tests/unit/chip-contraste-da-etiqueta.test.ts` recalcula o piso de
- * cada tom saindo dela.
- *
- * **Por que o piso é inegociável para hex válido.** Preto ou branco sempre
- * resolve: `razaoDeContraste(#ffffff, f)` decresce em `L` e
- * `razaoDeContraste(#000000, f)` cresce, então `max(dos dois)` só toca o próprio
- * mínimo onde as duas curvas se cruzam — `(L+0,05)² = 0,0525`, `L = 0,17912`,
- * razão **4,582671**. Medido, não deduzido de memória: varredura de
- * `L` em 100001 passos devolve 4,582671. Ou seja, **toda cor hex já passa em
- * 4,5** — e é por isso que o defeito da #2373 não pode ser "a cor escolhida":
- * sobrando a cor, ele só pode estar no CAMINHO DE RENDER (frente `#ffffff`
- * fixa, texto herdado de `text-text-muted`, ou um ponto de render que pinta
- * fora da régua). Por isso o contrato vive aqui, e por isso a sabotagem do
- * teste troca a frente por branco fixo num tom claro: com a paleta intacta,
- * é esse — e só esse — o defeito que derruba o piso de texto.
- *
- * Para entrada que NÃO é hex válido (`fundo` malformado vira `NaN` em
- * `hexParaLinear`), as duas razões viram `NaN`, a comparação cai no ramo preto
- * e nenhum piso é garantido — por isso quem chama valida a forma antes:
- * `estiloDoChip` só pinta com cor que passou por `normalizarCorDeEtiqueta`.
  */
 export function escolheAFrente(fundo: string): string {
   return razaoDeContraste("#ffffff", fundo) >= razaoDeContraste("#000000", fundo)
@@ -106,11 +53,6 @@ export function escolheAFrente(fundo: string): string {
 /**
  * `--color-accent-fg` é CALCULADO, nunca fixo: `#ffffff` sobre um accent amarelo é
  * ilegível, e é justamente a marca amarela que o cliente cola sem avisar.
- *
- * É o MESMO par de `escolheAFrente` — um só cálculo, dois nomes porque são dois
- * contratos: este é o da marca do cliente (o par nunca reprova, ele existe para
- * garantir que o cálculo aconteça), aquele é a frente do texto de produto que a
- * régua responde por.
  */
 export function melhorFrenteSobre(fundo: string): string {
   return escolheAFrente(fundo);
@@ -121,10 +63,6 @@ export function melhorFrenteSobre(fundo: string): string {
 /**
  * Matrizes aplicadas sobre RGB **linear** (é o espaço em que foram publicadas; aplicar
  * sobre sRGB gama-codificado devolve outra cor e outra conclusão).
- *
- * Só as duas confusões vermelho-verde: juntas são ~8% dos homens, e são as que colidem
- * com a paleta de estado de qualquer CRM (success verde × error vermelho). Tritanopia
- * é ~0,01% e não muda nenhuma decisão desta função — incluí-la seria peso morto.
  */
 const MACHADO = {
   deuteranopia: [
@@ -154,8 +92,7 @@ export function simularDicromacia(hex: string, tipo: Dicromacia): string {
 
 /**
  * A separação REAL entre duas cores: o pior caso entre as dicromacias. Média esconderia
- * a confusão que existe — basta uma visão em que as duas colapsam para o usuário perder
- * a informação.
+ * a confusão que existe — basta uma visão em que as duas colapsam para o usuário perder …
  */
 export function deltaESimulado(a: string, b: string): number {
   return Math.min(
@@ -169,32 +106,11 @@ export const PISO_DE_SEPARACAO_SIMULADA = 0.05;
 /**
  * Piso de croma que um accent precisa ter para marcar alguma coisa, e piso de distância
  * dele ao neutro do mesmo grau.
- *
- * O briefing pedia "ΔE ≥ 8", que é a convenção ×100. Medi antes de aceitar: na Sage,
- * `accent-600` contra `neutral-600` dá **0,0681** (6,81 na convenção ×100) e o stop 50
- * dá 0,0135. Um piso de 8 reprovaria o controle positivo do próprio produto. Fixei
- * 0,05 — a mesma unidade e a mesma ordem de grandeza do piso de dicromacia, uma unidade
- * só no arquivo inteiro — e apliquei ao stop EM USO por tema (0,0681 no claro, 0,1988
- * no escuro), que é o que o olho compara com a moldura neutra.
  */
 export const PISO_DE_CROMA = 0.04;
 export const PISO_DE_SEPARACAO_DO_NEUTRO = 0.05;
 
-/**
- * Gatilho da marca acromática — o croma abaixo do qual o hex do cliente NÃO vira accent.
- *
- * Não é `PISO_DE_CROMA`, e a diferença foi medida, não estimada. Croma OKLab de cor
- * escura é pequeno em valor absoluto mesmo quando a cor é inequivocamente colorida:
- *
- *   `#0f172a` (navy — a identidade corporativa mais comum que existe): C = **0,039824**
- *   `#1a1f36` (a outra navy da fixture):                              C = **0,044430**
- *   `#808080`, `#000000`, `#ffffff`, `#fafafa`:                       C = **0,000000**
- *
- * Um gatilho em 0,04 decidiria no QUARTO decimal se a marca do cliente pinta a interface
- * — e as duas navies caem em lados opostos por 0,0002. Em 0,01 a decisão tem 40× de
- * margem contra cinza de verdade e 4× contra navy. `PISO_DE_CROMA` continua valendo,
- * mas como asserção sobre o accent que RESTA, não como gatilho.
- */
+/** Gatilho da marca acromática — o croma abaixo do qual o hex do cliente NÃO vira accent. */
 export const LIMIAR_ACROMATICO = 0.01;
 
 /** Rotação máxima de uma semântica. Além disso ela deixa de significar o que significa:
@@ -268,9 +184,7 @@ function varrerRegras(css: string): RegraCss[] {
       const seletor = cru.slice(cru.lastIndexOf(";") + 1).trim();
       const corpo = texto.slice(abre + 1, j - 1);
       // Corpo com chave é at-rule (@layer, @media, @keyframes): a regra folha está
-      // dentro. Sem isso, `:focus-visible` e `::selection` — que só existem dentro de
-      // `@layer base` — nunca seriam vistos, e a extração perderia os dois papéis mais
-      // frágeis do sistema.
+      // dentro.
       if (corpo.includes("{")) visitar(corpo);
       else saida.push({ seletor, decls: lerDeclaracoes(corpo) });
       i = j;
@@ -332,19 +246,7 @@ function lerFonte(valor: string): Fonte | null {
 const CHAVES_DE_BASE = ["--color-bg", "--color-surface", "--color-surface-elevated"] as const;
 const SEMANTICAS = ["success", "warning", "error", "info"] as const;
 
-/**
- * Extrai do TEXTO do `app/globals.css` tudo o que a derivação precisa medir.
- *
- * As regras de classificação são mecânicas, e essa é a razão de serem estas:
- *  - token terminado em `-fg` é TEXTO, medido contra o token de mesmo nome sem o sufixo;
- *  - token terminado em `-soft` é SUPERFÍCIE (algo é pintado nela), não papel;
- *  - regra que declara `background`+`color` juntos é um par de TEXTO já pronto (`::selection`);
- *  - qualquer outra referência direta a `var(--color-accent-NNN)` é COMPONENTE, medido
- *    contra todas as superfícies do tema.
- *
- * Referência INDIRETA (`--primary: var(--color-accent)`) é ignorada de propósito: é
- * alias do mesmo pixel, e medi-la duas vezes só inflaria a contagem de pares.
- */
+/** Extrai do TEXTO do `app/globals.css` tudo o que a derivação precisa medir. */
 export function extrairRegua(css: string): Regua {
   const regras = varrerRegras(css);
   const raiz = regras.find((r) => r.seletor === ":root");
@@ -484,8 +386,7 @@ function montarTema(
       accent: accent.indice,
       hover: hover.indice,
       // `--color-accent-soft` no escuro é `rgba(130,160,119,0.16)` — verde Sage CRU, que
-      // sobreviveria intacto a qualquer override da rampa. Sem índice, ele é reancorado
-      // no stop do accent (ver `resolverSoft`); é a única forma de ele acompanhar a marca.
+      // sobreviveria intacto a qualquer override da rampa.
       soft: soft.tipo === "grau" ? soft.indice : null,
     },
     // `frenteCalculada` só é construída para token `-fg`, nunca para `-soft`; o ramo
@@ -507,9 +408,7 @@ function resolverFonte(fonte: Fonte, rampa: Rampa, deslocamento: number): { hex:
 
 /**
  * Toda superfície do tema, já opaca. A tingida translúcida vira N superfícies — uma por
- * base — porque é isso que ela é na tela: `rgba(...)` a 16% sobre `surface-elevated` é
- * outro pixel que sobre `bg`, e a razão de contraste difere (4,99 · 4,59 · 4,02 na Sage
- * escura). Medir só uma delas escolheria a mais folgada por acidente.
+ * base — porque é isso que ela é na tela:
  */
 export function superficiesDoTema(
   tema: TemaDaRegua,
@@ -520,8 +419,7 @@ export function superficiesDoTema(
   for (const t of tema.tingidas) {
     const { hex, alfa } = resolverFonte(t.fonte, rampa, deslocamento);
     // Fonte literal numa tingida = o token não referencia a rampa (o caso do escuro).
-    // Reancoramos no stop que o tema pinta como accent: é o que faz a marca do cliente
-    // chegar ao chip em vez de o verde do produto ficar lá para sempre.
+    // Reancoramos no stop que o tema pinta como accent:
     const tinta =
       t.fonte.tipo === "grau" ? hex : stop(rampa, tema.indices.accent + deslocamento);
     if (alfa >= 1) saida.push({ chave: t.chave, hex: tinta });
@@ -585,21 +483,7 @@ export type EscolhaDeAccent = {
   readonly motivo: "sem_deslocamento_que_satisfaz" | null;
 };
 
-/**
- * Escolhe quantos stops o tema anda na rampa para que TODO papel caiba no seu piso.
- *
- * Anda a rampa inteira junta (accent, hover, anel, soft), não só o accent: o design
- * system desenhou as distâncias relativas entre eles, e mover um sozinho destruiria a
- * hierarquia (hover que não se distingue do repouso).
- *
- * A ordem da busca prefere `0` — respeitar o hex do cliente é o padrão — e, em empate de
- * |d|, o sentido que AFASTA da superfície: no tema claro escurecer, no escuro clarear.
- *
- * O ramo degradado (`motivo` preenchido) não é erro: rampas sem contraste possível
- * existem (L uniforme, tudo claro, tudo escuro) e a resposta certa é entregar o melhor
- * deslocamento e DIZER que ele não fecha, não lançar exceção numa função que roda no
- * caminho de render do `app/layout.tsx`.
- */
+/** Escolhe quantos stops o tema anda na rampa para que TODO papel caiba no seu piso. */
 export function escolherAccent(
   rampa: Rampa,
   tema: TemaDaRegua,
@@ -623,8 +507,7 @@ export function escolherAccent(
       };
     }
     // Critério do "menos pior": primeiro menos reprovas, depois a maior folga relativa
-    // no par mais apertado. Razão bruta não serve de comparação entre pisos diferentes —
-    // 3,2 sobre piso 3,0 é melhor que 4,4 sobre piso 4,5.
+    // no par mais apertado.
     const folga = Math.min(...pares.map((p) => p.razao / p.piso));
     if (
       melhor === null ||
@@ -672,16 +555,7 @@ function girar(hex: string, graus: number): string {
   return oklchParaHex({ L: o.L, C: o.C, h: (o.h + graus + 360) % 360 });
 }
 
-/**
- * Afasta as NOSSAS cores de estado do accent do cliente, sob dicromacia.
- *
- * Duas restrições, e a segunda é a que evita trocar um defeito por outro: a candidata
- * precisa (1) folgar do accent e (2) não chegar mais perto de uma irmã do que a original
- * já estava. O piso absoluto NÃO serve na restrição (2) porque a paleta do produto já
- * nasce colidida entre irmãs — medido no tema escuro: `success × warning` = 0,0446 e
- * `success × error` = 0,0314, ambos abaixo de 0,05. Exigir 0,05 ali tornaria a
- * reconciliação impossível por um motivo que não tem nada a ver com a marca do cliente.
- */
+/** Afasta as NOSSAS cores de estado do accent do cliente, sob dicromacia. */
 export function reconciliarSemanticas(
   accent: string,
   semanticas: readonly { readonly nome: string; readonly hex: string }[],
@@ -747,8 +621,7 @@ export type CodigoDeMotivo =
 
 /**
  * Diagnóstico emite FORMA, nunca IDENTIDADE: nenhum campo carrega o hex da marca do
- * cliente. Este objeto vai para log e para a tela de diagnóstico da instalação, e a cor
- * da marca de uma empresa não tem por que aparecer no log de outra.
+ * cliente.
  */
 export type Motivo = {
   readonly codigo: CodigoDeMotivo;
@@ -784,9 +657,7 @@ export type Marca = {
 
 /**
  * Emite `--color-accent-soft` no MESMO formato que o tema declara — hex quando opaco,
- * `rgba()` quando translúcido. Uniformizar para hex apagaria a translucidez que o tema
- * escuro usa de propósito (o chip precisa deixar a superfície aparecer); uniformizar
- * para `rgba()` mudaria o pixel do tema claro sem motivo.
+ * `rgba()` quando translúcido.
  */
 function cssDoSoft(tema: TemaDaRegua, rampa: Rampa, deslocamento: number): string {
   const tinta = stop(rampa, (tema.indices.soft ?? tema.indices.accent) + deslocamento);
@@ -803,9 +674,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
   const motivos: Motivo[] = [];
 
   // Deslocar é decisão do sistema sobre a cor de OUTRA pessoa, e ela não pode acontecer
-  // calada: um amarelo `#f5c518` não alcança 3:1 contra branco em nenhum universo, o
-  // tema claro pousa no grau 900 e a interface fica verde-oliva. Sem este motivo o
-  // cliente vê a cor mudar e conclui que o produto está quebrado.
+  // calada:
   if (d !== 0) {
     motivos.push({
       codigo: "accent_deslocado",
@@ -858,15 +727,7 @@ function derivarTema(tema: TemaDaRegua, rampa: Rampa): { tokens: TokensDoTema; m
   };
 }
 
-/**
- * O ponto de entrada: um hex do cliente + a régua do design system → todos os tokens.
- *
- * Marca acromática (cinza, preto, branco) NÃO vira accent. Uma rampa de croma zero
- * some dentro dos neutros greige do produto — o "accent" deixaria de marcar qualquer
- * coisa, e a interface ficaria sem hierarquia. O accent do produto PERMANECE, o hex do
- * cliente vai para `--color-brand` (logo, selo, cabeçalho de e-mail), e a função devolve
- * o motivo — o cliente precisa saber por que a cor dele não pintou o botão.
- */
+/** O ponto de entrada: um hex do cliente + a régua do design system → todos os tokens. */
 export function derivarMarca(semente: string, regua: Regua): Marca {
   const marca = normalizarHex(semente);
   const { C } = hexParaOklch(marca);

@@ -1,17 +1,6 @@
 /**
  * Drain pós-fusão: consome `ai_agent.dispatch_requested` do event_log (MESMO
- * banco — a role vendaval_drain e o transporte cross-banco morreram) e enfileira
- * jobs `inbound_turn` na fila durável do harness.
- *
- * Garantias:
- *   - organization_id vem da LINHA do evento (fonte confiável), nunca do payload;
- *   - at-least-once + dedup: claim CAS (pending→processing) + unique
- *     (organization_id, source_event_id) em job_queue com captura de 23505;
- *   - coalescência de rajada: mensagens do MESMO contato dentro da janela de
- *     debounce viram UM job (o turno lê o histórico completo e responde a todas);
- *   - grupos @g.us: skip (regra dura nº 12), exceto quando a chave POR GRUPO
- *     `ia_responde` liberou a IA (#2729) — evento marcado done sem job;
- *   - eventos 'processing' órfãos (crash do worker) voltam a 'pending' por timeout.
+ * banco — a role vendaval_drain e o transporte cross-banco morreram) e enfileira …
  */
 import { z } from 'zod';
 import type pg from 'pg';
@@ -72,24 +61,15 @@ export interface DrainKnobs {
   reapTimeoutMs: number;
   /**
    * Janela de validade da autorização de IA de um contato (gate 'allowlist').
-   * Só consultada em canal com `metadata.ai_gate = 'allowlist'`. Ausente nos
-   * testes que não exercitam o gate — o default de 21 dias em ms é aplicado.
+   * Só consultada em canal com `metadata.ai_gate = 'allowlist'`.
    */
   allowlistTtlMs?: number;
   /**
    * Relógio da janela de RESPOSTA (#3383). Só é usado na pergunta "a janela
-   * está aberta AGORA?" que o drain faz quando achar um job adiado esperando
-   * carona — e é justamente aí que o teste precisa fixar a hora (22h11 para a
-   * janela 7h–22h fechada) sem depender do relógio de parede do runner.
-   * Ausente = `new Date()`.
+   * está aberta AGORA?" que o drain faz quando achar um job adiado esperando …
    */
   clock?: () => Date;
-  /**
-   * Avisa o laço da fila que há job NOVO — corta a soneca dele (#3688). O drain
-   * roda no MESMO worker do laço, então o aviso é uma promessa local, não fila
-   * nem polling. Ausente onde não há laço para acordar (CLI, testes): quem
-   * enfileira não pode depender de existir alguém dormindo.
-   */
+  /** Avisa o laço da fila que há job NOVO — corta a soneca dele (#3688). */
   acordarFila?: () => void;
 }
 
@@ -99,8 +79,7 @@ const ALLOWLIST_TTL_MS_PADRAO = 21 * 24 * 60 * 60 * 1000;
 /** Um tick do drain: claima um lote de eventos e os transforma em jobs. */
 export async function drainTick(pool: pg.Pool, knobs: DrainKnobs, log: Logger): Promise<number> {
   // Reaper de eventos órfãos, a cada tick. Quem o serve é o parcial
-  // `event_log_processing_por_tipo_idx` (event_type where status='processing',
-  // migration 0585); o `= any(consumed_by)` é filtro e não usa o GIN.
+  // `event_log_processing_por_tipo_idx` (event_type where status='processing' …
   await pool.query(
     `update event_log set status = 'pending', updated_at = now()
      where event_type = 'ai_agent.dispatch_requested'
@@ -163,27 +142,7 @@ export async function drainTick(pool: pg.Pool, knobs: DrainKnobs, log: Logger): 
   return events.length;
 }
 
-/**
- * O DESPACHO DA IA QUE MORRE AVISA A CENTRAL — como o dreno de handlers já avisa.
- *
- * `lib/event-log/drain.ts` passou a abrir `event_dead` quando desiste de um
- * evento; este dreno marca `dead` o `ai_agent.dispatch_requested` pelo mesmo
- * critério (5 tentativas) e seguia sem avisar ninguém. É o pior dos dois
- * silêncios: o efeito que não aconteceu é a resposta ao cliente.
- *
- * Mesmo texto do outro dreno, mas dedupe POR TÍTULO (`kind_e_titulo`), só
- * enquanto houver um aberto: um `event_dead` de mídia ou de automação aberto não
- * engole este, que é o único que diz que um cliente ficou sem resposta (ver
- * `aviso-de-evento-morto.ts`, "as duas famílias"). SQL de uma instrução
- * (`insertInboxItem`, `insert … where not exists`) em vez de consulta seguida
- * de insert. Mil despachos mortos numa pane abrem um aviso, não mil: medido em
- * `tests/invariants/evento-morto-nao-inunda-a-central.test.ts`; o aviso de
- * outra família aberto não cala este: medido em
- * `tests/invariants/aviso-da-ia-nao-some-atras-de-outro-evento-morto.test.ts`.
- *
- * Fire-and-forget: falhar ao avisar não pode derrubar o tick, que ainda tem o
- * resto do lote para drenar.
- */
+/** O DESPACHO DA IA QUE MORRE AVISA A CENTRAL — como o dreno de handlers já avisa. */
 async function avisarDespachoMorto(
   pool: pg.Pool,
   event: EventRow,
@@ -219,20 +178,7 @@ type DesfechoEvento = 'processado' | 'adiar';
 
 /**
  * O agente desta conversa, para as afinações do dreno: a janela de rajada
- * (#1856), o intervalo mínimo entre respostas e a foto (9108: se ele vê
- * imagens, e quantas mensagens ele lê).
- *
- * A resolução é a de `loadConversationAgentConfig` — o `active_ai_agent_id` da
- * conversa quando há dono explícito, senão o agente publicado da sessão. NÃO é
- * a resolução completa do turno (`resolveTurnAgent`: router, classificador,
- * campanha): numa conversa que o turno entregaria a outro agente sem torná-lo
- * dono, vale a janela do agente da sessão. Por isso a foto só usa esta
- * resolução para o SIM ("ele vê"); o NÃO, ou o `null`, cai na régua da empresa
- * (`haLeitorDaDescricao`), e a espera da foto não depende do agente. Sem agente
- * resolvido, a janela é a da env e não há intervalo.
- *
- * Falha da consulta NÃO derruba o evento: devolve `null`, como a checagem de
- * elegibilidade acima. Afinação não é motivo para retry.
+ * (#1856), o intervalo mínimo entre respostas e a foto (9108:
  */
 async function agenteDoEvento(
   pool: pg.Pool,
@@ -269,8 +215,7 @@ async function processEvent(
   const p = parsed.data;
 
   // Organização parada (suspensa, redigida, arquivada) não gera turno: o evento
-  // é consumido sem job. Vai na MESMA consulta do modo externo — uma ida ao banco
-  // por evento, não duas — e vem ANTES do `canAssist`, que desliga o gate.
+  // é consumido sem job.
   const { rows: modeRows } = await pool.query<{ mode: string | null; status: string | null }>(
     `select settings->>'ai_dispatch_mode' as mode, status from organizations where id = $1`,
     [event.organization_id],
@@ -287,8 +232,7 @@ async function processEvent(
   }
 
   // Canal desativado pelo operador: defesa em profundidade do `pedirDespachoDoAgente`
-  // (que já não emite para desativado). Evento antigo em voo ou emit direto cai
-  // aqui e é consumido sem job, antes de qualquer custo.
+  // (que já não emite para desativado).
   if (p.channel_session_id) {
     const { rows: canalRows } = await pool.query<{ metadata: unknown }>(
       'select metadata from channel_sessions where organization_id = $1 and id = $2',
@@ -302,16 +246,7 @@ async function processEvent(
   }
 
   // Grupos: skip, com UMA exceção estreita (regra dura nº 12 + #2729) — o
-  // evento marcado done sem job continua sendo o padrão de 100% das
-  // instalações.
-  // A consulta já traz a chave POR GRUPO (`channel_session_groups.ia_responde`)
-  // junto do `is_group`, por um LEFT JOIN no MESMO select: é a leitura que o
-  // ingest do grupo também faz, e a régua que decide é a MESMA função
-  // (`grupoLiberaIa`, `=== true`, falha fechada) — divergência entre as duas
-  // leituras é como a régua local do worker já passou a discordar da tela em
-  // produção (ver `pos-entrada.ts`). Conversa sem linha na fila (LEFT JOIN sem
-  // par) chega com `ia_responde` nulo, que é "não sei se liberaram" — e não sei
-  // não responde.
+  // evento marcado done sem job continua sendo o padrão de 100% das …
   const { rows: convRows } = await pool.query<{ is_group: boolean; ia_responde: boolean | null }>(
     `select c.is_group, g.ia_responde
        from conversations c
@@ -333,32 +268,7 @@ async function processEvent(
   }
 
   // Ninguém para atender: NÃO gastar. Sem agente publicado para esta sessão e
-  // sem roteador que possa resolver alguém, o turno seguia assim mesmo e caía
-  // no caminho genérico — rodando o pipeline inteiro e pagando por ele.
-  //
-  // Medido nesta VPS com o agente PAUSADO (despublicado pela tela): uma única
-  // mensagem gastou 6 chamadas ao LLM, ~2 centavos, e ainda produziu resposta.
-  // Multiplicado por toda mensagem que chega, com o agente desligado, é dinheiro
-  // saindo sem ninguém ter pedido nada — e "pausei o agente" tem que significar
-  // "parou de gastar".
-  //
-  // Também cobre a instalação recém-feita que ainda não configurou agente
-  // nenhum: hoje ela pagaria por cada mensagem recebida.
-  //
-  // Roteador com membro PUBLICADO ou fallback PUBLICADO continua passando: ali
-  // existe quem atenda, e o caminho genérico de "classificou e não bateu" segue
-  // valendo.
-  //
-  // Este parágrafo dizia "roteador COM membros ou COM fallback", e a diferença
-  // não é de redação: pausar um agente não apaga a linha dele em
-  // `ai_router_members` nem zera `ai_routers.fallback_agent_id`. Medir a
-  // EXISTÊNCIA da linha deixava o portão aberto para um roteador cujos membros
-  // foram todos pausados — exatamente o caso que o parágrafo acima diz estar
-  // cobrindo, entrando pela outra porta.
-  //
-  // A pergunta mora em `haQuemAtendaASessao` porque o worker de clima faz a
-  // MESMA antes de perguntar ao Jev pelos pedidos do cliente: ele só conta um
-  // pedido que a regra de hoje deixou passar onde este turno rodaria.
+  // sem roteador que possa resolver alguém, o turno seguia assim mesmo e caía …
   const haQuem = await haQuemAtendaASessao(pool, event.organization_id, p.channel_session_id);
   if (haQuem === false) {
     log.info('drain: nenhum agente publicado para a sessão — turno pulado (sem gasto)', {
@@ -369,21 +279,7 @@ async function processEvent(
   }
 
   // ANTI-BACKLOG (toda instalação, sem knob): a mensagem que disparou este
-  // evento ainda é a última inbound da conversa? Se já veio inbound mais nova,
-  // ESTE evento está superado — a mensagem nova tem o próprio evento, e o turno
-  // dela lê o histórico inteiro (esta mensagem inclusa). Sem isto, um worker que
-  // ficou parado (deploy, OOM na VPS) acorda e drena o backlog em ordem de
-  // `created_at`, disparando um turno para CADA mensagem antiga — a IA
-  // respondendo conversa de dias atrás. Vira done, sem job, sem gasto.
-  //
-  // R7: o desempate. `order by sent_at desc, id desc` cai no `id` — uuid
-  // aleatório, não cronológico — sempre que dois inbound compartilham `sent_at`
-  // (relógio do provider repetido, ou duas mensagens na mesma janela sem
-  // timestamp). "A última" saía por sorteio e podia eleger a ANTIGA, disparando
-  // o turno dela. `coalesce(sent_at, created_at)` (defensivo — `sent_at` é
-  // `not null default now()` hoje, mas o padrão do repo, ver migration 0027, não
-  // confia nisso) com desempate por `created_at` (ordem de INGESTÃO, uma
-  // mensagem por webhook) dá recência determinística.
+  // evento ainda é a última inbound da conversa? Se já veio inbound mais nova …
   const { rows: ultimaInbound } = await pool.query<{ id: string }>(
     `select id from messages
      where organization_id = $1 and conversation_id = $2 and direction = 'inbound'
@@ -418,25 +314,6 @@ async function processEvent(
   }
 
   // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
-  // Num canal 'open' (o default), `decidirElegibilidade` devolve `permite:true`
-  // com motivo 'gate_aberto' e nada muda. Num canal 'allowlist', a IA só assume
-  // se o CONTATO estiver autorizado por uma origem elegível (Respondi, campanha,
-  // automação, retomada manual) e dentro da janela. Bloqueio por allowlist =
-  // done, sem job, sem gasto — a conversa fica para atendimento humano.
-  //
-  // `force_human` / silêncio / dono humano bloqueiam em QUALQUER modo, e é o
-  // TURNO quem garante isso — aqui a decisão só se antecipa para não enfileirar.
-  //
-  // Repare no `!canAssist` do `if` abaixo: com agente assistido publicado no
-  // canal o gate é desligado INTEIRO nesta ponta, de propósito (o rascunho é o
-  // produto do modo assistido, barrar aqui o mataria). A frase que este
-  // comentário trazia — "o turno revalida" — era falsa justamente nesse caso: o
-  // ramo assistido de `createInboundTurnHandler` devolvia antes das guardas de
-  // `runAgentTurn`. As duas checagens agora vivem dentro daquele ramo
-  // (`inbound-turn.ts`, `operationMode === 'assisted'`), e é lá que a defesa em
-  // profundidade realmente acontece.
-  // This is a capability check, never a selection by priority. The canonical
-  // router chooses once in the worker, then automatic eligibility is rechecked.
   const {rows:assistance}=await pool.query<{available:boolean}>(`select exists(
     select 1 from ai_agents a join ai_agent_versions v on v.organization_id=a.organization_id and v.id=a.published_version_id
     where a.organization_id=$1 and a.archived_at is null and a.operation_mode='assisted' and v.status='published'
@@ -459,8 +336,7 @@ async function processEvent(
     }
   } catch (err) {
     // Falha da consulta de elegibilidade NÃO derruba o drain e NÃO bloqueia o
-    // turno: um lead real pode estar esperando. Degrada para o fluxo antigo
-    // (enfileira) — o turno tem a segunda checagem.
+    // turno: um lead real pode estar esperando.
     log.warn('drain: checagem de elegibilidade falhou — seguindo para o turno', {
       event_id: event.id,
       error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
@@ -469,28 +345,10 @@ async function processEvent(
 
   // O agente da conversa: a janela de rajada (lá embaixo) e a foto (aqui).
   const agentConfig = await agenteDoEvento(pool, event, p, log);
-  // Ele vê as fotos (9108)? Só decide sozinho quando a resposta é SIM: quem
-  // responde o turno é escolhido depois, por `resolveTurnAgent` (roteador,
-  // campanha), e pode ser outro agente, que vê.
+  // Ele vê as fotos (9108)? Só decide sozinho quando a resposta é SIM:
   const agenteVe = agentConfig !== null && agentConfig.imageVisionEnabled !== false;
 
-  // FOTO ADIADA POR FALTA DE LEITOR (`MEDIA_VISION_WITHOUT_READER=defer`): este
-  // é o ponto em que se SABE que um agente vai ler a conversa — depois do portão
-  // de quem atende e da elegibilidade. Reabrir aqui pede a descrição, e a espera
-  // logo abaixo segura o primeiro turno até ela chegar (âncora no pedido). Falha
-  // não segura o cliente: o turno segue com `[image]`, como no teto de hoje, e o
-  // cron `media-leitura-adiada` reabre na rodada seguinte.
-  //
-  // Quem vê: o agente da conversa, se ele vê. Se ele não vê (ou não resolveu,
-  // como no número só com roteador), a régua é a mesma que adiou a foto,
-  // `haLeitorDaDescricao`: a empresa tem um agente que vê, ou outro leitor. Sem
-  // ninguém, a foto fica adiada e o turno não espera por ela (`skipped` é final).
-  //
-  // Quantas: as que o agente LÊ. O turno lê as últimas `historyMessageWindow`
-  // mensagens (até 200), e as N fotos mais novas contêm toda foto entre as N
-  // mensagens mais novas; reabrir além disso pagava visão de foto que o turno
-  // não alcança. Quando quem vê pode ser outro agente, o lote de sempre. Idade
-  // não entra: foto antiga numa conversa que voltou é lida agora.
+  // FOTO ADIADA POR FALTA DE LEITOR (`MEDIA_VISION_WITHOUT_READER=defer`):
   try {
     if (agenteVe || (await haLeitorDaDescricao(pool, event.organization_id))) {
       const n = await reabrirLeituraAdiada(pool, event.organization_id, {
@@ -507,33 +365,7 @@ async function processEvent(
   }
 
   // Mídia ainda virando texto: ESPERAR. Sem isto o turno era despachado no mesmo
-  // instante em que a mensagem chegava, enquanto o áudio ainda estava sendo
-  // baixado e transcrito — e o cliente recebia "recebi seu áudio, mas não
-  // consigo ouvi-lo" segundos ANTES de a transcrição ficar pronta. Medido nesta
-  // VPS: dispatch às 20:24:22, derivação só pedida às 20:25:03.
-  //
-  // ─── A espera olha a CONVERSA, não a mensagem que disparou o evento ────────
-  //
-  // Antes olhava só `p.inbound_message_id`. Quando o cliente manda a FOTO e,
-  // logo depois, a pergunta em TEXTO ("isso é de vocês?"), o turno dispara pelo
-  // TEXTO — que não é derivável — e seguia sem esperar a visão da foto. O
-  // cliente recebia "me conta o que aparece nela?" sobre uma foto cujo texto
-  // derivado o próprio sistema terminou de gerar 3s depois. Medido nesta VPS,
-  // 24/09/2026: foto 13:28:16 · texto 13:28:19 · turno enfileirado 13:28:28 ·
-  // derivação concluída 13:28:35.
-  //
-  // O caso que isso quebra é o mais comum de todos: o cliente manda o
-  // COMPROVANTE e escreve "já paguei, e vocês estão me cobrando". A evidência e
-  // a alegação chegam em mensagens separadas, e o turno precisa das duas.
-  //
-  // A consulta em si (tipos deriváveis, `media_url is not null`, status fora de
-  // `DERIVACAO_TERMINADA`) mora em `./midia-derivavel.ts`, porque o TURNO faz a
-  // mesma pergunta antes de montar o prompt (#3836) e as duas não podem
-  // discordar. O que fica aqui é a POLÍTICA do despacho: a âncora do teto é a
-  // hora DA MÍDIA (`created_at`, quando ela chegou a nós — nunca `sent_at`, o
-  // relógio do aparelho, que faria uma foto entregue com atraso nascer "além do
-  // teto"; a foto reaberta acima conta do PEDIDO da leitura, também lá), e mídia
-  // velha e travada não segura o turno para sempre.
+  // instante em que a mensagem chegava, enquanto o áudio ainda estava sendo …
   const midia = await midiaDerivavelPendente(pool, {
     organizationId: event.organization_id,
     conversationId: p.conversation_id,
@@ -548,19 +380,6 @@ async function processEvent(
       });
       // ACORDA o laço do `event_log` — o que roda `media.persist_requested` e
       // `media.derive_requested`, isto é, quem faz a transcrição acontecer.
-      //
-      // É daqui porque este é o único ponto DENTRO do worker que sabe que a
-      // derivação está pendente: os dois laços sobem no mesmo processo
-      // (`workers/agent-worker/main.ts`), então um `import` basta — sem
-      // LISTEN/NOTIFY, sem conexão nova por worker. O ingest do canal, que
-      // escreve `media.persist_requested`, roda em OUTRO processo (a rota HTTP
-      // do webhook) e continua limitado pelo teto do recuo; acordar de lá é o
-      // que ficaria para um LISTEN/NOTIFY, fora deste PR.
-      //
-      // Sem isto, o laço do event_log dorme até o teto do recuo (30s por
-      // default) e um áudio lento (86s medidos) chega a 116 dos 120s deste
-      // turno; com teto maior passa, e o cliente ouve "não consegui ouvir seu
-      // áudio", o defeito que fez o teto subir de 45s para 120s.
       acordarLacoDeEventLog();
       return 'adiar';
     }
@@ -573,11 +392,6 @@ async function processEvent(
 
   // Coalescência: já existe job PENDING futuro deste contato → esta mensagem
   // entra de carona (o turno lê o histórico completo). Evento vira done.
-  //
-  // A janela e a exclusão do job em HOLD (`held_run_after` no payload — a lição
-  // do #830) moram em ./debounce.ts, com teste próprio.
-  // O agente já resolvido lá em cima (uma consulta só): sem ele, a janela da
-  // instalação e nenhum intervalo.
   const ajustes = {
     debounceMs: debounceEfetivo(agentConfig?.inboundDebounceMs ?? null, knobs.debounceMs),
     // O intervalo entre respostas vem da MESMA versão do agente (mesma consulta).
@@ -606,13 +420,7 @@ async function processEvent(
     return 'processado';
   }
   // #3383 — a janela JÁ ABRIU e este job ainda dormia até o horário antigo:
-  // ele não recebe a mensagem de carona (acima) e não continua adiado. O MESMO
-  // job acorda (`run_after = now()`), sem inserir nada — o turno dele roda uma
-  // vez, e a mensagem nova enfileira o próprio job logo abaixo.
-  //
-  // Falhar aqui NÃO derruba o evento: a mensagem nova continua sendo
-  // enfileirada e respondida; o adiado fica para o próximo acordamento (ou
-  // para a abertura calculada), com o warn dizendo o que não aconteceu.
+  // ele não recebe a mensagem de carona (acima) e não continua adiado.
   if (rajada.caronaRecusadaEm !== undefined) {
     let acordado = false;
     try {
@@ -632,9 +440,7 @@ async function processEvent(
   }
 
   // Intervalo mínimo entre respostas da IA (por agente): o turno só nasce
-  // depois de `última resposta da IA + intervalo`. Falha da consulta NÃO derruba
-  // o evento — o intervalo é afinação, e o cliente que espera resposta não paga
-  // por ela: degrada para o `run_after` da rajada.
+  // depois de `última resposta da IA + intervalo`.
   let runAfter = rajada.runAfter;
   if (ajustes.intervaloEntreRespostasMs > 0) {
     try {
@@ -665,9 +471,7 @@ async function processEvent(
   });
   log.info('drain: job de turno enfileirado', { event_id: event.id, job_id: job.id, deduped });
   // A soneca do laço da fila sai na hora (#3688): sem este aviso o job esperaria
-  // até o fim do teto do recuo (quando ligado), e é a PRIMEIRA resposta de um lead que escreveu
-  // depois de um período parado que paga a conta. Depois do enfileiramento, e só
-  // nele: avisar antes deixaria o laço consultar o relógio e não ver o job.
+  // até o fim do teto do recuo (quando ligado), e é a PRIMEIRA resposta de um lead que escreveu …
   knobs.acordarFila?.();
   return 'processado';
 }
@@ -675,25 +479,10 @@ async function processEvent(
 /**
  * Quantos ciclos OCIOSOS sem um tick CONCLUÍDO contam como "laço parado"
  * (issue #2505).
- *
- * O default da instalação é `idle = 15s`, então 20 ciclos = **5 minutos**. A
- * folga é dupla de propósito: o carimbo é do FIM do tick (um tick de lote cheio
- * demora mais que o intervalo) e o custo de um falso positivo é um `/healthz`
- * vermelho, que o operador investiga — contra o custo do falso negativo, que
- * foi o do caso real: DOIS DIAS de laço travado com o worker dizendo `ok`
- * (#2501), enquanto as mensagens se acumulavam com `attempts=0`.
  */
 export const TICKS_PARA_PARADO = 20;
 
-/**
- * O carimbo de vida do laço, lido de FORA dele (hoje: o `/healthz` do worker).
- *
- * `ultimoTickEm = null` significa "o laço ainda não começou" — não é parado,
- * é um worker que acabou de subir; quem nunca deu a primeira volta não pode
- * ser acusado de ter parado. `limiteMs` nasce do `idleIntervalMs` DA INSTALAÇÃO
- * quando o laço começa, então um `.env` com intervalo maior ganha o mesmo
- * número de ciclos de folga, não o mesmo relógio.
- */
+/** O carimbo de vida do laço, lido de FORA dele (hoje: o `/healthz` do worker). */
 interface VigilanciaDoDrain {
   ultimoTickEm: number | null;
   limiteMs: number | null;
@@ -712,10 +501,7 @@ export interface ProntidaoDoDrainDaIa {
 
 /**
  * Estado do laço para quem pergunta de fora. Nunca lança: o `/healthz` não pode
- * ser o motivo de o worker cair — quem está degradado não ganha o direito de
- * derrubar o resto.
- *
- * `agoraMs` é injetável para o teste medir o LIMITE sem esperar o relógio.
+ * ser o motivo de o worker cair — quem está degradado não ganha o direito de …
  */
 export function prontidaoDoDrainDaIa(agoraMs: number = Date.now()): ProntidaoDoDrainDaIa {
   const { ultimoTickEm, limiteMs } = vigilancia;
@@ -740,8 +526,7 @@ export async function runDrainLoop(
   signal: AbortSignal,
 ): Promise<void> {
   // O carimbo de vida (#2505): o limite nasce do intervalo ocioso DA INSTALAÇÃO
-  // e o carimbo é gravado quando o laço começa e ao FIM de cada volta — um tick
-  // que travar deixa o carimbo envelhecer, e é isso que o `/healthz` lê.
+  // e o carimbo é gravado quando o laço começa e ao FIM de cada volta — um tick …
   vigilancia.limiteMs = knobs.idleIntervalMs * TICKS_PARA_PARADO;
   vigilancia.ultimoTickEm = Date.now();
   while (!signal.aborted) {
@@ -757,15 +542,12 @@ export async function runDrainLoop(
     vigilancia.ultimoTickEm = Date.now();
     if (signal.aborted) break;
     // Lote CHEIO é sinal de backlog: há mais evento esperando do que caberia no
-    // lote, e pagar o intervalo antes de voltar só empurra a fila para frente.
-    // Ocioso e lote parcial mantêm o ritmo de sempre — este ramo não muda o
-    // custo de quem não tem atendimento nenhum.
+    // lote, e pagar o intervalo antes de voltar só empurra a fila para frente. …
     const waitMs =
       drained >= knobs.batchSize ? 0 : drained > 0 ? knobs.intervalMs : knobs.idleIntervalMs;
     await new Promise<void>((resolve) => {
       // O listener é REMOVIDO no fim de cada espera. Sem isso, um loop de dias
-      // acumula um listener por tick no mesmo AbortSignal — vazamento que só
-      // aparece como memória crescendo no worker, sem erro nenhum.
+      // acumula um listener por tick no mesmo AbortSignal — vazamento que só …
       const finish = (): void => {
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);

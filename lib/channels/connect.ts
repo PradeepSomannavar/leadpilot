@@ -1,17 +1,4 @@
-/**
- * Conexão de um canal por CREDENCIAL — do lado de dentro do seam.
- *
- * A tela e a rota não podem saber qual provider é (invariante 1 da doutrina),
- * mas precisam de três coisas concretas: como se chama o canal para o usuário,
- * quais campos pedir, e se a credencial que ele colou presta. As três moram
- * aqui, onde nomear o provider é permitido.
- *
- * ─── Validar ANTES de gravar ────────────────────────────────────────────────
- *
- * Mesma decisão da conexão oficial, pelo mesmo motivo: gravar primeiro e
- * descobrir depois é o que faz o operador achar que conectou e só entender que
- * não na primeira mensagem que não sai — com o lead do outro lado esperando.
- */
+/** Conexão de um canal por CREDENCIAL — do lado de dentro do seam. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
@@ -34,29 +21,15 @@ import {
 } from "./zernio/webhook-da-instalacao";
 import type { ChannelProvider } from "./types";
 
-/**
- * O canal conectável por credencial nesta instalação.
- *
- * Exportado como valor para que rota e tela não escrevam a string — é o que o
- * `lint:channels` cobra, e o que faz um canal seguinte trocar uma linha aqui
- * em vez de dez espalhadas.
- */
+/** O canal conectável por credencial nesta instalação. */
 export const PARTNER_CHANNEL_PROVIDER: ChannelProvider = CHANNEL_PROVIDER_ZERNIO;
 
-/**
- * Como o canal se chama PARA O USUÁRIO.
- *
- * O nome comercial mora aqui e não na tela por causa do lint — mas a razão é
- * anterior a ele: quem instala reconhece a marca do serviço que contratou, e a
- * tela que diz "provedor parceiro" obriga a adivinhar. O rótulo é dado, não
- * decisão de quem desenha a tela.
- */
+/** Como o canal se chama PARA O USUÁRIO. */
 export const PARTNER_CHANNEL_LABEL = "Zernio";
 
 /**
  * Endpoint base do parceiro — o que a tela mostra para o operador reaproveitar
- * em outro sistema. Não é segredo (endereço público do provedor); a credencial
- * continua sem voltar nunca.
+ * em outro sistema. Não é segredo (endereço público do provedor);
  */
 export function partnerEndpoint(): string {
   return zernioBaseUrl();
@@ -78,13 +51,7 @@ export type PartnerValidation =
     }
   | { ok: false; reason: string };
 
-/**
- * A credencial presta, e a conta é mesmo de WhatsApp?
- *
- * Confere as DUAS coisas de propósito. Uma chave válida apontando para uma
- * conta de outra rede autentica bem e falha em todo envio — e o operador veria
- * "conectado" numa tela de WhatsApp que nunca manda nada.
- */
+/** A credencial presta, e a conta é mesmo de WhatsApp? */
 export async function validatePartnerCredentials(
   input: PartnerCredentialsInput,
 ): Promise<PartnerValidation> {
@@ -95,10 +62,7 @@ export async function validatePartnerCredentials(
   let res: Response;
   try {
     // LISTA e não `GET /accounts/{id}`: medido contra a API, o endpoint por id
-    // aceita só `PUT` e responde 405 ao GET — e um 405 tratado como "credencial
-    // inválida" mandaria o operador trocar uma chave que estava certa. Pior: a
-    // primeira versão deste teste "passava" nos casos de recusa porque TODOS
-    // recebiam 405, verde afirmando uma validação que não acontecia.
+    // aceita só `PUT` e responde 405 ao GET — e um 405 tratado como "credencial …
     res = await fetch(`${zernioBaseUrl()}/v1/accounts`, {
       headers: { Authorization: `Bearer ${apiKey}` },
     });
@@ -123,8 +87,7 @@ export async function validatePartnerCredentials(
 
   if (!conta) {
     // O operador colou o id do PERFIL no campo CONTA (o provedor lista perfis
-    // em outro endpoint): sem distinguir, o par certo vira "não encontrada".
-    // Best-effort de propósito — se a consulta falhar, cai na mensagem do caso.
+    // em outro endpoint):
     if (await pareceIdDePerfil(apiKey, accountId)) {
       return { ok: false, reason: "This id is a PROFILE's. The ACCOUNT's id goes here." };
     }
@@ -137,8 +100,7 @@ export async function validatePartnerCredentials(
       };
     }
     // A chave presta, mas não alcança esta conta. É diferente de chave inválida,
-    // e a mensagem precisa dizer QUAL das duas para o operador saber o que
-    // corrigir.
+    // e a mensagem precisa dizer QUAL das duas para o operador saber o que …
     return {
       ok: false,
       reason: "Account out of this key's reach. Check that the account belongs to this key's profile.",
@@ -161,13 +123,7 @@ export async function validatePartnerCredentials(
   };
 }
 
-/**
- * O id colado é de um PERFIL, não de uma CONTA?
- *
- * Confere em `GET /v1/profiles` sem adivinhar a forma do provedor: só vale o
- * que a resposta prova (lista com o id). Qualquer falha — rede, status, corpo
- * inesperado — devolve `false` e quem responde é a mensagem do caso.
- */
+/** O id colado é de um PERFIL, não de uma CONTA? */
 async function pareceIdDePerfil(apiKey: string, accountId: string): Promise<boolean> {
   try {
     const res = await fetch(`${zernioBaseUrl()}/v1/profiles`, {
@@ -185,18 +141,11 @@ async function pareceIdDePerfil(apiKey: string, accountId: string): Promise<bool
   }
 }
 
-// ---------------------------------------------------------------------------
 // Persistência
-// ---------------------------------------------------------------------------
 
 /**
  * As colunas da sessão carregam o nome do provider — e é assim que a migration
- * 0117/0118 as criou, porque o CHECK precisa saber qual exigir. Escrevê-las da
- * rota faria a rota nomear o canal, que é o que o `lint:channels` reprovou na
- * primeira versão dela.
- *
- * Então a leitura e a escrita moram aqui, e a rota fala em conceitos: "a conta",
- * "a chave", "o token do webhook".
+ * 0117/0118 as criou, porque o CHECK precisa saber qual exigir.
  */
 export interface PartnerSession {
   id: string;
@@ -257,18 +206,7 @@ export async function findPartnerSession(
   return toPartnerSession(data as Record<string, unknown> | null);
 }
 
-/**
- * Grava (ou ressuscita) a sessão. Devolve o id dela.
- *
- * `archived_at: null` sempre: reconectar por cima de um canal excluído precisa
- * trazê-lo de volta. Sem isso o update deixaria a coluna no lugar e o canal
- * "conectado" ficaria invisível para o webhook, o envio e os seletores — todos
- * filtrados por ela.
- *
- * A credencial é UMA das duas (CHECK da migration 9093): a chave própria
- * cifrada, ou o ponteiro para a chave da instalação. Gravar uma apaga a outra,
- * e o webhook registrado pela instalação só fica quando quem grava o informa.
- */
+/** Grava (ou ressuscita) a sessão. Devolve o id dela. */
 export async function savePartnerSession(
   admin: SupabaseClient,
   input: {
@@ -307,16 +245,8 @@ export async function savePartnerSession(
       .eq("organization_id", input.organizationId);
     if (error) return { error: error.message, id: null };
 
-    // ─── A CONEXÃO TROCOU DE CONTA? OS MODELOS DA ANTERIOR NÃO FICAM ────────
-    //
     // Medido numa instalação real: o dono reconectou a MESMA linha de conexão
-    // apontando para outra conta do provedor (outro número), e a aba "Modelos do
-    // parceiro" seguiu listando os modelos aprovados da conta ANTERIOR.
-    //
-    // A limpeza vem DEPOIS da gravação, e só com a gravação aceita: uma troca
-    // recusada (conta já ligada a outra conexão, limite do plano) deixa a
-    // conexão onde estava, e aqueles modelos seguem sendo dela. Apagá-los antes
-    // perderia também o modelo escolhido no aviso e no lembrete, que a FK zera.
+    // apontando para outra conta do provedor (outro número), e a aba "Modelos do …
     await limparModelosDeOutraConta(admin, {
       organizationId: input.organizationId,
       sessionId: input.existingId,
@@ -334,8 +264,7 @@ export async function savePartnerSession(
 
 /**
  * O segredo de webhook que a sessão JÁ tem, em claro — para reconectar sem
- * trocar a assinatura que está entregando (nenhum evento se perde no caminho).
- * `null` quando não há sessão ou a cifra não abre: aí quem chama gera outro.
+ * trocar a assinatura que está entregando (nenhum evento se perde no caminho). …
  */
 export async function segredoAtualDoWebhook(
   admin: SupabaseClient,
@@ -355,10 +284,7 @@ export async function segredoAtualDoWebhook(
 
 /**
  * Registra no provedor o webhook do número, FILTRADO à conta, e grava o id na
- * sessão. Devolve o id, ou `null` quando o provedor não aceitou — a chave pode
- * não ter permissão de webhook — e aí a tela volta a mostrar o que colar.
- * Nunca lança: a conexão já está gravada, e um webhook a configurar à mão é
- * melhor que uma conexão desfeita.
+ * sessão.
  */
 export async function registrarWebhookDoNumero(
   admin: SupabaseClient,
@@ -398,13 +324,7 @@ export async function registrarWebhookDoNumero(
 
 /**
  * Põe o perfil desta conexão de um clique no webhook ÚNICO da instalação e grava
- * na sessão o id da assinatura que a entrega. Devolve o id, ou `null` quando o
- * provedor recusou. Nunca lança: a conexão já está gravada, e o webhook se
- * corrige na próxima conexão ou remoção (o filtro sai sempre da base).
- *
- * Uma sessão que guarda OUTRA assinatura (`legado` — a de um webhook da
- * instalação que foi recriado no provedor, por exemplo) perde a dela: as duas
- * entregariam o mesmo evento.
+ * na sessão o id da assinatura que a entrega.
  */
 export async function registrarNoWebhookDaInstalacao(
   admin: SupabaseClient,
@@ -447,22 +367,7 @@ export async function registrarNoWebhookDaInstalacao(
   }
 }
 
-/**
- * Desfaz, no provedor, o que a INSTALAÇÃO fez por esta sessão.
- *
- *   - por chave própria: apaga a assinatura que a rota registrou para o número
- *     (a conta é da organização, o número fica lá);
- *   - por um clique: tira o perfil do webhook ÚNICO da instalação (que segue
- *     entregando as outras conexões — nunca é apagado aqui) e desconecta o
- *     número da conta da instalação, senão ele continuaria na fatura do
- *     provedor depois de sair do CRM. Uma assinatura que não é a compartilhada,
- *     se a sessão guardar uma, é apagada. Antes, o provedor confirma que a
- *     conta está no perfil desta organização: a chave da instalação alcança
- *     todos os números, e a linha sozinha não prova de quem a conta é.
- *
- * Roda ANTES do patch de exclusão (que gira o token). Erro do provedor LANÇA;
- * quem chama decide seguir em best-effort.
- */
+/** Desfaz, no provedor, o que a INSTALAÇÃO fez por esta sessão. */
 export async function desfazerNoProvedor(
   admin: SupabaseClient,
   organizationId: string,

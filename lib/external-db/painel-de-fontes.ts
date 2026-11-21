@@ -1,18 +1,4 @@
-/**
- * LÓGICA PURA do painel "O que o assistente pode ver" (Fatia 2b).
- *
- * Nada aqui importa React nem fala com a rede: o painel (`PainelDeFontes.tsx`)
- * guarda um RASCUNHO (`{ modo, fontes }`) e cada gesto da pessoa vira uma destas
- * funções, que devolvem uma lista NOVA (a recebida nunca é alterada). O formato
- * da lista e os tetos moram em `./fontes` — este arquivo só os respeita.
- *
- * Três regras que a tela herda da spec:
- *   1. Marcar uma tabela grava as colunas EXPLÍCITAS (a lista de nomes de hoje).
- *      `colunas: null` ("todas, inclusive as futuras") só por escolha consciente.
- *   2. A coluna que identifica o cliente nas conversas (#2280) fica sempre
- *      liberada: sem ela, conversar com a tabela dá erro sempre.
- *   3. Lista vazia de colunas não existe, e a lista nunca passa dos tetos.
- */
+/** LÓGICA PURA do painel "O que o assistente pode ver" (Fatia 2b). */
 import { MAX_COLUNAS_POR_FONTE, MAX_DESCRICAO, MAX_FONTES, fontesSchema, type Fonte } from "./fontes";
 
 /** O que o painel precisa saber de uma tabela do catálogo (a `TabelaExterna` do servidor cabe aqui). */
@@ -65,8 +51,7 @@ export function alternarTabela(
 
 /**
  * Liga/desliga UMA coluna de uma fonte já marcada. Recusa (devolve a lista como
- * está) desligar a coluna do cliente ou a última coluna. A partir de `null`
- * ("todas") a fonte vira lista explícita.
+ * está) desligar a coluna do cliente ou a última coluna.
  */
 export function alternarColuna(
   lista: readonly Fonte[],

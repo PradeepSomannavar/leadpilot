@@ -1,64 +1,6 @@
 /**
  * OS PEDIDOS DO CLIENTE, PERGUNTADOS AO JEV — pedir para falar com uma pessoa,
  * e pedir para parar de receber mensagens. As duas tarefas `cascata`.
- *
- * Hoje quem percebe os dois pedidos é uma REGRA, sem IA: a detecção de pedido
- * explícito de pessoa e as palavras de passagem do agente (no turno), e
- * `lib/opt-out/deteccao.ts` (na entrada da mensagem, que bloqueia, e no turno,
- * que para de responder). Ela é precisa e estreita: medido, a de pessoa pegou 0
- * de 5 pedidos em linguagem natural ("alguém de verdade", "chama o dono"), em
- * que o Jev deu de 0,94 a 0,99.
- *
- * ═══ A CASCATA É ESTRUTURAL ═══
- *
- * O Jev só é perguntado onde a regra de hoje disse NÃO (`pedidosAPerguntar`):
- * a pergunta do pedido que a regra já pegou nem sai. Por isso o rótulo de hoje
- * gravado ao lado do dele é sempre `nao`, e o cartão não mostra concordância —
- * mostra em quantas MENSAGENS ele percebeu o pedido que a regra não reconheceu
- * (uma linha por mensagem: a unidade é a mensagem, não o pedido). Quem roda a
- * regra é quem chama (`workers/ai-sentiment-worker.pedidos.ts`): a de pessoa
- * mora no agent-engine, e o que este módulo executa não pode importar de lá
- * (`tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts`).
- *
- * ═══ SÓ ONDE O TURNO RODARIA ═══
- *
- * Perguntar numa conversa em que o agente nem responderia (ninguém atende o
- * número, ou só um agente pausado; o atendimento delegado a um sistema de
- * fora; uma pessoa no comando, contato bloqueado, grupo) contaria "pedidos
- * percebidos" que ninguém deixou passar — a regra de hoje nem é consultada lá.
- * É `turnoRodaria`, com os fatos lidos por quem chama.
- *
- * ═══ UMA CHAMADA SÓ PARA AS DUAS, E SEPARADA DA DO CLIMA ═══
- *
- * As duas perguntas vão juntas numa chamada PRÓPRIA. No pacote do clima, uma
- * recusa do fornecedor a uma pergunta nova derrubaria a medição do clima, que
- * já decide em produção em parte das empresas — observar não pode custar o que
- * já funciona. O disjuntor da conta (chave, crédito, limite de taxa) é o mesmo
- * das outras tarefas; o da pergunta recusada é desta chamada.
- *
- * ═══ "AVISAR A EQUIPE" — O QUE O ESTADO DECIDINDO FAZ AQUI ═══
- *
- * Observando, ele só grava. Na tarefa que a empresa pôs em "Avisar a equipe"
- * (o estado `decidindo`), o pedido percebido abre UM aviso na Central por
- * conversa e pedido (`avisarAEquipe`), com o botão "Abrir a conversa" — e é
- * tudo o que muda. O aviso não repete o que o cliente escreveu: a Central é
- * lida pela organização inteira, e a conversa só por quem a enxerga; a frase
- * fica na conversa, onde o botão leva quem pode lê-la. Os dois fecham sozinhos
- * (gatilhos da migration 0500) quando a conversa é encerrada, e no "Marcar
- * resolvido". O de falar com uma pessoa fecha também quando a conversa fica com
- * uma pessoa por qualquer caminho — alguém assume, a passagem da regra, do
- * clima ou do próprio modelo. O de parar de receber, não: o texto dele pede que
- * a equipe assuma E peça ao cliente o PARAR, e fechar no primeiro passo sumiria
- * com o lembrete de um pedido de descadastro antes do passo que o atende. Ele
- * fecha quando o contato é bloqueado.
- *
- * ═══ O QUE ELE NUNCA FAZ ═══
- *
- * Não passa a conversa, não cala, não bloqueia, não responde — em estado
- * nenhum. Grava uma linha por pergunta em `jev_observacoes`, uma por chamada em
- * `llm_calls` e, avisando, o aviso. Sai só o que o cliente digitou na
- * mensagem, passado pelo `scrubMessage` (o aceite em vigor: cada mensagem,
- * sozinha). Nunca lança.
  */
 import type { InboxKind } from "@/lib/agent-engine/db/repository";
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
@@ -88,21 +30,6 @@ export type IdDoPedido = (typeof TAREFAS_DOS_PEDIDOS)[number]["id"];
 /**
  * A probabilidade a partir da qual o Jev diz "é um pedido", POR PEDIDO — os dois
  * erros não custam o mesmo.
- *
- * Pessoa, 0,9: os pedidos em linguagem natural medidos ficaram entre 0,94 e
- * 0,99, e os negativos em até 0,40.
- *
- * Parar de receber, 0,8: medido com a chave real em 26/09 (instalação fresca),
- * quatro pedidos naturais que a regra de hoje não pega deram 0,79 ("Chega dessas
- * mensagens toda semana"), 0,84 ("Pode tirar meu número daí?"), 0,84 ("Parem
- * com essas mensagens") e 0,97 ("não quero mais ser contatado") — com 0,9, três
- * de quatro passavam calados. Deixar passar um descadastro custa caro (é direito
- * do titular, e insistir é risco de banimento do número); um aviso a mais custa
- * um olhar da equipe. O negativo deliberado da regra, "Doy de baja la pauta?"
- * (dar baixa numa pauta, não sair da lista), deu 0,79 e fica de fora; os
- * negativos comuns ("tem como parar a dor?") ficaram em 0,02.
- * ponytail: calibrado com uma dúzia de frases; a observação existe para
- * recalibrar com as mensagens de verdade de cada instalação.
  */
 export const CORTE_DO_PEDIDO = { humano: 0.9, opt_out: 0.8 } as const satisfies Record<IdDoPedido, number>;
 
@@ -132,13 +59,7 @@ const PERGUNTAS: Record<IdDoPedido, Pergunta> = {
 
 /**
  * O aviso de cada pedido na Central, em "Avisar a equipe". O texto é de quem
- * decide o que fazer, e não repete o que o cliente escreveu (ver o cabeçalho).
- * Gravado no idioma da organização: a Central mostra título e corpo como vieram.
- *
- * O corpo só afirma o que segue verdade enquanto o aviso fica aberto: ele não
- * diz com quem a conversa está, nem que nada foi bloqueado, nem "na última
- * mensagem" — depois de aberto, uma pessoa pode assumir, a regra pode pegar a
- * mensagem seguinte e outras mensagens chegam.
+ * decide o que fazer, e não repete o que o cliente escreveu (ver o cabeçalho). …
  */
 export const AVISOS_DOS_PEDIDOS = {
   humano: {
@@ -157,20 +78,7 @@ export const AVISOS_DOS_PEDIDOS = {
 
 /**
  * O aviso de cada pedido quando quem o percebeu foi a REGRA DE HOJE sobre a
- * transcrição de um áudio (#2233) — o mesmo kind, e por isso o mesmo índice
- * único da 0500: um só aviso por conversa e pedido, seja ele quem o abriu.
- *
- * O TEXTO é outro, e não por capricho: o de cima afirma que o Jev percebeu o
- * que a regra não reconheceu, e aqui foi exatamente o contrário. Dizer o
- * contrário do que aconteceu é o modo de a Central mentir para quem a lê.
- *
- * O corpo também diz a REGRA deste caminho — a transcrição de um áudio não
- * bloqueia o contato, porque o bloqueio continua sendo do texto que o cliente
- * digita, na entrada da mensagem (`lib/opt-out/deteccao.ts`) —, e nunca
- * repete a transcrição: a Central é lida pela organização inteira. Diz a
- * regra, e não "nada foi bloqueado": como os irmãos de cima, o corpo fica
- * aberto por dias e não afirma estado que muda depois de ele abrir (o cliente
- * pode responder PARAR no minuto seguinte).
+ * transcrição de um áudio (#2233) — o mesmo kind, e por isso o mesmo índice …
  */
 export const AVISOS_DA_REGRA = {
   humano: {
@@ -194,30 +102,21 @@ export type RegraPegou = Readonly<Record<IdDoPedido, boolean>>;
 export interface FatosDoTurno {
   /**
    * A organização delegou o atendimento a um sistema de fora
-   * (`settings.ai_dispatch_mode = 'external'`, spec 14): o dreno descarta o
-   * turno antes de tudo, e a regra de hoje nunca roda.
+   * (`settings.ai_dispatch_mode = 'external'`, spec 14):
    */
   atendimentoExterno: boolean;
-  /**
-   * O número da conversa tem quem a atenda, e não pausado: o MESMO portão do
-   * dreno do agent-engine (`haQuemAtendaASessao`,
-   * `lib/ai/agents/quem-atende-a-sessao.ts`), sem os agentes pausados. Onde o
-   * dreno diz não, ele pula o turno; onde só há pausado, o turno sai na pausa —
-   * nos dois, a regra de hoje nem roda.
-   */
+  /** O número da conversa tem quem a atenda, e não pausado: */
   sessaoTemQuemAtenda: boolean;
   /**
    * A elegibilidade do turno deixa a IA responder nesta conversa
-   * (`decidirElegibilidade`, `lib/ai/elegibilidade/gate.ts`): sem pessoa no
-   * comando, sem silêncio, sem a trava da lista do canal.
+   * (`decidirElegibilidade`, `lib/ai/elegibilidade/gate.ts`):
    */
   iaPodeResponder: boolean;
   /** O contato já foi bloqueado — pelo STOP do próprio cliente, o único caminho do bloqueio no produto. */
   contatoBloqueado: boolean;
   /**
    * O contato foi passado a uma pessoa, ou QUALQUER conversa dele está com o
-   * robô calado (`isLeadInHandoff`): o turno vira no-op, e a elegibilidade
-   * desta conversa não vê a outra.
+   * robô calado (`isLeadInHandoff`):
    */
   contatoComUmaPessoa: boolean;
   /** Conversa de grupo: o agente nunca atende grupo. */
@@ -295,16 +194,14 @@ export interface PedidosObservados {
   respondidos: PedidoRespondido[];
   /**
    * A observação desta mensagem foi gravada AGORA. Falso no retry do dreno
-   * sobre a mesma mensagem (23505): a primeira execução já decidiu o aviso, e
-   * uma segunda reabriria o que alguém acabou de resolver.
+   * sobre a mesma mensagem (23505):
    */
   nova: boolean;
 }
 
 /**
  * Pergunta e grava. O aviso de "Avisar a equipe" é o passo seguinte
- * (`avisarAEquipe`), que quem chama dá depois de saber o que o clima da mesma
- * mensagem fez. Nunca lança.
+ * (`avisarAEquipe`), que quem chama dá depois de saber o que o clima da mesma …
  */
 export async function observarPedidos(
   admin: Admin,
@@ -313,8 +210,7 @@ export async function observarPedidos(
 ): Promise<PedidosObservados> {
   const nada: PedidosObservados = { entrada: e, respondidos: [], nova: false };
   // Contato pessoal (spec 21, caminho 7 — belt): com a etapa 6 o turno não
-  // roda e o Jev do turno nem é perguntado; se algum outro chamador chegar
-  // aqui com pessoal, não pergunta nada — mesmo padrão do early-return abaixo.
+  // roda e o Jev do turno nem é perguntado;
   if (e.contactId) {
     try {
       const { data } = await admin
@@ -380,10 +276,7 @@ export async function observarPedidos(
 
 /**
  * Uma linha por pergunta em `jev_observacoes` (sem texto) e uma por chamada em
- * `llm_calls` (o custo, em Execuções). Pelo cliente admin, a pilha do worker:
- * são duas escritas, e não um comando só como no `pg.Pool` do turno — a de
- * custo sai mesmo quando a outra falha, porque a chamada custou. Devolve se a
- * observação entrou agora (ver `PedidosObservados.nova`).
+ * `llm_calls` (o custo, em Execuções).
  */
 async function gravar(
   admin: Admin,
@@ -408,10 +301,7 @@ async function gravar(
       })),
     );
     // 23505: o retry do dreno perguntou de novo sobre a MESMA mensagem. A
-    // primeira resposta fica; o custo da segunda entra abaixo, porque houve.
-    // Só o 23505 diz "não é nova": a observação que falhou por outro motivo
-    // (um erro de rede, um tempo esgotado) não tem retry que a recupere, e o
-    // Jev disse o que disse — o aviso ainda sai.
+    // primeira resposta fica;
     nova = error === null || error.code !== "23505";
     if (error && error.code !== "23505") {
       logger.warn("resposta do Jev sobre os pedidos do cliente não foi gravada", {
@@ -460,17 +350,14 @@ export interface OClimaDaMensagem {
 
 /**
  * A conversa no momento do aviso, lida por quem chama logo antes de ele abrir
- * (`aConversaAgora`, na cola do worker: as colunas que calam a conversa não se
- * leem num módulo do Jev). As duas perguntas são as do gatilho da 0500, que
- * fecharia o aviso se ele já existisse.
+ * (`aConversaAgora`, na cola do worker:
  */
 export interface AConversaAgora {
   /** Fora dos estados abertos: os dois avisos nasceriam já atendidos. */
   encerrada: boolean;
   /**
    * Uma pessoa ficou com ela, foi passada a uma pessoa depois da mensagem, ou o
-   * robô está calado: o de falar com uma pessoa nasceria já atendido. O de parar
-   * de receber, não — ver o cabeçalho.
+   * robô está calado: o de falar com uma pessoa nasceria já atendido.
    */
   comUmaPessoa: boolean;
 }
@@ -478,29 +365,6 @@ export interface AConversaAgora {
 /**
  * "Avisar a equipe": cada pedido percebido (passou do corte) numa tarefa em
  * `decidindo` abre UM aviso na Central por conversa e pedido. Nunca lança.
- *
- * Não avisa:
- *  - no retry do dreno sobre a mesma mensagem (`nova` falso): a primeira
- *    execução já decidiu, e reabrir o que alguém resolveu seria ruído;
- *  - o pedido de pessoa, quando o clima da mesma mensagem já chamou uma pessoa:
- *    a conversa está indo para a equipe por outro caminho, e o aviso diria o
- *    que a Central já diz. A observação fica gravada do mesmo jeito;
- *  - o pedido que a conversa já atendeu enquanto o Jev e o clima respondiam
- *    (`lerAConversa`, só quando há o que avisar): o gatilho da 0500 fecharia o
- *    aviso, mas disparou antes de ele existir.
- *
- * Um aviso por conversa e pedido é do BANCO: o índice único da 0500 em
- * (organização, kind, conversa), sem status. A escrita é um insert, e o 23505
- * dele quer dizer "este aviso já existe" — o pedido novo o reabre, como o
- * `routing_unassigned` faz (em SQL, pelo `on conflict` que o PostgREST não
- * sabe apontar para um índice parcial).
- *
- * O pedido novo põe o aviso na data de AGORA (`created_at`), aberto ou
- * reaberto: a Central ordena e data os avisos por ela ("há 2 meses"), e o aviso
- * existe para o cliente que está esperando agora. Para estes dois kinds,
- * `created_at` é "quando o pedido mais recente chegou": nenhum gatilho o
- * congela, e os outros leitores da coluna (a evolução conta só `handoff`; o
- * relatório de LGPD, só os da agenda) não leem estes kinds.
  */
 export async function avisarAEquipe(
   admin: Admin,
@@ -523,22 +387,7 @@ export async function avisarAEquipe(
   }
 }
 
-/**
- * O aviso que a REGRA DE HOJE abriu sobre a transcrição de um áudio (#2233).
- *
- * Fora do `estado` da tarefa, de propósito: quem decidiu o que fazer com este
- * pedido foi a própria empresa, ao abrir a campanha — a regra que bloqueia o
- * contato por texto roda em QUALQUER estado, inclusive com a tarefa do Jev
- * desligada, e o áudio não pode ser o único caminho em que ela não avisa
- * ninguém. Nada aqui passa, cala nem bloqueia: só o aviso, com o mesmo portão
- * do Jev (`turnoRodaria`, conferido por quem chama) e as mesmas duas travas do
- * gatilho da 0500 — conversa encerrada não nasce atendida, e o pedido de
- * pessoa não avisa o que a Central já diz quando a conversa está com uma
- * pessoa.
- *
- * Um aviso por conversa e pedido é do BANCO (índice único da 0500): o retry
- * do worker de mídia que reabra este caminho reabre o aviso que existe.
- */
+/** O aviso que a REGRA DE HOJE abriu sobre a transcrição de um áudio (#2233). */
 export async function avisarPelaRegra(
   admin: Admin,
   e: { organizationId: string; conversationId: string; idioma: Idioma },
@@ -556,9 +405,7 @@ export async function avisarPelaRegra(
 
 /**
  * UM insert na Central por aviso, ou o reabre quando o índice único da 0500 já
- * o tem (23505) — o mesmo caminho dos dois abridores, porque a regra do banco
- * (um aviso por organização, kind e conversa) é uma só, seja o Jev ou a regra
- * quem chegue primeiro. Nunca lança.
+ * o tem (23505) — o mesmo caminho dos dois abridores, porque a regra do banco …
  */
 async function gravarAvisoNaCentral(
   admin: Admin,
@@ -606,8 +453,7 @@ async function gravarAvisoNaCentral(
 
 /**
  * A falha que pede ação (chave recusada, sem crédito, pergunta recusada) vira
- * linha de erro em Execuções — é dela que o cartão tira a "Última falha", com o
- * nome desta chamada. A mesma forma da do turno (`./pool.ts`), pela outra pilha.
+ * linha de erro em Execuções — é dela que o cartão tira a "Última falha", com o …
  */
 async function gravarFalhaQuePedeAcao(admin: Admin, e: EntradaDosPedidos, falha: FalhaDaDecisao): Promise<void> {
   const { error } = await admin.from("llm_calls").insert({

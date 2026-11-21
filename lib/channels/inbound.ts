@@ -1,23 +1,6 @@
 import { ingestSocialInbound, socialPayloadBelongsToSession } from "./social/ingest";
 import { CHANNEL_PROVIDER_SOCIAL } from "./capabilities";
-/**
- * Entrada de webhook, do lado de dentro do seam.
- *
- * A rota não pode saber QUAL canal é — o invariante 1 da doutrina proíbe, e o
- * `lint:channels` reprovou a primeira versão desta rota exatamente por isso,
- * que é a catraca funcionando. Então a rota entrega o que sabe (a sessão, o
- * corpo cru, o header de assinatura) e recebe um desfecho; toda a decisão
- * específica de canal mora aqui.
- *
- * Um canal seguinte entra com um `case` neste arquivo e zero linhas na rota.
- *
- * ─── Por que a assinatura é verificada AQUI, e não na rota ──────────────────
- *
- * Porque o esquema é do canal: header, algoritmo e formato mudam por provider
- * (um assina SHA-512 com um nome de header, outro SHA-256 com outro). Uma rota
- * que verificasse teria que perguntar de quem é o payload — o `if (provider ===
- * ...)` que a doutrina existe para impedir.
- */
+/** Entrada de webhook, do lado de dentro do seam. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -89,12 +72,7 @@ export type InboundWebhookOutcome =
   | { ok: true; body: Record<string, unknown> }
   | {
       ok: false;
-      /**
-       * `contrato_violado` é distinto de `invalid_json` de propósito: um diz
-       * que o corpo não é JSON, o outro que é JSON com um campo do tipo errado.
-       * Quem investiga procura em lugares diferentes, e o segundo significa que
-       * o fio mudou — a única causa possível num payload que passou pelo HMAC.
-       */
+      /** `contrato_violado` é distinto de `invalid_json` de propósito: */
       code: "unauthorized" | "provider_mismatch" | "invalid_json" | "contrato_violado";
       message: string;
     };
@@ -121,48 +99,15 @@ export function verifyInboundWebhookSignature(provider: string, raw: string, hea
   if (provider === CHANNEL_PROVIDER_DATAFY) {
     return verifyGraphPartnerSignature(raw, headers.get(HEADER_ASSINATURA), headers.get(HEADER_TIMESTAMP), secret);
   }
-  // ─── A EXCEÇÃO DECLARADA: o Telegram não assina o corpo ───────────────────
-  //
   // Ele manda o `secret_token` que NÓS inventamos no `setWebhook` de volta
-  // no cabeçalho de todo update, comparado em tempo constante
-  // (`verifyTelegramSecretToken`). Autentica a requisição, não o corpo: é
-  // exceção de protocolo deste fornecedor, sem equivalência com um HMAC.
+  // no cabeçalho de todo update, comparado em tempo constante …
   if (provider === CHANNEL_PROVIDER_TELEGRAM) {
     return verifyTelegramSecretToken(headers.get(TELEGRAM_SECRET_HEADER), secret);
   }
   return verifyZernioSignature(raw, headers.get("x-zernio-signature"), secret);
 }
 
-/**
- * O EVENTO É DESTA CONEXÃO?
- *
- * ─── O defeito, medido numa instalação real (23/09/2026) ─────────────────────
- *
- * Esta guarda existia só para o canal SOCIAL. Para o WhatsApp pelo provedor
- * intermediado ela devolvia `true` sem olhar nada — e o webhook do provedor NÃO
- * é por número: é por ESPAÇO DE TRABALHO. Um webhook recebe os eventos de TODAS
- * as contas daquela chave. Na instalação medida eram dez contas no mesmo espaço
- * (dois WhatsApp, e Facebook/Instagram/Meta Ads de três negócios diferentes).
- *
- * Resultado: a caixa de entrada de um número recebeu 33 mensagens de
- * boas-vindas de OUTRO negócio, enviadas por OUTRO número do mesmo espaço. O
- * dono viu na conversa clientes que não eram dele, e nada na tela explicava.
- *
- * O parser já lia a conta (`ZernioWebhookEvent.accountId`, com o comentário
- * "casa com channel_sessions.zernio_account_id") — só ninguém comparava.
- *
- * ─── Evento SEM conta: depende de quem é o evento ───────────────────────────
- *
- * Nem todo evento do provedor carrega a conta: os de número
- * (`whatsapp.number.*`) trazem só o objeto `number`, e recusá-los por isso
- * cegaria o vigia de canal. Esses passam aqui e são conferidos pelo NÚMERO em
- * `zernioInbound`.
- *
- * Já `message.*` e `whatsapp.template.*` trazem a conta SEMPRE, pela
- * documentação do provedor. Nesses, a ausência é anomalia, e anomalia não
- * entra: sem a conta não há como dizer de qual número o evento é, e ingerir
- * seria escolher por palpite a caixa de entrada.
- */
+/** O EVENTO É DESTA CONEXÃO? */
 export async function inboundPayloadBelongsToSession(admin: SupabaseClient, input: InboundWebhookInput): Promise<boolean> {
   if (input.session.provider === CHANNEL_PROVIDER_SOCIAL) {
     return socialPayloadBelongsToSession(admin, input.session.organization_id, input.session.id, input.rawBody);
@@ -170,10 +115,7 @@ export async function inboundPayloadBelongsToSession(admin: SupabaseClient, inpu
   if (input.session.provider === CHANNEL_PROVIDER_ZERNIO) {
     const { evento, conta: contaDoEvento } = cabecalhoDoEventoZernio(input.rawBody);
     if (contaDoEvento === null) return !EVENTOS_QUE_SEMPRE_TRAZEM_CONTA.some((p) => evento?.startsWith(p));
-    // A guarda busca a conta ELA MESMA, como a do canal social: a rota do
-    // webhook é genérica, e `lint:channels` recusa nome de coluna de provedor
-    // ali. Uma guarda que dependesse de a rota lembrar de trazer a coluna
-    // devolveria `true` sem filtrar nada no dia em que ela esquecesse.
+    // A guarda busca a conta ELA MESMA, como a do canal social:
     const { data, error } = await admin
       .from("channel_sessions")
       .select("zernio_account_id")
@@ -183,9 +125,7 @@ export async function inboundPayloadBelongsToSession(admin: SupabaseClient, inpu
     if (error) throw new Error("zernio_session_lookup_failed");
     const contaDaSessao = (data as { zernio_account_id?: string | null } | null)?.zernio_account_id ?? null;
     // Sessão sem conta RECUSA. Hoje este ramo não executa — a constraint
-    // `channel_sessions_provider_ref_check` exige `zernio_account_id` nesta
-    // sessão —, e é por isso que ele pode ser o fechado: se um dia a constraint
-    // afrouxar, "não sei de quem é a sessão" não vira "aceito de qualquer conta".
+    // `channel_sessions_provider_ref_check` exige `zernio_account_id` nesta …
     return contaDaSessao !== null && contaDoEvento === contaDaSessao;
   }
   return true;
@@ -237,47 +177,7 @@ export async function handleInboundWebhook(
   }
 }
 
-/**
- * RESPONDER ANTES DE PROCESSAR — quais eventos, de qual canal.
- *
- * ─── O defeito, medido numa instalação real (27/10/2026) ────────────────────
- *
- * O provedor intermediado dá por falha a entrega que não recebe resposta em 5 s
- * e reentrega. A ingestão de uma mensagem faz ~30 idas sequenciais ao banco
- * (contato, conversa, mensagem, carimbo, negócio, follow-up, despacho do
- * agente) e, no pino, o endereço aproximado (até 2,5 s). Em 30
- * dias, 368 de 1.304 mensagens entregues tiveram ao menos uma tentativa vencida
- * (no pico, p50 3,6 s e p90 4,6 s na 1ª tentativa). Nenhuma se perdeu — o
- * processamento terminava e a reentrega batia no `23505` —, mas cada vencida
- * rodava a ingestão de novo, e o vencimento é o que sobra para perder a
- * mensagem no dia em que a reentrega também falhar.
- *
- * Então a mensagem nova é arquivada, aceita e respondida; a ingestão roda
- * depois da resposta (`_entrada-do-canal.ts`), e o que ficar no meio — o
- * contêiner reiniciou — o cron `webhook-replay` reprocessa pelo arquivo.
- *
- * ─── Por que SÓ mensagem nova, e não todo evento ───────────────────────────
- *
- * Mensagem nova é o único evento cuja repetição o banco absorve sozinho:
- * `unique (organization_id, external_id)` faz a segunda vez virar `23505`. Os
- * outros continuam respondendo depois de processar, como antes, porque o
- * reprocessamento atrasado de cada um tem dono e tem custo:
- *
- *   - estado do número e revisão de modelo: o último que chega vence. Um
- *     `suspenso` reprocessado minutos depois de um `conectado` deixaria o canal
- *     marcado fora do ar estando no ar;
- *   - edição e apagamento: a edição mais velha reprocessada por cima da nova
- *     devolveria o texto antigo;
- *   - desfecho de envio (`entregue`/`lida`): só protege `read` de rebaixar, e
- *     um `sent` atrasado desceria o tique de `delivered`.
- *
- * Nenhum deles é o que vencia: são poucas idas ao banco cada um.
- *
- * Vale só para o canal intermediado de WhatsApp. O de redes sociais divide a
- * rota, mas ficou como estava: o arquivo dele não grava (o CHECK de
- * `webhook_events_log.provider` não conhece o valor), e sem arquivo não há o
- * que reprocessar — responder antes perderia a mensagem.
- */
+/** RESPONDER ANTES DE PROCESSAR — quais eventos, de qual canal. */
 export const EVENTOS_QUE_RESPONDEM_ANTES = ["message.received", "message.sent"] as const;
 
 /** Os canais cuja entrada responde antes de processar (ver acima). A lista mora em `./capabilities.ts`. */
@@ -285,8 +185,7 @@ export { CANAIS_QUE_RESPONDEM_ANTES };
 
 /**
  * Este evento é respondido ANTES de processar? Puro: decide pelo canal e pelo
- * corpo, sem banco. Corpo fora do contrato responde depois, como sempre — a
- * recusa (400, com o campo nomeado) precisa chegar ao provedor.
+ * corpo, sem banco.
  */
 export function processaDepoisDeResponder(provider: string, rawBody: string): boolean {
   if (!CANAIS_QUE_RESPONDEM_ANTES.includes(provider)) return false;
@@ -299,11 +198,6 @@ export function processaDepoisDeResponder(provider: string, rawBody: string): bo
 /**
  * Processa um evento que a entrada JÁ aceitou — assinatura e conta conferidas
  * antes da resposta, e a aceitação gravada no arquivo (`valid_signature`).
- *
- * É a mesma ingestão de `handleInboundWebhook`, sem reconferir a assinatura: o
- * reprocessamento lê o corpo do arquivo, onde o segredo de quem o assinou (o da
- * sessão ou o da instalação) não está gravado. A prova é a própria linha, que
- * só o servidor escreve.
  */
 export async function processarEventoAceito(
   admin: SupabaseClient,
@@ -326,10 +220,7 @@ async function zernioInbound(
   admin: SupabaseClient,
   input: InboundWebhookInput,
 ): Promise<InboundWebhookOutcome> {
-  // Fail-closed, sem a exceção que virou regra no canal por QR: lá, "não
-  // consegui verificar" virava "processa assim mesmo", e isso deixou toda
-  // instalação aceitando mensagem forjada de quem soubesse a URL. Este provider
-  // assina sempre, então não há dilema a herdar.
+  // Fail-closed, sem a exceção que virou regra no canal por QR:
   if (!input.secret || input.secret.length < MIN_SECRET_LEN) {
     return { ok: false, code: "unauthorized", message: "webhook_secret_unavailable" };
   }
@@ -342,13 +233,7 @@ async function zernioInbound(
   return zernioEventoConferido(admin, input.session, input.rawBody);
 }
 
-/**
- * O evento deste canal, com a assinatura JÁ conferida por quem chama.
- *
- * Separado de `zernioInbound` para que a entrada que responde antes de
- * processar (`processarEventoAceito`) e o reprocessamento do arquivo passem pela
- * MESMA ingestão que a resposta síncrona — e não por uma cópia.
- */
+/** O evento deste canal, com a assinatura JÁ conferida por quem chama. */
 async function zernioEventoConferido(
   admin: SupabaseClient,
   session: InboundWebhookInput["session"],
@@ -357,17 +242,8 @@ async function zernioEventoConferido(
 ): Promise<InboundWebhookOutcome> {
   const input = { session, rawBody };
 
-  // ─── O contrato do fio, ANTES de qualquer leitura ─────────────────────────
-  //
   // Aqui o payload era `unknown` e cada leitor se defendia sozinho com `str()`,
-  // que devolve `null` para o que não é string. Nunca estourava — e era esse o
-  // problema: um `conversationId` numérico virava `null`, o parser devolvia
-  // `null`, e a rota respondia 200 `evento_sem_interesse`, exatamente como
-  // responde a um evento que de fato não interessa. A mensagem do cliente sumia
-  // com carimbo de normalidade.
-  //
-  // A recusa nomeia os CAMPOS e nunca os valores (dado de cliente), e a rota a
-  // fecha no arquivo do webhook com `status: "error"` — onde alguém procura.
+  // que devolve `null` para o que não é string.
   const leitura = lerEnvelopeZernio(input.rawBody);
   if (!leitura.ok) {
     if (leitura.motivo === "json_invalido") {
@@ -385,25 +261,8 @@ async function zernioEventoConferido(
     return { ok: true, body: { ...result } };
   }
 
-  // ─── O que a plataforma decide sozinha ───────────────────────────────────
-  //
   // Revisão de modelo e mudança de estado do número não são mensagens, mas são
-  // o tipo de coisa que só se descobre no disparo que não sai — com a campanha
-  // montada e o cliente esperando. Vira aviso na Central, onde o humano já
-  // procura o que está errado.
-  //
-  // ─── Evento de NÚMERO: só vale se o número é o desta sessão ──────────────
-  //
-  // `whatsapp.number.*` não traz conta — a guarda de conta deixa passar —, e o
-  // webhook do provedor é por espaço de trabalho, não por número. Sem esta
-  // conferência, o status de outro número do mesmo espaço mudaria o estado
-  // DESTE canal e abriria aviso crítico aqui. Quem decide é `number.phoneNumber`
-  // (campo do schema publicado pelo provedor) contra `channel_sessions.phone_number`.
-  //
-  // Sem os dois lados não há comparação, e o evento fica só no arquivo do
-  // webhook: sem mudar status e sem aviso. É o lado seguro também se a rota um
-  // dia deixar de trazer `phone_number` — o efeito é não aplicar, nunca
-  // aplicar o de outro número.
+  // o tipo de coisa que só se descobre no disparo que não sai — com a campanha …
   if (payload.event?.startsWith("whatsapp.number.")) {
     const doEvento = payload.number?.phoneNumber;
     const daSessao = input.session.phone_number;
@@ -418,8 +277,7 @@ async function zernioEventoConferido(
   const aviso = avisoDoEvento(payload);
   if (aviso) {
     // O espelho local também: o aviso empurra para olhar, e a tela de modelos
-    // precisa mostrar o estado novo. Ver o estado velho depois de ler o aviso é
-    // pior que não ter avisado.
+    // precisa mostrar o estado novo.
     const espelhado = await atualizarEspelhoDoTemplate(
       admin,
       input.session.organization_id,
@@ -427,28 +285,18 @@ async function zernioEventoConferido(
       input.session.id,
     );
 
-    // ─── Evento de CONEXÃO passa pelo vigia, não por um insert cru ──────────
-    //
     // `sincronizarSaudeDaConexao` é quem grava o episódio, carimba
-    // `ref_kind`+`ref_id` no ítem e — a metade que faltava — RESOLVE o aviso
-    // quando a conta volta. Chamando `registrarAviso` direto, o crítico ficava
-    // aberto para sempre e a reconexão abria um `info` novo ao lado dele.
-    //
-    // Um caminho só: quem entra aqui NÃO passa também pelo insert cru, senão a
-    // Central mostraria o mesmo problema duas vezes.
+    // `ref_kind`+`ref_id` no ítem e — a metade que faltava — RESOLVE o aviso …
     const saude = saudeDoEvento(payload);
     if (saude) {
       const desfecho = await sincronizarSaudeDaConexao(
         admin,
         // O `status` que vai para `channel_session_health` é o OBSERVADO agora,
-        // não o guardado: quem acabou de falar foi o provedor, e a linha do
-        // episódio serve justamente para registrar o que ele disse.
+        // não o guardado:
         { id: input.session.id, organization_id: input.session.organization_id, status: saude.status },
         saude,
         // O APELIDO da conexão, não o texto do evento. Passar `aviso.title` aqui
-        // produzia `WhatsApp "Número SUSPENSO — não é possível enviar." fora do
-        // ar (FAILED)`: título quebrado que não identifica a conexão — exatamente
-        // o que o apelido existe para resolver. E fica gravado na linha.
+        // produzia `WhatsApp "Número SUSPENSO — não é possível enviar." fora do …
         input.session.display_name ?? input.session.phone_number ?? "no name",
         // Empurrão do provedor: ele é a autoridade sobre o estado do NÚMERO, e
         // por isso a varredura não fecha o que ele abriu.
@@ -461,11 +309,8 @@ async function zernioEventoConferido(
     return { ok: true, body: { status: "aviso", kind: aviso.kind, desfecho, espelhado } };
   }
 
-  // ─── Edição e apagamento ────────────────────────────────────────────────
-  //
   // Vêm ANTES da ingestão, como os avisos: são correções de linha que já
-  // existe, não mensagens novas. Deixá-los cair no `ingest` faria uma edição
-  // criar uma conversa do nada, com um texto sem nada antes dele.
+  // existe, não mensagens novas.
   const edicao = parseZernioEdicao(payload);
   if (edicao) {
     const desfecho = await aplicarEdicaoZernio(admin, input.session.organization_id, edicao);
@@ -481,18 +326,7 @@ async function zernioEventoConferido(
   return { ok: true, body: { ...r } };
 }
 
-/**
- * Entrada do canal Datafy (recorte do #1130, @vgamkt).
- *
- * O payload é IDÊNTICO ao da Meta (o parceiro espelha a Cloud API), então a
- * leitura reusa `lerEnvelopeMeta` + `parseMetaWebhook` + `ingestMetaInbound`; o
- * que é do parceiro é só a assinatura, conferida de novo aqui porque esta
- * função também é chamada fora da rota.
- *
- * Fail-closed: sem o segredo `whsec_` gravado, nada entra. O evento só é aceito
- * se for do número e da conta DESTA sessão — a sessão veio do token do path, e
- * o corpo não escolhe onde gravar.
- */
+/** Entrada do canal Datafy (recorte do #1130, @vgamkt). */
 async function datafyInbound(
   admin: SupabaseClient,
   input: InboundWebhookInput,
@@ -520,9 +354,7 @@ async function datafyInbound(
   const agora = new Date().toISOString();
   /**
    * A pergunta do apagado a pedido é do LOTE (uma consulta para todos os
-   * contatos desta entrega, migration 9321). `undefined` = ainda não perguntou;
-   * `null` = perguntou e falhou — aí cada evento cai na pergunta individual da
-   * ingestão, que falha fechada sem parar o lote.
+   * contatos desta entrega, migration 9321).
    */
   let apagadosDaAgenda: ApagadosNoLote | null | undefined;
   let puladosPorTitularApagado = 0;
@@ -561,9 +393,7 @@ async function datafyInbound(
       continue;
     }
     if (e.kind === "app_contact_sync") {
-      // Coexistência pelo parceiro: contato editado no endereço do app. Mesma
-      // régua das outras entradas — o número do payload tem de ser o DESTA sessão,
-      // senão é de outro número e não vaza para cá.
+      // Coexistência pelo parceiro: contato editado no endereço do app.
       if (e.phoneNumberId !== refs.phoneNumberId) {
         desfechos.push("outro_numero");
         continue;
@@ -608,9 +438,7 @@ async function datafyInbound(
     }
     if (e.kind === "template_status") {
       // A revisão da plataforma decide depois da criação: sem isto a definição
-      // ficava PENDING no espelho até alguém clicar em Sincronizar, e o seletor
-      // do inbox não a oferecia. Escopo pela CONEXÃO desta entrega — a coluna
-      // `waba_id` do espelho deste canal guarda o número, não a conta.
+      // ficava PENDING no espelho até alguém clicar em Sincronizar, e o seletor …
       const { data: espelhados, error } = await admin
         .from("meta_templates")
         .update({ status: e.event, rejected_reason: e.reason, updated_at: agora })
@@ -620,11 +448,7 @@ async function datafyInbound(
         .eq("language", e.templateLanguage)
         .select("id");
       // O aviso vem DEPOIS do espelho: o empurrão para olhar não pode chegar
-      // antes de a tela que ele manda abrir já estar certa. Mesmo caminho do
-      // canal oficial direto (`meta/aviso-do-modelo`), e nunca uma segunda
-      // tabela de avisos — a Central é uma só.
-      // E só quando o update casou linha: zero linhas volta sem erro, e o aviso
-      // apontaria para um modelo que a tela não lista.
+      // antes de a tela que ele manda abrir já estar certa.
       let desfecho = "modelo_nao_atualizado";
       if (!error && (espelhados?.length ?? 0) > 0) {
         desfecho = desfechoDoAviso(
@@ -654,14 +478,7 @@ async function datafyInbound(
   return { ok: true, body: { received: eventos.length, outcomes: desfechos } };
 }
 
-/**
- * O bot do Telegram entra por aqui.
- *
- * Duas diferenças em relação aos outros canais, e só duas: (1) a prova de
- * origem é o `secret_token` do cabeçalho, não um HMAC do corpo; (2) o update
- * pode ser de um chat que não é conversa (canal, grupo de outro robô) — e aí o
- * desfecho é `ignored`, não erro. O `bot_id` vem da SESSÃO, nunca do corpo.
- */
+/** O bot do Telegram entra por aqui. */
 async function telegramInbound(
   admin: SupabaseClient,
   input: InboundWebhookInput,

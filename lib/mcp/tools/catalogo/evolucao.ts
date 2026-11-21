@@ -1,23 +1,4 @@
-/**
- * Capacidades de EVOLUCAO — o que a empresa ja sabe e o que o agente aprende.
- *
- * ESTE ARQUIVO FALA COM O HUMANO que configura o agente — `rotulo`,
- * `explicacao` e `oQueToca`. O texto que vai ao MODELO é a `description` do
- * HANDLER (`lib/mcp/tools/<dominio>.ts`), e ela NÃO tem cópia aqui: até
- * 2026-08-07 tinha, ninguém lia essa cópia, e 48 das 51 divergiam do que o
- * modelo realmente recebia. O campo foi removido em vez de sincronizado —
- * duplicata que ninguém lê não é documentação, é armadilha: um script de
- * medição de vazamento chegou a montar o prompt com o texto errado, sob um
- * comentário dizendo "a ferramenta como o modelo a vê".
- * Ver `docs/handoffs/BRIEFING-ia-360.md` §4.
- *
- * DECISAO DELIBERADA — a IA nao aprova a propria melhoria. As propostas do
- * flywheel (`flywheel_distiller_proposals`) sao expostas para LEITURA. Nenhuma
- * capacidade de aprovar entra neste catalogo: o gate humano e o desenho do
- * flywheel, e dar ao agente o poder de aprovar mudancas em si mesmo removeria
- * exatamente a trava que torna a auto-melhoria segura. Aprovar continua sendo
- * um clique de pessoa, na tela do agente.
- */
+/** Capacidades de EVOLUCAO — o que a empresa ja sabe e o que o agente aprende. */
 import { declararTools } from "./tipos";
 
 export const TOOLS_EVOLUCAO = declararTools([

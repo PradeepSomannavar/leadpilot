@@ -1,42 +1,8 @@
-/**
- * Classificação determinística de site de candidato da prospecção.
- *
- * Papel: transformar o `website` cru (campo que vem poluído da busca — medido:
- * 40% são Instagram/linktree/forms/WhatsApp, não site) em fatos baratos e
- * reproduzíveis: mesmo HTML de entrada, mesma saída, sempre. Nenhuma chamada
- * de modelo acontece aqui — por isso não existe ponto novo em
- * `lib/ai/pontos/registro.ts` para este módulo.
- *
- * Client-safe de propósito (sem `node:*`): a tela importa daqui
- * (`descreverProblema`, checklist, estratégia). O que precisa de rede ou de
- * classificar IP (`recusarSSRF`, `enderecoInterno`) mora em `site-fetch.ts`
- * (server-only) — nunca importar aquele de componente client.
- */
+/** Classificação determinística de site de candidato da prospecção. */
 import { conteudoDoTitulo, temDescricaoLonga } from "@/lib/prospecting/leitura-do-html";
 
 
-/**
- * ─── A REGRA DO #3723: "NÃO MEDIDO" NÃO É "MEDIDO E RUIM" ────────────────────
- *
- * A auditoria já disse à empresa duas coisas diferentes como se fossem uma só:
- *
- *   MEDIDO      — abrimos o site e ele respondeu com 200 e conteúdo. O que está
- *                 ruim está ruim: sem cadeado, quebrado no celular, quase vazio.
- *                 Só isto vira argumento de venda.
- *   NÃO MEDIDO  — não conseguimos olhar. `401/403/406/429/451/503` e o desafio
- *                 anti-robô são o IP de datacenter desta VPS sendo barrado
- *                 (medido no #3723: o mesmo site abre com 200 de rede
- *                 residencial); timeout e conexão resetada são a rede do
- *                 servidor. `nao-medido` é isso — e NUNCA vira argumento:
- *                 dizer "seu site não abre" a quem tem site no ar é a pior
- *                 primeira impressão possível numa abordagem fria.
- *
- * Duas consequências que valem para todo o módulo:
- *   1. `falta-*` (item do checklist) é MELHORIA, não defeito medido: não
- *      classifica o site nem entra no gancho da primeira mensagem.
- *   2. Nunca citar como falta o que o próprio checklist marca como presente —
- *      site com `wa.me` TEM telefone de contato (ver `montarChecklist`).
- */
+/** A auditoria já disse à empresa duas coisas diferentes como se fossem uma só: */
 
 /** Classes de auditoria. `dns-morto` é problema, não classe: a classe é `fora-do-ar`. */
 export const CLASSES_DE_SITE = [
@@ -52,9 +18,7 @@ export type ClasseDeSite = (typeof CLASSES_DE_SITE)[number];
 
 /**
  * Status HTTP em que quem responde é o FIREWALL do site, não o site: o nosso IP
- * de datacenter sendo barrado. O visitante de rede residencial vê 200 no mesmo
- * endereço (caso B do #3723). Tratar isso como "o site responde com erro" é
- * afirmar um defeito que só existe para o nosso robô.
+ * de datacenter sendo barrado.
  */
 export const STATUS_DE_MEDICAO_BLOQUEADA: ReadonlySet<number> = new Set([401, 403, 406, 429, 451, 503]);
 
@@ -74,8 +38,7 @@ export function problemasMedidos(problemas: readonly string[]): string[] {
 
 /**
  * Citável no argumento de venda? Regra única, usada pela tela, pela prévia e
- * pelo envio: só o que foi MEDIDO e está DEFINITIVO. Provisório é dúvida;
- * `nao-medido` é ausência de medida — os dois calados.
+ * pelo envio: só o que foi MEDIDO e está DEFINITIVO.
  */
 export function citavelNoArgumento(site: { classe: ClasseDeSite; provisorio: boolean }): boolean {
   return !site.provisorio && site.classe !== "nao-medido";
@@ -102,9 +65,7 @@ export const DOMINIOS_AGREGADORES = [
 
 /**
  * Redes sociais reconhecidas pelo host, com o tipo de link que lhes cabe na ficha
- * (Spec 26). Separada de `DOMINIOS_AGREGADORES` de propósito: o LinkedIn não é
- * agregador, e pô-lo ali mudaria `ehAgregador` para quem já o usa (a prévia e o
- * veredito do site). Instagram e Facebook seguem nas duas listas, como antes.
+ * (Spec 26). Separada de `DOMINIOS_AGREGADORES` de propósito:
  */
 export const DOMINIOS_DE_REDE = [
   ["instagram.com", "instagram"],
@@ -160,8 +121,7 @@ export interface RaioXDoSite {
   falta: ItemDoRaioX[];
   /**
    * Verdadeiro quando a página foi montada por JavaScript (construtor pronto) e
-   * o HTML baixado não traz o conteúdo: aí "não achamos" NÃO é "não tem" — o
-   * checklist fica vazio em vez de listar faltas inventadas (caso D do #3723).
+   * o HTML baixado não traz o conteúdo:
    */
   inconclusivo?: boolean;
 }
@@ -211,13 +171,6 @@ const TITULOS_VAZIOS = new Set(["home", "index", "início", "inicio", "untitled"
 /**
  * Raio-X do HTML: o que o site TEM e o que FALTA para transformar visita em
  * contato. Tudo derivado da página baixada — nada aqui é chute.
- *
- * `inconclusivo` existe porque "não achei no HTML" e "o site não tem" são coisas
- * diferentes quando o construtor monta a página por JavaScript: o HTML baixado
- * vem quase vazio e o checklist acusava `falta-whatsapp`, `falta-fotos`,
- * `falta-mapa` num site que tem os três (caso D do #3723). Nesse caso o
- * checklist sai VAZIO — sem `tem` e sem `falta` — e a tela diz que não deu para
- * medir, em vez de listar faltas que o visitante desmentiria.
  */
 export function montarChecklist(
   html: string,
@@ -227,9 +180,7 @@ export function montarChecklist(
   const fonte = html || "";
   const minusculo = fonte.toLowerCase();
   // O link de WhatsApp é contato clicável: `wa.me/55…` e `api.whatsapp.com/send`
-  // abrem a conversa com o número da empresa. Exigir `href="tel:` dava
-  // `falta-tel` a site que tem WhatsApp no rodapé (caso A do #3723) — a mesma
-  // falta que o checklist, duas linhas acima, marcava como `whatsapp` presente.
+  // abrem a conversa com o número da empresa.
   const temWhatsapp =
     minusculo.includes("wa.me/") || minusculo.includes("api.whatsapp.com");
   const presente: Array<[ItemDoRaioX, boolean]> = [
@@ -251,8 +202,7 @@ export function montarChecklist(
     [
       "titulo",
       // Título curto é título: basta não ser vazio nem genérico. O mínimo de 8
-      // caracteres reprovava marca de 7 letras ("VittaSP"), que é o nome que a
-      // empresa escolheu — e a falta ia citada na primeira mensagem (caso A).
+      // caracteres reprovava marca de 7 letras ("VittaSP"), que é o nome que a …
       (() => {
         const texto = (conteudoDoTitulo(fonte) ?? "").replace(/\s+/g, " ").trim();
         return texto.length > 0 && !TITULOS_VAZIOS.has(texto.toLowerCase());
@@ -287,13 +237,7 @@ export interface EntradaDaClasse {
 
 /**
  * Ordem determinística (função pura): agregador > sem-site > nao-medido >
- * fora-do-ar > ssl-invalido > http>=400 > demais problemas medidos →
- * site-ruim > site-ok.
- *
- * Dúvida nunca é veredito: transitória (timeout, conexão resetada) e status de
- * medição bloqueada (401/403/406/429/451/503) saem `nao-medido` — não é defeito
- * do site, é a nossa medição que não passou. E `falta-*` é melhoria: sozinha
- * não faz de um site bom um site ruim.
+ * fora-do-ar > ssl-invalido > http>=400 > demais problemas medidos → …
  */
 export function derivarClasse(entrada: EntradaDaClasse): ClasseDeSite {
   if (entrada.agregador) return "agregador";
@@ -342,8 +286,7 @@ const SEM_TRADUCAO: TradutorDeTexto = (texto) => texto;
 
 /**
  * Troca os marcadores `{nome}` de um texto JÁ traduzido — o padrão do
- * dicionário: `t("Nota {nota} ...")` e só depois a troca. `split/join`, e não
- * `replace`, porque o valor pode trazer `$&`, que o `replace` interpretaria.
+ * dicionário: `t("Nota {nota} ...")` e só depois a troca.
  */
 export function trocarMarcadores(texto: string, valores: Record<string, string | number>): string {
   let saida = texto;
@@ -373,11 +316,7 @@ export function descreverProblema(codigo: string, t: TradutorDeTexto = SEM_TRADU
   return Object.hasOwn(DESCRICOES, codigo) ? t(DESCRICOES[codigo] as string) : codigo;
 }
 
-/**
- * O veredito que viaja em `prospecting_candidates.data.site`.
- * Escrito pelo worker (fase pura no insert, fase rede no tick) e pela
- * reanálise manual; lido pela tela e pela abordagem fria. Ausência = pendente.
- */
+/** O veredito que viaja em `prospecting_candidates.data.site`. */
 export interface SiteEnrichment {
   ver: 1;
   classe: ClasseDeSite;
@@ -401,8 +340,7 @@ export interface SiteEnrichment {
 
 /**
  * Veredito puro (sem rede) para o insert: agregador e sem-site já nascem
- * resolvidos — ~40% medidos escapam do fetch. Retorna null quando precisa
- * da fase de rede (o tick preenche depois).
+ * resolvidos — ~40% medidos escapam do fetch.
  */
 export function vereditoPuro(website: string | null | undefined, agoraIso: string): SiteEnrichment | null {
   const vazio: RaioXDoSite = { tem: [], falta: [] };

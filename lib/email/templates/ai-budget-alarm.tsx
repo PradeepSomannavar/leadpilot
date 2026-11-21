@@ -1,18 +1,4 @@
-/**
- * Alerta de orçamento de IA por e-mail. HTML puro — sem runtime de React Email.
- *
- * SEM CHAMADOR HOJE. O único era `workers/ai-budget-checker.cron.ts`, apagado na
- * limpeza do teto de orçamento (0159) por nunca ter tido agendador. Quem avisa o
- * cliente que o gasto passou do ponto escolhido é o item `budget_warning` na
- * Central (`agent_inbox_items`), aberto pelo próprio gate. Este arquivo fica de
- * pé porque o alarme POR E-MAIL continua sendo uma peça desejada — e é a dívida
- * D1 de marca (`tests/unit/branding.test.ts`): ele ainda escreve o nosso nome,
- * o que só passa a importar no dia em que ele voltar a ser enviado.
- *
- * O IDIOMA (#4302) entra resolvido em `idioma` e vale para o assunto também —
- * era o único dos três moldes cujo assunto tinha frase fixa. O texto mora no
- * dicionário da interface; nada de cópia paralela aqui dentro.
- */
+/** Alerta de orçamento de IA por e-mail. HTML puro — sem runtime de React Email. */
 import { traduzir } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";
 
@@ -41,8 +27,7 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
 
   const pctStr = `${opts.pct.toFixed(2)}%`;
   // O nome do produto continua AQUI, no arquivo que já é a dívida D1 da marca
-  // (`tests/unit/branding.test.ts`) — não no dicionário, onde viraria ocorrência
-  // nova de marca num arquivo novo. Tradução não é o lugar de resolver marca.
+  // (`tests/unit/branding.test.ts`) — não no dicionário, onde viraria ocorrência …
   const subject = `${t("AI alert: budget reached {pct}", { pct: pctStr })} — DeskcommCRM`;
   const orgLine = opts.orgName
     ? `<p style="margin:0 0 16px;font-size:14px;color:#57534e">${escapeHtml(t("Organization:"))} <strong>${escapeHtml(opts.orgName)}</strong></p>`

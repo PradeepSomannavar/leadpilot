@@ -9,16 +9,7 @@ export interface MarcaDaOrganizacaoParaPdf {
   logoUrl: string | null;
 }
 
-/**
- * SÓ a organização — nunca a instalação/revendedor nem o `.env` do produto.
- * Mesma régua do PDF de LGPD (nunca nomeia o operador num documento do
- * controlador, `lib/lgpd/pdf-renderer.tsx`): `marcaDaSaida()`/
- * `resolverMarcaDaOrganizacao()` encadeiam a camada de instalação como
- * fallback por DESIGN (é o comportamento certo para convite/e-mail — "no
- * produto do revendedor quem atende é o cliente dele") e por isso NÃO podem
- * ser usadas aqui. Usa só as peças puras (`marcaDaOrganizacaoDeSettings`,
- * `logoDaCamada`), sem encadear camada nenhuma.
- */
+/** SÓ a organização — nunca a instalação/revendedor nem o `.env` do produto. */
 export async function marcaDaOrganizacaoParaPdf(
   db: SupabaseClient,
   organizationId: string,

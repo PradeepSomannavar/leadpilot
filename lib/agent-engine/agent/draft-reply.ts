@@ -1,11 +1,4 @@
-/**
- * Onda 5.1 — rascunho da IA no composer (sob demanda, sem envio). Via LIMPA:
- * reusa loadPublishedAgentConfig + getLeadContext + runModelCall SEM tools —
- * `result.text` já é o rascunho. NÃO reconstrói o toolset/playbook/checkpoint
- * do turno completo (inbound-turn.ts) e NÃO invoca guardrails de anti-ban/
- * disclosure/send: o texto é revisado por um humano antes de sair, então essa
- * camada não se aplica aqui.
- */
+/** Onda 5.1 — rascunho da IA no composer (sob demanda, sem envio). Via LIMPA: */
 import type pg from 'pg';
 import type { ModelMessage } from 'ai';
 
@@ -32,9 +25,7 @@ export async function generateDraftReply(
   crmCfg: CrmEdgeConfig,
   input: DraftReplyInput,
 ): Promise<DraftReplyResult> {
-  // #3722: `leadId` é o CONTATO — o público do agente decide se ele entra. Sem
-  // o contato, o rascunho sairia pelo agente errado (o de vendas escrevendo
-  // para o cliente com contrato), e a tela mostraria isso como sugestão.
+  // #3722: `leadId` é o CONTATO — o público do agente decide se ele entra.
   const agent = await loadPublishedAgentConfig(db, input.tenantId, input.channelSessionId, input.leadId);
   if (agent === null) return { ok: false, reason: 'no_agent' };
 
@@ -48,8 +39,7 @@ export async function generateDraftReply(
       fuso: await fusoDaOrganizacao(db, input.tenantId),
     },
     // knobs reais da versão publicada — mesmos usados pelo turno completo
-    // (inbound-turn.ts), sem número mágico: historyMessageWindow/historyTokenWindow
-    // já são exatamente os campos que LeadContextKnobs espera.
+    // (inbound-turn.ts), sem número mágico:
     {
       historyLimit: agent.historyMessageWindow,
       maxTokens: agent.historyTokenWindow,
@@ -57,8 +47,7 @@ export async function generateDraftReply(
     },
   );
   // Erro de leitura do CRM (lead_not_found/crm_error/crm_unavailable) é falha
-  // técnica → "error" (vira 500 na rota), NÃO "blocked" (que diria ao vendedor
-  // "contato bloqueado/anonimizado" — mensagem enganosa para um erro de infra).
+  // técnica → "error" (vira 500 na rota), NÃO "blocked" (que diria ao vendedor …
   if (!ctx.ok) return { ok: false, reason: 'error' };
   // Bloqueio/anonimização é decisão de conformidade: não sugerir resposta.
   if (ctx.context.contact.is_blocked || ctx.lgpd.isAnonymized) {
@@ -66,17 +55,6 @@ export async function generateDraftReply(
   }
 
   // A decisão do vendedor sobre a última proposta do agente ENTRA no prompt.
-  //
-  // Sem isto o rascunho pode sugerir exatamente o que ele acabou de recusar — e
-  // aí o botão "Ignorar" da Wave 4 mente: prometemos que a recusa é sinal, e o
-  // gesto seguinte de quem recusou é justamente pedir um rascunho. O agravante
-  // é o modo: o prompt manda escrever COMO O VENDEDOR, sem disclosure. Não é só
-  // repetir o recusado — é o sistema pôr NA BOCA DELE o que ele acabou de negar,
-  // e quem lê a sugestão não tem como saber que a fonte ignorou a decisão.
-  //
-  // O dado já chegava aqui dentro de `ctx.context` (bloco 4.5) e estava sendo
-  // descartado na montagem do prompt: contexto lido e não usado é a mesma
-  // cegueira do evento sem consumer, um passo adiante.
   const decisao = ctx.context.last_human_decision;
   const blocoDecisao = decisao
     ? decisao.decision === 'dismissed'

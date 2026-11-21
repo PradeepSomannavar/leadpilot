@@ -1,40 +1,6 @@
 /**
  * VALIDADOR DA RESPOSTA DO FLUXO — um agente dedicado, chamado SÓ quando o
- * fluxo de atendimento está esperando resposta ou o cliente pode estar
- * corrigindo um dado.
- *
- * ─── Por que existe ─────────────────────────────────────────────────────────
- *
- * O modelo principal do turno é ótimo para conversar e ruim para uma tarefa
- * estreita: no teste ao vivo de 2026-09-18 ele gravou "ok" em `troca_estado`,
- * `2019` em `troca_documentacao` e a frase de abertura em `troca_ano`. Cada
- * gravação errada é dado errado no cadastro do cliente.
- *
- * A captura determinística (regex por tipo) resolve o caso inequívoco, mas não
- * texto livre nem correção. Aqui entra a peça que faltava: uma chamada de modelo
- * BARATA e com UMA tarefa — "o cliente respondeu a quais perguntas? e qual o dado
- * exato?" — decide o que vai para o banco. O modelo principal continua cuidando
- * da conversa; a ESCRITA do fluxo passa a ter um especialista.
- *
- * ─── MÚLTIPLOS CAMPOS e ORDEM LIVRE ─────────────────────────────────────────
- *
- * O cliente costuma responder a VÁRIAS perguntas de uma vez e fora de ordem
- * ("é uma CG 125 2015, 120 mil km, tá boa e a doc em dia"). O validador recebe
- * TODAS as pendentes e devolve TODAS as que a mensagem responde — assim nada é
- * reperguntado. Antes ele devolvia um campo só, e o resto era perdido.
- *
- * ─── Correção ───────────────────────────────────────────────────────────────
- *
- * O validador também recebe os campos JÁ PREENCHIDOS que permitem correção. Se
- * a mensagem corrige um deles ("na verdade o ano é 2020"), ele devolve esse campo
- * — e o motor sobrescreve.
- *
- * ─── Segurança ──────────────────────────────────────────────────────────────
- *
- * Saída é JSON com `respostas: [{ campo, valor }]`. Cada `valor` só é aceito
- * quando passa na validação de tipo (`valorBateComTipo`); cada `campo` só é
- * aceito se for uma pendente ou um corrigível. Falha de modelo NÃO derruba o
- * turno: devolve `indefinido`.
+ * fluxo de atendimento está esperando resposta ou o cliente pode estar …
  */
 import type pg from 'pg';
 
@@ -102,10 +68,7 @@ export function montarMensagemDoValidador(
     preenchidos.length === 0
       ? '(nenhum)'
       : preenchidos.map((p) => `- ${p.label} (chave: ${p.key}): ${p.valor}`).join('\n'),
-    // Campos que o motor ENCERROU por não resposta (teto de tentativas). Se a
-    // mensagem do cliente finalmente os informar, aceite — antes, a resposta
-    // tardia era descartada e o dado se perdia (medido: CPF dado em "Meu CPF é
-    // ... e nasci em ..." caiu no vazio porque a pergunta já tinha esgotado).
+    // Campos que o motor ENCERROU por não resposta (teto de tentativas).
     ...(esgotados.length > 0
       ? [
           '',
@@ -147,8 +110,7 @@ export function parseLeituraDoValidador(texto: string): { respostas: RespostaDoF
 
 /**
  * Valida as respostas contra as perguntas pendentes e os campos corrigíveis.
- * Chama o modelo (ponto `flow_validate`); falha de qualquer natureza devolve
- * `indefinido` — quem chama decide o fallback.
+ * Chama o modelo (ponto `flow_validate`);
  */
 export async function validarRespostaDoFluxo(
   db: pg.Pool,
@@ -156,11 +118,7 @@ export async function validarRespostaDoFluxo(
   ids: { tenantId: string; leadId: string; jobId: string },
   args: {
     perguntas: readonly PerguntaDoFluxo[];
-    /**
-     * Campos já preenchidos que ACEITAM correção (o cliente pode mudar). O tipo
-     * vem junto para a correção passar pela mesma régua da resposta — um CPF
-     * corrigido confere o dígito como o primeiro.
-     */
+    /** Campos já preenchidos que ACEITAM correção (o cliente pode mudar). */
     preenchidos: readonly {
       key: string;
       label: string;
@@ -173,27 +131,19 @@ export async function validarRespostaDoFluxo(
     mensagens: readonly MensagemDoContexto[];
     /**
      * A mensagem do cliente que ESTE turno responde. É nela que a resposta
-     * precisa ter lastro (`respostaTemLastro`). Ausente = a última do cliente em
-     * `mensagens`.
+     * precisa ter lastro (`respostaTemLastro`).
      */
     textoAtual?: string | null;
     /**
      * A chave da pergunta que está SENDO FEITA (já perguntada ao cliente). Só
-     * ela aceita texto livre e sim/não sem lastro. Ausente/`null` = nenhuma —
-     * o caso do turno que começa o roteiro (revisão adversarial do PR 2:
-     * "sim, quero financiar" virava tem_cnh = true).
+     * ela aceita texto livre e sim/não sem lastro.
      */
     perguntaAtual?: string | null;
   },
   deps: {
     registry?: ProviderRegistry;
     log: Logger;
-    /**
-     * Modelo e credencial das chamadas auxiliares do turno (`auxModelArgs`).
-     * Sem isto, a instalação configurada só pela tela (sem `default_model` na
-     * organização) nunca teria validador: a chamada falharia por "modelo não
-     * definido" e todo turno cairia em `indefinido` — calado.
-     */
+    /** Modelo e credencial das chamadas auxiliares do turno (`auxModelArgs`). */
     aux?: AuxModelArgs;
   },
 ): Promise<LeituraDaResposta> {
@@ -259,10 +209,7 @@ export async function validarRespostaDoFluxo(
       ...(alvo.options !== undefined ? { options: alvo.options } : {}),
     };
     if (!valorBateComTipo(campoParaValidar, r.valor)) continue;
-    // E precisa ter LASTRO na mensagem (achado 4 da prova do #1130): uma opção
-    // da lista que o cliente nunca disse, ou a cilindrada lida como ano, não
-    // entram. Só a pergunta que está sendo feita (a primeira pendente) aceita
-    // texto livre e sim/não sem citar o assunto.
+    // E precisa ter LASTRO na mensagem (achado 4 da prova do #1130):
     if (
       !respostaTemLastro(campoParaValidar, r.valor, textoDoCliente, {
         perguntaAtual: pendente !== undefined && pendente.key === (args.perguntaAtual ?? null),

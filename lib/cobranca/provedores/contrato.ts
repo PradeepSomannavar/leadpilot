@@ -1,17 +1,4 @@
-/**
- * O CONTRATO DE PROVEDOR DE COBRANÇA (spec cobrança do revendedor §6).
- *
- * O provedor é INSUMO, não fonte de regra: teste grátis, régua e limites moram
- * no nosso banco. O que o provedor responde é a `Situacao`, sempre RELIDA na
- * API; o webhook só acorda a leitura (`SinalDoWebhook`). Stripe (PR 3a) e Asaas
- * (PR 3b) cabem no mesmo encaixe; Mercado Pago, depois.
- *
- * Sem SDK: cada adaptador recebe `fetch` e a chave por injeção, lida a cada
- * uso. Toda falha de transporte, de HTTP ou de forma da resposta sai do
- * adaptador como `ErroDoProvedor` — nunca `TypeError`, `ZodError` ou o corpo do
- * provedor —, porque é a classe dele que decide o `ultimo_erro` da assinatura e
- * o 503/502 das rotas, e porque URL, cabeçalho e corpo vão parar em log e Sentry.
- */
+/** O CONTRATO DE PROVEDOR DE COBRANÇA (spec cobrança do revendedor §6). */
 import {
   PROVEDORES_DE_COBRANCA,
   type ErroDeLeitura,
@@ -69,9 +56,7 @@ export interface Situacao {
   readonly linkDePagamento: string | null;
   /**
    * Preço da assinatura principal NO PROVEDOR, em centavos (`Situacao` é o que
-   * a sincronização confere contra `cobranca_planos.preco_cents`, issue #2609).
-   * `null` = não há assinatura, ou o provedor não diz o valor — aí não há o que
-   * conferir.
+   * a sincronização confere contra `cobranca_planos.preco_cents`, issue #2609). …
    */
   readonly precoCents: number | null;
   /** Diagnóstico: vai para o audit `cobranca.estado_mudou`. */
@@ -94,10 +79,7 @@ export class ErroDoProvedor extends Error {
 
 /**
  * O `ultimo_erro` que uma leitura falha grava na assinatura. O estado fica
- * intacto em todos os casos. Chave que não serve → `credencial_invalida`;
- * transitório (rede, 429, 5xx) → `provedor_fora`; o resto — inclusive o cliente
- * que não existe na conta da chave nova — → `leitura_invalida`, que a Visão
- * geral mostra ao dono.
+ * intacto em todos os casos.
  */
 export function paraErroDeLeitura(erro: unknown): ErroDeLeitura {
   if (!(erro instanceof ErroDoProvedor)) return "leitura_invalida";
@@ -116,8 +98,7 @@ export type ResultadoDoTesteDaChave =
 
 /**
  * O endpoint novo já existe no provedor; os antigos só saem em `confirmar()`,
- * que quem chama roda DEPOIS de gravar o segredo. `desfazer()` apaga o novo
- * quando a gravação falha — o antigo, com o segredo que está no banco, segue valendo.
+ * que quem chama roda DEPOIS de gravar o segredo.
  */
 export interface WebhookPreparado {
   readonly segredo: string;
@@ -136,9 +117,7 @@ export interface AdaptadorDeCobranca {
   removerWebhooks(url: string, exceto?: string): Promise<number>;
   /**
    * O cliente existe na conta DESTA chave? 404 → false; o resto sobe como
-   * `ErroDoProvedor`. É a guarda da troca de chave: chave de OUTRA conta com
-   * empresas pagando pararia a leitura de todas (Stripe `GET /customers/{id}`,
-   * Asaas `GET /customers/{id}`).
+   * `ErroDoProvedor`. É a guarda da troca de chave:
    */
   clienteExiste(clienteRef: string): Promise<boolean>;
   /** null = inválido. Corpo CRU. Tempo constante. Nunca lança. */
@@ -159,11 +138,7 @@ export interface AdaptadorDeCobranca {
   trocarPlano(p: { assinaturaRef: string; plano: PlanoParaProvedor }): Promise<void>;
   /**
    * Mata NO PROVEDOR a sessão de pagamento aberta (issue #2609), para a troca de
-   * plano acontecer na hora sem deixar um link vivo com o preço antigo. `sessaoId`
-   * é o `sessaoId` que `iniciarAssinatura` devolveu, gravado em
-   * `cobranca_assinaturas.checkout_sessao_id` — id de OUTRO provedor não expira
-   * nada, e recusa (`ErroDoProvedor` não transitório) em vez de fingir sucesso.
-   * Já expirada/apagada (404) é o efeito desejado: não é falha.
+   * plano acontecer na hora sem deixar um link vivo com o preço antigo.
    */
   expirarSessao(sessaoId: string): Promise<void>;
   cancelarNoFim(assinaturaRef: string): Promise<void>;

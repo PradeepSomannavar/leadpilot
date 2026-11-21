@@ -1,42 +1,4 @@
-/**
- * O ENVIO RÁPIDO DE UMA CAMPANHA: a rodada manda em RAJADA (migration 0711).
- *
- * ═══ O que muda em relação ao gradual ═══
- *
- * O gradual manda UMA mensagem por número a cada rodada do cron — uma por
- * minuto. Na velocidade rápida, a mesma rodada manda o quanto couber no prazo
- * dela, várias por segundo, em lotes. Cada envio continua sendo o envio de
- * sempre (`rodarUmaCampanha` com o destinatário escolhido): os vetos por pessoa,
- * a lista de exclusão, a janela e os tetos da campanha, a reserva em
- * compare-and-set, o texto na conversa e o ack valem um por um.
- *
- * ═══ Por que estes números ═══
- *
- * O limite que manda é o do PROVEDOR, não o da plataforma: o parceiro aceita
- * 600 requisições por minuto por equipe (janela deslizante), e a plataforma
- * aceita ~80 mensagens por segundo por número. Seis inícios por segundo são 360
- * por minuto — 60% do teto do parceiro, deixando o resto para o agente
- * responder quem já está conversando e para a sincronização dos modelos. Quatro
- * envios em voo bastam: cada envio leva perto de um segundo (banco + provedor).
- *
- * O prazo é o da rodada: o agendador corta a chamada em 45 s, e a rajada para
- * de COMEÇAR envios aos 38 s — os que estão em voo terminam. O resto sai na
- * rodada seguinte, um minuto depois: 500 pessoas levam duas ou três rodadas.
- *
- * ═══ Quando a rajada para antes ═══
- *
- * No primeiro desfecho que vale para todos os envios seguintes: a campanha
- * pausou por falha da plataforma (`pausada:`), a janela fechou ou o teto da
- * campanha chegou (`ritmo:`), o número saiu do ar (`canal:`), o provedor pediu
- * para desacelerar (`limite:` — o destinatário volta para a fila) ou a reserva
- * deu erro de banco, ou a organização parou. Insistir nesses casos só repetiria o veto a cada envio.
- * Também para quando alguém pausa ou cancela a campanha pela tela: a pergunta é
- * refeita antes de cada lote.
- *
- * Os lotes são fechados (busca → envia todos → busca de novo) de propósito: um
- * destinatário só entra num lote depois de o anterior terminar, e nenhum é
- * escolhido duas vezes.
- */
+/** O ENVIO RÁPIDO DE UMA CAMPANHA: a rodada manda em RAJADA (migration 0711). */
 
 export const RAJADA = {
   /** Envios em voo ao mesmo tempo. */
@@ -142,9 +104,7 @@ export async function rodarEmRajada<T>(
     const faixa = async () => {
       while (parada === null && proximo < lote.length) {
         // O destinatário é tomado ANTES da espera: esperar a vez para depois
-        // achar o lote vazio desperdiçava um início por faixa a cada lote. Se
-        // a rajada parar durante a espera, ele segue `pending` e o próximo lote
-        // (ou a próxima rodada) o busca de novo.
+        // achar o lote vazio desperdiçava um início por faixa a cada lote.
         const alvo = lote[proximo++]!;
         await vagaDeInicio();
         // Rechecado DEPOIS da espera: outra faixa pode ter parado a rajada, e
@@ -159,10 +119,7 @@ export async function rodarEmRajada<T>(
   }
 
   // Nada saiu e ninguém foi pulado: a rajada não usou o número. O desfecho volta
-  // CRU (`ritmo:*`, `aguardando`…), para a rodada decidir se o número fica ocupado
-  // pela mesma régua da gradual (`ocupaONumero`, #3102) — embrulhado em
-  // `rajada:0:…`, a campanha rápida parada no próprio teto seguraria a vez das
-  // outras do mesmo número.
+  // CRU (`ritmo:*`, `aguardando`…), para a rodada decidir se o número fica ocupado …
   total.numeros = [...numeros];
   if (total.enviadas === 0 && total.pulados === 0 && ultimoDetalhe !== null) {
     total.detalhe = ultimoDetalhe;

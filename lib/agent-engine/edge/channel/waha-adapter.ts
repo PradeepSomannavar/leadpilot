@@ -1,14 +1,6 @@
 /**
  * Adapter WAHA-via-CRM (F2-25) — o ÚNICO ChannelAdapter da v1. ENVOLVE (não
- * reescreve) o sink idempotente F2-06 (send-message.ts) e o espelho de saúde do
- * watchdog F2-14 (session-watchdog.ts). É o único ponto do daemon que fala com a
- * borda concreta do canal; o runtime/guardrails só enxergam a interface
- * ChannelAdapter (gate: scripts/lint-channel-adapter.ts).
- *
- * A migração para a WhatsApp Cloud API cria um novo adapter aqui e troca o
- * registro — o runtime não muda (prova: daemon/test/channel-adapter.test.ts). O
- * mapa método-a-método e os pré-requisitos estão em
- * docs/architecture/channel-adapter.md.
+ * reescreve) o sink idempotente F2-06 (send-message.ts) e o espelho de saúde do …
  */
 import type pg from 'pg';
 
@@ -59,9 +51,7 @@ export class WahaChannelAdapter implements ChannelAdapter {
       }
     } catch (err) {
       // Transporte/tool do CRM é transiente por contrato do sink (o ledger fica
-      // 'requested' e o replay com a MESMA key dedupa — F2-06) → vira
-      // 'unavailable', nunca exceção pro runtime. O reason não carrega PII (é só
-      // o nome da classe de erro). Erro de PROGRAMAÇÃO propaga (bug, não retry).
+      // 'requested' e o replay com a MESMA key dedupa — F2-06) → vira …
       if (err instanceof CrmTransportError || err instanceof SendToolError) {
         return { kind: 'unavailable', reason: err.name };
       }
@@ -69,19 +59,7 @@ export class WahaChannelAdapter implements ChannelAdapter {
     }
   }
 
-  /**
-   * "digitando…" antes da 1ª bolha do turno.
-   *
-   * Mesma disciplina do `send`: o message-plane NÃO fala com o transporte
-   * direto (regra dura nº 4) — quem resolve sessão e endereço é a borda do CRM,
-   * pelas mesmas funções que o envio usa. Duas maneiras de descobrir por qual
-   * número falar divergiriam, e o sintoma seria o indicador numa conversa e a
-   * mensagem noutra.
-   *
-   * Sem `try/catch` aqui de propósito: o ponto único de falha-macio é
-   * `esperarComoHumano`, que engole e loga. Engolir nos dois lugares esconderia
-   * o erro do log que o vigia.
-   */
+  /** "digitando…" antes da 1ª bolha do turno. */
   async signalTyping(input: { tenantId: string; conversationId: string }): Promise<void> {
     await sinalizarDigitando(this.crmCfg.supabase, {
       organizationId: input.tenantId,
@@ -91,8 +69,7 @@ export class WahaChannelAdapter implements ChannelAdapter {
 
   async sessionHealth(channelSessionId: string): Promise<ChannelSessionHealth> {
     // Regra dura nº 4: message-plane NUNCA fala com WAHA — lê o espelho durável
-    // que o watchdog (F2-14) mantém a partir do CRM. channel_session_id é um UUID
-    // do CRM, globalmente único; sem linha no espelho = ainda não observada.
+    // que o watchdog (F2-14) mantém a partir do CRM.
     const { rows } = await this.db.query<{ status: string; changed_at: string | null }>(
       `select status, status_changed_at::text as changed_at
        from channel_session_health where channel_session_id = $1`,

@@ -1,12 +1,4 @@
-/**
- * Decisão PURA de roteamento (G5-02 — AT-03, spec 13 §5).
- *
- * Toda a lógica de branch do worker vive aqui, sem DB e sem relógio implícito
- * (o `now` é injetado). O worker (lib/routing/worker.ts) é só a casca de I/O:
- * junta os inputs (mode, conversa, elegíveis, config), chama `decideRouting` e
- * executa a Action. Isso mantém as 5 regras do acceptance testáveis por unit
- * sem precisar de um Postgres vivo.
- */
+/** Decisão PURA de roteamento (G5-02 — AT-03, spec 13 §5). */
 import type { Json } from "@/lib/database.types";
 import type { RoutingConfig, RoutingMode } from "@/lib/schemas/routing";
 
@@ -49,47 +41,21 @@ export interface DecideRoutingInput {
   config: RoutingConfig;
   /**
    * Destino padrão do NÚMERO (#2331). Quando o canal tem um atendente de
-   * destino padrão configurado, a conversa vai DIRETO para ele, antes de
-   * qualquer distribuição por modo — é o "entregar tudo a uma pessoa
-   * específica" da tela por número. `null`/ausente = sem destino padrão; o
-   * modo decide normalmente.
+   * destino padrão configurado, a conversa vai DIRETO para ele, antes de …
    */
   defaultAssigneeUserId?: string | null;
   /** attempts atual do event_log (antes deste processamento). */
   attempts: number;
   now: Date;
-  /**
-   * O CASO DESTA CONVERSA TIRA ELA DA FILA? (#3717) — `null`/ausente = não.
-   *
-   * Quem responde a pergunta é `motivoParaNaoRotear` (`./caso-da-conversa`), a
-   * partir do caso mais recente lido pelo worker. Vem como argumento pronto, e
-   * não como a linha do caso, por dois motivos: a decisão continua sem banco (as
-   * regras do acceptance test seguem testáveis por unit) e existe UM lugar — o
-   * módulo da regra — onde o vocabulário de `agent_cases.status` é lido.
-   */
+  /** O CASO DESTA CONVERSA TIRA ELA DA FILA? (#3717) — `null`/ausente = não. */
   motivoDoCaso?: MotivoDoCaso | null;
-  /**
-   * ATÉ QUANDO ESPERAR A IA QUALIFICAR (#3966) — instante ISO do prazo máximo.
-   *
-   * O pedido de roteamento nasce no INSERT (`trg_conversation_routing_requested`),
-   * antes de qualquer resposta da IA. Num número com agente de qualificação, a
-   * fila entregava a conversa a uma pessoa em menos de 1 min: a atribuição grava
-   * `assignee_kind = 'user'`, o gate da IA cala o agente (`conversa_de_humano`) e
-   * o lead ficava sem resposta até alguém olhar.
-   *
-   * É OPÇÃO DO NÚMERO, desligada de fábrica (`channel_routing_policies.
-   * ai_wait_minutes`, decisão do dono no doc 311). O worker só preenche este
-   * campo quando o número ligou a opção, a IA está de fato qualificando
-   * (`qualificacaoEmCurso`, em `./qualificacao-da-ia`) e o prazo ainda não
-   * venceu. `null`/ausente é o comportamento de sempre: distribui no nascimento.
-   */
+  /** ATÉ QUANDO ESPERAR A IA QUALIFICAR (#3966) — instante ISO do prazo máximo. */
   esperaPelaIAAte?: string | null;
 }
 
 /**
  * Rodízio real (não random): entre elegíveis, o que recebeu atribuição há mais
- * tempo (ou nunca) vem primeiro; desempate determinístico por userId. Deriva o
- * "último atribuído" de conversation_assignment_events — sem coluna de estado.
+ * tempo (ou nunca) vem primeiro; desempate determinístico por userId.
  */
 export function selectRoundRobin(eligibles: RoutingCandidate[]): string | null {
   if (eligibles.length === 0) return null;
@@ -104,10 +70,7 @@ export function selectRoundRobin(eligibles: RoutingCandidate[]): string | null {
 
 /**
  * Modo `load` (#1539): entre os elegíveis, o de MENOR `currentLoad` leva a
- * conversa. O empate de carga cai no MESMO rodízio do modo round_robin — quem
- * está há mais tempo sem receber vem primeiro —, e o userId fecha o desempate,
- * para o resultado ser determinístico (critério de aceite: cargas 3 e 1 ⇒ a de
- * 1; duas cargas iguais ⇒ a mesma resposta a cada rodada).
+ * conversa.
  */
 export function selectByLoad(eligibles: RoutingCandidate[]): string | null {
   if (eligibles.length === 0) return null;
@@ -120,18 +83,11 @@ export function decideRouting(input: DecideRoutingInput): RoutingAction {
   if (input.alreadyAssigned) return { kind: "skip", reason: "already_assigned" };
 
   // O CASO MANDA ANTES DA FILA (#3717). Se o caso mais recente da conversa não
-  // pede uma pessoa agora — `awaiting_lead` (a bola está com o cliente) ou um
-  // caso já concluído sem entrada nova do cliente —, a conversa sai da fila
-  // mesmo estando `open`/`ai_handling` e sem dono. Vem DEPOIS da idempotência
-  // (conversa com dono não é assunto da fila) e ANTES do destino padrão do
-  // número (#2331): aquele decide QUEM recebe quando há distribuição; este
-  // decide SE há distribuição. Um caso concluído não vira trabalho de ninguém
-  // só porque o número entrega tudo a uma pessoa específica.
+  // pede uma pessoa agora — `awaiting_lead` (a bola está com o cliente) ou um …
   if (input.motivoDoCaso) return { kind: "skip", reason: input.motivoDoCaso };
 
   // Destino padrão do NÚMERO (#2331): vence o modo. O canal que entrega tudo a
-  // uma pessoa específica recebe mesmo quando o modo da organização é manual (o
-  // caso "sem IA, direto para o fulano") ou rodízio.
+  // uma pessoa específica recebe mesmo quando o modo da organização é manual (o …
   if (input.defaultAssigneeUserId) return { kind: "assign", userId: input.defaultAssigneeUserId };
 
   // Modo manual (acceptance 5): worker não roteia.
@@ -144,12 +100,7 @@ export function decideRouting(input: DecideRoutingInput): RoutingAction {
   }
 
   // A IA AINDA ESTÁ QUALIFICANDO, e o número pediu para esperar (#3966). Vem
-  // DEPOIS do destino padrão do número de propósito: "direto para uma pessoa" é
-  // a regra mais específica do número e não espera ninguém (#2331). E depois do
-  // modo manual: onde não há distribuição automática não há o que adiar, e o
-  // resultado tem de ser o de sempre. Só o rodízio e a carga esperam.
-  // Quem traz a conversa antes do prazo é a passagem para humano: o banco
-  // reemite o pedido quando `last_handoff_at` muda (`fn_routing_assignment_changed`).
+  // DEPOIS do destino padrão do número de propósito:
   if (input.esperaPelaIAAte) return { kind: "wait_ai", nextAttemptAt: input.esperaPelaIAAte };
 
   const picked =
@@ -183,17 +134,7 @@ export interface RoteamentoEfetivo {
   defaultAssigneeUserId: string | null;
 }
 
-/**
- * Resolve o que VALE para um número a partir do que vale para a organização.
- *
- * É o coração da issue #2331: um canal com regra própria NÃO usa a regra da
- * organização; um canal SEM regra cai no comportamento da organização — e é
- * exatamente o que não muda para quem já instalou (a policy nasce com os dois
- * campos nulos).
- *
- * Pura de propósito: o worker (I/O) chama isto e os testes provam o
- * isolamento canal × organização sem Postgres vivo.
- */
+/** Resolve o que VALE para um número a partir do que vale para a organização. */
 export function resolverRoteamentoPorNumero(
   daOrganizacao: RoutingConfig,
   regraDoNumero: RegraDoNumero | null | undefined,

@@ -1,18 +1,6 @@
 /**
  * O app OAuth do Google Ads desta INSTALAÇÃO — e o único lugar que monta o
  * endereço de retorno.
- *
- * Irmão declarado de `lib/agenda/google/config.ts`, com uma diferença
- * deliberada: aqui não existe camada de banco (`platform_google_oauth`),
- * env-only. A Agenda ganhou a tela de configuração (0201) porque o app OAuth
- * dela é editado por um humano depois da instalação, num fluxo que já existia
- * antes em `.env`. Aqui não há esse histórico — a instalação nasce com ou sem
- * as credenciais OAuth (e developer token no caminho legado): sem elas,
- * o botão "Conectar Google Ads" some e a tela explica o que falta, sem quebrar
- * o resto do produto.
- *
- * DECISÃO 3.1 (mesma da Agenda): `configuracaoDoGoogleAds()` devolve `null` em
- * vez de lançar. Quem chama decide o que fazer com a ausência.
  */
 
 import type { ApiDeConversaoGoogle } from "../types";

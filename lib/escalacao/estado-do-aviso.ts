@@ -1,45 +1,4 @@
-/**
- * QUANDO O AVISO DE CASO **NÃO** VAI DISPARAR — a regra, pura.
- *
- * ## Por que esta regra é um módulo e não um punhado de `if` na tela
- *
- * O aviso de caso falha de um jeito MUDO. A pessoa escolhe um número, liga o
- * switch, a tela fica verde — e nenhuma mensagem chega, porque a conexão
- * escolhida é um canal oficial (só manda modelo aprovado), ou porque nenhum
- * agente publicado tem "abrir casos" ligado, ou porque esta instalação ainda
- * está com `NEXT_PUBLIC_APP_URL` no padrão e o link do aviso não abriria nada.
- * Cada um desses é invisível de dentro da tela de configuração.
- *
- * O invariante 6 do Sistema Vivo — *"a configuração mostra o estado EFETIVO,
- * não só o que foi digitado"* — só vira mecanismo se a regra puder ser medida
- * sem React, sem banco e sem rota. É esse o motivo deste arquivo existir
- * separado do componente.
- *
- * ## A divisão: CÓDIGO aqui, FRASE na tela
- *
- * Este módulo devolve códigos; quem os traduz em português (e espanhol) é o
- * componente, por `t()`. Duas razões: `tests/unit/i18n-espanhol-cobre-a-tela`
- * só varre `app/` e `components/` — prosa de tela escrita aqui escaparia do
- * gate de tradução —, e o mesmo código precisa servir a mais de uma superfície
- * sem carregar a redação de uma delas.
- *
- * ## O que é BLOQUEIO e o que é ALERTA
- *
- * `bloqueia: true` trava o switch: são os estados em que ligar produziria uma
- * configuração que não pode funcionar. `bloqueia: false` é informação — a
- * decisão continua de quem opera. A conexão que atende clientes é o caso
- * exemplar: **decisão do dono do produto** (DEC-006 #5, opção A) é PERMITIR,
- * com alerta. Transformar esse alerta em bloqueio seria decidir por cima de uma
- * decisão registrada.
- *
- * ## `null` NÃO é `false`
- *
- * `agentesPublicados: null` significa *não deu para medir*, e nesse caso nenhum
- * alerta nasce. Um "nenhum agente abre casos" afirmado a partir de uma consulta
- * que falhou manda a pessoa mexer numa configuração que já estava certa —
- * falhar ABERTO na informação, que é a regra deste repositório para tudo que a
- * tela AFIRMA.
- */
+/** QUANDO O AVISO DE CASO **NÃO** VAI DISPARAR — a regra, pura. */
 
 /**
  * Os doze estados. Tupla e não união solta: `satisfies` e varredura precisam de
@@ -61,14 +20,7 @@ export const CODIGOS_DO_ESTADO_DO_AVISO = [
 ] as const;
 export type CodigoDoEstadoDoAviso = (typeof CODIGOS_DO_ESTADO_DO_AVISO)[number];
 
-/**
- * A MESMA forma do CHECK `config_aviso_de_caso_e164` (migration 0292).
- *
- * Copiada de propósito, e a cópia está declarada: o CHECK mora no banco e o
- * campo mora no navegador. Sem a validação daqui, o erro só apareceria depois
- * de a pessoa preencher a tela inteira e apertar salvar, como
- * `aviso_de_caso_telefone_invalido` — um código cru vindo do Postgres.
- */
+/** A MESMA forma do CHECK `config_aviso_de_caso_e164` (migration 0292). */
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 /** Quantos dias de recência fazem o descarte valer uma frase na tela. */
@@ -89,8 +41,7 @@ export interface ConexaoParaAviso {
   atendeClientes: boolean;
   /**
    * Os modelos aprovados DESTA conexão que servem para levar o aviso
-   * (`lib/escalacao/modelo-do-aviso.ts`: uma variável só, no corpo). Só é
-   * preenchido para quem não manda texto livre; ausente = nenhum.
+   * (`lib/escalacao/modelo-do-aviso.ts`: uma variável só, no corpo).
    */
   modelos?: ModeloOferecido[];
 }
@@ -104,13 +55,7 @@ export interface ModeloOferecido {
   corpo: string;
 }
 
-/**
- * COMO o destino do aviso é escolhido (#3803).
- *
- *   `fixo`        o número da empresa, como sempre.
- *   `responsavel` conversa → negócio aberto → carteira → e o número da empresa
- *                 quando ninguém serve.
- */
+/** COMO o destino do aviso é escolhido (#3803). */
 export type ModoDoDestinoNaTela = "fixo" | "responsavel";
 
 /** Uma pessoa da equipe, com o WhatsApp que ela cadastrou — ou `null`. */
@@ -183,18 +128,7 @@ export function telefoneDeAvisoValido(bruto: string | null | undefined): boolean
   return typeof bruto === "string" && E164.test(bruto.trim());
 }
 
-/**
- * O que a pessoa digitou, na forma que o banco aceita.
- *
- * ⚠️ NÃO há máscara por país, e é decisão. Agrupar `+55 31 99896-6398` exige
- * saber o plano de numeração de cada DDI; inventá-lo produz um campo que
- * reformata errado o número de quem está fora do Brasil — e este produto é
- * distribuído. A máscara aqui é a única que vale em todo lugar: `+` na frente,
- * dígitos atrás. A tela mostra um exemplo ao lado do campo.
- *
- * Campo vazio devolve vazio, e não `+`: um `+` sozinho reprovaria na validação
- * e diria à pessoa que ela digitou algo errado quando ela não digitou nada.
- */
+/** O que a pessoa digitou, na forma que o banco aceita. */
 export function normalizarTelefoneDeAviso(bruto: string): string {
   const digitos = bruto.replace(/\D/g, "");
   return digitos === "" ? "" : `+${digitos}`;
@@ -202,8 +136,7 @@ export function normalizarTelefoneDeAviso(bruto: string): string {
 
 /**
  * A conexão serve para mandar o aviso? Texto livre a qualquer hora, ou ao menos
- * um modelo aprovado que leve o aviso (migration 9094). É a mesma pergunta que
- * decide o que o seletor da tela oferece.
+ * um modelo aprovado que leve o aviso (migration 9094).
  */
 export function conexaoServeParaAviso(c: ConexaoParaAviso): boolean {
   return c.aceitaMensagemLivre || (c.modelos?.length ?? 0) > 0;
@@ -228,9 +161,6 @@ function conexaoEscolhida(f: FatosDaTelaDeAviso): ConexaoParaAviso | null {
 /**
  * As três condições do switch: uma conexão que MANDA o aviso, um número que o
  * RECEBE e um endereço público para o link abrir.
- *
- * Elas são as mesmas três que o motor checa nos passos 8, 9 e 12 — travar aqui
- * é o que evita uma configuração que nasce ligada e nunca entrega.
  */
 export function podeLigarOAviso(f: FatosDaTelaDeAviso): boolean {
   if (!f.urlPublicaOk) return false;
@@ -240,14 +170,7 @@ export function podeLigarOAviso(f: FatosDaTelaDeAviso): boolean {
   return canal.aceitaMensagemLivre || modeloEscolhidoServe(canal, f.config?.modeloId);
 }
 
-/**
- * Os estados em vigor, do que trava para o que só informa.
- *
- * A ordem é contrato (há um caso de teste sobre ela): quem abre a tela com um
- * bloqueio e um informativo precisa ler primeiro o que a impede de seguir. Um
- * "3 mensagens foram ignoradas" acima de "você não tem nenhuma conexão" é a
- * mesma tela dizendo a coisa menos útil primeiro.
- */
+/** Os estados em vigor, do que trava para o que só informa. */
 export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
   const bloqueios: AvisoDaTela[] = [];
   const alertas: AvisoDaTela[] = [];
@@ -259,8 +182,7 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
     bloqueios.push({ codigo: "sem_conexao", bloqueia: true });
   } else if (!temAlgumaQueServe) {
     // Há número conectado — ele é que não serve: nenhum manda texto livre e
-    // nenhum tem modelo aprovado que leve o aviso. Dizer "você não tem conexão"
-    // aqui mandaria a pessoa parear de novo um número que já está no ar.
+    // nenhum tem modelo aprovado que leve o aviso.
     bloqueios.push({ codigo: "so_canal_oficial", bloqueia: true });
   }
 
@@ -269,23 +191,12 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
   }
 
   // A conexão escolhida sumiu — e ela some de DOIS jeitos, não de um:
-  //
-  //   1. excluída de vez: o `on delete set null` anulou a coluna e o trigger
-  //      `trg_aviso_de_caso_coerente` desligou o aviso sozinho;
-  //   2. ARQUIVADA: a coluna continua apontando para a linha, mas
-  //      `listSelectableChannels` já não a oferece (ela filtra `archived_at`).
-  //
-  // Tratar só o primeiro deixava o segundo mudo: o switch travava, o seletor
-  // aparecia vazio e nada na tela dizia por quê. Para quem opera, os dois casos
-  // são a mesma frase — "a conexão que enviava os avisos não existe mais".
   if (f.config && (f.config.channelSessionId === null || conexaoEscolhida(f) === null)) {
     bloqueios.push({ codigo: "conexao_removida", bloqueia: true });
   }
 
   // A conexão salva só manda modelo, e o modelo escolhido não serve (ou não
-  // há escolha): o switch trava até a pessoa escolher um modelo aprovado com
-  // uma variável. Sem isto, a tela mostraria o aviso "ligado" com um envio que
-  // o motor condena a cada caso (migration 9094).
+  // há escolha):
   const escolhida = conexaoEscolhida(f);
   if (escolhida && !escolhida.aceitaMensagemLivre && !modeloEscolhidoServe(escolhida, f.config?.modeloId)) {
     bloqueios.push({
@@ -299,8 +210,7 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
   const canal = escolhida;
   if (canal && canal.status !== "WORKING") {
     // Alerta e NÃO bloqueio: a entrega fica `pendente` e o motor reenvia por até
-    // 24 h. Travar o switch aqui apagaria a configuração de quem está só
-    // reconectando o número.
+    // 24 h.
     alertas.push({ codigo: "conexao_fora_do_ar", bloqueia: false, dados: { conexao: canal.nome } });
   }
   if (canal?.atendeClientes) {
@@ -342,10 +252,7 @@ export function avisosDaTela(f: FatosDaTelaDeAviso): AvisoDaTela[] {
   }
 
   // ⚠️ `mensagens_ignoradas` é um contador ACUMULADO desde que o número foi
-  // configurado — não uma janela. Por isso a condição é a RECÊNCIA da última
-  // (`ultima_mensagem_ignorada_em`), e a frase da tela diz o total e a data,
-  // nunca "N nos últimos 7 dias": esse número não existe em lugar nenhum, e
-  // escrevê-lo seria pôr na tela um dado que o banco não guarda.
+  // configurado — não uma janela.
   if (f.descarte.ignoradas > 0 && f.descarte.ultimaEm) {
     const quando = Date.parse(f.descarte.ultimaEm);
     const limite = f.agora.getTime() - JANELA_DO_DESCARTE_DIAS * 24 * 60 * 60 * 1000;

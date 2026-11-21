@@ -1,20 +1,4 @@
-/**
- * O canal da conversa do contato sabe reportar a venda por conta própria?
- *
- * `lib/conversoes/` precisa decidir entre dois caminhos — o transporte direto
- * da plataforma (token + dataset do CRM) ou a ponte do canal intermediado — e
- * não pode perguntar QUAL provider atende a conversa: o lint de canal proíbe o
- * nome fora de `lib/channels/`. Esta função responde pela capacidade
- * (`adapter.reportConversion`), e a feature só vê "há um canal que reporta" ou
- * "não há".
- *
- * Qual conversa: a mais recente do contato cujo canal ainda está ativo e tem a
- * capacidade. Canal arquivado fica de fora — a conta do provedor pode nem ser
- * mais desta organização, e reportar por ela mandaria a venda para outro lugar.
- *
- * LANÇA quando a leitura falha: quem chama trata como transitório. Devolver
- * `null` aqui faria a venda cair no outro caminho por causa de uma instabilidade.
- */
+/** O canal da conversa do contato sabe reportar a venda por conta própria? */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "./archived";

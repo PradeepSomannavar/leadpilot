@@ -3,36 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 /**
  * Reset dos dados de ATENDIMENTO de uma organização — o motor da "Zona de
  * perigo" de Configurações › Organização.
- *
- * Extraído da contribuição de @maugarciasa (PR #556). O original delegava tudo
- * a uma RPC `fn_apagar_dados_operacionais_da_organizacao` que **não existia em
- * lugar nenhum do repositório** — nem em `supabase/migrations/`, nem no
- * `baseline.sql`. Aqui o apagamento é feito pelo próprio app, o que evita criar
- * uma `security definer` nova em `public` cujo ÚNICO parâmetro de seleção de
- * linha é a organização — exatamente a forma que a doutrina de migrations
- * (cabeçalho da 0167) descreve como porta de adulteração.
- *
- * ── Por que a ORDEM é código e não estilo ────────────────────────────────────
- * Três FKs para `contacts` são ON DELETE RESTRICT (medido no baseline aplicado:
- * `messages.contact_id`, `conversations.contact_id`,
- * `calendar_appointments.contact_id`). Apagar `contacts` antes deles devolve
- * 23503 e o reset morre pela metade. O resto do grafo é CASCADE ou SET NULL, e
- * o Postgres cuida — por isso a lista abaixo é curta de propósito: ela é o
- * conjunto MÍNIMO de raízes, não a lista de tudo que some.
- *
- * O que some junto, por CASCADE (não precisa estar na lista, e não deve):
- *   de `conversations` → agent_cases, conversation_notes,
- *     conversation_assignment_events, demanda_conversas, messages
- *   de `contacts` → demandas, lead_state, lead_state_transitions,
- *     lead_checkpoints, lead_notes, followup_enrollments, send_ledger,
- *     job_queue, cron_jobs, before_send_traces, contact_field_proposals
- *   de `crm_leads` → crm_lead_activities, crm_lead_links, crm_lead_scores,
- *     crm_lead_risk_states, crm_lead_reactivations
- *
- * O que SOBREVIVE de propósito (e é o ponto da feature): usuários, convites,
- * a organização e suas configurações, funis e etapas, agentes de IA e suas
- * credenciais, canais de WhatsApp, tokens de API, `api_audit_log` (append-only)
- * e `lgpd_requests` (registro legal — a FK para contato é SET NULL).
  */
 
 /** Uma raiz do apagamento: a tabela e por que ela vem nesta posição. */
@@ -91,19 +61,7 @@ function contagensZeradas(): ContagensApagadas {
   };
 }
 
-/**
- * Apaga, NA ORDEM, os dados de atendimento de UMA organização.
- *
- * Todo DELETE carrega `.eq("organization_id", organizationId)` — o client aqui
- * é o de service role, que bypassa RLS, então o filtro é a única coisa que
- * separa uma organização da vizinha. `organizationId` tem de vir da sessão
- * (`resolveActiveOrg`), NUNCA do corpo da requisição.
- *
- * Não é atômico: o PostgREST não expõe transação de várias chamadas. A ordem é
- * escolhida para que uma parada no meio deixe o banco íntegro (filhos antes dos
- * pais) e para que repetir a ação continue de onde parou. Por isso as contagens
- * parciais voltam junto com a falha, em vez de serem perdidas.
- */
+/** Apaga, NA ORDEM, os dados de atendimento de UMA organização. */
 export async function apagarDadosOperacionaisDaOrg(
   client: SupabaseClient,
   organizationId: string,
@@ -123,18 +81,7 @@ export async function apagarDadosOperacionaisDaOrg(
   }
 
   // D10: os PDFs de proposta (bucket `propostas`, path `<org>/<id>.pdf` —
-  // lib/propostas/storage.ts) não têm FK nenhuma que os apague sozinhos; o
-  // reset "total" só está completo quando a pasta da organização some junto
-  // com as linhas de `crm_proposals` apagadas acima. O contador de numeração
-  // (`crm_proposal_counters`) NÃO é tocado por este reset — a organização
-  // pode zerar o atendimento e continuar numerando propostas de onde parou.
-  // `storage.list()` pagina em 100 por padrão (storage-js) — sem o laço,
-  // qualquer organização com mais de 100 propostas ficava com PDFs órfãos
-  // no bucket depois do reset. Sempre lista do zero: cada `remove()` já tira
-  // do bucket os arquivos que acabaram de ser listados, então a próxima
-  // chamada devolve o lote seguinte na mesma posição — não precisa (nem pode
-  // confiar em) offset, que uma listagem que muda debaixo do pé tornaria
-  // instável.
+  // lib/propostas/storage.ts) não têm FK nenhuma que os apague sozinhos;
   let pdfsRemovidos = 0;
   const LOTE = 100;
   for (;;) {

@@ -1,16 +1,4 @@
-/**
- * Tradução do resultado de `sendTemplate` para o que o MODELO lê.
- *
- * Separado da execução de propósito: é a peça que decide se o agente sai do buraco
- * ou entra em loop. Um erro que não diz o que fazer faz o modelo tentar de novo
- * igual — e o turno queima tentativas até morrer, deixando o lead sem resposta.
- *
- * Regra por trás de cada frase: **dizer se vale insistir**. Três desfechos, três
- * condutas diferentes:
- *   - `retriable: true`  → o modelo pode corrigir e chamar de novo (faltou valor)
- *   - `retriable: false` → nada que o modelo faça resolve; encerre e escale
- *   - sucesso            → pare de falar, a mensagem saiu
- */
+/** Tradução do resultado de `sendTemplate` para o que o MODELO lê. */
 import type { SendTemplateResult } from "./send-template";
 
 export interface ToolOutcome {

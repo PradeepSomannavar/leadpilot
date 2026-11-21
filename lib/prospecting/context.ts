@@ -15,9 +15,7 @@ export async function prospectingConversationContext(
     "select c.config, p.data->'briefing' as briefing, p.exit_offered_at from prospecting_candidates p join prospecting_campaigns c on c.organization_id=p.organization_id and c.id=p.campaign_id where p.organization_id=$1 and p.conversation_id=$2 and p.status in ('sending','sent') order by p.attempted_at desc nulls last limit 1",
     [org, conversationId],
   );
-  // A conversa segue com o texto com que COMEÇOU (doc 358 › 1A): quando a campanha
-  // foi editada depois da abordagem, `editBriefing` deixou esse texto em
-  // `data.briefing`, e ele vence a `config` atual.
+  // A conversa segue com o texto com que COMEÇOU (doc 358 › 1A):
   const config = rows[0]?.config;
   const congelado = rows[0]?.briefing;
   const parsed = campaignConfigSchema.safeParse(
@@ -30,8 +28,7 @@ export async function prospectingConversationContext(
   const linha = rows[0];
   let fraseSaida = "";
   // Nos modos atrasados, enquanto a saída ainda não foi oferecida, a abertura
-  // não é comercial: só cumprimente e confirme o contato. A instrução de saída
-  // é acrescida pelo sistema na mensagem certa — o agente não a escreve.
+  // não é comercial: só cumprimente e confirme o contato.
   if (
     linha &&
     c.exit_offer === "second_message" &&

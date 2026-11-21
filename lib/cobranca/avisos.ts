@@ -1,8 +1,6 @@
 /**
  * AS FRASES DA RÉGUA (spec da cobrança do revendedor §7d). Uma frase por aviso,
- * no idioma da EMPRESA e com a data no FUSO dela. A mesma frase vai para a
- * Central (gravada como veio: a tela não passa título de aviso por t()) e para
- * o e-mail. Sem jargão: quem lê é o dono de uma loja, não um contador.
+ * no idioma da EMPRESA e com a data no FUSO dela.
  */
 import type { OrigemDaDivida } from "@/lib/cobranca/regua";
 import type { AvisoDaRegua } from "@/lib/cobranca/vocabulario";

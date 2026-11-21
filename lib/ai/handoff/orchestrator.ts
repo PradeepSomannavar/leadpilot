@@ -3,31 +3,6 @@ import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 /**
  * Handoff orchestrator — central point que executa a transição bot→humano
  * para os 4 gatilhos OR-lógicos (G1/G2/G3/G4) do EPIC-06.
- *
- * Efeitos colaterais (atomic-ish; falhas não-críticas são logadas e ignoradas):
- *   1. UPDATE conversations
- *        SET status='pending',
- *            bot_silenced_until='infinity',
- *            last_handoff_at=now(),
- *            last_handoff_reason=<reason>,
- *            active_ai_agent_id=null, active_intent=null, active_agent_set_at=null
- *      (idempotente: se outro handoff aconteceu nos últimos 5s com mesma reason,
- *       skip — tratamento de race G2 vs G3 vs G4 simultâneos.)
- *   2. INSERT em crm_lead_activities (timeline) se houver lead_id
- *   2.5. Move o lead para a etapa `crm_stages.slug='chamar-humano'` do
- *        pipeline dele, se o tenant tiver criado essa etapa (opt-in — ver
- *        `lib/leads/handoff-stage-move.ts`). Pipeline sem essa etapa: no-op.
- *   3. emit_event('ai.handoff_triggered') no event_log
- *   4. Realtime broadcast no channel 'org:<org>:queue' (event 'handoff_pending')
- *   5. api_audit_log action='ai.handoff_triggered'
- *   5.5. passagens_de_atendimento INSERT — a linha de fato da passagem, montada
- *        pela MESMA função pura do outro motor (lib/escalacao/briefing-da-passagem)
- *   6. agent_inbox_items kind='handoff', ref_kind='conversation' — insere ou
- *      ACRESCENTA no item aberto (a segunda passagem não é mais descartada)
- *
- * IMPORTANTE: nunca propaga exceção pro caller. O worker chamador segue feliz.
- *
- * Service-role bypassa RLS — filtro `organization_id` programático em toda query.
  */
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -82,19 +57,10 @@ export interface TriggerHandoffInput {
   reason: HandoffReason;
   /**
    * POR ONDE a passagem entrou. **Obrigatória**, e é escolha: são seis
-   * chamadores, todos nossos, e sem ela a linha de `passagens_de_atendimento`
-   * nasceria dizendo "motor B" e nada mais — o que não responde "que parte do
-   * sistema decidiu isto?" quando alguém duvida do número.
+   * chamadores, todos nossos, e sem ela a linha de `passagens_de_atendimento` …
    */
   origem: OrigemDaPassagem;
-  /**
-   * O que quem acionou DECLAROU — só a ferramenta (nativa ou MCP) tem isto.
-   *
-   * Não é o briefing inteiro de propósito: o contexto acumulado (checkpoint
-   * durável + o que o cliente disse e ainda não foi respondido) este motor lê
-   * sozinho, para TODOS os seus chamadores. Enquanto cada call site montasse o
-   * seu, seis deles montariam nada — que é o estado de hoje.
-   */
+  /** O que quem acionou DECLAROU — só a ferramenta (nativa ou MCP) tem isto. */
   declarado?: {
     tentativas?: ReadonlyArray<{ o_que: string; desfecho?: string }>;
     cliente_quer?: string | null;
@@ -108,23 +74,13 @@ export interface TriggerHandoffInput {
 export interface TriggerHandoffResult {
   triggered: boolean;
   reason: string;
-  /**
-   * O desfecho REAL do aviso ao cliente. `null` quando não houve passagem.
-   *
-   * Sai daqui porque quem chama precisa dele para NÃO mandar o agente externo
-   * avisar de novo: a tool MCP dizia "avise o cliente" depois de o orquestrador
-   * já ter avisado, e o cliente recebia a mesma coisa duas vezes.
-   */
+  /** O desfecho REAL do aviso ao cliente. `null` quando não houve passagem. */
   aviso?: DesfechoDoAvisoDoCrm | null;
 }
 
 /**
  * `HandoffReason` é subconjunto de `MOTIVOS_DA_PASSAGEM` — os sete motivos deste
- * motor estão todos lá, mais `suspected_optout` e `caso_escalado`, que são do
- * outro. A função existe para que a inclusão seja checada por alguém (o
- * compilador, aqui) em vez de por um `as`: se um motivo novo entrar em
- * `HandoffReason` sem par no vocabulário do banco, o `satisfies` reprova ANTES
- * de virar um `23514` num INSERT de caminho pouco exercitado.
+ * motor estão todos lá, mais `suspected_optout` e `caso_escalado`, que são do …
  */
 const MOTIVO_DA_PASSAGEM = {
   requested_human: "requested_human",
@@ -191,8 +147,7 @@ export async function triggerHandoff(
     await guard();
 
     // Idempotency check: se um handoff aconteceu há <5s pra esta conversa COM
-    // a mesma reason, é provavelmente uma race entre G2/G3/G4 disparando em
-    // paralelo. Skip silenciosamente.
+    // a mesma reason, é provavelmente uma race entre G2/G3/G4 disparando em …
     const { data: convNow } = await admin
       .from("conversations")
       .select(
@@ -224,13 +179,7 @@ export async function triggerHandoff(
     }
 
     // GATE DE ELEGIBILIDADE — só se passa bot→humano uma conversa que a IA
-    // PODERIA estar atendendo agora. Se `decidirElegibilidade` já diz não —
-    // porque o gate `allowlist` barra o contato (cliente antigo irritado →
-    // `low_sentiment` do worker de sentimento), OU porque já está de forma
-    // duradoura silenciada/em handoff/com dono humano —, NÃO há o que passar: disparar
-    // mandaria "um humano vai te atender" (às vezes de novo) e mexeria no
-    // estado de uma conversa que não é da IA. Fail-closed: erro de leitura →
-    // não dispara (o evento re-tenta).
+    // PODERIA estar atendendo agora.
     try {
       const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
         organizationId: input.organizationId,
@@ -242,14 +191,7 @@ export async function triggerHandoff(
         return { triggered: false, reason: `nao_elegivel:${elegib.motivo}` };
       }
       // #3534 — CONTATO DA EQUIPE NÃO É PASSADO POR CLIMA. A régua é a mesma
-      // que o turno já usa (`settings.crm.team_contact_tags`), que aqui chega
-      // junto da decisão: o contato é ELEGÍVEL (a IA atende), e é isso que faz
-      // o guarda de elegibilidade acima deixá-lo passar. Só que passar por
-      // `low_sentiment` é o que silencia a conversa (`bot_silenced_until =
-      // 'infinity'`) e manda "já acionei o time" para quem É o time. O evento
-      // pode chegar por um alerta antigo, pelo Jev ou por outra origem: a
-      // recusa fica AQUI também, onde o silêncio de fato acontece, para que
-      // nenhum caminho de clima cale o contato da equipe.
+      // que o turno já usa (`settings.crm.team_contact_tags`), que aqui chega …
       if (input.reason === "low_sentiment" && elegib?.contatoDaEquipe === true) {
         logger.info("[handoff] clima não passa contato da equipe", {
           conversation_id: input.conversationId,
@@ -268,15 +210,6 @@ export async function triggerHandoff(
     const nowIso = new Date().toISOString();
 
     // Step 0 — AVISA O LEAD. Antes de tudo, e este é o passo que faltava.
-    //
-    // Medido em produção (conversa `b934ba2d`, 2026-08-26): o agente PERGUNTOU o
-    // e-mail do cliente, o worker de sentimento disparou este caminho entre a
-    // pergunta e a resposta, e o cliente respondeu para o vazio. A passagem
-    // funcionava; a pessoa do outro lado é que não existia para o código.
-    //
-    // Precisa do `contact_id` — é a semente da variante do texto. Sem ele
-    // (conversa órfã, que a UI não mostra) seguimos sem avisar: o handoff é mais
-    // importante que o aviso, e a falta vira linha no item da Central abaixo.
     const contactId = (convNow as unknown as { contact_id?: string | null }).contact_id ?? null;
     const aviso =
       contactId === null
@@ -291,18 +224,6 @@ export async function triggerHandoff(
           });
 
     // Step 1 — flip conversation to pending + silence bot indefinitely.
-    // We use 'infinity' (Postgres timestamp special) so any later comparison
-    // `bot_silenced_until > now()` is always true. supabase-js sends as text
-    // and Postgres parses correctly for timestamptz columns.
-    //
-    // ─── A EXCEÇÃO DO MODO "IA COM O DONO" (#3967) ────────────────────────────
-    //
-    // `pending` significa "na fila, esperando um atendente". Numa conversa que
-    // já TEM dono e está no modo ligado, mandá-la para `pending` é tirá-la da
-    // visão do atendente que a acompanha para colocá-la numa fila que não é
-    // dela — aqui a passagem é "a IA para e o dono assume", não "a conversa
-    // procura alguém". O dono fica, o status fica, o silêncio entra: a IA cala
-    // e a conversa continua exatamente de quem já era.
     const donoNoModo = lerModoIaComDono(c.metadata) && (c.assigned_to_user_id ?? null) !== null;
     await guard();
     const { error: updErr } = await admin
@@ -357,8 +278,7 @@ export async function triggerHandoff(
       }
 
       // Step 2.5 — best-effort: move o card para a etapa "chamar humano" do
-      // pipeline dele, quando o tenant configurou uma (ver docstring do
-      // arquivo). Nunca bloqueia nem derruba o handoff em si.
+      // pipeline dele, quando o tenant configurou uma (ver docstring do …
       await guard();
       await moverLeadParaEtapaDeHandoff(admin, {
         organizationId: input.organizationId,
@@ -434,16 +354,7 @@ export async function triggerHandoff(
     }
 
     // O AVISO na Central faltava neste motor, e a falta era grave: ele devolvia a
-    // conversa à fila (`status='pending'`) e silenciava a IA, mas não abria item
-    // nenhum em `agent_inbox_items` — só `performHumanHandoff` abria. O
-    // invariante 4 do Sistema Vivo quebrado nos dois sentidos ao mesmo tempo: o
-    // cliente sem resposta E o time sem sinal de que havia alguém esperando.
-    //
-    // A chave do dedup é a MESMA de `performHumanHandoff` — e as DUAS mudaram
-    // juntas nesta entrega: `ref_kind='conversation'`, `ref_id=<conversa>`,
-    // `status='open'`. Com `contact`, um cliente com duas conversas abertas
-    // rendia um aviso só, e a segunda ficava invisível; e o destino do aviso era
-    // a ficha do contato, não o lugar onde se responde.
+    // conversa à fila (`status='pending'`) e silenciava a IA, mas não abria item …
     if (contactId !== null) {
       const idiomaDaOrg = await idiomaDaOrganizacao(admin, input.organizationId);
       // D11: o worker de clima diz qual motor mediu (`sentiment_engine`).
@@ -451,20 +362,10 @@ export async function triggerHandoff(
         input.reason === "low_sentiment" &&
         input.metadata?.[CHAVES_DO_CLIMA.motor] === ("jev" satisfies MotorDoClima);
       // Step 5.5 — A LINHA DE FATO. Este motor abria o aviso da Central SEM
-      // resumo nenhum: quem assumia uma conversa escalada por sentimento
-      // recebia "Motivo: low_sentiment" e mais nada. Agora o contexto é uma
-      // linha de `passagens_de_atendimento`, montada pela MESMA função do outro
-      // motor — e é o que impede as duas telas de divergirem de novo.
-      //
-      // Dentro do `guard()` que já existe, como os efeitos acima.
+      // resumo nenhum:
       await guard();
       // #4303 — OS CAMPOS DO CARD NO RESUMO. Quem assume a conversa precisa do
-      // dado que decide a próxima frase (consumo, valor da conta) sem abrir o
-      // negócio. O card é o que a passagem DECLAROU (`leadId`); sem ele este
-      // motor não inventa um "mais recente" do contato — não há turno aqui
-      // para dizer qual card a conversa está tocando, e ler o errado mostraria
-      // dado de outra venda. `camposDoCardDoLead` nunca lança: leitura que
-      // falha devolve `{}` e o resumo sai como o de hoje.
+      // dado que decide a próxima frase (consumo, valor da conta) sem abrir o …
       const camposDoCard = await camposDoCardDoLead(admin, input.organizationId, input.leadId);
       const briefing = montarBriefingDaPassagem({
         checkpoint: await checkpointDuravel(admin, input.organizationId, contactId),
@@ -500,17 +401,6 @@ export async function triggerHandoff(
       }
 
       // Step 6 — o aviso na CENTRAL, para uma pessoa de verdade puxar a conversa.
-      //
-      // Dois consertos no mesmo bloco, os mesmos do motor A:
-      //   1. `ref_kind` é `conversation` — o dedup por CONTATO fazia um cliente
-      //      com duas conversas abertas render um aviso só;
-      //   2. a segunda passagem ENRIQUECE o item aberto em vez de ser descartada
-      //      em silêncio. É o defeito medido: o sentimento chegava primeiro (sem
-      //      contexto), o pedido explícito chegava depois e sumia.
-      //
-      // Continua sendo select-then-update/insert, com a corrida que o repo já
-      // declara: um índice único teria de incluir `status`, que é mutável, e
-      // isso quebraria reabrir item resolvido.
       try {
         const corpo = corpoCurtoDoAviso(
           {
@@ -574,13 +464,7 @@ export async function triggerHandoff(
   }
 }
 
-/**
- * O checkpoint durável do contato, do jeito que a montagem do briefing o lê.
- *
- * É a MESMA linha que o motor de conversa usa (`latestCheckpoint`), pela outra
- * porta: aqui não há `pg.Pool`. Nunca lança — contexto a menos nunca pode virar
- * passagem a menos.
- */
+/** O checkpoint durável do contato, do jeito que a montagem do briefing o lê. */
 async function checkpointDuravel(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -601,13 +485,7 @@ async function checkpointDuravel(
   }
 }
 
-/**
- * O que o cliente escreveu e ainda não foi respondido — as palavras DELE.
- *
- * O recorte é "inbound depois do último outbound", que é a definição operacional
- * de pendente sem precisar do estado do turno (este motor não tem turno). Teto
- * de cinco: é citação para uma pessoa ler, não transcrição.
- */
+/** O que o cliente escreveu e ainda não foi respondido — as palavras DELE. */
 async function falasPendentes(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,

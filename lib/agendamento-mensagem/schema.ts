@@ -2,8 +2,7 @@ import { z } from "zod";
 
 /**
  * Edição de uma mensagem de texto agendada: o texto, o horário e o que fazer se
- * o número estiver fora do ar. Contato e número NÃO vêm do corpo: saem da
- * conversa, lida pela sessão (primeira parte da #3118 — envio único).
+ * o número estiver fora do ar. Contato e número NÃO vêm do corpo:
  */
 export const editarAgendamentoSchema = z
   .object({

@@ -1,22 +1,4 @@
-/**
- * Camada de apresentacao do catalogo de tools — pacotes de capacidade e risco.
- *
- * Existe porque o publico que configura um agente no DeskcommCRM e dono de
- * clinica, de loja, de imobiliaria — nao engenheiro. `crm_move_lead_stage` nao
- * configura nada para essa pessoa.
- *
- * Duas razoes para agrupar em PACOTES em vez de listar tool por tool:
- *   1. modelo — 60 tools num prompt degradam a escolha do LLM (erra a tool,
- *      gasta contexto, alucina argumento). O teto por agente e real — o numero
- *      dele mora em `TETO_TOOLS_POR_AGENTE` e ja mudou uma vez (20 -> 25), por
- *      isso nao se repete aqui.
- *   2. tela — 60 checkboxes destroem a configuracao para um leigo.
- * O checkbox por tool continua existindo em "modo avancado"; o pacote e o
- * caminho padrao.
- *
- * Este modulo e CLIENT-SAFE: zero import de zod, supabase ou next/headers.
- * Pode ser importado por Client Component.
- */
+/** Camada de apresentacao do catalogo de tools — pacotes de capacidade e risco. */
 
 /** Quanto estrago a capacidade pode fazer — dirige a cerimonia na tela. */
 export type ToolRisk = "seguro" | "atencao" | "critico";
@@ -112,8 +94,7 @@ export const RISCOS: ReadonlyArray<RiscoMeta> = [
 
 /**
  * Capacidade `critico` nunca entra ligada por pacote: exige marcacao explicita
- * do humano. Ligar "Atender e responder" nao pode, sozinho, dar ao agente o
- * direito de mandar mensagem para o cliente.
+ * do humano.
  */
 export function entraPorPacote(risco: ToolRisk): boolean {
   return risco !== "critico";

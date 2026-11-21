@@ -8,19 +8,7 @@ import {
 import { rotuloDoRamo } from "./rotulo-do-ramo";
 import type { NomesDeValor } from "./vocabulario";
 
-/**
- * Empilha o grafo do construtor de follow-up em camadas de cima pra baixo.
- * Ranking pelo caminho mais longo (compacto no eixo Y), ordem inicial pela
- * sequência dos ramos do nó, baricentro pra desfazer cruzamentos. Nó com
- * várias saídas desenha as bolinhas à direita: os filhos ficam nesse corredor,
- * com folga da etiqueta da aresta — senão o primeiro ramo cai à esquerda do
- * pai, o SmoothStep dá a volta e a etiqueta senta em cima da aresta vizinha.
- * Arestas de ciclo (corpo do `repeat` voltando) não entram no ranking — senão
- * o grafo não tem topo.
- *
- * Não usa Dagre/ELK: o canvas já conhece ramos e handles, e uma lib de grafo
- * genérica ignoraria essa ordem. Pure, sem DOM.
- */
+/** Empilha o grafo do construtor de follow-up em camadas de cima pra baixo. */
 
 export const LAYOUT_NODE_WIDTH = 224;
 export const LAYOUT_NODE_HEIGHT = 64;
@@ -68,8 +56,7 @@ export function layoutFlowGraph(
   sizes?: ReadonlyMap<string, NodeSize>,
   /**
    * Os nomes que a TELA usa na etiqueta da aresta. Sem eles, a regra de etapa
-   * mede "(não encontrada)" e o corredor reservado fica menor que o rótulo
-   * desenhado — o layout mede uma coisa e o canvas desenha outra.
+   * mede "(não encontrada)" e o corredor reservado fica menor que o rótulo …
    */
   nomes: NomesDeValor = {},
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {

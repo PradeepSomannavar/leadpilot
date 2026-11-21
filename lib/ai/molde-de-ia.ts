@@ -1,57 +1,8 @@
-/**
- * O MOLDE DE IA DAS EMPRESAS NOVAS — a regra do que se copia, num lugar só.
- *
- * O dono da instalação escolhe UMA empresa como molde
- * (`platform_settings.molde_de_ia_org_id`, migration 9096) e toda empresa que
- * nascer depois disso recebe a mesma escolha de modelo por função. Quem COPIA é
- * o banco, num gatilho de `organizations`: é o único lugar que alcança todos os
- * caminhos de criação ao mesmo tempo — o cadastro (`lib/auth/provision.ts`),
- * Painel › Empresas › Nova, a RPC `fn_create_tenant_with_owner` e o
- * `bootstrap-owner`. Um passo em TypeScript num desses caminhos deixaria os
- * outros três nascendo sem o molde.
- *
- * Este arquivo é a MESMA regra do lado da tela: Recursos opcionais mostra,
- * antes de salvar, quantas funções e quais modelos vão ser copiados. As duas
- * metades têm de concordar, e quem cobra é
- * `tests/invariants/molde-de-ia-empresas-novas.test.ts` — grava no molde uma
- * função por provedor que o sistema conhece e exige que o banco copie
- * exatamente `PROVEDORES_DO_MOLDE`.
- *
- * ── O que se copia ──────────────────────────────────────────────────────────
- *
- * De cada linha de `ai_purpose_bindings` do molde: `purpose`, `provider`,
- * `model_id` e `is_enabled`, com `credential_id` NULO. Nulo quer dizer "use a
- * chave da instalação" (`lib/agent-engine/edge/llm/credentials.ts`), que é como
- * toda empresa nova começa: a chave do molde é dele, e copiar o ponteiro faria a
- * empresa nova gastar na conta de outra. E o padrão da organização
- * (`settings.llm` → `provider` + `default_model`), que vale em toda função sem
- * escolha explícita.
- *
- * ── O que NÃO se copia, e por quê ───────────────────────────────────────────
- *
- *  - linha com `base_url`: o endereço é o gateway próprio do molde, e sem a
- *    chave dele a empresa nova não fala com aquele endereço;
- *  - provedor sem chave da instalação (Google, DeepSeek, Requesty, o
- *    personalizado, a assinatura do ChatGPT, o Jev): com a credencial nula a
- *    função ficaria sem chave nenhuma e falharia na primeira chamada. A lista é
- *    de ENTRADA de propósito — provedor novo só passa a ser copiado quando
- *    alguém declarar que ele tem chave da instalação, que é o lado seguro;
- *  - credenciais, Jev (`settings.jev`), agentes e base de conhecimento: são da
- *    empresa, não da configuração de modelos.
- *
- * Sem `import` de banco nem de `@/lib/env`: o módulo é regra pura, importável
- * pela tela e pelos testes sem arrastar nada.
- */
+/** O MOLDE DE IA DAS EMPRESAS NOVAS — a regra do que se copia, num lugar só. */
 
 /**
  * Os provedores que têm chave DA INSTALAÇÃO — os únicos em que uma função
  * copiada com credencial nula continua funcionando na empresa nova.
- *
- * É a mesma lista de `VARIAVEL_DA_CHAVE` em `lib/instalacao/ambiente.ts`
- * (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`); o par é
- * cobrado em `tests/unit/molde-de-ia.test.ts`. O gatilho do banco
- * (`fn_molde_de_ia_na_org_nova` e `fn_llm_do_molde_de_ia`) escreve os mesmos
- * três literais.
  */
 export const PROVEDORES_DO_MOLDE = ["anthropic", "openai", "openrouter"] as const;
 

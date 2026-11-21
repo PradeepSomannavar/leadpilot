@@ -1,33 +1,4 @@
-/**
- * A troca de comando de uma conversa vira linha na linha do tempo.
- *
- * ## Por que aqui e não numa tabela nova
- *
- * A auditoria de atribuição (`conversation_assignment_events`) já existe, é
- * append-only e é escrita na MESMA transação da troca de dono. O que faltava não
- * era registro — era **visibilidade**: ela tem cinco escritores e nenhum leitor de
- * tela. A tentação é criar uma seção "Quem atendeu" no painel lendo aquela tabela;
- * medido, seria uma SEGUNDA linha do tempo ao lado da que já existe, porque a ida
- * e a volta IA↔humano (`handoff_triggered` / `handoff_resolved`) já são emitidas
- * como atividade e já aparecem naquele mesmo painel. Duas listas contando a mesma
- * história é como o vocabulário da timeline já divergiu uma vez (ver o cabeçalho
- * de `activity-vocabulary.ts`).
- *
- * Então: a troca de comando entra na linha do tempo que JÁ existe, pelo
- * vocabulário que JÁ é único, e a tabela de auditoria segue sendo o que ela é —
- * auditoria e insumo do rodízio.
- *
- * ## O que este arquivo NÃO conserta
- *
- * `crm_lead_activities.lead_id` é `NOT NULL`: conversa sem negócio aberto não tem
- * onde pendurar a linha, e a atividade simplesmente não nasce. É a MESMA
- * limitação que a ida e a volta IA↔humano já têm hoje — não uma que este arquivo
- * introduz. Consertá-la é mudar a chave daquela tabela, o que é outro problema e
- * outra migration.
- *
- * Fire-and-forget, como todo o resto da timeline: a linha do tempo não pode
- * derrubar a operação que ela descreve.
- */
+/** A troca de comando de uma conversa vira linha na linha do tempo. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -58,14 +29,7 @@ interface Entrada {
   actor: Actor;
   /**
    * O PORQUÊ legível. Quando a pessoa escreveu um motivo ao transferir, é ELE que
-   * vem aqui — hoje esse texto morre no `metadata` do audit log, que só `admin`
-   * lê, e some justamente de quem vai continuar o atendimento.
-   *
-   * Vai para `crm_lead_activities.reason`, que é coberto pela cascata de
-   * anonimização da LGPD (`fn_lgpd_cascade_redact_contact` faz `update` nessa
-   * tabela) — é por isso que texto escrito por humano sobre um cliente pode morar
-   * aqui e não podia morar na tabela de auditoria, que é append-only e está fora
-   * da cascata.
+   * vem aqui — hoje esse texto morre no `metadata` do audit log, que só `admin` …
    */
   motivo: string;
   payload?: Record<string, unknown>;
@@ -76,30 +40,7 @@ export async function registrarTrocaDeComando(entrada: Entrada): Promise<void> {
   if (!contactId) return;
 
   try {
-    /**
-     * A BUSCA DOS CANDIDATOS USA O ADMIN CLIENT, e isso não é atalho.
-     *
-     * `crm_leads` tem SELECT visibility-aware (`fn_can_view_lead`, migration
-     * 0036). Com o client do request, a lista de negócios do contato chega
-     * RECORTADA por quem clicou — e `resolveActiveLeadForContact` existe
-     * justamente para RECUSAR o palpite quando há empate. Lista truncada desarma
-     * essa defesa duas vezes:
-     *
-     *   (a) o atendente que não é dono do negócio vê 0 candidatos, a função sai
-     *       por `no_open_lead` e nenhuma linha nasce — a reclamação nº 4 continua
-     *       de pé, com um `info` no log como único rastro;
-     *   (b) com DOIS negócios abertos, um de cada atendente, quem clica vê só o
-     *       seu, não há empate, e a linha é pendurada no negócio ERRADO. A mesma
-     *       ação daria destinos diferentes conforme quem a executa.
-     *
-     * Medido em pg17 com o baseline desta branch, org no default do produto
-     * (`visibility_mode='own_and_unassigned'`), negócio do agent B: agent A lê 0,
-     * agent B lê 1, manager lê 1.
-     *
-     * É o mesmo padrão de `lib/followup/retorno-crm.ts`, que já passa lista de
-     * admin. Doutrina do service role satisfeita: `organizationId` vem de fonte
-     * confiável (o cookie validado pela rota), e todo filtro é explícito.
-     */
+    /** A BUSCA DOS CANDIDATOS USA O ADMIN CLIENT, e isso não é atalho. */
     const leitor = isServiceRoleConfigured() ? createAdminClient() : supabase;
     const [{ data: leadsData }, { data: defaultPipeline }] = await Promise.all([
       leitor

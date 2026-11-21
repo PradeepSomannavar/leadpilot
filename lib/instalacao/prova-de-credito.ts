@@ -1,23 +1,4 @@
-/**
- * A chave funciona — e tem saldo?
- *
- * O produto já sabia responder a primeira metade e chamava isso de "Validada".
- * O validador bate em `GET /v1/models` de cada provedor: um endpoint de
- * LISTAGEM, que não consome crédito e responde 200 com a conta zerada. Ou seja,
- * o selo verde prova que a chave existe e é aceita — nunca que ela vai
- * funcionar. Quem instalou, viu "Validada" e recebeu erro na primeira conversa
- * não tinha como saber onde olhar.
- *
- * A única coisa que prova saldo é a coisa que o provedor cobra: uma geração.
- * Por isso a prova aqui é uma chamada real, mínima (um token), e por isso ela
- * nunca sai de graça — é explicitamente pedida, não roda num GET que a tela
- * chama sozinha.
- *
- * ⚠️ Não usa `runModelCall` de propósito: aquele caminho grava em `llm_calls` e
- * é barrado pelo orçamento mensal. Um diagnóstico não pode poluir a tabela que
- * ele mesmo lê, nem ser recusado justamente quando o operador precisa descobrir
- * por que nada funciona.
- */
+/** A chave funciona — e tem saldo? */
 import { normalizarErro } from "@/lib/agent-engine/edge/llm/run-model-call";
 import {
   cabecalhosDeAtribuicaoOpenRouter,
@@ -66,13 +47,7 @@ export function montarRequisicaoDeProva(
       };
     case "openai":
       // `max_tokens` foi descontinuado pela OpenAI: os modelos de raciocínio
-      // (o1/o3, a família gpt-5) RECUSAM esse campo — "Unsupported parameter:
-      // 'max_tokens' is not supported with this model. Use
-      // 'max_completion_tokens' instead." — e é exatamente o modelo padrão
-      // curado para este provedor (`ai_models.is_default_for_provider`) que
-      // cai nessa família. `max_completion_tokens` é aceito em toda a família
-      // de chat completions, raciocínio ou não, então não há motivo para
-      // ramificar por modelo aqui.
+      // (o1/o3, a família gpt-5) RECUSAM esse campo — "Unsupported parameter …
       return {
         url: "https://api.openai.com/v1/chat/completions",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
@@ -81,11 +56,7 @@ export function montarRequisicaoDeProva(
     case "openrouter":
       return {
         url: `${baseUrl ?? OPENROUTER_ENDPOINT}/chat/completions`,
-        // Os mesmos cabeçalhos de atribuição dos outros dois caminhos. Este era
-        // o terceiro call site de OpenRouter e tinha ficado de fora — se os
-        // headers fossem requisito de funcionamento, como o corpo do PR #266
-        // supôs, a prova de crédito da instalação estaria falhando hoje. Ela
-        // não está: são atribuição, e por isso ficam opcionais aqui também.
+        // Os mesmos cabeçalhos de atribuição dos outros dois caminhos.
         headers: {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
@@ -103,25 +74,21 @@ export function montarRequisicaoDeProva(
       };
     case "requesty":
       // OpenAI-compatível. `max_tokens: 16` e não 1: os modelos da OpenAI
-      // atrás do roteador recusam `max_tokens` abaixo de 16 (400, medido), e o
-      // modelo mais barato do catálogo da Requesty é justamente da OpenAI.
+      // atrás do roteador recusam `max_tokens` abaixo de 16 (400, medido), e o …
       return {
         url: `${baseUrl ?? REQUESTY_ENDPOINT}/chat/completions`,
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
         body: { model: modelo, max_tokens: 16, messages: msg },
       };
     // Provedor personalizado (#1642): a instalação não coleta o endereço no
-    // install.sh, então sem `baseUrl` não há para onde provar — `null` é a
-    // leitura honesta de "não sei testar isto aqui", e não um ok por omissão
-    // (fail-closed, a mesma régua do `default` abaixo).
+    // install.sh, então sem `baseUrl` não há para onde provar — `null` é a …
     case "custom":
       if (!baseUrl) return null;
       return {
         url: `${baseUrl.replace(/\/+$/, "")}/chat/completions`,
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
         // `max_tokens: 16` e não 1: modelos da OpenAI atrás de um gateway
-        // recusam menos que 16 (medido na Requesty), e este é um gateway
-        // qualquer — o custo de 16 tokens é irrelevante e o risco, nenhum.
+        // recusam menos que 16 (medido na Requesty), e este é um gateway …
         body: { model: modelo, max_tokens: 16, messages: msg },
       };
     case "google":
@@ -142,9 +109,10 @@ export function montarRequisicaoDeProva(
   }
 }
 
-/** A frase que o provedor devolve ao gastar o único token da prova: um modelo de
- * raciocínio gasta-o pensando. É a prova DANDO CERTO — chave recusada é 401 e
- * modelo inexistente é 404, então este 400 prova a cobrança atravessada. */
+/**
+ * A frase que o provedor devolve ao gastar o único token da prova: um modelo de
+ * raciocínio gasta-o pensando.
+ */
 export const LIMITE_DE_SAIDA_ATINGIDO = "max_tokens or model output limit was reached";
 
 /** Traduz a resposta HTTP no mesmo vocabulário de erro do runtime. */
@@ -153,8 +121,7 @@ export function classificarResposta(status: number, corpo: string): ResultadoDaP
   // Ver `LIMITE_DE_SAIDA_ATINGIDO`: este 400 é a prova passando, não a chave falhando.
   if (status === 400 && corpo.toLowerCase().includes(LIMITE_DE_SAIDA_ATINGIDO)) return { ok: true };
   // `normalizarErro` lê `status` do objeto — é a régua canônica, compartilhada
-  // com a tela de Execuções, e ela também redige a mensagem do provedor (que
-  // pode ecoar header de autorização em endpoint próprio).
+  // com a tela de Execuções, e ela também redige a mensagem do provedor (que …
   const err = Object.assign(new Error(corpo), { status });
   const n = normalizarErro(err);
   return {

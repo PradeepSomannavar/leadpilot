@@ -1,9 +1,6 @@
 /**
  * O e-mail da cobrança do revendedor (spec §7a, §7d): aviso da régua à empresa
- * e troca de chave ao dono. Mesmo molde do convite (`./invite.ts`): estilo
- * inline, nenhum asset externo além do logo da marca, cores da régua do produto
- * e o accent da marca no botão. O botão é o link de PAGAMENTO quando há um —
- * pagar em um clique é o que recupera a receita.
+ * e troca de chave ao dono. Mesmo molde do convite (`./invite.ts`):
  */
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
 import type { Idioma } from "@/lib/i18n/idiomas";

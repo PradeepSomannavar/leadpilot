@@ -5,15 +5,7 @@ import { logger } from "@/lib/logger";
 
 /**
  * A posição de quem CHEGA à etapa pelos movimentos automáticos (espelho de
- * etapa do agente, agendamento, transferência para humano) — o TOPO, a mesma
- * régua da criação, do move sem posição e do encerramento (#3461).
- *
- * Esses caminhos trocavam só `stage_id` e o card levava a posição que tinha na
- * etapa de ORIGEM: caía num ponto qualquer da coluna de destino.
- *
- * Sem a leitura (erro do banco), devolve `null` e quem chama move do mesmo
- * jeito, sem posição: a ordem na coluna é cosmética, e desfazer um movimento
- * por causa dela seria pior.
+ * etapa do agente, agendamento, transferência para humano) — o TOPO, a mesma …
  */
 export async function lerPosicaoDeEntrada(
   admin: SupabaseClient,

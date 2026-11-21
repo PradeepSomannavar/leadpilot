@@ -1,29 +1,6 @@
 /**
  * `ler_documento` — a ferramenta que abre UM material da base de conhecimento
  * pelo id, no turno do agente (#4133, item 2).
- *
- * ─── Por que ela existe ─────────────────────────────────────────────────────
- *
- * O modo `leitura_direta` troca a busca por embedding por duas peças: o índice
- * no contexto (`./indice-de-conhecimento`) e ESTA leitura. O modelo vê a lista
- * (`- [id] nome — resumo`) e, quando precisa do texto, pede o documento inteiro.
- * Nenhum provedor de embedding entra no caminho — só o LLM que já está no turno.
- *
- * ─── O que ela NÃO faz ──────────────────────────────────────────────────────
- *
- *   - não chama modelo nenhum (custo não dobra por turno);
- *   - não devolve binário/base64 — só TEXTO extraído, o mesmo da tela;
- *   - não tem caminho próprio de extração: reusa `lerMaterial`
- *     (`lib/ai/knowledge/conteudo-do-material`), a MESMA ordem FAQ → blob →
- *     chunks da tela, com o adaptador de `pg.Pool` porque o turno não tem sessão.
- *
- * ─── Desfechos são ENSINO, nunca exceção ────────────────────────────────────
- *
- * Convenção do harness (`{ ok:false, error }`, ver `search-knowledge.ts`): uma
- * exceção mataria o turno e o cliente ficaria sem resposta. Id inexistente ou
- * de outra organização vira `documento_nao_encontrado` com o mesmo texto que
- * `get_lead_note` usa para id errado; material maior que o teto vira conteúdo
- * PARCIAL com `truncado:true` e o motivo escrito — nunca corte mudo.
  */
 import type { Queryable } from "../queue/queue";
 import type { extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
@@ -35,8 +12,7 @@ import {
 
 /**
  * Teto da leitura POR CHAMADA (~6,8k tokens pela régua de 3,5 chars/token).
- * Uma política de 40 páginas não cabe num turno de atendimento; o que passa
- * disso volta PARCIAL e com o motivo — o modelo sabe que leu só o começo.
+ * Uma política de 40 páginas não cabe num turno de atendimento;
  */
 export const TETO_DE_CARACTERES_DO_DOCUMENTO = 24_000;
 

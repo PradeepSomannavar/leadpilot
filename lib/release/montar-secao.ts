@@ -1,15 +1,4 @@
-/**
- * Fragmentos → a seção do CHANGELOG que a tela da VPS mostra.
- *
- * O que este módulo protege, e que nenhuma ferramenta pronta protegeria: o
- * `CHANGELOG.md` deste produto **é tela**. `lib/system/changelog.ts` extrai a
- * seção de uma versão e a rota de sistema a entrega ao dono do servidor. Por
- * isso a saída aqui não é "um changelog bonito" — é a entrada de um parser
- * conhecido, e cada decisão de forma abaixo existe para não quebrá-lo.
- *
- * Módulo PURO. Sem disco, sem rede, sem marca: `lib/` é varrido por
- * `tests/unit/branding.test.ts`, então a URL de comparação entra por parâmetro.
- */
+/** Fragmentos → a seção do CHANGELOG que a tela da VPS mostra. */
 import type { Fragmento, Secao } from "./fragmento";
 
 /** Exatamente o que `ATTENTION_HEADING` casa, com o U+26A0 que ela espera. */
@@ -17,9 +6,7 @@ const HEADING_ATENCAO = "### ⚠️ Requer atenção";
 
 /**
  * O bloco de atenção vem PRIMEIRO, e isso não é estética: o agente do host
- * corta o CHANGELOG em bytes antes de mandar, e `findAttentionRange` acha o
- * bloco em qualquer posição. Na frente, o aviso sobrevive mesmo quando o corpo
- * é decapitado pelo corte.
+ * corta o CHANGELOG em bytes antes de mandar, e `findAttentionRange` acha o …
  */
 const ORDEM: readonly Secao[] = ["adicionado", "alterado", "corrigido"];
 
@@ -32,10 +19,6 @@ const TITULO_DA_SECAO: Record<Secao, string> = {
 /**
  * Um item vira `- **titulo** corpo`, com as quebras de linha do fragmento
  * PRESERVADAS e a continuação indentada em dois espaços.
- *
- * Nunca refluir: `markdownParaTextoSimples` converte `**...**` com uma regex
- * single-line, então um negrito partido entre duas linhas chega à tela com os
- * asteriscos literais.
  */
 function item(f: Fragmento): string {
   const [primeira, ...resto] = f.corpo.split("\n");
@@ -48,10 +31,7 @@ export interface SecaoMontada {
   texto: string;
 }
 
-/**
- * @param data no formato `YYYY-MM-DD` — vem de fora porque o módulo é puro e
- *   porque um teste que chama `new Date()` mede o relógio, não a montagem.
- */
+/** porque um teste que chama `new Date()` mede o relógio, não a montagem. */
 export function montarSecao(
   fragmentos: readonly Fragmento[],
   versao: string,
@@ -64,8 +44,7 @@ export function montarSecao(
   const partes: string[] = [`## [${versao}] — ${data}`, ""];
 
   // TODOS os avisos sob UM heading só. Dois headings de atenção fariam
-  // `findAttentionRange` pegar o primeiro e deixar o segundo vazando para
-  // dentro de "O que muda" na tela.
+  // `findAttentionRange` pegar o primeiro e deixar o segundo vazando para …
   const avisos = fragmentos.filter((f) => f.atencao);
   if (avisos.length > 0) {
     partes.push(HEADING_ATENCAO, "");
@@ -92,16 +71,7 @@ export function montarSecao(
 /** `## [Não lançado]` — a âncora que a seção nova nasce logo abaixo. */
 const ANCORA = /^##\s+\[Não lançado\].*$/m;
 
-/**
- * Insere a seção montada e atualiza o rodapé de referências de link.
- *
- * O rodapé apodrece à mão, e já apodreceu: medido no HEAD b3996c43, o arquivo
- * não tem linha `[1.6.0]:` e o `[Não lançado]` ainda compara contra `v1.5.0` —
- * uma versão inteira depois. Quem escreve à mão esquece; quem monta, não.
- *
- * @param compararUrl função que devolve a URL de comparação entre duas tags.
- *   Entra por parâmetro porque este arquivo não pode nomear o repositório.
- */
+/** Insere a seção montada e atualiza o rodapé de referências de link. */
 export function aplicarNoChangelog(
   raw: string,
   secao: SecaoMontada,
@@ -113,8 +83,7 @@ export function aplicarNoChangelog(
   }
 
   // `replace` com FUNÇÃO, nunca com string: `$&`, `$'` e `` $` `` são
-  // sequências especiais no argumento de substituição, e o texto do fragmento
-  // é prosa escrita à mão que neste repo rotineiramente carrega shell e regex.
+  // sequências especiais no argumento de substituição, e o texto do fragmento …
   let saida = raw.replace(ANCORA, (ancora) => `${ancora}\n\n${secao.texto}`);
 
   const refNova = `[${secao.versao}]: ${compararUrl(`v${anterior}`, `v${secao.versao}`)}`;

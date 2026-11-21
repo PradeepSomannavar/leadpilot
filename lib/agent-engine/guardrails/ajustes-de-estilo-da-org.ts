@@ -1,11 +1,6 @@
 import type { Queryable } from "../queue/queue";
 
-/**
- * Lista FECHADA de ajustes de estilo que o produto sabe aplicar e testar.
- *
- * Não existe "localizar/substituir" livre: cada item precisa de semântica
- * determinística, teste próprio e uma chave conhecida pelo servidor.
- */
+/** Lista FECHADA de ajustes de estilo que o produto sabe aplicar e testar. */
 export const AJUSTES_DE_ESTILO = ["sem_travessao_longo"] as const;
 export type AjusteDeEstilo = (typeof AJUSTES_DE_ESTILO)[number];
 
@@ -35,21 +30,14 @@ export interface LeituraDosAjustes {
   ajustes: AjustesDeEstiloDaOrg;
   /**
    * `true` quando a consulta falhou e os ajustes acima são o default, não a
-   * escolha da organização. Quem chama registra isso: degradar em silêncio faz
-   * "a organização desligou" e "não consegui perguntar" terem a mesma cara.
+   * escolha da organização. Quem chama registra isso:
    */
   leituraFalhou: boolean;
 }
 
 /**
  * Lê somente escolhas conhecidas da organização. Ausência de linha = desligado,
- * que é o default de produto pedido pela #378. Falha de leitura também degrada
- * para desligado: preferência de estilo não pode derrubar um atendimento — mas
- * ela volta marcada, para o chamador deixar rastro.
- *
- * ⚠️ **Chame FORA de transação aberta.** Uma consulta que falha dentro de uma
- * transação a deixa abortada, e a PRÓXIMA consulta morre com 25P02 — o `catch`
- * daqui esconderia a causa e o envio quebraria longe, com outro nome.
+ * que é o default de produto pedido pela #378.
  */
 export async function lerAjustesDeEstiloDaOrg(
   db: Queryable,
@@ -74,26 +62,7 @@ export async function lerAjustesDeEstiloDaOrg(
   }
 }
 
-/**
- * Primeiro item da lista fechada: troca travessão longo por vírgula + espaço.
- *
- * Nas bordas de uma linha o travessão some, em vez de virar vírgula órfã. No
- * meio, apenas espaços horizontais ao redor dele são absorvidos (`a—b` e
- * `a — b`); a quebra de linha nunca entra no lugar da vírgula, então um ajuste
- * de pontuação não achata os parágrafos escritos pelo modelo.
- *
- * As quatro bordas abaixo foram medidas na versão anterior desta função, que
- * trocava o travessão por vírgula em qualquer posição:
- *
- *   "Olá: — tudo bem?"        → "Olá:, tudo bem?"        (pontuação dupla)
- *   "Oi, — tudo bem?"         → "Oi,, tudo bem?"         (vírgula dupla)
- *   "Isso — — aquilo"         → "Isso, , aquilo"         (travessões seguidos)
- *   "Fim da linha —\r\n"      → "Fim da linha, \r\n"     (vírgula órfã em CRLF)
- *
- * Por isso: `\r?\n` nas bordas (o texto do modelo pode chegar com CRLF), uma ou
- * MAIS ocorrências por vez (`(?:—[ \t]*)+`), e travessão logo depois de `,`,
- * `:` ou `;` apenas SOME — quem já tinha pontuação não ganha outra.
- */
+/** Primeiro item da lista fechada: troca travessão longo por vírgula + espaço. */
 export function removerTravessaoLongo(texto: string): string {
   return texto
     .replace(/(^|\r?\n)[ \t]*(?:—[ \t]*)+/g, "$1")

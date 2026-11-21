@@ -5,8 +5,7 @@ export interface LeadCandidate {
   id: string;
   /**
    * Obrigatório para a função poder RECUSAR uma lista misturada — ver
-   * `assertMesmaOrg`. Ela é pura e não consulta nada; sem este campo, não teria
-   * como se defender de um chamador que esqueceu o filtro.
+   * `assertMesmaOrg`. Ela é pura e não consulta nada;
    */
   organization_id: string;
   pipeline_id: string;
@@ -16,10 +15,7 @@ export interface LeadCandidate {
   created_at: string;
   /**
    * Como o contato chega a este negócio (#3669). `principal` é
-   * `crm_leads.contact_id`; `relacionado` é a lista "Pessoas relacionadas"
-   * (`crm_lead_links`, `target_kind='contact'`, `link_kind='related'`, #3083).
-   * Ausente vale `principal`: é o que todo chamador anterior a este campo
-   * entrega, e por isso nenhum deles muda de comportamento.
+   * `crm_leads.contact_id`;
    */
   via?: "principal" | "relacionado";
 }
@@ -33,28 +29,7 @@ export type ActiveLeadResolution =
       candidateIds: string[];
     };
 
-/**
- * Qual negócio da pessoa recebe a atividade que acabou de acontecer.
- *
- * O harness trata "lead" como o CONTATO (inbound-turn.ts: `leadId = contact_id`)
- * e `lead_state` é único por contato; o CRM trata lead como NEGÓCIO, e a mesma
- * pessoa pode ter N negócios abertos. Este é o ponteiro entre os dois mundos.
- *
- * Regra (§3.2): negócio ABERTO mais recentemente ativo, preferindo o pipeline
- * default. Quando o alvo é ambíguo ou inexistente, **não adivinha**: devolve
- * `routed: false` e o chamador registra `agent.activity_unrouted` no event_log.
- *
- * Mover o card errado do cliente errado é o único bug desta entrega visível
- * para o cliente final — não-roteado é barulho no log, roteado errado é dano.
- * Por isso "empatou" é ambíguo, e não "escolhe o primeiro".
- *
- * PESSOA RELACIONADA (#3669): o comprador ou o fixo da loja, ligado ao negócio
- * do cliente pela lista "Pessoas relacionadas", também acha o negócio — é assim
- * que a ligação do segundo número cai no card certo. Mas o negócio em que o
- * contato é PRINCIPAL sempre vence: o relacionado só entra na conta quando não
- * há nenhum aberto como principal. Assim, quem já tinha um negócio próprio
- * continua exatamente como antes, e ninguém que não usa a lista muda nada.
- */
+/** Qual negócio da pessoa recebe a atividade que acabou de acontecer. */
 export function resolveActiveLeadForContact(
   candidates: LeadCandidate[],
   opts: { defaultPipelineId?: string | null } = {},
@@ -69,8 +44,7 @@ export function resolveActiveLeadForContact(
   }
 
   // Um único negócio aberto não é ambíguo, esteja em que pipeline estiver:
-  // é o negócio da pessoa. Exigir o pipeline default aqui deixaria de rotear o
-  // caso mais comum de quem usa um pipeline só (que não é o default).
+  // é o negócio da pessoa.
   if (abertos.length === 1) {
     return { routed: true, leadId: abertos[0]!.id };
   }
@@ -104,17 +78,6 @@ export function resolveActiveLeadForContact(
 /**
  * A lista JÁ tem de vir filtrada por `organization_id` — esta função é pura e
  * não consulta o banco, então não consegue verificar tenancy sozinha.
- *
- * Por que falhar alto em vez de confiar no chamador: o resultado daqui vira uma
- * ESCRITA em `crm_lead_activities` com FK para o lead. Uma lista misturada faria
- * a função rotear a atividade de um tenant para o negócio de OUTRO — e o
- * vazamento pareceria decisão correta, porque ela "decidiu certo" com a lista
- * que recebeu. Erro de tenancy que passa despercebido é o mais caro do repo
- * (`CLAUDE.md`: toda query tenant-aware filtra `organization_id` explicitamente).
- *
- * Lança em vez de devolver `routed: false`: candidato de outra org não é
- * ambiguidade de negócio, é bug de quem chamou — e bug de chamador tem de
- * estourar no desenvolvimento, não virar linha silenciosa no `event_log`.
  */
 function assertMesmaOrg(candidates: LeadCandidate[]): void {
   if (candidates.length < 2) return;
@@ -128,9 +91,7 @@ function assertMesmaOrg(candidates: LeadCandidate[]): void {
 
 /**
  * O mesmo negócio duas vezes (principal E relacionado) conta uma vez só, como
- * principal. A rota da lista recusa o principal como participante, mas o
- * principal do negócio pode mudar depois do vínculo; sem isto, a cópia
- * empataria consigo mesma e o roteamento viraria "ambíguo" por nada.
+ * principal.
  */
 function semRepetir(candidates: LeadCandidate[]): LeadCandidate[] {
   const porId = new Map<string, LeadCandidate>();

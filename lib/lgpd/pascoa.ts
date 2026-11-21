@@ -1,11 +1,4 @@
-/**
- * O Domingo de Páscoa no calendário gregoriano — Meeus/Jones/Butcher.
- *
- * Uma implementação SÓ para os dois países que têm feriado móvel: Portugal
- * (#2410) e Brasil (#2413) derivam daqui a Sexta-feira Santa, o Corpo de Deus e
- * o Carnaval. Duas cópias divergiriam no primeiro ajuste — e a divergência
- * apareceria como um prazo de LGPD contado num calendário e afirmado no outro.
- */
+/** O Domingo de Páscoa no calendário gregoriano — Meeus/Jones/Butcher. */
 
 /** Mês (1–12) e dia do Domingo de Páscoa do ano. */
 export function pascoaDoAno(ano: number): { mes: number; dia: number } {

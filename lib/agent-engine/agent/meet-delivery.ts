@@ -83,10 +83,7 @@ export function createMeetDeliveryHandler(deps: {
         const row = rows[0];
         const url = meetVideoUrl(row?.meeting_url);
         // ⛔ A EXIGÊNCIA DE LINK VALE SÓ ONDE O LOCAL É O MEET, e a assimetria é
-        // deliberada: visita e ligação não têm sala, e recusar a entrega delas
-        // por falta de link era o que mantinha compromisso presencial fora do
-        // CRM. Onde o local É o Meet, o link continua obrigatório — mandar uma
-        // reunião sem como entrar nela é pior que não mandar.
+        // deliberada:
         const ehMeet = row?.location_kind === "google_meet";
         if (!row || row.archived_at || (ehMeet && !url)) {
           await settle("blocked:channel");
@@ -108,9 +105,7 @@ export function createMeetDeliveryHandler(deps: {
           channelSessionId: row.channel_session_id,
           crmDailyLimit: row.daily_message_limit,
           body: textoDoCompromisso({
-            // O motivo viaja no payload do job, posto por quem enfileirou. Sem
-            // ele, `primeiro_envio` — o comportamento de antes desta mudança, e
-            // o certo para toda entrega que já estava na fila.
+            // O motivo viaja no payload do job, posto por quem enfileirou.
             motivo: (job.payload.motivo as MotivoDaEntrega | undefined) ?? "primeiro_envio",
             startsAt: row.starts_at,
             timeZone: row.time_zone,
@@ -171,28 +166,19 @@ export function createMeetDeliveryHandler(deps: {
 
 /**
  * O código do veto do `runBeforeSend` no vocabulário de `fn_meet_delivery_settle`
- * (`blocked:<motivo>`). A lista do banco é FECHADA: motivo fora dela lança
- * `meet_reason_invalid`, o settle cai no `retry` e a entrega termina `failed`.
+ * (`blocked:<motivo>`). A lista do banco é FECHADA:
  */
 export function motivoDoBloqueioDaEntrega(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
   // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
-  // entrega procurar um descadastro que não existe; `force_human` é o nome
-  // exato, e já está na lista do banco.
+  // entrega procurar um descadastro que não existe;
   if (code === "atendimento_com_humano") return "force_human";
   if (code.startsWith("lgpd_")) return "lgpd";
   if (code === "messaging_window_closed") return "limits";
   return "guardrail";
 }
 
-/**
- * ⚠️ MANTIDA, e agora DELEGANDO.
- *
- * Ela é exportada e há teste em cima dela. Reescrever o corpo aqui criaria DUAS
- * réguas para o mesmo texto, e duas réguas divergem na primeira mudança.
- * `url` obrigatório aqui, porque todo chamador atual tem link — quem não tem
- * chama `textoDoCompromisso` direto.
- */
+/** ⚠️ MANTIDA, e agora DELEGANDO. */
 export function meetingDeliveryBody(
   startsAt: string,
   timeZone: string,

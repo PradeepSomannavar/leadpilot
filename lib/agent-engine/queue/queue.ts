@@ -1,18 +1,6 @@
 /**
  * Fila durável no Postgres do harness — FOR UPDATE SKIP LOCKED com lane por contact_id
- * (F2-03; stack.md §3, blueprint 8.6). Primitivas puras: enqueue, claim, complete,
- * fail e reaper. O worker-loop de produção chega na F2-04.
- *
- * Claim em DUAS etapas (stack.md §3 "Claim da fila"):
- *   a) dedup por lane DENTRO do lote via DISTINCT ON — sem isso, 2 jobs pending do
- *      MESMO lead no mesmo lote violariam a unique parcial e o 23505 abortaria o
- *      lote INTEIRO (starvation no hot path);
- *   b) FOR UPDATE SKIP LOCKED + UPDATE para 'running' (attempts incrementa AQUI).
- * O índice parcial uniq_job_queue_one_running_per_contact fica de CINTO: na corrida
- * residual entre workers o 23505 é capturado e o claim perde só a rodada.
- *
- * Sem imports de RUNTIME de propósito: o worker de teste do SIGKILL roda este
- * módulo direto no Node 22 (type stripping), que não resolve especificador .js→.ts.
+ * (F2-03; stack.md §3, blueprint 8.6). Primitivas puras:
  */
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
@@ -128,9 +116,7 @@ export interface ClaimOptions {
 
 /**
  * O mesmo canal que o handler usa: payload direto ou conversa do atendimento,
- * sempre da organização e do contato do job. Comparar o id como texto mantém
- * payload malformado fora do canal, sem derrubar a rodada com um cast de UUID.
- * Compartilhado com o watchdog para o claim não voltar a usar outra régua.
+ * sempre da organização e do contato do job.
  */
 export const CANAL_DO_JOB_SQL = `coalesce(
          j.payload->>'channel_session_id',
@@ -141,10 +127,7 @@ export const CANAL_DO_JOB_SQL = `coalesce(
 
 /**
  * O watchdog retém em lotes; o claim precisa respeitar a trava também entre
- * dois ticks. Go-live segura só o retorno que o negócio inicia. Canal fora do
- * ar e os demais holds de saúde seguram tanto retorno quanto resposta.
- * O claim retém o job, além de recusá-lo: a liberação precisa encontrar as
- * marcas mesmo quando o humano resolve o aviso antes do próximo watchdog.
+ * dois ticks. Go-live segura só o retorno que o negócio inicia.
  */
 const JOB_SEM_HOLD_DE_CANAL_SQL = `(j.kind not in ('inbound_turn', 'followup_turn')
       or not exists (
@@ -211,48 +194,11 @@ const CLAIM_SQL = `
 
 /**
  * Claima até `batchSize` jobs respeitando o cap global (`maxConcurrency`): a soma de
- * jobs 'running' no banco nunca passa do cap. O advisory xact lock serializa só o
- * claim (milissegundos), nunca o processamento — e por contar no banco vale até para
- * N processos no MESMO Postgres (o worker de teste do SIGKILL usa isso).
- * ponytail: cap é do daemon único; se um dia houver N daemons em bancos separados,
- * vira knob agregado por daemon.
+ * jobs 'running' no banco nunca passa do cap.
  */
 /**
  * Quantos MILISSEGUNDOS faltam até o próximo job ficar claimável — `null` quando
- * não há nenhum `pending`. É o relógio que o loop consulta ANTES de abrir o claim.
- * Inclui job sob hold ainda sem marca: acorda UMA vez para o claim retê-lo.
- * Depois, `run_after = 'infinity'` faz o relógio dormir, sem girar em falso.
- *
- * Um `select` só, sem `connect`, sem `begin` e sem advisory lock: o claim custa 5
- * statements e 638 B de egress por rodada (medido no protocolo, fila vazia), e
- * numa instalação ociosa ele rodava 4×/s para sempre — a issue #258. Este aqui
- * custa 1 statement e 54 B, e é servido por `idx_job_queue_claim` (o parcial de
- * `status='pending'` que já existe): Index Only Scan, 1 buffer, 0,010 ms medidos
- * com 50 mil linhas na tabela — não degrada com o histórico.
- *
- * A garantia não é "o claim nunca perde um job por causa desta leitura". Ela é
- * MAIS FRACA e é a verdadeira: como a leitura é uma FOTO (o `now()` dela é o
- * instante da própria transação), um job que vence entre a foto e o despertar
- * fica esperando — mas só até a próxima foto, porque nada no produto tira uma
- * linha de `pending`+vencida. Ou seja: **a foto nunca esconde um job por mais de
- * um `QUEUE_POLL_INTERVAL_MS`**. Medido: 1.300 estados de fronteira em fuzz
- * diferencial contra o `claimJobs` real, zero casos de job escondido.
- *
- * Três armadilhas, todas com caso em tests/invariants/queue-relogio.test.ts:
- *   - o `case when` é OBRIGATÓRIO: `greatest(NULL, 0)` no Postgres devolve 0, não
- *     NULL — sem ele a fila VAZIA se disfarçaria de "job vencido" e o loop
- *     voltaria a girar no ritmo curto, que é exatamente o defeito da issue;
- *   - o clamp segura `run_after = 'infinity'`, que o hold do session-watchdog
- *     grava (`session-watchdog.ts`), e que estouraria o `int4` do cast. Ele
- *     clampa o TIMESTAMP, e não o resultado, e a ordem NÃO é estilo: em
- *     Postgres 15 e 16 `'infinity'::timestamptz - now()` é um ERRO do servidor
- *     (`cannot subtract infinite timestamps`), então um `least()` aplicado ao
- *     resultado nunca chega a rodar. Medido nos dois: pg15 devolve o erro,
- *     pg17 devolve `infinity`. Enquanto o piso declarado era pg17 isto era
- *     latente; num Postgres 15 quebra o RELÓGIO do worker
- *     (`workers/agent-worker/main.ts`), que é quem chama esta função.
- *     Guardado por `tests/unit/aritmetica-de-timestamp-infinito.test.ts`;
- *   - o `::int` faz o pg devolver `number`; sem ele viria `string` de `numeric`.
+ * não há nenhum `pending`.
  */
 export async function faltaParaOProximoJob(pool: Pool): Promise<number | null> {
   const { rows } = await pool.query<{ falta_ms: number | null }>(
@@ -279,9 +225,7 @@ export async function faltaParaOProximoJob(pool: Pool): Promise<number | null> {
 export async function claimJobs(pool: Pool, opts: ClaimOptions): Promise<JobRow[]> {
   const client = await pool.connect();
   // #2506: consulta que estoura o query_timeout rejeita a promessa mas NÃO destrói
-  // o socket (pg 8.23, fora do modo pipeline). Liberado com release() sem erro, este
-  // cliente volta ao pool com a transação antiga aberta e é reemprestado nela — o
-  // próximo dono roda dentro da transação do anterior. O finally lê daqui.
+  // o socket (pg 8.23, fora do modo pipeline).
   let erroNaTransacao: Error | undefined;
   try {
     await client.query('begin');
@@ -314,9 +258,7 @@ export async function claimJobs(pool: Pool, opts: ClaimOptions): Promise<JobRow[
 
 /**
  * Conclui o job DENTRO de uma transação e expõe o client dela: escrita de estado e
- * emissão do próximo evento acontecem no MESMO commit do complete (blueprint 8.6).
- * Se o lease foi perdido (reaper devolveu o job após visibility timeout e outro
- * worker o re-claimou), NADA é commitado — exactly-once de efeito.
+ * emissão do próximo evento acontecem no MESMO commit do complete (blueprint 8.6). …
  */
 export async function completeJob<T = void>(
   pool: Pool,
@@ -353,20 +295,7 @@ export async function completeJob<T = void>(
   }
 }
 
-/**
- * Devolve o job à fila após falha (attempts já foi incrementado no claim). Excedeu
- * `max_attempts` → 'dead' + escalação humana em agent_inbox_items (kind='job_dead'), no
- * MESMO statement (atômico). Devolve null se o lease já não era deste worker.
- *
- * Backoff exponencial no retry (10s, 20s, 40s, 80s, capado em 120s — chave em
- * `attempts`, já pós-incremento do claim): sem isso `run_after` fica intocado e
- * o job cai `pending` já vencido, então o próximo `claimJobs` (poll de poucos
- * segundos) o repega na hora. Contra um erro transitório de rate limit (TPM da
- * OpenAI, por ex.) isso queima as 5 tentativas em menos de 1s — o rate limit não
- * teve NENHUM tempo pra ceder entre uma tentativa e outra, e o job morre por um
- * incidente que um minuto de espera resolveria sozinho. Caso real desta VPS,
- * 2026-08-31: 49 jobs mortos em rajadas de poucos segundos, todos por TPM.
- */
+/** Devolve o job à fila após falha (attempts já foi incrementado no claim). */
 export async function failJob(
   db: Queryable,
   jobId: string,
@@ -409,10 +338,7 @@ export async function failJob(
 
 /**
  * Cancela o job em definitivo (status 'failed', terminal) — veto PERMANENTE de
- * negócio (ex.: 403 is_blocked no sink, F2-06): não é incidente de sistema, então
- * nem retry nem 'dead' + alerta crítico (seria ruído de inbox para um opt-out).
- * A razão fica em last_error (normalizada — nunca conteúdo de mensagem).
- * Devolve null se o lease já não era deste worker.
+ * negócio (ex.: 403 is_blocked no sink, F2-06):
  */
 export async function cancelJob(
   db: Queryable,
@@ -433,9 +359,7 @@ export async function cancelJob(
 
 /**
  * Devolve o job a 'pending' com run_after adiado SEM consumir attempts (desfaz o
- * incremento do claim): espera de SESSÃO (resposta 'queued' do CRM, F2-06) não é
- * falha do job — sessão fora por horas não pode matar mensagem de lead saudável.
- * Devolve null se o lease já não era deste worker.
+ * incremento do claim):
  */
 export async function rescheduleJob(
   db: Queryable,
@@ -445,19 +369,7 @@ export async function rescheduleJob(
     delayMs: number;
     reason: string;
     acquiredAt?: string;
-    /**
-     * Chaves a gravar no `payload` do MESMO job no MESMO update (#3383).
-     *
-     * O adiamento pela janela de resposta deixa o rastro `adiado_por_janela`
-     * aqui — é ele que o drain lê para recusar a carona da rajada num job que
-     * já não deveria estar dormindo, e que o `PUT /api/v1/ai/pacing` usa para
-     * acordar quem está na fila. Junto do reagendamento de propósito: são duas
-     * faces do MESMO fato, e em statements separados existiria um intervalo em
-     * que o job já está adiado e ainda sem rastro (ou ao contrário).
-     *
-     * `||` do jsonb não pisa em chave alheia do payload (`held_run_after` do
-     * session-watchdog, `ultima_inbound_vista` do anti-resposta-dupla).
-     */
+    /** Chaves a gravar no `payload` do MESMO job no MESMO update (#3383). */
     payloadPatch?: Record<string, unknown>;
   },
 ): Promise<JobRow | null> {
@@ -484,8 +396,7 @@ export async function rescheduleJob(
 
 /**
  * Reaper do visibility timeout: job 'running' com locked_at mais velho que o timeout
- * é de um worker morto — volta a 'pending' (re-claim) ou, se já esgotou max_attempts,
- * vira 'dead' + agent_inbox_items. Timeout é knob (QUEUE_VISIBILITY_TIMEOUT_MS, env.ts).
+ * é de um worker morto — volta a 'pending' (re-claim) ou, se já esgotou max_attempts …
  */
 export async function reapExpiredJobs(
   db: Queryable,

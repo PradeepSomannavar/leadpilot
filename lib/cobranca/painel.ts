@@ -55,11 +55,7 @@ export interface DadosDoPainel {
   planosParaTroca: PlanoParaTroca[];
   /** IANA da empresa (`organizations.timezone`): as datas do painel e do recado saem nele. */
   fuso: string | null;
-  /**
-   * O que o "Assinar" precisa saber: QUEM cobra — o provedor da assinatura; sem
-   * ele, o da instalação (D-8) — e o CNPJ do cadastro, só se o dígito confere,
-   * para pré-preencher o documento que o Asaas exige.
-   */
+  /** O que o "Assinar" precisa saber: QUEM cobra — o provedor da assinatura; */
   checkout: { provedor: ProvedorDeCobranca | null; documentoDoCadastro: string | null };
 }
 
@@ -74,9 +70,7 @@ interface PlanoLido extends PlanoParaTroca {
 
 /**
  * O que o painel da empresa mostra (spec da cobrança §9). `orgId` vem da
- * sessão, nunca do corpo. LANÇA em qualquer leitura que falha: o painel não
- * afirma uso nem estado que não leu. `cobranca_planos` é da instalação (sem
- * `organization_id`): a lista toda é pequena e alimenta a troca de plano.
+ * sessão, nunca do corpo. LANÇA em qualquer leitura que falha:
  */
 export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): Promise<DadosDoPainel> {
   const { data: a, error } = await db
@@ -125,9 +119,7 @@ export async function lerPainelDaAssinatura(db: SupabaseClient, orgId: string): 
     plano: plano
       ? {
           id: plano.id, nome: plano.nome, preco_cents: plano.preco_cents, moeda: plano.moeda, intervalo: plano.intervalo,
-          // o teto de cada recurso DERIVA da declaração do plano (planos.ts): a
-          // linha que não trouxe uma coluna lança aqui, em vez de a tela mostrar
-          // "sem limite" para um SELECT que só esqueceu o campo.
+          // o teto de cada recurso DERIVA da declaração do plano (planos.ts):
           ...limitesDaTela(declararPlano(plano)),
         }
       : null,

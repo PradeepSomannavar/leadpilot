@@ -1,32 +1,4 @@
-/**
- * FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO.
- *
- * Quem lê a descrição que a visão paga escreve (`media_derived_text` de
- * `type='image'`) são as IAs e as integrações. O atendente vê a própria foto na
- * Inbox (`components/inbox/media/MediaRenderer.tsx`) e só lê texto derivado de
- * áudio. Numa empresa sem NENHUM leitor, a descrição era gasto sem consumidor —
- * medido em produção de 15 a 30/10: 38 chamadas de visão, 23,4% do custo de LLM
- * do período, todas numa empresa assim.
- *
- * Quem lê "por meio de um agente" só conta quando o agente QUER ver a foto: a
- * opção `ai_agent_versions.image_vision_enabled` (migration 9108, ligada por
- * padrão). A empresa cujos agentes desligaram a opção, e que não tem leitor sem
- * agente, não paga a visão — "as pessoas querem que a IA possa ver as imagens que
- * o cliente envia; fora isso não precisa; e isso precisa ser opcional" (dono, 31/10).
- *
- * Três peças, uma fonte:
- *   - o `media-persist-worker` ADIA a foto (status `skipped`, marca
- *     `metadata.derivacao_adiada`) quando o knob está em `defer` (o padrão) e a
- *     empresa não tem leitor;
- *   - o dreno do turno REABRE as fotos adiadas da conversa antes do primeiro
- *     turno, e espera por elas — se o agente do turno vê imagens;
- *   - o cron `media-leitura-adiada` reabre, de 5 em 5 minutos, as adiadas das
- *     empresas que passaram a ter leitor (follow-up, rascunho, caso, REST, MCP,
- *     Meta — quem lê fora do dreno).
- *
- * Fica fora de `derivable.ts` porque aquele módulo vai para o bundle do cliente
- * (MediaRenderer) e não pode carregar SQL.
- */
+/** FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO. */
 import type pg from "pg";
 
 import { vendaPeloCanalLigada } from "@/lib/conversoes/venda-pelo-canal";
@@ -46,10 +18,7 @@ export const CHAVE_PEDIDA_EM = "derivacao_pedida_em";
 
 /**
  * Chaves de `messages.metadata` que só o servidor escreve, e em que o dreno, o
- * cron e os workers confiam. Quem grava `metadata` vindo do cliente
- * (`POST /api/v1/messages`) as tira antes: um valor forjado em
- * `derivacao_pedida_em` derrubava a consulta de espera do dreno (cast) e calava
- * a IA da própria empresa, e um `derivacao_adiada` forjado pedia visão paga.
+ * cron e os workers confiam.
  */
 export const CHAVES_DA_DERIVACAO = [CHAVE_ADIADA, CHAVE_PEDIDA_EM, "media_derived_motivo"] as const;
 
@@ -62,11 +31,7 @@ export function semChavesDaDerivacao(metadata: Record<string, unknown> | undefin
 
 /**
  * A âncora só vira data (`::timestamptz`) quando o texto casa este ISO-8601 — o
- * formato que `jsonb_build_object(…, now())` grava, em qualquer fuso — e a data
- * existe no calendário (29 de fevereiro só em ano bissexto). Um padrão só de
- * FORMA deixaria passar `2026-02-31`, que o Postgres recusa no cast. O mesmo
- * texto roda no motor de regex do Postgres (parâmetro da consulta de espera).
- * ponytail: anos 2000–2099, porque a âncora é escrita por now(); alargue antes de 2100.
+ * formato que `jsonb_build_object(…, now())` grava, em qualquer fuso — e a data …
  */
 export const ANCORA_ISO_8601 =
   "^(?:20[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)" +
@@ -80,30 +45,12 @@ export const MOTIVO_SEM_LEITOR =
 /** Fotos reabertas por empresa (cron) ou por conversa (dreno) numa rodada. */
 export const LOTE_DE_REABERTURA = 100;
 
-/**
- * Idade máxima da foto que o CRON reabre com o knob em `defer`.
- *
- * O dreno não usa esta janela: ele reabre na hora em que um agente vai ler a
- * conversa, até a janela de histórico desse agente — idade não importa ali. O
- * cron serve quem lê fora do dreno (follow-up, rascunho, caso, REST, MCP, Meta),
- * e todos leem as últimas mensagens de uma conversa. O mais longe que um deles
- * alcança sozinho é o follow-up de silêncio: `threshold_minutes` e
- * `max_silence_minutes` têm teto de 10.080 minutos (7 dias,
- * lib/followup/api-schemas.ts). Foto mais velha que isso numa empresa que acabou
- * de ganhar leitor é descrita quando a conversa voltar (o dreno), não de lote.
- * Sem esta janela, ligar a opção num agente pagava visão de meses de fotos, 100
- * a cada 5 minutos, que ninguém ia abrir.
- *
- * ponytail: janela fixa; o caso que fica de fora é o REST/MCP lendo foto de mais
- * de 7 dias, adiada antes de a empresa ganhar leitor — vira knob se alguém medir.
- */
+/** Idade máxima da foto que o CRON reabre com o knob em `defer`. */
 export const JANELA_DO_CRON_DIAS = 7;
 
 /**
  * `MEDIA_VISION_WITHOUT_READER`: o padrão é `defer` (a trava ligada). Só
- * `always`, a válvula do operador, a desliga e descreve toda foto. Ausente, vazio
- * ou grafia torta ficam no padrão: quem perde descrição com a trava ligada é só
- * quem não a lê, e o agente que lê decide pela própria opção.
+ * `always`, a válvula do operador, a desliga e descreve toda foto.
  */
 export function adiarSemLeitorLigado(valor: string): boolean {
   return valor.trim().toLowerCase() !== "always";
@@ -111,10 +58,7 @@ export function adiarSemLeitorLigado(valor: string): boolean {
 
 /**
  * Cada arquivo que contém `media_derived_text`, e o componente do predicado de
- * `haLeitorDaDescricao` que cobre a leitura dele. A cerca
- * `tests/unit/leitores-da-descricao-de-midia.test.ts` reprova quando aparece
- * arquivo novo sem entrada aqui: leitor novo que não é coberto pelo predicado
- * perderia a descrição de foto em empresa sem leitor.
+ * `haLeitorDaDescricao` que cobre a leitura dele.
  */
 export const LEITORES_DA_DESCRICAO: Record<string, string> = {
   "lib/agent-engine/agent/contexto-do-atendimento.ts": "agent that sees images",
@@ -144,39 +88,11 @@ export const LEITORES_DA_DESCRICAO: Record<string, string> = {
   "lib/types/messaging.ts": "tipo",
   "lib/messaging/media/leitura-adiada.ts": "this map",
   // A máscara do texto retido (#4500): lê a coluna só para saber se HÁ texto a
-  // esconder e devolve `null` no lugar. Não entrega descrição a ninguém — pelo
-  // contrário, é o caminho que a tira do payload —, então não pede componente
-  // novo no predicado.
+  // esconder e devolve `null` no lugar.
   "lib/messaging/texto-retido.ts": "only masks",
 };
 
-/**
- * A empresa tem quem QUEIRA a descrição de uma foto?
- *
- * Por meio de um agente: agente não arquivado (pausado conta) cuja versão vigente
- * tem `image_vision_enabled`. A vigente é a PUBLICADA — é ela que atende; o
- * rascunho de um agente publicado só roda no "Testar", que não recebe foto. O
- * agente que nunca publicou conta pelo rascunho (é o que vai ao ar), e o que não
- * tem versão nenhuma conta como antes (na dúvida, descreve). Caso aberto de agente
- * no ar, fluxo de follow-up ativo e inscrição conduzida por agente leem por meio do agente
- * dono deles (o caso nasce no turno, com `agent_id`; o gatilho automático com nó
- * de IA só inscreve com um agente publicado armando o fluxo) e por isso não
- * contam sozinhos: contavam como componentes próprios, e com isso qualquer
- * follow-up ligado anulava a opção de todos os agentes.
- *
- * Sem agente: token de API vivo, conexão de anúncio, modo external, venda pelo
- * canal e a inscrição viva SEM agente (`agent_id` nulo: inscrição manual ou por
- * webhook, cujo nó `ai_classify` lê com o modelo da organização). Esses ficam
- * como estavam. E o caso aberto cujo agente NÃO está no ar (sem agente,
- * arquivado, pausado ou sem versão publicada): a conversa do caso responde à
- * equipe com a persona padrão da organização, que vê as fotos
- * (`conversa-do-caso/persona.ts`, a mesma régua de `estadoDoAgente`).
- *
- * Sem linha da organização, responde `true`: na dúvida, descreve.
- *
- * ponytail: a inscrição sem agente conta mesmo quando o grafo é só de texto fixo
- * (que não lê a descrição); separar exige ler o grafo, como `fluxoPedeAgente`.
- */
+/** A empresa tem quem QUEIRA a descrição de uma foto? */
 export async function haLeitorDaDescricao(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
@@ -217,12 +133,7 @@ export async function haLeitorDaDescricao(
 
 /**
  * Reabre fotos adiadas (as mais novas primeiro) e pede a descrição pelo MESMO
- * evento do persist (`media.derive_requested`), num comando só. O UPDATE
- * reconfere a marca na linha travada: dreno e cron concorrentes nunca emitem
- * duas vezes. `media_storage_path is not null` deixa de fora o que a LGPD ou a
- * retenção zeraram. `derivacao_pedida_em` é a âncora do teto de espera do dreno.
- * `maxIdadeDias` deixa de fora a foto que chegou antes disso (`JANELA_DO_CRON_DIAS`).
- * Devolve quantas reabriu.
+ * evento do persist (`media.derive_requested`), num comando só.
  */
 export async function reabrirLeituraAdiada(
   db: Pick<pg.Pool, "query">,
@@ -257,8 +168,7 @@ export async function reabrirLeituraAdiada(
 
 /**
  * Empresas OPERANTES com foto adiada reabrível — a varredura do cron, servida
- * pelo índice parcial (vazio na maioria das instalações). Organização parada
- * não gasta visão; quando volta, a rodada seguinte a alcança.
+ * pelo índice parcial (vazio na maioria das instalações).
  */
 export async function organizacoesComLeituraAdiada(db: Pick<pg.Pool, "query">): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(

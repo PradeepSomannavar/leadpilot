@@ -10,16 +10,7 @@ export function respondePelaUltimaRecebida(provider: string | null | undefined):
   return provider === "waha";
 }
 
-/**
- * O endereço da resposta quando a ficha tem telefone extra (Spec 31 §B4): o chat
- * da última mensagem RECEBIDA na conversa, para a resposta voltar pelo número que
- * a pessoa usou. Fica aqui, na fronteira de canal, porque só o WAHA guarda o chat
- * no id da mensagem: Meta e Zernio respondem pelo principal, como hoje, e quem
- * chama não precisa saber qual canal é qual (`pnpm lint:channels`).
- *
- * Devolve `null` — e quem chama segue a regra de sempre — para grupo, para outro
- * canal, para ficha sem extra e para número que saiu da ficha.
- */
+/** O endereço da resposta quando a ficha tem telefone extra (Spec 31 §B4): */
 export async function enderecoDaUltimaRecebida(
   client: SupabaseClient,
   args: {

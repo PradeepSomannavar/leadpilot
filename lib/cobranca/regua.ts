@@ -1,27 +1,8 @@
-/**
- * A RÉGUA DA COBRANÇA, PURA (spec da cobrança do revendedor §3.2, D-5, D-6).
- *
- * Diz o que fazer com UMA assinatura agora: nada, reativar, suspender, avisar
- * ou cancelar no provedor. Sem banco e sem relógio: `agora` é injetado, e quem
- * age é `aplicarRegua` (`lib/cobranca/sincronizar.ts`), só por funções SQL
- * idempotentes. As garantias, cada uma com caso em `regua.test.ts`:
- *   - ninguém é suspenso sem o aviso final DESTA dívida gravado há ≥ 48 h
- *     corridas — a data de calendário não conta;
- *   - com provedor, nunca se suspende com leitura de mais de 1 h;
- *   - teste grátis vencido sem pagamento vira dívida (não é acesso eterno), e
- *     NÃO espera a tolerância de D-5 quando não há cobrança em jogo (nenhuma
- *     assinatura viva no provedor): o limite é o aviso final + 48 h (#2753);
- *   - a tolerância nunca fica abaixo de 5 dias, digite o dono o que digitar;
- *   - suspensão administrativa é do dono: a régua não avisa nem reativa.
- */
+/** A RÉGUA DA COBRANÇA, PURA (spec da cobrança do revendedor §3.2, D-5, D-6). */
 import type { AvisoDaRegua, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
 import { ehOperante, tipoDaSuspensao } from "@/lib/organizacao/operante";
 
-/**
- * Boleto e Pix levam até 1 dia útil, e um fim de semana entra no meio (D-5).
- * O piso vale para a dívida de QUEM TEM PAGAMENTO no jogo — nunca para o trial
- * vencido, que a régua separa em `dividaDoTeste` (#2753).
- */
+/** Boleto e Pix levam até 1 dia útil, e um fim de semana entra no meio (D-5). */
 export const PISO_DA_TOLERANCIA_DIAS = 5;
 
 const HORA_MS = 3_600_000;
@@ -98,9 +79,7 @@ export function decidirRegua(
   }
 
   // A suspensão inicial restringe acesso enquanto o primeiro pagamento não chega.
-  // Não é uma dívida vencida nem deve gerar lembretes de inadimplência. Só vale
-  // para quem ESTÁ suspensa por cobrança: depois do "Dar prazo" a empresa volta
-  // a operar sem ter pago, e a régua precisa avisar e suspender de novo.
+  // Não é uma dívida vencida nem deve gerar lembretes de inadimplência.
   if (a.entradaPendente && a.estado !== "ativa" && suspensao === "cobranca") return decisao(NADA);
 
   // Teste grátis sem provedor que acabou: vira dívida desde o fim do teste. Com
@@ -129,13 +108,7 @@ export function decidirRegua(
 
   if (debito !== null) {
     // Dívida do teste (#2753): nasceu no fim do teste e não há cobrança em jogo
-    // — nenhum provedor (nunca houve checkout), ou `vencida_desde` É o fim do
-    // teste (estado.ts, `doTesteVencido`) e nenhuma assinatura viva no provedor.
-    // Sem boleto nem Pix esperando compensação, a tolerância de D-5 não cabe:
-    // vale o aviso final + 48 h. Com assinatura viva há cobrança em jogo (no
-    // Asaas o 1º boleto vence no próprio fim do teste e fica PENDING até
-    // compensar): é o caso de D-5, e ele espera a tolerância. A entrada paga
-    // (D-16) grava `trial_ate` = criação sem ter havido teste.
+    // — nenhum provedor (nunca houve checkout), ou `vencida_desde` É o fim do …
     const dividaDoTeste =
       !a.entradaPendente &&
       (!a.temProvedor ||
@@ -143,8 +116,7 @@ export function decidirRegua(
     const origem: OrigemDaDivida = estado === "cancelada" ? "cancelamento" : dividaDoTeste ? "teste" : "atraso";
     if (suspensaPorCobranca) {
       // Um e-mail de "suspensa" e silêncio para sempre não recupera receita: um
-      // lembrete por semana. `debitoDesde` = agora − 7 d faz a função SQL aceitar
-      // o MESMO aviso de novo só quando o anterior é mais velho que isso.
+      // lembrete por semana.
       const desdeOUltimo = t - (a.ultimoAvisoEm?.getTime() ?? 0);
       return decisao(
         desdeOUltimo > LEMBRETE_DA_SUSPENSAO_MS

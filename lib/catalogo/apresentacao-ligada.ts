@@ -13,11 +13,7 @@ export async function apresentacaoDoCatalogoLigada(
 
 /**
  * Oferecer `present_catalog_items` neste turno? Só com a capacidade ligada E ao
- * menos uma apresentação ativa: ferramenta que só pode recusar gasta passo do
- * modelo. A capacidade vem primeiro para a empresa desligada não pagar a consulta.
- *
- * Erro de banco fecha a porta e o turno segue pelas outras ferramentas: o recurso
- * opcional não pode derrubar o atendimento.
+ * menos uma apresentação ativa:
  */
 export async function apresentacaoOferecidaNoTurno(
   admin: SupabaseClient,

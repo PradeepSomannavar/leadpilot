@@ -1,42 +1,4 @@
-/**
- * O DISJUNTOR DO JEV — para de bater num fornecedor que não está respondendo.
- *
- * O dreno de eventos roda os handlers em série. Com o Jev fora do ar, cada
- * mensagem pagaria o teto inteiro (1,5 s) antes de a reserva assumir, e uma
- * chave revogada seria reenviada a cada mensagem do dia. O disjuntor corta
- * isso: depois de falhar, o Jev fica de fora por um tempo e a reserva assume
- * no mesmo milissegundo, sem rede.
- *
- * ═══ AS REGRAS ═══
- *
- *  - 3 falhas SEGUIDAS abrem por 5 minutos. Depois disso a próxima chamada
- *    passa; se falhar de novo, reabre na hora (a contagem só zera com sucesso).
- *  - Limite de taxa e sobrecarga abrem NA HORA: o próprio fornecedor pediu para
- *    esperar. Vale o `retry-after` dele, ou 60 s sem cabeçalho, com teto de
- *    10 minutos — um cabeçalho absurdo não desliga o Jev pelo dia.
- *  - `sem_credencial` não conta: é configuração, não falha, e nada saiu para a
- *    rede. `disjuntor_aberto` também não, pelo mesmo motivo.
- *
- * ═══ POR QUE EM MEMÓRIA ═══
- *
- * O dreno é um processo Node de vida longa na VPS, então o estado sobrevive
- * entre rodadas. Reiniciar o processo zera o disjuntor, e o pior efeito disso é
- * UMA tentativa a mais — não vale uma tabela.
- *
- * ═══ O QUE É DA CONTA, E O QUE É DA TAREFA ═══
- *
- * Chave recusada, crédito esgotado, limite de taxa e sobrecarga são da CONTA:
- * valem para toda tarefa, e o disjuntor delas é da organização. O resto é de
- * UMA tarefa: a pergunta recusada (`contrato_invalido` — a API derruba a
- * chamada inteira quando uma pergunta vem malformada, e a das outras está
- * certa), a demora (`provedor_indisponivel`) e a resposta ilegível. A demora
- * era da organização, e o sucesso de uma tarefa a zerava: o roteador, a
- * pergunta mais pesada, podia estourar o teto em todo turno sem o disjuntor
- * dele abrir nunca, enquanto três demoras só dele cortavam o clima e a
- * manipulação. Numa queda de verdade cada tarefa abre o seu depois das três
- * dela. Quem chama sem tarefa (a string da organização) fica no disjuntor da
- * organização para tudo, como antes.
- */
+/** O DISJUNTOR DO JEV — para de bater num fornecedor que não está respondendo. */
 import type { MotivoDaAusencia } from "./cliente";
 
 /** As falhas da CONTA — ver o cabeçalho. */
@@ -61,8 +23,7 @@ interface EstadoDoDisjuntor {
 export type AlvoDoDisjuntor = string | { organizationId: string; tarefa: string };
 
 // ponytail: um Map por processo. Chave = organização, ou organização+tarefa
-// para a pergunta recusada. Cresce até organizações × tarefas e encolhe a cada
-// sucesso.
+// para a pergunta recusada.
 const estados = new Map<string, EstadoDoDisjuntor>();
 
 function chaves(alvo: AlvoDoDisjuntor): { daOrganizacao: string; daTarefa: string | null } {
@@ -82,9 +43,7 @@ export function podeTentar(alvo: AlvoDoDisjuntor, agora: number = Date.now()): b
 
 /**
  * Quantas falhas seguidas o Jev acumula para quem chama — as da conta e as da
- * tarefa, que o sucesso da tarefa zera juntas. Com o disjuntor aberto nada sai
- * para a rede e a conta não sobe, então ela mede tentativas reais: é o que o
- * worker usa para separar tropeço de queda.
+ * tarefa, que o sucesso da tarefa zera juntas.
  */
 export function falhasSeguidas(alvo: AlvoDoDisjuntor): number {
   const { daOrganizacao, daTarefa } = chaves(alvo);

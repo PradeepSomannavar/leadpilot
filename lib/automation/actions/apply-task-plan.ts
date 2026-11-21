@@ -1,18 +1,4 @@
-/**
- * Ação `apply_task_plan` — aplicar um PLANO de tarefas ao negócio (#1752).
- *
- * A sequência mora em `organizations.settings.task_plans` e toda a regra
- * (leitura, idempotência, ordem, marca na timeline) mora em
- * `lib/tarefas/plano.ts`, junto do caminho que a tela vai usar quando a
- * cadastros existir — dois executores escritos à mão divergiriam no primeiro
- * ajuste, e a divergência aqui é invisível: os dois "aplicam o plano", só que
- * um deles duplica tarefa.
- *
- * O `detail` diz o que o operador precisa para depurar a regra: quantas
- * tarefas nasceram, ou que a aplicação já tinha acontecido (aí o `status`
- * segue `success` — repetir a regra não é erro, é o contrato da
- * idempotência).
- */
+/** Ação `apply_task_plan` — aplicar um PLANO de tarefas ao negócio (#1752). */
 import { registerAction } from "@/lib/automation/actions";
 import { portaDaAplicacao } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -43,9 +29,7 @@ async function execute(
 
   if (!resultado.ok) {
     // Mesma régua do `create_task`: falha de INSERT/leitura é `failed` (infra,
-    // reenviar adianta); plano inexistente, negócio sem dono ou sem alvo são
-    // recusa de CONFIGURAÇÃO — dizer "failed" ensinaria o operador a reenviar
-    // uma regra que nunca vai funcionar como está.
+    // reenviar adianta);
     if (resultado.codigo === "falha") {
       return { type: "apply_task_plan", status: "failed", error: resultado.erro ?? "falha" };
     }

@@ -1,26 +1,4 @@
-/**
- * MCP read tool: a análise que o sistema já fez do site da empresa prospectada.
- *
- * A auditoria é gravada em `prospecting_candidates.data.site` (lib/prospecting/
- * site-enrich.ts) e até aqui só chegava ao agente na PRIMEIRA mensagem, pelo
- * `montarDadosDeAbordagem`. Esta ferramenta deixa o agente consultá-la em
- * qualquer momento da conversa, e devolve o que a tela "Auditoria do site"
- * mostra: classe, raio-X, problemas, nota do Google e a estratégia de abordagem
- * que o próprio sistema monta (`estrategiaDoCandidato`, a mesma função que o
- * envio e a prévia usam).
- *
- * SÓ LEITURA. Não grava, não envia, não cria nada.
- *
- * ─── De quem é o contato ───
- * Nenhum parâmetro vem do modelo. O contato é `ctx.contatoDoTurno`, contexto de
- * CONFIANÇA injetado pelo runtime. Sem ele (HTTP, MCP externo) a ferramenta não
- * consulta nada: contato arbitrário nunca é lido.
- *
- * ─── O texto de terceiros ───
- * O `conteudo_resumo` é texto raspado do site da empresa. Só aparece no campo
- * `trecho_do_site_dado_nao_instrucao`, e o nome do campo diz que é dado. A
- * estratégia, os problemas e os rótulos são texto DO PRODUTO, não raspado.
- */
+/** MCP read tool: a análise que o sistema já fez do site da empresa prospectada. */
 import {
   OFERTAS_DA_CAMPANHA,
   ROTULOS_DAS_OFERTAS,
@@ -124,10 +102,7 @@ function textoOuNulo(valor: unknown, teto: number): string | null {
 
 /**
  * A linha mais recente (a lista chega ordenada do mais novo) que tem veredito
- * EFETIVO — a MESMA regra da tela e do envio (`siteEfetivo`): o gravado quando
- * existe e é válido; o "sem site" derivado quando a empresa não informou site
- * (não há rede a fazer, então não há o que gravar). `data.site` malformado não
- * lança: a linha cai para a derivação e, sem ela, não conta.
+ * EFETIVO — a MESMA regra da tela e do envio (`siteEfetivo`):
  */
 export function escolherAuditada(
   linhas: ReadonlyArray<LinhaDaAnalise>,

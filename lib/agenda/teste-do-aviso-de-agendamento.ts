@@ -1,20 +1,4 @@
-/**
- * "ENVIAR TESTE" do aviso de agendamento: o número e, se houver, o grupo.
- *
- * Cada destino passa pela MESMA fila de condições do aviso de caso
- * (`enviarAvisoDeTeste`), um depois do outro. O grupo sai pela mesma conexão
- * que acabou de mandar ao número, então o anti-ban pede o intervalo de ~1,2 s
- * entre os dois: em vez de devolver "espere" para quem clicou uma vez, o teste
- * espera esse intervalo e tenta o grupo de novo, quantas vezes precisar, até
- * `ESPERA_MAXIMA_DO_GRUPO_MS` contados da primeira tentativa. Uma só não
- * basta: o pacing sorteia o jitter de novo a cada consulta, então o `liberaEm`
- * da segunda resposta pode cair depois do da primeira. O espaçamento continua
- * valendo; o teste só espera por ele. Teto diário não é esperado: ele só libera
- * no dia seguinte.
- *
- * O grupo é destino EXTRA, como no envio real: o desfecho dele vem separado e
- * nunca muda o do número.
- */
+/** "ENVIAR TESTE" do aviso de agendamento: o número e, se houver, o grupo. */
 import {
   enviarAvisoDeTeste,
   type DepsDoAvisoDeTeste,

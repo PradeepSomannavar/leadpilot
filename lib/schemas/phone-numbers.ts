@@ -1,8 +1,6 @@
 /**
  * Zod source-of-truth para phone_numbers (números/DID de VoIP por org).
- * `trunk_endpoint` não entra aqui: é o mesmo troncal Asterisk para toda a
- * plataforma hoje (infra compartilhada, não escolha da organização) — o
- * backend grava o valor de VOIP_TRUNK_ENDPOINT, a tela nem pergunta.
+ * `trunk_endpoint` não entra aqui:
  */
 import { z } from "zod";
 

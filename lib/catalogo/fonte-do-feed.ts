@@ -1,14 +1,11 @@
 /**
  * A FONTE DO CATÁLOGO POR FEED vista de fora (#3587, PR #4179; módulo
- * `catalogo_por_feed`, doc 322 A): o que a rota, o cron e a tela de Produtos
- * combinam sobre `catalog_feed_sources`.
+ * `catalogo_por_feed`, doc 322 A):
  */
 
 /**
  * O `ref_kind` do aviso da Central "o catálogo por feed não está sincronizando".
- * Um aviso aberto por organização: o cron abre na 3ª falha seguida e resolve na
- * primeira leitura que dá certo; a rota resolve quando a pessoa aplica o feed
- * pela tela.
+ * Um aviso aberto por organização:
  */
 export const REF_DO_AVISO = "catalog_feed_source";
 
@@ -22,11 +19,7 @@ export interface ResumoDaFonte {
 const contagem = (valor: unknown): number =>
   typeof valor === "number" && Number.isFinite(valor) && valor >= 0 ? valor : 0;
 
-/**
- * `ultimo_resumo` (jsonb) lido num lugar só. Quem grava são dois: o cron
- * (`ResultadoDaFonte`) e a rota (o resumo da aplicação) — os dois trazem estas
- * quatro contagens. Qualquer outra forma vira zero, nunca exceção na tela.
- */
+/** `ultimo_resumo` (jsonb) lido num lugar só. Quem grava são dois: */
 export function resumoDaFonte(bruto: unknown): ResumoDaFonte | null {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return null;
   const r = bruto as Record<string, unknown>;
@@ -52,8 +45,7 @@ export interface FonteDoFeedNaTela {
 
 /**
  * Só o host: a URL do feed costuma levar o token de acesso do sistema da
- * revenda (`?token=…`, caminho com chave), e quem atende não precisa dele para
- * saber de onde o catálogo vem. `URL.host` já deixa de fora `usuario:senha@`.
+ * revenda (`?token=…`, caminho com chave), e quem atende não precisa dele para …
  */
 export function urlMascarada(url: string): string {
   try {
@@ -65,9 +57,7 @@ export function urlMascarada(url: string): string {
 
 /**
  * A linha de `catalog_feed_sources` no formato da tela. A máscara mora AQUI,
- * no servidor, e não no componente: esconder no navegador ainda entregaria a
- * URL inteira no payload da página. A RLS segue deixando a empresa toda LER a
- * linha (decisão do contribuidor, mantida); o que muda é o que a tela entrega.
+ * no servidor, e não no componente:
  */
 export function fonteDoFeedNaTela(
   linha: {

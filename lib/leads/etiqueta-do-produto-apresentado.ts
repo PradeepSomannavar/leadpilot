@@ -1,35 +1,4 @@
-/**
- * O produto que o assistente APRESENTOU vira etiqueta do negócio.
- *
- * ─── Por que o sinal é o envio, e não o modelo ──────────────────────────────
- *
- * O fluxo de acompanhamento escolhe o modelo aprovado pela etiqueta do NEGÓCIO
- * (a condição `tag` do grafo lê `crm_leads.tags` do negócio mais recente do
- * contato). Pedir ao modelo que ponha a etiqueta com a ferramenta de etiquetas
- * não é confiável nem medível: ele esquece, e ninguém vê que esqueceu. Já o
- * envio da mensagem com `produto_codigo` é determinístico — o código resolveu um
- * produto ATIVO do catálogo (`prepararFotosDoProduto`) e o canal devolveu
- * "enviada". É esse fato que etiqueta, não a memória do modelo.
- *
- * ─── O que esta função garante ──────────────────────────────────────────────
- *
- * - O negócio é o ÚNICO aberto do contato. Zero abertos: não há onde pendurar.
- *   Mais de um: não adivinha — etiquetar o negócio errado mandaria o
- *   acompanhamento do produto errado, que é o defeito que isto existe para
- *   fechar. Quem decide "qual é o aberto" é `resolveActiveLeadForContact`, o
- *   mesmo ponteiro contato→negócio do resto do motor.
- * - Não duplica: o `update` só acrescenta se a etiqueta não está lá, na MESMA
- *   instrução — sem janela entre ler e escrever para uma edição humana
- *   simultânea se perder.
- * - Respeita o teto de 20 etiquetas do editor (`conversationTagsSchema`):
- *   passar dele seria gravar o que a tela recusa.
- * - Deixa rastro onde as outras escritas de etiqueta deixam: o evento
- *   `lead.tag_added` (o mesmo do PATCH do negócio e da automação — é ele que os
- *   webhooks e as automações escutam) e uma linha na linha do tempo do negócio.
- *
- * Quem chama trata tudo como best-effort: a mensagem ao cliente JÁ saiu quando
- * isto roda, e nenhuma falha aqui pode desfazê-la nem atrasá-la.
- */
+/** O produto que o assistente APRESENTOU vira etiqueta do negócio. */
 import type pg from "pg";
 
 import { TAMANHO_MAXIMO_DA_TAG, normalizarTag, normalizarTags } from "@/lib/contacts/tag-normalizada";
@@ -46,8 +15,7 @@ export type EtiquetaDoProduto =
       etiqueta: string;
       /**
        * O que NÃO saiu do rastro, se algo não saiu. A etiqueta já está gravada —
-       * o evento e a linha do tempo falham para dentro, cada um por si, e quem
-       * chama registra no log do turno.
+       * o evento e a linha do tempo falham para dentro, cada um por si, e quem …
        */
       falhasDoRastro: string[];
     }
@@ -134,8 +102,7 @@ export async function etiquetarNegocioComProdutoApresentado(
     falhasDoRastro.push(`${onde}: ${(err instanceof Error ? err.message : String(err)).slice(0, 120)}`);
 
   // O MESMO evento que o PATCH do negócio e a automação emitem quando uma
-  // etiqueta entra: é por ele que webhook e automação ficam sabendo. A origem do
-  // atendimento é carimbada pelo próprio `emit_event`, no banco.
+  // etiqueta entra: é por ele que webhook e automação ficam sabendo.
   try {
     await pool.query(`select public.emit_event($1, $2, $3, $4::jsonb, $5::jsonb, $6)`, [
       "lead.tag_added",

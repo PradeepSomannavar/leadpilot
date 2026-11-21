@@ -1,61 +1,4 @@
-/**
- * OS PONTOS DO SISTEMA QUE USAM IA — a lista única.
- *
- * ## Por que este arquivo existe
- *
- * O DeskcommCRM chama modelo de linguagem em vários lugares — quantos, quem
- * responde é `PONTOS_DE_IA.length`, não esta frase. Até aqui, QUAL modelo
- * cada um usava estava espalhado por três pilhas que não se falavam
- * (`runModelCall` com BYOK por org, `lib/ai/gateway.ts` por variável de
- * ambiente, `lib/ai/runtime/agent.ts` com um terceiro `switch`) e por sete
- * variáveis de ambiente. Não havia lugar nenhum onde a pergunta "quem usa IA
- * aqui, e com qual chave?" tivesse resposta.
- *
- * A consequência não era teórica. Três casos medidos neste repo:
- *
- *  - Um tenant com Anthropic como padrão e um agente publicado em OpenAI
- *    mandava `gpt-5-mini` para o endpoint da Anthropic; o turno inteiro morria
- *    antes de o agente responder, e a tela não mostrava nada
- *    (`lib/agent-engine/agent/aux-model-args.ts`).
- *  - A transcrição de áudio recebia a chave da Anthropic — o Whisper é da
- *    OpenAI — e recusava toda tentativa, com a chave certa no `.env`
- *    (`workers/media-derive-worker.ts`).
- *  - A descrição de imagem usa o modelo de conversa da organização; se ele não
- *    enxerga imagem, a descrição volta vazia e ninguém é avisado
- *    (`workers/media-derive-worker.ts`).
- *
- * Os três têm a mesma forma: uma escolha de modelo feita longe de quem sofre a
- * consequência, sem superfície para configurar e sem rastro para diagnosticar.
- *
- * ## O que este registro é (e o que não é)
- *
- * É a fonte de verdade de QUAIS pontos existem, o que cada um faz em português
- * de gente, e QUE CAPACIDADE o modelo escolhido precisa ter. Não é onde a
- * escolha mora: a escolha é por organização e vive no banco
- * (`ai_purpose_bindings`). Este arquivo é o catálogo contra o qual essa escolha
- * é validada.
- *
- * Ele alimenta três consumidores: a tela de provedores (`/app/ai/providers`), a
- * tela de execuções (`/app/ai/runs`) e a validação de compatibilidade que
- * impede escolher um modelo sem ferramentas para o ponto que precisa delas.
- *
- * ## A regra que o mantém honesto
- *
- * `tests/unit/pontos-de-ia-completude.test.ts` varre o código e reprova nos
- * dois sentidos: ponto que o código chama e não está aqui (ponto oculto, o
- * problema original), e ponto que está aqui e nenhum código chama (botão que
- * não controla nada, que é pior — gasta a confiança do operador numa tela que
- * mente). Ao adicionar uma chamada de modelo nova, este arquivo entra no mesmo
- * commit.
- *
- * ## Granularidade: por que um ponto por chamada, e não por grupo
- *
- * A tela agrupa por papel para não assustar quem não é engenheiro, mas o
- * registro — e o binding no banco — é por PONTO. Isso não é rigor gratuito: o
- * roteiro do produto prevê modelos locais, e um modelo local pequeno só é
- * confiável quando é especialista em uma tarefa só. Agrupar no armazenamento
- * fecharia essa porta; agrupar só na exibição a mantém aberta.
- */
+/** OS PONTOS DO SISTEMA QUE USAM IA — a lista única. */
 
 /** O papel que o ponto cumpre — é como a tela agrupa, para quem não é engenheiro. */
 export type PapelDeIa =
@@ -93,14 +36,7 @@ export const PAPEIS: Record<PapelDeIa, { rotulo: string; explicacao: string }> =
   },
 };
 
-/**
- * O que o modelo escolhido precisa saber fazer. Campo ausente = não exige.
- *
- * É o que transforma o painel de "lista de nomes bonitos" em guarda real: o
- * catálogo da OpenRouter declara `tools` em `supported_parameters` e as
- * modalidades em `architecture.input_modalities`, então a compatibilidade é
- * checada com dado do provedor, não com uma tabela nossa que envelhece.
- */
+/** O que o modelo escolhido precisa saber fazer. Campo ausente = não exige. */
 export interface CapacidadeExigida {
   /** Chamar ferramentas. Sem isso o ponto não cria lead nem move o funil. */
   tools?: boolean;
@@ -112,17 +48,7 @@ export interface CapacidadeExigida {
   embeddingDims?: number;
 }
 
-/**
- * Onde o ponto grava telemetria hoje. `nenhum` é dívida — ver Frente 2.
- *
- * `ai_invocations` NÃO está aqui de propósito: a migration 0130 a depreciou e
- * `lib/ai/log-invocation.ts` passou a gravar em `llm_calls`. Enquanto o valor
- * existia no tipo, três pontos continuaram declarando-o e o registro — o
- * artefato que existe para responder "quem usa IA aqui, e onde isso fica
- * registrado" — apontava para uma tabela que ninguém mais escreve. Tirá-lo do
- * union é o que faz o `tsc` reprovar a volta, em vez de depender de alguém
- * reparar.
- */
+/** Onde o ponto grava telemetria hoje. `nenhum` é dívida — ver Frente 2. */
 export type DestinoDeTelemetria =
   | "llm_calls"
   | "ai_agent_runs"
@@ -141,32 +67,14 @@ export interface PontoDeIa {
   emissor: string;
   /**
    * O que o USUÁRIO vê quando este ponto falha. É a coluna que faz a tela de
-   * execuções responder "por que falhou" a quem não lê mensagem de erro —
-   * escrita em consequência de negócio, nunca em jargão.
+   * execuções responder "por que falhou" a quem não lê mensagem de erro …
    */
   sintomaDeFalha: string;
   /**
    * Ponto que NÃO aceita troca de modelo, com a razão por escrito. A tela
-   * mostra o cadeado junto da razão: sem ela, o operador conclui que o produto
-   * é limitado, em vez de entender que a troca quebraria algo em silêncio.
+   * mostra o cadeado junto da razão:
    */
-  /**
-   * Ponto que o produto resolve sozinho — a escolha do painel não se aplica.
-   *
-   * `usa` diz o que ele de fato chama, em par fechado: serve para o que NÃO
-   * tem degrau. `escada` é o caso contrário — o ponto não tem resposta própria,
-   * e o resolvedor devolve o degrau que quem chamou decidiu
-   * (`entrada.transcricao`). Marcar `escada` é o que impede a tela de voltar a
-   * anunciar um `whisper-1` fixo para quem transcreve pelo modelo de conversa
-   * da organização (#2190).
-   *
-   * `opcoes`, quando presente, é o menu FECHADO de serviços entre os quais o
-   * painel deixa escolher — fechado porque o ponto não fala a API de chat. Com
-   * `escada`, o menu só escolhe o degrau 0 dela (ver `escada-de-transcricao.ts`);
-   * a escolha grava em `ai_purpose_bindings` como qualquer outra. A PRIMEIRA
-   * opção é a padrão: é nela que o painel abre quando o efetivo não casa com
-   * nenhuma (`CartaoDoPonto`).
-   */
+  /** Ponto que o produto resolve sozinho — a escolha do painel não se aplica. */
   fixo?: {
     razao: string;
     usa?: { provider: string; modelId: string };
@@ -176,9 +84,7 @@ export interface PontoDeIa {
   registraEm: DestinoDeTelemetria;
   /**
    * O ponto sabe ser decidido pelo Jev (`lib/ai/decisao/`), que devolve decisão
-   * tipada em vez de texto. Só marque o ponto que TEM chamador do Jev:
-   * `tests/unit/pontos-de-ia-decisao-rapida.test.ts` cobra os dois lados, porque
-   * ponto marcado sem chamador é botão que não controla nada.
+   * tipada em vez de texto.
    */
   decisaoRapida?: {
     primitiva: "score" | "choice" | "noul";
@@ -189,10 +95,7 @@ export interface PontoDeIa {
 
 /**
  * Ids dos dois pontos que gravam em `llm_calls` FORA do seam, por insert direto
- * do worker de mídia — constante, para o `purpose` gravado e o id daqui não
- * divergirem (a tela de Execuções rotula a linha pelo id). As entradas abaixo
- * seguem com o id LITERAL, porque testes ancoram o recorte do ponto nele;
- * `midia-grava-custo-em-llm-calls` confere que cada constante casa com uma entrada.
+ * do worker de mídia — constante, para o `purpose` gravado e o id daqui não …
  */
 export const PONTO_TRANSCRICAO_DE_AUDIO = "transcricao_de_audio";
 export const PONTO_VISAO_DE_IMAGEM = "visao_de_imagem";
@@ -223,29 +126,6 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
   },
   {
     // ═══ POR QUE O FOLLOW-UP TEM PONTO PRÓPRIO, separado de `agent_turn` ═══
-    //
-    // O mesmo turno do agente (`executarTurnoDoAgente`, em `inbound-turn.ts`)
-    // roda em dois tipos de trabalho que custam e exigem coisas diferentes:
-    //
-    //  - `inbound_turn` RESPONDE quem escreveu. É ali que o agente opera o CRM
-    //    de verdade — move etapa, grava o pedido —, e o modelo é a
-    //    personalidade dele: fica na versão publicada (`agent_turn`).
-    //  - `followup_turn` RETOMA quem parou de responder — o passo de IA de um
-    //    fluxo de follow-up, ou o retorno que o próprio agente combinou. Não há
-    //    pergunta nova do cliente: o trabalho é quase só escrever.
-    //
-    // Medido numa instalação real (30/09–02/10/2026): os follow-ups eram 31%
-    // do gasto do agente (162 turnos, 3,7¢ cada no modelo da versão publicada).
-    // Comparados em 42 turnos reais, um modelo barato escreveu bem as retomadas
-    // e NÃO operou o CRM (não moveu etapa nem guardou pedido) — então trocar o
-    // modelo do agente inteiro custaria o funil. Trocar só aqui, não.
-    //
-    // A escolha mora no painel, mas SEM escolha nada muda: vale o modelo da
-    // versão publicada, como antes deste ponto existir
-    // (`PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL`, em `resolver.ts`). Exige
-    // ferramentas como `agent_turn`, porque o turno é o mesmo e as ferramentas
-    // do CRM continuam na mão do modelo — a catraca recusa o modelo que não as
-    // sabe usar.
     id: "followup_turn",
     rotulo: "Write the follow-up",
     oQueFaz:
@@ -391,10 +271,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
       "Answers the questions of whoever will decide a case: reads the case, what the team has already decided, and the conversation with the client, and explains in English. It never talks to the client or touches the case.",
     papel: "entender",
     // `exige: {}` porque o ponto roda SEM FERRAMENTA NENHUMA: o servidor monta o
-    // contexto inteiro antes de chamar o modelo. Ferramenta de leitura
-    // alcançaria outros casos e outros contatos da organização; ferramenta de
-    // efeito faria a consulta virar ação. Sem exigência, qualquer modelo barato
-    // serve — e a tela não recusa a escolha por falta de ferramentas.
+    // contexto inteiro antes de chamar o modelo.
     exige: {},
     emissor: "lib/agent-engine/agent/conversa-do-caso.ts",
     sintomaDeFalha:
@@ -422,8 +299,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     id: "followup_classify",
     rotulo: "Read the follow-up reply",
     // As saídas são as que a empresa criou no passo "Classificar (IA)", não uma
-    // lista fixa: "aceitou, recusou ou pediu para falar depois" prometia classes
-    // que o fluxo pode nem ter.
+    // lista fixa:
     oQueFaz:
       "Reads the client's reply to the follow-up message and says which of the outputs you created in the flow it fits — the flow continues through that output.",
     papel: "entender",
@@ -508,8 +384,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
 
   {
     // A conferência de fato (#2231): o ponto é dela (o Jev responde por aqui, e
-    // a credencial é a que resolve), não uma IA de sempre reservada — quem
-    // decide é só o Jev, e sem resposta a frase segue como está (fail-open).
+    // a credencial é a que resolve), não uma IA de sempre reservada — quem …
     id: "afirmacao_de_fato",
     rotulo: "Check factual claims in the reply",
     oQueFaz:
@@ -579,9 +454,7 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
     sintomaDeFalha:
       "You upload a document and it never becomes ready to use; the agent responds without knowing your material.",
     // `nenhum`, e não `llm_calls`: `lib/ai/embed.ts` não chama `logInvocation`
-    // nem passa pelo seam — não há uma linha de telemetria para este ponto em
-    // lugar nenhum. Declarar a tabela certa seria mentir sobre uma cobertura
-    // que não existe; a dívida fica visível com o nome dela.
+    // nem passa pelo seam — não há uma linha de telemetria para este ponto em …
     registraEm: "nenhum",
   },
   {
@@ -613,31 +486,10 @@ export const PONTOS_DE_IA: readonly PontoDeIa[] = [
       razao:
         "This point has no model chosen in the panel: whoever listens to the audio is the transcription ladder, and it decides on each voice note. First this installation's service (TRANSCRIPTION_API_KEY); without it, the OpenAI key with the usual transcription model (whisper-1, or whatever TRANSCRIPTION_MODEL sets); if the organization's conversation provider is OpenRouter, OpenRouter itself transcribes with the same key; and when there's no OpenAI key at all, the organization's conversation model — as long as it declares audio capability, which is how an organization with only Gemini transcribes. Without any of the four, the audio doesn't become text, and the reason appears here. That's why pinning a provider here would erase the next steps. The only choice is to use ElevenLabs (Scribe) before all of them, with the organization's ElevenLabs key; without that key, the order above applies.",
       // ⚠️ POR QUE NÃO HÁ MAIS um par fixo (provider "openai" + "whisper-1")
-      // neste ponto (#2190): o objeto `fixo` vive sem o campo que declarava
-      // esse par.
-      //
-      // Depois da #2189 quem ouve o áudio é a ESCADA
-      // (`lib/messaging/media/escada-de-transcricao.ts`), e a organização SEM
-      // chave OpenAI transcreve pelo próprio modelo de conversa. O par fixo
-      // continuava anunciando `whisper-1` — e o texto ao lado dizendo "exige
-      // uma chave desse serviço" —, ou seja, a tela apontava um caminho que
-      // ninguém vai usar para uma organização que já está ouvindo o áudio. Dois
-      // caminhos anunciados para o mesmo áudio.
-      //
-      // O anúncio certo não cabe num literal: depende de quem chamou. Por isso
-      // o ponto declara `escada: "transcricao"` e o resolvedor devolve o que a
-      // escada decidiu (`entrada.transcricao`); quem roda a escada é a rota do
-      // painel, com a MESMA `decidirTranscricao` do worker. A régua em
-      // `tests/unit/a-tela-e-o-motor-concordam-sobre-imagem.test.ts` compara os
-      // dois lados e reprova a volta de um provider fixo.
+      // neste ponto (#2190):
       escada: "transcricao",
       // O menu é a única escolha que a escada aceita de fora: o ElevenLabs
-      // (Scribe) é o degrau 0 dela, e só vale quando escolhido aqui — ter a
-      // chave do ElevenLabs para a VOZ do agente não é escolher transcrever com
-      // ele. "Automático" é a escada sem o degrau 0; o par openai/whisper-1 é só
-      // a etiqueta gravada dessa escolha, porque não há como apagar um binding
-      // pela tela. Nenhum dos dois é OpenAI-compatível com o outro: o Scribe
-      // mora em `transcription-elevenlabs.ts` (`/v1/speech-to-text`, `xi-api-key`).
+      // (Scribe) é o degrau 0 dela, e só vale quando escolhido aqui — ter a …
       opcoes: [
         { provider: "openai", modelId: "whisper-1", rotulo: "Automatic" },
         { provider: "elevenlabs", modelId: "scribe_v1", rotulo: "ElevenLabs (Scribe)" },
@@ -755,8 +607,7 @@ export const PONTO_POR_ID: ReadonlyMap<string, PontoDeIa> = new Map(
 
 /**
  * Os pontos agrupados como a tela mostra. A ordem dentro de cada papel é a de
- * declaração, que já está escrita na ordem em que o operador pensa (o que o
- * cliente vê primeiro, depois o que sustenta aquilo).
+ * declaração, que já está escrita na ordem em que o operador pensa (o que o …
  */
 export function pontosPorPapel(): Record<PapelDeIa, PontoDeIa[]> {
   const vazio = Object.fromEntries(

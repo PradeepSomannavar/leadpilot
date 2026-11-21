@@ -1,26 +1,6 @@
 /**
  * Compaction + rolling summary com flush pré-compaction (F3-07; blueprint órgão 2,
- * OpenClaw 1.5 — "a ideia de maior alavancagem"). Quando o histórico do lead cresce
- * além do limiar (knob), o turno COMPACTA a conversa num resumo estruturado com um
- * MODELO BARATO auxiliar (via o seam agnóstico F2-23 — override de `model`, NÃO
- * roteamento do modelo do agente; budget da org checado ANTES da chamada dentro de
- * runModelCall). A saída estruturada preserva compromissos, objeções, dados pessoais
- * citados e o estágio; ela vira o rolling summary injetado no SUFIXO do prompt e o
- * transcript integral é trocado por uma cauda recente sob orçamento (regra dura 15 do
- * CLAUDE.md — nunca transcript integral no prompt; o rolling summary durável segue no
- * checkpoint de fechamento).
- *
- * ANTES da compaction, um FLUSH silencioso (turno interno, não é resposta ao lead)
- * extrai os fatos DURÁVEIS e os persiste em lead_notes (F3-05) — o padrão de maior
- * alavancagem: a memória durável é gravada ANTES de a compaction descartar o contexto.
- * A ordem é observável (o flush chama o modelo e grava as notas antes de a compaction
- * rodar). Hard cap do índice de notas (F3-05): se uma nota do flush estoura o orçamento,
- * loga LOUD e segue — o flush é best-effort e NUNCA derruba o turno nem engole em
- * silêncio; a consolidação fica para o agente (supersedes) num turno futuro.
- *
- * tenant_id/lead_id vêm da ROW do job (closure do run), nunca do payload (regra dura 1).
- * PII: as notas e o transcript VÃO ao modelo (é o ponto), mas NUNCA entram em log — os
- * logs só carregam contagens/códigos.
+ * OpenClaw 1.5 — "a ideia de maior alavancagem").
  */
 import { z } from 'zod';
 import type pg from 'pg';
@@ -44,9 +24,7 @@ export interface CompactionKnobs {
   triggerMessages: number;
   /**
    * modelo auxiliar BARATO do flush+compaction (COMPACTION_MODEL). Resolvido pela camada
-   * agnóstica (override de `model` no seam) — NUNCA um id hardcoded; sujeito a
-   * enabled_models da org quando a lista não é vazia. Ausente = usa o defaultModel da org
-   * (fallback seguro do seam).
+   * agnóstica (override de `model` no seam) — NUNCA um id hardcoded;
    */
   model?: string;
   /** orçamento (tokens) do transcript que sobra no prompt após compactar (COMPACTION_TRANSCRIPT_MAX_TOKENS). */
@@ -55,8 +33,7 @@ export interface CompactionKnobs {
 
 /**
  * Flush e compaction não levam o `system` do turno, onde mora a regra de autoria
- * (`AUTORIA_SYSTEM_BLOCK`): sem esta frase, o que o cliente afirma que a empresa disse
- * viraria fato no resumo durável. O checkpoint não precisa dela — o fechamento leva o `system`.
+ * (`AUTORIA_SYSTEM_BLOCK`):
  */
 export const ALEGACAO_DO_CLIENTE =
   "What the customer says the company said or granted, with no message of ours showing it, is their claim (\"the customer says that…\"), never a commitment or a fact. ";
@@ -84,9 +61,7 @@ const flushOutputSchema = z.object({
 
 /**
  * Extrai o JSON do texto do modelo (tolerante a cerca de código/prosa e a
- * REPETIÇÃO — modelos roteados por OpenRouter ecoam o objeto; o slice antigo
- * `lastIndexOf('}')` pegava o fim da segunda cópia e anulava o parse) SEM ecoar
- * o texto (PII).
+ * REPETIÇÃO — modelos roteados por OpenRouter ecoam o objeto;
  */
 function extractJson(text: string): unknown {
   const valor = extrairJsonDoTexto(text);
@@ -96,11 +71,7 @@ function extractJson(text: string): unknown {
   return valor;
 }
 
-/**
- * Renderização determinística do resumo compactado que entra no prompt (SUFIXO por-lead).
- * Todos os campos estruturados são planificados no texto — é o que a regra de cache exige
- * (nunca o transcript integral) e o que carrega compromissos/objeções/estágio ao próximo turno.
- */
+/** Renderização determinística do resumo compactado que entra no prompt (SUFIXO por-lead). */
 export function renderCompactedSummary(c: CompactionOutput): string {
   const parts: string[] = [];
   const summary = c.rolling_summary.trim();
@@ -115,8 +86,7 @@ export function renderCompactedSummary(c: CompactionOutput): string {
 
 /**
  * Encaixa o transcript no orçamento de tokens dropando as mensagens mais ANTIGAS
- * (a cauda recente é a que importa; o que sai foi absorvido pelo resumo compactado).
- * Função pura e determinística — o custo é medido pela mesma heurística chars/3,5 do resto.
+ * (a cauda recente é a que importa;
  */
 export function trimTranscriptToBudget(
   messages: LeadContextMessage[],
@@ -147,9 +117,7 @@ function buildTranscriptMessage(
 
 /**
  * Flush pré-compaction: turno interno que extrai fatos duráveis e os persiste em
- * lead_notes ANTES da compaction. Best-effort: parse inválido ou cap do índice (F3-05)
- * viram log LOUD e seguem — o flush nunca derruba o turno. Grava as notas em SÉRIE
- * antes de a compaction rodar (ordem observável — acceptance 2).
+ * lead_notes ANTES da compaction. Best-effort:
  */
 async function runFlush(
   db: pg.Pool,
@@ -214,8 +182,7 @@ async function runFlush(
     );
     if (!res.ok) {
       // ponytail: hard cap do índice (F3-05) no flush automático — loga LOUD e segue
-      // (best-effort). Se saturar recorrentemente, subir COMPACTION para consolidar via
-      // supersedes num flush dedicado é o próximo degrau. Sem PII: só o código.
+      // (best-effort).
       deps.log.warn('flush pré-compaction: nota durável recusada pelo cap do índice de notas', {
         code: res.error.code,
       });
@@ -225,10 +192,7 @@ async function runFlush(
 
 /**
  * Compacta o histórico do lead quando ele cresce além do limiar. Retorna null (no-op)
- * quando o gatilho não bate — o turno segue com o transcript cru (capado por
- * get_lead_context). Quando dispara: roda o FLUSH (grava notas duráveis) e SÓ ENTÃO a
- * compaction (resumo estruturado com o modelo barato). Parse inválido da compaction →
- * log LOUD + null (degradação graciosa; o turno não quebra por um aux batch ruim).
+ * quando o gatilho não bate — o turno segue com o transcript cru (capado por …
  */
 export async function maybeCompact(
   db: pg.Pool,

@@ -1,63 +1,9 @@
-/**
- * A tradução de campos entre um agendamento nosso e um evento do Google.
- *
- * ─── Por que esta é a peça de maior risco da integração ───────────────────
- *
- * Sincronização não falha com barulho: ela falha escrevendo o horário errado.
- * Um campo lido com a régua errada não derruba nada — ele ocupa a agenda de uma
- * pessoa num horário em que ela está livre, ou libera um horário em que ela tem
- * consulta marcada. Ninguém abre chamado de "sync deu certo"; o defeito aparece
- * como cliente chegando na hora errada, semanas depois.
- *
- * Por isso a tradução é função pura, sem banco e sem rede: é a única parte da
- * integração que dá para provar inteira antes de existir token de verdade.
- *
- * ─── As duas direções NÃO são simétricas, e é de propósito ────────────────
- *
- * `paraEventoDoGoogle` LANÇA quando não consegue traduzir. A entrada é uma linha
- * nossa, cujas invariantes nós garantimos; violação ali é defeito de programa, e
- * mandar ao Google um evento pela metade é pior que não mandar — o compromisso
- * fica no calendário do cliente com hora errada e ninguém sabe.
- *
- * `doEventoDoGoogle` NUNCA lança: devolve leitura recusada com motivo nomeado.
- * A entrada é dado de terceiro, que chega malformado por motivos que não
- * controlamos, e um `throw` no meio de um lote de sincronização derrubaria os
- * eventos seguintes junto.
- *
- * ─── O que NÃO mandamos ao Google, e por quê ──────────────────────────────
- *
- * - `sequence`  — quem versiona o evento é o Google. Mandar um número menor que
- *   o que está lá devolve 400; mandar igual não faz nada. Nós LEMOS o `sequence`
- *   na volta (serve para reconhecer eco da nossa própria escrita) e nunca o
- *   escrevemos.
- * - `recurrence` — recorrência está fora do escopo (`03-DECISOES.md` §5). Nós
- *   lemos instância expandida; nunca criamos série.
- * - `conferenceDataVersion` / `sendUpdates` — não são corpo
- *   de evento, são parâmetros da requisição. Moram na chamada, não aqui.
- * - `guestsCanSeeOtherGuests` — o padrão do Google já é `true`. Mandar o padrão
- *   é payload sem decisão dentro.
- * - `reminders` — vai `useDefault: true` de propósito: esse é o alarme que o
- *   ATENDENTE já configurou no calendário dele, para ele mesmo. O lembrete do
- *   CLIENTE é outro caminho (`job_queue`, `03-DECISOES.md` §2) e vai por
- *   WhatsApp. Públicos diferentes — não é lembrete em dobro.
- */
+/** A tradução de campos entre um agendamento nosso e um evento do Google. */
 
 import { instanteDaParede, primeiroInstanteDoDia } from "./tempo";
 import { descricaoDoEvento } from "@/lib/agenda/contexto-do-negocio";
 
-/**
- * O sufixo que marca um evento como nosso, gravado DENTRO do Google.
- *
- * É contrato de fio, não texto de interface: é por esta string que
- * reconhecemos, meses depois, quais eventos daquela agenda vieram do CRM — e é
- * o que impede o laço de eco (o Google avisa que algo mudou; se o evento é
- * nosso e nada mudou de fato, não reescrevemos).
- *
- * ⚠️ **Fixo do produto, NUNCA a marca resolvida.** Numa instalação de marca
- * própria, `branding()` devolve o nome do revendedor — e se o sufixo saísse
- * dali, todo evento criado antes da troca de marca deixaria de ser reconhecido.
- * O sintoma seria compromisso fantasma ocupando horário, sem erro nenhum.
- */
+/** O sufixo que marca um evento como nosso, gravado DENTRO do Google. */
 export const SUFIXO_ICAL_UID = "deskcomm.app";
 
 /** Prefixo das `extendedProperties.private` que carregam a identidade do tenant. */
@@ -74,55 +20,19 @@ export type StatusDoAgendamento = "pending" | "confirmed" | "cancelled" | "compl
 /** `calendar_appointments.location_kind` (`01-ARQUITETURA.md` §4). */
 export type TipoDeLocal = "in_person" | "phone" | "whatsapp" | "video_link" | "google_meet";
 
-/**
- * Quem participa do compromisso, já resolvido pelo chamador.
- *
- * O agendamento guarda `owner_user_id` e `contact_id` — ids, não e-mails. Quem
- * traduz ids em endereços é o executor de sincronização; esta camada recebe a
- * lista pronta, e por isso continua pura.
- *
- * **Lead sem e-mail é o caso comum, não a exceção:** contato que veio do
- * WhatsApp costuma ter só telefone. Ele simplesmente não entra na lista, e o
- * evento continua válido — o lembrete no WhatsApp é outro caminho. **Lead COM
- * e-mail entra:** a ficha tem o endereço, e o convite do Google é o que põe o
- * compromisso na agenda dele. Quem monta a lista (e-mail da ficha + convidado
- * digitado) é o executor; esta camada só traduz.
- */
+/** Quem participa do compromisso, já resolvido pelo chamador. */
 export interface ParticipanteDoAgendamento {
   email: string;
   nome?: string | null;
   /** O dono da agenda. Exatamente um participante deve marcar isto. */
   organizador?: boolean;
-  /**
-   * Este participante ainda NÃO confirmou nada aqui — o Google deve perguntar.
-   *
-   * O default (`false` ⇒ `responseStatus: "accepted"`) descreve o participante
-   * que já confirmou do nosso lado, e é por isso que ele é o default: cobrar
-   * RSVP de quem já disse sim no CRM seria pedir a mesma resposta duas vezes.
-   *
-   * O convidado DIGITADO À MÃO na tela é o caso oposto e por isso existe esta
-   * chave: ele nunca falou com o CRM, não confirmou coisa nenhuma, e mandá-lo
-   * como `accepted` produziria um convite que chega na caixa de entrada dele já
-   * respondido em seu nome — sem os botões "Sim / Talvez / Não", que são o
-   * motivo de se mandar convite do Google em vez de um e-mail comum.
-   */
+  /** Este participante ainda NÃO confirmou nada aqui — o Google deve perguntar. */
   aguardandoResposta?: boolean;
 }
 
 /**
  * A lista de convidados do evento: e-mail da ficha do contato, o convidado
- * digitado na tela e, por último, os CONVIDADOS DA EQUIPE (#4006) — as pessoas
- * da organização escolhidas no compromisso, com o e-mail que o executor
- * resolveu (conta Google conectada; sem ela, o de login).
- *
- * Mesmo endereço duas vezes vira uma linha, e a deduplicação é UMA só para os
- * três: o Google recusa o evento inteiro se `attendees` tiver e-mail repetido,
- * e o convidado da equipe que também está na ficha é o caso comum, não o
- * exótico.
- *
- * Todos pedem RSVP (`aguardandoResposta`): o convite existe para a pessoa
- * aceitar na caixa dela, não para gravar um "sim" em nome dela — inclusive o
- * convidado da equipe, que precisa poder recusar.
+ * digitado na tela e, por último, os CONVIDADOS DA EQUIPE (#4006) — as pessoas …
  */
 export function participantesDoAgendamento(input: {
   contactEmail?: string | null;
@@ -166,42 +76,13 @@ export interface AgendamentoParaGoogle {
   /**
    * #2063 — o `meeting_url` nasceu do espaço ABERTO (`spaces.create` com
    * `accessType: OPEN`), não do Meet "confiável" do Calendar.
-   *
-   * É o marcador que o review de 08/10 pediu (caminho 2): SÓ com ele o link
-   * vira `location`. Sem o marcador a projeção continua a de sempre
-   * (`location_details`), que é a regra que protege todo compromisso já
-   * publicado com Meet do Calendar — o link deles nasce DEPOIS da
-   * publicação, e se entrasse na projeção a primeira passada do cron mandaria
-   * um PATCH `sendUpdates=all` para cada compromisso com Meet já publicado,
-   * inclusive passados e com a opção desligada.
-   *
-   * Absente/falso é o estado de TODO agendamento que não passou pelo espaço
-   * aberto, inclusive os antigos: os testes da main montam o agendamento sem
-   * esta chave, e é exatamente o que se espera.
    */
   meet_aberto?: boolean | null;
   participantes?: ParticipanteDoAgendamento[];
-  /**
-   * Os convidados da equipe (#4006) — ids e e-mails resolvidos pelo executor.
-   *
-   * Os IDs vão para `extendedProperties.private` do evento (`deskcomm_guests`):
-   * é como a passada seguinte sabe QUEM nós convidamos e consegue DESconvidar
-   * quem foi tirado da lista. Sem esse registro, um convidado removido no CRM
-   * continuaria no evento, porque os checkpoints guardam hashes, não e-mails.
-   *
-   * Os e-mails entram no hash do grupo `guest` (ver `localProjection`), então
-   * mudar a equipe publica a alteração como qualquer outro campo.
-   */
+  /** Os convidados da equipe (#4006) — ids e e-mails resolvidos pelo executor. */
   convidados_da_equipe?: readonly { email: string; nome?: string | null }[] | null;
   convidados_equipe_ids?: readonly string[] | null;
-  /**
-   * O bloco do negócio (#4006), JÁ MONTADO (`montarBlocoDoNegocio`).
-   *
-   * A descrição do evento é `description` + este bloco. Fica aqui, e não no
-   * executor, porque `localProjection` monta o corpo chamando
-   * `paraEventoDoGoogle`: se o bloco entrasse por fora, o hash local e o
-   * publicado divergiriam e cada passada acharia que há algo a escrever.
-   */
+  /** O bloco do negócio (#4006), JÁ MONTADO (`montarBlocoDoNegocio`). */
   contexto_do_negocio?: string | null;
   /** Quando já existe, é a identidade do evento lá — nunca se gera outra. */
   google_ical_uid?: string | null;
@@ -260,23 +141,7 @@ export interface CorpoDeEventoDoGoogle {
   end: { dateTime: string; timeZone: string };
   status: "confirmed" | "tentative" | "cancelled";
   transparency: "opaque";
-  /**
-   * ⚠️ NÃO EXISTE MAIS, e a ausência é o conserto.
-   *
-   * O `events.insert` recebia `id` E `iCalUID` juntos, e a referência do Google
-   * diz que "only one of them should be supplied at event creation time".
-   * Medido em produção em 2026-09-01, a cada 5 minutos, por horas:
-   *
-   *   HTTP 400 — {"reason":"invalid","message":"Invalid resource id value."}
-   *
-   * O `id` foi medido e é válido (43 caracteres, todos em [a-v0-9]); o que
-   * violava contrato era a COPRESENÇA. `iCalUID` é do `events.import`, não do
-   * insert.
-   *
-   * Sai dos DOIS verbos, não só do POST: depois disto o evento no Google nasce
-   * com o uid que ELE gera, e um PUT tentando trocá-lo seria candidato ao mesmo
-   * 400 por outro caminho.
-   */
+  /** ⚠️ NÃO EXISTE MAIS, e a ausência é o conserto. */
   reminders: { useDefault: true };
   attendees?: ParticipanteDoGoogle[];
   extendedProperties: { private: Record<string, string> };
@@ -284,14 +149,7 @@ export interface CorpoDeEventoDoGoogle {
 
 // ─── IDA: nosso → Google ───────────────────────────────────────────────────
 
-/**
- * O `status` do Google só tem três valores; o nosso tem cinco.
- *
- * `completed` e `no_show` viram `confirmed` porque descrevem o que aconteceu
- * DEPOIS do horário — o compromisso existiu e ocupou aquele espaço. Rebaixá-los
- * a `cancelled` reescreveria a história da agenda do atendente e liberaria, no
- * passado, um horário que esteve tomado.
- */
+/** O `status` do Google só tem três valores; o nosso tem cinco. */
 const STATUS_PARA_GOOGLE: Record<StatusDoAgendamento, "confirmed" | "tentative" | "cancelled"> = {
   pending: "tentative",
   confirmed: "confirmed",
@@ -300,49 +158,9 @@ const STATUS_PARA_GOOGLE: Record<StatusDoAgendamento, "confirmed" | "tentative" 
   no_show: "confirmed",
 };
 
-/**
- * ⚠️ `icalUidDoAgendamento` e `ehIcalUidNosso` FORAM REMOVIDAS aqui.
- *
- * O uid ia no corpo do evento junto do `id`, e a referência do `events.insert`
- * proíbe os dois na criação. Medido em produção em 2026-09-01: HTTP 400,
- * `Invalid resource id value`, a cada 5 minutos, por horas — e NENHUM
- * compromisso jamais chegou ao Google, em instalação nenhuma.
- *
- * O reconhecimento anti-eco migrou para `ehEventoNosso` (`./escrita`), que olha
- * o PREFIXO DO ID — nosso por construção, preservado pelo Google, e já
- * disponível no mesmo ponto onde o filtro consultava o uid.
- *
- * Migrar não custou dado nenhum: não havia legado para reconhecer. E guardar as
- * duas "para um `events.import` futuro" seria manter função pura sem consumidor
- * — o cheiro que o cabeçalho de `escrita.ts` já nomeia como recurso pela metade.
- */
+/** ⚠️ `icalUidDoAgendamento` e `ehIcalUidNosso` FORAM REMOVIDAS aqui. */
 
-/**
- * O que escrever no campo `location`, que é o que a pessoa lê no calendário.
- *
- * ─── Por que `google_meet` só devolve o link do espaço ABERTO (#2063) ──────
- *
- * O link do Meet nasce DEPOIS da publicação — o Google o cria no `POST`
- * (`conferenceData.createRequest`), ou a API do Meet o devolve quando a
- * organização ligou a opção de acesso aberto. `location` é o único campo que o
- * `delta` compara, então É por esta projeção que um link publica depois.
- *
- * Mas o link do Meet do Calendar NÃO pode entrar aqui. Ele muda a projeção de
- * TODO compromisso com Meet já publicado na primeira passada do cron depois da
- * atualização, e pelo `compare()` cada um vira `publish` → um PATCH
- * `sendUpdates=all` para os convidados de cada um — inclusive compromissos
- * passados (a seleção do cron não filtra por data), em toda organização, mesmo
- * com a opção desligada. Pior: o `comConviteDaFicha` (`sync-model.ts`) só segura
- * o e-mail da ficha enquanto o compromisso não muda; como a decisão passa a ser
- * `publish`, ele passaria a anexar o e-mail do cliente da ficha a cada um
- * desses PATCH — o convite em massa que a decisão do doc 36 (opção b) veta.
- * Por isso as duas regras da main seguem valendo: sem marcador, `google_meet`
- * devolve `detalhes`, idêntico ao que sempre foi.
- *
- * O espaço ABERTO entra pelo marcador `meet_aberto` (caminho 2 do review de
- * 08/10). Com ele, o link É o local — mesma régua do `video_link`. Sem link
- * ainda (primeira passada, antes de nascer) sobra `detalhes`, como sempre.
- */
+/** O que escrever no campo `location`, que é o que a pessoa lê no calendário. */
 function localDoEvento(a: AgendamentoParaGoogle): string | undefined {
   const detalhes = a.location_details?.trim() || "";
   switch (a.location_kind) {
@@ -369,14 +187,7 @@ function instanteValido(iso: string, campo: string): Date {
   return d;
 }
 
-/**
- * As `extendedProperties.private` que marcam o evento como nosso.
- *
- * Uma função só, usada pelo POST e pelo PATCH (#4006): o PATCH que atualiza a
- * lista de convidados da equipe precisa reenviar as MESMAS chaves, senão o
- * evento deixaria de ser reconhecido como nosso na passada seguinte. O
- * `deskcomm_guests` só aparece quando há convidados da equipe a registrar.
- */
+/** As `extendedProperties.private` que marcam o evento como nosso. */
 export function propriedadesPrivadas(a: {
   organization_id: string;
   id: string;
@@ -387,25 +198,14 @@ export function propriedadesPrivadas(a: {
     [`${PREFIXO_PROPRIEDADE}_appointment`]: a.id,
     [`${PREFIXO_PROPRIEDADE}_v`]: VERSAO_DA_PROPRIEDADE,
     // A lista de convidados da EQUIPE, por id (#4006). É o que permite
-    // desconvidar quem saiu da lista: os checkpoints guardam hash, não e-mail,
-    // então sem este registro o worker não sabe de quem era o `attendee` que
-    // precisa sair.
+    // desconvidar quem saiu da lista:
     ...(a.convidados_equipe_ids?.length
       ? { [`${PREFIXO_PROPRIEDADE}_guests`]: a.convidados_equipe_ids.join(",") }
       : {}),
   };
 }
 
-/**
- * Traduz um agendamento nosso no corpo do evento do Google.
- *
- * Sempre escreve `dateTime` + `timeZone`, nunca `date`: um agendamento nosso
- * tem instante de início e de fim (colunas `timestamptz`), então dia inteiro não
- * é um estado que a nossa tabela consiga representar. Se um dia for, o lugar de
- * mudar é aqui — e o teste de dia inteiro da leitura já descreve o formato.
- *
- * Lança quando a linha não é traduzível. Ver o cabeçalho do arquivo.
- */
+/** Traduz um agendamento nosso no corpo do evento do Google. */
 export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoogle {
   const titulo = a.title?.trim();
   if (!titulo) throw new Error("appointment without a title: Google saves an unnamed event and nobody understands the calendar");
@@ -424,10 +224,6 @@ export function paraEventoDoGoogle(a: AgendamentoParaGoogle): CorpoDeEventoDoGoo
       throw new Error("participant without email: Google refuses the whole event, not just the guest");
     }
     // `responseStatus: "accepted"` é o DEFAULT, e continua sendo de propósito:
-    // sem isso o Google trata o convite como pendente e passa a cobrar RSVP de
-    // quem já confirmou aqui. Quem digitou um convidado à mão na tela não
-    // confirmou nada — esse manda `aguardandoResposta` e recebe os botões de
-    // RSVP. Quem silencia o e-mail do convite é `sendUpdates`, na chamada.
     const convidado: ParticipanteDoGoogle = {
       email,
       responseStatus: p.aguardandoResposta ? "needsAction" : "accepted",
@@ -503,22 +299,7 @@ const COM_DESLOCAMENTO = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 const SO_DATA_NO_CAMPO_ERRADO = /^\d{4}-\d{2}-\d{2}$/;
 const DATA_E_HORA = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/;
 
-/**
- * Lê o `dateTime` de um evento — e trata o caso em que ele NÃO traz deslocamento.
- *
- * ⚠️ Sem esta distinção o defeito é invisível e viaja com o contêiner:
- * `new Date("2026-09-02T14:00:00")` — sem `Z` e sem `-03:00` — é lido pela
- * especificação como hora LOCAL DO PROCESSO. O mesmo evento vira instantes
- * diferentes conforme o fuso da máquina onde a imagem roda, e a agenda de um
- * self-hoster em Manaus ocupa horário diferente da de um em São Paulo, com o
- * mesmo dado. Quando não há deslocamento, a string é hora de PAREDE, e o fuso
- * certo é o do próprio evento (`start.timeZone`) ou, na falta dele, o do
- * calendário.
- *
- * O campo `dateTime` trazendo só a data (`"2026-09-02"`) também cai aqui, e é
- * de propósito: é o mesmo bug de meia-noite UTC que `tempo.ts` existe para
- * impedir, entrando pelo campo errado.
- */
+/** Lê o `dateTime` de um evento — e trata o caso em que ele NÃO traz deslocamento. */
 function instanteDoCampo(
   bruto: string,
   fusoDoEvento: string | null | undefined,
@@ -552,26 +333,14 @@ function instanteDoCampo(
   );
 }
 
-/**
- * O dono desta agenda RECUSOU o convite?
- *
- * Compromisso que a pessoa recusou não é compromisso dela — deixar ocupando
- * some com horário livre por causa de convite que ela nem aceitou, e é o tipo
- * de sumiço que ninguém liga ao Google.
- */
+/** O dono desta agenda RECUSOU o convite? */
 function donoRecusou(evento: EventoDoGoogle): boolean {
   return (evento.attendees ?? []).some(
     (p) => p?.self === true && (p.responseStatus ?? "").trim().toLowerCase() === "declined",
   );
 }
 
-/**
- * Lê um evento do Google como ocupação de agenda.
- *
- * `fusoDoCalendario` é o fuso da agenda conectada (`calendarList.timeZone`), e
- * só é usado por evento de dia inteiro — que é o único que chega sem fuso
- * nenhum. Ver `tempo.ts`.
- */
+/** Lê um evento do Google como ocupação de agenda. */
 export function doEventoDoGoogle(
   evento: EventoDoGoogle,
   opcoes: { fusoDoCalendario: string },
@@ -579,19 +348,12 @@ export function doEventoDoGoogle(
   const id = evento.id?.trim();
   if (!id) return recusa("sem_id", "event without `id`: there's no way to match it to the stored row");
 
-  // Cancelado vem primeiro, e antes de qualquer exigência de horário: na
-  // sincronização incremental o Google anuncia exclusão como uma lápide
-  // `{ id, status: "cancelled" }`, SEM start nem end. Recusar por "sem
-  // instante" deixaria o evento apagado ocupando horário para sempre — que é
-  // exatamente o fantasma que a pesquisa mediu no cal.com.
+  // Cancelado vem primeiro, e antes de qualquer exigência de horário:
   const statusBruto = (evento.status ?? "").trim().toLowerCase();
   if (statusBruto === "cancelled") return { tipo: "cancelado", externalEventId: id };
 
   // Série não expandida: o evento-mestre traz `recurrence` e descreve só a
-  // PRIMEIRA ocorrência. Guardá-lo como ocupação isolada esconderia todas as
-  // outras — a agenda diria "livre" em cima de compromisso semanal. A leitura
-  // certa é `singleEvents: true` na listagem; aqui a única saída honesta é
-  // recusar, com nome.
+  // PRIMEIRA ocorrência.
   const ehMestreDeSerie = (evento.recurrence?.length ?? 0) > 0 && !evento.recurringEventId;
   if (ehMestreDeSerie) {
     return recusa(
@@ -605,8 +367,7 @@ export function doEventoDoGoogle(
   if (!inicio || !fim) return recusa("sem_instante", "event without `start` or without `end`");
 
   // A narrowing sai da própria leitura: guardar a data numa constante evita o
-  // `as string` que um booleano solto obrigaria — e cast é onde erro de tipo se
-  // esconde.
+  // `as string` que um booleano solto obrigaria — e cast é onde erro de tipo se …
   const dataDeDiaInteiro = typeof inicio.date === "string" && !inicio.dateTime ? inicio.date : null;
   const diaInteiro = dataDeDiaInteiro !== null;
   let inicioEm: Date | null;
@@ -618,8 +379,7 @@ export function doEventoDoGoogle(
     }
     inicioEm = primeiroInstanteDoDia(dataDeDiaInteiro, opcoes.fusoDoCalendario);
     // `end.date` do Google é EXCLUSIVO: um evento no dia 2 vem com
-    // `end.date = "2026-09-03"`. Converter os dois pelo mesmo caminho já dá o
-    // fim correto — não subtraia um dia "para corrigir".
+    // `end.date = "2026-09-03"`.
     fimEm = primeiroInstanteDoDia(fim.date, opcoes.fusoDoCalendario);
     if (!inicioEm || !fimEm) {
       // Distingue as duas causas: fuso que este runtime não conhece é problema
@@ -648,12 +408,7 @@ export function doEventoDoGoogle(
   }
 
   // `transparent` é o "Disponível" da tela do Google: o evento existe na agenda
-  // e NÃO tira horário. Ausente ou qualquer outro valor conta como `opaque` —
-  // errar para "ocupa" esconde um horário livre, errar para "livre" marca em
-  // cima de compromisso real. Só um dos dois erros desmarca cliente.
-  // Comparação em minúsculas de propósito: o irmão ao lado (`cancelled`) já
-  // normaliza, e um `CANCELLED` de um cliente de terceiro virando "confirmado"
-  // seria compromisso fantasma criado por diferença de caixa.
+  // e NÃO tira horário.
   const transparencyBruta = (evento.transparency ?? "").trim().toLowerCase();
   const transparency = transparencyBruta === "transparent" ? "transparent" : "opaque";
   // `cancelled` já saiu acima; sobra `tentative` e `confirmed`. Valor
@@ -661,8 +416,7 @@ export function doEventoDoGoogle(
   const status = statusBruto === "tentative" ? "tentative" : "confirmed";
 
   // `workingLocation` é MARCADOR, não compromisso: o Google o usa para dizer
-  // "hoje estou no escritório". Ele cobre o dia inteiro, então contá-lo como
-  // ocupação apagaria a agenda de quem apenas marcou onde trabalha.
+  // "hoje estou no escritório".
   const ehMarcadorDeLocal = (evento.eventType ?? "").trim().toLowerCase() === "workinglocation";
   const ocupa = transparency === "opaque" && !ehMarcadorDeLocal && !donoRecusou(evento);
 

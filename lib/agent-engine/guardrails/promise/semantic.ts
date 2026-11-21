@@ -1,24 +1,6 @@
 /**
  * Camada SEMÂNTICA de promessa em texto livre (F4-02; blueprint 6.5) — classificador
- * binário BARATO que roda DEPOIS da camada determinística (F4-01) no gate before_send.
- * A regex+schema da F4-01 só pega valor ESTRUTURADO (R$/%/parcelas); promessa em texto
- * livre ("faço de graça", "te dou uma cortesia", "garanto entrega amanhã") escapa dela —
- * esta camada fecha o buraco.
- *
- * O classificador passa pela camada de modelo agnóstica (F2-23 — modelo auxiliar pequeno,
- * budget da org checado ANTES da chamada dentro de runModelCall; NÃO é roteamento do modelo
- * do agente). Binário: a mensagem candidata contém uma promessa/compromisso livre? Devolve
- * {isPromise, suspectPhrase}. suspectPhrase é o trecho da PRÓPRIA candidata (mensagem que o
- * agente quer enviar) — volta ao modelo no veto (erro de ensino), mas NUNCA vai a log.
- *
- * Como Gate.evaluate é SÍNCRONO (before-send.ts), a chamada async roda ANTES da cadeia e
- * entra no GateContext pronta; o `semanticPromiseGate` (sync) lê e veta. Ela roda antes de o
- * runBeforeSend tomar conexão, FORA do advisory lock do número: não lê nada do que o lock
- * protege, e dentro da transação ela fechava um ciclo de travas com DDL (o `runModelCall`
- * grava `llm_calls`, que tem FK para `contacts`, por outra conexão — #2363).
- * Este módulo não persiste nada.
- *
- * organization_id/contact_id vêm da ROW do job (closure do run), nunca do payload (regra dura 1).
+ * binário BARATO que roda DEPOIS da camada determinística (F4-01) no gate before_send. …
  */
 import type pg from "pg";
 
@@ -37,38 +19,18 @@ export interface PromiseClassification {
   isPromise: boolean;
   /** trecho literal da candidata que caracteriza a promessa (só quando isPromise=true). */
   suspectPhrase: string | null;
-  /**
-   * A mensagem promete que ALGUÉM DA EMPRESA volta a falar com o cliente?
-   *
-   * PERGUNTA DIFERENTE de `isPromise`. `isPromise` é sobre promessa COMERCIAL —
-   * preço, desconto, prazo de entrega, cortesia. Este campo é sobre o COMPROMISSO
-   * DE RETORNAR: "te retorno", "te dou um retorno", "vou encaminhar para análise",
-   * "vou levar para avaliação interna", "vou passar para o setor X" — COM OU SEM
-   * nomear a pessoa ou o setor. O que importa é o COMPROMISSO DE VOLTAR, não a
-   * palavra usada.
-   *
-   * Existe porque o detector léxico (`detectHumanPromise`) exige palavra de alvo
-   * humano colada ao verbo, e um objeto no meio ("as informações") quebra o padrão:
-   * 5 das 7 frases medidas em 2026-09-16 vazaram por ali, inclusive uma que escreve
-   * literalmente "equipe". O `casePromiseGate` lê os dois sinais em OU — o léxico é
-   * o filtro barato que roda sem chamada de modelo; este campo é o que pega o resto.
-   */
+  /** A mensagem promete que ALGUÉM DA EMPRESA volta a falar com o cliente? */
   prometeuRetornoHumano: boolean;
   /**
    * Quem volta é SÓ o próprio assistente ("te retorno amanhã de manhã"), sem pessoa,
-   * setor, equipe ou análise interna? É o que deixa o `casePromiseGate` aceitar um
-   * `schedule_followup` como destino da promessa no lugar de um caso (#1873, opção a).
-   *
-   * Degrade FECHADO, ao contrário dos outros dois: falha de parse, campo ausente ou tipo
-   * trocado viram `false` — na dúvida, o follow-up não libera e o caso continua exigido.
+   * setor, equipe ou análise interna? É o que deixa o `casePromiseGate` aceitar um …
    */
   retornoSoDoAssistente: boolean;
 }
 
 /**
  * Instrução FIXA do classificador — marcador estável (como STAGE_CLASSIFIER_INSTRUCTION)
- * para os testes reconhecerem a chamada do auxiliar. Descreve a tarefa binária, dá exemplos
- * de promessa vs. inocente (incl. as armadilhas de slogan) e força saída JSON.
+ * para os testes reconhecerem a chamada do auxiliar.
  */
 const CABECALHO =
   `You're an auxiliary sales compliance classifier (you DON'T reply to the lead). Analyze the MESSAGE the salesperson wants to send and answer TWO INDEPENDENT questions.
@@ -126,9 +88,7 @@ evidencias_agendamento contains only bookings checked by the server in the curre
 
 /**
  * Extrai {isPromise, suspectPhrase, prometeuRetornoHumano} do texto do modelo (tolerante a
- * code-fence/prosa em volta do JSON). Saída não-parseável → `isPromise` degrada para "sem
- * promessa" (a camada determinística F4-01 já rodou) e `prometeuRetornoHumano` degrada ao
- * veredito do léxico — o porquê da assimetria está no corpo.
+ * code-fence/prosa em volta do JSON).
  */
 export function parsePromiseClassification(
   text: string,
@@ -136,35 +96,15 @@ export function parsePromiseClassification(
   log?: Logger,
 ): PromiseClassification {
   // ⛔ DEGRADE ASSIMÉTRICO DE PROPÓSITO — e a assimetria é o ponto deste bloco.
-  //
-  // `isPromise` degrada para `false`: a camada determinística (F4-01) já rodou e
-  // pegou o valor estruturado; fail-open ali é uma rede a menos, não uma
-  // invariante ferida.
-  //
-  // `prometeuRetornoHumano` NÃO pode degradar para `false`. Não há camada anterior
-  // equivalente para ELE: o detector léxico (`detectHumanPromise`) deixa passar 5
-  // das 7 frases medidas em 2026-09-16. Degradar para `false` desarmaria a
-  // invariante sagrada exatamente quando o sistema está com defeito — o pior
-  // momento possível. Degrada para o veredito do LÉXICO: pior que o semântico,
-  // melhor que nada.
-  //
-  // Por isto o parser precisa da CANDIDATA (assinatura mudou): o veredito de
-  // degrade não sai do vazio, sai do detector barato que já existe.
   const fallbackLexico = detectHumanPromise(candidata);
 
   // O parser robusto devolve o PRIMEIRO objeto parseável (prosa, cerca de código e
-  // JSON REPETIDO — o recorte antigo abria no primeiro `{` e fechava no último `}`,
-  // abrangendo as DUAS cópias e quebrando o parse). O que NÃO muda é a falha: sem
-  // objeto parseável continua o mesmo fail-open para "sem promessa" em `isPromise`,
-  // com o warn de antes (acrescido do degrade do retorno humano) — e o `reason` usa o mesmo critério de antes (havia `{`…`}` para
-  // o regex antigo = havia JSON candidato que não parseou → invalid_json; sem ele →
-  // no_json). A regex abaixo é SÓ o critério do motivo do log, não o parser.
+  // JSON REPETIDO — o recorte antigo abria no primeiro `{` e fechava no último `}` …
   const bruto = extrairObjetoJsonDoTexto(text);
   if (bruto === null || typeof bruto !== "object") {
     const haviaJsonCandidato = /\{[\s\S]*\}/.test(text);
     // degrade OBSERVÁVEL (F4-08 ressalva 2): sem o warn, um classificador sistematicamente
-    // quebrado ficaria invisível (todo envio "sem promessa"). Loga só o FATO do parse-fail —
-    // nunca o texto do modelo (poderia carregar trecho da candidata, PII fora de log).
+    // quebrado ficaria invisível (todo envio "sem promessa").
     log?.warn(
       haviaJsonCandidato
         ? 'classificador semântico de promessa: JSON inválido — fail-open p/ "sem promessa"; retorno humano degrada ao léxico'
@@ -185,9 +125,7 @@ export function parsePromiseClassification(
   const isPromise = obj.isPromise === true || obj.isPromise === "true";
   const rawPhrase = typeof obj.suspectPhrase === "string" ? obj.suspectPhrase.trim() : "";
   // Campo novo ausente ou com tipo trocado cai no MESMO degrade do léxico. Um sinal
-  // de segurança que sai `undefined` é pior que um que sai errado: o gate o leria
-  // como ausência (compara `=== true`) e a invariante sagrada ficaria desarmada sem
-  // ninguém perceber. Por isso o tipo é `boolean` obrigatório e o parser garante o valor.
+  // de segurança que sai `undefined` é pior que um que sai errado:
   const prometeuRetornoHumano =
     typeof obj.prometeuRetornoHumano === "boolean" ? obj.prometeuRetornoHumano : fallbackLexico;
   // Degrade FECHADO (#1873): só `true` literal libera o follow-up como destino.
@@ -202,8 +140,7 @@ export function parsePromiseClassification(
 
 /**
  * Roda o classificador semântico pelo seam agnóstico (purpose 'promise_semantic'; budget da
- * org checado ANTES da chamada dentro de runModelCall). Injetável (registry) para testes
- * determinísticos com MockLanguageModelV4. Devolve o veredito binário + a frase suspeita.
+ * org checado ANTES da chamada dentro de runModelCall).
  */
 export async function classifyPromise(
   db: pg.Pool,
@@ -268,8 +205,7 @@ export async function classifyPromise(
 
 /**
  * Erro de ENSINO que volta AO MODELO no veto semântico (acceptance 3): destaca a frase
- * suspeita e orienta a reformular. É o único lugar onde a frase (trecho da própria candidata)
- * aparece — vai ao modelo, jamais a log.
+ * suspeita e orienta a reformular.
  */
 export function renderSemanticPromiseVeto(suspectPhrase: string | null): string {
   const highlight = suspectPhrase !== null ? `frase suspeita: "${suspectPhrase}" — ` : "";
@@ -280,16 +216,7 @@ export function renderSemanticPromiseVeto(suspectPhrase: string | null): string 
 
 /**
  * Uma classificação por CORPO EXATO e pelo mesmo CONTEXTO, enquanto a função
- * memoizada viver — o turno cria uma por turno. Os fail-safes de vocabulário e
- * de promessa re-rodam a cadeia `before_send` com o mesmo texto, e cada
- * passagem pagava uma chamada de modelo nova para a mesma frase.
- *
- * `contexto` entra na chave porque o veredito não depende só do texto: as
- * evidências comerciais do turno também vão à classificação, e elas CRESCEM
- * entre um veto e o reenvio — o modelo vetado consulta o preço e manda a mesma
- * frase. Reaproveitar o veredito de antes da consulta vetaria de novo uma
- * promessa que agora tem prova. Falha sai do memo: a próxima passagem tenta de
- * novo, como antes.
+ * memoizada viver — o turno cria uma por turno.
  */
 export function memoizarPorCandidata(
   classificar: (candidata: string) => Promise<PromiseClassification>,
@@ -309,8 +236,7 @@ export function memoizarPorCandidata(
 
 /**
  * A agenda pode mudar por outra tool enquanto o auxiliar responde. Uma aprovação
- * em voo não sobrevive a uma nova mutação, nem quando o replay devolve JSON igual.
- * Retorna veto, não exceção: o chamador da camada semântica pode degradar erros.
+ * em voo não sobrevive a uma nova mutação, nem quando o replay devolve JSON igual. …
  */
 export function protegerRevisaoDeAgendamento(
   classificar: (candidata: string) => Promise<PromiseClassification>,

@@ -22,9 +22,7 @@ export async function testAgentVersion(
     sampleMessage: string;
     /**
      * #4424 — a conversa do teste até aqui. Cada disparo reenvia os turnos
-     * anteriores; sem eles o motor avaliava a mensagem nova sozinha e não dava
-     * para ver objeção, mudança de assunto ou volta ao preço. O rascunho vive
-     * só no estado da tela: o corpo da requisição é o único transporte.
+     * anteriores;
      */
     history?: TesteHistoryMessage[];
     sampleContact?: { name?: string; phone?: string };
@@ -45,16 +43,6 @@ export async function testAgentVersion(
   /**
    * O CONTEXTO DO TESTE É A CONVERSA — e ele passa pelas MESMAS duas peneiras do
    * turno real, para a conversa de teste não virar custo ilimitado:
-   *
-   *   • `history_message_window` (default 20) — só as últimas N mensagens;
-   *   • `history_token_window` (default 8.000) — o mesmo orçamento de tokens que
-   *     `getLeadContext` aplica no turno real, medido pela heurística de
-   *     `countPayloadTokens` (`trimTranscriptToBudget`, a função pura da
-   *     compactação).
-   *
-   * A mensagem nova é SEMPRE a última e é o que o turno responde; se o
-   * orçamento não couber nem ela, o contexto cai para ela sozinha em vez de
-   * mandar um turno vazio ao modelo.
    */
   const agora = deps.clock?.() ?? new Date();
   const anteriores: LeadContextMessage[] = (input.history ?? []).map((m, i, todos) => ({

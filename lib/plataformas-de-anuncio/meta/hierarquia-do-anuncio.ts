@@ -1,47 +1,11 @@
-/**
- * O NOME do anúncio, do conjunto e da campanha — a partir do id do anúncio.
- *
- * Irmão de `insights.ts`, e pelo mesmo motivo que ele existe separado: tudo que
- * sabe o formato do fio mora nesta pasta, e some daqui para dentro se a
- * plataforma mudar. A diferença é a pergunta: `insights.ts` lê MÉTRICA de um
- * período; aqui se lê IDENTIDADE, que não tem período nenhum.
- *
- * ─── Por que uma chamada só, e não três ─────────────────────────────────────
- *
- * A expansão de campo (`adset{id,name}`) traz o pai e o avô no mesmo `GET` do
- * anúncio. Três chamadas encadeadas — anúncio, depois conjunto, depois campanha
- * — custariam o triplo da cota para responder a mesma pergunta, e a conta desta
- * instalação opera no degrau `development_access`, medido (ver o cabeçalho de
- * `insights.ts`). Cota é o recurso escasso aqui, não latência.
- *
- * ─── O campo pedido é CONSERVADOR, de propósito ─────────────────────────────
- *
- * Achado 2 do cabeçalho de `insights.ts`, medido contra a API viva: nome
- * inválido em `fields` devolve erro 100 e derruba a resposta INTEIRA — não é um
- * campo omitido, é a chamada perdida. `name`, `adset` e `campaign` são os três
- * nomes mais antigos e estáveis do objeto de anúncio. Acrescentar qualquer coisa
- * aqui exige sondar contra a conta viva antes, nunca contra a documentação.
- *
- * ─── Cota é TRANSITÓRIA, e a diferença importa ──────────────────────────────
- *
- * O 613 (e a família 80000) significa "pergunte de novo mais tarde", não "este
- * anúncio não existe". Tratar os dois como a mesma coisa gravaria um vazio
- * permanente no cache por causa de uma espera de minutos — e a ficha do contato
- * passaria a mentir para sempre sobre um anúncio que está lá. Quem decide o que
- * cachear é o chamador, e é por isso que a falha sai CLASSIFICADA daqui, pela
- * mesma `classificarErroGraph` que a tela de campanhas já usa.
- */
+/** O NOME do anúncio, do conjunto e da campanha — a partir do id do anúncio. */
 import { logger } from "@/lib/logger";
 import type { ResultadoDeLeitura } from "../types";
 import { classificarErroGraph, montarUrl } from "./insights";
 
 const TEMPO_LIMITE_MS = 20_000;
 
-/**
- * Os três nomes, e nada mais.
- *
- * `id` não é pedido para o anúncio: já o temos: é o que se usou para chamar.
- */
+/** Os três nomes, e nada mais. */
 const CAMPOS = "name,adset{id,name},campaign{id,name}";
 
 /** A forma do objeto de anúncio no fio — só o pedaço que se pediu. */
@@ -106,8 +70,7 @@ export async function lerHierarquiaDoAnuncio(
     }
     const falha = classificarErroGraph(resposta.status, codigo);
     // O id do anúncio entra no log; o token, nunca — nem a `url`, que carrega o
-    // id e nada mais, mas cujo hábito de registrar é o que vaza o token no dia
-    // em que alguém mover o segredo para a query.
+    // id e nada mais, mas cujo hábito de registrar é o que vaza o token no dia …
     logger.warn("[ads.meta.hierarquia] leitura recusada", {
       ad_id: adId,
       status: resposta.status,

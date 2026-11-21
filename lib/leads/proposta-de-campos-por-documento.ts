@@ -1,63 +1,6 @@
 /**
  * O CARD PREENCHIDO A PARTIR DE UM DOCUMENTO (issue #3316) — a régua de
  * proposta de CAMPO DO NEGÓCIO, irmã de `lib/contacts/proposta-de-dado.ts`.
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * Num funil de pós-venda, os dados da viagem (localizador, horários, hotel,
- * apólice) chegam num voucher — e hoje alguém copia campo por campo à mão do
- * PDF para o card. É o passo que fica para depois; sem os dados no card, o
- * agente de IA pergunta ao cliente coisas que o próprio documento responde.
- *
- * Todo fornecedor manda esses dados num documento. LER o documento é o caminho
- * que serve a qualquer operadora, companhia, hotel ou seguradora — sem
- * integração com cada sistema (a issue descarta a alternativa de fornecedor
- * justamente por isso).
- *
- * ─── A DECISÃO QUE MORADAQUI: PROPOR, NUNCA GRAVAR ─────────────────────────
- *
- * Esta função cria LINHAS EM `lead_field_proposals` e NUNCA toca em
- * `crm_leads.custom_fields`. Quem grava é a confirmação humana
- * (`app/api/v1/leads/[id]/field-proposals/[pid]`), que passa pelos valores
- * confirmados pela porta de edição que JÁ existe (`updateLeadHandler`), com a
- * MESMA régua de tipo/lista/`padrao` (#2730/#2521) que a tela usa. Sem este
- * caminho, um voucher com o nome errado do hotel viraria card errado sem
- * ninguém ver — e a confirmação campo a campo é a única coisa que transforma
- * leitura de máquina em dado da operação.
- *
- * ─── O QUE ESTA RÉGUA RECUSA, E POR QUÊ ────────────────────────────────────
- *
- * Recusar cedo é o trabalho principal, igual à irmã de contatos. O documento
- * é lido por um MODELO, e modelo lê errado: proposta que não deveria ter nascido
- * custa atenção humana, e atenção gasta com ruído é o que faz a revisão virar
- * um botão que todos aprovam sem ler. As recusas, cada uma com seu motivo:
- *
- *   - `campo_fora_do_funil` / `campo_do_contato` — a issue manda propor SÓ os
- *     campos de `pipeline.settings.fields`; o campo do CONTATO (#2791) mora em
- *     `contacts.custom_fields` e não é do card.
- *   - `sem_trecho` — sem o trecho de origem a confirmação é um ato de fé: a
- *     tela mostra "valor atual × valor proposto × de onde veio", e a última
- *     coluna é justamente o que permite conferir.
- *   - `fora_da_lista` — `select`/`multiselect`/`searchable_select` gravam o
- *     valor CANÔNICO da opção (#2521); uma sétima grafia de Maceió não vira
- *     proposta, vira pergunta.
- *   - `fora_do_padrao` / `padrao_invalido` — o `padrao` do campo (#2730), com
- *     o MESMO veredito (`validaPadraoDoCampo` + `testaComPrazo`) das outras
- *     portas: regex quebrada fecha, não deixa passar.
- *   - `valor_igual_ao_atual` — nada a decidir; o voucher que confirma o que já
- *     está no card não enche a fila de revisão.
- *   - `ja_existe_proposta` — idempotência pelo índice parcial do banco (23505),
- *     o mesmo mecanismo da fila de contatos: o modelo vai reler o mesmo voucher
- *     em dez turnos.
- *
- * ─── A LEITURA DO DOCUMENTO É DE QUEM? ─────────────────────────────────────
- *
- * De quem já lê mídia hoje: o AGENTE, na conversa. Nenhum cliente de mídia novo
- * nasce aqui — a ferramenta MCP (`crm_propose_lead_fields_from_document`) recebe
- * o que o modelo leu, com o trecho de cada valor, e esta régua decide o que
- * disso pode virar proposta. A leitura do PDF/imagem continua sendo a de
- * sempre (partes de mídia do turno / transcrição), e o documento ANEXADO AO
- * NEGÓCIO (`crm_lead_attachments`, #3229) é o que a pessoa abre para conferir.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -117,23 +60,9 @@ const PRAZO_PADRAO_DIAS = 7;
 /** Teto do VALOR lido: documento é texto, não repositório. */
 const MAX_VALOR = 2000;
 
-// ---------------------------------------------------------------------------
 // A FORMA DE CADA TIPO — a fronteira entre "o documento diz" e "vai para a fila"
-// ---------------------------------------------------------------------------
 
-/**
- * O veredito de UM valor lido contra UMA definição do funil.
- *
- * Deliberadamente MODESTA, igual à da irmã de contatos: valida FORMA, não
- * veracidade. O voucher pode dizer "Hotel Playa" quando o cliente está em outro
- * hotel, e nenhuma regex resolve isso — quem resolve é a pessoa que confirma,
- * com o trecho na tela. Prometer mais aqui daria falsa segurança a quem aprova.
- *
- * A lista e o `padrao` NÃO são desta função: a lista é de `customFieldSchema` e
- * o `padrao` é a régua da #2730, compartilhada com as outras portas por
- * `validaPadraoDoCampo` — cada porta fazendo a sua própria regex é como as
- * réguas divergiram no histórico.
- */
+/** O veredito de UM valor lido contra UMA definição do funil. */
 export function valorDoTipoAceitavel(
   campo: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple" | "padrao">,
   valorBruto: string,
@@ -145,10 +74,7 @@ export function valorDoTipoAceitavel(
 
   if (tipo === "searchable_select" || tipo === "select" || tipo === "multiselect") {
     // A LISTA: o valor que casa vira o `value` canônico da opção; o que não casa
-    // só entra se o campo abrir cadastro novo (`allow_new`, #2521). A comparação
-    // é a MESMA do resto do produto (`valorCanonico`, sem caixa/aceso/espaço) —
-    // uma segunda régua de casamento seria uma segunda grafia de "Maceió" em
-    // produção.
+    // só entra se o campo abrir cadastro novo (`allow_new`, #2521).
     const itens = splitItens(texto, tipo);
 
     if (tipo === "searchable_select") {
@@ -174,8 +100,6 @@ export function valorDoTipoAceitavel(
 
   if (tipo === "date") {
     // MESMA forma que a coluna espera (`AAAA-MM-DD`), com calendário de verdade:
-    // `2026-02-30` tem a forma e não existe, e o card gravaria uma data que o
-    // gatilho "N dias até uma data do funil" nunca alcançaria.
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto);
     if (!m) return { ok: false, motivo: "valor_invalido" };
     const [, a, mo, d] = m;
@@ -190,11 +114,7 @@ export function valorDoTipoAceitavel(
 
   if (tipo === "number" || tipo === "currency") {
     // Número LIMPO: o modelo que lê "R$ 1.234,56" no voucher manda o texto cru,
-    // e gravar texto em coluna numérica faria o relatório somar lixo. Sai o que
-    // não é número nas pontas (símbolo de moeda, "R$", "USD"), e o resto é o
-    // formato do voucher: ponto de milhar e VÍRGULA decimal ("1.234,56" →
-    // 1234.56; "1234.56" → 1234.56). O que sobrar não ser número vira recusa e a
-    // pessoa corrige na revisão — esta régua valida forma, não veracidade.
+    // e gravar texto em coluna numérica faria o relatório somar lixo.
     const limpo = texto.replace(/^[^\d.,-]+|[^\d.,-]+$/g, "").replace(/\s/g, "");
     if (limpo === "") return { ok: false, motivo: "valor_invalido" };
     const n = Number(limpo.replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
@@ -210,9 +130,7 @@ export function valorDoTipoAceitavel(
   }
 
   if (tipo === "email") {
-    // MESMO critério do CHECK `contacts_email_format` (irmã de contatos): o
-    // voucher de contato traz o e-mail do passageiro, e divergir da outra porta
-    // faria a proposta ser aceita aqui e recusada na gravação.
+    // MESMO critério do CHECK `contacts_email_format` (irmã de contatos):
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto)
       ? { ok: true, valor: texto }
       : { ok: false, motivo: "valor_invalido" };
@@ -233,8 +151,7 @@ export function valorDoTipoAceitavel(
 
   if (tipo === "file") {
     // O arquivo NÃO é valor de texto: o documento já é anexo do negócio
-    // (`crm_lead_attachments`), e gravar caminho de Storage num campo de texto
-    // entregaria ao agente um caminho interno que ele não pode abrir.
+    // (`crm_lead_attachments`), e gravar caminho de Storage num campo de texto …
     return { ok: false, motivo: "valor_invalido" };
   }
 
@@ -252,24 +169,14 @@ function splitItens(texto: string, tipo: CustomFieldDef["type"]): string[] {
     .filter((i) => i.length > 0);
 }
 
-/**
- * O veredito de UM campo lido — forma (tipo), lista e `padrao`, nesta ordem.
- *
- * Exportada porque a CONFIRMAÇÃO humana a re-roda: entre a proposta nascer e o
- * humano confirmar, o dono pode ter trocado a lista ou o `padrao` do funil, e o
- * valor que a máquina leu de repente não cabe mais. Quem grava é a porta de
- * edição com a MESMA régua; aqui a mesma conta serve de triagem na fila e de
- * re-conferência na confirmação — uma conta só, como o resto da casa.
- */
+/** O veredito de UM campo lido — forma (tipo), lista e `padrao`, nesta ordem. */
 export function confereCampoLido(
   campo: CustomFieldDef,
   valorBruto: string | number,
   testa = testaComPrazo,
 ): { ok: true; valor: unknown } | { ok: false; motivo: MotivoSemPropostaDeCampo } {
   // A proposta já guarda número em jsonb. Na confirmação, convertê-lo de
-  // novo pelo leitor de texto regional fazia 1.234 virar 1234. A correção
-  // digitada continua string; o número persistido conserva a escala e passa
-  // pelo MESMO padrão atual do funil abaixo.
+  // novo pelo leitor de texto regional fazia 1.234 virar 1234.
   const forma: ReturnType<typeof valorDoTipoAceitavel> =
     typeof valorBruto === "number" && (campo.type === "number" || campo.type === "currency")
       ? Number.isFinite(valorBruto)
@@ -295,9 +202,7 @@ function mesmoValor(atual: unknown, proposto: unknown): boolean {
   return atual === proposto;
 }
 
-// ---------------------------------------------------------------------------
 // O NASCIMENTO DA PROPOSTA — a fila, nunca o card
-// ---------------------------------------------------------------------------
 
 export interface DadosDaPropostaDeCampos {
   organizationId: string;
@@ -306,10 +211,7 @@ export interface DadosDaPropostaDeCampos {
   campos: readonly CampoLidoNoDocumento[];
   /**
    * O documento ANEXADO AO NEGÓCIO de onde vieram os valores
-   * (`crm_lead_attachments.id`), quando houver — o que a pessoa abre para
-   * conferir. Opcional porque o modelo também lê um documento que ainda não foi
-   * anexado (escolhido da conversa); nesse caso a proposta nasce sem ponte e o
-   * trecho continua obrigatório.
+   * (`crm_lead_attachments.id`), quando houver — o que a pessoa abre para …
    */
   attachmentId?: string | null;
   /** O agente que leu o documento — autoria da proposta (`ai_agents.id`). */
@@ -336,9 +238,7 @@ interface DefinicoesDoFunil {
 
 /**
  * Registra as propostas de UM documento. **Não grava em `crm_leads.custom_fields`**
- * — esse é o ponto. Uma proposta por campo, com `valor_anterior` capturado no
- * nascimento (o `from` que a decisão humana exige: quem confirma vê os dois
- * lados, e não precisa confiar que o valor ainda estará lá depois).
+ * — esse é o ponto.
  */
 export async function proporCamposDoNegocio(
   db: SupabaseClient,
@@ -366,18 +266,14 @@ export async function proporCamposDoNegocio(
   const settings = await settingsDoFunil(db, (lead as { pipeline_id?: string | null }).pipeline_id);
   if (settings === null) {
     // Funil ilegível (sem linha, sem settings): fail-open da casa, igual a
-    // `settingsDoFunil` — sem definição não há o que cobrar, e a recusa é o
-    // motivo HONESTO (`funil_sem_campos`), não "campo fora do funil": o campo
-    // pode muito bem estar declarado; quem não leu foi esta chamada.
+    // `settingsDoFunil` — sem definição não há o que cobrar, e a recusa é o …
     for (const c of dados.campos) r.recusadas.push({ campo: c.campo.trim(), motivo: "funil_sem_campos" });
     return r;
   }
   const definicoes = definicoesDoFunil(settings);
   const gravados = camposGravados((lead as { custom_fields?: unknown }).custom_fields);
 
-  // A mesma chave duas vezes no MESMO lote: a primeira vence. Sem isto, o
-  // índice único parcial viraria a segunda recusa — e o modelo receberia
-  // "já existe proposta" para uma proposta que ele mesmo acabou de criar.
+  // A mesma chave duas vezes no MESMO lote: a primeira vence.
   const vistas = new Set<string>();
 
   for (const lido of dados.campos) {
@@ -391,8 +287,6 @@ export async function proporCamposDoNegocio(
     const def = definicoes.doNegocio.find((c) => c.key === chave);
     if (!def) {
       // Declarado como campo do CONTATO (#2791) é recusa com o motivo PRÓPRIO:
-      // ele existe, mas o valor mora noutra coluna, e dizer "fora do funil" ao
-      // modelo o faria perguntar ao dono por um campo que já existe.
       const ehDoContato = definicoes.todos.some((c) => c.key === chave);
       r.recusadas.push({ campo: chave, motivo: ehDoContato ? "campo_do_contato" : "campo_fora_do_funil" });
       continue;
@@ -422,8 +316,7 @@ export async function proporCamposDoNegocio(
     ).toISOString();
 
     // O trecho vai para a linha já aparado e cortado: a coluna é a prova que a
-    // revisão exibe, e 500 é o teto do documento por campo. Em `const` porque o
-    // narrowing do `if` acima não atravessa a closure de `nasceProposta`.
+    // revisão exibe, e 500 é o teto do documento por campo.
     const trecho = lido.trecho.trim().slice(0, 500);
 
     /**
@@ -451,13 +344,6 @@ export async function proporCamposDoNegocio(
     let { data: criada, error } = await nasceProposta();
 
     // ⚠️ O 23505 PODE SER UMA PROPOSTA VENCIDA — e aí ele NÃO é idempotência.
-    //
-    // O índice único parcial é `where status = 'pending'`, e uma proposta
-    // vencida continua com `status = 'pending'` até alguém varrê-la. Sem este
-    // ramo, o voucher relido no dia seguinte ao vencimento recebia
-    // "ja_existe_proposta" para sempre: a linha morta bloqueava a nova, e a
-    // pessoa via uma fila que nunca nascia. `expires_at` passa a valer na
-    // ESCRITA também — vencida é encerrada aqui, na hora, e o insert é repetido.
     if (error && (error as { code?: string }).code === "23505") {
       const liberou = await encerraVencidaDoCampo(db, dados, chave, new Date());
       if (liberou) ({ data: criada, error } = await nasceProposta());
@@ -465,8 +351,7 @@ export async function proporCamposDoNegocio(
 
     if (error) {
       // 23505 restante = o índice único parcial (org, lead, campo) WHERE pending.
-      // Não é falha: é a idempotência funcionando — o mesmo voucher relido em dez
-      // turnos não enche a fila de revisão de repetições.
+      // Não é falha:
       if ((error as { code?: string }).code === "23505") {
         r.recusadas.push({ campo: chave, motivo: "ja_existe_proposta" });
         continue;
@@ -498,30 +383,7 @@ function definicoesDoFunil(settings: unknown): DefinicoesDoFunil {
   return { todos, doNegocio: camposPorEscopo(todos, "negocio") };
 }
 
-// ---------------------------------------------------------------------------
 // ⏳ A EXPIRAÇÃO — o prazo que EXISTE, em vez do prazo que só está escrito
-// ---------------------------------------------------------------------------
-//
-// ═══ O DEFEITO QUE ESTE BLOCO FECHA ═══
-//
-// `expires_at` nasceu obrigatório na 0772, com o argumento certo ("proposta que
-// ninguém decide vira badge permanente, que simula atenção e adia a decisão") —
-// e ficou sem NENHUM consumidor: nem a leitura da fila, nem a decisão, nem
-// varredura. Uma coluna de prazo que ninguém cobra é pior que prazo nenhum:
-// promete um limite que não existe, e a proposta vencida continuava elegível,
-// continuava aparecendo na tela e continuava bloqueando (índice único parcial)
-// a proposta nova do mesmo campo. O mantenedor mediu exatamente isso no #3415.
-//
-// Três consumidores, um por lugar onde a pergunta "isto ainda vale?" é feita:
-//
-//   1. a LEITURA da fila (`GET .../field-proposals`) filtra por `expires_at`;
-//   2. a DECISÃO (`POST .../field-proposals/[pid]`) recusa decidir vencida;
-//   3. o NASCIMENTO (`proporCamposDoNegocio`) encerra a vencida que estiver
-//      bloqueando o índice parcial — via `encerraVencidaDoCampo`, abaixo;
-//   4. a VARREDURA (`vencePropostasDeCampo`), chamada pelo cron que já vence as
-//      propostas de dado do contato: sem ela, a linha vencida ficaria `pending`
-//      para sempre e a fila teria de filtrar prazo em toda leitura, sem nunca
-//      encerrar nada.
 
 /** O prazo de uma proposta, comparado com o relógio do SERVIDOR. */
 export function propostaVencida(
@@ -536,16 +398,7 @@ export function propostaVencida(
   return quando <= agora.getTime();
 }
 
-/**
- * Encerra a proposta PENDENTE e vencida de UM campo, se for o caso.
- *
- * Chamada só no caminho de colisão (23505) do nascimento: é ali que a linha
- * vencida aparece como bloqueio. A leitura e o UPDATE são condicionais a
- * `status = 'pending'` — a mesma trava da decisão humana, do outro lado da
- * corrida: quem decide no mesmo instante vence, e esta função não atropela.
- *
- * Devolve `true` quando ENCERROU algo (o chamador pode repetir o insert).
- */
+/** Encerra a proposta PENDENTE e vencida de UM campo, se for o caso. */
 export async function encerraVencidaDoCampo(
   db: SupabaseClient,
   dados: Pick<DadosDaPropostaDeCampos, "organizationId" | "leadId">,
@@ -580,17 +433,7 @@ export interface ResultadoDoVencimentoDeCampos {
   vencidas: number;
 }
 
-/**
- * A VARREDURA: encerra as propostas de campo do CARD que ninguém decidiu.
- *
- * Uma organização por chamada, como a irmã de contatos: o cron lista quem TEM
- * proposta vencida e chama isto por organização, em vez de varrer o banco
- * inteiro por tenant numa consulta só sem tenancy.
- *
- * `decided_at` recebe o instante da VARREDURA, não o do vencimento: é quando o
- * sistema encerrou, e é isso que a auditoria pergunta. O prazo que venceu
- * continua legível em `expires_at`.
- */
+/** A VARREDURA: encerra as propostas de campo do CARD que ninguém decidiu. */
 export async function vencePropostasDeCampo(
   db: SupabaseClient,
   organizationId: string,

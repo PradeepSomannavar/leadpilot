@@ -1,38 +1,4 @@
-/**
- * A FRASE DO AVISO DE PASSAGEM, QUANDO O AGENTE TEM A DELE.
- *
- * ## Por que existe (issue #3725)
- *
- * O aviso que o cliente lê quando a IA sai de campo era uma frase FIXA do
- * código — e a escolhida para o motivo genérico era "Prefiro não arriscar aqui:
- * passei seu pedido para um atendente humano." O autor mediu o tamanho do
- * descompasso: o prompt do agente pede tom caloroso, curto, sem frase técnica,
- * e o cliente recebia isso no meio de uma conversa de venda. Texto de marca é
- * do tenant; texto de sistema não deveria ser imutável.
- *
- * ## Onde ele mora, e por que aqui
- *
- * `ai_agents.config` — o JSON que a tela do agente já grava e já lê. SEM
- * MIGRATION: o campo é livre por definição, e uma coluna nova obrigaria todo
- * clone a migrar antes de poder personalizar uma frase.
- *
- * Chave: `aviso_de_handoff`. Duas irmãs são aceitas por compatibilidade com
- * configurações escritas à mão antes desta issue: `aviso_de_passagem` e
- * `handoff_notice`. A PRIMEIRA que existir e for válida vence.
- *
- * ## Validação — o que NÃO é frase configurada
- *
- * Devolver `null` é a resposta para tudo que não serve, e quem chama cai no
- * texto padrão (curto e humano). Isso vale para: tipo errado, string vazia,
- * frase acima do teto (o aviso é UMA mensagem de WhatsApp, não um parágrafo) e
- * frase que fica só de pontuação. Não se valida "tom" aqui — isso é do tenant.
- *
- * ⚠️ A frase configurada SUBSTITUI o aviso inteiro, inclusive o fecho que
- * respeita a disponibilidade da equipe (`textoDoAviso`). A troca é consciente:
- * quem escreve a própria frase assume o que ela promete. Prometer "já te
- * chamam" para uma conta sem ninguém configurado é decisão de quem escreveu —
- * e é justamente por isso que o padrão do produto não promete.
- */
+/** A FRASE DO AVISO DE PASSAGEM, QUANDO O AGENTE TEM A DELE. */
 
 /** Teto do aviso: uma bolha de WhatsApp, não um parágrafo. */
 export const TETO_DA_FRASE_DO_AVISO = 320;
@@ -46,8 +12,7 @@ export const CHAVES_DA_FRASE_DO_AVISO = [
 
 /**
  * Lê a frase configurada do agente. `config` é o JSON cru de
- * `ai_agents.config` (`unknown` de propósito: o formato é do banco, e um tipo
- * aqui obrigaria a interface do agente a carregar o campo inteiro).
+ * `ai_agents.config` (`unknown` de propósito:
  */
 export function lerFraseDoAvisoConfigurada(config: unknown): string | null {
   if (config === null || typeof config !== "object") return null;
@@ -63,8 +28,7 @@ export function lerFraseDoAvisoConfigurada(config: unknown): string | null {
 
 /**
  * Espaços colapsados e bordas aparadas: a frase vai para o cliente como UMA
- * linha, e uma quebra de linha colada do JSON apareceria como bolha vazia.
- * `null` quando o resultado não tem letra nem número ou passa do teto.
+ * linha, e uma quebra de linha colada do JSON apareceria como bolha vazia. …
  */
 export function normalizarFraseDoAviso(bruta: string): string | null {
   const frase = bruta.replace(/\s+/g, " ").trim();

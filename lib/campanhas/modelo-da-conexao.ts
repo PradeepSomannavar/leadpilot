@@ -1,12 +1,4 @@
-/**
- * O modelo aprovado de uma campanha, lido do espelho NA CONEXÃO da campanha.
- *
- * Dois números podem espelhar o mesmo nome com conteúdos diferentes, e conferir
- * a definição do número errado aprovaria uma campanha que a plataforma recusa
- * em cada envio. Por isso toda leitura aqui passa pela conexão
- * (`linhaDoEspelho` / `modelosDaConexao`), a mesma régua do pré-voo do envio
- * (`conferirDefinicao`).
- */
+/** O modelo aprovado de uma campanha, lido do espelho NA CONEXÃO da campanha. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { linhaDoEspelho, modelosDaConexao } from "@/lib/channels/linha-do-espelho";
@@ -90,8 +82,7 @@ export type ConferenciaDoModelo =
 
 /**
  * O modelo existe NESTE número, está aprovado e toda variável tem origem que
- * serve? É a conferência de salvar, de preparar e de testar — a mesma nas três,
- * para a tela nunca aceitar o que o despacho vai recusar.
+ * serve? É a conferência de salvar, de preparar e de testar — a mesma nas três …
  */
 export async function conferirModeloDaCampanha(
   db: SupabaseClient,

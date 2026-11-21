@@ -1,22 +1,6 @@
 /**
  * O ESTADO da tela "Agenda › Avisos no WhatsApp" — o que o GET e o PUT de
  * `/api/v1/agenda/aviso` devolvem.
- *
- * ## Por que o aviso de caso aparece aqui
- *
- * O padrão da configuração é "usar o mesmo número do aviso de caso". Para a
- * pessoa saber o que isso significa ANTES de ligar, a tela precisa mostrar
- * qual número e qual conexão são esses — mascarado, porque ela não está
- * editando aquele número aqui. Quando o aviso de caso não está configurado, a
- * tela diz isso e oferece o número próprio.
- *
- * ## Leitura pelo client de SESSÃO
- *
- * As duas configurações têm RLS `admin`, e o histórico `manager`. A rota já
- * exigiu `admin`; ler pela sessão mantém a RLS como segunda cerca.
- *
- * Nenhuma leitura lança: falhar a tela inteira por um histórico que não veio
- * deixaria a pessoa sem conseguir desligar o aviso.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

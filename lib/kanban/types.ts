@@ -34,10 +34,7 @@ export interface Stage {
   expected_duration_hours: number | null;
   /**
    * Probabilidade de GANHO da etapa, 0–100 (migration 0426). `null` = sem
-   * calibração — a coluna do quadro só mostra a linha "ponderado" quando a
-   * etapa tem número, para não exibir um zero que ninguém calibrou.
-   *
-   * `is_won`/`is_lost` valem 100 e 0 na regra (`lib/leads/previsao.ts`).
+   * calibração — a coluna do quadro só mostra a linha "ponderado" quando a …
    */
   win_probability?: number | null;
 }
@@ -48,9 +45,7 @@ export interface BoardData {
   leads: Lead[];
   /**
    * A leitura do quadro NÃO provou o fim (#4321): veio um recorte, não o funil
-   * inteiro. Ausente é o caso normal — quando o fim é provado pelo `count` da
-   * primeira página, o corpo é exatamente o de sempre. Presente, a tela tem de
-   * dizer que há mais cards do que os que estão na mão.
+   * inteiro.
    */
   truncado?: true;
 }

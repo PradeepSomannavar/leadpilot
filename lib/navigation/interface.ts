@@ -6,17 +6,7 @@ import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalogo";
 
 const ids = NAV_CATALOG.map((d) => d.href);
-/**
- * A preferência da ORGANIZAÇÃO, no mesmo jsonb que já existe (`interface_settings`).
- *
- * `compras_campos` é o recorte de "Últimas compras" (issue #3179): as CHAVES dos
- * campos personalizados do negócio que a empresa quer ver na linha da compra
- * (no caso de agência de viagens: destino, hospedagem, tipo de serviço). Lidas de
- * `crm_leads.custom_fields`; sem escolha salva, a seção mostra o padrão (data,
- * título, valor). Teto de 3 porque a linha do painel não cabe mais que isso.
- *
- * Nada de schema/tabela nova: é o MESMO campo que a interface da empresa já usa.
- */
+/** A preferência da ORGANIZAÇÃO, no mesmo jsonb que já existe (`interface_settings`). */
 export const interfaceSettingsSchema = z
   .object({
     preset: z.enum(["completa", "simplificada"]),
@@ -34,15 +24,6 @@ export const interfaceSettingsSchema = z
     /**
      * A caixa de mensagem do Inbox fica BLOQUEADA até o atendente assumir a
      * conversa (#3012).
-     *
-     * Mora aqui porque `interface_settings` é a preferência de ORGANIZAÇÃO que
-     * já existe, atravessa a fronteira servidor/navegador pelo mesmo caminho do
-     * menu (`ActiveOrg.interface_settings`) e é gravada pela mesma tela — sem
-     * schema novo. Opcional e ausente = DESLIGADO: quem não liga não muda nada.
-     *
-     * É regra da ORGANIZAÇÃO, nunca do vínculo, e não é autorização: quem liga
-     * só esconde a caixa até alguém assumir; papel, RLS e permissões seguem
-     * decidindo o que cada pessoa alcança.
      */
     bloquearAteAssumir: z.boolean().optional(),
   })
@@ -59,25 +40,9 @@ const SIMPLIFICADA: readonly NavDestinationId[] = [
   "/app/tasks",
   "/app/connections",
 ];
-/** Portas pessoais e recuperação administrativa não são removíveis. Atualização
+/**
+ * Portas pessoais e recuperação administrativa não são removíveis. Atualização
  * e administração de plataforma têm consumidores próprios com seus gates atuais.
- *
- * `/app/settings/tenant` está aqui porque é a tela que HOSPEDA esta escolha. Sem
- * ela na lista, uma organização que a ocultasse se trancava do lado de fora: a
- * porta que desfaz a decisão desaparece junto com as outras, e não há caminho de
- * volta pela tela — só por banco. Quem administra tem de poder desfazer o que
- * escolheu, sempre.
- *
- * As QUATRO portas pessoais — Perfil, Segurança, Notificações e App no celular —
- * andam juntas (issue #3295). As duas últimas ficaram de fora e o resultado foi
- * que, na interface simplificada, quem mais precisa da preferência não achava a
- * tela: é em Notificações que a pessoa liga o lembrete de tarefa e informa o
- * próprio WhatsApp, e é em App no celular que se instala o sistema na tela de
- * início. São preferências de CADA UM — moram no `raw_user_meta_data` da própria
- * pessoa, e o administrador não configura por ela. Escondidas, não havia porta
- * nenhuma até elas: a tela só abria por URL digitada de memória. Nenhuma das
- * duas entra em `ESSENCIAIS_DE_ADMIN`: sendo pessoais, ficam visíveis para todo
- * vínculo em qualquer preset, como Perfil e Segurança.
  */
 export const PORTAS_ESSENCIAIS = [
   "/app/settings/profile",
@@ -90,16 +55,13 @@ export const PORTAS_ESSENCIAIS = [
 
 /**
  * As essenciais que só valem para quem administra — as outras são pessoais e
- * valem para todo vínculo. `canSee` continua decidindo depois, pelo `minRole`:
- * estar aqui impede a organização de ESCONDER, nunca concede acesso a quem o
- * papel não dá.
+ * valem para todo vínculo.
  */
 const ESSENCIAIS_DE_ADMIN: readonly string[] = ["/app/team", "/app/settings/tenant"];
 
 export function essencial(d: NavMetadata, role: Role | null, platform = false): boolean {
   // Por PERTENCIMENTO à lista, nunca por índice: a versão anterior enumerava
-  // `[0]`, `[1]` e `[2]`, então acrescentar uma quarta porta não teria efeito
-  // nenhum e a lista passaria a mentir sobre o que ela garante.
+  // `[0]`, `[1]` e `[2]`, então acrescentar uma quarta porta não teria efeito …
   if (!(PORTAS_ESSENCIAIS as readonly string[]).includes(d.href)) return false;
   return ESSENCIAIS_DE_ADMIN.includes(d.href) ? platform || role === "admin" : true;
 }
@@ -112,8 +74,7 @@ export function canSee(
 }
 /**
  * `modulos` são os módulos opcionais LIGADOS na instalação. Ausente = não filtra
- * por módulo: quem desenha menu (sidebar, hub, ⌘K) passa a lista; quem só
- * pergunta "sobra alguma porta?" não precisa.
+ * por módulo: quem desenha menu (sidebar, hub, ⌘K) passa a lista;
  */
 export function permitidos(
   platform: boolean,
@@ -147,8 +108,6 @@ export function lerInterface(raw: unknown): {
     ...(destinos ? { destinos } : {}),
     ...(compras ? { compras_campos: compras } : {}),
     // A regra do Inbox (#3012) é ESTRANHA ao menu, mas viaja no mesmo objeto:
-    // sem esta linha `lerInterface` a descartaria e a organização que ligou a
-    // opção a veria desligada depois de qualquer releitura.
     ...(value.bloquearAteAssumir === true ? { bloquearAteAssumir: true } : {}),
   });
   if (!parsed.success) return { settings: INTERFACE_COMPLETA, needsAdjustment: true };
@@ -177,26 +136,6 @@ export function destinosDaInterface(
   /**
    * As DUAS origens de `chosen` não têm a mesma autoridade, e tratá-las igual
    * escondia a porta de todo módulo que a instalação ligasse depois.
-   *
-   * `destinos` é escolha de uma PESSOA, item por item, numa tela que listava
-   * aquela porta — ela manda, inclusive sobre módulo ligado. Já `SIMPLIFICADA`
-   * é lista do PRODUTO, escrita antes de existir módulo opcional: ela diz
-   * "menu enxuto", nunca "esta empresa decidiu esconder Empresas". Quem
-   * escolheu o preset num dia em que a porta não existia não decidiu nada
-   * sobre ela, e ligar o módulo em Recursos opcionais não acendia nada —
-   * módulo ligado no banco, invisível na tela, sem aviso em lugar nenhum.
-   *
-   * O CUSTO, declarado: o enxuto ganha UMA porta por módulo ligado — três no caso
-   * do B2B, que tem três telas, e nenhuma nos dois módulos que não criam porta.
-   * Módulo nasce desligado, então quem não liga nada não vê diferença. O número
-   * exato não fica escrito aqui porque envelheceria a cada tela nova; para medir:
-   * `destinosDaInterface({ preset: "simplificada" }, false, "admin", MODULOS_OPCIONAIS).length`
-   * contra o mesmo com `[]`.
-   *
-   * `modulos` entra na condição de propósito: sem a lista (quem só pergunta
-   * "sobra alguma porta?"), `permitidos` já deixou passar porta de módulo
-   * DESLIGADO, e a exceção vazaria exatamente o que o gate existe para barrar.
-   * O papel segue decidindo antes — isto é apresentação, nunca autorização.
    */
   const deModuloLigado = (d: NavMetadata): boolean =>
     settings.destinos === undefined && !!d.modulo && !!modulos && modulos.includes(d.modulo);
@@ -224,13 +163,7 @@ export function homeDaInterface(raw: unknown, platform: boolean, role: Role | nu
   );
 }
 
-/**
- * O conjunto de portas que uma escolha REALMENTE significa.
- *
- * `destinos` e `preset: simplificada` são duas formas de dizer a mesma coisa —
- * uma lista explícita e um punhado fixo. Tratar as duas como conjuntos é o que
- * permite combinar escolhas sem uma tabela de casos.
- */
+/** O conjunto de portas que uma escolha REALMENTE significa. */
 function conjuntoEscolhido(s: InterfaceSettings): readonly NavDestinationId[] | undefined {
   return s.destinos ?? (s.preset === "simplificada" ? SIMPLIFICADA : undefined);
 }
@@ -240,73 +173,24 @@ const SO_O_ESSENCIAL: readonly NavDestinationId[] = ids.filter((id) =>
   (PORTAS_ESSENCIAIS as readonly string[]).includes(id),
 );
 
-/**
- * As portas da EMPRESA ∩ as portas do VÍNCULO (migration 0367).
- *
- * A empresa escolhe o universo de portas da instalação; o vínculo escolhe menos
- * dentro dele — nunca mais. A ordem importa: quem administra a organização não
- * pode abrir para alguém uma porta que esse alguém já tinha dispensado, e quem
- * escolhe a própria interface não pode furar a escolha da empresa. Por isso a
- * combinação é INTERSEÇÃO nos dois eixos, e `simplificada` — que também é um
- * limite, não um enfeite — sobrevive vindo de qualquer um dos lados.
- *
- * Isto é APRESENTAÇÃO, como as duas entradas: o resultado alimenta sidebar, hub,
- * ⌘K e as telas. Autorização continua sendo `canSee` sobre o papel, aplicada
- * depois, sobre o conjunto já estreitado. Nenhuma escolha da empresa nega
- * página, API ou ação.
- *
- * E não abre por acidente: sem escolha de nenhum dos lados o resultado é a
- * interface completa e o papel decide. Com escolha de pelo menos um lado, o
- * resultado é sempre subconjunto — inclusive no caso sem interseção, onde
- * sobram só as portas essenciais. Devolver `destinos: []` seria recusado pelo
- * schema, e `lerInterface` converte valor recusado em interface COMPLETA: uma
- * falha ABERTA, exatamente o oposto do pretendido aqui.
- */
+/** As portas da EMPRESA ∩ as portas do VÍNCULO (migration 0367). */
 export function combinarInterfaces(daEmpresa: unknown, doVinculo: unknown): InterfaceSettings {
   const sEmpresa = lerInterface(daEmpresa).settings;
   const sVinculo = lerInterface(doVinculo).settings;
   /**
    * O BLOQUEIO ATÉ ASSUMIR (#3012) atravessa a combinação — e vem SEMPRE da
    * EMPRESA.
-   *
-   * É regra da ORGANIZAÇÃO: um vínculo não liga nem desliga a trava para si, e
-   * a escolha por vínculo não a alcança. Sem esta carona, as QUATRO saídas
-   * abaixo devolveriam `{ preset }` reconstruído do zero e a organização que
-   * ligou a opção a encontraria desligada em `ActiveOrg.interface_settings` —
-   * o mesmo descuido que a nota do preset logo abaixo descreve para a exceção
-   * do módulo ligado.
    */
   const daOrganizacao: Pick<InterfaceSettings, "bloquearAteAssumir"> =
     sEmpresa.bloquearAteAssumir ? { bloquearAteAssumir: true } : {};
   const empresa = conjuntoEscolhido(sEmpresa);
   const vinculo = conjuntoEscolhido(sVinculo);
-  /**
-   * `compras_campos` (issue #3179) NÃO entra na interseção de portas: é a escolha
-   * da EMPRESA sobre COMO desenhar a compra, não uma porta de menu que o vínculo
-   * estreita. Ela só precisa ATRAVESSAR a combinação — sem isto, a leitura feita
-   * pela interface combinada (`lib/auth/server.ts`) descartaria a escolha, que é
-   * o mesmo estrago que o comentário do preset acima descreve.
-   */
+  /** `compras_campos` (issue #3179) NÃO entra na interseção de portas: */
   const compras = sEmpresa.compras_campos ?? sVinculo.compras_campos;
   const comCompras = compras ? { compras_campos: compras } : {};
   if (!empresa && !vinculo) return { ...INTERFACE_COMPLETA, ...comCompras, ...daOrganizacao };
 
-  /**
-   * ⚠️ PRESET SOBREVIVE À COMBINAÇÃO, e sem isto a exceção da porta de módulo é CÓDIGO MORTO.
-   *
-   * `destinosDaInterface` distingue as duas origens de escolha: `destinos` é lista escrita por uma
-   * PESSOA, item a item, e manda sobre tudo; `simplificada` é lista do PRODUTO, e não pode ser
-   * lida como "esta empresa decidiu esconder Empresas". Mas esta função expandia o preset em
-   * `destinos` antes de entregar — e aí as duas origens chegavam lá idênticas.
-   *
-   * Resultado medido: a exceção para porta de módulo LIGADO nunca disparava em produção
-   * (`lib/auth/server.ts` chama esta função), e os casos que eu havia escrito passavam só porque
-   * usavam a forma crua `{ preset: "simplificada" }`, que o produto nunca entrega. Um cético
-   * achou, medindo as quatro combinações.
-   *
-   * Então: quando NENHUM dos lados escreveu lista à mão, o preset atravessa inteiro. Basta um lado
-   * ter lista explícita para o resultado voltar a ser lista — aí existe decisão humana a respeitar.
-   */
+  /** ⚠️ PRESET SOBREVIVE À COMBINAÇÃO, e sem isto a exceção da porta de módulo é CÓDIGO MORTO. */
   const soPreset = sEmpresa.destinos === undefined && sVinculo.destinos === undefined;
   if (soPreset) return { preset: "simplificada", ...comCompras, ...daOrganizacao };
 

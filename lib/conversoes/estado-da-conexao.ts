@@ -1,20 +1,4 @@
-/**
- * O que a TELA precisa saber — e nada além.
- *
- * ⚠️ O TOKEN NUNCA SAI DAQUI. A leitura devolve apenas SE existe credencial
- * gravada, nunca o valor. É o mesmo contrato da tela do Google (0201): o campo
- * de segredo volta vazio e "vazio" significa "mantenha o que está lá". Devolver
- * o token para pré-preencher o input o colocaria no HTML de uma página que o
- * browser cacheia — e o segredo passaria a viver em disco de cliente.
- *
- * ─── Por que as pendências vêm junto ────────────────────────────────────────
- *
- * Invariante 6 da doutrina: "o que acontece quando falta configuração é
- * VISÍVEL". Uma tela que só mostrasse os campos do formulário responderia
- * "está conectado?" e deixaria a pergunta que importa sem resposta — "então por
- * que minhas vendas não aparecem no gerenciador?". As duas moram na mesma tela
- * porque são a mesma pergunta do ponto de vista de quem paga a mídia.
- */
+/** O que a TELA precisa saber — e nada além. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { PlataformaDeAnuncio } from "@/lib/plataformas-de-anuncio/types";
@@ -71,14 +55,7 @@ export async function lerEstadoDaConexao(
   };
 }
 
-/**
- * As vendas de anúncio que NÃO foram reportadas, mais recentes primeiro.
- *
- * Só linhas com atribuição chegam ao livro-razão (ver o cabeçalho de
- * `envio.handler.ts`), então tudo que aparece aqui é uma venda que DEVERIA ter
- * ido e não foi. Sem esse filtro na origem, a tela mostraria toda venda orgânica
- * como pendência e ninguém leria a lista duas vezes.
- */
+/** As vendas de anúncio que NÃO foram reportadas, mais recentes primeiro. */
 export async function lerPendencias(
   admin: SupabaseClient,
   organizationId: string,
@@ -143,9 +120,7 @@ const EVENTOS_QUE_O_CANAL_REPASSA = EVENTOS_DE_ETAPA_NO_CANAL.map(
 
 /**
  * O texto que o operador lê. O banco guarda slug estável; a tradução mora aqui,
- * para a contagem não depender do idioma de quem salvou — e para cada motivo
- * dizer O QUE FAZER, não só o que houve. "sem_valor" sem a instrução seguinte
- * manda a pessoa procurar um defeito que não existe.
+ * para a contagem não depender do idioma de quem salvou — e para cada motivo …
  */
 export const MOTIVO_LEGIVEL: Record<string, string> = {
   aguardando_processamento:

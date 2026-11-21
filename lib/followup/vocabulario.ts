@@ -1,41 +1,6 @@
 /**
  * O follow-up falando português — tradução de TODO valor de wire que o
  * construtor de fluxo mostra a quem não programa.
- *
- * Módulo puro: sem React, sem import de UI. Quem renderiza escolhe o
- * componente; aqui mora só a palavra.
- *
- * ## Por que o operador não tem tradução própria
- *
- * "é igual a" solto não ajuda ninguém, e para `tag` ele MENTE: o motor guarda
- * etiqueta como lista (`LeadFacts.tags`) e trata `eq`/`contains` como "está
- * entre as tags" (`node-handlers.ts` → `evaluateCheck`). Um seletor que
- * mostrasse "é igual a" prometeria comparação de igualdade onde o motor faz
- * pertinência. Por isso a unidade de tradução aqui é o PAR (campo, operador) —
- * `comparador()` —, nunca dois dicionários independentes.
- *
- * ## O que este módulo NÃO possui (fonte da verdade declarada)
- *
- * - Rótulo de aresta (`Sempre` / `Sim` / `Não` / `Sem resposta`) e nome de
- *   classe da IA: `edge-condition-options.ts`. Classes são vocabulário ABERTO
- *   (o usuário escreve as suas), então não há mapa fechado a manter aqui.
- * - Rótulo e ícone de TIPO de nó (`Gatilho`, `Aguardar`, …): `nodeVisuals.ts`.
- *
- * O que este módulo possui são os VALORES de configuração — o que está dentro
- * de cada nó, mais os estados que o acompanhamento assume depois de rodar.
- *
- * ## O que MUDA na tela quando a Wave 2 aplicar isto
- *
- * A maior parte destes rótulos ainda não está em uso — só o nó final consome o
- * dicionário hoje, e com as mesmas palavras de antes. Quando os outros
- * formulários passarem a ler daqui, estes textos mudam de propósito:
- * `E (todas)` → "Todas as condições"; `Adaptativo (min–max)` → "A IA escolhe a
- * hora"; `Template fixo` → "Modelo de mensagem pronto"; `Pausado (handoff)` →
- * "Pausado — um humano assumiu"; `Morto` → "Parou por falha". Os que estão sob
- * contrato de e2e (Convertido, Esgotado, Manual, Silêncio) ficam ao pé da letra.
- *
- * Cobertura vigiada por `vocabulario.test.ts`, que deriva a lista de valores do
- * próprio schema (Zod) e dos tipos de `node-handlers.ts` — nenhuma cópia à mão.
  */
 import type { z } from "zod";
 import type { PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
@@ -85,9 +50,7 @@ export function opcoes<K extends string>(mapa: Record<K, string>): ReadonlyArray
 
 /**
  * Que tipo de valor o campo compara — o que a tela precisa saber para escolher
- * o controle certo. `etapa` é o caso que hoje sangra: o motor compara contra o
- * `stage_id` (um UUID, veja `engine.ts` → `loadLeadFacts`), então um campo de
- * texto livre pede ao dono da clínica que digite um identificador interno.
+ * o controle certo. `etapa` é o caso que hoje sangra:
  */
 export type TipoDeValor = "etapa" | "etiqueta" | "numero" | "texto" | "dias";
 
@@ -102,8 +65,7 @@ export const CAMPOS_DA_CONDICAO: Record<CampoDaCondicao, CampoDeCondicao> = {
   steps_taken: { rotulo: "Steps already taken in the flow", tipoDeValor: "numero" },
   last_outcome: { rotulo: "Outcome of the previous step", tipoDeValor: "texto" },
   // O VALOR desta regra é um PRAZO EM DIAS, não uma data: a data mora no campo
-  // do negócio (`key`), e o que a tela pede é "quantos dias". Ver
-  // `condicao-por-data.ts`.
+  // do negócio (`key`), e o que a tela pede é "quantos dias".
   lead_date: { rotulo: "Date from a deal field", tipoDeValor: "dias" },
 };
 
@@ -116,9 +78,7 @@ export interface Comparador {
   frase: (valor: string | number) => string;
   /**
    * Entra no seletor deste campo? `false` quando o motor entende o par mas
-   * oferecê-lo confunde: ou repete um operador que já está na lista, ou nunca
-   * dá certo. Um par fora do seletor continua descritível — fluxo salvo antes
-   * desta regra precisa ser lido, não escondido.
+   * oferecê-lo confunde:
    */
   oferecido: boolean;
   /** Presente quando o motor NUNCA satisfaz o par: a tela deve avisar em vez de fingir. */
@@ -131,8 +91,7 @@ const AVISO_SO_TEXTO = "“Contains” only works with text. With a number, this
 
 /**
  * Regra ainda sem valor. Aspas vazias (`“”`) se liam como "a etapa de nome
- * vazio" — uma regra com cara de pronta. É o estado em que toda regra nova
- * nasce, e o publish a recusa até alguém preencher.
+ * vazio" — uma regra com cara de pronta.
  */
 export const VALOR_A_PREENCHER = "(to be filled in)";
 
@@ -412,8 +371,7 @@ export function comparadoresDoCampo(
 
 /**
  * Como transformar um valor salvo no que a pessoa escolheu. A etapa é gravada
- * pelo `stage_id` — é o que o motor compara —, e só quem tem a lista de etapas
- * (a tela, a rota) sabe o nome. Este módulo é puro, então o nome chega injetado.
+ * pelo `stage_id` — é o que o motor compara —, e só quem tem a lista de etapas …
  */
 export interface NomesDeValor {
   /** «Etapa · Funil» da etapa com este id, ou `null` quando nenhuma etapa tem esse id. */
@@ -436,19 +394,11 @@ function valorExibido(campo: CampoDaCondicao, valor: string | number, nomes: Nom
   const nome = nomes.etapa?.(texto);
   if (nome) return nome;
   // Sem nome resolvido, um fluxo antigo que guardou o NOME digitado ("PAGO")
-  // continua legível — o formulário e o publish avisam que ele não aponta para
-  // etapa nenhuma. Já um id sem nome não tem o que mostrar.
+  // continua legível — o formulário e o publish avisam que ele não aponta para …
   return temFormaDeId(texto) ? ETAPA_NAO_ENCONTRADA : valor;
 }
 
-/**
- * A regra que é verdadeira para TODO contato. Não é erro de digitação: o
- * contador de passos nasce em zero e só soma (`engine.ts`), então "pelo menos 0"
- * (ou menos) sempre vale. No modo uma-saída-por-regra ela leva todo mundo e as
- * saídas seguintes — inclusive "Nenhuma delas" — nunca são usadas. Era o padrão
- * do produto até este conserto, e continua digitável: a tela avisa enquanto se
- * escreve, que é quando dá para mudar de ideia.
- */
+/** A regra que é verdadeira para TODO contato. Não é erro de digitação: */
 export function regraValeSempre(campo: CampoDaCondicao, op: OperadorDaCondicao, valor: string | number): boolean {
   if (campo !== "steps_taken" || op !== "gte") return false;
   const n = Number(String(valor).trim());
@@ -462,8 +412,7 @@ export const COMBINADORES: Record<Combinador, string> = {
 
 /**
  * Grafo v2: como o nó de condição abre as saídas dele. `combined` avalia tudo
- * junto e sai por Sim/Não; `per_check` dá uma saída por regra, endereçada pelo
- * id estável do ramo.
+ * junto e sai por Sim/Não;
  */
 export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
   combined: "One exit for all rules together",
@@ -472,27 +421,12 @@ export const MODOS_DE_RAMIFICACAO: Record<ModoDeRamificacao, string> = {
 
 /**
  * Os ramos que o contrato reserva. Não redeclaramos o texto: ele vem de
- * `conditionLabel`, que já é a fonte da verdade do rótulo que a aresta mostra
- * no canvas — assim o painel e o desenho não podem divergir.
+ * `conditionLabel`, que já é a fonte da verdade do rótulo que a aresta mostra …
  */
-/**
- * Os mesmos ramos, em frase — o registro do DOSSIÊ, não o da etiqueta.
- *
- * Dois registros de propósito. "Sem resposta" cabe num chip ao lado de uma
- * aresta, onde o contexto está no desenho; "quando ninguém responde" cabe numa
- * linha de histórico, onde a frase precisa se sustentar sozinha. Achatar os
- * dois num só empobrece as duas telas.
- *
- * As três primeiras frases são as que `eventos-legiveis.ts` já escrevia à mão
- * para o dialeto v1. Centralizá-las aqui é o que impede o risco real do v2: o
- * mesmo fluxo lido de dois jeitos conforme o ramo chegue como `class_match`
- * (v1) ou como `branch_id` (v2). Um dicionário, duas portas, um texto.
- */
+/** Os mesmos ramos, em frase — o registro do DOSSIÊ, não o da etiqueta. */
 /**
  * O escape de um nó que JÁ tem saídas específicas, em frase. "caminho normal"
- * (abaixo) descreve a única saída de um nó simples; ao lado de "quando a IA
- * classifica como “Interessado”", ele sugeriria o caminho PRINCIPAL — e é o
- * contrário: só se sai por aqui quando nenhuma outra saída serve.
+ * (abaixo) descreve a única saída de um nó simples;
  */
 export const FRASE_DE_OUTROS_CASOS = "in the other cases";
 
@@ -505,25 +439,12 @@ export const RAMOS_RESERVADOS_EM_FRASE: Record<RamoReservado, string> = {
   [REPEAT_DONE_BRANCH_ID]: "when the rounds are over",
 };
 
-/**
- * A frase de um ramo qualquer, reservado ou declarado pelo usuário.
- *
- * `rotuloDeclarado` vem do NÓ (`branches[].label` no classificar,
- * `checks[].label` no condicional), porque no contrato v2 é lá que a identidade
- * do ramo mora. Sem ele, o melhor honesto é dizer que é um caminho sem nome —
- * nunca ecoar o `branch_id`, que é identificador interno.
- */
+/** A frase de um ramo qualquer, reservado ou declarado pelo usuário. */
 export function fraseDoRamo(branchId: string): string | null {
   return RAMOS_RESERVADOS_EM_FRASE[branchId as RamoReservado] ?? null;
 }
 
-/**
- * Uma frase deste módulo encaixada depois de "quando".
- *
- * As frases nascem como oração completa e maiúscula ("O contato tem a etiqueta
- * …") porque também são lidas sozinhas, no resumo do nó. Emendar a maiúscula no
- * meio de outra frase é o tipo de detalhe que ninguém revisa e todo mundo lê.
- */
+/** Uma frase deste módulo encaixada depois de "quando". */
 function encaixa(frase: string): string {
   return frase.charAt(0).toLocaleLowerCase("pt-BR") + frase.slice(1);
 }
@@ -569,23 +490,13 @@ const MINIMO_MINUTOS_DE_ESPERA = 15;
 
 /**
  * O antigo "Grace (minutos, mín. 15)" — que não é palavra nenhuma para o dono
- * de uma loja. O rótulo agora diz o que acontece, e a ajuda nomeia o caminho
- * exato que o fluxo pega, com o MESMO texto que a aresta mostra no canvas
- * (`edge-condition-options.ts`) — se aquele rótulo mudar, esta frase acompanha.
- *
- * Semântica real (`engine.ts` → `applyResult`, caso `enqueue_turn`): ao entrar
- * no nó, o acompanhamento vai para `waiting_reply` e volta a ser avaliado em
- * `grace_timeout_ms`. Vencido o prazo sem classificação concluída, o nó segue
- * pela aresta `no_reply` sem chamar o modelo.
+ * de uma loja.
  */
 export const ESPERA_PELA_RESPOSTA = {
   rotulo: "Wait for a reply for (minutes)",
   /**
    * Função, não string: o texto cita o rótulo da aresta (`conditionLabel`,
-   * também traduzível) e o mínimo em minutos, então só pode ser composto no
-   * idioma de quem olha — não pré-computado em português uma vez só. `t`
-   * default identidade preserva quem chama sem tradução (ex.: os testes deste
-   * arquivo, que conferem o texto em português).
+   * também traduzível) e o mínimo em minutos, então só pode ser composto no …
    */
   ajuda: (t: (texto: string) => string = (s) => s) =>
     `${t("If the contact doesn't reply within that time, the flow continues on its own along the path")} ` +
@@ -654,8 +565,7 @@ export const TIPOS_DE_CAMPO: Record<TipoDeCampo, string> = {
 
 /**
  * Rótulo VISÍVEL e sob contrato: `tests/e2e/followup-journey.spec.ts` escolhe a
- * opção "Convertido" pelo nome e confere "Esgotado" no card. Mudar a palavra
- * aqui quebra aquele spec — o que é o ponto: a mudança passa a ser deliberada.
+ * opção "Convertido" pelo nome e confere "Esgotado" no card.
  */
 export const RESULTADOS_DO_FIM: Record<ResultadoDoFim, string> = {
   converted: "Converted",
@@ -667,9 +577,7 @@ export const RESULTADOS_DO_FIM: Record<ResultadoDoFim, string> = {
 
 /**
  * Situação de um `followup_enrollment`. Duas divergem do que a Fila mostra
- * hoje (`QueueTab.tsx`), de propósito, e a Wave 2 unifica: "Pausado (handoff)"
- * usa jargão que ninguém de fora entende, e "Morto" descreve o sistema em vez
- * do que a pessoa precisa fazer — `dead` é o estado que abre aviso na Central.
+ * hoje (`QueueTab.tsx`), de propósito, e a Wave 2 unifica:
  */
 export const SITUACOES_DO_ACOMPANHAMENTO: Record<EnrollmentStatus, string> = {
   active: "In progress",
@@ -687,29 +595,7 @@ export const SITUACOES_DO_ACOMPANHAMENTO: Record<EnrollmentStatus, string> = {
   dead: "Stopped due to a failure",
 };
 
-/**
- * Os status em que quem opera ainda pode ENCERRAR o acompanhamento (#3434).
- *
- * Esta lista era escrita à mão em TRÊS lugares: `CANCELAVEL` no dossiê,
- * `LIVE_ENROLLMENT_STATUSES` na fila e `LIVE_STATUSES` na rota de cancelar. O
- * #3263 acrescentou `dormente` às duas últimas e esqueceu a do dossiê — a
- * espera longa aparecia na fila com "Cancelar" e, aberta no dossiê, não tinha
- * botão nenhum. Aqui a divergência deixa de ser possível: quem oferece o botão
- * e quem aceita o POST leem a MESMA lista.
- *
- * O que entra tem de ser status que a rota trata como vivo; o que já acabou
- * (`completed`, `cancelled`, `dead`) responde 409 `already_terminal`.
- *
- * `paused_manual` entra porque quem pausou tem o direito de desistir sem
- * retomar antes (retomar reagendaria o próximo passo). `coletando` é o roteiro
- * de atendimento em andamento (0394). `dormente` é a espera longa imune à
- * resposta (nó `wait` com `immune_to_reply`): são DIAS parados, e desistir dela
- * tem de ser possível pela tela onde o operador a encontrou.
- *
- * NÃO confundir com `LIVE_STATUSES` de `reactivity.ts`: aquela responde "a
- * mensagem do contato pode mexer nesta inscrição?", e `dormente`,
- * `paused_manual` e `coletando` ficam FORA dela de propósito.
- */
+/** Os status em que quem opera ainda pode ENCERRAR o acompanhamento (#3434). */
 export const STATUS_CANCELAVEIS: readonly EnrollmentStatus[] = [
   "active",
   "waiting_reply",
@@ -724,22 +610,7 @@ export function statusCancelavel(status: string): boolean {
   return (STATUS_CANCELAVEIS as readonly string[]).includes(status);
 }
 
-/**
- * Como o acompanhamento terminou — na voz de quem opera o dossiê (#2014).
- *
- * Antes este mapa existia só para o teste. O desfecho agora sai por aqui na
- * tela do dossiê, e o rótulo de `exhausted` diverge de `RESULTADOS_DO_FIM` de
- * propósito: lá é a opção do nó final no construtor, sob contrato do e2e
- * ("Esgotado"); aqui é como o operador lê o fim do acompanhamento.
- *
- * De onde `exhausted` vem, para o rótulo não afirmar mais do que o dado sabe:
- * do nó Fim (que NASCE com `exhausted` — nodeVisuals.ts) ou de uma pergunta de
- * coleta esgotada (atendimento.ts), sempre como a alternativa a `converted`.
- * NÃO vem de esgotar as novas tentativas do motor: isso leva o enrollment a
- * `status='dead'` (`markDead`, engine.ts) sem tocar em `outcome`. E não prova
- * que o contato ficou calado — um fluxo pode chegar ao nó Fim padrão depois de
- * uma resposta. Por isso "sem conversão", e não "sem resposta".
- */
+/** Como o acompanhamento terminou — na voz de quem opera o dossiê (#2014). */
 export const DESFECHOS: Record<EnrollmentOutcome, string> = {
   converted: "Converted",
   replied: "The contact replied",
@@ -762,8 +633,7 @@ export const GATILHOS: Record<TipoDeGatilho, string> = {
   silence: "Silence",
   stage_change: "Pipeline stage change",
   // "Caso" é a palavra que a tela de escalação já usa. O rótulo diz o FATO que
-  // dispara ("o agente pediu ajuda"), não o nome da tabela — quem lê é dono de
-  // clínica, não quem escreveu o schema.
+  // dispara ("o agente pediu ajuda"), não o nome da tabela — quem lê é dono de …
   case_opened: "When the agent asks a human for help",
   inbound_after_silence: "Client came back",
   conversation_end: "End of the conversation",
@@ -771,8 +641,7 @@ export const GATILHOS: Record<TipoDeGatilho, string> = {
 
 /**
  * De onde conta a pausa antes de o gatilho de silêncio recomeçar
- * (`params.reentry_pause_basis`). A tela a oferece como um interruptor, mas o
- * valor não pode chegar cru a quem lê o gatilho em outro lugar.
+ * (`params.reentry_pause_basis`).
  */
 export const BASES_DA_PAUSA_DE_REENTRADA: Record<BaseDaPausa, string> = {
   ultima_mensagem: "From the client's last message",
@@ -782,14 +651,7 @@ export const BASES_DA_PAUSA_DE_REENTRADA: Record<BaseDaPausa, string> = {
 
 // --- onde a resposta é gravada (#3363) --------------------------------------
 
-/**
- * `collect.destino` — os rótulos do seletor "Onde a resposta é guardada".
- *
- * A AUSÊNCIA da chave no grafo é `contato` (o default de todo grafo que já
- * existe), então quem lê sem a chave encontra o mesmo rótulo da tela. Sem este
- * mapa a varredura de enums achava `flowNode|6.config.destino` sem tradução:
- * vocabulário de wire que a tela nunca deveria mostrar cru.
- */
+/** `collect.destino` — os rótulos do seletor "Onde a resposta é guardada". */
 export const DESTINOS_DA_RESPOSTA: Record<DestinoDaResposta, string> = {
   contato: "Contact card",
   negocio: "Deal card",

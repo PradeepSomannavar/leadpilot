@@ -1,23 +1,4 @@
-/**
- * O consumidor das conversões de ETAPA do Google Ads.
- *
- * Nasceu (0402) para UMA etapa de qualificação, configurada na própria conexão.
- * Desde a 0436 lê `google_ads_conversion_rules`: cada etapa do funil pode ter a
- * sua ação de conversão, e o evento no livro-razão é o `event_name` da regra —
- * `QualifiedLead` para a qualificação migrada, `Etapa:<uuid>` para as novas.
- *
- * As travas de sempre continuam aqui, e em ordem:
- *  - o que já foi enviado não sai de novo (sair e voltar à etapa não duplica);
- *  - movimento anterior à regra não envia (`configured_at`, a trava de
- *    retroatividade: ligar uma regra não despeja o histórico no Google);
- *  - a etapa precisa ser desta organização e estar aberta (ganho é compra, e é
- *    do consumidor de venda);
- *  - o canal de entrada do negócio precisa atender o filtro da regra.
- *
- * O reenvio (`ad_conversion.retry_requested`) usa o RETRATO gravado no primeiro
- * envio — quando aconteceu e qual ação —, nunca a regra de agora: mudar a regra
- * depois não pode redirecionar uma conversão antiga para outra ação.
- */
+/** O consumidor das conversões de ETAPA do Google Ads. */
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";

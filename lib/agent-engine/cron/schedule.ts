@@ -1,9 +1,6 @@
 /**
  * Núcleo PURO do cron (F3-01): parsing de expressão cron tz-aware, cálculo do
- * próximo disparo, stagger determinístico anti-rajada, backoff de retry e
- * classificação de erro. Sem I/O — a camada de banco/loop vive em scheduler.ts.
- *
- * Sem imports de runtime: roda direto no Node 22 (type stripping) nos testes.
+ * próximo disparo, stagger determinístico anti-rajada, backoff de retry e …
  */
 
 /** Agendamento por kind (achado OpenClaw 1.2): one-shot, recorrência fixa ou cron. */
@@ -14,8 +11,7 @@ export type CronSpec =
 
 const MINUTE_MS = 60_000;
 // Horizonte do scan minuto-a-minuto (ceiling conhecido): expressão cron válida
-// sempre tem próxima ocorrência dentro de ~1 ano. Estourar = expressão impossível
-// (ex.: 31 de fevereiro) → lança, e quem chama trata (schedule rejeita na criação).
+// sempre tem próxima ocorrência dentro de ~1 ano.
 const CRON_SCAN_HORIZON_MIN = 366 * 24 * 60;
 
 const FIELD_BOUNDS = {
@@ -127,8 +123,7 @@ function matches(cron: ParsedCron, wc: WallClock): boolean {
 
 /**
  * Próximo instante (ms) estritamente após `afterMs` que casa `expr` na timezone
- * `tz` (IANA). tz-aware via Intl (DST correto: casamos a representação de parede).
- * Scan minuto-a-minuto — ver ceiling em CRON_SCAN_HORIZON_MIN.
+ * `tz` (IANA). tz-aware via Intl (DST correto:
  */
 export function nextCronTime(expr: string, tz: string, afterMs: number): number {
   const cron = parseCronExpr(expr);
@@ -152,8 +147,7 @@ export function nextCronTime(expr: string, tz: string, afterMs: number): number 
 
 /**
  * Offset de stagger DETERMINÍSTICO por lead (anti-rajada): jobs no mesmo minuto
- * espalham por [0, windowMs). Mesmo lead → sempre o mesmo offset (sem thundering
- * herd, sem estado). FNV-1a 32-bit sobre o contact_id. windowMs<=0 desliga.
+ * espalham por [0, windowMs).
  */
 export function staggerOffsetMs(leadId: string, windowMs: number): number {
   if (windowMs <= 0) return 0;
@@ -187,13 +181,7 @@ export function computeInitialRunAt(
   return new Date(base + staggerOffsetMs(leadId, windowMs));
 }
 
-/**
- * next_run_at do PRÓXIMO disparo após um disparo bem-sucedido. `null` = one-shot
- * ('at') concluído — quem chama desabilita o cron.
- *   - 'every': soma o intervalo, colapsando runs perdidos (sem stampede pós-downtime).
- *     O offset de stagger é preservado (já embutido em currentRunAtMs).
- *   - 'cron': recalcula do relógio atual (auto-corretivo) + stagger.
- */
+/** next_run_at do PRÓXIMO disparo após um disparo bem-sucedido. */
 export function computeNextRunAt(
   spec: CronSpec,
   currentRunAtMs: number,
@@ -221,12 +209,7 @@ export function retryBackoffMs(attempts: number, baseMs: number): number {
 
 /**
  * Classificação EXPLÍCITA transiente vs permanente do erro de disparo, por classe
- * SQLSTATE (não heurística de mensagem):
- *   - classe 22 (data_exception) e 23 (integrity_constraint_violation) → PERMANENTE:
- *     dado/estrutura errados não se curam com retry (ex.: cron watchdog com lead →
- *     CHECK 23514 de job_queue). Desabilita + inbox.
- *   - qualquer outro (conexão caída, 42P01 tabela ausente, deadlock, erro genérico)
- *     → TRANSIENTE: pode se resolver → backoff; esgotar max_attempts vira permanente.
+ * SQLSTATE (não heurística de mensagem) …
  */
 export function classifyFireError(err: unknown): 'transient' | 'permanent' {
   const code = (err as { code?: unknown })?.code;

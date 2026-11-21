@@ -37,10 +37,7 @@ export interface ModuloInstalarResultado {
   appliedNow: boolean;
 }
 
-/** Mesmo mapeamento de código de erro do banco → mensagem pública que as extensões usam: os dois
- * mecanismos passam pelo mesmo livro de recibos (`extension_operations`) e pelas mesmas funções
- * `fn_extensions_*` por baixo, então os códigos `extension_*` são os que `fn_modulo_instalar`
- * também levanta. */
+/** Mesmo mapeamento de código de erro do banco → mensagem pública que as extensões usam: */
 function dbFailure(error: { code?: string; message?: string } | null): void {
   if (!error) return;
   const known = error.code === "P0001" && error.message ? SQL_ERRORS[error.message] : undefined;

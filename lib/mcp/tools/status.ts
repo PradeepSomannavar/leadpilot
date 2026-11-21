@@ -1,24 +1,4 @@
-/**
- * MCP write tool — crm_publish_whatsapp_status (#3397).
- *
- * Publica uma IMAGEM no Status de UM número do CRM, a pedido de um sistema
- * externo, depois da aprovação do dono. Nada de envio novo: o caminho é a sessão
- * que o CRM já gerencia (QR, saúde, reconexão).
- *
- * ─── O que este arquivo NÃO faz ─────────────────────────────────────────────
- *
- * Não fala com provedor nenhum. A publicação atravessa
- * `publicarStatusDoWhatsapp` (`lib/channels/publicacao-de-status.ts`), que
- * pergunta a CAPABILITY do canal (`statusUpdates`), confere `canalDesativado` e
- * chama o `publishStatus` do adapter. Antes disto, a ferramenta pegava o
- * cliente do provedor direto — era a única saída do produto fora do seam, e o
- * preço era só funcionar no transporte que ela nomeava.
- *
- * O que sobra aqui, e é de quem ENTRA pela porta de token: o freio anti-ban do
- * número (mesmo `ritmo-do-envio-por-token` do envio de mensagem) e as duas
- * travas de público — sem lista, o Status iria para todos os contatos do
- * número, então "todos" precisa ser dito.
- */
+/** MCP write tool — crm_publish_whatsapp_status (#3397). */
 import { z } from "zod";
 
 import { publicarStatusDoWhatsapp } from "@/lib/channels/publicacao-de-status";
@@ -60,8 +40,7 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
   requiresRole: "manager",
   requiresScope: "mcp:write",
   // Lista do que FICA, e não do que sai: campo novo não entra na auditoria sem
-  // alguém decidir. Telefone e legenda são dado de terceiro, e `api_audit_log` é
-  // append-only: o que entra lá não sai por pedido de LGPD.
+  // alguém decidir.
   redigirParaAuditoria: (args) => ({
     channel_session_id: args.channel_session_id,
     audience: args.all_contacts === true ? "todos" : "contatos",

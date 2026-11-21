@@ -1,21 +1,4 @@
-/**
- * A ponte entre o painel de provedores e o seam de chamada de modelo.
- *
- * O seam já recebia `purpose` em toda chamada — e o usava só para rotular o
- * custo em `llm_calls`. A escolha de modelo continuava vindo de outro lugar.
- * Este módulo é o que faz o `purpose` finalmente DECIDIR: lê o binding daquele
- * ponto (se o operador configurou um) e devolve a decisão já no formato que o
- * seam sabe aplicar.
- *
- * A leitura acontece por chamada, igual à config da org: trocar o provedor de
- * um ponto no painel vale na chamada seguinte, sem restart nem deploy. O custo
- * é um SELECT por índice parcial (`ai_purpose_bindings_lookup_idx`) contra uma
- * tabela com no máximo uma linha por ponto por organização.
- *
- * Falha de leitura NÃO derruba o turno: sem binding, o comportamento é o de
- * antes desta frente. Uma tabela indisponível deixando o cliente sem resposta
- * seria trocar um problema de configuração por um de disponibilidade.
- */
+/** A ponte entre o painel de provedores e o seam de chamada de modelo. */
 import type pg from 'pg';
 
 import {
@@ -31,20 +14,14 @@ import { temPrecoNoMotor } from './pricing';
 
 /**
  * O catálogo é da INSTALAÇÃO (sem `organization_id`) e só muda por migration
- * ou pelo cron diário de sincronização — relê-lo a cada classificação seria
- * uma ida ao banco por turno para devolver a mesma resposta.
- * ponytail: memo em processo com TTL; cada worker relê sozinho, sem invalidação cruzada.
+ * ou pelo cron diário de sincronização — relê-lo a cada classificação seria …
  */
 const TTL_DO_CATALOGO_MS = 10 * 60_000;
 let catalogoEmMemoria: { lidoEm: number; linhas: ModeloDoCatalogoEconomico[] } | null = null;
 
 /**
  * O econômico que FALHOU nesta organização, por um tempo. Sem isto, um modelo
- * que a chave não alcança (acesso bloqueado no projeto, região) seria tentado
- * em TODO turno: uma ida ao provedor perdida, uma linha de erro e a espera da
- * reserva, para sempre. Com isto, a primeira falha devolve o ponto ao modelo
- * de antes por `TTL_DA_FALHA_MS`, e a tentativa seguinte confere se voltou.
- * ponytail: em processo, por worker; cada um descobre a falha sozinho na 1ª tentativa.
+ * que a chave não alcança (acesso bloqueado no projeto, região) seria tentado …
  */
 const TTL_DA_FALHA_MS = 30 * 60_000;
 const economicosQueFalharam = new Map<string, number>();
@@ -98,17 +75,7 @@ export async function carregarBinding(
   return rows[0] ?? null;
 }
 
-/**
- * O binding do ponto, ou `null` — NUNCA lança.
- *
- * É a leitura do seam, e é exportada para quem precisa saber o modelo ANTES da
- * chamada: o turno do agente monta a mídia nativa (a foto do cliente como
- * bytes) com a capacidade do modelo que vai recebê-la. No `followup_turn` esse
- * modelo pode ser o do painel, e montar a parte para o modelo do agente
- * mandaria imagem a um modelo que talvez não enxergue — o provedor recusa e o
- * follow-up não sai. Uma leitura só, com a mesma degradação: falha de leitura
- * vale como "sem escolha", que é o comportamento de antes.
- */
+/** O binding do ponto, ou `null` — NUNCA lança. */
 export async function bindingOuNulo(
   db: pg.Pool,
   organizationId: string,
@@ -120,13 +87,6 @@ export async function bindingOuNulo(
   } catch (err) {
     // Segue o caminho de antes desta frente — indisponibilidade da tabela não
     // pode virar cliente sem resposta.
-    //
-    // Mas NÃO em silêncio. Um clone que não aplicou o baseline não tem esta
-    // tabela; sem este aviso, o painel inteiro pareceria funcionar (salva na
-    // tela, mostra a escolha) enquanto nenhuma chamada de modelo a respeitaria
-    // — que é a forma exata do problema que esta frente veio resolver, agora
-    // criada por ela. O aviso é por chamada e barato; quem o consome é o log
-    // estruturado, e na frente de logs vira aviso na Central.
     log?.warn('llm: não consegui ler o binding do ponto — usando o padrão', {
       organization_id: organizationId,
       purpose,
@@ -141,9 +101,7 @@ export interface EntradaDoSeam {
   purpose: string;
   /**
    * O modelo que o call site passou. Hoje ele carrega DUAS coisas distintas —
-   * o knob de ambiente do ponto e o modelo herdado do agente publicado — e
-   * quem separa as duas é a presença de `llmOverride` (que só o agente
-   * publicado preenche, ver `aux-model-args.ts`).
+   * o knob de ambiente do ponto e o modelo herdado do agente publicado — e …
    */
   modeloDoCallSite: string | undefined;
   /** Preenchido apenas quando a origem é a versão publicada do agente. */
@@ -155,8 +113,7 @@ export interface EntradaDoSeam {
 
 /**
  * Decide o que vale para esta chamada. Devolve a decisão inteira — provider,
- * modelo, credencial e ORIGEM — para o seam aplicar e para o log registrar por
- * que aquele modelo foi usado.
+ * modelo, credencial e ORIGEM — para o seam aplicar e para o log registrar por …
  */
 export async function decidirParaOSeam(
   db: pg.Pool,
@@ -186,9 +143,7 @@ export async function decidirParaOSeam(
     binding,
     agentePublicado: entrada.overrideDoAgente,
     // Quando o override do agente está presente, o modelo do call site É o do
-    // agente e já viaja em `agentePublicado.model` — repeti-lo aqui faria o
-    // resolvedor tratar a herança do agente como se fosse knob de ambiente, e
-    // a origem reportada na tela ficaria errada.
+    // agente e já viaja em `agentePublicado.model` — repeti-lo aqui faria o …
     modeloDeAmbiente: entrada.overrideDoAgente === null ? entrada.modeloDoCallSite : undefined,
     padraoDaOrganizacao: entrada.padraoDaOrganizacao,
     ...(catalogo !== null

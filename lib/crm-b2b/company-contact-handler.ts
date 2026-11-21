@@ -1,15 +1,6 @@
 /**
  * Cadastro seguido pela página da empresa: pessoa + contato + vínculos numa
  * chamada só (fluxo "Adicionar pessoa com contato").
- *
- * Antes eram três passos em três telas: criar a pessoa ligada à empresa, criar
- * o contato (telefone/e-mail) e ligar o contato à pessoa. Aqui o servidor faz
- * os três e, se qualquer um falhar DEPOIS de a pessoa existir, desfaz o que
- * gravou — senão o "tentar de novo" da tela deixaria pessoa duplicada (mesma
- * doutrina de `createPersonHandler`, issue #3198).
- *
- * Reaproveita os handlers que já existem (pessoa, contato, vínculo): nenhuma
- * regra de negócio nova mora aqui, só a ORDEM e o DESFAZER.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -49,12 +40,7 @@ function err(ctx: HandlerCtx, status: number, code: string, message: string): ne
 
 /**
  * Desfaz com a chave de serviço: o atendente que cadastrou pode não ter
- * permissão de apagar (RLS de delete é de gerente). Os ids são os que ESTA
- * chamada acabou de criar e o filtro de organização vem de `ctx`.
- *
- * Cada exclusão deixa rastro no audit com `reason: "rollback"`, para o histórico
- * não mostrar duas criações e nenhuma exclusão (e para não se confundir com
- * exclusão pedida por gente).
+ * permissão de apagar (RLS de delete é de gerente).
  */
 async function desfazer(
   ctx: HandlerCtx,

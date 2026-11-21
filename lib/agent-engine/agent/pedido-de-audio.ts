@@ -1,69 +1,4 @@
-/**
- * O CLIENTE PEDIU PARA OUVIR? — a leitura do turno do `voz_quando='quando_pede'` (#4345).
- *
- * A issue é sobre quem **escreve** pedindo áudio (ou avisa que não consegue ler):
- * até aqui `espelhar` olhava só o CANAL — o cliente mandou áudio? falo em áudio —
- * e essa pessoa recebia texto que não consegue consumir.
- *
- * ## Por que uma leitura, e não uma lista de palavras
- *
- * "áudio", "voz" e "nota de voz" aparecem o tempo todo em frase que NÃO é
- * pedido — "grava áudio na sua clínica?", "o áudio do vídeo ficou ruim", "o
- * cliente mandou um áudio". Casar a palavra ligaria a voz em conversa errada e
- * gastaria a síntese (dinheiro por turno) sem ninguém ter pedido nada.
- *
- * O que esta função lê é a CONSTRUÇÃO do pedido, em duas partes:
- *
- *  1. o OBJETO — o que o cliente quer receber: áudio, nota/mensagem de voz,
- *     a resposta falada, ouvir;
- *  2. o VERBO do pedido dirigido a quem responde — imperativo ("manda",
- *     "grava"), permissão ("pode", "consegue", "tem como"), preferência
- *     ("prefiro", "queria", "gostaria") ou comparação ("melhor").
- *
- * Os dois precisam estar na MESMA oração, e a oração não pode estar falando do
- * negócio ("na sua clínica") nem de outra pessoa ("o cliente mandou"). É essa
- * estrutura — não um dicionário de sinônimos — que separa pedido de assunto.
- *
- * ## Os quatro casos que o autor da issue fixou como critério
- *
- * | frase                                   | leitura |
- * |-----------------------------------------|---------|
- * | "não consigo ler, me manda áudio"       | áudio   |
- * | "não consigo ler o boleto"              | nenhum  |
- * | "grava áudio na sua clínica?"           | nenhum  |
- * | "pode escrever" / "prefiro texto"       | texto   |
- *
- * ## O aviso de que não lê
- *
- * "não consigo ler" sozinho já vale: é a pessoa dizendo que o canal de TEXTO
- * não serve para ela. O que não vale é a incapacidade sobre um documento
- * ("não consigo ler o boleto") — ali o problema é o boleto, não o texto. Por
- * isso a frase só conta quando o que vem depois dela é o MEIO (mensagens,
- * texto, tela, celular) ou nada.
- *
- * ## Quem pede texto
- *
- * "pode escrever", "prefiro texto", "não quero áudio" e "não consigo ouvir"
- * devolvem `texto` — e a ÚLTIMA instrução explícita vence, que é como as pessoas
- * se corrigem ("não consigo ler, mas prefiro texto"). A recusa vale até quando
- * o cliente MANDOU áudio: quem grava "prefiro texto" quer texto.
- *
- * ## A CONVERSA, não só o turno (o arremate do #4345)
- *
- * O pedido não morre na mensagem seguinte. Quem escreve "não sei ler, manda
- * áudio" e depois "e quanto custa?" precisa continuar ouvindo: a segunda
- * mensagem não fala de canal nenhum, e ler só ela devolveria texto justamente
- * para a pessoa para quem o modo existe. Por isso a função aceita a LISTA de
- * textos do cliente — do mais antigo ao mais recente — e o pedido explícito
- * MAIS RECENTE vence. Um "prefiro texto"/"pode escrever"/"não consigo ouvir"
- * posterior DERRUBA o pedido.
- *
- * A janela é a que o turno já carrega (`openingContext.context.messages`):
- * nada de consulta nova ao banco. O recorte e a ordem ficam em
- * `textosDoClienteNoHistorico`, que também é pura — I/O só no turno.
- *
- * Módulo puro, sem banco e sem rede: a decisão é função dos textos do cliente.
- */
+/** O CLIENTE PEDIU PARA OUVIR? — a leitura do turno do `voz_quando='quando_pede'` (#4345). */
 
 /** O que o cliente pediu para o canal da RESPOSTA. */
 export type PedidoDeCanal = "audio" | "texto" | "nenhum";
@@ -104,17 +39,14 @@ const VERBO_DE_PEDIDO =
 
 /**
  * A oração fala do NEGÓCIO, não da resposta: "grava áudio na sua clínica?" é
- * pergunta sobre o atendimento dela, e responder com uma nota de voz não
- * atende a nada. "quero marcar consulta pra ouvir o resultado do exame" é o
- * mesmo caso com outro verbo: o "ouvir" é do exame, não da nossa resposta.
+ * pergunta sobre o atendimento dela, e responder com uma nota de voz não …
  */
 const ESCOPO_DO_NEGOCIO =
   /\b(?:na sua clinica|no seu consultorio|no consultorio|na clinica|no seu atendimento|no atendimento|na empresa|na loja|no site|no seu negocio|de voces|que voces|voces (?:gravam|fazem|usam|vendem)|nos seus (?:atendimentos|servicos|consultas)|nas consultas|nas ligacoes|marcar (?:uma )?(?:consulta|reavaliacao|retorno)|agendar (?:uma )?(?:consulta|reavaliacao|retorno)|resultado d[oa] exame|resultado de exame)\b/;
 
 /**
  * O cliente é quem vai mandar o áudio, então não é pedido: "vou te mandar um
- * áudio" e "posso mandar um áudio?" falam do que ELE fará, não do que nós
- * devemos responder.
+ * áudio" e "posso mandar um áudio?" falam do que ELE fará, não do que nós …
  */
 const CLIENTE_E_QUEM_ENVIA =
   /\b(?:vou|vamos|irei|pretendo|deixa eu|posso)\b[^,]{0,24}\b(?:mandar|mando|enviar|envio|gravar|gravo)\b/;
@@ -140,11 +72,7 @@ const NAO_OUVE =
 const PEDIDO_DE_TEXTO =
   /\b(?:prefiro|preferia|quero|queria|gostaria|pode|poderia|consegue|conseguiria|manda|mande|envia|envie|responde|responda|melhor|seria melhor|da para|tem como|favor)\b[^,]{0,32}\b(?:texto|textos|escrit[oa]s?|escrever|escrevendo|por escrito|em texto|por texto)\b/;
 
-/**
- * O imperativo do canal escrito: "não estou conseguindo ouvir agora, escreve".
- * Ancorado no começo da oração para não pegar a 3ª pessoa ("ela escreve bem"),
- * que fala de outra pessoa, não do canal.
- */
+/** O imperativo do canal escrito: "não estou conseguindo ouvir agora, escreve". */
 const IMPERATIVO_DE_TEXTO = /^(?:(?:e|so|por favor)\s+)?(?:escreve|escreva|escrevam|digita|digite|digitam)\b/;
 
 /** Menção direta ao canal escrito, sem verbo: "por escrito, por favor". */
@@ -164,8 +92,7 @@ const ARTIGO_E_PALAVRA =
 
 /**
  * O que, depois de "não consigo ler", ainda fala do MEIO. "as mensagens", "o
- * texto" e "essa letra pequena" mantêm a leitura; "o boleto" e "a fatura"
- * derrubam — ali o problema é o documento, não o canal.
+ * texto" e "essa letra pequena" mantêm a leitura;
  */
 const PALAVRAS_DO_MEIO = new Set([
   "texto",
@@ -212,8 +139,7 @@ function pedeAudio(oracao: string): boolean {
 
 /**
  * A oração avisa que a pessoa não consegue ler, e a limitação é do MEIO?
- * Só vale quando o que vem depois de "não consigo ler" não é um objeto
- * específico — senão "não consigo ler o boleto" viraria pedido de voz.
+ * Só vale quando o que vem depois de "não consigo ler" não é um objeto …
  */
 function avisaQueNaoLe(oracao: string): boolean {
   const achado = NAO_LE.exec(oracao) ?? VISAO_LIMITADA.exec(oracao);
@@ -244,19 +170,13 @@ export interface MensagemDoHistorico {
 
 /**
  * Quantas mensagens do cliente entram na leitura. O pedido vale enquanto ele
- * couber na janela que o turno já carrega — a issue registra que ele deixa de
- * valer quando sai do histórico, e não se guarda preferência no contato.
+ * couber na janela que o turno já carrega — a issue registra que ele deixa de …
  */
 export const JANELA_DE_PEDIDOS = 20;
 
 /**
  * Os textos do CLIENTE na conversa, do mais antigo ao mais recente — só o
  * recorte, sem decisão.
- *
- * `atual` é o `currentInboundText` do turno: ele pode não estar na lista (prévia,
- * rajada coalescida, follow-up). Quando não for a última mensagem do cliente, é
- * anexado como a mais recente — o que o cliente acabou de escrever nunca perde
- * para o histórico.
  */
 export function textosDoClienteNoHistorico(
   mensagens: readonly MensagemDoHistorico[],
@@ -277,15 +197,7 @@ export function textosDoClienteNoHistorico(
 
 /**
  * A leitura da CONVERSA. Aceita um texto (o caso de uma mensagem) ou a lista
- * dos textos do cliente em ordem — do mais antigo ao mais recente — como
- * `textosDoClienteNoHistorico` devolve. `nenhum` = o cliente não falou de
- * canal (o modo novo segue o espelho: áudio dele, áudio nosso; texto dele,
- * texto nosso).
- *
- * A decisão é a ÚLTIMA coisa dita sobre o canal em toda a janela: o pedido mais
- * recente vence, e uma correção posterior ("prefiro texto") derruba o pedido
- * anterior — o mesmo critério que já valia dentro de uma mensagem, agora entre
- * mensagens.
+ * dos textos do cliente em ordem — do mais antigo ao mais recente — como …
  */
 export function lerPedidoDeAudio(
   entrada: string | null | undefined | readonly (string | null | undefined)[],

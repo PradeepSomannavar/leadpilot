@@ -1,17 +1,6 @@
 /**
  * Espelho do avanço de funil no kanban do CRM — LIGADO. O harness (lead_state) é
- * a fonte da verdade do funil do agente; quando o agente avança um passo, o card
- * do tenant anda junto no board, traduzido pelo `crm_stages.agent_stage_hint`.
- *
- * ⚠️ Este arquivo NÃO decide qual negócio do contato se move: ele DELEGA para
- * `sincronizaEstagioDoAgente`, que reusa o `resolveActiveLeadForContact` da wave
- * 4. Um segundo resolvedor aqui seriam duas fontes que começam iguais e divergem
- * no primeiro ajuste.
- *
- * Cada não-movimento vira o rótulo que diz a verdade sobre ele (ver MIRROR_WARN_ONLY):
- * configuração e conflito com humano são estado normal (warn-only); perda sem
- * motivo é estado normal MAS precisa de item de inbox (falta ação do humano); e
- * banco fora / escrita falha são incidente — os dois últimos abrem item no caller.
+ * a fonte da verdade do funil do agente;
  */
 import { sincronizaEstagioDoAgente } from '@/lib/leads/agent-stage-sync';
 import { insertInboxItem, type InboxDedupe } from '../../db/repository';
@@ -63,32 +52,18 @@ export type MirrorResult =
       /**
        * O NOME da etapa de destino no funil do DONO (issue #3148), quando o
        * resolvedor o conhece.
-       *
-       * ⚠️ Distinto do passo interno do agente: `toStage`/`update.transition.to`
-       * é vocabulário da máquina de estados do atendimento ("lost",
-       * "qualifying"), enquanto `stageName` é o rótulo que o dono cadastrou no
-       * quadro ("Perdido", "Proposta enviada"). O aviso da Central nomeia a etapa
-       * do funil; o passo interno só serve ao log e ao ramo de incidente.
-       *
-       * Ausente na recusa de ESCOPO, que decide ANTES de ler as etapas — e é
-       * exatamente por isso que o aviso tem um texto de reserva legível, sem
-       * vazar o rótulo interno.
        */
       stageName?: string;
       /**
        * O NEGÓCIO (`crm_leads.id`) que o sync resolveu para o contato, quando
-       * chegou a resolver. É ele — e não o contato — que o aviso da Central
-       * referencia: a Central procura `ref_kind = 'lead'` em `crm_leads`, e com o
-       * id do contato o aviso abria "Este contexto não está disponível".
+       * chegou a resolver.
        */
       negocioId?: string;
     };
 
 /**
  * Os não-movimentos que são ESTADO LEGÍTIMO do produto: warn no log do run, sem
- * item de inbox. O que fica de fora (crm_error, crm_unavailable) é incidente de
- * verdade — o funil parou e alguém precisa saber. Um rótulo honesto de cada lado
- * é o que impede o inbox de virar ruído que o usuário aprende a ignorar.
+ * item de inbox.
  */
 export const MIRROR_WARN_ONLY: ReadonlySet<MirrorReason> = new Set<MirrorReason>([
   'not_configured',
@@ -99,92 +74,35 @@ export const MIRROR_WARN_ONLY: ReadonlySet<MirrorReason> = new Set<MirrorReason>
 export interface AvisoDoEspelho {
   title: string;
   body: string;
-  /**
-   * Como NÃO abrir outro igual enquanto o primeiro está aberto.
-   *
-   * Mora na DECISÃO e não no ponto de uso porque é a mesma classe de coisa que o
-   * texto: o assistente reconclui o mesmo passo a cada turno, e sem dedupe nasce
-   * uma linha por mensagem do cliente — N cópias enterram o item que pedia
-   * decisão. Escolher isto no `if` do chamador é escolher onde ninguém consegue
-   * afirmar sobre a escolha.
-   */
+  /** Como NÃO abrir outro igual enquanto o primeiro está aberto. */
   dedupe: InboxDedupe;
 }
 
-/**
- * O dedupe dos dois avisos do espelho: (kind, ref, título).
- *
- * ⚠️ `kind_e_ref` NÃO serve, e a razão está nos dois returns abaixo: os dois
- * avisos saem com o mesmo `kind` genérico (`other`) e a mesma `ref` (o lead),
- * distinguidos só pelo TÍTULO. Por `kind_e_ref` o segundo sumiria atrás do
- * primeiro; por `kind_e_titulo` o aviso de um lead calaria o do lead seguinte.
- */
+/** O dedupe dos dois avisos do espelho: (kind, ref, título). */
 const DEDUPE_DO_ESPELHO: InboxDedupe = 'kind_ref_e_titulo';
 
-/**
- * COMO O AVISO NOMEIA A ETAPA DE DESTINO — o nome que está no funil do DONO.
- *
- * ⚠️ NUNCA o passo interno do agente (issue #3148). Medido na issue: a Central
- * abria `...deveria ir para "lost"`, e quem lê o aviso conhece só o nome que ele
- * mesmo cadastrou no quadro ("Perdido"). O passo interno é vocabulário da máquina
- * de estados do atendimento — serve ao `runLog.warn` (`to_stage`) e ao ramo de
- * INCIDENTE, que é diagnóstico de quem depura, e nunca ao texto para humano.
- *
- * Sem nome resolvido, o aviso fala da etapa por extenso em vez de vazar o rótulo
- * interno ou sair vazio. Acontece na recusa de ESCOPO, que decide ANTES de ler as
- * etapas — não há consulta nova ao CRM só para nomear (ver `sincronizaEstagioDoAgente`).
- *
- * O nome entra como ESTÁ cadastrado (respeita maiúscula/acento do tenant): traduzir
- * ou normalizar aqui seria inventar um rótulo que o dono não reconhece no quadro.
- */
+/** COMO O AVISO NOMEIA A ETAPA DE DESTINO — o nome que está no funil do DONO. */
 function etapaComoOChamadorLe(etapaDoFunil: string | undefined): string {
   const nome = etapaDoFunil?.trim();
   return nome !== undefined && nome.length > 0 ? `"${nome}"` : 'the pipeline\'s destination stage';
 }
 
-/**
- * QUAL aviso o não-movimento produz — a decisão, separada de quem a grava.
- *
- * ⚠️ Ela mora AQUI, e não no `inbound-turn`, por um motivo medido: enquanto o
- * encadeado de `if` ficou no ponto de uso, apagar o ramo de `perda_sem_motivo`
- * inteiro deixava ZERO teste vermelho — a execução caía no ramo genérico, que
- * também grava um item, e a sabotagem passava despercebida. Só que o item
- * genérico diz "Espelho de stage no CRM falhou — funil possivelmente
- * inconsistente / Reconcilie o stage no CRM manualmente", que é exatamente a
- * mensagem de incidente que a issue #917 existe para eliminar: nada quebrou, e
- * quem lê isso vai procurar um defeito que não existe.
- *
- * Dois ramos que gravam um item cada, com textos opostos, não se distinguem por
- * "houve item?". Distinguem-se pelo TEXTO — e texto só vira asserção quando a
- * decisão é uma função que se pode chamar.
- */
+/** QUAL aviso o não-movimento produz — a decisão, separada de quem a grava. */
 export function avisoDoEspelhoRecusado(input: {
   motivo: MirrorReason;
   detalhe: string;
   /**
    * O PASSO INTERNO do agente para onde ele quis levar o negócio
    * (`update.transition.to`: "lost", "qualifying").
-   *
-   * ⚠️ NÃO é o texto para humano (issue #3148): os avisos de estado legítimo
-   * nomeiam a etapa do funil via `etapaDoFunil`. Este campo fica para o ramo de
-   * INCIDENTE, onde o rótulo interno é diagnóstico de quem depura o funil quebrado.
    */
   etapaDeDestino: string;
-  /**
-   * O NOME da etapa no funil do DONO (issue #3148) — o que o aviso mostra.
-   *
-   * Ausente quando o resolvedor não o conhece (recusa de ESCOPO, que decide antes
-   * de ler as etapas): cai no texto de reserva legível, nunca no passo interno.
-   */
+  /** O NOME da etapa no funil do DONO (issue #3148) — o que o aviso mostra. */
   etapaDoFunil?: string;
 }): AvisoDoEspelho | null {
   const { motivo, detalhe, etapaDeDestino, etapaDoFunil } = input;
 
   if (motivo === 'fora_do_escopo') {
-    // Aviso PRÓPRIO, e não o de falha: nada quebrou — a regra funcionou. Dizer
-    // "falhou" aqui mandaria o dono procurar um defeito que não existe, e
-    // "reconcilie manualmente" seria instrução errada: ele não deve mover o
-    // card, deve decidir se libera o funil para este assistente.
+    // Aviso PRÓPRIO, e não o de falha: nada quebrou — a regra funcionou.
     return {
       title: 'The assistant tried to organize a deal from a pipeline that isn\'t its own',
       body:
@@ -194,18 +112,8 @@ export function avisoDoEspelhoRecusado(input: {
   }
 
   if (motivo === 'perda_sem_motivo') {
-    // ── A ETAPA DE PERDA EXIGE MOTIVO (issue #917) ──────────────────────────
     // O assistente avançou o funil dele para uma etapa que, no funil do
-    // cliente, fecha o negócio como PERDIDO — e perder exige um motivo, que é a
-    // causa que quem está no negócio reconhece.
-    //
-    // ⚠️ O motivo NÃO é escrito pela IA, e não é falha de coragem: o banco
-    // recusa motivo fora do vocabulário do funil (22023), então um motivo
-    // escolhido aqui seria recusado — ou, pior, passaria colado num dos
-    // canônicos e gravaria no funil do cliente uma causa que ninguém afirmou. O
-    // card NÃO se move, nada quebrou, e o que falta é uma AÇÃO DO HUMANO — nem
-    // warn silencioso (o card ficaria parado sem ninguém saber por quê) nem o
-    // aviso de falha (mandaria o dono procurar um defeito que não existe).
+    // cliente, fecha o negócio como PERDIDO — e perder exige um motivo, que é a …
     return {
       title: 'The assistant tried to mark a deal as lost — and that requires a reason',
       body:
@@ -215,14 +123,8 @@ export function avisoDoEspelhoRecusado(input: {
   }
 
   if (motivo === 'campos_obrigatorios') {
-    // ── A ETAPA DE DESTINO EXIGE CAMPOS (issue #1536) ────────────────────────
     // O assistente avançou o funil dele para uma etapa do funil do cliente que
-    // declara `obrigatorio_em` — e o negócio não tem o campo preenchido. É o
-    // mesmo desenho da perda sem motivo: nada quebrou, a régua funcionou, o card
-    // não andou e o que falta é uma AÇÃO DO HUMANO (preencher no dossiê).
-    // Warn silencioso deixaria o card parado sem ninguém saber por quê; aviso de
-    // incidente mandaria o dono procurar um defeito que não existe. O `detalhe`
-    // é a frase da própria régua, com os rótulos do que falta.
+    // declara `obrigatorio_em` — e o negócio não tem o campo preenchido.
     return {
       title: 'The assistant tried to move a deal — the pipeline requires fields first',
       body:
@@ -236,37 +138,22 @@ export function avisoDoEspelhoRecusado(input: {
   return {
     title: 'Espelho de stage no CRM falhou — funil possivelmente inconsistente',
     // ⚠️ AQUI o passo interno PODE continuar (issue #3148): este é o ramo de
-    // INCIDENTE, e `lead_state avançou para "lost"` é diagnóstico de quem depura
-    // — qual passo do agente pediu o movimento e não foi atendido. O texto de
-    // humano dos três avisos de estado legítimo é que nunca mostra o rótulo interno.
+    // INCIDENTE, e `lead_state avançou para "lost"` é diagnóstico de quem depura …
     body: `lead_state moved to "${etapaDeDestino}" in the harness, but crm_move_lead_stage failed (${motivo}: ${detalhe}). Reconcile the stage in the CRM manually.`,
     // Incidente TAMBÉM deduplica: o funil quebrado se repete a cada turno, e mil
-    // cópias do mesmo incidente escondem o resto da Central tão bem quanto mil
-    // cópias de um aviso rotineiro.
+    // cópias do mesmo incidente escondem o resto da Central tão bem quanto mil …
     dedupe: DEDUPE_DO_ESPELHO,
   };
 }
 
-/**
- * Abre na Central o aviso do espelho recusado — a decisão E a gravação, juntas.
- *
- * ⚠️ Existe porque separar as duas deixava o ponto de uso sem guarda. Com
- * `avisoDoEspelhoRecusado` testável e o `insertInboxItem` escrito à mão no
- * `inbound-turn`, apagar o quarto argumento da chamada (o `dedupe`) voltava a
- * abrir uma linha por turno — e nenhum teste via: o invariante chama
- * `insertInboxItem` direto, com o `dedupe` que ELE lê da decisão, nunca com o
- * que o `inbound-turn` passa. Aqui não há o que esquecer no chamador: ele passa
- * o motivo e o lead, e o resto (kind, ref, texto, dedupe) sai de um lugar só.
- */
+/** Abre na Central o aviso do espelho recusado — a decisão E a gravação, juntas. */
 export async function abreAvisoDoEspelhoRecusado(
   db: Parameters<typeof insertInboxItem>[0],
   tenantId: string,
   input: {
     /**
      * O NEGÓCIO que o espelho resolveu (`MirrorResult.negocioId`). Ausente quando
-     * o sync não chegou a resolver um (banco fora, exceção): aí o aviso sai SEM
-     * referência — o id do contato com o rótulo `lead` apontava para uma linha
-     * que não existe em `crm_leads`, e referência errada é pior que nenhuma.
+     * o sync não chegou a resolver um (banco fora, exceção):
      */
     negocioId?: string;
     motivo: MirrorReason;
@@ -313,8 +200,7 @@ export async function mirrorLeadStageToCrm(
   const sync = deps.sync ?? sincronizaEstagioDoAgente;
   try {
     // `input.leadId` é o contact_id do CRM: o funil do agente é por CONTATO
-    // (lead_state.contact_id) e quem resolve "qual negócio deste contato" é o
-    // `resolveActiveLeadForContact` lá dentro — não aqui.
+    // (lead_state.contact_id) e quem resolve "qual negócio deste contato" é o …
     const r = await sync(cfg.supabase, {
       organizationId: input.tenantId,
       contactId: input.leadId,
@@ -325,10 +211,7 @@ export async function mirrorLeadStageToCrm(
     if (r.moveu || r.motivo === 'ja_esta_la') return { ok: true };
 
     // Cada motivo vira o rótulo que DIZ A VERDADE sobre ele. Os três primeiros
-    // são configuração/estado normal (warn-only, sem inbox); `conflito_humano`
-    // também não é incidente — o humano venceu a corrida e a decisão dele vale —
-    // mas chamá-lo de `not_configured` mentiria sobre a causa para quem lê o log.
-    // Banco fora e escrita falha SÃO incidentes: viram item de inbox no caller.
+    // são configuração/estado normal (warn-only, sem inbox);
     const traduz: Record<string, { reason: MirrorReason; detail: string }> = {
       sem_mapeamento: {
         reason: 'not_configured',
@@ -370,13 +253,10 @@ export async function mirrorLeadStageToCrm(
     };
     const t = traduz[r.motivo];
     // O nome da etapa do FUNIL acompanha a recusa quando o resolvedor o conhece
-    // (issue #3148) — é ele que o aviso da Central mostra. Sem isto, o caller só
-    // teria o passo interno (`toStage`) à mão e o difundiria ao dono.
+    // (issue #3148) — é ele que o aviso da Central mostra.
     const comNome = r.stageName !== undefined ? { stageName: r.stageName } : {};
     const negocio = r.leadId !== undefined ? { negocioId: r.leadId } : {};
-    // O `detalhe` do sync VENCE o texto genérico da tabela quando existe: ele
-    // sabe QUAL dos dois casos de escopo aconteceu, e o dono precisa dessa
-    // diferença para saber se marca um funil ou não faz nada.
+    // O `detalhe` do sync VENCE o texto genérico da tabela quando existe:
     if (t && r.detalhe) return { ok: false, reason: t.reason, detail: r.detalhe, ...negocio, ...comNome };
     // Motivo desconhecido NÃO pode virar warn-only silencioso: rótulo novo sem
     // tradução aqui é bug de programação, e o inbox é onde ele aparece.

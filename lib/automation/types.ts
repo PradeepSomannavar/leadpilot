@@ -22,20 +22,17 @@ export interface ActionCtx {
   requestId: string;
   /**
    * Posição da ação em `rule.actions` (a lista inteira, não uma filtrada). Compõe
-   * o id da entrega do webhook de saída (#1529). Opcional porque as fixtures de
-   * teste montam `ActionCtx` sem ela; o motor e o Reenviar sempre a passam.
+   * o id da entrega do webhook de saída (#1529).
    */
   actionIndex?: number;
   /**
    * A lista inteira `rule.actions`, como gravada. Também compõe o id da entrega
-   * (#1529): sem ela, depois de uma ação removida outra herdaria a posição e o
-   * id. Opcional pelo mesmo motivo de `actionIndex`.
+   * (#1529):
    */
   ruleActions?: ReadonlyArray<{ type: string; config?: Record<string, unknown> }>;
   /**
    * Na pré-checagem: o envio avisa que a agenda o faria PULAR (`nao_enviar`
-   * com compromisso). O motor congela essa decisão se outra regra adiar o
-   * evento — ver `registrarAdiamento` em engine.ts.
+   * com compromisso).
    */
   anotarPuloPelaAgenda?: (appointmentId: string | null) => void;
   /** Na execução: a decisão de pular congelada na primeira avaliação do evento. */
@@ -44,9 +41,10 @@ export interface ActionCtx {
 
 export interface ActionExecutor {
   type: string;
-  /** Pré-checagem opcional: se retornar um ISO timestamp, o EVENTO INTEIRO é
-   *  adiado para essa hora ANTES de qualquer ação executar (all-or-nothing —
-   *  evita reexecução parcial no retry). Usada pelo throttle do WhatsApp. */
+  /**
+   * Pré-checagem opcional: se retornar um ISO timestamp, o EVENTO INTEIRO é
+   * adiado para essa hora ANTES de qualquer ação executar (all-or-nothing …
+   */
   postponeUntil?(ctx: ActionCtx, config: Record<string, unknown>): Promise<string | null>;
   execute(ctx: ActionCtx, config: Record<string, unknown>): Promise<ActionResultDetail>;
 }

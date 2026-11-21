@@ -1,26 +1,6 @@
 import { chaveDeNome, slugDeNome } from "@/lib/leads/stage-editing";
 
-/**
- * As regras da edição dos FUNIS, sem tocar no banco.
- *
- * O andar de baixo (etapas) já tem o seu par em `lib/leads/stage-editing.ts`, e
- * este arquivo é deliberadamente simétrico a ele: mesma forma de `Resultado`,
- * mesmas mensagens em português citando o NOME, mesma separação entre validar e
- * traduzir em UPDATEs. Quem entender um entende o outro.
- *
- * ⚠️ ARQUIVAR, NÃO APAGAR — e por três motivos independentes, não um:
- * `crm_leads_pipeline_id_fkey` é `ON DELETE RESTRICT` (o banco recusa funil com
- * negócio), `webhook_sources.default_pipeline_id` é `ON DELETE CASCADE` (apagar o
- * funil apagaria a fonte de webhook do cliente EM SILÊNCIO, e o formulário
- * público pararia de captar lead), e `automation_rules.actions` cita
- * `pipeline_id` dentro de jsonb SEM FK nenhuma — ali o banco não defende nada, e
- * a regra sobreviveria apontando para o vazio.
- *
- * ⚠️ AS DEPENDÊNCIAS SÃO CONTADAS FORA DAQUI. Este módulo recebe
- * `DependenciasDoFunil` já resolvido porque as três consultas moram na borda do
- * banco (`app/api/v1/pipelines/_funis.ts`) — o que mantém as regras puras e
- * testáveis sem subir Postgres.
- */
+/** As regras da edição dos FUNIS, sem tocar no banco. */
 
 /** O que as regras precisam saber de cada funil. Inclui os arquivados — quem filtra é este módulo. */
 export interface FunilEditavel {
@@ -31,8 +11,7 @@ export interface FunilEditavel {
   is_default: boolean;
   /**
    * Onde nasce o lead de quem já é cliente (migration 0262). Opcional porque um
-   * chamador que só troca nome ou posição não precisa carregá-la, e porque a
-   * coluna é nova: um objeto montado antes dela continua compilando.
+   * chamador que só troca nome ou posição não precisa carregá-la, e porque a …
    */
   is_client_pipeline?: boolean;
   is_archived: boolean;
@@ -61,26 +40,12 @@ function lista(nomes: string[]): string {
   return nomes.map((n) => `«${n}»`).join(", ");
 }
 
-/**
- * Slug técnico do funil, só na criação.
- *
- * A conta é a mesma das etapas (`crm_pipelines_slug_format` e
- * `crm_stages_slug_format` são o MESMO formato) — o que muda é a raiz de
- * emergência: um funil chamado só de emoji vira `funil`, não `etapa`.
- *
- * `slugsExistentes` deve incluir os dos ARQUIVADOS: `uniq_crm_pipelines_org_slug`
- * não é parcial, funil fora da lista continua ocupando o slug.
- */
+/** Slug técnico do funil, só na criação. */
 export function slugDeFunil(nome: string, slugsExistentes: string[] = []): string {
   return slugDeNome(nome, slugsExistentes, "funil");
 }
 
-/**
- * Recusa o nome que o usuário leria como duplicado.
- *
- * `funilId` é o funil sendo renomeado (`null` na criação): sem isso, renomear
- * "Clínica" para "Clínica" colidiria consigo mesmo.
- */
+/** Recusa o nome que o usuário leria como duplicado. */
 export function validarNomeDeFunil(
   nome: string,
   funis: FunilEditavel[],
@@ -101,15 +66,7 @@ export function validarNomeDeFunil(
   return { ok: true };
 }
 
-/**
- * O funil ATIVO que já ocupa o nome de `funilId` (#2559) — `null` quando o nome está livre.
- *
- * É a MESMA régua de `validarNomeDeFunil` (chave dobrada com `chaveDeNome`,
- * arquivados de fora), saindo como NOME e não como `Resultado` porque quem
- * chama é a rota que tira do arquivo: ela precisa do nome do outro funil para
- * citá-lo no conselho, e para traduzir a frase — `traduzir` só casa a chave do
- * dicionário quando o texto chega com o `{nome}` ainda por preencher.
- */
+/** O funil ATIVO que já ocupa o nome de `funilId` (#2559) — `null` quando o nome está livre. */
 export function nomeOcupadoPorAtivo(funis: FunilEditavel[], funilId: string): string | null {
   const funil = funis.find((f) => f.id === funilId);
   if (!funil) return null;
@@ -118,13 +75,7 @@ export function nomeOcupadoPorAtivo(funis: FunilEditavel[], funilId: string): st
   return colisao?.name ?? null;
 }
 
-/**
- * Recusa o arquivamento que deixaria a operação sem quadro ou quebraria uma entrada de lead.
- *
- * ⚠️ A ORDEM DAS RECUSAS É A ORDEM DO QUE O USUÁRIO CONSEGUE RESOLVER. Quem tem
- * um funil só tem o funil padrão por definição: mandá-lo "eleger outro padrão"
- * seria um beco sem saída. Por isso a unicidade vem antes de tudo.
- */
+/** Recusa o arquivamento que deixaria a operação sem quadro ou quebraria uma entrada de lead. */
 export function validarArquivamento(
   funis: FunilEditavel[],
   funilId: string,
@@ -152,20 +103,6 @@ export function validarArquivamento(
   }
 
   // #2559 — A MARCA DE FUNIL DE CLIENTES NÃO VAI PRESA NO ARQUIVO.
-  //
-  // Arquivar gravava só `is_archived = true` e deixava `is_client_pipeline`
-  // no funil que sumia da lista. Enquanto isso, `lib/leads/nascimento-do-lead.ts`
-  // filtra `is_client_pipeline` junto de `is_archived = false`: o lead de cliente
-  // caía no padrão sem aviso, e ao TIRAR DO ARQUIVO a marca voltava sem ninguém
-  // ter escolhido — era a surpresa nº 2 da #2559. É o MESMO molde do funil
-  // padrão logo acima (`MarcaExclusiva` é um tipo só para as duas serem a mesma
-  // regra), e a ordem é a mesma: o que só resolve marcando OUTRO vem antes das
-  // dependências. A marca do outro tem de existir (ou ninguém decide nada), mas
-  // o índice `uniq_crm_pipelines_org_client` já garante que só um a carrega.
-  //
-  // ⚠️ O `{nome}` NOMEIA O FUNIL COMO CHAVE DE TRADUÇÃO, não como texto final:
-  // este módulo devolve PT e a rota `DELETE` faz `t(erro).replace("{nome}", …)`.
-  // Aqui dentro interpolar o nome deixaria a frase fora do dicionário.
   if (funil.is_client_pipeline && !funis.some((f) => f.id !== funilId && f.is_client_pipeline)) {
     return {
       ok: false,
@@ -177,9 +114,7 @@ export function validarArquivamento(
   if (deps.fontesDeWebhook.length > 0) {
     const plural = deps.fontesDeWebhook.length > 1;
     // ⚠️ A FRASE NÃO AFIRMA QUE A ENTRADA VAI PARAR, e a diferença não é
-    // estilo: a contagem inclui fonte DESATIVADA (a exclusão a levaria junto
-    // pelo cascade), e prometer que "o lead pararia de chegar" seria falso para
-    // ela. O que vale nos dois casos é o vínculo, e é o vínculo que se diz.
+    // estilo:
     return {
       ok: false,
       erro:
@@ -201,13 +136,7 @@ export function validarArquivamento(
   return { ok: true };
 }
 
-/**
- * Recusa a exclusão definitiva — a operação que não tem volta.
- *
- * Herda TODA recusa do arquivamento de propósito: excluir é mais grave que
- * arquivar, então nunca pode ser mais permissivo. O que sobra é o caso honesto do
- * "criei sem querer": funil que nunca recebeu negócio nenhum.
- */
+/** Recusa a exclusão definitiva — a operação que não tem volta. */
 export function podeExcluirDeVez(
   funis: FunilEditavel[],
   funilId: string,
@@ -222,17 +151,7 @@ export function podeExcluirDeVez(
     const um = n === 1;
     const negocio = um ? "negócio" : "negócios";
     const historico = um ? "dele" : "deles";
-    /**
-     * ⚠️ O CONSELHO MUDA CONFORME DE ONDE O CLIQUE VEIO (#979).
-     *
-     * "Arquive em vez de excluir" é a resposta certa para quem está com o funil
-     * na lista viva. Mas o "Excluir de vez" que leva aqui também mora na gaveta
-     * do arquivo — e para um funil que JÁ está arquivado aquilo é beco sem
-     * saída: manda arquivar algo que não está na lista, que é exatamente o
-     * estado sem saída da issue. A recusa em si NÃO muda (nega nos dois casos,
-     * nenhuma escrita sai); só o conselho aponta para a porta que existe
-     * dali — tirar do arquivo e resolver os negócios antes de excluir.
-     */
+    /** ⚠️ O CONSELHO MUDA CONFORME DE ONDE O CLIQUE VEIO (#979). */
     const conselho = funil.is_archived
       ? `It's already archived, so archiving again doesn't solve it: unarchive it and resolve ${um ? "the deal" : "the deals"} before deleting.`
       : `Archive instead of deleting — the pipeline leaves the list and nothing is lost.`;
@@ -258,20 +177,6 @@ export interface UpdateDePadrao {
 /**
  * A troca de uma marca exclusiva de funil traduzida nos UPDATEs, NA ORDEM EM QUE
  * PRECISAM SAIR.
- *
- * ⚠️ A LIBERAÇÃO DO ANTERIOR VEM PRIMEIRO, e não é estética: os dois índices
- * (`uniq_crm_pipelines_org_default` e `uniq_crm_pipelines_org_client`) são
- * imediatos (não deferíveis), então marcar o novo antes de liberar o antigo é um
- * `23505` cru na cara de quem só queria trocar. Mesmo desenho de
- * `updatesDeMarcacao` para etapas.
- *
- * ⚠️ O ANTERIOR É PROCURADO ENTRE TODOS OS FUNIS, ARQUIVADOS INCLUSIVE — e este
- * parágrafo corrige uma afirmação que estava aqui e era falsa. O comentário
- * anterior dizia que o índice de padrão é parcial em `is_archived`; medido em
- * `supabase/baseline.sql`, ele é `where (is_default = true)` e mais nada. Quem
- * pulava o arquivado deixava o banco com dois marcados para liberar um só, e o
- * 23505 aparecia justamente na organização que arquivou o funil antigo em vez de
- * trocar o padrão antes — o caminho mais comum de quem reorganiza o CRM.
  */
 export function updatesDeMarcaExclusiva(
   funis: FunilEditavel[],
@@ -301,14 +206,7 @@ export interface RegraDeAutomacao {
   actions: unknown;
 }
 
-/**
- * Nomes das automações ativas que citam este funil.
- *
- * ⚠️ TUDO AQUI É DEFENSIVO PORQUE `actions` NÃO TEM SCHEMA NO BANCO. É jsonb sem
- * FK e sem CHECK: uma regra antiga, ou escrita por outra versão do produto, pode
- * ter qualquer forma. Uma exceção neste laço viraria um 500 no arquivamento —
- * erro técnico no lugar de uma pergunta simples sobre o funil.
- */
+/** Nomes das automações ativas que citam este funil. */
 export function regrasQueApontamPara(regras: RegraDeAutomacao[], pipelineId: string): string[] {
   const nomes: string[] = [];
   for (const regra of regras) {
@@ -323,20 +221,7 @@ export function regrasQueApontamPara(regras: RegraDeAutomacao[], pipelineId: str
   return nomes;
 }
 
-/**
- * As etapas com que um funil novo nasce.
- *
- * ⚠️ FUNIL SEM ETAPA É QUADRO MORTO — a doutrina do sistema vivo em uma linha: o
- * board abriria sem coluna nenhuma e não receberia negócio. E a etapa de GANHO
- * não é enfeite: `/leads/[id]/win` procura `is_won` e responde 422
- * `pipeline_no_won_stage` sem ela, ou seja, o funil nasceria incapaz de fechar
- * negócio.
- *
- * Os nomes são neutros de propósito. O gatilho `fn_seed_default_pipeline_for_org`
- * semeia um funil de e-commerce ("Carrinho abandonado") em toda org nova, e é
- * justamente isso que uma clínica não consegue usar — repetir o erro no funil
- * criado à mão seria absurdo. Tudo aqui é renomeável em Configurações › Funis.
- */
+/** As etapas com que um funil novo nasce. */
 export const ETAPAS_INICIAIS: ReadonlyArray<{
   name: string;
   slug: string;
@@ -349,10 +234,5 @@ export const ETAPAS_INICIAIS: ReadonlyArray<{
   { name: "Lost", slug: "perdido", is_won: false, is_lost: true },
 ];
 
-/**
- * Posição de um funil entre dois vizinhos (`null` = ponta da lista).
- *
- * Reexportado do mesmo motor do board e das etapas: uma segunda conta de posição
- * divergiria da deles no primeiro ajuste.
- */
+/** Posição de um funil entre dois vizinhos (`null` = ponta da lista). */
 export { midpoint as posicaoEntre } from "@/lib/kanban/fractional-indexing";

@@ -1,37 +1,11 @@
-/**
- * Busca na base de conhecimento da organizacao — operacao unica, compartilhada.
- *
- * Existe porque a mesma pergunta ("o que a empresa ja sabe sobre isto?") passou
- * a ter dois chamadores: o turno do agente e a capacidade MCP que o humano liga
- * na tela. Duas implementacoes divergiriam em limiar, em top-K e em como tratam
- * "a base nao tem essa informacao" — e o sistema passaria a responder diferente
- * para a IA e para o humano sobre o MESMO acervo.
- *
- * Desde a 0181 o motor e a RPC `fn_buscar_trechos_das_fontes`, que recebe a
- * LISTA de materiais que o agente pode ler. Ela e SECURITY DEFINER e filtra por
- * organizacao dentro do banco; o contrato exige que quem chama valide o tenant,
- * e aqui `organizationId` SEMPRE vem de fonte confiavel (token/cookie), nunca do
- * corpo da requisicao.
- */
+/** Busca na base de conhecimento da organizacao — operacao unica, compartilhada. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { embedText } from "@/lib/ai/embed";
 
 /**
  * Limiar do CAMINHO DO HUMANO — o mesmo que a ferramenta MCP `crm_search_knowledge`
- * usa. Mora aqui, e não em `lib/mcp/tools/evolucao.ts`, por um motivo prático: a
- * operação é única, e uma constante duplicada é o primeiro passo para a busca do
- * operador e a da IA divergirem sobre o mesmo acervo.
- *
- * É o MESMO default do banco desde a migration 0097. Era 0.72 na ferramenta MCP,
- * e o produto tinha TRÊS limiares para o mesmo acervo: 0.40 na RPC, 0.72 no turno
- * do agente e 0.72 nesta capacidade. Duas pessoas perguntando a mesma coisa pelo
- * mesmo material recebiam respostas diferentes conforme a porta por onde entraram.
- *
- * O turno do agente lê `ai_agents.config.rag_similarity_threshold`, cujo padrão
- * também é 0,40 (`agent-config.ts`, `guardrails-schema.ts`). Quem pergunta na tela
- * pode escopar por agente e herdar o limiar dele — é o caminho que devolve a MESMA
- * resposta que a IA daria.
+ * usa. Mora aqui, e não em `lib/mcp/tools/evolucao.ts`, por um motivo prático:
  */
 export const LIMIAR_PADRAO_BUSCA = 0.4;
 
@@ -53,13 +27,7 @@ export interface TrechoEncontrado {
 export interface ResultadoDaBusca {
   /** Trechos acima do limiar, do mais parecido para o menos. */
   trechos: TrechoEncontrado[];
-  /**
-   * Similaridade do MELHOR candidato, mesmo quando ele nao passou no limiar.
-   *
-   * Sem este numero, "a base nao tem essa informacao" e "a base tem algo perto,
-   * mas nao o bastante" chegam iguais a quem pergunta — e sao situacoes que
-   * pedem acoes opostas: uma manda buscar com humano, a outra manda reformular.
-   */
+  /** Similaridade do MELHOR candidato, mesmo quando ele nao passou no limiar. */
   melhorSimilaridade: number | null;
 }
 
@@ -98,9 +66,6 @@ export async function buscarConhecimento(
   });
 
   // Piso real da similaridade de cosseno (1 - distancia, distancia em [0,2]).
-  // Pedimos SEM limiar e cortamos aqui para conseguir enxergar o melhor
-  // candidato reprovado — a RPC sozinha devolveria uma lista vazia sem dizer
-  // se faltou pouco ou se nao ha nada parecido no acervo.
   const PISO = -1;
 
   const { data, error } = await supabase.rpc("fn_buscar_trechos_das_fontes", {
@@ -133,19 +98,7 @@ export async function buscarConhecimento(
   };
 }
 
-/**
- * Resolve QUAIS materiais o agente pode consultar.
- *
- * Ate a 0181 isto era um ponteiro escalar na tabela do agente
- * (`active_kb_version_id`). Agora e a escolha da VERSAO PUBLICADA
- * (`ai_agent_versions.knowledge_source_ids`) — dois agentes da mesma empresa
- * podem ler acervos diferentes, e o mesmo manual pode servir aos dois sem ser
- * cadastrado duas vezes.
- *
- * Quando o agente nao tem versao publicada com materiais, cai no ponteiro
- * legado: o clone que ainda nao aplicou a migration continua respondendo com o
- * acervo antigo em vez de emudecer.
- */
+/** Resolve QUAIS materiais o agente pode consultar. */
 export async function resolverAcervoDoAgente(
   supabase: SupabaseClient,
   organizationId: string,

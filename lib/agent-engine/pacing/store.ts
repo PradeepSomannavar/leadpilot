@@ -1,9 +1,6 @@
 /**
  * Estado durável do pacing (F2-11) — Postgres do harness, sobrevive a restart:
- * knobs por número/sessão (`channel_knobs`, 0010; coluna NULL = default de
- * defaults.ts) e ledger de envios (`pacing_ledger`) de onde saem lastSentAt e
- * sentToday (contado desde a meia-noite LOCAL do tenant). Quem grava no ledger
- * é a cadeia de envio (F2-13) via `recordSend` — este módulo é o seam.
+ * knobs por número/sessão (`channel_knobs`, 0010;
  */
 import { fusoValido } from '@/lib/tempo/fusos';
 
@@ -39,17 +36,6 @@ interface ChannelKnobsRow {
 /**
  * O fuso em que a janela de envio é avaliada: o do NÚMERO, se alguém o escolheu
  * em Conexões › Proteção de envio; senão o da ORGANIZAÇÃO; senão o padrão.
- *
- * O degrau do meio faltava. Sem linha em `channel_knobs` — o caso de quem nunca
- * abriu aquela tela — a janela caía direto no literal de `PACING_DEFAULTS`,
- * `America/Sao_Paulo`, qualquer que fosse o fuso da empresa. Numa organização
- * em `Europe/Lisbon` a janela 7h–22h virava 11h–02h de Lisboa, e a resposta do
- * agente a quem escreveu às 9h esperava até as 11h. É o mesmo defeito que
- * `agent/fuso-da-org.ts` descreve para o relógio do turno, do lado da janela.
- *
- * O fuso da organização não é validado por escritor nenhum (ver o cabeçalho de
- * `fuso-da-org.ts`), e o `Intl` LANÇA num fuso inválido: por isso ele passa por
- * `fusoValido` e degrada para o padrão, em vez de derrubar o envio.
  */
 export function fusoDaJanela(
   doCanal: string | null | undefined,
@@ -60,14 +46,7 @@ export function fusoDaJanela(
   return tz !== '' && fusoValido(tz) ? tz : PACING_DEFAULTS.timezone;
 }
 
-/**
- * Valida o shape do jsonb de degraus (defesa em profundidade com o CHECK da 0010:
- * cobre linha legada/escritor externo e shape errado dentro de um array válido).
- * Inválido → null: o load cai nos DEFAULTS conservadores — falha fechado sem
- * exceção no caminho de envio. Array VAZIO conta como inválido: zero degraus =
- * warm-up desligado, um fail-open silencioso; opt-out legítimo tem forma expressa
- * `[{"minAgeDays":0,"cap":null}]` (1 degrau formado), nunca `[]`.
- */
+/** Valida o shape do jsonb de degraus (defesa em profundidade com o CHECK da 0010: */
 export function parseWarmupCaps(value: unknown): WarmupStep[] | null {
   if (!Array.isArray(value)) return null;
   const steps: WarmupStep[] = [];
@@ -83,9 +62,7 @@ export function parseWarmupCaps(value: unknown): WarmupStep[] | null {
 
 /**
  * Dias da prospecção vindos do banco (0642, `smallint[]`, 0=dom … 6=sáb).
- * Fora do 0..6, duplicado ou vazio → null: o load cai na regra antiga
- * (`allowSunday`), com warn — a mesma falha fechada do warm-up (nunca exceção
- * no caminho de envio, nunca fila parada em silêncio por dado corrupto).
+ * Fora do 0..6, duplicado ou vazio → null:
  */
 export function parseDiasDaProspeccao(value: unknown): number[] | null {
   if (!Array.isArray(value)) return null;
@@ -105,11 +82,7 @@ export interface ChannelPacingConfig {
   numberActivatedAt: Date | null;
 }
 
-/**
- * Knobs efetivos do número: linha de channel_knobs (se houver) sobre os defaults.
- * `logger` (o estruturado de obs/) registra knob inválido descartado — a cadeia
- * de envio (F2-13) passa o logger do daemon.
- */
+/** Knobs efetivos do número: linha de channel_knobs (se houver) sobre os defaults. */
 export async function loadChannelKnobs(
   db: Queryable,
   tenantId: string,
@@ -159,10 +132,7 @@ export async function loadChannelKnobs(
       windowStartHour: row.window_start_hour ?? PACING_DEFAULTS.windowStartHour,
       windowEndHour: row.window_end_hour ?? PACING_DEFAULTS.windowEndHour,
       // `null` nestas duas = o número nunca foi configurado com janela de
-      // resposta própria, e aí vale a janela de DISPARO. Sem esse `??`, um clone
-      // que rodou a 0495 porém nunca gravou as colunas teria resposta bloqueada
-      // fora de 7h-22h (o default do arquivo), que é justamente o que ele já
-      // fazia — mas por outro caminho, e ninguém saberia dizer qual.
+      // resposta própria, e aí vale a janela de DISPARO.
       respostaStartHour: row.resposta_start_hour ?? row.window_start_hour ?? PACING_DEFAULTS.respostaStartHour,
       respostaEndHour: row.resposta_end_hour ?? row.window_end_hour ?? PACING_DEFAULTS.respostaEndHour,
       allowSunday: row.allow_sunday ?? PACING_DEFAULTS.allowSunday,
@@ -196,9 +166,7 @@ export async function loadPacingState(
 ): Promise<PacingState> {
   const dayStart = dayStartInTz(input.now, input.timezone);
   // Dois subselects e não `max` + `count(*) filter`: com o filtro de data fora do
-  // WHERE, a agregação lia o histórico inteiro do número a cada envio, sob o lock.
-  // Assim os dois descem por `idx_pacing_ledger_session (org, sessão, sent_at desc)`:
-  // a última linha e só as linhas do dia. Mesmo molde de `ledger-supabase.ts`.
+  // WHERE, a agregação lia o histórico inteiro do número a cada envio, sob o lock. …
   const { rows } = await db.query<{ last_sent_at: Date | null; sent_today: string }>(
     `select (select sent_at from pacing_ledger
               where organization_id = $1 and channel_session_id = $2
@@ -218,12 +186,7 @@ export async function loadPacingState(
 
 /**
  * Os envios de uma TRANSMISSÃO (migration 0712) no mesmo livro: a lista sai
- * pelo provedor de uma vez, e o número precisa contar cada mensagem para o ritmo
- * do agente e das outras campanhas — uma linha por mensagem, como `recordSend`.
- *
- * Idempotente por `lote`: o id de cada linha deriva dele e da posição, então
- * repetir não soma, e repetir com mais só completa. O envio e o livro não são a
- * mesma transação, e quem repete é quem acompanha a transmissão.
+ * pelo provedor de uma vez, e o número precisa contar cada mensagem para o ritmo …
  */
 export async function recordSends(
   db: Queryable,
@@ -243,13 +206,7 @@ export async function recordSends(
   );
 }
 
-/**
- * Registra um envio efetivado — chamado pela cadeia de envio (F2-13) após o accept do CRM.
- *
- * `resposta: true` marca a linha como resposta a quem escreveu: ela segue valendo
- * para o espaçamento (`lastSentAt`), mas não gasta o teto do dia (`sentToday`),
- * que mede só quantas pessoas o número aborda. Omitir = disparo (conta).
- */
+/** Registra um envio efetivado — chamado pela cadeia de envio (F2-13) após o accept do CRM. */
 export async function recordSend(
   db: Queryable,
   tenantId: string,

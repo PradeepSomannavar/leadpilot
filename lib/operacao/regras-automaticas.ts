@@ -1,24 +1,6 @@
 /**
  * As REGRAS AUTOMÁTICAS — o que o sistema faz sozinho quando algo acontece
  * (`automation_rules` + `automation_rule_runs`).
- *
- * ⚠️ ESTA É A PEÇA MAIS PERIGOSA QUE O AGENTE ALCANÇA, e a razão é o tempo:
- * uma regra ligada dispara em todo evento que casar, para sempre, sem ninguém
- * assistindo. Ligar uma regra de `call_webhook` manda dado da empresa para fora
- * a cada lead novo; ligar uma de `send_whatsapp_message` fala com clientes de
- * verdade. Nenhuma dessas duas coisas volta atrás. Por isso a capacidade de
- * ligar/desligar é `critico` no catálogo — nunca entra por pacote.
- *
- * ⚠️ O QUE O AGENTE **NÃO** PODE FAZER, e é decisão, não omissão: criar regra,
- * editar o gatilho, editar as ações ou apagar. Ligar uma regra que um humano
- * escreveu e revisou é reversível por um clique na tela e o humano sabe o que
- * ela faz. Deixar o agente ESCREVER a ação seria deixá-lo escolher para qual
- * endereço externo a empresa manda dados — e aí o gate humano vira decorativo.
- *
- * ⚠️ `actions` NUNCA SAI COM `config` CRU. A configuração de `call_webhook`
- * carrega `secret_enc` e a URL de destino. O que sai daqui é a LISTA DE TIPOS de
- * ação — o suficiente para dizer "esta regra manda mensagem e aplica marcador",
- * que é o que alguém precisa saber para decidir se liga.
  */
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
@@ -53,9 +35,7 @@ function semConfig(linha: Record<string, unknown>): RegraVisivel {
   const acoes = Array.isArray(linha.actions)
     ? (linha.actions as Array<{ type?: unknown }>).map((a) => String(a?.type ?? "desconhecida"))
     : [];
-  // `conditions` é a lista antiga OU um grupo `{all|any}` (#2727). Contar por
-  // `.length` devolvia 0 para `{any:[…]}` — um objeto não tem comprimento —, e a
-  // tela dizia "sem condições" para uma regra com duas.
+  // `conditions` é a lista antiga OU um grupo `{all|any}` (#2727).
   const condicoes = contarCondicoes((linha.conditions ?? []) as Conditions);
   return {
     id: linha.id as string,
@@ -182,15 +162,7 @@ export interface ExecucaoVisivel {
   falhas: Array<{ acao: string; erro: string }>;
 }
 
-/**
- * O que as regras dispararam, e o que falhou.
- *
- * ⚠️ SÓ AS FALHAS VÃO DETALHADAS. `actions_result` traz o resultado de cada ação
- * inclusive nos sucessos, e mandar tudo encheria o contexto do modelo com linhas
- * que não mudam decisão nenhuma (invariante 5 da doutrina: dado que não muda uma
- * decisão é ruído). O status agregado responde "funcionou?"; a lista de falhas
- * responde "o que conserto?".
- */
+/** O que as regras dispararam, e o que falhou. */
 export async function execucoesDasRegras(
   deps: DepsDaOperacao,
   input: { ruleId?: string; limite: number; apenasFalhas?: boolean },
@@ -230,9 +202,7 @@ export async function execucoesDasRegras(
 
 /**
  * O nome vindo do join — que o PostgREST devolve como objeto OU array conforme a
- * cardinalidade que ele infere. Tratar só um dos dois formatos deixaria o nome
- * `null` em metade dos casos, e a tela mostraria "Automação removida" para uma
- * regra que existe.
+ * cardinalidade que ele infere.
  */
 function nomeDaRegra(join: unknown): string | null {
   if (Array.isArray(join)) return (join[0] as { name?: string } | undefined)?.name ?? null;

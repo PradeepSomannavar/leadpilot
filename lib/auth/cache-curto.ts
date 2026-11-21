@@ -1,81 +1,23 @@
 /**
  * Cache CURTO da cadeia de autorização — a peça que faltava ENTRE requisições
  * (issue #3696).
- *
- * ─── O que já existia, e por que não bastava ────────────────────────────────
- *
- * `lib/auth/server.ts` já deduplica tudo DENTRO da requisição (`cache()` do
- * React em `sessaoDaRequisicao`, `loadAuthUser`, `orgAtivaSemPortao`,
- * `resolveActiveOrg`, `isMfaEnrolled`). Entre requisições nada é reaproveitado:
- * cada navegação de `/app` — o documento, os prefetches do RSC e cada chamada
- * de `/api/v1` — refazia a cadeia inteira no Supabase. Medido pelo autor da
- * issue em ~17 h de uso intermitente: 18,6 mil `/auth/v1/user`, 7,8 mil
- * `user_organizations`, 6,4 mil `platform_admins`, 6,4 mil
- * `rpc/fn_support_context`, 3,3 mil `rpc/fn_user_role_in_org`.
- *
- * ─── Por que 30 s, e por que é um risco LIMITADO ────────────────────────────
- *
- * O preço de cachear autorização é a JANELA: o que foi revogado continua
- * valendo até a entrada cair. Duas coisas limitam essa janela aqui:
- *
- *  1. INVALIDAÇÃO, que não é opcional — ver `invalidarUsuario`/`invalidarOrg`
- *     abaixo. Todo caminho de escrita de vínculo, papel, org suspensa e
- *     acompanhamento chama a invalidação na mesma requisição da escrita. Para
- *     quem está no MESMO processo, o efeito é imediato (não "até 30 s": na
- *     próxima requisição já nega — é o teste
- *     `tests/unit/acesso-revogado-nao-espera-o-cache.test.ts`).
- *  2. O TTL, que é o teto para os casos SEM caminho de invalidação confiável:
- *     escrita direta no banco (o `platform_admins` é gerenciado só por DBA via
- *     SQL, Spec 01 §3.4 T-04) e outra instância do processo. Um cache em
- *     memória de processo não alcança o processo vizinho; a janela é o TTL.
- *
- * O que NÃO entra no cache, de propósito, está dito no ponto de uso
- * (`lib/auth/server.ts`): o poder de plataforma POSITIVO, cuja revogação só
- * acontece por SQL e, portanto, sem invalidação possível. Guardar a AUSÊNCIA
- * dele é seguro por construção — um "não é admin" obsoleto só pode NEGAR.
- *
- * ─── Por que memória do processo, e não Redis ───────────────────────────────
- *
- * O Redis (Upstash) é opcional na instalação self-host (`lib/auth/rate-limit.ts`
- * já degrada para memória quando ele não existe). Amarrar o caminho de
- * autorização a uma dependência que pode não estar configurada obrigaria a
- * manter dois caminhos e um teste para cada. Memória do processo não tem
- * configuração, não tem rede e não tem latência — e o pior caso dela (instância
- * vizinha com entrada velha) é exatamente o mesmo do Redis sem invalidação
- * distribuída: o TTL.
- *
- * ─── Regra de falha: cache quebrado volta ao caminho de hoje ────────────────
- *
- * Toda operação com o cache é `try`/`catch`. Se a estrutura interna falhar (ou
- * o relógio, ou a clonagem), o resultado é MISS — a função de carga roda e a
- * requisição segue como antes. Nunca o contrário: não existe "achei que estava
- * autorizado porque não havia dado". Erro da CARGA também não é cacheado: erro
- * é incidente, não estado (ver o `auth_permissions_unavailable` em `server.ts`).
  */
 
 import { createHash } from "node:crypto";
 
 /**
  * O TTL padrão. 30 s é o menor valor que ainda cobre uma navegação inteira
- * (documento + prefetch + as chamadas de `/api/v1` que a tela dispara em
- * seguida), e é a metade do maior valor que a issue admite (60 s).
+ * (documento + prefetch + as chamadas de `/api/v1` que a tela dispara em …
  */
 export const TTL_CURTO_MS = 30_000;
 
 /**
  * Teto de entradas. Cada entrada é um snapshot pequeno (~1 KB no pior caso).
- * O bastante para uma instalação com muita gente ativa; o excedente é
- * descartado pelo mais antigo, e o efeito de errar aqui é só MISS.
+ * O bastante para uma instalação com muita gente ativa;
  */
 const MAXIMO_DE_ENTRADAS = 2_000;
 
-/**
- * Margem para não servir uma sessão cujo token está a ponto de expirar: se o
- * `exp` do JWT cairia nos próximos segundos, o cliente do Supabase precisa
- * passar de novo pelo `getUser()` — que é quem renova o token. Sem isso, o
- * cache poderia devolver um usuário válido com o token vencido e as consultas
- * RLS seguintes levariam 401 até a próxima requisição.
- */
+/** Margem para não servir uma sessão cujo token está a ponto de expirar: */
 const MARGEM_DE_EXPIRACAO_MS = 5_000;
 
 interface Entrada {
@@ -86,12 +28,7 @@ interface Entrada {
 
 /**
  * O estado mora no `globalThis`, e não em `const` deste módulo — a diferença não
- * é estilo. O Next instancia este módulo DUAS vezes no mesmo processo: um
- * runtime para `route.js` (`chunks/`) e outro para `page.js` e server actions
- * (`chunks/ssr/`) — medido em `lib/branding/instalacao.ts`. Com `const`, a
- * invalidação feita por uma rota (`/api/v1/team/[user_id]/interface`,
- * `/api/v1/admin/tenants/[id]/reactivate`…) zerava o mapa da ROTA, e a tela
- * seguia lendo o mapa da PÁGINA por até um TTL inteiro (e2e do #3712).
+ * é estilo. O Next instancia este módulo DUAS vezes no mesmo processo:
  */
 interface EstadoDoCacheCurto {
   entradas: Map<string, Entrada>;
@@ -101,8 +38,7 @@ interface EstadoDoCacheCurto {
   etiquetasPorChave: Map<string, Set<string>>;
   /**
    * Sobe a cada invalidação. Uma carga que começou ANTES de uma escrita volta
-   * com o valor pré-escrita; se a geração mudou no meio, ela não grava — senão
-   * reinstalaria o valor velho por um TTL inteiro, desfazendo a invalidação.
+   * com o valor pré-escrita;
    */
   geracao: number;
 }
@@ -121,14 +57,7 @@ const { entradas, porEtiqueta, etiquetasPorChave } = estado;
 
 const relogio = () => Date.now();
 
-// ---------------------------------------------------------------------------
 // Etiquetas — o nome de cada coisa que pode ser revogada.
-//
-// Existem como funções, e não como template string espalhado nos call sites,
-// porque um erro de digitação numa etiqueta é SILENCIOSO: a escrita invalida
-// uma chave que ninguém lê, e a revogação passa a depender do TTL. Uma função
-// não tem como errar o prefixo.
-// ---------------------------------------------------------------------------
 
 export function etiquetaDeUsuario(usuarioId: string): string {
   return `usuario:${usuarioId}`;
@@ -150,10 +79,6 @@ export function tamanhoDoCacheCurto(): number {
 /**
  * Derruba tudo o que foi calculado para esta pessoa: permissões, papel em
  * qualquer organização e contexto de acompanhamento.
- *
- * É isto que quem REVOGA, REBAIXA, REATIVA ou DESATIVA precisa chamar — na
- * mesma requisição da escrita, logo depois dela. Idempotente e barato: sem
- * entrada, não faz nada.
  */
 export function invalidarUsuario(...ids: string[]): void {
   for (const id of ids) esquecerEtiqueta(etiquetaDeUsuario(id));
@@ -161,9 +86,7 @@ export function invalidarUsuario(...ids: string[]): void {
 
 /**
  * Derruba o que depende do estado da ORGANIZAÇÃO — o papel de qualquer pessoa
- * nela e o snapshot de vínculos de quem é membro (que carrega `org_status`).
- * Usado quando a org é suspensa, reativada ou apagada: sem isto, quem está
- * dentro de uma empresa recém-suspensa continuaria "operante" até o TTL.
+ * nela e o snapshot de vínculos de quem é membro (que carrega `org_status`). …
  */
 export function invalidarOrg(...ids: string[]): void {
   for (const id of ids) esquecerEtiqueta(etiquetaDeOrg(id));
@@ -305,8 +228,7 @@ export interface OpcoesDoCacheCurto<T> {
   ate?: number;
   /**
    * Só guarda quando isto devolver `true`. É a costura que permite cachear um
-   * resultado NEGATIVO ("não é platform admin") e nunca o positivo, cuja
-   * revogação pode vir de fora do processo.
+   * resultado NEGATIVO ("não é platform admin") e nunca o positivo, cuja …
    */
   guardar?: (valor: T) => boolean;
   /** A carga de verdade. Se ela lançar, nada é guardado e o erro sobe. */
@@ -345,8 +267,7 @@ export async function comCacheCurto<T>({
   }
 
   // --- caminho da carga --------------------------------------------------
-  // Fora do `try`: erro de carga é incidente de verdade (PostgREST fora do ar,
-  // RPC recusando) e precisa subir para quem chamou, como antes do cache.
+  // Fora do `try`:
   const geracaoNaCarga = estado.geracao;
   const valor = await carregar();
 
@@ -363,9 +284,7 @@ export async function comCacheCurto<T>({
   return valor;
 }
 
-// ---------------------------------------------------------------------------
 // Identidade da SESSÃO a partir dos cookies — a chave do cache de sessão.
-// ---------------------------------------------------------------------------
 
 /** `sb-<ref>-auth`, `sb-<ref>-auth.0`, `sb-<ref>-auth-token`… */
 const COOKIE_DE_SESSAO = /^sb-[A-Za-z0-9._-]*auth(-token)?(\.\d+)?$/;
@@ -383,19 +302,6 @@ export interface SessaoDosCookies {
 /**
  * Identifica a sessão pelos cookies, SEM falar com o GoTrue e SEM confiar neles
  * para autorizar nada.
- *
- * ⚠️ O valor daqui é CHAVE DE CACHE, não permissão. Quem autoriza continua
- * sendo `supabase.auth.getUser()` (validado no servidor), como manda o
- * cabeçalho de `lib/supabase/server.ts` — `getSession()` segue proibido no
- * backend. Aqui só se responde "esta requisição trouxe o MESMO token da
- * anterior?", e o `exp` lido do próprio JWT é o teto do TTL.
- *
- * Devolve `null` quando não há cookie de sessão ou quando o formato não é
- * reconhecido (valor em base64url quebrado, JSON inválido). Para JWT sem `exp`
- * legível, devolve a chave com `expiraEm: null` — e quem chama não cacheia sem
- * teto. Nesses casos o cache de sessão simplesmente não é usado: a requisição
- * vai pelo caminho de sempre. Fail-open para o comportamento antigo — nunca
- * para "autorizado".
  */
 export function sessaoDosCookies(
   cookies: { name: string; value: string }[],
@@ -417,8 +323,7 @@ export function sessaoDosCookies(
 
     const sessao = decodificarSessao(bruto);
     // Valor que não decodifica não é "sessão sem expiração": é cookie que este
-    // processo não sabe ler (formato novo do `@supabase/ssr`, escrita parcial
-    // entre chunks). Sem identidade confiável, caminho direto.
+    // processo não sabe ler (formato novo do `@supabase/ssr`, escrita parcial …
     if (!sessao) return null;
 
     return { chave, expiraEm: instanteDeExpiracaoDoJwt(sessao) };

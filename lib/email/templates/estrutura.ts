@@ -10,14 +10,9 @@ function escaparHtml(valor: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Casca já distribuída de convite e acesso: extrair não muda sua identidade.
- * O corpo vem escapado pelo chamador; a marca e o logo são dados, não HTML.
- * Dimensão no atributo mantém o logo contido também no Outlook.
- *
- * `idioma` existe para o `lang` do documento dizer a verdade (#4302): um e-mail
- * escrito em espanhol com `<html lang="pt-BR">` faz o cliente de e-mail escolher
- * hifenização e leitor de tela em português. Sem argumento continua `pt-BR` —
- * é o que garante que nenhum molde antigo mude um byte.
+/**
+ * Casca já distribuída de convite e acesso: extrair não muda sua identidade.
+ * O corpo vem escapado pelo chamador;
  */
 export function estruturaDeEmail(
   marca: MarcaDeSaida,

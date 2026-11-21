@@ -1,10 +1,4 @@
-/**
- * Capacidade do BANCO DE DADOS EXTERNO: consultar receitas prontas (Spec 25 R1).
- *
- * `modulo: "banco_externo"`: com o módulo desligado em `/admin/sistema`, esta
- * entrada some da tela de capacidades, do agente publicado e do cliente MCP
- * externo. Ver `deModuloDesligado` em `./index.ts`.
- */
+/** Capacidade do BANCO DE DADOS EXTERNO: consultar receitas prontas (Spec 25 R1). */
 import { declararTools } from "./tipos";
 
 export const TOOLS_RECEITAS_EXTERNAS = declararTools([

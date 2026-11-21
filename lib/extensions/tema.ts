@@ -1,37 +1,6 @@
 /**
  * O GANCHO de tema das extensões declarativas — o único ponto que transforma
  * uma contribuição de tema num bloco de CSS que o navegador executa.
- *
- * ── A condição do DONO está nesta assinatura ────────────────────────────────
- *
- * A issue #1095 exige que um tema de extensão NUNCA mude a tela de quem não o
- * escolheu. A decisão mora no ATALHO que este módulo expõe: receber `null` (=
- * a organização não escolheu o tema da extensão) devolve `{ css: null }` — o
- * comportamento atual, byte a byte, para quem não escolheu. Quem escolheu
- * recebe o bloco escopado por `[data-tema-extensao]`, que só existe quando o
- * `/app` emite o marcador. É por isso que o gancho só nasce com o teste
- * `tests/unit/extensao-tema-nao-vaza-para-quem-nao-escolheu.test.ts`.
- *
- * ── Por que `claro`/`escuro` como dois mapas ────────────────────────────────
- *
- * O `app/globals.css` declara as MESMAS custom properties em `:root` (claro) e
- * em `[data-theme="dark"]` (escuro) — fundo, superfície e texto têm valores
- * distintos por tema. Um mapa plano por token não conseguiria dizer "o fundo
- * claro é #faf9f6 e o escuro é #161510" sem inventar nome de token. Dois mapas,
- * um por tema, espelham exatamente como o produto já separa os dois blocos. Os
- * 11 stops da rampa (`--color-accent-NNN`) têm o mesmo valor nos dois temas e
- * podem ir só no `claro`. Todo o resto (fundo, superfície, texto, borda e os
- * papéis `--color-accent`/`-fg`/`-soft`/`-hover`) muda com o tema no
- * `globals.css`, e por isso o que for declarado no `claro` tem de vir também no
- * `escuro`: o bloco claro (`body:has([data-tema-extensao])`) casa também no
- * modo escuro, e um `--color-bg` só no claro deixaria o fundo claro no escuro.
- *
- * ── A régua de FORMA é a do branding, não uma cópia ─────────────────────────
- *
- * Cada valor pode ser `#rrggbb`/`#rgb`/`rgb()`/`rgba()`/`var(--nome)` — a MESMA
- * allowlist de forma de `lib/branding/formas-de-valor.ts`, que `css.ts` também
- * usa. Um valor fora dessa forma é recusado AQUI e no manifesto (`esquemaDa
- * ContribuicaoDeTema`): duas validações, uma régua.
  */
 
 import { z } from "zod";
@@ -40,9 +9,7 @@ import { ehFormaDeValorPermitida, ehNomeDeToken } from "@/lib/branding/formas-de
 
 /**
  * As paletas que uma extensão pode oferecer como tema. São as MESMAS cinco do
- * laboratório `app/design/lib/tokens.ts` (PALETTES), vertidas para cá como a
- * lista FECHADA de chave — o "gancho" referencia uma paleta, o valor de cada
- * token é validado pela régua de forma. O default do produto é `sage`.
+ * laboratório `app/design/lib/tokens.ts` (PALETTES), vertidas para cá como a …
  */
 export const PALETAS_DE_TEMA = ["sage", "clay", "mist", "plum", "olive"] as const;
 export type PaletaDeTema = (typeof PALETAS_DE_TEMA)[number];
@@ -53,14 +20,7 @@ export function ehPaletaDeTema(valor: unknown): valor is PaletaDeTema {
 
 /**
  * A allowlist de CHAVE do tema de extensão: só estes tokens podem ser
- * sobrescritos. É o subconjunto do `globals.css` que define o "visual" — as
- * superfícies, o texto, as bordas e a rampa de accent — SEM os tokens de estado
- * (`--color-success` e irmãs) e sem os neutros, que têm par por tema e seriam
- * os primeiros a quebrar contraste se uma extensão os empurrasse cego.
- *
- * O valor de cada chave, quando o autor fornece, ainda passa pela régua de
- * forma — a allowlist de nome não dispensa a de valor (mesmo argumento do
- * cabeçalho do `css.ts`: nome aprovado com valor malformado é porta de CSS).
+ * sobrescritos.
  */
 export const CHAVES_DE_TOKEN_DO_TEMA = [
   "--color-bg",
@@ -111,13 +71,11 @@ const mapDeTokens = () =>
 
 /**
  * O esquema da contribuição `contributions.theme`. Vive AQUI, e o manifesto
- * (`lib/extensions/manifest.ts`) o importa — uma só régua para o que o pacote
- * declara e para o que o host revalida ao ler o artefato gravado.
+ * (`lib/extensions/manifest.ts`) o importa — uma só régua para o que o pacote …
  */
 /**
  * As chaves do `claro` que mudam com o tema e não têm par no `escuro` — as que
- * vazariam o valor claro para o modo escuro (ver o cabeçalho). Os stops da
- * rampa ficam de fora porque o `globals.css` dá a eles o mesmo valor nos dois.
+ * vazariam o valor claro para o modo escuro (ver o cabeçalho).
  */
 export function chavesSemParNoEscuro(tema: {
   readonly claro: Readonly<Record<string, unknown>>;
@@ -154,17 +112,7 @@ export function ehTemaDeExtensao(valor: unknown): valor is TemaDeExtensao {
 
 /**
  * O escopo do tema da ORGANIZAÇÃO: o mesmo padrão de `ESCOPO_DA_ORGANIZACAO`
- * (`lib/branding/css.ts`), com o marcador próprio `[data-tema-extensao]` —
- * presente no `/app` SÓ quando a organização escolheu um tema de extensão.
- * Quem não escolheu não tem o marcador, a regra não casa nada, e o token vem
- * do `globals.css` — a tela é idêntica à de hoje.
- *
- * O `:root:has(...)` ao lado do `body:has(...)` é a barra de rolagem da PÁGINA
- * (#3789): o navegador a pinta com o `scrollbar-color` do `<html>`, e o
- * `<html>` não herda do `<body>` — só com o `body` o tema pintava toda a tela
- * menos a barra da viewport. O `body` continua no seletor de propósito: é o
- * ancestral mais próximo do conteúdo, e é ele que dá a precedência sobre um
- * tema declarado no `<html>`. Guarda: `tests/unit/barra-de-rolagem-do-tema.test.ts`.
+ * (`lib/branding/css.ts`), com o marcador próprio `[data-tema-extensao]` …
  */
 export const ESCOPO_DO_TEMA_DA_ORGANIZACAO = [
   [":root:has([data-tema-extensao]), body:has([data-tema-extensao])", "claro"],
@@ -177,17 +125,6 @@ export const ESCOPO_DO_TEMA_DA_ORGANIZACAO = [
 /**
  * O escopo do tema da INSTALAÇÃO (#3790): a plataforma declara no `<html>`, e
  * não no `<body>` da organização.
- *
- * O `:root:root` é a mesma especificidade reforçada do CSS personalizado
- * (`lib/branding/css-personalizado.ts`): sem o par, o bloco depende da ordem
- * dos `<link>` que o Next emite, e a paleta escolhida perderia para o
- * `globals.css` em produção e ganharia em desenvolvimento.
- *
- * ⚠️ NÃO force especificidade contra a organização. O tema da empresa declara
- * em `body:has([data-tema-extensao])` e o da instalação em `:root:root`; custom
- * property herdada pega o ancestral MAIS PRÓXIMO, então na `/app` de quem tem
- * tema próprio o `<body>` vence sem empate. Igualar as especificidades aqui é
- * que criaria a disputa.
  */
 export const ESCOPO_DA_INSTALACAO = [
   [":root:root", "claro"],
@@ -197,22 +134,10 @@ export const ESCOPO_DA_INSTALACAO = [
 /**
  * As chaves que o tema da INSTALAÇÃO não pode tocar: a família
  * `--color-accent*` (rampa e papéis `-fg`/`-soft`/`-hover`).
- *
- * A cor de ação da instalação vem da tela Marca (`platform_branding`), e a
- * resolução dela é outra (`.env` + banco, contraste conferido). Deixar o tema
- * escrever as duas fontes faria a cor de ação depender de qual escolha foi
- * feita por último — o mesmo token com dois donos. Uma fonte para a cor
- * (Marca), outra para as superfícies (tema).
  */
 const PREFIXO_DA_COR_DE_ACAO = "--color-accent";
 
-/**
- * O tema sem as chaves de cor de ação — o que o layout RAIZ aplica.
- *
- * Devolve os dois mapas filtrados; um tema que só declarava accent vira dois
- * mapas vazios, e `cssDaExtensaoDeTema` devolve `{ css: null }` (nada a
- * aplicar), que é o desfecho correto: não há superfície nenhuma para pintar.
- */
+/** O tema sem as chaves de cor de ação — o que o layout RAIZ aplica. */
 export function semAsChavesDaCorDeAcao(tema: TemaDeExtensao | null): TemaDeExtensao | null {
   if (tema === null) return null;
   const filtrar = (mapa: TokenMap): TokenMap =>
@@ -257,13 +182,7 @@ function declaracoesDe(mapa: TokenMap): Array<[string, string]> {
   );
 }
 
-/**
- * O ATALHO da condição do dono: `null` no tema ⇒ `null` no CSS.
- *
- * Quando um tema é passado, cada chave passa pela allowlist de NOME e cada
- * valor pela régua de FORMA (a mesma de `lib/branding/css.ts`). Um único valor
- * fora reduz a saída inteira a `null` com o motivo — nunca uma string parcial.
- */
+/** O ATALHO da condição do dono: `null` no tema ⇒ `null` no CSS. */
 export function cssDaExtensaoDeTema(
   tema: TemaDeExtensao | null,
   escopo: readonly (readonly [string, string])[] = ESCOPO_DO_TEMA_DA_ORGANIZACAO,
@@ -346,24 +265,14 @@ export function cssDaExtensaoDeTema(
 
 /**
  * Uma linha lida do banco: a configuração da ORGANIZAÇÃO (onde mora a paleta
- * escolhida) e o `contributions` do manifesto do artefato vigente da extensão.
- * O manifesto gravado é revalidado aqui — o mesmo contrato do `manifest.ts` não
- * deixa um pacote velho/adulterado pintar o produto sem passar pela régua.
+ * escolhida) e o `contributions` do manifesto do artefato vigente da extensão. …
  */
 export type LeituraDeTemaDaOrganizacao = {
   readonly configuracao: { readonly theme?: unknown };
   readonly contribuicao: unknown;
 };
 
-/**
- * Decide SE e QUAL tema aplicar a partir das extensões ativas da organização.
- *
- * `null` = nenhum tema a aplicar (não escolheu, escolheu paleta que nenhuma
- * extensão ativa oferece, ou mais de uma extensão disputa o tema — o empate
- * vira negação, porque a tela de quem escolheu não pode depender da ordem de
- * consulta do banco). Cada linha com tema válido é um candidato; só exatamente
- * um candidato faz o tema nascer.
- */
+/** Decide SE e QUAL tema aplicar a partir das extensões ativas da organização. */
 export function temaAplicavel(
   linhas: readonly LeituraDeTemaDaOrganizacao[],
 ): TemaDeExtensao | null {
@@ -382,11 +291,7 @@ export function temaAplicavel(
 
 /**
  * Normaliza UMA linha do select aninhado de `organization_extensions` para a
- * forma que `temaAplicavel` entende, sem confiar no formato exato que o
- * PostgREST embute (objeto quando a FK é singular, array quando não).
- *
- * `null` = linha que não escolheu tema — e quem não escolheu não pode, por
- * definição, alimentar um candidato.
+ * forma que `temaAplicavel` entende, sem confiar no formato exato que o …
  */
 export function linhaBrutaDeTema(linha: unknown): LeituraDeTemaDaOrganizacao | null {
   if (typeof linha !== "object" || linha === null) return null;

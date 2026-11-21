@@ -1,32 +1,7 @@
-/**
- * O que mais existe no sistema, além do que a pessoa acabou de montar.
- *
- * O wizard terminava com um botão que entregava o dono numa caixa de conversas
- * vazia. Ele tinha acabado de montar um funcionário e não fazia ideia de que
- * existe um lugar onde a IA pede ajuda, outro que mostra quem esfriou, outro
- * onde ela propõe as próprias melhorias. Descobrir isso ficava por conta da
- * curiosidade — e a maioria não volta para explorar menu.
- *
- * As frases NÃO são escritas aqui: vêm do registro de navegação, que já as tem
- * em português de dono de negócio e é a mesma fonte que alimenta o menu, o hub
- * e a busca. Uma segunda redação divergiria na primeira vez que alguém mudasse
- * uma das duas.
- *
- * A seleção é curada de propósito. São 34 destinos no produto; despejar todos
- * no fim do wizard seria trocar "não sei o que existe" por "não sei por onde
- * começar".
- */
+/** O que mais existe no sistema, além do que a pessoa acabou de montar. */
 import { NAV_DESTINATIONS } from "@/lib/navigation/registry";
 
-/**
- * Na ordem em que fazem sentido para quem acabou de montar o funcionário.
- *
- * `comoChamar` existe porque os rótulos do menu ainda são "Inbox", "Kanban",
- * "Follow-ups", "Alertas" — nomes que quem instalou o sistema há dez minutos não
- * reconhece. Aqui a peça é apresentada pelo que ela FAZ. O menu continua com os
- * nomes dele (mudá-los é outra frente, com contrato de teste próprio); o que
- * este arquivo não faz é reescrever a DESCRIÇÃO, que segue vindo do registro.
- */
+/** Na ordem em que fazem sentido para quem acabou de montar o funcionário. */
 const CURADORIA: {
   href: string;
   comoChamar: string;
@@ -58,9 +33,7 @@ const CURADORIA: {
     comoChamar: "Reconnect with people who disappeared",
     porQue: "So no client disappears into silence — it reaches back out on its own, at the right time.",
     // A peça mais técnica do produto, e a que mais assusta quem lê o nome. Os
-    // passos abaixo são o comportamento real: `reactivity.ts` reage a mensagem
-    // recebida, a pedido de parar e a atendimento humano; `intervencao.ts` é
-    // quem dá as quatro formas de mexer no meio do caminho.
+    // passos abaixo são o comportamento real:
     comoFunciona: [
       "The client stops responding in the middle of the conversation",
       "After the time you set, it sends a message bringing up the topic again",
@@ -91,24 +64,10 @@ const CURADORIA: {
   },
   {
     // A PORTA DE DESCOBERTA do aviso no WhatsApp (B1 da revisão de UX).
-    //
-    // A entrada no menu existe, e ela não basta: numa instalação nova a tela de
-    // Casos está VAZIA, então um botão lá em cima é invisível justamente no dia
-    // em que o recurso precisava já estar ligado — e quase ninguém volta a
-    // explorar menu. Aqui a pessoa está sendo conduzida, acabou de montar o
-    // funcionário e acabou de ler que ele às vezes trava. É o instante em que
-    // "quer ser avisado no seu WhatsApp quando isso acontecer?" faz sentido.
-    //
-    // Fica DEPOIS de "Quando ele pede ajuda" de propósito: a pergunta só é
-    // compreensível depois de a pessoa saber que existe um pedido de ajuda.
     href: "/app/ai/cases/avisos",
     comoChamar: "Get notified on your WhatsApp",
     porQue: "You don't keep the system open all day — but you do keep WhatsApp open.",
-    // Comportamento real do motor (`lib/escalacao/aviso-ao-suporte.ts`): o aviso
-    // sai na ABERTURA do caso, uma vez, e o número escolhido só recebe — o que
-    // chegar nele é descartado antes de virar contato. A exceção é a opção
-    // "Responder casos por este WhatsApp" (desligada por padrão), que aceita
-    // RESPONDER/PERGUNTAR (`lib/escalacao/resposta-whatsapp-ao-caso.ts`).
+    // Comportamento real do motor (`lib/escalacao/aviso-ao-suporte.ts`):
     comoFunciona: [
       "You choose a team number to receive alerts",
       "When it gets stuck and opens a help request, a message arrives at that number, right away",
@@ -122,8 +81,7 @@ const CURADORIA: {
     comoChamar: "Its ideas",
     porQue: "Over time it suggests its own improvements — and you decide whether they go live.",
     // `apply-proposal.ts`: nada auto-aplica. O clique de aplicar é o gate humano,
-    // e o que ele faz é criar uma versão NOVA do agente — a publicada não muda
-    // até o ponteiro virar.
+    // e o que ele faz é criar uma versão NOVA do agente — a publicada não muda …
     comoFunciona: [
       "It tracks its own conversations and notices what could go better",
       "Writes the suggestion here, in Portuguese, and waits",
@@ -145,16 +103,6 @@ export interface PecaDoSistema {
   /**
    * Como a peça funciona, em passos — o "tutorial" que o wizard deve a quem
    * acabou de instalar o sistema.
-   *
-   * Uma frase basta para dizer que a peça EXISTE; não basta para o follow-up,
-   * que é a peça mais técnica do produto e a que mais assusta pelo nome. Quem lê
-   * "volta a falar com quem sumiu" sem saber que o retorno PARA quando o cliente
-   * responde imagina um robô perseguindo cliente — e desliga a peça que mais
-   * recupera venda.
-   *
-   * ⚠️ CADA PASSO É COMPORTAMENTO REAL, verificado no código que o executa. Um
-   * tutorial que promete o que o produto não faz é pior que tutorial nenhum: a
-   * pessoa confia, não confere, e descobre com o cliente na linha.
    */
   comoFunciona: string[];
 }

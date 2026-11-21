@@ -1,36 +1,4 @@
-/**
- * O QUE AINDA IMPEDE DE PUBLICAR O AGENTE — a régua do botão "Publicar".
- *
- * ─── Os dois defeitos que tiraram esta regra de dentro do componente ────────
- *
- * **1. Quem usa a chave da instalação nunca conseguia publicar.** A regra morava
- * no `AgentForm` e perguntava por uma LINHA em `ai_provider_credentials`
- * (`findCredential(props.credentials, form.credential_id)`). Só que a escolha
- * mais comum do produto é "a chave desta instalação" — quem instala pelo kit
- * cola a chave no `.env` e nunca abre a tela de Credenciais —, e essa escolha
- * não é uma linha: é o token `__instalacao__`, que o formulário traduz em
- * `credential_id: null`. `findCredential` devolvia `null`, a régua lia isso como
- * "não escolheu chave", e o botão ficava desabilitado para sempre, com a dica
- * mandando escolher a chave que a pessoa ACABOU de escolher. O caminho de
- * publicação do servidor sempre aceitou o caso (`publishAgentVersion` confere
- * `chaveDePlataforma(provider)` e avisa o Postgres com
- * `p_platform_credential_verified`); era só a tela que não deixava chegar lá.
- *
- * **2. Faltar número não é o mesmo que faltar configuração.** Antes, o editor
- * tratava "nenhum número de WhatsApp escolhido" como erro de formulário, então
- * ele bloqueava o SALVAR também — numa instalação fresca, onde não existe número
- * nenhum, o dono não conseguia guardar uma linha do prompt que acabou de
- * escrever. Escolher o número é requisito para ATENDER, não para rascunhar: o
- * bloqueio vive aqui, do lado da publicação, e o `channel_session_id` virou
- * anulável no rascunho (migration 0239).
- *
- * ─── Por que função pura, fora do componente ────────────────────────────────
- *
- * Porque é a regra que decide se o agente entra no ar, e dentro do `useMemo` ela
- * não tinha um único teste. As mensagens continuam na tela (são texto de UI, e
- * passam pelo tradutor); daqui sai o CÓDIGO do motivo, que é o que se pode
- * cobrar num teste sem depender de redação.
- */
+/** O QUE AINDA IMPEDE DE PUBLICAR O AGENTE — a régua do botão "Publicar". */
 
 /** O estado de uma credencial da organização — espelha `credentialStatus`. */
 export type EstadoDaCredencial =
@@ -43,8 +11,7 @@ export interface ChaveDaVersao {
   instalacaoTemChaveDoProvedor: boolean;
   /**
    * O estado da credencial da organização escolhida. `null` = nenhuma linha
-   * casou com a escolha — o que, fora do caso `daInstalacao`, significa que não
-   * há chave escolhida.
+   * casou com a escolha — o que, fora do caso `daInstalacao`, significa que não …
    */
   estadoDaCredencialDaOrg: EstadoDaCredencial | null;
 }
@@ -83,31 +50,20 @@ export type MotivoDeBloqueio =
 
 /**
  * O canal está de pé? O banco grava `WORKING` em maiúsculas (é o enum do provider do canal) e
- * parte do produto normaliza para minúsculas — as duas formas são o mesmo estado,
- * e exigir só uma delas reprovaria um número que está atendendo.
+ * parte do produto normaliza para minúsculas — as duas formas são o mesmo estado …
  */
 function canalNoAr(estado: string): boolean {
   return estado.toUpperCase() === "WORKING";
 }
 
-/**
- * O primeiro motivo que impede a publicação, ou `null` quando nada impede.
- *
- * A ordem é a da tela, de fora para dentro: existe rascunho? ele é válido? está
- * salvo? tem cérebro (chave)? tem boca (número)? Devolver só o primeiro é
- * deliberado — a dica do botão é uma frase, e listar cinco pendências de uma vez
- * é o que faz ninguém ler nenhuma.
- */
+/** O primeiro motivo que impede a publicação, ou `null` quando nada impede. */
 export function bloqueioDePublicacao(e: EntradaDoBloqueio): MotivoDeBloqueio | null {
   if (!e.temRascunhoVigente) return { codigo: "sem_rascunho" };
   if (!e.formularioValido) return { codigo: "formulario_invalido" };
   if (e.alteracoesNaoSalvas) return { codigo: "alteracoes_nao_salvas" };
 
   if (e.chave.daInstalacao) {
-    // A escolha é legítima, mas só se a chave EXISTIR no ambiente. Publicar sem
-    // ela entrega um agente que morre em toda mensagem — a mesma recusa que a
-    // rota de versões faz com `lerAmbiente()`, e que o `publishAgentVersion`
-    // repete com `chaveDePlataforma`.
+    // A escolha é legítima, mas só se a chave EXISTIR no ambiente.
     if (!e.chave.instalacaoTemChaveDoProvedor) {
       return { codigo: "instalacao_sem_chave_do_provedor", provedor: e.provedor };
     }
@@ -120,8 +76,7 @@ export function bloqueioDePublicacao(e: EntradaDoBloqueio): MotivoDeBloqueio | n
   }
 
   // Canal explícito prevalece. Se não houver, SOMENTE um vínculo real com
-  // roteador pode fornecer o estado do seu canal; o servidor revalida org,
-  // associação e WORKING na publicação (não confiar apenas no cliente).
+  // roteador pode fornecer o estado do seu canal;
   const estado = e.numero.estado ?? e.roteador?.estadoDoCanal ?? null;
   if (estado === null) return { codigo: "sem_numero" };
   if (!canalNoAr(estado)) {

@@ -1,9 +1,7 @@
 // lib/propostas/aviso-no-whatsapp.handler.ts
 /**
  * Adapter fino: pluga `aplicaAvisoDeProposta` no dreno do `event_log`, reusando
- * a leitura, o transporte e o pacing do aviso de caso. Imports de topo iguais
- * aos de `lib/escalacao/aviso-ao-suporte.handler.ts` — o dreno carrega isto
- * sob `tsx`, e import pesado de topo já o parou (#648).
+ * a leitura, o transporte e o pacing do aviso de caso.
  */
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { audit } from "@/lib/audit";

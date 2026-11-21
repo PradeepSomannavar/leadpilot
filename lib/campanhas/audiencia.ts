@@ -1,29 +1,6 @@
 /**
  * A AUDIÊNCIA — quem recebe, escolhido por filtro sobre os dados que a
  * organização já tem.
- *
- * ═══ Por que filtro, e não lista colada ═══
- *
- * A primeira versão desta feature pedia os telefones num campo de texto, e a
- * lista do piloto foi montada por script. Isso é lista colada com CRM em volta:
- * o operador não confere o recorte, não repete amanhã, e "quem recebe" acaba
- * morando fora do sistema — numa planilha ou na cabeça de alguém.
- *
- * ═══ Uma regra, dois consumidores ═══
- *
- * A MESMA função monta a prévia (o que o operador vê antes de apertar) e o
- * snapshot (o que grava os destinatários). Duas implementações divergiriam no
- * dia em que alguém mexesse numa só, e a divergência apareceria como "a prévia
- * dizia 30 e foram 47".
- *
- * ═══ O que NÃO existe ═══
- *
- * Não existe "todos os contatos". Audiência sem recorte é o pedido que ninguém
- * revisa antes de apertar, e é assim que a organização inteira recebe por
- * engano. Pelo menos um critério é obrigatório.
- *
- * Nenhum nome de coluna vem do cliente: o filtro é um objeto fechado, validado
- * por Zod, e cada campo dele vira um predicado escrito aqui.
  */
 import { z } from "zod";
 

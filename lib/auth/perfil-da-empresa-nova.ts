@@ -1,38 +1,4 @@
-/**
- * Com que idioma, fuso, moeda e país uma empresa nasce no cadastro aberto.
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * Quem abria `/signup` em espanhol (o `Accept-Language` do navegador decide a
- * tela pública), confirmava o e-mail — e caía num onboarding inteiro em
- * português. `signUp` não guardava o idioma de quem se cadastrava, e a
- * organização nascia com os DEFAULTS da coluna: `pt-BR`, `America/Sao_Paulo`,
- * `BRL`, sem país. Como a interface de quem não escolheu idioma próprio segue o
- * da organização ativa (`lib/auth/server.ts`), a pessoa que se cadastrou numa
- * tela em espanhol passava a ver o produto em português.
- *
- * ─── A regra ───────────────────────────────────────────────────────────────
- *
- * O idioma é o da tela em que a pessoa se cadastrou (o que ela leu e aceitou),
- * com o `Accept-Language` como segunda pista. Em `pt-BR`, NADA muda: a empresa
- * nasce com os defaults da coluna, exatamente como antes. Fora do `pt-BR`, o
- * país sai do fuso do NAVEGADOR (o sinal mais fiel de onde a pessoa está) e, na
- * falta dele, da região do `Accept-Language` (`es-MX` → `MX`); do país saem o
- * fuso padrão e a moeda.
- *
- * ─── Por que o país pode NÃO ser gravado ───────────────────────────────────
- *
- * `organizations.country` é a régua do documento do contato, da lei citada no
- * PDF de acesso do titular e do calendário de prazos (`lib/legal/perfil-do-pais`).
- * Só entra país com perfil REVISADO (`paisesOferecidos`): Configurações ›
- * Empresa recusa salvar país sem perfil, e gravá-lo no nascimento deixaria a
- * empresa sem conseguir salvar a própria tela de cadastro. O resto (idioma,
- * fuso, moeda) não depende disso. Quando um perfil novo for revisado, ele passa
- * a ser gravado sem mudar esta função.
- *
- * Pura de propósito: quem a chama decide de onde vêm as pistas (metadados do
- * cadastro, URL de volta do Google, cabeçalho), e o teste a mede sem banco.
- */
+/** Com que idioma, fuso, moeda e país uma empresa nasce no cadastro aberto. */
 import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";
 import { normalizarIdioma, parseAcceptLanguage, type Idioma } from "@/lib/i18n/idiomas";
 import { MOEDAS_SERVIDAS, type MoedaServida } from "@/lib/money";
@@ -97,8 +63,7 @@ const FUSO_DO_PAIS: Record<string, string> = {
 
 /**
  * A moeda do país — só as que o produto serve (`MOEDAS_SERVIDAS`). País cuja
- * moeda não é servida fica no default da coluna: trocar por uma moeda que o
- * país não usa seria inventar.
+ * moeda não é servida fica no default da coluna:
  */
 const MOEDA_DO_PAIS: Record<string, MoedaServida> = {
   MX: "MXN",
@@ -155,9 +120,7 @@ export function perfilDaEmpresaNova(pistas: PistasDoCadastro): PerfilDaEmpresaNo
 
 /**
  * As pistas que o `signUp` guarda no `user_metadata` para o provisionamento ler
- * no `/auth/confirm`. Chaves PRÓPRIAS, e não `locale`/`timezone`: essas duas são
- * a preferência PESSOAL da pessoa (`lib/auth/server.ts`), e gravá-las no cadastro
- * faria uma troca posterior do idioma da empresa não alcançar quem a criou.
+ * no `/auth/confirm`. Chaves PRÓPRIAS, e não `locale`/`timezone`:
  */
 export const CHAVE_IDIOMA_DO_CADASTRO = "idioma_do_cadastro";
 export const CHAVE_FUSO_DO_CADASTRO = "fuso_do_cadastro";

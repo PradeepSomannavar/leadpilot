@@ -1,26 +1,4 @@
-/**
- * Entrada do bot do Telegram: update → contato, conversa, mensagem.
- *
- * A leitura do corpo é do módulo puro ao lado (`./webhook.ts`); aqui moram os
- * EFEITOS — mesma divisão do canal intermediado, pelo mesmo motivo: o que
- * decide dá para provar sem banco.
- *
- * ─── O que este canal tem de diferente dos outros dois ─────────────────────
- *
- * Nada de telefone. O contato entra por `contacts.social_identity` no molde da
- * 0368 (`telegram:<robô>:<usuário>`) e a conversa é endereçada pelo `chat_id`,
- * que é `conversations.provider_conversation_id` — porque, como no canal
- * social, o endereço NÃO se deriva do contato: é um id que a plataforma
- * entrega. Sem gravar a thread, a mensagem aparece e o operador não consegue
- * responder.
- *
- * ─── Idempotência ──────────────────────────────────────────────────────────
- *
- * O Telegram reentrega o que não recebe 200 — e é a mesma mensagem. A chave é
- * `unique (organization_id, external_id)` no INSERT, com o `23505` lido como
- * "duplicate" e não como erro: tratar como erro devolveria 500 e ele
- * reentregaria para sempre.
- */
+/** Entrada do bot do Telegram: update → contato, conversa, mensagem. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
@@ -49,13 +27,8 @@ export async function ingestTelegramInbound(
     payload: unknown;
   },
 ): Promise<TelegramIngestResult> {
-  // ─── A sessão é quem diz de qual robô é este update ──────────────────────
-  //
   // O `bot_id` entra no `external_id` e na `social_identity`, então ele NÃO
-  // pode vir do corpo: quem manda no webhook escolheria a identidade do
-  // contato. Vem da linha que o token do caminho resolveu, conferida aqui de
-  // novo (provider + organização) para o caso de alguém chamar este módulo por
-  // outro caminho.
+  // pode vir do corpo:
   const base = () =>
     admin
       .from("channel_sessions")
@@ -78,9 +51,7 @@ export async function ingestTelegramInbound(
   const msg = leitura.update;
 
   // A coluna tem CHECK. Num clone cujo banco ainda não conhece este canal, o
-  // UPDATE volta 23514 — e o Telegram REENTREGA o webhook, transformando isso
-  // num 500 eterno com a tela mostrando a conexão ligada. Recusar aqui troca o
-  // laço por uma linha de log que diz o que falta.
+  // UPDATE volta 23514 — e o Telegram REENTREGA o webhook, transformando isso …
   if (!ehCanalDeConversa(CANAL_TELEGRAM)) {
     logger.error("telegram: canal sem valor correspondente no banco — conversa não atualizada", {
       organization_id: input.organizationId,
@@ -112,9 +83,7 @@ export async function ingestTelegramInbound(
     conversationId,
     direction: "inbound",
     preview: msg.text.slice(0, 200),
-    // A hora em que o cliente ESCREVEU, não a da chegada do webhook: numa
-    // reentrega atrasada as duas diferem por horas, e `last_inbound_at` é a
-    // fonte da janela de atendimento.
+    // A hora em que o cliente ESCREVEU, não a da chegada do webhook:
     at: msg.sentAt,
     canal: CANAL_TELEGRAM,
   });
@@ -136,13 +105,7 @@ export async function ingestTelegramInbound(
   return { status: "ingested", conversationId, messageId: inserted };
 }
 
-/**
- * O contato pela identidade social — mesmo molde da 0368.
- *
- * O índice único é PARCIAL (`where social_identity is not null and is_merged_into
- * is null`), então duas linhas com a mesma identidade — uma fundida, uma viva —
- * são estado legítimo; sem o filtro o `.maybeSingle()` estoura com duas.
- */
+/** O contato pela identidade social — mesmo molde da 0368. */
 async function upsertContact(
   admin: SupabaseClient,
   organizationId: string,
@@ -188,15 +151,7 @@ async function upsertContact(
   return (data as { id: string }).id;
 }
 
-/**
- * A conversa desta pessoa neste robô, com o canal e a thread gravados SEMPRE.
- *
- * `fn_upsert_wa_conversation` nasce a linha com `channel = 'whatsapp'` (é a RPC
- * do canal por QR, reusada para não inventar um segundo upsert onde a mesma
- * corrida pode voltar). O canal e o `chat_id` entram no UPDATE logo depois — sem
- * condição, como o irmão intermediado aprendeu: `neq` em SQL não alcança NULL, e
- * a conversa recém-criada tem a coluna NULL.
- */
+/** A conversa desta pessoa neste robô, com o canal e a thread gravados SEMPRE. */
 async function upsertConversation(
   admin: SupabaseClient,
   input: {

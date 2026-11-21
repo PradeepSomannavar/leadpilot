@@ -6,27 +6,7 @@ import { isStatusSendable } from "@/lib/channels/meta/template-binding";
 import { deriveTemplateContract } from "@/lib/channels/meta/template-contract";
 import { valorParaParametro } from "@/lib/channels/meta/variaveis-do-fluxo";
 
-/**
- * O LEMBRETE POR MODELO APROVADO — quando a janela de 24 h do cliente fechou.
- *
- * O lembrete da agenda sai como texto livre. Num número que só aceita texto
- * livre de quem escreveu nas últimas 24 h (o oficial, direto ou por parceiro),
- * a reserva feita dias antes cai fora da janela e o cron PULA o lembrete
- * (#2595): o cliente não é avisado. Com `calendar_event_types.
- * reminder_meta_template_id`, o lembrete sai pelo modelo aprovado DAQUELE
- * número.
- *
- * O que o lembrete sabe preencher é o que ele tem: as variáveis do CORPO,
- * posicionais e de texto, recebem nesta ordem o primeiro nome do contato, o dia
- * e a hora, o título do compromisso e o endereço. Qualquer outra coisa (mais de
- * quatro variáveis, buraco na numeração, variável nomeada, mídia no cabeçalho,
- * sufixo de link no botão) não tem de onde sair — e o modelo não é usado, nem
- * oferecido na tela: a plataforma recusaria o envio de qualquer jeito.
- *
- * A leitura do contrato é a MESMA do envio (`deriveTemplateContract`): a regra de
- * "o que é variável" não pode ter uma versão aqui e outra no pré-voo do
- * `sendMessageHandler`, senão a tela oferece o que o envio depois recusa.
- */
+/** O LEMBRETE POR MODELO APROVADO — quando a janela de 24 h do cliente fechou. */
 export const ORDEM_DAS_VARIAVEIS_DO_LEMBRETE = ["primeiro_nome", "quando", "titulo", "endereco"] as const;
 
 /** A linha de `meta_templates` que o lembrete lê. */
@@ -94,9 +74,7 @@ export function modeloServeAoLembrete(modelo: ModeloDoLembrete): boolean {
 
 /**
  * Os valores do modelo e o texto como ele chega ao cliente (é o que fica na
- * conversa para quem atende e para o agente). `null` quando uma peça que o
- * modelo pede está vazia — a plataforma recusa parâmetro vazio. O primeiro nome
- * vazio já chega aqui com o substituto.
+ * conversa para quem atende e para o agente).
  */
 export function valoresDoModeloDoLembrete(
   modelo: Pick<ModeloDoLembrete, "name" | "language" | "parameter_format" | "components">,
@@ -124,8 +102,7 @@ const COLUNAS = "id, name, language, status, channel_session_id, parameter_forma
 
 /**
  * O modelo configurado no tipo, só se for DESTA organização, DESTE número,
- * aprovado e preenchível. Qualquer outra coisa é `null`: um modelo de outro
- * número sairia pelo número errado, e um não aprovado a plataforma recusa.
+ * aprovado e preenchível. Qualquer outra coisa é `null`:
  */
 export async function lerModeloDoLembrete(
   admin: SupabaseClient,

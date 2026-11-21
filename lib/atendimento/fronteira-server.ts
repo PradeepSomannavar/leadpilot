@@ -67,9 +67,9 @@ export function setExecutionAgentOperation(context: AgentOperationContext): void
   const scope = execution.getStore();
   if (scope) scope.agentOperation = context;
 }
-/** O lease original não volta a autorizar o turno depois de Assumir → Devolver.
- * A atribuição invalida apenas trabalhos autônomos; aprovação humana, entrega
- * de compromisso e operador têm outra autoridade e não passam por esta regra.
+/**
+ * O lease original não volta a autorizar o turno depois de Assumir → Devolver.
+ * A atribuição invalida apenas trabalhos autônomos;
  */
 export async function requireCurrentAutonomousTurn(
   db: Queryable,
@@ -179,16 +179,12 @@ export function guardServiceTools(tools: ToolSet | undefined): ToolSet | undefin
     "search_knowledge",
     "read_skill_reference",
     // Leitura do banco externo (Fase 5): não toca o CRM, então não há efeito a
-    // proteger com a fronteira de atendimento — o SELECT já corre em transação
-    // somente-leitura no banco de origem.
+    // proteger com a fronteira de atendimento — o SELECT já corre em transação …
     "crm_describe_external_data",
     "crm_query_external_data",
   ]);
   // As guardas das chamadas paralelas de um passo correm em fila: cada `execute`
-  // começa na ordem em que o modelo escreveu as chamadas, não na ordem em que a
-  // consulta da guarda voltou. É dessa ordem que depende a fila de envio do turno
-  // (`lib/agent-engine/agent/fila-de-envio.ts`). Uma guarda que falha não trava as
-  // seguintes: cada uma confere o próprio efeito.
+  // começa na ordem em que o modelo escreveu as chamadas, não na ordem em que a …
   let guardaAnterior: Promise<unknown> = Promise.resolve();
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {

@@ -1,16 +1,4 @@
-/**
- * ESCREVER a autorização de IA de um contato — num lugar só.
- *
- * As quatro origens elegíveis (webhook do Respondi, match de campanha na
- * ingestão, ação de automação `send_ai_message`, retomada manual pela tela)
- * chamam `autorizarContatoParaIA`. A `reason` é o rastro: quem lê
- * `contacts.ai_authorized_reason` sabe por que a IA pôde assumir.
- *
- * `revogarAutorizacaoDeIA` é o oposto — usado quando um humano assume o
- * atendimento (a retomada para a IA re-autoriza; a passagem para humano revoga).
- * `force_human` continua sendo a trava dura e irrevogável pelo agente; isto aqui
- * é a camada de elegibilidade, não a de handoff.
- */
+/** ESCREVER a autorização de IA de um contato — num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -23,13 +11,7 @@ export type MotivoDeAutorizacao =
 
 /**
  * Carimba `contacts.ai_authorized_at = now()` + `ai_authorized_reason`.
- * Best-effort: falha vira log, nunca derruba o fluxo que chamou (webhook,
- * ingestão, automação). Um contato que não ficou autorizado por erro de banco
- * simplesmente segue com atendimento humano — o lado seguro.
- *
- * `apenasSeNaoAutorizado`: quando `true`, não re-carimba um contato que já tem
- * `ai_authorized_at` (evita que match de campanha em toda mensagem fique
- * reescrevendo a origem de um lead que veio do Respondi).
+ * Best-effort:
  */
 export async function autorizarContatoParaIA(
   supabase: SupabaseClient,
@@ -42,10 +24,7 @@ export async function autorizarContatoParaIA(
 ): Promise<{ ok: boolean; autorizou: boolean }> {
   try {
     // A marca PERMANENTE "sempre atendimento humano" (issue 2379) vale AQUI
-    // também: re-autorizar é meio do caminho de assumir a conversa, e nenhuma
-    // origem (respondi, campanha, automação, retomada) pode reabrir o que um
-    // humano trancou. O `.eq` no filtro — e não uma leitura antes — é o que
-    // torna a recusa atômica: 0 linhas casadas, e `autorizou` volta false.
+    // também:
     let q = supabase
       .from("contacts")
       .update({
@@ -63,8 +42,7 @@ export async function autorizarContatoParaIA(
     const { data, error } = await q.select("id").maybeSingle();
     if (data == null && !error) {
       // Nenhuma linha casou: ou o contato não existe nesta org, ou a marca
-      // permanente barrou. Os dois são "não autorizado" — o lado seguro — e o
-      // log distingue para quem investiga por que a IA continuou muda.
+      // permanente barrou.
       logger.info("[elegibilidade] autorização de IA não concedida", {
         organization_id: input.organizationId,
         contact_id: input.contactId,

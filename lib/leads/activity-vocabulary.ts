@@ -1,26 +1,7 @@
-/**
- * O vocabulário da timeline — fonte ÚNICA, escrita e leitura.
- *
- * Esta é a terceira vez, nesta entrega, que duas listas de strings que
- * precisavam concordar viviam em arquivos diferentes: o LGPD dizia
- * `customer_redact` e o banco exigia `redact`; os workers filtravam pelo
- * vocabulário errado; e aqui a tela conhecia 13 rótulos com ponto
- * (`lead.stage_changed`) enquanto o banco grava 5 com underscore
- * (`stage_changed`). Interseção: ZERO. Toda linha que já existiu caiu no
- * fallback e mostrou o nome cru do tipo.
- *
- * O gate é o compilador: `ACTIVITY_LABELS` é `Record<ActivityType, string>`
- * EXAUSTIVO. Tipo novo sem rótulo não compila — não existe caminho para
- * divergir em silêncio de novo.
- *
- * Deliberadamente SEM check constraint no banco: um clone com tipo legado que
- * não conhecemos quebraria no `update.sh` (doutrina de migrations). O banco
- * aceita; quem escreve daqui é que fica preso ao vocabulário.
- */
+/** O vocabulário da timeline — fonte ÚNICA, escrita e leitura. */
 export type ActivityType =
   // Spec 17: o lead nasceu da primeira mensagem. Sem esta linha na timeline, o
-  // card aparece no kanban sem que ninguém saiba de onde veio — e "apareceu
-  // sozinho" é como se perde a confiança num automatismo.
+  // card aparece no kanban sem que ninguém saiba de onde veio — e "apareceu …
   | "lead_created"
   | "stage_changed"
   /** Um humano desfez ou redirecionou o que a IA tinha movido (spec 17 passo 5). */
@@ -266,46 +247,30 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   send_vetoed: "Send blocked",
   handoff_triggered: "Passed to a human",
   // A IDA existia e a VOLTA não: a linha do tempo mostrava o cliente saindo para
-  // uma pessoa e nunca voltando, como se o atendimento tivesse parado ali. Meia
-  // continuidade lida como continuidade — e é justamente na volta que quem lê
-  // precisa saber que o combinado com a pessoa foi repassado ao agente.
+  // uma pessoa e nunca voltando, como se o atendimento tivesse parado ali.
   handoff_resolved: "Returned to automatic support",
   // A RECUSA é sinal, não ausência de sinal: "o humano viu e disse não" é o que
-  // impede o agente de repropor o mesmo. Ignorar sem registro faz a IA insistir
-  // no que já foi negado — por isso os dois lados geram atividade.
+  // impede o agente de repropor o mesmo.
   next_action_approved: "Next action approved",
   next_action_dismissed: "Next action discarded",
   // Editar campo era INVISÍVEL na timeline: a IA deixava rastro e o humano não.
-  // Não era "falta um emissor" — era meia continuidade vendida como
-  // continuidade, e o dossiê teria mostrado só metade da vida do lead.
   lead_edited: "Deal data changed",
   // O NEGÓCIO ESFRIANDO É ACONTECIMENTO, não telemetria: é o sistema dizendo
-  // "ninguém falou com esta pessoa dentro do prazo deste estágio". Sem linha na
-  // timeline, o card mudaria de cor e o dossiê não teria explicação — e o
-  // usuário concluiria que a timeline está incompleta, não que o negócio esfriou.
+  // "ninguém falou com esta pessoa dentro do prazo deste estágio".
   lead_cooled: "Deal went cold",
   lead_reactivated: "Deal moved forward again",
   // #4076: "perdido", e não "encerrado" — o gatilho também reabre ganho, mas
   // ESTA linha só existe para o caminho da mensagem, que trata perda.
   lead_reopened: "Lost deal reopened",
-  // As três decisões sobre a proposta de reativação. VENCER é uma delas: a
-  // ausência de decisão humana é informação sobre o negócio, e a proposta some
-  // do card justamente para não simular atenção — a timeline é onde isso fica
-  // dito, senão o botão sumiria sem explicação.
+  // As três decisões sobre a proposta de reativação. VENCER é uma delas:
   reactivation_accepted: "Re-engagement approved",
   reactivation_dismissed: "Re-engagement discarded",
   reactivation_expired: "Re-engagement suggestion expired without a decision",
   // O RETORNO É O ANTI-MORTE (invariante 4): marcar e desmarcar são os dois
-  // acontecimentos que decidem se a demanda continua viva. Sem as duas linhas,
-  // o negócio some do radar (ou volta a ele) e a timeline não sabe explicar por
-  // quê — e é justamente o cancelamento que o agente precisa enxergar ao
-  // retomar, para não repropor o que uma pessoa já desmarcou.
+  // acontecimentos que decidem se a demanda continua viva.
   followup_scheduled: "Follow-up scheduled",
   // ⚠️ "Agendamento", não "Consulta". O produto é MULTI-NICHO por design:
-  // imobiliária faz visita, agência faz call, obra faz vistoria. "Consulta
-  // marcada" seria o vocabulário de UM nicho imposto aos outros quatro, que é o
-  // que o `VISION.md` proíbe. Quem quiser a palavra do próprio ramo tem o
-  // `vocabulary` do pipeline para isso — o rótulo padrão fica neutro.
+  // imobiliária faz visita, agência faz call, obra faz vistoria.
   appointment_scheduled: "Appointment booked",
   appointment_rescheduled: "Appointment rescheduled",
   appointment_cancelled: "Appointment canceled",
@@ -313,40 +278,27 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   appointment_no_show: "Didn't show up",
   followup_cancelled: "Follow-up canceled",
   // PAUSAR NÃO É CANCELAR, e a diferença importa para quem pega o atendimento
-  // depois: cancelado é decisão fechada, pausado é o fluxo parado esperando uma
-  // pessoa. Sem as duas linhas, quem lê a timeline não sabe se o silêncio do
-  // agente é desistência ou espera — e, no caso do adiamento, nem que existe
-  // uma data combinada.
+  // depois:
   followup_paused: "Follow-up paused",
   followup_resumed: "Follow-up resumed",
   followup_snoozed: "Follow-up postponed",
   followup_step_skipped: "Follow-up step skipped",
   // PROMESSA SEM RESPONSÁVEL. Entra na timeline pelo mesmo critério do
-  // `diffCheckpoint`: só o que muda o que alguém faria a seguir. Turno em que o
-  // Operador AGIU não gera linha própria — as ferramentas dele já geram as delas
-  // (`stage_changed`, `followup_scheduled`), e uma segunda linha dizendo "o
-  // Operador trabalhou" é o ruído que o diff existe para matar.
-  //
-  // O rótulo não diz "não cumprida": o sistema não apura cumprimento, apura se
-  // alguém assumiu.
+  // `diffCheckpoint`: só o que muda o que alguém faria a seguir.
   promise_unowned: "Promise with no owner",
   // ENCERRAR É O OUTRO LADO do invariante 4: uma demanda aberta precisa de
-  // próximo passo OU de desfecho registrado. Fechar como ganho ou perdido era
-  // invisível na timeline — só existia em audit e event_log, que ninguém lê na
-  // tela — e o dossiê de um negócio fechado terminava sem dizer que fechou.
+  // próximo passo OU de desfecho registrado.
   demand_closed: "Case closed",
   consent_declined: "Contact consent declined in the form",
   lead_disqualified: "Disqualified in initial screening",
   lead_needs_review: "Awaiting human review",
   // Rótulos com OBJETO, nunca verbo nu: "Liberou" sozinho não diz o quê, e numa
-  // clínica "liberar" é o que se faz com um exame. O resto do arquivo já segue
-  // essa régua ("Retorno agendado", "Demanda encerrada").
+  // clínica "liberar" é o que se faz com um exame.
   conversation_claimed: "Took over the conversation",
   conversation_transferred: "Transferred the conversation",
   conversation_released: "Released the conversation",
   // "automático" e não "IA": a palavra do estado já é contrato em quatro
-  // arquivos e o controle NEGATIVO de `handoff-por-orcamento.test.ts` usa
-  // literalmente "Voltar para a IA" como a sabotagem que deve reprovar.
+  // arquivos e o controle NEGATIVO de `handoff-por-orcamento.test.ts` usa …
   conversation_ai_paused: "Paused automation",
   voice_call: "Voice call",
   voice_call_missed: "Missed voice call",
@@ -356,9 +308,7 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   task_completed: "Task completed",
   task_plan_applied: "Task plan applied",
   // Rótulo com OBJETO e sem jargão de banco: "Mesclado" sozinho é palavra de
-  // engenheiro. O que aconteceu, para quem lê a timeline do negócio, é que dois
-  // cadastros da mesma pessoa viraram um — e é por isso que este negócio pode
-  // ter mudado de contato sem ninguém tê-lo movido.
+  // engenheiro.
   contacts_merged: "Duplicate contacts merged",
   moved_from_pipeline: "Came from another pipeline",
   proposal_drafted: "Proposal draft created",
@@ -373,12 +323,10 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
   contact_marked_personal: "Marked as personal",
   contact_unmarked_personal: "Unmarked as personal",
   // Rótulo que diz DUAS coisas de uma vez: que entrou sozinho (e não por
-  // digitação de alguém) e de onde veio. Só assim quem lê a linha do tempo não
-  // vai procurar quem foi que digitou o número.
+  // digitação de alguém) e de onde veio.
   contact_field_auto_applied: "Phone number given by the client applied automatically",
   // Rótulo com objeto, como o resto ("Documento anexado", não "Anexou"): o que
-  // quem lê a timeline do negócio precisa saber é que um documento entrou; qual
-  // campo e qual arquivo saem do payload (`field_key`/`file_name`).
+  // quem lê a timeline do negócio precisa saber é que um documento entrou;
   document_attached: "Document attached to the deal",
 };
 
@@ -388,12 +336,6 @@ export const ACTIVITY_LABEL_FALLBACK = "Activity logged";
 /**
  * Rótulo para exibir. Aceita `string` porque o banco tem histórico anterior a
  * este vocabulário — o que não se pode é ESCREVER fora dele.
- *
- * O fallback NÃO devolve o identificador cru: era exatamente isso que punha
- * "stage_changed" no rosto do usuário, e reintroduzir aqui seria trazer de
- * volta, pelo lado da leitura, o defeito que este arquivo existe para matar.
- * Nenhum teste pegaria: "stage_changed" não é uuid, então a asserção que caça
- * uuid na tela continuaria verde.
  */
 export function activityLabel(type: string): string {
   return ACTIVITY_LABELS[type as ActivityType] ?? ACTIVITY_LABEL_FALLBACK;
@@ -405,11 +347,6 @@ export type ActivityActorShape = "filled" | "ring" | "dashed";
 /**
  * TRÊS desenhos, os mesmos do card: preenchido = gente, anel = agente,
  * tracejado = nem um nem outro.
- *
- * A forma carrega a leitura GROSSA (foi gente / foi agente / não foi nenhum dos
- * dois); a distinção fina entre "Automação" e "Autor não registrado" já está no
- * TEXTO, que fica ao lado. Um quarto desenho obrigaria o usuário a decorar um
- * alfabeto no kanban e outro na timeline, para dizer o que a palavra já diz.
  */
 export function actorShape(actorKind: string | null): ActivityActorShape {
   if (actorKind === "user" || actorKind === "contact") return "filled";
@@ -417,14 +354,7 @@ export function actorShape(actorKind: string | null): ActivityActorShape {
   return "dashed";
 }
 
-/**
- * QUEM agiu, com nome quando se sabe o nome.
- *
- * "Agente" e "Você/time" respondem o TIPO de ator; numa org com três agentes e
- * cinco atendentes, isso não responde a pergunta que o humano faz olhando a
- * timeline, que é "quem fez isso?". O genérico vira último recurso — e continua
- * existindo porque nome pode faltar (agente apagado, usuário sem full_name).
- */
+/** QUEM agiu, com nome quando se sabe o nome. */
 export function actorName(
   actorKind: string | null,
   nomes: { agente?: string | null; usuario?: string | null } = {},
@@ -435,13 +365,7 @@ export function actorName(
   return t(actorLabel(actorKind));
 }
 
-/**
- * Quem agiu, em uma palavra — vai ao lado do rótulo na linha.
- *
- * SEMPRE devolve texto, porque `actorShape` sempre desenha: marcador sem
- * legenda é ruído que o leitor não consegue decifrar. As duas funções têm de
- * concordar, inclusive no caso desconhecido.
- */
+/** Quem agiu, em uma palavra — vai ao lado do rótulo na linha. */
 export function actorLabel(actorKind: string | null): string {
   switch (actorKind) {
     case "user":
@@ -477,19 +401,7 @@ const NOME_DO_CAMPO: Record<string, string> = {
   contact_id: "o contato",
 };
 
-/**
- * "o título e o valor" — a lista de campos alterados, legível.
- *
- * ⚠️ NOMES, NUNCA VALORES. Esta função existe para dizer O QUE mudou sem dizer
- * PARA QUÊ. Acrescentar o conteúdo aqui vazaria PII para uma linha que aparece
- * na tela, em captura e em exportação — e a tentação é real, porque "mostrar o
- * valor" parece só deixar a timeline mais informativa. Quem precisa do valor
- * tem o `api_audit_log`, sob controle de acesso.
- *
- * Campo desconhecido cai no próprio nome em vez de sumir: uma coluna nova
- * apareceria na timeline como `expected_close_date`, feio mas honesto — some
- * seria pior, porque a frase diria menos do que aconteceu.
- */
+/** "o título e o valor" — a lista de campos alterados, legível. */
 export function listaLegivel(campos: string[]): string {
   const nomes = campos.map((c) => NOME_DO_CAMPO[c] ?? c);
   if (nomes.length === 0) return "nada";

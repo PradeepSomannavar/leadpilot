@@ -244,10 +244,7 @@ async function validateSource(
   const source = await storage.download(payload.media.bucket, payload.media.storage_path);
   let data = source.data;
   // A origem some quando o dono troca ou apaga a mídia do produto com a
-  // apresentação adiada (pausa, fila, janela). A cópia determinística da
-  // conversa é a mesma mídia: o caminho de origem nasce aleatório a cada upload,
-  // então o destino derivado dele nunca guardou outro conteúdo. Ela passa pelas
-  // mesmas conferências de MIME e assinatura e não é copiada de novo.
+  // apresentação adiada (pausa, fila, janela).
   let fromExistingCopy = false;
   if (source.error || !data) {
     const copy = await storage.download(BUCKET_DA_MIDIA_DA_CONVERSA, destinationPath);
@@ -343,15 +340,7 @@ async function copyValidated(
       };
 }
 
-/**
- * Materializa a mídia de um snapshot que já voltou do commit do job.
- *
- * Toda a estrutura, o teto, ownership, bucket, MIME e bytes de TODAS as fontes
- * ainda não entregues são conferidos antes da primeira cópia. Depois disso, as cópias seguem a ordem
- * dos payloads do snapshot. Uma falha pode deixar prefixos já copiados, mas o
- * destino determinístico torna o retry seguro e a comparação de bytes prova o
- * único conflito que pode ser tratado como sucesso.
- */
+/** Materializa a mídia de um snapshot que já voltou do commit do job. */
 export async function materializeCatalogPresentationSnapshotMedia(
   persisted: CatalogPresentationSnapshotResult,
   input: {

@@ -1,9 +1,6 @@
 /**
  * Os códigos de `lib/ai/provider-validators.ts` são bons para o banco e para o
- * audit; para quem colou a chave e viu "auth_failed_401", não dizem nada.
- * Esta é a única tradução de código para frase — o card não conhece os códigos.
- *
- * As frases são chaves de `t()`: pt-BR aqui, espanhol em `lib/i18n/dicionario.ts`.
+ * audit;
  */
 import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
 
@@ -13,11 +10,7 @@ export interface ErroDescrito {
   chaveErrada: boolean;
   /**
    * Caso genérico (código sem tradução conhecida): a `frase` já embute o
-   * código cru e por isso NÃO pode passar inteira por `t()` — só a parte fixa
-   * "Falha na validação" é chave de tradução. O card usa esta flag para saber
-   * qual dos dois caminhos tomar, em vez de inspecionar `frase` por prefixo
-   * (um `.startsWith(...)` na JSX do card conta, para o guarda de i18n, como
-   * literal renderizado fora de `t()`).
+   * código cru e por isso NÃO pode passar inteira por `t()` — só a parte fixa …
    */
   generico: boolean;
 }
@@ -26,8 +19,7 @@ const REDE = "Couldn't reach the provider from this server. Revalidate later.";
 
 /**
  * A recusa com o NOME de quem recusou, para a chave do Jev: "o provedor" não diz
- * nada a quem nunca ouviu falar da TypeSafe. Frases inteiras, e não o nome
- * encaixado numa frase comum, para cada idioma poder construí-las do seu jeito.
+ * nada a quem nunca ouviu falar da TypeSafe.
  */
 const RECUSA_DA_TYPESAFE = {
   chave: "TypeSafe rejected the key. Check that you copied it in full or generate a new one.",
@@ -36,19 +28,14 @@ const RECUSA_DA_TYPESAFE = {
 
 /**
  * A mesma recusa nomeada, para a credencial da OpenRouter — que é a que o Jev
- * consome quando ele responde por lá (issue #2947). Dizer "a TypeSafe recusou" a
- * quem colou uma chave da OpenRouter mandaria a pessoa conferir a conta errada.
+ * consome quando ele responde por lá (issue #2947).
  */
 const RECUSA_DA_OPENROUTER = {
   chave: "OpenRouter rejected the key. Check that you copied all of it or generate a new one.",
   chaveOuCredito: "OpenRouter rejected the key. Check that it's complete and that the OpenRouter account has credit.",
 } as const;
 
-/**
- * A recusa nomeada de um provedor: a frase da chave e a frase de chave-ou-crédito.
- * As frases de cada provedor têm literais diferentes, então o mapa é indexado por
- * esta forma comum — e não pelo tipo literal de uma das entradas.
- */
+/** A recusa nomeada de um provedor: a frase da chave e a frase de chave-ou-crédito. */
 type RecusaDoProvedor = { chave: string; chaveOuCredito: string };
 
 const RECUSA_POR_PROVEDOR: Readonly<Record<string, RecusaDoProvedor>> = {
@@ -82,8 +69,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   }
 
   // A régua de destino (`motivoDaRecusaDeDestino`, decisão 22-d) recusou o
-  // endereço antes de a chave sair. O problema é o ENDEREÇO, e cada código diz
-  // o que fazer de um jeito diferente.
+  // endereço antes de a chave sair.
   if (codigo === "unsafe_url:dns_failed" || codigo === "unsafe_url:dns_empty") {
     return {
       frase: "This server couldn't find the address: the name doesn't resolve. Check the base URL.",
@@ -133,8 +119,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
   }
 
   // Outro 4xx (402 e afins): o provedor recusou, e o motivo mais comum fora a
-  // chave errada é a conta sem crédito. Afirmar só um dos dois seria chute; o
-  // código cru na tela ("provider_status_402") não diz nada a ninguém.
+  // chave errada é a conta sem crédito. Afirmar só um dos dois seria chute;
   if (/^provider_status_4\d\d$/.test(codigo)) {
     return {
       frase: recusa
@@ -158,9 +143,7 @@ export function descreverErroDeValidacao(codigo: string | null, provedor?: strin
     codigo === "TimeoutError" ||
     codigo === "network_error" ||
     // `fetch` do Node lança `TypeError` para falha de rede/DNS (undici não usa
-    // um nome próprio aqui) — sem isto, um self-host com firewall de saída
-    // restrito via um "Falha na validação (TypeError)." cru, achado rodando a
-    // spec de verdade contra o provedor real (não reproduz com mock).
+    // um nome próprio aqui) — sem isto, um self-host com firewall de saída …
     codigo === "TypeError"
   ) {
     return { frase: REDE, chaveErrada: false, generico: false };

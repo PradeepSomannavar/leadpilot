@@ -1,42 +1,12 @@
-/**
- * Scrub compartilhado da telemetria (issue #100).
- *
- * Este arquivo existe porque a lógica anterior vivia TRIPLICADA, verbatim, em
- * `sentry.server.config.ts`, `sentry.edge.config.ts` e `instrumentation-client.ts`.
- * Foi exatamente essa triplicação que produziu o buraco: o `beforeSend` cobria
- * erro e mensagem nos três, e ninguém percebeu que transação, span e breadcrumb
- * têm hooks PRÓPRIOS — que não existiam em lugar nenhum. Com `tracesSampleRate: 1`,
- * o canal sem sanitização era justamente o de 100% de amostragem.
- *
- * Agora há um ponto só. Quem adicionar um hook novo adiciona para os três runtimes.
- */
+/** Scrub compartilhado da telemetria (issue #100). */
 
-/**
- * O PERFIL DO PAÍS entra aqui pela porta que a issue #2418 abriu: aplicar os
- * padrões de TODOS os perfis, porque quem chama este scrub não tem organização
- * na mão — os hooks do Sentry são globais (montados no `Sentry.init` de cada
- * runtime) e o Jev limpa texto solto, sem saber de qual linha de
- * `organizations.country` veio. Os padrões vêm do registro
- * (`lib/legal/perfil-do-pais.ts`), o mesmo que a ingestão já usa desde o #2416:
- * aqui não se copia regex nenhuma, para os dois pontos de saída não divergirem
- * no dia em que um país ganhar padrão.
- */
+/** O PERFIL DO PAÍS entra aqui pela porta que a issue #2418 abriu: */
 import { PERFIS_DO_PAIS, type PadraoDePiiDoPais } from "@/lib/legal/perfil-do-pais";
 
-/**
- * Tipos estruturais mínimos, em vez de importar de `@sentry/core`.
- *
- * `StreamedSpanJSON` e `Event` não são reexportados por `@sentry/nextjs`, e o
- * `@sentry/core` é dependência TRANSITIVA — sob o node_modules estrito do pnpm ele
- * não resolve a partir da raiz. Importar dele funcionaria na máquina de quem tem
- * hoisting e quebraria no CI. Declarar só os campos que este arquivo toca mantém os
- * hooks atribuíveis ao `Sentry.init` por compatibilidade estrutural, sem acoplar a
- * um pacote que não é dependência direta.
- */
+/** Tipos estruturais mínimos, em vez de importar de `@sentry/core`. */
 type EventLike = {
   // `unknown` de propósito nos campos que o Sentry tipa mais largo que string
-  // (`query_string` é `string | Record<string,string> | Array<[string,string]>`).
-  // A checagem de `typeof === "string"` acontece em runtime, logo abaixo.
+  // (`query_string` é `string | Record<string,string> | Array<[string,string]>`). …
   request?: {
     url?: unknown;
     query_string?: unknown;
@@ -54,19 +24,7 @@ type EventLike = {
 type SpanLike = { name?: string; attributes?: Record<string, unknown> };
 type BreadcrumbLike = { message?: string; data?: Record<string, unknown> };
 
-/**
- * Header sensível por PADRÃO, não por lista fechada.
- *
- * A lista anterior enumerava os headers de cada integração pelo nome. Isso tem dois
- * defeitos: header de integração nova entra vazando até alguém lembrar de somar à
- * lista, e o arquivo passa a nomear provider — o que a doutrina de restrição de canal
- * proíbe fora de `lib/channels/` (`docs/doctrine/restricao-de-canal.md`). Casar pelo
- * que torna o header sensível cobre os dois casos de uma vez.
- *
- * Sensível é credencial OU endereço do titular: `x-forwarded-for`, `x-real-ip`,
- * `cf-connecting-ip` e afins carregam o IP de quem acessou (a mesma lista que o
- * guia do Sentry 11 usa como "default do v10": forwarded, -ip, remote-, via).
- */
+/** Header sensível por PADRÃO, não por lista fechada. */
 const SENSITIVE_HEADER =
   /authorization|cookie|api[-_]?key|token|secret|password|credential|forwarded|-ip\b|remote-|^via$/i;
 
@@ -76,21 +34,13 @@ export function isSensitiveHeader(name: string): boolean {
 
 /**
  * UUID tem forma exata (8-4-4-4-12 em hexadecimal) e é identificador de
- * depuração, não dado do titular. Ele é separado do texto ANTES dos padrões de
- * CPF e telefone, que por isso não precisam de borda de letra: com borda, o CPF
- * e o telefone grudados no rótulo (`cpf12345678909`, `tel-11987654321`) saíam
- * inteiros rumo ao Jev, e sem ela os padrões comiam pedaço de UUID (141 de
- * 5.000 alterados, `…-a9ff-811889831080` virava `…-a9ff-[CPF]0`). O grupo de
- * captura faz o `split` devolver o UUID nas posições ímpares.
+ * depuração, não dado do titular.
  */
 const UUID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
 /**
  * Os padrões de PII declarados nos perfis do país, de TODOS os perfis
- * conhecidos, lidos a cada chamada: `PERFIS_DO_PAIS` é mutável de propósito
- * (os testes de tabela registram país sintético) e a instância de regex é nova
- * por chamada porque o `g` carrega `lastIndex` — a mesma razão anotada no
- * cabeçalho de `PadraoDePiiDoPais`.
+ * conhecidos, lidos a cada chamada:
  */
 function padroesDoPerfil(): readonly PadraoDePiiDoPais[] {
   return Object.values(PERFIS_DO_PAIS).flatMap((perfil) => perfil.padroesDePii);
@@ -98,16 +48,7 @@ function padroesDoPerfil(): readonly PadraoDePiiDoPais[] {
 
 /**
  * Os padrões do perfil que têm de vir ANTES da cadeia de telefone/CPF — pela
- * mesma razão do `apikey` e do UUID, que já moram lá: a cadeia comeria a forma
- * por dentro. Medido, o IBAN `PT50 0002 0123 1234 5678 9015 4` saía
- * `PT50 [PHONE] [PHONE] 9015 4` (os blocos de 4 dígitos dele são a forma exata
- * de um telefone) e, destruído assim, não sobrava forma nenhuma para o padrão
- * do perfil reconhecer depois.
- *
- * Padrao novo cuja forma a cadeia destrói entra nesta lista. Os demais vêm
- * DEPOIS da cadeia, de propósito: é o que mantém o resultado de antes para o
- * que já saía apagado (o NIF sem prefixo continua saindo `[PHONE]`, como no
- * #2345) — o perfil só completa o que a cadeia não resolveu.
+ * mesma razão do `apikey` e do UUID, que já moram lá:
  */
 const PERFIL_VEM_ANTES = new Set(["iban"]);
 
@@ -132,13 +73,7 @@ const TELEFONE_BR_ANTES_DO_2418 =
 
 /**
  * `perfisDePais: false` devolve a saída de ANTES do #2418: sem os padrões dos
- * perfis e com o `+55` aceitando só espaço depois dele. Existe para UM chamador,
- * a conferência de campo personalizado (`lib/mcp/conferencia-de-campos.ts`), que
- * não é telemetria — ela pergunta ao Jev se o valor CRU que a IA quer gravar
- * ("CEP é 01310-100?") foi dito nas mensagens que saem daqui. Lá, máscara a mais
- * não protege nada (o valor vai ao Jev pela pergunta de qualquer jeito) e faz a
- * conferência recusar o CEP ou o telefone que o cliente acabou de digitar.
- * Telemetria (Sentry e os demais textos do Jev) usa o padrão, com todos os perfis.
+ * perfis e com o `+55` aceitando só espaço depois dele.
  */
 export interface OpcoesDoScrub {
   perfisDePais?: boolean;
@@ -200,31 +135,11 @@ function apagarCpfETelefone(trecho: string, perfisDePais: boolean): string {
       .replace(/\+?\d{2}\s?\d{4,5}-?\d{4}/g, "[PHONE]");
 
   // Depois da cadeia, os padrões do perfil completam o que ela não cobre: NIF
-  // com prefixo `PT`, código postal PT, IBAN de quem digitou sem espaço. Vir
-  // DEPOIS é o que preserva o resultado de antes — o NIF sem prefixo e o
-  // `+351 912 345 678` já saíram `[PHONE]` acima, e o perfil não acha mais
-  // dígito nenhum para trocar.
+  // com prefixo `PT`, código postal PT, IBAN de quem digitou sem espaço.
   return perfisDePais ? aplicarPadroesDoPerfil(aposCadeia, "depois") : aposCadeia;
 }
 
-/**
- * Rotas cujo último segmento é CREDENCIAL, não identificador.
- *
- * Os ~134 segmentos `[id]` do app são UUID e ficam de fora de propósito: redigir
- * tudo cegamente tornaria o Sentry inútil para depurar, que é o oposto do objetivo.
- * Estes são diferentes — o token É o mecanismo de autenticação:
- *
- *   /api/v1/webhooks/<canal>/<token>  — a variante por tenant é pública por desenho
- *     (o Caddyfile diz isso com todas as letras) e se apoia em o token ser
- *     imprevisível. Pior: a exigência de assinatura nasce desligada, porque nem todo
- *     transporte assina — então na instalação padrão o token do path é a credencial
- *     INTEIRA daquela rota. Publicá-lo na telemetria a anula.
- *   /team/accept-invite/<token>       — link de convite, aberto no browser.
- *
- * O segmento do canal é `[^/]+` de propósito, não uma lista: canal novo ganha a
- * proteção sozinho, e este arquivo não precisa nomear provider (invariante 1 de
- * `docs/doctrine/restricao-de-canal.md`).
- */
+/** Rotas cujo último segmento é CREDENCIAL, não identificador. */
 const CREDENTIAL_PATH =
   /(\/api\/v1\/webhooks\/[^/?#\s]+\/|\/team\/accept-invite\/)[^/?#\s]+/g;
 
@@ -233,8 +148,7 @@ const CREDENTIAL_PARAM = /token|code|secret|password|otp|^sig$/i;
 
 /**
  * A URL carrega credencial: no path (as rotas acima) ou num parâmetro com nome de
- * credencial. É o critério de quem NÃO pode gravar a URL crua (o Replay, em
- * `./replay`), não de quem a redige — `scrubUrl` apaga todo valor de query.
+ * credencial.
  */
 export function urlComCredencial(input: string): boolean {
   if (input.search(CREDENTIAL_PATH) >= 0) return true;
@@ -248,18 +162,11 @@ export function urlComCredencial(input: string): boolean {
   return nomes.some((nome) => CREDENTIAL_PARAM.test(nome));
 }
 
-/**
- * Redige credencial de path e valor de query string, preservando as CHAVES da query.
- *
- * Manter as chaves é deliberado: `?cursor=[REDACTED]&limit=[REDACTED]` ainda diz o
- * que a requisição estava fazendo, que é o que serve para depurar. O valor é o que
- * pode carregar assinatura, token ou dado do titular.
- */
+/** Redige credencial de path e valor de query string, preservando as CHAVES da query. */
 export function scrubUrl(input: string): string {
   const withoutToken = input.replace(CREDENTIAL_PATH, "$1[TOKEN]");
   // O `^` da alternância não é adorno: o Sentry preenche `request.query_string`
-  // com a query CRUA, sem o `?` na frente (`sig=abc`, não `?sig=abc`). Sem ele a
-  // assinatura sobrevivia nesse campo — medido, não suposto.
+  // com a query CRUA, sem o `?` na frente (`sig=abc`, não `?sig=abc`).
   const withoutQueryValues = withoutToken.replace(
     /(^|[?&])([^=&#\s]+)=[^&#\s]*/g,
     "$1$2=[REDACTED]",
@@ -267,11 +174,7 @@ export function scrubUrl(input: string): string {
   return scrubMessage(withoutQueryValues);
 }
 
-/**
- * Atributos de span/trace que carregam URL crua na convenção OpenTelemetry.
- * `sentry.segment.name` é a cópia do nome do span raiz que o Sentry 11 põe em
- * TODO span — limpar só o `name` deixava o token sair por ela (medido pelo SDK).
- */
+/** Atributos de span/trace que carregam URL crua na convenção OpenTelemetry. */
 const URL_ATTRIBUTES = [
   "sentry.segment.name",
   "url.full",
@@ -298,8 +201,7 @@ const HEADER_ATTRIBUTE = /^http\.(request|response)\.header\.(.+)$/;
 
 /**
  * Atributo de span que é dado do titular, e não metadado: o corpo (o
- * `requestData` anexa `http.request.body.data` com o que houver no escopo, sem
- * olhar `httpBodies` — medido pelo SDK), o usuário e o IP de quem acessou.
+ * `requestData` anexa `http.request.body.data` com o que houver no escopo, sem …
  */
 const TITULAR_ATTRIBUTE = /^(http\.(request|response)\.body\.data|user\..+|client\.address)$/;
 
@@ -326,12 +228,7 @@ function scrubHeaders(headers: unknown): void {
   }
 }
 
-/**
- * Limpa os campos do evento de erro que carregam URL ou dado do titular. O
- * evento de erro ainda traz `transaction` e `contexts.trace` no Sentry 11, e o
- * nome da transação entra aqui porque o `@sentry/node` puro não parametriza a
- * rota; só o wrapper do Next parametriza, e nem todo caminho passa por ele.
- */
+/** Limpa os campos do evento de erro que carregam URL ou dado do titular. */
 function scrubEventUrls<T extends EventLike>(event: T): T {
   if (event.request) {
     scrubHeaders(event.request.headers);
@@ -342,8 +239,7 @@ function scrubEventUrls<T extends EventLike>(event: T): T {
       event.request.query_string = scrubUrl(event.request.query_string);
     }
     // Corpo e cookies não saem, nem se o SDK os anexar: o `requestData` do
-    // Sentry 11 anexa o corpo que estiver no escopo sem olhar `httpBodies`
-    // (que só barra a escrita) — medido em `privacidade.sdk.test.ts`.
+    // Sentry 11 anexa o corpo que estiver no escopo sem olhar `httpBodies` …
     delete event.request.data;
     delete event.request.cookies;
   }
@@ -359,14 +255,7 @@ function scrubEventUrls<T extends EventLike>(event: T): T {
 
 /**
  * Os hooks, prontos para espalhar dentro do `Sentry.init` de cada runtime (via
- * `opcoesDePrivacidade`, em `./privacidade`). Espalhar o objeto inteiro é o
- * ponto: adicionar um hook aqui cobre todos os runtimes de uma vez.
- *
- * Não há `beforeSendTransaction`: no Sentry 11 o span é transmitido em
- * streaming, não existe mais evento de transação, e o hook é no-op (MIGRATION.md
- * 11.0.0, "Replacing `beforeSendTransaction`"). O que ele limpava — o nome da
- * transação e a URL nos atributos — é o `name` e os `attributes` do span raiz,
- * e o `beforeSendSpan` limpa todo span, raiz (`is_segment`) inclusive.
+ * `opcoesDePrivacidade`, em `./privacidade`).
  */
 export const sentryScrubHooks = {
   beforeSend<T extends EventLike>(event: T): T {

@@ -1,33 +1,8 @@
-/**
- * A TABELA DE VALORES DE NEGOCIAÇÃO — o vocabulário compartilhado.
- *
- * ─── O problema que a tabela resolve (issue #4612) ────────────────────────
- *
- * A empresa quer que o agente negocie preço dentro de uma margem: ela oferece
- * um valor de PARTIDA e aceita subir até um valor LIMITE, procedimento a
- * procedimento. Produto tem preço único, sem faixa; desconto passa por pedido
- * interno com aprovação humana, que não serve para negociar uma tabela inteira.
- * E no prompt isto não cabe: são centenas ou milhares de linhas.
- *
- * Esta fatia é a BASE: importar a tabela da planilha e ler por procedimento.
- * A conversa de negociação, o histórico de contrapropostas e a aprovação acima
- * do limite são as fatias seguintes — nada aqui fala com o agente.
- *
- * ─── Dinheiro em centavos inteiros ────────────────────────────────────────
- *
- * `valor_us_*_cents` e `valor_brl_*_cents` são inteiros, como o resto do repo
- * (`value_cents`, `teto_ia_usd_cents`). Não é preciosismo: `0.1 + 0.2` em ponto
- * flutuante é `0.30000000000000004`, e a comparação "limite >= partida" é
- * justamente a cerca que não pode errar por arredondamento.
- */
+/** A TABELA DE VALORES DE NEGOCIAÇÃO — o vocabulário compartilhado. */
 
 /**
  * Por que uma linha NÃO entrou. A lista é FECHADA: motivo novo entra aqui,
  * ganha texto em `TEXTO_DO_MOTIVO` e entra na tela.
- *
- * O motivo por LINHA (e não só o total) é o que deixa o operador consertar a
- * planilha de primeira: "3 linhas recusadas" manda ele reimportar no escuro;
- * "linha 47: valor limite menor que o valor de partida" resolve.
  */
 export const MOTIVOS_DE_RECUSA = [
   "sem_codigo",

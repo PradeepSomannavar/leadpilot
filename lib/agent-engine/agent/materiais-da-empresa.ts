@@ -1,30 +1,4 @@
-/**
- * O MATERIAL DA EMPRESA VAI JUNTO — e só quando pode (#4129).
- *
- * O agente fala por UMA ferramenta, `send_message`. Ela já levava a foto do
- * produto (`produto_codigo`, #1130); agora leva também `material_id`, simétrico:
- * o material cadastrado da empresa (catálogo em PDF, tabela de preços) entra no
- * MESMO caminho de mídia do handler de mensagens — nada de um segundo caminho
- * de envio.
- *
- * Este módulo é o PREPARO, com o contrato de `prepararFotosDoProduto`:
- *
- *   - acha o material ATIVO e da lista DESTE agente (mesma organização);
- *   - confere o tipo pela régua única (`classificarMidiaComLegenda`) e o canal;
- *   - aplica os freios de reenvio (pedido do cliente, 7 dias, 3 em 24 h);
- *   - copia para `whatsapp-media/<org>/<conversa>/material-<arquivo>`, nome
- *     determinístico (replay não duplica arquivo);
- *   - devolve o anexo pronto ou um erro de ENSINO para o modelo.
- *
- * ═══ Por que o `describe()` é o único lugar onde o modelo aprende ═══
- *
- * O modelo não vê a tabela. Ele vê a descrição da ferramenta e o texto que ela
- * recebe. `descreverMateriais` monta ESSE texto, e só com o que a lista filtrada
- * deixou passar: material inativo, de outro agente ou incompatível com o canal
- * nunca aparece — e portanto nunca é escolhido. A lista não é cosmética: sem
- * ela o modelo teria de adivinhar um UUID, que é o mesmo que não ter a
- * capacidade.
- */
+/** O MATERIAL DA EMPRESA VAI JUNTO — e só quando pode (#4129). */
 import type { Queryable } from '../queue/queue';
 import {
   destinoDoMaterialNoConversa,
@@ -86,14 +60,7 @@ interface LinhaDoMaterial {
   ativo: boolean;
 }
 
-/**
- * Os materiais que ESTE agente pode enviar NESTA conversa.
- *
- * Só ativos, só os da lista do agente, só os compatíveis com o canal — a mesma
- * tripla de filtros que `prepararMaterialDaEmpresa` aplica na hora do envio.
- * Aqui ela existe para o modelo não VER o que não pode escolher; lá, para o
- * envio não passar se a lista mudou no meio do turno.
- */
+/** Os materiais que ESTE agente pode enviar NESTA conversa. */
 export async function listarMateriaisDoAgente(
   db: Queryable,
   input: { tenantId: string; agentId: string; canal?: string | null },
@@ -143,14 +110,7 @@ function emLinha(texto: string, limite: number): string {
   return limpo.length > limite ? `${limpo.slice(0, limite - 1)}…` : limpo;
 }
 
-/**
- * O bloco que a descrição de `send_message` ganha no turno.
- *
- * É o ÚNICO lugar em que o modelo descobre o id, o "quando enviar" e o fato de
- * o material sair como DOCUMENTO com o `body` de legenda. Lista vazia também é
- * informação: diz para NÃO usar `material_id`, em vez de deixar o modelo
- * inventar um id.
- */
+/** O bloco que a descrição de `send_message` ganha no turno. */
 export function descreverMateriais(materiais: readonly MaterialOferecivel[]): string {
   if (materiais.length === 0) {
     return (
@@ -175,9 +135,6 @@ ${linhas.join('\n')}`
 /**
  * O canal desta conversa (`conversations.channel`), ou `null` quando não há
  * conversa (o Testar de agente roda sem contato).
- *
- * `null` vale como WhatsApp na régua do canal: é o canal de quem não declarou
- * outro, e é o único que existe quando não há conversa nenhuma.
  */
 export async function canalDaConversa(
   db: Queryable,
@@ -211,8 +168,7 @@ export async function historicoDoMaterial(
   );
   const linha = rows[0];
   // Duas formas na entrada (`Date` do driver `pg`, string do PostgREST), uma na
-  // saída: quem normaliza a fronteira é `instanteDoBanco`, a borda canônica —
-  // não uma segunda ramificação local por `instanceof Date`.
+  // saída:
   const ultimoIso = instanteDoBanco(linha?.ultimo ?? null);
   return {
     nasUltimas24h: Number(linha?.nas_ultimas_24h ?? 0),
@@ -220,12 +176,7 @@ export async function historicoDoMaterial(
   };
 }
 
-/**
- * Acha o material, aplica os freios e deixa o arquivo pronto na pasta da conversa.
- *
- * Todo desfecho que não seja `ok` é erro de ENSINO: o modelo corrige (ou
- * responde sem o material) e tenta de novo. Nada é enviado por este módulo.
- */
+/** Acha o material, aplica os freios e deixa o arquivo pronto na pasta da conversa. */
 export async function prepararMaterialDaEmpresa(
   db: Queryable,
   copiar: CopiarMaterial,
@@ -233,8 +184,7 @@ export async function prepararMaterialDaEmpresa(
     tenantId: string;
     /**
      * O agente que envia — e a lista dele é o freio. `null` só para a chamada
-     * por TOKEN/MCP (`crm_send_material`), que é da ORGANIZAÇÃO: não há agente
-     * no caminho, e a lista dele não teria a quem se aplicar.
+     * por TOKEN/MCP (`crm_send_material`), que é da ORGANIZAÇÃO:
      */
     agentId: string | null;
     conversationId: string;
@@ -310,13 +260,8 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  // ── Freios de reenvio ────────────────────────────────────────────────────
-  //
   // 3 envios do MESMO material por conversa em 24 h é o teto contra laço (o
-  // modelo insistindo na mesma ferramenta). Pedido do cliente reenvia; por
-  // iniciativa da IA, o mesmo material não sai duas vezes em 7 dias. O replay do
-  // job cai no mesmo registro (a linha da mensagem já gravou `material_id` no
-  // metadata) e no nome determinístico do arquivo.
+  // modelo insistindo na mesma ferramenta). Pedido do cliente reenvia;
   const historico = await historicoDoMaterial(db, {
     tenantId: input.tenantId,
     conversationId: input.conversationId,
@@ -339,12 +284,8 @@ export async function prepararMaterialDaEmpresa(
     };
   }
 
-  // ── A cópia ──────────────────────────────────────────────────────────────
-  //
   // Nome determinístico: reenviar o mesmo material, ou replay de um job que caiu
-  // depois da cópia, reaproveita o arquivo. Se a cópia falhar, o envio NÃO
-  // degrada para texto: mandar "segue o catálogo" sem o catálogo é pior que não
-  // mandar.
+  // depois da cópia, reaproveita o arquivo.
   const destino = destinoDoMaterialNoConversa(
     input.tenantId,
     input.conversationId,

@@ -1,123 +1,6 @@
 /**
  * ATENDIMENTO MANUAL PELO CANAL — o dono pegou o celular e respondeu o cliente
- * direto no WhatsApp (ou por outra plataforma ligada à mesma conta). A IA para
- * NESSA conversa, para não responder junto — e volta sozinha quando o prazo
- * vence.
- *
- * ## Por que existe
- *
- * `app/api/v1/messages/_handler.ts` (composer) já silencia o bot quando o ATOR é
- * uma pessoa — mas por uma janela deslizante de 5 min. O envio feito do celular
- * do operador NÃO passa por ali: ele entra pela ingestão de saída do canal (o
- * caminho `fromMe` do webhook, mensagem enviada fora do CRM) e era gravado como
- * histórico sem tocar em trava nenhuma. Resultado: a IA continuava respondendo
- * por cima de quem estava atendendo à mão.
- *
- * A lacuna foi medida em produção: um humano negociou preço e
- * pagamento de peça direto no WhatsApp, e a IA, sem saber disso, se meteu de
- * volta na conversa afirmando que "os dados do PIX estão sendo confirmados" —
- * algo que ela não tem nenhuma ferramenta para saber.
- *
- * ## O prazo, e por que o padrão é 60 minutos
- *
- * O silêncio EXPIRA sozinho. Não é `'infinity'`: `'infinity'` é o handoff
- * FORMAL, aquele em que alguém clicou "assumir" na tela e assumiu junto a
- * responsabilidade de devolver. Aqui ninguém clicou em nada — a pessoa só
- * respondeu uma mensagem pelo celular. Silêncio durável nesse gesto significa
- * que um "oi" do próprio dono testando o número desliga o atendimento
- * automático daquela conversa para sempre, e ninguém fica sabendo: a conversa
- * some do robô sem aparecer para nenhum humano.
- *
- * 60 minutos porque é a ordem de grandeza de um atendimento humano de verdade
- * — quem parou para responder pelo celular termina o assunto dentro da hora —,
- * é muito mais que a janela de 5 min do composer (que cobre só o tempo de
- * digitar dentro do CRM) e é curto o bastante para que um engano se pague
- * sozinho no mesmo turno de trabalho, em vez de virar uma conversa morta.
- *
- * ## O prazo é um ajuste POR EMPRESA — e por que ele precisou existir
- *
- * O raciocínio acima vale para o caso que ele mediu, mas ele mediu UM caso: o
- * dono que responde pelo celular de vez em quando e fecha o assunto. Quem
- * atende o dia INTEIRO pelo celular tem outra forma — e é o caso mais comum
- * de consultório e clínica, onde uma pessoa atende, atende e atende.
- *
- * Medido numa instalação real (2026-09-30, diagnóstico de @gaberaldo-svg no
- * #2005): com 60 min, a IA não respondia NENHUMA mensagem de paciente ao longo
- * do expediente. Não era falha do agente, do funil nem do modelo — a atendente
- * renovava o prazo a cada fala, e o dia inteiro de atendimento manual é, na
- * prática, silêncio de 60 min sem fim. O sintoma é o pior possível de
- * diagnosticar: o agente está publicado, o canal está de pé, e os logs dizem
- * "turno pulado (sem gasto)", `motivo: "conversa_silenciada"` — que parece
- * exatamente uma pausa correta.
- *
- * Por isso o prazo é `organizations.settings.routing.manual_reply_silence_minutes`,
- * editável em Configurações › Atendimento, com o 60 de antes como PADRÃO:
- * empresa que nunca abriu a tela continua com o comportamento medido acima.
- * A faixa é a mesma da devolução automática (5 min a 24 h, `PRAZO_MIN_MINUTOS`
- * / `PRAZO_MAX_MINUTOS`). Quem lê é `lerPrazoDoSilencioManualMinutos`; valor
- * ausente, nulo ou fora da faixa é 60, e falha ao ler `settings` também é 60 —
- * a pausa nunca deixa de acontecer por causa do ajuste.
- *
- * É por empresa, e não por instalação, porque numa VPS com várias empresas a
- * clínica que atende pelo celular o dia inteiro e a loja que responde de vez
- * em quando querem prazos diferentes. O ajuste é lido por TODO canal cuja
- * ingestão reconhece saída feita fora do CRM (qualquer provedor), porque
- * todos passam por `pausarIaPorAtendimentoManual`.
- *
- * ## Cada mensagem nova do humano RENOVA o prazo
- *
- * O relógio conta a partir da ÚLTIMA fala humana, não da primeira. Sem isso, um
- * atendimento de uma hora e meia veria a IA voltar a falar no meio — que é o
- * pior desfecho possível, porque é justamente quando há uma pessoa na conversa.
- * Na prática: cada chamada propõe `agora + prazo` e grava se isso for MAIS
- * TARDE que o silêncio em vigor.
- *
- * ## O que NUNCA encurta
- *
- * Um silêncio maior já em vigor fica: handoff formal (`'infinity'`, que
- * `normalizarInstante` devolve como `Infinity`) e qualquer janela mais longa
- * que a nossa. A pausa por resposta manual é o silêncio mais FRACO da casa —
- * ela estende, nunca regride.
- *
- * ## O que grava, e o que NÃO grava
- *
- *   - `bot_silenced_until = agora + prazo da empresa`
- *   - `last_handoff_at` / `last_handoff_reason` — rastro visível de que uma
- *     pessoa assumiu por fora.
- *
- * **NÃO toca `contacts.ai_authorized_at`.** A origem/autorização do lead é
- * estado SEPARADO (elegibilidade), não handoff. Uma resposta manual pausa a
- * conversa; não apaga que o lead veio do Respondi. Quando o prazo vence, a
- * autorização ainda está lá.
- *
- * **NÃO toca `contacts.force_human`** (trava do CONTATO inteiro — pausar uma
- * conversa não é bloquear o cliente) nem `assignee_kind` (exige um
- * `assigned_to_user_id`, e o celular do dono não é necessariamente um usuário do
- * CRM) nem `status` (mandar para `pending` diria "na fila esperando atendente",
- * o oposto de "estou atendendo").
- *
- * ## Zero linhas tem DOIS motivos, e eles pedem tratamentos opostos (#534)
- *
- * O UPDATE devolve `error: null` e nenhuma linha quando não casou com nada. Duas
- * causas possíveis, indistinguíveis pela resposta da escrita:
- *
- *   1. **CORRIDA** — a linha existe, mas a escrita ainda não é visível (réplica
- *      atrasada, DELETE concorrente que ainda não commitou). Repetir UMA vez,
- *      depois de RELER, resolve.
- *   2. **CONVERSA INEXISTENTE / organização errada** — repetir nunca resolve.
- *
- * Repetir às cegas seria um laço; desistir em silêncio é o defeito. A decisão é
- * tomada RELENDO a conversa: se ela está lá, é corrida e cabe uma segunda
- * escrita; se não está, o motivo é nomeado e nenhuma escrita é repetida. O
- * `ResultadoDaPausa` leva o motivo até o chamador — que NÃO pode seguir como se
- * a IA estivesse pausada. A porta pública recebe `avisar`: quando a pausa não é
- * garantida, o chamador é obrigado a gravar o motivo (audit), em vez de receber
- * um `false` anônimo.
- *
- * Fire-and-forget: a ingestão da mensagem do cliente não pode cair porque a
- * pausa falhou. Isso vale para o CHAMADOR não lançar; não vale para esconder a
- * falha: ela sai como `logger.error`, vai para o `audit` do chamador e volta no
- * resultado da ingestão.
+ * direto no WhatsApp (ou por outra plataforma ligada à mesma conta).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -134,15 +17,7 @@ export const PRAZO_PADRAO_DO_SILENCIO_MINUTOS = 60;
  */
 export const PRAZO_DO_SILENCIO_MS = PRAZO_PADRAO_DO_SILENCIO_MINUTOS * 60 * 1000;
 
-/**
- * Lê `settings.routing.manual_reply_silence_minutes` sem nunca lançar.
- *
- * Ausente, nulo, não-número, não-finito ou fora da faixa (5 min a 24 h) é o
- * padrão de 60. Defensivo porque `settings` é jsonb livre: um valor estragado
- * gravado à mão não pode virar `NaN` em `bot_silenced_until` — o efeito seria
- * a IA falando por cima do humano, que é o defeito que este módulo existe para
- * não ter.
- */
+/** Lê `settings.routing.manual_reply_silence_minutes` sem nunca lançar. */
 export function lerPrazoDoSilencioManualMinutos(settings: unknown): number {
   const routing = (settings as { routing?: unknown } | null)?.routing;
   const valor = (routing as { manual_reply_silence_minutes?: unknown } | null)
@@ -154,8 +29,7 @@ export function lerPrazoDoSilencioManualMinutos(settings: unknown): number {
 
 /**
  * O prazo da empresa, em ms. Falha ao ler (rede, RLS, organização sumida) é o
- * padrão: a pausa tem de acontecer de qualquer jeito, e o padrão é o
- * comportamento que valia antes de o ajuste existir.
+ * padrão:
  */
 async function prazoDoSilencioDaEmpresaMs(
   admin: SupabaseClient,
@@ -190,8 +64,7 @@ export const MOTIVO_ATENDIMENTO_MANUAL = "Manual support through the channel (re
 
 /**
  * Motivo gravado quando o operador manda `#off` do celular. Separado do motivo
- * acima de propósito: a tela e a trilha precisam distinguir "alguém respondeu à
- * mão" de "alguém desligou o automático com o comando".
+ * acima de propósito:
  */
 export const MOTIVO_COMANDO_OFF = "#off command sent from the phone";
 
@@ -204,31 +77,24 @@ export interface PausaPorAtendimentoManualInput {
   motivo?: string;
   /**
    * `true` grava `'infinity'` (só `#on` pelo celular ou "devolver ao automático"
-   * na tela religam) em vez do prazo. Só vale para o agente que ligou "Comandos
-   * pelo celular" (`ai_agents.config.aceita_comandos_celular`): sem o `#on` à
-   * mão, silêncio durável por um "oi" no celular seria a conversa morta que a
-   * docstring deste módulo descreve.
+   * na tela religam) em vez do prazo.
    */
   duravel?: boolean;
   /**
    * O instante da fala humana. INJETADO para o teste não depender do relógio
-   * real: o `now()` do banco e o `Date.now()` do processo são dois relógios, e
-   * comparar um com o outro produz falha intermitente. Default = agora.
+   * real:
    */
   agora?: Date;
   /**
    * O aviso de que a pausa NÃO foi garantida (#534) — chamado só nesse caso,
-   * com o motivo nomeado. Quem chama da ingestão TEM de passar um (o `audit`,
-   * tipicamente): é o que impede a falha de virar um `false` anônimo que o
-   * chamador ignora. Silêncio maior já em vigor NÃO é falha e não avisa.
+   * com o motivo nomeado.
    */
   avisar?: (falha: FalhaDaPausa) => void | Promise<void>;
 }
 
 /**
  * POR QUE a pausa não foi garantida. Nomeado porque os dois motivos de zero
- * linhas pedem tratamentos opostos (#534) e porque `false` anônimo é
- * indistinguível de "já havia silêncio maior".
+ * linhas pedem tratamentos opostos (#534) e porque `false` anônimo é …
  */
 export type MotivoDaPausaNaoGravada =
   /** A conversa não existe nesta organização — repetir nunca resolve. */
@@ -242,13 +108,7 @@ export type MotivoDaPausaNaoGravada =
   /** Exceção inesperada no caminho. */
   | "erro_inesperado";
 
-/**
- * O que aconteceu de verdade.
- *
- * `pausada: true` com `gravada: false` é o caso legítimo de um silêncio MAIOR já
- * em vigor (handoff formal, janela mais longa): a IA está calada, só não fomos
- * nós que a calamos agora. `pausada: false` é FALHA, sempre com motivo nomeado.
- */
+/** O que aconteceu de verdade. */
 export type ResultadoDaPausa =
   | { pausada: true; gravada: boolean }
   | { pausada: false; motivo: MotivoDaPausaNaoGravada; detalhe?: string };
@@ -318,8 +178,7 @@ async function escreverPausa(
 /** O instante do silêncio em vigor, em ms (`-Infinity` = sem silêncio). */
 function instanteDoSilencio(valor: string | null): number {
   // Instante ilegível é tratado como "sem silêncio". A leitura conservadora
-  // seria não pausar, e ela deixaria a IA falando por cima do humano — o
-  // defeito que este módulo existe para não ter.
+  // seria não pausar, e ela deixaria a IA falando por cima do humano — o …
   const normalizado = normalizarInstante(valor);
   if (normalizado === null) return Number.NEGATIVE_INFINITY;
   return normalizado instanceof Date ? normalizado.getTime() : normalizado;
@@ -327,13 +186,7 @@ function instanteDoSilencio(valor: string | null): number {
 
 /**
  * Pausa a IA numa conversa porque uma pessoa respondeu por fora do CRM, pelo
- * prazo da empresa (padrão de 60 min) a contar de `agora` — com MOTIVO quando
- * não dá certo.
- *
- * Zero linhas na escrita não é "tanto faz": é o único desfecho em que a IA pode
- * falar por cima do atendente. Por isso a conversa é RELIDA — corrida (linha
- * existe) ganha UMA repetição; conversa inexistente vira `conversa_inexistente`
- * sem repetir a escrita. Nunca lança.
+ * prazo da empresa (padrão de 60 min) a contar de `agora` — com MOTIVO quando …
  */
 export async function pausarIaPorAtendimentoManualDetalhado(
   admin: SupabaseClient,
@@ -352,8 +205,7 @@ export async function pausarIaPorAtendimentoManualDetalhado(
     let leitura = await lerConversa(admin, input.organizationId, input.conversationId);
 
     // "Não achei a conversa" ainda não é veredito: a linha pode ter acabado de
-    // nascer (ou a leitura pegou uma réplica atrasada). RELER decide, e reler
-    // não repete escrita nenhuma.
+    // nascer (ou a leitura pegou uma réplica atrasada).
     if (leitura.estado === "ausente") {
       leitura = await lerConversa(admin, input.organizationId, input.conversationId);
     }
@@ -368,8 +220,6 @@ export async function pausarIaPorAtendimentoManualDetalhado(
     }
     if (leitura.estado === "ausente") {
       // Segunda leitura, mesma resposta: repetir a escrita não mudaria nada.
-      // O caso mais comum é organização errada (conversa de outro tenant) —
-      // escrever de novo seria só mais uma ida ao banco sem destino.
       logger.error("[atendimento-manual] pausa impossível — conversa inexistente nesta organização", {
         organization_id: input.organizationId,
         conversation_id: input.conversationId,
@@ -405,8 +255,7 @@ export async function pausarIaPorAtendimentoManualDetalhado(
     }
 
     // Zero linhas é o mesmo que erro: o `error` do supabase-js fica `null` e só
-    // a contagem denuncia. Agora com DOIS desfechos possíveis — e a releitura é
-    // o que os separa.
+    // a contagem denuncia.
     logger.warn(
       "[atendimento-manual] pausa da IA não gravada — nenhuma linha afetada; relendo para separar corrida de conversa inexistente",
       {
@@ -477,13 +326,7 @@ export async function pausarIaPorAtendimentoManualDetalhado(
 
 /**
  * Pausa a IA numa conversa porque uma pessoa respondeu por fora do CRM, pelo
- * prazo da empresa (`lerPrazoDoSilencioManualMinutos`; padrão de 60 min) a
- * contar de `agora`. Devolve `true` se gravou (pausa nova ou prazo renovado),
- * `false` se havia silêncio mais longo em vigor ou se falhou.
- *
- * Atalho booleano do detalhado: `true` só quando a pausa foi GRAVADA. Quem
- * precisa saber POR QUE falhou usa `pausarIaPorAtendimentoManualDetalhado` — e
- * quem está na ingestão passa `avisar`, que não deixa a falha passar em silêncio.
+ * prazo da empresa (`lerPrazoDoSilencioManualMinutos`;
  */
 export async function pausarIaPorAtendimentoManual(
   admin: SupabaseClient,

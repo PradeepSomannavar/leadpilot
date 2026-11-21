@@ -9,11 +9,7 @@ export interface DadosDaPropostaParaDocumento {
   prazo_dias_uteis: number | null;
   valid_until: string | null;
   created_at: string;
-  /**
-   * O negócio de onde saem as variáveis `{{lead.<chave>}}` (#4533). Opcional
-   * porque nem toda leitura de proposta traz a coluna — sem ela, o dataset é
-   * exatamente o de antes, sem `lead`.
-   */
+  /** O negócio de onde saem as variáveis `{{lead.<chave>}}` (#4533). */
   lead_id?: string | null;
 }
 
@@ -28,25 +24,13 @@ function diasEntre(inicio: string, fim: string): number {
 
 /**
  * `{{approval.date}}` é a data em que o CLIENTE assina — ninguém a sabe no
- * envio. Sem valor ela virava pendência em todos os 8 modelos, e a trava de
- * envio recusava toda proposta com modelo (spec de 26/09, §1.5).
+ * envio.
  */
 export const LINHA_EM_BRANCO = "____/____/______";
 
 /**
  * Monta o objeto de dados que `renderizarDocumento` (M2) consome — spec §7
- * item 1: "briefing_json + proposta + cliente", as três fontes juntas, mais o
- * NEGÓCIO (#4533) quando quem chama já o leu.
- * `investment`, `schedule`, `commercial_terms.validity_days` e `client.name`
- * SEMPRE vêm de coluna gravada (nunca do briefing) — são fato do negócio, não
- * algo que a IA deva inventar ou repetir por conta própria. `numero` continua
- * sempre `null`: o renderer reafirma a regra "número nunca aparece em
- * rascunho" (M2 Global Constraints).
- *
- * `negocio` é o `lead` JÁ FORMATADO (`dadosDoNegocio`): a leitura do card mora
- * em `montarDocumentoDaProposta`, que é o único lugar com `db` e organização.
- * Sem ele — proposta sem `lead_id`, leitura falhando, card vazio — o dataset
- * sai EXATAMENTE como saía antes da #4533.
+ * item 1:
  */
 export function montarDadosDoDocumento(
   proposta: DadosDaPropostaParaDocumento,
@@ -89,8 +73,7 @@ export function montarDadosDoDocumento(
   };
 
   // O card vence o briefing: `{{lead.x}}` é fato do negócio, não algo que a IA
-  // escreveu na conversa. Chave vazia nem chega aqui — quem a omitiu foi
-  // `dadosDoNegocio`, e é a ausência que vira "[a definir]" na renderização.
+  // escreveu na conversa.
   if (negocio && Object.keys(negocio).length > 0) dados.lead = negocio;
 
   return dados;

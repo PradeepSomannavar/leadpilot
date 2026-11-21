@@ -1,23 +1,4 @@
-/**
- * Quem APANHA a regra da assinatura desconectada no banco (#3371, fatia 2).
- *
- * A regra pura mora em `./assinatura-desconectada.ts`; este módulo é a parte com
- * I/O — o item aberto da organização, e a escrita que a decisão mandou. Existe
- * separado porque DOIS caminhos precisam dele com a mesma conta:
- *
- *   * o seam do turno (`lib/agent-engine/edge/llm/run-model-call.ts`), quando o
- *     provedor devolve 401 com sinal de expiração E a renovação foi recusada —
- *     é ele que ABRE;
- *   * a rota que recebe o login novo (`…/credentials/[id]/revalidate`), quando a
- *     conta volta — é ela que FECHA, sem clique de ninguém.
- *
- * ── Best-effort, e por quê ──────────────────────────────────────────────────
- *
- * A abertura acontece LATERAL a um turno que já falhou; o fechamento, lateral a
- * uma revalidação que já deu certo. Falha aqui não pode desfazer nada nem
- * devolver 500 — devolve `falhou` e o chamador loga. Mesma doutrina do
- * `lib/channels/central-de-pausa.ts` (#2389).
- */
+/** Quem APANHA a regra da assinatura desconectada no banco (#3371, fatia 2). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -35,12 +16,7 @@ export type DesfechoDoAvisoDaAssinatura =
   | "sem_mudanca"
   | "falhou";
 
-/**
- * Lê o item aberto da organização, decide e escreve.
- *
- * `recusa` é o motivo da fatia 3. `null` significa "não é queda de login" — e
- * aí nada é aberto, porque reconectar a conta não consertaria uma falha de rede.
- */
+/** Lê o item aberto da organização, decide e escreve. */
 export async function sincronizarAvisoDaAssinatura(
   db: SupabaseClient,
   situacao: SituacaoDaAssinatura & { organizationId: string },
@@ -108,8 +84,7 @@ export async function sincronizarAvisoDaAssinatura(
       organization_id: situacao.organizationId,
       kind: KIND_ASSINATURA_DESCONECTADA,
       // `critical`, e não `warn` como o canal pausado: aqui o cliente já está
-      // sem resposta, e é exatamente o alarme que a Central reserva para o que
-      // já custou cliente.
+      // sem resposta, e é exatamente o alarme que a Central reserva para o que …
       severity: "critical",
       status: "open",
       title: decisao.titulo,
@@ -119,8 +94,6 @@ export async function sincronizarAvisoDaAssinatura(
       // Central leva (`lib/ai/inbox-destino.ts`).
     });
     // 23505 = outra rodada simultânea abriu o aviso entre a leitura e o INSERT.
-    // O índice único parcial da migration 9027 é quem garante "um incidente =
-    // um aviso"; aqui só reconhecemos que ele já existe.
     if (error?.code === "23505") return "sem_mudanca";
     if (error) {
       logger.warn("[assinatura] abertura do aviso falhou", {

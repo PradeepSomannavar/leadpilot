@@ -1,37 +1,4 @@
-/**
- * O FOLLOW-UP DA PROSPECÇÃO MORRE COM O "NÃO TENHO INTERESSE" (decisão D3).
- *
- * ═══ Por que existe ═══
- *
- * A recusa de marketing barra a prospecção, as Campanhas e as automações, mas nenhum
- * caminho do motor de follow-up lê `consent`. E a resposta do cliente ACORDA a
- * inscrição sem `cancel_on_reply` (`reactivity.ts`, `inbound_woke`): sem este passo, o
- * próximo toque da retomada saía logo depois do "não tenho interesse". O PARAR não
- * sofre disso porque o `is_blocked` cancela tudo; a recusa não bloqueia o contato, e
- * por isso precisa encerrar o que está vivo.
- *
- * ═══ O que morre, e o que fica ═══
- *
- * Só a inscrição da PROSPECÇÃO: a da conversa onde a frase chegou, ou a de qualquer
- * conversa aberta por uma campanha (`metadata.prospecting_campaign_id`). Um follow-up
- * de atendimento (o lembrete da consulta, o orçamento que o cliente pediu) não morre
- * porque ele não quer receber ofertas. Inscrição sem conversa fica: não há como
- * provar que é da prospecção.
- *
- * Os status alcançados são os do opt-out (vivos, dormente, coletando e pausados): uma
- * espera longa que sobrevivesse voltaria a falar com quem recusou.
- *
- * ═══ Idempotência: o UPDATE primeiro, o evento depois ═══
- *
- * O UPDATE casa apenas com o status ainda vivo — um cancelamento concorrente não é
- * sobrescrito — e só quando ele mudou a linha entra o evento, com chave por inscrição.
- * Na ordem inversa (evento primeiro, como em `saida-da-etapa.ts`), um UPDATE que
- * falhasse deixava a chave gravada: a frase repetida batia no 23505 e a inscrição
- * nunca morria; e um UPDATE que não casava deixava na timeline um "encerrado" que
- * não aconteceu.
- *
- * NUNCA lança: a recusa já está gravada. A falha fica no log.
- */
+/** O FOLLOW-UP DA PROSPECÇÃO MORRE COM O "NÃO TENHO INTERESSE" (decisão D3). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { campanhaDeProspeccaoDaConversa } from "@/lib/lgpd/sem-interesse";
@@ -135,9 +102,7 @@ export async function encerrarFollowupsDaProspeccao(
         idempotency_key: `sem-interesse:${inscricao.id}`,
       });
       if (errEvento) {
-        // 23505 é a chave de idempotência: o evento desta inscrição já existe. A
-        // inscrição está encerrada (o UPDATE acima casou), e a falha do evento não a
-        // desfaz: fica no log.
+        // 23505 é a chave de idempotência: o evento desta inscrição já existe.
         if (errEvento.code !== "23505")
           logger.warn("sem-interesse: inscrição encerrada sem a linha da timeline", {
             organization_id: pedido.organizationId,

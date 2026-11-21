@@ -1,7 +1,6 @@
 /**
  * Aplica o texto inbound aos follow-ups vivos do contato e manda o
- * próximo passo neste mesmo request. O gatilho é a resposta do lead,
- * não o relógio.
+ * próximo passo neste mesmo request.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -50,9 +49,6 @@ function tickDepsDe(admin: SupabaseClient): TickDeps {
 /**
  * Uma mensagem do lead vale para UM `match_reply`. Reaplicar o mesmo texto
  * no passo seguinte (endereço, motivo…) pula a pergunta.
- *
- * `esperaDesde` = `enrollment.updated_at` no momento em que o nó estacionou
- * em `waiting_reply` (confirmação de nome, pergunta de endereço, etc.).
  */
 export function inboundEhDestaPergunta(enviadaEm: string, esperaDesde: string): boolean {
   return enviadaEm >= esperaDesde;
@@ -109,8 +105,7 @@ async function aplicarTextoAosEnrollmentsEmEspera(
 
 /**
  * Avança enrollments `active` já vencidos deste contato e manda o texto fixo
- * neste request. O gatilho de retorno usa isto porque o cron de 1 minuto
- * chega tarde demais para quem ACABOU de escrever.
+ * neste request.
  */
 export async function avancarFollowupsAtivosDoContato(
   admin: SupabaseClient,
@@ -142,9 +137,7 @@ export async function aplicarTextoNosFollowups(
   admin: SupabaseClient,
   sinal: SinalDeInboundFollowup,
 ): Promise<void> {
-  // Org parada não avança fluxo nem envia (spec cobrança do revendedor §1.3). O
-  // handler de reatividade continua rodando para ela por causa do opt-out e do
-  // handoff (`applyReactivityEvent`); só este passo, que enfileira e envia, para.
+  // Org parada não avança fluxo nem envia (spec cobrança do revendedor §1.3).
   const { data: org, error: orgErr } = await admin
     .from("organizations")
     .select("status")
@@ -154,8 +147,7 @@ export async function aplicarTextoNosFollowups(
   if (!ehOperante((org as { status?: string } | null)?.status)) return;
 
   // Contato pessoal (spec 21, caminho 4): o texto dele não alimenta follow-up
-  // nenhum — nem acorda espera, nem responde pergunta. O que estava vivo já
-  // caiu no marcar (etapa 4) ou na reatividade acima; aqui é só não tocar.
+  // nenhum — nem acorda espera, nem responde pergunta.
   const { data: contato, error: contatoErr } = await admin
     .from("contacts")
     .select("is_personal")
@@ -173,8 +165,7 @@ export async function aplicarTextoNosFollowups(
   const deps = tickDepsDe(admin);
 
   // Apply dentro do loop (não numa 2ª passada cega): a mensagem que ENFILEIROU
-  // a confirmação de nome não pode responder a essa confirmação no mesmo request.
-  // `inboundEhDestaPergunta` exige sent_at >= updated_at do waiting_reply.
+  // a confirmação de nome não pode responder a essa confirmação no mesmo request. …
   for (let i = 0; i < 6; i++) {
     const aplicados = await aplicarTextoAosEnrollmentsEmEspera(
       admin,

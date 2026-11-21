@@ -1,10 +1,6 @@
 /**
  * Do payload do acervo (GET /chats/{id}/messages do WAHA) à linha de `messages`
  * do CRM. Função pura: não toca em banco nem em rede.
- *
- * O `external_id` sai das MESMAS funções que o caminho ao vivo usa
- * (`externalIdDeEntrada` / `externalIdDeSaida`), para a unique
- * (organization_id, external_id) recusar a mensagem que o webhook já gravou.
  */
 import {
   bodyOf,
@@ -91,11 +87,7 @@ export function mapearMensagemDoAcervo(
 
 /**
  * Todas as formas em que a MESMA mensagem pode já ter sido gravada em
- * `messages.external_id` pelo caminho ao vivo. A importação consulta
- * `external_id in (candidatos)` antes de inserir, porque o chat dentro do id pode
- * mudar de sufixo entre o acervo e o webhook (`@s.whatsapp.net` x `@c.us`).
- * Saída: o bare primeiro (forma que o ao vivo grava) e o completo. Entrada: o
- * completo, as variantes de sufixo de telefone e o bare. Sem duplicatas.
+ * `messages.external_id` pelo caminho ao vivo.
  */
 export function candidatosDeExternalId(p: WahaPayload): string[] {
   const id = p.id;
@@ -115,11 +107,7 @@ export function candidatosDeExternalId(p: WahaPayload): string[] {
 
 /**
  * Com quem é o chat. O chat vem do id (`{fromMe}_{chat}_{bare}`), igual nas duas direções: na
- * saída `from` é o número do operador no acervo. Sem id composto, `from` (entrada)
- * ou `to`/`from` (saída).
- * No `@lid`, o telefone real vem de `_data.key.remoteJidAlt`.
- * O telefone sai cru (E.164): o chamador deve canonicalizá-lo com
- * `canonicalPhoneBR`, como o ingest ao vivo faz, antes de buscar ou criar contato.
+ * saída `from` é o número do operador no acervo.
  */
 export interface IdentidadeDoChat {
   kind: ChatIdentity["kind"];

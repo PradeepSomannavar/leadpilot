@@ -1,24 +1,6 @@
 /**
  * O ADAPTADOR DO ASAAS da cobrança do revendedor (spec
  * docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §6.2).
- *
- * Por que o Asaas existe ao lado da Stripe: Pix e boleto RECORRENTES para o
- * cliente brasileiro, que a Stripe BR não faz. Sem SDK: `fetch` + `node:crypto`
- * (§1.2). Regras, cada uma com caso em asaas.test.ts:
- * - A chave vai SÓ no header `access_token`: nunca em query string, log,
- *   mensagem de erro, audit ou Sentry. `ErroDoProvedor` leva o status HTTP e o
- *   `code` do Asaas, nunca a `description`, que ecoa dado do pagador.
- * - O MODO e a BASE saem do prefixo da chave (`$aact_prod_` produção,
- *   `$aact_hmlg_` sandbox): a chave de um ambiente nunca é enviada ao outro, e
- *   a de produção nunca vai ao dublê em loopback do e2e.
- * - O Asaas não aceita chave de idempotência. GET, PUT e DELETE repetem em 429,
- *   5xx e rede; POST repete SÓ em 429 (recusado antes de processar). A
- *   idempotência do POST é a RELEITURA antes de criar: cliente pela
- *   `externalReference`, assinatura ACTIVE, webhook pela URL ou pelo nome.
- *   No máximo 3 tentativas e 5 s por espera.
- * - Toda resposta passa por Zod lendo só o que é usado; forma inesperada vira
- *   `ErroDoProvedor(200, "resposta_invalida")`, que `sincronizar` grava como
- *   `leitura_invalida` sem tocar o estado.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -66,9 +48,7 @@ export function modoDaChaveAsaas(chave: string): Modo | null {
 
 /**
  * O Asaas não tem moeda: todo valor é real. Plano em dólar ou euro (migration
- * 9332) seria cobrado como se fosse real — R$ 500 no lugar de US$ 500. A rota de
- * planos já recusa criar plano assim com o Asaas conectado; esta é a defesa no
- * último passo, antes de qualquer chamada ao provedor.
+ * 9332) seria cobrado como se fosse real — R$ 500 no lugar de US$ 500.
  */
 function exigirMoedaDoAsaas(plano: PlanoParaProvedor): void {
   if (!MOEDAS_DO_ASAAS.includes(plano.moeda)) throw new ErroDoProvedor(null, "moeda_nao_suportada", false);
@@ -96,8 +76,7 @@ function callbackDaVolta(urlDeVolta: string, contraDuble: boolean): { successUrl
 
 /**
  * 4xx que não é chave inválida nem espera: o Asaas recusou antes de processar.
- * ponytail: o status e o `code` da recusa por domínio não foram medidos; por isso
- * vale qualquer 4xx assim — refazer sem callback uma recusa de outra causa só a repete.
+ * ponytail: o status e o `code` da recusa por domínio não foram medidos;
  */
 function recusaSemEfeito(e: unknown): e is ErroDoProvedor {
   return e instanceof ErroDoProvedor && e.status !== null && e.status >= 400 && e.status < 500 && e.status !== 401 && !e.transitorio;
@@ -205,9 +184,7 @@ export function dataCivilEmSaoPaulo(instante: Date): string {
 
 /**
  * `dueDate` do Asaas é data civil e o cliente paga até o fim do dia: vale até
- * 23:59:59 em São Paulo. O deslocamento vem da tabela de fusos (duas voltas: a
- * 2ª corrige o chute que caiu do outro lado de uma virada de horário), nunca
- * de um "-3" fixo — o horário de verão já existiu e pode voltar.
+ * 23:59:59 em São Paulo. O deslocamento vem da tabela de fusos (duas voltas:
  */
 export function fimDoDiaEmSaoPaulo(data: string): Date {
   const [a, m, d] = lerDataCivil(data);
@@ -258,13 +235,7 @@ const eventoDoAsaas = z.object({
 
 /**
  * O Asaas autentica o aviso com o `authToken` que NÓS geramos, ecoado em
- * `asaas-access-token`: sem HMAC nem horário, então o corpo só serve de
- * ponteiro (§6.2; risco 5 da §15) e toda decisão vem da releitura. Compara o
- * sha256 dos dois lados com `timingSafeEqual`: tamanho sempre igual, sem
- * atalho que vaze tamanho ou prefixo do token. Nunca lança. `_agora` existe só
- * para a forma do contrato (o Asaas não manda horário): sem ele, o objeto do
- * adaptador teria `verificarWebhook` de 3 parâmetros até a Task 10 o anotar, e o
- * teste que chama com 4 não compilaria (TS2554).
+ * `asaas-access-token`:
  */
 export function verificarWebhookAsaas(corpoCru: string, headers: Headers, segredo: string, _agora?: Date): SinalDoWebhook | null {
   const recebido = headers.get("asaas-access-token");
@@ -283,10 +254,7 @@ export function verificarWebhookAsaas(corpoCru: string, headers: Headers, segred
     return { eventoId: id, tipo: event, clienteRef: payment?.customer ?? subscription?.customer ?? null };
   }
   // Token CERTO e forma inesperada: é o Asaas, não um atacante. Recusar (401) faria
-  // o Asaas pausar a FILA de avisos depois das falhas seguidas, e um aviso esquisito
-  // travaria todos os seguintes. Como o corpo é só ponteiro, vira um ponteiro SEM
-  // empresa (a Visão geral o conta como "aviso sem empresa"), com id estável pelo
-  // conteúdo — a nova tentativa do Asaas cai no mesmo 23505 — e tamanho limitado.
+  // o Asaas pausar a FILA de avisos depois das falhas seguidas, e um aviso esquisito …
   const bruto = json !== null && typeof json === "object" ? (json as Record<string, unknown>) : {};
   const tipo = typeof bruto.event === "string" && /^[A-Z_]{1,64}$/.test(bruto.event) ? bruto.event : "DESCONHECIDO";
   const resumo = createHash("sha256").update(corpoCru, "utf8").digest("hex").slice(0, 40);
@@ -382,8 +350,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * O modo é o do prefixo; a chamada confirma que a chave autentica NA base
-   * daquele ambiente. `modoExigido` e o dublê em loopback recusam o modo
-   * trocado ANTES de enviar: chave real nunca sai só para confirmar que é real.
+   * daquele ambiente.
    */
   async function testarChave(opcoes?: { modoExigido?: Modo }): ReturnType<AdaptadorDeCobranca["testarChave"]> {
     const chave = await dep.lerChave();
@@ -432,18 +399,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * O token (32 bytes aleatórios) é NOSSO; o Asaas o ecoa em cada aviso. Cria o
-   * novo e não apaga nada: `confirmar()` apaga os antigos depois que quem chama
-   * gravou o token, `desfazer()` apaga o novo se a gravação falhar (molde da
-   * Stripe). Recusa definitiva (4xx que não é 401: conta sem webhook por API,
-   * limite de webhooks, e-mail recusado) vira o ramo `manual`: a tela mostra
-   * URL, token e eventos para o dono cadastrar no painel, com o MESMO token.
-   * Rede, 5xx e 401 sobem: são "tente de novo" e "chave errada".
-   *
-   * O Asaas recusa (400 invalid_object) um 2º aviso com a MESMA URL, o que
-   * quebraria toda reconexão. Medido no sandbox: a mesma URL com `?conexao=<8 hex>`
-   * é aceita como distinta e os dois coexistem. A rota de aviso ignora a query.
-   * Assim a troca segue em duas fases, sem janela em que o token do Asaas e o do
-   * banco divirjam.
+   * novo e não apaga nada:
    */
   async function prepararWebhook(
     url: string,
@@ -486,10 +442,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * Busca pela `externalReference` (= org) antes de criar: o POST não tem chave
-   * de idempotência, e é a busca que cura o clique repetido e a resposta
-   * perdida. O documento vai só no corpo do POST. `notificationDisabled`: quem
-   * avisa o pagador é a régua do sistema, com a marca da empresa; os e-mails,
-   * SMS e WhatsApp do Asaas sairiam em dobro, com a marca dele, e alguns são cobrados.
+   * de idempotência, e é a busca que cura o clique repetido e a resposta …
    */
   async function garantirCliente(org: Parameters<AdaptadorDeCobranca["garantirCliente"]>[0]): Promise<string> {
     const orgId = uuidDaOrg(org.id);
@@ -513,16 +466,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * Releitura antes de criar (sem chave de idempotência): uma assinatura ACTIVE
-   * do cliente é a de um POST anterior que processou e perdeu a resposta.
-   * A fatura não expira. O callback só navega à ponte própria; a confirmação
-   * continua sendo a releitura autenticada, nunca a chegada à URL.
-   *
-   * O callback é MELHOR ESFORÇO: o Asaas exige que o `successUrl` seja do
-   * domínio cadastrado na conta, e a conta que não cadastrou recusa a criação
-   * inteira. Sem ele a fatura sai igual e o "Já paguei" relê o estado — então
-   * endereço que não serve (não-https, com credencial ou fragmento) segue sem
-   * callback, e a recusa 4xx do POST com callback é refeita UMA vez sem ele
-   * (4xx não processou nada; a releitura de ACTIVE acima já cobre o retry).
+   * do cliente é a de um POST anterior que processou e perdeu a resposta. …
    */
   async function iniciarAssinatura(
     p: Parameters<AdaptadorDeCobranca["iniciarAssinatura"]>[0],
@@ -565,8 +509,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     const url = linkSeguro(primeira.invoiceUrl);
     if (url === null) throw new ErroDoProvedor(200, "resposta_invalida", false);
     // Também cobre a primeira fatura de uma assinatura recuperada após retry.
-    // PUT idempotente altera só navegação; não cria cobrança nem marca pagamento.
-    // Falhar aqui não derruba um link válido: a fatura já existe.
+    // PUT idempotente altera só navegação;
     if (callback) {
       try {
         await chamar("PUT", `/payments/${encodeURIComponent(primeira.id)}`, { callback });
@@ -611,11 +554,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * `DELETE /v3/payments/{id}` (#2609): a cobrança pendente some e o link dela
-   * (`invoiceUrl`) para de aceitar pagamento — é o que deixa a troca de plano
-   * valer na hora sem deixar link vivo com o preço antigo. 404 é cobrança já
-   * apagada: o efeito desejado, não falha. Id que não é de cobrança do Asaas (id
-   * de OUTRO provedor na mesma linha) não apaga nada aqui, então recusa em vez
-   * de deixar quem chama limpar o link achando que ele morreu.
+   * (`invoiceUrl`) para de aceitar pagamento — é o que deixa a troca de plano …
    */
   async function expirarSessao(sessaoId: string): Promise<void> {
     if (!sessaoId.startsWith("pay_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
@@ -631,14 +570,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
 
   /**
    * §6.2 passo a passo: (1) assinaturas COM as removidas; (2) `existe` só com
-   * cobrança paga da principal — ACTIVE só com PENDING é o "incomplete" do
-   * Asaas; (3) atraso = OVERDUE da principal ou estorno/contestação do período
-   * corrente; (4) CONFIRMED é pago; (5) fim do período = maior vencimento PAGO
-   * + um ciclo, nunca `nextDueDate` (a cobrança gerada 40 dias antes não é
-   * período pago); (6) `jaPagou` pelos mesmos status; (7) link da vencida mais
-   * antiga, senão da pendente, só da principal viva; (8)
-   * `pagamentoSemAssinaturaViva` é sempre false no Asaas: a API não diz quando
-   * a assinatura foi removida, e o DELETE leva junto as cobranças abertas.
+   * cobrança paga da principal — ACTIVE só com PENDING é o "incomplete" do …
    */
   async function lerSituacao(p: { clienteRef: string }): Promise<Situacao> {
     const cliente = encodeURIComponent(p.clienteRef);
@@ -699,15 +631,7 @@ export function criarAdaptadorAsaas(dep: DependenciasDoAsaas): AdaptadorDeCobran
     };
   }
 
-  /**
-   * Chamado após pagamento proporcional ou agendamento de downgrade (§7e). Guarda: cobrança OVERDUE, ou PENDING que vence
-   * até hoje em São Paulo, é o período em uso ainda não pago — mudar o valor
-   * agora mexeria no boleto que o cliente já tem. Nunca comparar com
-   * `nextDueDate`: é a próxima cobrança AINDA NÃO gerada, toda cobrança
-   * existente vence antes dela, e a troca seria recusada sempre. Passada a
-   * guarda, as pendentes são de períodos futuros (geradas até 40 dias antes) e
-   * todas levam o valor novo.
-   */
+  /** Chamado após pagamento proporcional ou agendamento de downgrade (§7e). Guarda: */
   async function trocarPlano(p: Parameters<AdaptadorDeCobranca["trocarPlano"]>[0]): Promise<void> {
     exigirMoedaDoAsaas(p.plano);
     const hoje = dataCivilEmSaoPaulo(agora());

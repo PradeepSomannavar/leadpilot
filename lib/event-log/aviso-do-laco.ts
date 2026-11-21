@@ -2,13 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * Título estável para deduplicar e depois resolver o incidente.
- *
- * `kind="other"` é deliberado: o laço rápido desligado NÃO significa evento
- * morto. O cron de segurança continua drenando a fila uma vez por minuto; o
- * estado é degradação operacional, não perda de evento.
- */
+/** Título estável para deduplicar e depois resolver o incidente. */
 export const TITULO_LACO_EVENT_LOG_DEGRADADO =
   "Fast event processing is in degraded mode";
 
@@ -17,17 +11,7 @@ const CORPO_LACO_EVENT_LOG_DEGRADADO =
 
 type EstadoDoAviso = "degradado" | "saudavel";
 
-/**
- * Fecha o laço visível do worker sem transformar a Central em causa de queda.
- *
- * - degradado: abre, no máximo, um aviso por organização;
- * - saudável: resolve todos os avisos abertos deste incidente;
- * - qualquer falha aqui vira log e NUNCA derruba o worker.
- *
- * Uma pane global precisa chegar a quem usa cada organização, porque a Central
- * tenant-aware é a superfície que existe hoje. O título estável permite
- * deduplicar entre reinícios sem adicionar schema/constraint nova.
- */
+/** Fecha o laço visível do worker sem transformar a Central em causa de queda. */
 export async function sincronizarAvisoDoLacoDeEventLog(
   admin: SupabaseClient,
   estado: EstadoDoAviso,
@@ -83,9 +67,7 @@ export async function sincronizarAvisoDoLacoDeEventLog(
     if (erroInsert) throw new Error(`open notification: ${erroInsert.message}`);
   } catch (err) {
     // `warn`, e não `error`: o aviso na Central é acessório. O incidente do
-    // laço já tem o seu `log.error` em `carregarDepsDoLaco`, e o gate da #604
-    // exige zero `log.error` quando as deps carregaram — um Supabase lento no
-    // boot não pode se passar por laço quebrado.
+    // laço já tem o seu `log.error` em `carregarDepsDoLaco`, e o gate da #604 …
     log.warn("event-log drain: falhei ao sincronizar o aviso de degradação na Central", {
       error: (err instanceof Error ? err.message : String(err)).slice(0, 300),
     });

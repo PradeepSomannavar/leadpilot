@@ -19,40 +19,17 @@ export const NODE_TYPES = [
   'collect',
   'skill',
   'action',
-  // Lembrete interno (#1540): grava `crm_tasks` e NÃO envia mensagem. É a caixa
-  // que advocacia, saúde e serviços regulados precisam — o sistema lembra a
-  // equipe, a mensagem sai de uma pessoa.
+  // Lembrete interno (#1540): grava `crm_tasks` e NÃO envia mensagem.
   'internal_task',
   // #2065: dois tipos de ACAO que não falam com o cliente — o fluxo deixa de
-  // só mandar mensagem. `move_lead` move o card para outra etapa (o mesmo
-  // escritor de etapa do board/automação), `edit_lead_tag` grava tag no lead
-  // (a MESMA `add_tag` do motor de automação). "Disparar campanha" ficou de
-  // fora desta fatia e é o passo seguinte da issue.
+  // só mandar mensagem.
   'move_lead',
   'edit_lead_tag',
   'end',
 ] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
 
-/**
- * ---------------------------------------------------------------------------
- * Named branches (graph v2)
- * ---------------------------------------------------------------------------
- * A fan-out node used to collapse N rules into ONE boolean (`condition`) or to
- * address its outputs by a mutable human string (`ai_classify` + `class_match`),
- * so the builder could only ever draw a single source handle and a rename
- * silently detached the edge. v2 gives every output of a node a STABLE ID —
- * the branch — and lets an edge reference `branch_id` instead.
- *
- * The branch belongs to the NODE, never to the edge: replicating the rule
- * inside the edge would duplicate the truth and break on reorder.
- *
- * Every v2 field below is OPTIONAL and every v1 field keeps its exact type, so
- * a graph written by the previous version parses byte-identical (no default is
- * injected, nothing is rewritten) and keeps routing through the v1 conditions.
- * Read the storage shape through `nodeBranches()` — it is the only place that
- * knows which dialect a node speaks.
- */
+/** Named branches (graph v2) */
 
 /** The catch-all output every node has. Spelled `{ type: 'always' }` on the wire — never as a `branch`. */
 export const FALLBACK_BRANCH_ID = 'else';
@@ -94,60 +71,24 @@ export const edgeBranchIdSchema = z
     message: `the fallback branch "${FALLBACK_BRANCH_ID}" is spelled { type: 'always' } on an edge`,
   });
 
-/**
- * O horário em que uma espera fixa pode terminar (`wait.ate_o_horario`).
- *
- * ⚠️ FROUXO AQUI DE PROPÓSITO, como `lead_date.key` mais abaixo: o rascunho é
- * validado só estruturalmente e o painel grava a cada clique. Exigir aqui "fim
- * depois do início" faria o painel recusar o estado intermediário (quem troca
- * 08:00 por 18:00 passa por um horário torto) e a tela mostraria um valor que
- * não foi gravado. Quem exige um horário que dá para obedecer é o publish
- * (`horario_da_espera_invalido` em `validate-publish.ts`).
- */
+/** O horário em que uma espera fixa pode terminar (`wait.ate_o_horario`). */
 export const horarioDaEsperaSchema = z.strictObject({
   start: z.string().max(5),
   end: z.string().max(5),
   weekdays: z.array(z.number().int().min(0).max(6)).max(7),
 });
 
-/**
- * Wait node configuration schema.
- * Supports two modes:
- * - fixed: absolute wait duration in milliseconds (5 min to 90 days)
- * - smart: adaptive wait with min/max range and optional guidance
- */
+/** Wait node configuration schema. */
 export const waitConfigSchema = z
   .discriminatedUnion('mode', [
     z.strictObject({
       mode: z.literal('fixed'),
       duration_ms: z.number().int().min(300_000).max(7_776_000_000),
-      /**
-       * A espera NÃO é encurtada nem cancelada quando o contato manda mensagem.
-       *
-       * Existe para a cadência longa — o retorno de manutenção de 28 dias — em
-       * que o cliente falar hoje não é motivo para antecipar um toque de daqui a
-       * um mês. Sem isto, `lib/followup/reactivity.ts` ou cancela a inscrição
-       * (`cancel_on_reply`) ou grava `inbound_woke` e corta o timer: os dois
-       * desfechos matam a cadência, e era por isso que a regra de retorno vivia
-       * no prompt do agente chamando `crm_schedule_followup`.
-       *
-       * Só em `fixed`: `smart` é "a IA escolhe dentro de uma faixa", e faixa
-       * adaptativa com imunidade é combinação que ninguém pediu. O `strictObject`
-       * do outro membro já recusa a chave — vira teste, não código.
-       *
-       * Em runtime isto vira o status `dormente` da inscrição (quem projeta é o
-       * handler do nó, em `node-handlers.ts`), e é o status que tira a inscrição
-       * do alcance da reatividade e libera o slot único anti-spam.
-       */
+      /** A espera NÃO é encurtada nem cancelada quando o contato manda mensagem. */
       immune_to_reply: z.boolean().optional(),
       /**
        * A espera só TERMINA dentro deste horário (dias + horas, no fuso da
-       * organização). Se a duração vencer fora dele — de noite, no domingo —, a
-       * espera continua até a próxima abertura. Ver `espera-no-horario.ts`.
-       *
-       * Opcional: os grafos publicados não têm a chave e seguem válidos byte a
-       * byte. Só em `fixed`, como `immune_to_reply`: a espera adaptativa é a IA
-       * escolhendo dentro de uma faixa, e o `strictObject` dela recusa a chave.
+       * organização).
        */
       ate_o_horario: horarioDaEsperaSchema.optional(),
     }),
@@ -220,8 +161,7 @@ export const matchReplyConfigSchema = z
 
 /**
  * Repete o caminho `body` N vezes, onde N vem da última resposta do contato
- * (um número, ou palavras tipo "nenhum"/"dois"), limitado por `max_count`.
- * Estado mora nos eventos do enrollment — voltar ao nó não relê a resposta.
+ * (um número, ou palavras tipo "nenhum"/"dois"), limitado por `max_count`. …
  */
 export const repeatConfigSchema = z.strictObject({
   max_count: z.number().int().min(1).max(20),
@@ -230,14 +170,6 @@ export const repeatConfigSchema = z.strictObject({
 /**
  * AI classification node configuration.
  * Classifies incoming messages into one of several predefined classes.
- *
- * `branches` (v2) is the source of truth for identity AND label; `classes`
- * stays the ordered class vocabulary the engine hands the LLM
- * (`engine.ts` buildClassifyPayload) and is a validated projection of it — the
- * refine below rejects any graph where the two drift, so the mirror cannot rot.
- * A node without `branches` is a v1 node: the class string is its own branch id
- * (which is exactly the rename bug — v1 nodes keep the old behaviour until the
- * builder migrates them, they just don't get stable ids for free).
  */
 export const aiClassifyConfigSchema = z
   .strictObject({
@@ -267,43 +199,18 @@ export const aiClassifyConfigSchema = z
 
 /**
  * #4429 — quantas redações EXTRAS um passo de texto aceita (além do `body`).
- * Teto de configuração, e não de motor: a tela usa o mesmo número para parar de
- * oferecer "adicionar". Mora aqui (e não em `variacoes-do-passo.ts`, que
- * importa `node:crypto`) porque o formulário é componente de cliente.
+ * Teto de configuração, e não de motor:
  */
 export const MAX_VARIACOES_DO_PASSO = 5;
 
-/**
- * Action node configuration schema.
- * - text: send this body as-is (no model)
- * - ai_message: generate a message using AI with a prompt hint
- * - template: send a canned message from Ajustes → Modelos
- */
+/** Action node configuration schema. - text: */
 export const actionConfigSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('text'),
     body: z.string().min(1).max(4000),
-    /**
-     * #4429 — OUTRAS REDAÇÕES DO MESMO PASSO.
-     *
-     * O `body` continua sendo a PRIMEIRA redação (é o que todo leitor antigo — a
-     * tela, o cartão do nó, a prévia do fluxo — mostra, e o que um grafo já
-     * publicado tem). `variacoes` são redações ADICIONAIS, e o motor alterna
-     * entre `[body, ...variacoes]` a cada envio (`lib/followup/engine.ts` →
-     * `redacaoDaVez` em `lib/followup/variacoes-do-passo.ts`).
-     *
-     * Opcional de propósito: um passo de texto único — o de hoje — não tem a
-     * chave e continua válido byte a byte, sem migration e sem reescrita do
-     * grafo. Ausente ou vazia = comportamento de sempre.
-     */
+    /** #4429 — OUTRAS REDAÇÕES DO MESMO PASSO. */
     variacoes: z.array(z.string().trim().min(1).max(4000)).max(MAX_VARIACOES_DO_PASSO).optional(),
-    /**
-     * #2734 — MÍDIA OPCIONAL (imagem, vídeo, áudio ou documento, #2972) por URL.
-     * Presente, o `body` vira a
-     * LEGENDA. Opcional de propósito: os grafos publicados não têm a chave e
-     * continuam válidos byte a byte (o `strictObject` só recusa o que ELE não
-     * conhece; um campo novo e opcional é aceito pelos antigos).
-     */
+    /** #2734 — MÍDIA OPCIONAL (imagem, vídeo, áudio ou documento, #2972) por URL. */
     media_url: z.string().url().max(2000).optional(),
   }),
   z.strictObject({
@@ -314,22 +221,14 @@ export const actionConfigSchema = z.discriminatedUnion('mode', [
   z.strictObject({
     mode: z.literal('template'),
     template_id: z.string().uuid(),
-    /**
-     * De onde sai cada variável (`{{1}}`, `{{2}}`…) de um modelo APROVADO:
-     * nome do contato ou campo do negócio, resolvido na hora do envio
-     * (`lib/channels/meta/variaveis-do-fluxo.ts`). Ausente = modelo sem variável.
-     */
+    /** De onde sai cada variável (`{{1}}`, `{{2}}`…) de um modelo APROVADO: */
     template_values: variaveisDoModeloSchema.optional(),
   }),
 ]);
 
 /**
  * Internal task node configuration (#1540) — os MESMOS campos da ação de
- * automação `create_task`, de propósito: as duas portas criam a mesma tarefa,
- * e campos diferentes virariam duas telas ensinando duas verdades.
- *
- * `atribuir_a` é nominal (`dono_do_lead`) porque o fluxo é publicado sem saber
- * quem vai atender amanhã — o dono muda, o fluxo não.
+ * automação `create_task`, de propósito:
  */
 export const internalTaskConfigSchema = z.strictObject({
   /** Título com `{{lead.title}}` e `{{contact.name}}`. */
@@ -343,25 +242,7 @@ export const internalTaskConfigSchema = z.strictObject({
   prioridade: z.enum(PRIORIDADES_DA_TAREFA),
 });
 
-/**
- * Nó `move_lead` (#2065) — mover o card para outra etapa do MESMO funil.
- *
- * Só a etapa, sem `pipeline_id`: quem escolhe o destino é o SELETOR de etapas
- * da tela, e quem RECUSA troca de funil é a casa — `moveLeadHandler`
- * (`app/api/v1/leads/_handler`) devolve `pipeline_immutable_use_clone` quando a
- * etapa não é do funil do lead, a mesma régua do board, das automações e da
- * tool MCP. Repetir aqui a pergunta de funil seria uma segunda régua para a
- * mesma regra.
- *
- * `stage_id` aceita vazio porque o rascunho é validado SÓ estruturalmente
- * (`flowGraphSchema`) e o nó nasce sem destino — quem exige etapa escolhida é o
- * `validate-publish` (`etapa_destino_ausente`), como a condição com regra em
- * branco.
- *
- * `lost_reason` é opcional para não invalidar grafo já publicado: quem montou
- * o fluxo antes desta régua continua válido, e quem publica com destino em
- * etapa de perda precisa preenchê-lo (`motivo_da_perda_ausente`).
- */
+/** Nó `move_lead` (#2065) — mover o card para outra etapa do MESMO funil. */
 export const moveLeadConfigSchema = z.strictObject({
   stage_id: z.string().max(64),
   lost_reason: z.string().max(500).optional(),
@@ -369,13 +250,7 @@ export const moveLeadConfigSchema = z.strictObject({
 
 /**
  * Nó `edit_lead_tag` (#2065) — grava tag no lead, o merge idempotente da ação
- * `add_tag` do motor de automação (`lib/automation/actions/add-tag.ts`), com os
- * MESMOS limites do schema de webhook (`lib/schemas/webhooks.ts`): até 10 tags
- * de até 60 caracteres.
- *
- * Lista vazia é rascunho em construção (mesma degradação do `stage_id`); o
- * publish recusa (`tag_ausente`) — um nó que não grava nada não pode ser
- * publicado como se gravasse.
+ * `add_tag` do motor de automação (`lib/automation/actions/add-tag.ts`), com os …
  */
 export const editLeadTagConfigSchema = z.strictObject({
   tags: z
@@ -385,9 +260,7 @@ export const editLeadTagConfigSchema = z.strictObject({
 
 /**
  * One rule of a `condition` node. In `branching: 'per_check'` it IS a branch,
- * so it carries the stable id an edge references and the label the handle shows
- * — identity lives on the rule itself, never in a parallel array that would
- * desync the moment the user reorders the rules.
+ * so it carries the stable id an edge references and the label the handle shows …
  */
 export const conditionCheckSchema = z
   .strictObject({
@@ -399,18 +272,14 @@ export const conditionCheckSchema = z
       'steps_taken',
       'last_outcome',
       // Data relativa sobre um campo personalizado do negócio — ver
-      // `condicao-por-data.ts`. É o que permite perguntar "o período de teste
-      // terminou?", que nenhum dos quatro campos acima alcança.
+      // `condicao-por-data.ts`.
       'lead_date',
     ]),
     op: z.enum(['eq', 'neq', 'gte', 'lte', 'contains', ...OPS_DE_DATA]),
     value: z.union([z.string(), z.number()]),
     /**
      * A chave em `crm_leads.custom_fields` que a regra lê (ex.: `fim_teste`).
-     * Só `lead_date` usa, e para ele é OBRIGATÓRIA no PUBLISH: regra de data
-     * sem campo não tem o que comparar, e deixá-la passar daria uma condição
-     * que responde sempre `false` sem dizer por quê. Aqui, no rascunho, a
-     * chave VAZIA passa — ver o aviso logo abaixo.
+     * Só `lead_date` usa, e para ele é OBRIGATÓRIA no PUBLISH:
      */
     key: z.string().max(60, 'Field name too long: at most 60 characters.').optional(),
   })
@@ -441,12 +310,6 @@ export type ConditionCheck = z.infer<typeof conditionCheckSchema>;
 /**
  * Condition node configuration.
  * Evaluates multiple checks against lead state using boolean logic.
- *
- * `branching` picks how the checks reach the canvas:
- * - `combined` (also: absent — every published v1 flow) — `combinator` folds the
- *   checks into one boolean and the node has the two fixed outputs Sim/Não.
- * - `per_check` — one output per rule, plus the mandatory fallback. `combinator`
- *   is not consulted in this mode (a rule no longer votes, it routes).
  */
 export const conditionConfigSchema = z
   .strictObject({
@@ -466,20 +329,10 @@ export const conditionConfigSchema = z
     path: ['checks'],
   });
 
-/**
- * Collect node (`collect`) — uma pergunta do fluxo de ATENDIMENTO.
- *
- * O nó NÃO envia nada sozinho: ele declara o CAMPO que precisa ser preenchido
- * (chave, rótulo, tipo) e o executor in-turn injeta a pergunta no contexto do
- * agente. Quando o valor entra (`flow_collect`, extrator ou resposta do cliente),
- * o campo deixa de ser pendente e o fluxo avança. `key` casa 1:1 com
- * `contact_flow_data.field_key` (migration 0236) — a regex espelha o CHECK do
- * banco (minúsculas, começa com letra).
- */
+/** Collect node (`collect`) — uma pergunta do fluxo de ATENDIMENTO. */
 /**
  * `cpf` (PR 2 do port): o número confere pelo dígito verificador (mod-11 da
- * Receita) antes de ser aceito — na prova prática, um CPF com dígito errado foi
- * gravado como resposta porque o campo era "Número".
+ * Receita) antes de ser aceito — na prova prática, um CPF com dígito errado foi …
  */
 export const contactFlowFieldTypeSchema = z.enum(['text', 'number', 'date', 'boolean', 'select', 'cpf']);
 export type ContactFlowFieldType = z.infer<typeof contactFlowFieldTypeSchema>;
@@ -496,8 +349,7 @@ export const collectConfigSchema = z
     required: z.boolean().default(true),
     /**
      * Permite o cliente CORRIGIR o dado a qualquer momento: com `true` (padrão),
-     * uma nova informação sobrescreve a anterior. Com `false`, o primeiro valor
-     * fica travado.
+     * uma nova informação sobrescreve a anterior.
      */
     permite_correcao: z.boolean().default(true),
     options: z.array(z.string().min(1).max(80)).max(20).optional(),
@@ -505,19 +357,7 @@ export const collectConfigSchema = z
     question: z.string().max(400).optional(),
     /**
      * ONDE A RESPOSTA É GRAVADA (#3363): `contato` em `contacts.custom_fields`
-     * (o caminho de sempre) ou `negocio` no card aberto do contato
-     * (`crm_leads.custom_fields`) — que é o que o card da tela, os campos
-     * obrigatórios da etapa do funil e as automações por data do funil leem.
-     *
-     * A AUSÊNCIA é `contato`, e é o que todo grafo existente tem: sem `.default()`
-     * de propósito (a mesma escolha do `escopo` do #2791, com o padrão invertido
-     * — aqui o comportamento legado é o contato). Sem default, `safeParse` devolve
-     * o grafo byte a byte e editar uma pergunta não reescreve a chave à toa.
-     *
-     * Com `negocio`, a régua "já respondido não se repergunta" vale só DENTRO do
-     * negócio atual: o valor é lido do card, então um novo negócio pergunta de
-     * novo. Um contato sem card aberto não tem onde gravar — a pergunta segue
-     * pendente até o teto de tentativas.
+     * (o caminho de sempre) ou `negocio` no card aberto do contato …
      */
     destino: z.enum(['contato', 'negocio']).optional(),
   })
@@ -529,20 +369,14 @@ export const collectConfigSchema = z
 /** O destino da gravação de UMA pergunta (#3363) — ausência no grafo = `contato`. */
 export type DestinoDaResposta = NonNullable<z.infer<typeof collectConfigSchema>['destino']>;
 
-/**
- * Skill node (`skill`) — puxa uma skill instalada em paralelo ao passo do fluxo.
- * Ao entrar no nó, o executor in-turn inclui o corpo da skill no contexto do
- * turno (união com o matcher por keyword). O nome é validado contra as skills
- * instaladas no executor, não aqui (o grafo é portável entre organizações).
- */
+/** Skill node (`skill`) — puxa uma skill instalada em paralelo ao passo do fluxo. */
 export const skillConfigSchema = z.strictObject({
   skill_name: z.string().min(1).max(80),
 });
 
 /**
  * Ação ao finalizar um fluxo de atendimento — "quando finaliza, chama qual skill
- * ou manda pra IA". Opcional para não quebrar grafos existentes; ausente = `nada`
- * (comportamento anterior).
+ * ou manda pra IA". Opcional para não quebrar grafos existentes;
  */
 export const endFinishSchema = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('nada') }),
@@ -550,10 +384,7 @@ export const endFinishSchema = z.discriminatedUnion('tipo', [
   z.strictObject({ tipo: z.literal('skill'), skill_name: z.string().min(1).max(80) }),
   /**
    * Encadeia a venda: ao concluir, o motor inicia OUTRO fluxo de atendimento
-   * (`fluxo` = id do `followup_flow_pointers`). A síntese do fluxo concluído
-   * (`completion_note`) entra no contexto do próximo. O id é validado em runtime
-   * contra os fluxos instalados da organização (o grafo é portável) — como
-   * `skill_name`. Autoencadeamento (fluxo → ele mesmo) é ignorado pelo motor.
+   * (`fluxo` = id do `followup_flow_pointers`).
    */
   z.strictObject({ tipo: z.literal('proximo_fluxo'), fluxo: z.string().min(1).max(80) }),
 ]);
@@ -722,13 +553,6 @@ export type FlowNode = z.infer<typeof flowNodeSchema>;
 /**
  * Flow edge schema — connection between nodes.
  * Includes condition to determine when edge is traversed.
- *
- * `branch` is the v2 spelling: it names an output of the SOURCE node by its
- * stable id, so renaming what the user sees never detaches the edge.
- * `class_match` / `cond_result` are the v1 spellings — still valid, still
- * routed, emitted only by nodes that haven't declared branches. Which dialect
- * an edge should use is decided by the source node, not by the editor: see
- * `nodeBranches()`.
  */
 export const flowEdgeSchema = z.strictObject({
   id: z.string(),
@@ -762,58 +586,30 @@ export type FlowEdgeCondition = FlowEdge['condition'];
 export const flowSettingsSchema = z.strictObject({
   /**
    * Quantas vezes uma pergunta pode ser feita SEM resposta antes de ser
-   * encerrada como não respondida (deixa de ser feita e não bloqueia a
-   * conclusão). Default 3.
+   * encerrada como não respondida (deixa de ser feita e não bloqueia a …
    */
   max_tentativas_pergunta: z.number().int().min(1).max(10).default(3),
   /**
    * Palavras/expressões que LIGAM este fluxo: quando a mensagem do cliente
-   * contém uma delas, o MOTOR inicia o fluxo (entrada por gatilho, sem depender
-   * do modelo). Vazio/ausente = este fluxo só começa por `etapas_do_funil`, pelo
-   * roteador ou encadeado no fim de outro — `flow_start` não existe no código,
-   * e citá-lo aqui prometia uma entrada que ninguém podia configurar.
+   * contém uma delas, o MOTOR inicia o fluxo (entrada por gatilho, sem depender …
    */
   gatilhos: z.array(z.string().min(1).max(60)).max(30).optional(),
   /**
    * As ETAPAS DO FUNIL que LIGAM este roteiro: quando o card do contato está
-   * numa delas, o MOTOR começa o roteiro no próximo turno daquela conversa —
-   * a entrada por etapa, irmã da palavra-gatilho, e sem depender da mensagem.
-   *
-   * ⚠️ POR QUE AQUI (no `settings` do grafo) E NÃO EM `trigger_config`. Para o
-   * follow-up, a entrada por etapa mora no gatilho (`kind: 'stage_change'`,
-   * `lib/followup/gatilho-etapa.ts`, event-driven). No roteiro de atendimento
-   * isso é impossível por construção: o CHECK
-   * `followup_flow_pointers_roteiro_so_manual` (0394) obriga
-   * `trigger_config->>'kind' = 'manual'` na superfície `atendimento`, e o
-   * publicador devolve 422 a qualquer outro kind. O `settings` é o lugar do
-   * vocabulário do roteiro (é onde já vivem `gatilhos`, `expira_em_horas` e
-   * `pode_recomecar`), é versionado junto do grafo e passa pelo schema.
-   *
-   * O id é o da ETAPA (`crm_stages.id`) — o mesmo que `crm_leads.stage_id`, que
-   * é o que o turno lê. A etapa já identifica o funil, então não há par
-   * (funil, etapa) a guardar; o nome do funil existe na tela, para distinguir
-   * etapas homônimas de funis diferentes. Vazio/ausente = nenhuma etapa liga.
+   * numa delas, o MOTOR começa o roteiro no próximo turno daquela conversa …
    */
   etapas_do_funil: z.array(z.string().min(1).max(64)).max(30).optional(),
   /**
    * Em quantas horas SEM mensagem do cliente o roteiro em andamento expira
-   * (0397, `fn_encerrar_roteiros_vencidos`). Ausente = 72 h. Sem prazo, um
-   * roteiro abandonado voltava a perguntar semanas depois (prova do #1130).
+   * (0397, `fn_encerrar_roteiros_vencidos`). Ausente = 72 h.
    */
   expira_em_horas: z.number().int().min(1).max(720).optional(),
   /**
    * O roteiro pode começar de novo para um cliente que JÁ o concluiu (#1130,
-   * decisão do doc 69: cada roteiro escolhe). Ausente = NÃO recomeça: repetir a
-   * palavra-gatilho de um cadastro já feito reabria as mesmas perguntas.
-   * Agendamento, que precisa repetir, liga.
+   * decisão do doc 69: cada roteiro escolhe). Ausente = NÃO recomeça:
    */
   pode_recomecar: z.boolean().optional(),
-  /**
-   * SOMENTE INTERNO (#1540): o fluxo inteiro não fala com o cliente. A
-   * publicação (`validate-publish.ts`) recusa qualquer nó de ENVIO num fluxo
-   * com esta marca — é a garantia de que "só lembrete" não é uma intenção que
-   * alguém esquece de conferir antes de publicar.
-   */
+  /** SOMENTE INTERNO (#1540): o fluxo inteiro não fala com o cliente. */
   somente_interno: z.boolean().optional(),
 });
 export type FlowSettings = z.infer<typeof flowSettingsSchema>;
@@ -821,16 +617,6 @@ export type FlowSettings = z.infer<typeof flowSettingsSchema>;
 /**
  * Complete flow graph schema.
  * Contains nodes and edges defining the flow automation.
- *
- * O `strictObject` valida cada nó e cada aresta SOZINHOS; o `superRefine`
- * abaixo é a catraca de INTEGRIDADE entre eles. Sem ela, um grafo com aresta
- * apontando para nó inexistente ou com ids repetidos (o defeito que o #586
- * produz no canvas) passava no `safeParse` de qualquer consumidor — salvar o
- * rascunho (`draft_graph`), carregar a versão (engine, turn-bridge, enroll,
- * silence-sweep, intervenção) e publicar. A porta é a mesma para todos: quem
- * JÁ tiver rascunho corrompido recebe o erro com o id a corrigir em vez de um
- * grafo que só quebra adiante, no meio de um disparo. Sem migração de
- * rascunho — decisão registrada na issue #699.
  */
 export const flowGraphSchema = z
   .strictObject({
@@ -881,35 +667,9 @@ export const flowGraphSchema = z
 
 export type FlowGraph = z.infer<typeof flowGraphSchema>;
 
-/**
- * ---------------------------------------------------------------------------
- * Branch resolution — the single reader of the storage dialect
- * ---------------------------------------------------------------------------
- * Node configs differ per type and per version (v1 `classes: string[]` vs v2
- * `branches`, `combinator` vs `per_check`). Everything downstream — the canvas
- * handles, the edge panel, publish validation, the engine's routing — must go
- * through `nodeBranches()` and never read the raw shape, so the compatibility
- * cost is paid exactly once, here.
- *
- * ⚠️ MIGRAR UM NÓ DE v1 PARA v2 NÃO É SÓ TROCAR A CONFIG. `branchIdForCondition`
- * aceita, num nó v2, uma aresta legada `class_match` casando pelo RÓTULO — isso
- * existe para o canvas continuar desenhando um nó meio-migrado sem perder a
- * linha. O ROTEAMENTO não tem essa cortesia: `classEdgeMatch` (node-handlers)
- * devolve `{type:'branch'}` e `selectEdge` não casa a aresta antiga, caindo no
- * `always`. O resultado é tela correta com roteamento errado, e nada acusa.
- *
- * Portanto: dar `branches` a um nó que já tem arestas exige reescrever essas
- * arestas no MESMO instante — operação de canvas, atômica. É por isso que o
- * `ClassifyForm` ainda emite v1 de propósito; a ressalva está lá também.
- */
+/** Branch resolution — the single reader of the storage dialect */
 
-/**
- * What branch resolution actually reads off a node: its type and its config.
- * Written as a mapped union instead of `Pick<FlowNode, 'type' | 'config'>`
- * because `Pick` over a union flattens it and loses the correlation between the
- * two — and because the builder holds React Flow nodes, which have no
- * `position` in the shape this file expects. A full `FlowNode` is assignable.
- */
+/** What branch resolution actually reads off a node: its type and its config. */
 export type BranchableNode = {
   [K in NodeType]: Pick<Extract<FlowNode, { type: K }>, 'type' | 'config'>;
 }[NodeType];
@@ -922,11 +682,7 @@ export type FlowBranch = {
   id: string;
   /**
    * Text that is ALREADY decided: what the user typed (the rule's label, the
-   * class name) or a fixed term of the contract. `null` on a `per_check` branch
-   * the user never named — there the sentence is COMPOSED from `check`, and
-   * composing pt-br out of a rule is the vocabulary's job (`vocabulario.ts`,
-   * `fraseDaCondicao`), not the contract's. This file must not grow a second
-   * field/operator dictionary next to that one.
+   * class name) or a fixed term of the contract.
    */
   label: string | null;
   /** The rule behind a `per_check` branch, so the vocabulary can phrase it. `null` on every other branch. */
@@ -940,10 +696,7 @@ export type FlowBranch = {
 const FALLBACK_ALWAYS_LABEL = 'Always';
 /**
  * Nó que JÁ tem saídas específicas. O motor só usa esta aresta quando nenhuma
- * outra serve (`selectEdge`, node-handlers), e nunca manda o lead por duas ao
- * mesmo tempo — "Sempre" ao lado de "Interessado" e "Sem resposta" prometia
- * justamente isso, e quem montava o fluxo ligava aqui a mensagem que queria
- * mandar a todo mundo.
+ * outra serve (`selectEdge`, node-handlers), e nunca manda o lead por duas ao …
  */
 const FALLBACK_OTHERS_LABEL = 'Other cases';
 /** O mesmo escape num nó cujas saídas são REGRAS: "o resto", dito com a palavra das regras. */
@@ -962,9 +715,7 @@ function fallbackBranch(label: string): FlowBranch {
 
 /**
  * Every output of `node`, in the order the builder should draw the handles,
- * with the mandatory fallback last. A v1 node yields v1 conditions and a v2
- * node yields `branch` conditions — a published flow is never rewritten just
- * because the contract grew.
+ * with the mandatory fallback last.
  */
 export function nodeBranches(node: BranchableNode): FlowBranch[] {
   switch (node.type) {
@@ -1083,11 +834,7 @@ export function nodeBranches(node: BranchableNode): FlowBranch[] {
 
 /**
  * Which branch of `source` an edge condition serves, or `null` when it names
- * nothing on that node (a rule deleted while an edge still pointed at it —
- * publish validation's job to surface, not the parser's: rejecting it at parse
- * time would make a half-built draft unsaveable).
- * Accepts both dialects so a v2 node that still carries a leftover v1 edge
- * resolves instead of silently losing its route.
+ * nothing on that node (a rule deleted while an edge still pointed at it …
  */
 export function branchIdForCondition(
   source: BranchableNode | undefined,

@@ -1,8 +1,4 @@
-/**
- * Operações sobre a árvore de passos da cadência. Todas são PURAS: recebem a
- * lista e devolvem uma nova, sem mutar a de entrada — o construtor guarda o
- * resultado no estado e o React compara por referência.
- */
+/** Operações sobre a árvore de passos da cadência. Todas são PURAS: */
 import { randomId } from "@/lib/random-id";
 import { variaveisDesconhecidas } from "./variaveis";
 import type { Passo, PassoRamo, TipoDePasso } from "./tipos";
@@ -47,9 +43,7 @@ function mapearListas(passos: Passo[], lista: IdDaLista, fn: (l: Passo[]) => Pas
 
 /**
  * Insere um passo. Um RAMO inserido no meio da sequência leva os passos que
- * vinham depois dele para o lado "não": depois de um ramo o caminho se divide
- * e não há mais "próximo passo" comum. "Não" é o lado que continua a sequência
- * original ("abriu 2x? sim → WhatsApp; não → segue o próximo e-mail").
+ * vinham depois dele para o lado "não":
  */
 export function inserirPasso(passos: Passo[], ponto: PontoDeInsercao, novo: Passo): Passo[] {
   return mapearListas(passos, ponto.lista, (l) => {

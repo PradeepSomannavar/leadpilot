@@ -1,16 +1,4 @@
-/**
- * As LEITURAS que o catálogo de recursos opcionais consome — só servidor.
- *
- * Separado de `catalogo.ts` porque aqui entram banco, `.env` e credencial: o
- * catálogo fica puro e testável, e é só este arquivo que sabe de onde vem cada
- * resposta. Toda leitura reusa o detector que a tela do próprio recurso já usa
- * — nenhuma regra nova de "está configurado".
- *
- * ⚠️ NENHUM VALOR DE SEGREDO SAI DAQUI. Só booleanos: "configurado" ou não.
- *
- * Nunca lança. Uma fonte que falha vira `null`, e o catálogo a mostra como
- * "Não consegui ler agora" — nunca como "desligado".
- */
+/** As LEITURAS que o catálogo de recursos opcionais consome — só servidor. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { googleEstaConfigurado } from "@/lib/agenda/google/config";
@@ -53,10 +41,7 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
     detectar("graph_parceiro", () => canalGraphParceiroLigado()),
     detectar("voz_whatsapp", () => getWacallsClient() !== null),
     // Mesma régua do botão: liga quando o self-hoster apontou a origem da
-    // sala. Com a validação do Zod, uma URL fora de http(s) volta `""`, então
-    // o catálogo mostra "desligado" — coerente com a tela, que não mostra o
-    // botão. Reusa `resolveServidorDeVideo` (não `servidorDeVideo()`) para não
-    // depender de `window` num arquivo de servidor.
+    // sala.
     detectar("videochamada_jitsi", () => resolveServidorDeVideo(env.JITSI_SERVER_URL) !== null),
     detectar("nuvemshop", nuvemshopConfigurada),
     detectar("google_ads", () => googleAdsEstaConfigurado()),
@@ -70,8 +55,7 @@ export async function detectarServidor(): Promise<Record<string, boolean | null>
 export async function fontesDaEmpresa(db: SupabaseClient, organizationId: string): Promise<FontesDeEstado> {
   const [modulos, settings, telefonia] = await Promise.all([
     // ponytail: `modulosLigados` falha fechada (erro de banco = nenhum módulo) e não
-    // distingue "desligado" de "não li". Para a tela que só informa, isso vira
-    // "desligado"; separar os dois pede mudar o contrato dele, e não é deste PR.
+    // distingue "desligado" de "não li".
     modulosLigados(db),
     (async (): Promise<FontesDeEstado["settings"]> => {
       try {

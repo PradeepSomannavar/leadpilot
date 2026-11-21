@@ -137,10 +137,7 @@ export async function processCompaniesPeopleImport(
 
   if (enrich && companiesToEnrich.size > 0) {
     // Não bloqueia o lote: falha de enriquecimento fica no status da empresa.
-    // UMA consulta por vez: disparar todas juntas mandava até 2.000 pedidos
-    // simultâneos à BrasilAPI, que é pública e limita por origem.
-    // ponytail: fila em memória do processo; um worker em event_log se o
-    // reinício no meio do lote (empresa presa em `pending`) aparecer medido.
+    // UMA consulta por vez:
     void (async () => {
       for (const companyId of companiesToEnrich) {
         await enrichCompanyFromBrasilApi(supabase, { organizationId, companyId });

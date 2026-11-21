@@ -1,7 +1,6 @@
 /**
  * O que a API aceita de fora. Zod em todo input externo, como manda a doutrina —
- * e nada aqui aceita `organization_id`: a organização vem do `requireRole()`,
- * nunca do corpo.
+ * e nada aqui aceita `organization_id`:
  */
 import { z } from "zod";
 
@@ -15,8 +14,7 @@ export const LIMITE_DO_TEXTO_DO_WHATSAPP = 4096;
 
 /**
  * Os canais de CAMPANHA (#3441). `whatsapp` é o que sempre existiu — um
- * `channel_sessions` na coluna `channel_session_id`; `email` não tem número
- * nenhum e a conta de envio é a Resend da organização.
+ * `channel_sessions` na coluna `channel_session_id`;
  */
 export const CANAIS_DA_CAMPANHA = ["whatsapp", "email"] as const;
 export type CanalDaCampanha = (typeof CANAIS_DA_CAMPANHA)[number];
@@ -24,10 +22,6 @@ export type CanalDaCampanha = (typeof CANAIS_DA_CAMPANHA)[number];
 /**
  * O ritmo próprio. Todos opcionais e anuláveis: `null` devolve a decisão ao
  * canal, que é o default de quem nunca abriu esta seção.
- *
- * As faixas são as do CHECK da migration 0375 — validação de entrada do
- * operador, não default de comportamento (os números de pacing são fonte única
- * em `lib/agent-engine/pacing/defaults.ts`).
  */
 export const ritmoSchema = z.object({
   intervalo_segundos: z.number().int().min(1).max(86_400).nullable().optional(),
@@ -59,20 +53,14 @@ const baseDaCampanha = {
   channel_session_id: z.string().uuid().optional(),
   /**
    * O corpo é UM só (`message_body`), com o teto do MAIOR canal: o e-mail aceita
-   * 20.000. O teto do WhatsApp (4.096) continua cobrado, e por canal — ver
-   * `corpoDoWhatsappCabe`.
+   * 20.000.
    */
   message_body: z.string().trim().max(LIMITE_DO_CORPO_DO_EMAIL).nullable().optional(),
-  /**
-   * Migration 9334 (#3441). Assunto do e-mail; ausente nos demais canais. O
-   * limite aqui é o mesmo da conferência (`conferirConteudoDeEmail`), para o
-   * erro de tamanho chegar antes do banco.
-   */
+  /** Migration 9334 (#3441). Assunto do e-mail; ausente nos demais canais. */
   email_subject: z.string().trim().max(LIMITE_DO_ASSUNTO_DO_EMAIL).nullable().optional(),
   /**
    * Migration 0710 (#1330, fatia 4). Ausente = `text`, que é o que toda campanha
-   * anterior é. A rota confere contra o número: o modo é o que o canal aceita
-   * (`modoDeCampanhaDoCanal`), nunca uma escolha solta do corpo.
+   * anterior é. A rota confere contra o número:
    */
   message_mode: z.enum(MODOS_DA_MENSAGEM).optional(),
   provider_template_name: z.string().trim().min(1).max(512).nullable().optional(),
@@ -83,8 +71,7 @@ const baseDaCampanha = {
   audience_filter: filtroDeAudienciaSchema.optional(),
   /**
    * Os números EXTRAS do rodízio (migration 0377). O principal continua em
-   * `channel_session_id`; estes entram junto. Vazio = campanha de um número só,
-   * que é como toda campanha existente se comporta.
+   * `channel_session_id`; estes entram junto.
    */
   channel_session_ids: z.array(z.string().uuid()).max(10).optional(),
   /**
@@ -179,8 +166,7 @@ export const previaSchema = z.object({
   audience_filter: filtroDeAudienciaSchema,
   /**
    * O mesmo teto do corpo de campanha (#3441): a prévia de um e-mail renderiza
-   * um texto que o salvar aceitaria, e recusar aqui um corpo de 5.000
-   * caracteres faria a tela mentir sobre o que o canal comporta.
+   * um texto que o salvar aceitaria, e recusar aqui um corpo de 5.000 …
    */
   message_body: z.string().max(LIMITE_DO_CORPO_DO_EMAIL).default(""),
   /**
@@ -215,8 +201,7 @@ export const editarTemplateSchema = z.object({
 
 /**
  * O telefone entra CRU e sai em hash — a normalização e o hash moram em
- * `lib/campanhas/exclusoes.ts`, para o mesmo cálculo valer na gravação e na
- * consulta. Aqui só se exige que algo tenha sido digitado.
+ * `lib/campanhas/exclusoes.ts`, para o mesmo cálculo valer na gravação e na …
  */
 export const criarExclusaoSchema = z.object({
   address: z.string().trim().min(8).max(32),
@@ -241,8 +226,7 @@ export const listarDestinatariosSchema = z.object({
 
 /**
  * Cursor opaco `created_at|id`, o mesmo formato de `lib/schemas/lead-captures.ts`.
- * Sem HMAC, como os outros: ele só ordena, não autoriza — a organização vem do
- * papel conferido, e um cursor forjado não alcança linha de outro tenant.
+ * Sem HMAC, como os outros:
  */
 export function codificarCursor(c: { created_at: string; id: string }): string {
   return Buffer.from(`${c.created_at}|${c.id}`, "utf8").toString("base64url");

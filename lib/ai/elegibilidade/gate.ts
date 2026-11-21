@@ -1,40 +1,4 @@
-/**
- * O GATE DE ELEGIBILIDADE DA IA — "deny by default" por canal.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * O DeskcommCRM responde `allow by default`: publicou um agente para a sessão de
- * WhatsApp, a IA atende TODO mundo que mandar mensagem. Isso é o certo para o
- * lojista cujo número existe só para vender. É o ERRADO para quem usa o mesmo
- * número para falar com cliente atual, fornecedor e contato pessoal — a IA
- * assume conversa que era de gente.
- *
- * Canais existentes preservam o gate opt-in. Novos canais criados pelo produto
- * nascem no modo de teste (issue #573), configurável na Central de Conexões.
- * Fonte: `channel_sessions.metadata.ai_gate`.
- *
- *   'open' (ausente / default)  → comportamento de hoje, nenhuma checagem nova.
- *   'allowlist'                 → a IA só responde quando há uma condição
- *                                 POSITIVA de elegibilidade no contato.
- *
- * ─── A regra é pura ─────────────────────────────────────────────────────────
- *
- * `decidirElegibilidade` não toca banco: recebe o estado já lido (gate do canal,
- * flags do contato, silêncio da conversa) e devolve `permite` + `motivo`. Os
- * dois consumidores — o drain (`lib/agent-engine/edge/crm/drain.ts`, que decide
- * ENFILEIRAR) e o turno (`lib/agent-engine/agent/inbound-turn.ts`, que decide
- * RODAR) — chamam a MESMA função. Regra duplicada nos dois lados divergiria na
- * primeira vez que alguém acrescentasse um motivo.
- *
- * ─── O que NÃO torna um contato elegível ────────────────────────────────────
- *
- * Mensagem nova sozinha. Conversa aberta. Conversa sem responsável. Conversa
- * aguardando resposta. Histórico. Cliente antigo. `channel_session` existir.
- * Nada disso. No modo de teste, somente a lista de números do canal. No
- * allowlist por origem, `contacts.ai_authorized_at` — carimbado por uma origem
- * elegível (webhook do Respondi, match de campanha, ação de automação, retomada
- * manual pela tela) e dentro da janela de validade.
- */
+/** O GATE DE ELEGIBILIDADE DA IA — "deny by default" por canal. */
 import {
   AI_GATE_PRE_GO_LIVE,
   lerNumerosDeTeste,
@@ -53,8 +17,7 @@ export type AiGateMode = (typeof AI_GATE_MODES)[number];
 
 /**
  * Normaliza o valor cru do jsonb para um modo conhecido. Ausente, `null`,
- * string desconhecida → `'open'` (o padrão seguro: não muda o comportamento de
- * quem nunca configurou nada).
+ * string desconhecida → `'open'` (o padrão seguro:
  */
 export function lerModoDoGate(raw: unknown): AiGateMode {
   return raw === "allowlist" ? "allowlist" : "open";
@@ -63,9 +26,7 @@ export function lerModoDoGate(raw: unknown): AiGateMode {
 export interface EstadoDeElegibilidade {
   /**
    * `organizations.status` da conversa. Organização não operante (suspensa,
-   * redigida, arquivada ou status que ainda não existe) vence todos os vetos —
-   * a régua é única, `lib/organizacao/operante.ts`. Obrigatório de propósito:
-   * montador novo que esquecer a organização não compila.
+   * redigida, arquivada ou status que ainda não existe) vence todos os vetos …
    */
   orgStatus: string | null;
   /**
@@ -79,26 +40,17 @@ export interface EstadoDeElegibilidade {
   forceHuman: boolean;
   /**
    * `contacts.tags` cruza com `organizations.settings.crm.internal_contact_tags`
-   * (#2353): contato marcado como interno (equipe, sócio, família, fornecedor)
-   * não recebe atendimento da IA — o mesmo veto de uma conversa em "Assumir",
-   * sem pausar uma por uma. A lista mora em `crmSettingsSchema`.
+   * (#2353):
    */
   contatoInterno: boolean;
   /**
    * `contacts.tags` cruza com `organizations.settings.crm.team_contact_tags`
-   * (#3534): contato da EQUIPE que continua sendo atendido. É só um FATO,
-   * não entra em `decidirElegibilidade`: não veta e não autoriza — o contato
-   * segue a régua do canal como qualquer outro (no pré-go-live, quem autoriza
-   * é a lista de teste). Quem o lê é o medidor de clima e o handoff (sem
-   * repasse por `low_sentiment`) e o nascimento do lead. Ver
-   * `lib/contacts/tags-da-equipe.ts`.
+   * (#3534): contato da EQUIPE que continua sendo atendido.
    */
   contatoDaEquipe: boolean;
   /**
    * `contacts.ai_opt_out` — a marca PERMANENTE "sempre atendimento humano"
-   * (migration 0624 / issue 2379). Convive com `force_human` de propósito: a
-   * devolução limpa `force_human`, e esta coluna é o que ela não alcança. Vetado
-   * nos dois transportes (pg e supabase) e nos guards de envio, pela mesma regra.
+   * (migration 0624 / issue 2379). Convive com `force_human` de propósito:
    */
   aiOptOut: boolean;
   /** `conversations.bot_silenced_until` (ou o da conversa em questão). `'infinity'` do Postgres vira `Infinity`. */
@@ -107,10 +59,7 @@ export interface EstadoDeElegibilidade {
   assigneeKind: string | null;
   /**
    * `conversations.metadata.ai_com_dono` — o modo explícito da #3967: nesta
-   * conversa, a IA responde SEM soltar o dono humano. Desliga SÓ o veto de dono
-   * (`conversa_de_humano`); todas as outras travas continuam valendo. A regra
-   * mora em `donoHumanoVetaIA` (`./ia-com-dono`), a mesma que o worker
-   * pré-engine usa.
+   * conversa, a IA responde SEM soltar o dono humano.
    */
   iaComDono: boolean;
   /** `contacts.ai_authorized_at`. `null` = nunca autorizado. */
@@ -145,21 +94,12 @@ export interface DecisaoDeElegibilidade {
   motivo: MotivoDeElegibilidade;
   /**
    * `true` quando o motivo do NÃO é específico do gate 'allowlist'
-   * (sem_autorizacao / autorizacao_expirada). O drain usa isto para não gastar
-   * um job; o turno, para logar como "conversa não autorizada" e não como erro.
+   * (sem_autorizacao / autorizacao_expirada).
    */
   bloqueioPorAllowlist: boolean;
 }
 
-/**
- * A decisão + o fato que a régua da equipe precisa carregar (#3534).
- *
- * `decidirElegibilidade` continua devolvendo só `{permite, motivo, bloqueio}`
- * — é a regra pura, e mudar o formato dela obrigaria todo consumidor a saber de
- * equipe. Quem lê do BANCO (os dois transportes) já montou o estado, e devolve
- * junto `contatoDaEquipe`: o medidor de clima precisa saber que a conversa é
- * atendida (permite) E que não pode ser passada por `low_sentiment`.
- */
+/** A decisão + o fato que a régua da equipe precisa carregar (#3534). */
 export type DecisaoDaConversa = DecisaoDeElegibilidade & { contatoDaEquipe: boolean };
 
 function silenciadoAgora(until: Date | number | null, agora: Date): boolean {
@@ -170,9 +110,7 @@ function silenciadoAgora(until: Date | number | null, agora: Date): boolean {
 
 /**
  * A decisão. Vetos que valem SEMPRE (mesmo com o gate aberto) vêm primeiro —
- * eles já eram lidos pelo motor (`isLeadInHandoff`, `skip("assigned_to_human")`)
- * e continuam valendo. O gate 'allowlist' só ACRESCENTA a exigência de
- * autorização positiva.
+ * eles já eram lidos pelo motor (`isLeadInHandoff`, `skip("assigned_to_human")`) …
  */
 export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibilidade {
   if (!ehOperante(e.orgStatus)) {
@@ -185,9 +123,7 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
     return { permite: false, motivo: "force_human", bloqueioPorAllowlist: false };
   }
   // A marca PERMANENTE (issue 2379): mesmo com `force_human` já limpo pela
-  // devolução, o contato segue vetado — motivo próprio para o rastro de quem
-  // investiga por que a IA não respondeu ("force_human" diria que há uma
-  // passagem humana em andamento, e não é isso).
+  // devolução, o contato segue vetado — motivo próprio para o rastro de quem …
   if (e.aiOptOut) {
     return { permite: false, motivo: "ai_opt_out", bloqueioPorAllowlist: false };
   }
@@ -198,9 +134,7 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
     return { permite: false, motivo: "conversa_de_humano", bloqueioPorAllowlist: false };
   }
   // #2353: contato marcado como interno não é atendido pela IA em canal nenhum —
-  // é veto de CONTATO, no mesmo lugar dos outros vetos que valem sempre, e não
-  // uma exigência positiva de gate. Vale igual com o gate aberto: quem ligou o
-  // robô no número não quer que ele responda a equipe, sócio ou família.
+  // é veto de CONTATO, no mesmo lugar dos outros vetos que valem sempre, e não …
   if (e.contatoInterno) {
     return { permite: false, motivo: "contato_interno", bloqueioPorAllowlist: false };
   }
@@ -209,9 +143,7 @@ export function decidirElegibilidade(e: EstadoDeElegibilidade): DecisaoDeElegibi
     return { permite: true, motivo: "gate_aberto", bloqueioPorAllowlist: false };
   }
 
-  // No pré-go-live, a lista do canal é a ÚNICA autorização positiva. O carimbo
-  // global do contato pode ter vindo de campanha/automação e não pode furar a
-  // promessa de que o número ainda está fechado ao público.
+  // No pré-go-live, a lista do canal é a ÚNICA autorização positiva.
   if (e.preGoLiveAtivo) {
     return e.numeroDeTesteAutorizado
       ? { permite: true, motivo: "numero_de_teste", bloqueioPorAllowlist: false }
@@ -242,8 +174,7 @@ export function ttlDaAutorizacaoMs(env: Record<string, string | undefined>): num
 
 /**
  * Normaliza um instante cru de qualquer transporte para o que `silenciadoAgora`
- * entende: `Date`, `Infinity` (o `'infinity'` do Postgres, que o `pg` devolve
- * como string e o supabase-js também) ou `null`. String de data inválida → `null`.
+ * entende:
  */
 export function normalizarInstante(v: Date | string | number | null | undefined): Date | number | null {
   if (v === null || v === undefined) return null;
@@ -257,10 +188,7 @@ export function normalizarInstante(v: Date | string | number | null | undefined)
 
 /**
  * Monta o `EstadoDeElegibilidade` a partir dos campos crus lidos do banco — a
- * MESMA normalização para os dois transportes (`consulta-pg.ts` via pool `pg` e
- * `consulta-supabase.ts` via supabase-js). Uma cópia por transporte divergiria
- * na primeira vez que alguém tratasse `'infinity'` num lado e esquecesse do
- * outro. Não roda a regra — só normaliza; quem decide é `decidirElegibilidade`.
+ * MESMA normalização para os dois transportes (`consulta-pg.ts` via pool `pg` e …
  */
 export function montarEstadoDeElegibilidade(raw: {
   aiGate: unknown;
@@ -276,19 +204,10 @@ export function montarEstadoDeElegibilidade(raw: {
   contactTags?: readonly string[] | null | undefined;
   /** `organizations.settings` cru; a lista interna mora em `.crm.internal_contact_tags`. */
   orgSettings?: unknown;
-  /**
-   * `contacts.ai_opt_out` (cru). Obrigatório de propósito, igual a `forceHuman`:
-   * quem monta tem de dizer de onde leu, e um transporte novo que esqueça a
-   * coluna falha no typecompile em vez de virar uma devolução em verde.
-   */
+  /** `contacts.ai_opt_out` (cru). Obrigatório de propósito, igual a `forceHuman`: */
   aiOptOut: unknown;
   assigneeKind: string | null;
-  /**
-   * `conversations.metadata` cru. Obrigatório como CHAVE, igual a `forceHuman`:
-   * é dele que sai o modo "IA com o dono" (#3967), e um transporte novo que
-   * esqueça de ler a coluna falha no typecompile em vez de silenciar a IA numa
-   * conversa em que alguém ligou o modo.
-   */
+  /** `conversations.metadata` cru. Obrigatório como CHAVE, igual a `forceHuman`: */
   metadataDaConversa: unknown;
   botSilencedUntil: Date | string | number | null | undefined;
   aiAuthorizedAt: Date | string | null | undefined;

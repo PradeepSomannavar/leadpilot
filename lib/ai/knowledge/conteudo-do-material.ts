@@ -1,47 +1,4 @@
-/**
- * LER UM MATERIAL DO ACERVO — o texto que a pessoa guardou aqui dentro.
- *
- * A tela do acervo só sabia mostrar o que o agente APRENDEU (os pedaços do
- * índice, `components/ai/TrechosDoMaterialDialog.tsx`). Faltava a leitura do
- * material em si: a política que alguém colou, os pares de pergunta e resposta
- * que alguém cadastrou. Sem ela, a equipe mantinha um sistema externo só para
- * consultar o que já estava guardado neste banco.
- *
- * ─── De onde o texto sai, em ordem ─────────────────────────────────────────
- *
- *   1. **FAQ** → os pares de `ai_faq_items`, na ordem cadastrada (`position`).
- *      É o conteúdo que a pessoa escreveu, e não a sua versão fragmentada.
- *   2. **blob guardado** (`source_metadata.blob_path`) → o arquivo é a fonte da
- *      verdade: `app/api/v1/ai/knowledge/sources/route.ts` grava nele o texto
- *      colado como `.md`, e o upload grava o arquivo enviado. A extração reusa
- *      `extrairTextoDoArquivo` — o MESMO caminho que o indexador percorre. Um
- *      segundo extrator divergiria do que o agente leu, e a tela passaria a
- *      mostrar um texto que o agente nunca viu.
- *   3. **índice** (`ai_chunks` da versão ativa) → o que sobra para material
- *      automático (conversas, catálogo) e para arquivo que não pôde ser lido de
- *      novo. É o mesmo recorte da tela de trechos: sem vetor, na ordem de
- *      indexação.
- *
- * Nada aqui reimplementa a busca: não há embedding, não há RPC, não há limiar.
- * O que sai é o que ESTÁ guardado — a pergunta "o que tem neste material?" tem
- * uma resposta factual, e ela não passa por similaridade.
- *
- * ─── Por que a organização entra por parâmetro, e não pelo caminho ──────────
- *
- * Quem chama já resolveu a sessão (rota e página), e o `organization_id` que
- * vale é o da SESSÃO. O id do material vem do caminho justamente porque é o
- * dado que o pedido escolhe — e um id de outra empresa não pode voltar.
- *
- * ─── Um núcleo, dois acessos (#4133) ───────────────────────────────────────
- *
- * A ORDEM acima é a lógica e mora num lugar só (`lerMaterial`). O que muda
- * entre os chamadores é COMO se chega ao banco: a tela tem cliente de sessão
- * (RLS), o turno do agente tem `pg.Pool` + admin (`createAdminClient`, usado
- * pela extração). Em vez de duplicar a ordem no turno — e deixar os dois
- * caminhos divergirem com o tempo —, o núcleo fala com a interface
- * `LeitorDoAcervo`, e cada lado tem seu adaptador fino (`leitorDeSessao`,
- * `leitorDePool`). O cliente de sessão continua atendendo a tela como antes.
- */
+/** LER UM MATERIAL DO ACERVO — o texto que a pessoa guardou aqui dentro. */
 
 import { ErroDeExtracao, extrairTextoDoArquivo } from "@/lib/ai/rag/ingest/documento";
 import { canonizarTipoDeFonte, type TipoDeFonteId } from "@/lib/ai/rag/tipos-de-fonte";
@@ -76,16 +33,14 @@ export interface ConteudoLegivel {
   conteudo: string | null;
   /**
    * Quantos itens/trechos o material TEM (1 quando é o texto inteiro do arquivo).
-   * É o total do material, e não o que coube na tela: a frase "Mostrando os
-   * primeiros trechos de N" é a mesma do diálogo de trechos, que usa `chunks_count`.
+   * É o total do material, e não o que coube na tela:
    */
   total: number;
   /** Há mais do que a tela mostrou (o material não foi perdido — só não coube). */
   truncado: boolean;
   /**
    * Por que não há o que ler, ou o que impediu de ler o arquivo. Só é nulo
-   * quando o conteúdo saiu inteiro. É frase pronta para a tela — a página a
-   * mostra como veio, sem passar pelo dicionário (não é texto do código).
+   * quando o conteúdo saiu inteiro.
    */
   motivo: string | null;
 }
@@ -117,8 +72,7 @@ export interface ParDeFaq {
 
 /**
  * O que o núcleo precisa saber do acervo. Cada método é uma pergunta SEMÂNTICA
- * (não SQL): assim o cliente de sessão (PostgREST) e o `pg.Pool` do turno
- * respondem a mesma coisa sem que o núcleo conheça nenhum dos dois.
+ * (não SQL):
  */
 export interface LeitorDoAcervo {
   fonte(p: {
@@ -133,9 +87,7 @@ export interface LeitorDoAcervo {
 
 /**
  * O mínimo de um banco SQL que o adaptador do turno usa. Sem genérico de
- * propósito: assim `pg.Pool` (cujo `query` é genérico e restrito a
- * `QueryResultRow`) é atribuível aqui sem cast no chamador; o tipo concreto de
- * cada consulta é dado no adaptador, junto do SQL que o produz.
+ * propósito:
  */
 export interface ConsultaSql {
   query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
@@ -213,8 +165,6 @@ export async function lerMaterial(
       return fechar({ origem: "arquivo", conteudo: texto, total: 1 });
     } catch (err) {
       // Arquivo apagado do Storage, PDF só de imagens, bytes que não são texto:
-      // nenhum desses é motivo para abrir uma tela vazia se o índice tem o que
-      // o agente aprendeu. A mensagem de `ErroDeExtracao` já é frase de gente.
       motivoDaFalha =
         err instanceof ErroDeExtracao
           ? err.message
@@ -306,9 +256,6 @@ export function leitorDeSessao(supabase: ClienteComSessao): LeitorDoAcervo {
 /**
  * Adaptador do TURNO: `pg.Pool` (ou qualquer `Queryable`) com admin — o turno
  * não tem sessão. MESMAS perguntas, mesmo escopo de organização.
- *
- * `id::text = $1` em vez de `id = $1::uuid`: um id forjado/não-uuid vira MISS
- * limpo (não encontrado), nunca erro de cast 22P02 que derrubaria o turno.
  */
 export function leitorDePool(db: ConsultaSql): LeitorDoAcervo {
   return {

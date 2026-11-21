@@ -1,20 +1,4 @@
-/**
- * O nome do arquivo quando o atendente clica em "Baixar".
- *
- * O nome ORIGINAL sempre vence (#2613): é o que o cliente mandou e o que a
- * equipe procura depois na pasta. Mas a API oficial da Meta só manda `filename`
- * em documento — foto, vídeo e áudio chegam sem nome. Sem um nome, a rota não
- * pedia download nenhum, e o navegador abria a foto em vez de salvá-la: era por
- * isso que a foto não tinha botão de baixar (relato de 09/11/2026).
- *
- * Para mídia sem nome, este arquivo dá um nome que se lê na pasta de Downloads:
- * o tipo, a data e a hora em que a mensagem foi enviada (no fuso da
- * organização, o mesmo relógio da tela) e o começo do id da mensagem. O pedaço
- * do id existe porque três fotos mandadas no mesmo minuto teriam o mesmo nome,
- * e o navegador as salvaria como `foto (1).jpg`, `foto (2).jpg`, sem ordem.
- *
- * Função pura: não lê banco nem relógio. Quem chama passa o fuso já resolvido.
- */
+/** O nome do arquivo quando o atendente clica em "Baixar". */
 import { extFromMime } from "@/lib/messaging/media/types";
 
 export interface MidiaParaBaixar {

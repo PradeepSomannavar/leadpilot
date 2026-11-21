@@ -1,43 +1,4 @@
-/**
- * PLANO DE TAREFAS — a sequência reutilizável aplicada a um negócio (#1752).
- *
- * Processos comerciais se repetem ("proposta enviada → ligar em 2 dias →
- * mandar o caso de sucesso em 5 → cobrar em 10") e hoje cada tarefa nasce à
- * mão. Um PLANO guarda a sequência UMA vez; aplicar é um comando.
- *
- * ═══ ONDE O PLANO VIVE (e por que não é tabela) ═══
- *
- * `organizations.settings.task_plans` — JSONB da organização, coluna que já
- * existe, MESMO sítio onde o produto já guarda configuração por tenant em
- * lista (`settings.proposals.modelos_ocultos`,
- * `settings.canonical_conversation_tags`, `settings.lost_reasons` no funil).
- * As tabelas da proposta (`task_plans` + `task_plan_steps`) exigem a migration
- * triplice (migration + `baseline.sql` + `MANIFEST.md`), que esta entrega não
- * traz — declarado na issue, não escondido aqui. O custo honesto dessa escolha:
- * o plano é lido como JSON (uma leitura por aplicação, sem índice) e a
- * cadastros por tela ainda não existem.
- *
- * ═══ ONDE FICA A PROVA DE QUE JÁ FOI APLICADO ═══
- *
- * `crm_tasks` não tem coluna de origem (migration de novo), então a marca é
- * uma linha em `crm_lead_activities` com type `task_plan_applied` e
- * `payload.plano_id`. São duas vantagens numa só: a marca é DURÁVEL e com
- * identidade exata (nome de plano não é chave), e ao mesmo tempo entra na
- * linha do tempo do negócio — quem abre o card vê que a sequência rodou.
- *
- * A marca nasce DEPOIS das tarefas gravadas (nada de "aplicado" no timeline
- * sem tarefa nenhuma). O custo dessa ordem é declarado no PR: uma falha de
- * infra no MEIO da aplicação deixa as tarefas já criadas sem marca, e a
- * retomada recria os passos anteriores. Fechar essa janela é coluna
- * `plan_id` + constraint única — migration.
- *
- * Um módulo, DUAS portas como `criar-tarefa.ts`: a ação de automação
- * `apply_task_plan` (`lib/automation/actions/apply-task-plan.ts`) e quem mais
- * quiser aplicar um plano. A regra (leitura, idempotência, ordem) mora aqui
- * de propósito: dois executores escritos à mão divergiriam no primeiro
- * ajuste, e a divergência seria invisível — os dois "aplicam o plano", só que
- * um deles duplica tarefa.
- */
+/** PLANO DE TAREFAS — a sequência reutilizável aplicada a um negócio (#1752). */
 import { z } from "zod";
 
 import type { Db } from "@/lib/db";
@@ -70,15 +31,7 @@ export interface PlanoDeTarefas {
   passos: PassoDePlano[];
 }
 
-/**
- * A forma que `organizations.settings.task_plans` precisa ter.
- *
- * Campos ausentes caem no valor que o operador teria escolhido por padrão
- * (`prioridade` média, `atribuir_a` no dono do negócio) e passo torto derruba
- * SÓ o plano que o contém: uma sequência mal escrita à mão não pode travar a
- * leitura de todas as outras — `settings` é JSON escrito por gente, não por
- * schema.
- */
+/** A forma que `organizations.settings.task_plans` precisa ter. */
 const passoSchema = z.object({
   ordem: z.number().int().min(1).max(500).optional(),
   titulo: z.string().trim().min(1).max(LIMITES_DO_PLANO.tituloDoPasso),
@@ -100,22 +53,12 @@ export const planoSchema = z.object({
 /**
  * A LISTA na forma em que a rota de settings (`settings/task-plans`) aceita
  * gravar — um `planoSchema` por item, o MESMO que a leitura do motor aplica.
- *
- * Exportada porque a tela e o motor têm de recusar a mesma coisa: um plano que
- * `lePlanosDoSettings` descartaria jamais pode entrar pelo formulário. Escrito
- * duas vezes, os dois cadastros divergiriam no primeiro ajuste, e a divergência
- * seria invisível — os dois "validam o plano", só que um deixa passar o que o
- * outro ignora.
  */
 export const planosSchema = z.array(planoSchema).max(LIMITES_DO_PLANO.planos);
 
 /**
  * Lê `organizations.settings` e devolve SÓ os planos válidos, na ordem em que
  * a lista os declara (o `ordem` de cada passo decide a sequência interna).
- *
- * Nunca lança: `settings` pode ser `null`, ausente ou conter o que o operador
- * colou. Lista vazia = nenhum plano aplicável, que é uma resposta, não um
- * erro — quem chama decide se isso é recusa (`plano_nao_encontrado`).
  */
 export function lePlanosDoSettings(settings: unknown): PlanoDeTarefas[] {
   const raiz =
@@ -130,8 +73,6 @@ export function lePlanosDoSettings(settings: unknown): PlanoDeTarefas[] {
     if (!plano.success) return [];
 
     // A ordem declarada vale; passo sem `ordem` fica na posição em que está.
-    // Depois do ordenar, a `ordem` gravada É a posição — dois passos com o
-    // mesmo número não podem mais existir, e a leitura bate com a escrita.
     const ordenados = plano.data.passos
       .map((passo, indice) => ({ passo, chave: passo.ordem ?? indice + 1 }))
       .sort((a, b) => a.chave - b.chave)
@@ -186,11 +127,6 @@ export interface PedidoDeAplicacao {
 /**
  * Aplica o plano ao negócio: as tarefas NA ORDEM declarada, cada prazo
  * contado a partir de `agora`, e a marca da aplicação no fim.
- *
- * Idempotente pela marca: uma segunda chamada do MESMO `planoId` no MESMO
- * negócio devolve `ja_aplicado` e não escreve nada. `for` sequencial de
- * propósito — paralelizar gravaria as tarefas fora da ordem que o operador
- * leu, e a ordem é metade do contrato de um plano.
  */
 export async function aplicarPlanoDeTarefas(
   db: Db,
@@ -222,18 +158,6 @@ export async function aplicarPlanoDeTarefas(
   if (marca.ja) return { ok: true, ja_aplicado: true, tarefa_ids: [] };
 
   // ═══ O plano INTEIRO contra o negócio ANTES do primeiro INSERT ═══
-  //
-  // A recusa por configuração (`sem_dono`, `titulo_vazio`) acontecia DENTRO do
-  // laço: um plano com um passo recusável no meio criava os passos anteriores
-  // e saía sem a marca, então cada disparo novo recriava a mesma sobra — dois
-  // disparos, duas tarefas órfãs para a pessoa apagar. Medido na revisão do
-  // #2213; o teste `plano [usuario_id, dono_do_lead]` num negócio sem dono,
-  // aplicado 2×, tem de dar 0 tarefa nas DUAS vezes.
-  //
-  // A ordem das perguntas é a do laço (passo a passo, `sem_dono` antes de
-  // `titulo_vazio`): o código que volta é o MESMO que voltaria antes, só que
-  // sem nada gravado. `recusaDeConfiguracao` é a própria regra de
-  // `criarTarefaInterna` — as duas portas não podem divergir.
   const negocio = await lerNegocioDoPlano(db, organizationId, leadId);
   if (negocio.erro) return { ok: false, codigo: "falha", erro: negocio.erro };
   const lead = negocio.lead;
@@ -283,20 +207,13 @@ export async function aplicarPlanoDeTarefas(
     },
   });
   // A marca É a idempotência: sem ela, a próxima aplicação duplica o que já
-  // existe. Diferente do audit (fire-and-forget), este erro não pode ser
-  // engolido em silêncio — é reportado como `falha` para o operador ver.
+  // existe.
   if (!gravada.ok) return { ok: false, codigo: "falha", erro: gravada.error };
 
   return { ok: true, ja_aplicado: false, tarefa_ids };
 }
 
-/**
- * Já existe a marca deste plano neste negócio?
- *
- * O filtro por tipo e negócio sai da query; o `plano_id` é conferido aqui
- * dentro porque ele mora dentro do `payload` (jsonb) — e a lista de marcas de
- * UM negócio é curta, não vale operador Postgres por causa dela.
- */
+/** Já existe a marca deste plano neste negócio? */
 async function jaFoiAplicado(
   db: Db,
   organizationId: string,
@@ -327,12 +244,7 @@ function mensagemDoErro(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/**
- * O negócio do plano, na organização do pedido.
- *
- * Erro de leitura é `falha` (infra) — aqui o PostgREST ANTIGO também
- * distinguia, ao contrário da leitura tolerante de `criar-tarefa.ts`.
- */
+/** O negócio do plano, na organização do pedido. */
 async function lerNegocioDoPlano(
   db: Db,
   organizationId: string,
@@ -355,8 +267,7 @@ async function lerNegocioDoPlano(
 
 /**
  * O contato do negócio. Erro é tolerado (vira `null`), como era com o
- * `.maybeSingle()` — o contato só serve para interpolar `{{contact.name}}`, e
- * um contato ilegível recusa o passo por `titulo_vazio`, nunca grava torto.
+ * `.maybeSingle()` — o contato só serve para interpolar `{{contact.name}}`, e …
  */
 async function lerContatoDoPlano(
   db: Db,

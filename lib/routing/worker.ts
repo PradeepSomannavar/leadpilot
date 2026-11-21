@@ -1,17 +1,4 @@
-/**
- * Worker de roteamento de conversas (G5-02 — AT-03, spec 13 §5).
- *
- * Doutrina: trigger NUNCA faz HTTP. A entrada da conversa na fila emite
- * `conversation.routing_requested` em `event_log` (trigger AFTER INSERT em
- * conversations, migration 0040); ESTE worker (cron TS) drena o evento, resolve
- * o modo da org e atribui — como service_role (admin client bypassa RLS, então
- * TODA query filtra organization_id vindo do payload confiável do evento).
- *
- * Mecânica de claim = mesma do agent-dispatcher: CAS status pending→processing,
- * `consumed_by` marca o consumidor, `next_attempt_at`/`attempts` reenfileiram.
- * A lógica de decisão (manual/round_robin/no-eligible/replay) é pura em
- * lib/routing/decide.ts; aqui só há I/O.
- */
+/** Worker de roteamento de conversas (G5-02 — AT-03, spec 13 §5). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,13 +49,7 @@ export interface RoutingSummary {
   errors: string[];
 }
 
-/**
- * A linha como ela sai da VARREDURA (#3878, item 3): sem `payload`/`metadata`.
- *
- * O corpo do evento só existe depois do claim, em `EventRow` — antes disso
- * ninguém pode lê-lo, e é o tipo que impede alguém de "só usar o payload" a
- * partir da varredura e reintroduzir o egress que este corte tirou.
- */
+/** A linha como ela sai da VARREDURA (#3878, item 3): sem `payload`/`metadata`. */
 interface EventoDaFila {
   id: string;
   organization_id: string;
@@ -135,13 +116,8 @@ export async function runRoutingWorker(opts: RoutingWorkerOptions = {}): Promise
       .eq("updated_at", previous.updated_at);
     if (error) summary.errors.push("routing_recovery_failed");
   }
-  // ─── A VARREDURA NÃO LEVA O CORPO DO EVENTO (#3878, item 3) ────────────────
-  //
   // `payload`/`metadata` são o JSONB gordo da linha, e este pull traz até 100
-  // eventos por tique só para decidir QUAIS reclamar. O corpo é de quem chega
-  // ao `processEvent` — um por claim — e vem no `update ... select` do claim
-  // (`claimEvent`), que já acontecia: uma linha por evento processado em vez de
-  // 100 por tique, sem consulta a mais.
+  // eventos por tique só para decidir QUAIS reclamar.
   const { data: rawEvents, error: pullErr } = await admin
     .from("event_log")
     .select("id, organization_id, consumed_by, attempts")
@@ -217,14 +193,6 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
 
   // Contato pessoal não distribui (spec 21, caminho 9): depois da leitura da
   // conversa — o pulo precisa do contato, que só ela tem.
-  //
-  // #3937: a MESMA leitura, na MESMA ordem, decide o contato FORNECEDOR
-  // (`contacts.contact_type`, issue #3005) — promoção de operadora, comunicado
-  // de companhia aérea e recado de grupo comercial chegam pelo mesmo número do
-  // cliente e ocupavam carga e capacidade do rodízio. Um contato, uma query,
-  // duas réguas: pessoal primeiro porque a dele é a mais forte (tira a conversa
-  // da operação inteira); fornecedor depois, e só ele sai da DISTRIBUIÇÃO — a
-  // conversa continua no Inbox, sem dono, como hoje.
   const { data: contato } = await admin
     .from("contacts")
     .select("is_personal, contact_type")
@@ -239,17 +207,13 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     return "skipped_contato_pessoal";
   }
   // Fornecedor: `contact_type` nasce 'cliente' no banco (migration 0763), então
-  // quem nunca falou de tipo continua distribuindo. Fornecedor E pessoal já saiu
-  // acima — a precedência é a de hoje e não há filtro duplo divergente.
+  // quem nunca falou de tipo continua distribuindo.
   if (contatoDaConversa?.contact_type === "fornecedor") {
     await markDone(event, "skipped_contato_fornecedor");
     return "skipped_contato_fornecedor";
   }
 
-  // O CASO DA CONVERSA (#3717): a pergunta que a fila nunca fazia. Fica AQUI —
-  // depois de a conversa existir no pool e de não ser contato pessoal (não
-  // gastar query em quem já saiu) —, e antes de qualquer leitura de config ou
-  // de candidatos: o caso barra a conversa ANTES de o rodízio montar a lista.
+  // O CASO DA CONVERSA (#3717): a pergunta que a fila nunca fazia.
   const motivoDoCaso = await motivoDoCasoParaRoteamento(admin, orgId, {
     id: conversationId,
     last_inbound_at: (conv as { last_inbound_at?: string | null }).last_inbound_at ?? null,
@@ -267,47 +231,29 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   const config = routingConfigSchema.parse(settings.routing ?? {});
 
   // Regra POR NÚMERO (#2331): o canal pode ter modo próprio e um atendente de
-  // destino padrão. Número sem regra (policy ausente ou colunas nulas) cai no
-  // comportamento da organização — resolverRoteamentoPorNumero é pura e o
-  // resultado é o mesmo que o worker já usava quando não havia coluna.
+  // destino padrão.
   const regraDoNumero = await carregarRegraDoNumero(admin, orgId, conv.channel_session_id);
   const efetivo = resolverRoteamentoPorNumero(config, regraDoNumero);
 
   const alreadyAssigned = Boolean(conv.assigned_to_user_id);
   /**
    * (migration 9062) A FILA da conversa. Quando existe, ela manda em QUEM pode
-   * receber — é o que transforma "setor que agrupa" em "fila que distribui".
-   * Sem fila (`null`), tudo abaixo é o comportamento de sempre, byte a byte.
+   * receber — é o que transforma "setor que agrupa" em "fila que distribui". …
    */
   // (revisão do mantenedor, 31/10) O `sector_id` PRECISA vir no select acima.
-  // Sem ele o cast antigo devolvia sempre `null` e a conversa com fila era
-  // distribuída pelo número — a fila existia e não valia nada.
   const sectorIdBruto = strOrNull(conv.sector_id);
   // Módulo `setores` desligado ⇒ a fila não manda: quem desligou o módulo não
   // espera que a conversa pare de ser distribuída pelo número.
   const sectorId = sectorIdBruto && (await moduloLigado(admin, "setores")) ? sectorIdBruto : null;
   /**
    * O destino padrão NÃO depende da lista de elegíveis do modo: é entrega
-   * direta. Mas ele não pode furar a fila: se a conversa tem fila e o destino
-   * padrão do número não é membro dela, o destino padrão não vale aqui (a fila
-   * é a regra mais específica) e o modo distribui normalmente. Sem esta
-   * checagem, o claim recusaria (candidate_not_in_sector) e a conversa
-   * ficaria girando em backoff para sempre.
+   * direta. Mas ele não pode furar a fila:
    */
   const viaDestinoPadrao = !alreadyAssigned && Boolean(efetivo.defaultAssigneeUserId)
     && (!sectorId || await ehMembroDaFila(admin, orgId, sectorId, efetivo.defaultAssigneeUserId as string));
 
   // A IA AINDA ESTÁ QUALIFICANDO? (#3966) — só é perguntado quando o NÚMERO
-  // ligou a opção (`ai_wait_minutes`, desligada de fábrica; doc 311). Com ela
-  // desligada nenhuma leitura a mais acontece e o caminho é o de sempre.
-  //
-  // Fica DEPOIS do destino padrão do número ("direto para uma pessoa" não
-  // espera, #2331) e só vale onde há distribuição automática. A leitura é
-  // fail-open (ver `qualificacao-da-ia.ts`).
-  //
-  // O PRAZO: a espera começa na primeira vez que este pedido é adiado e a marca
-  // vai no `metadata` do evento. Venceu sem a IA passar a conversa ⇒ ela segue
-  // para a distribuição logo abaixo e a Central avisa UMA vez.
+  // ligou a opção (`ai_wait_minutes`, desligada de fábrica; doc 311).
   let esperaPelaIAAte: string | null = null;
   const minutosDeEspera = regraDoNumero?.ai_wait_minutes ?? null;
   if (
@@ -340,8 +286,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
       }
     } else if (marca) {
       // A IA saiu do caminho (passou para humano, foi pausada): a espera
-      // acabou. Sem limpar, um episódio novo de qualificação neste MESMO pedido
-      // herdaria o relógio antigo e nasceria vencido.
+      // acabou.
       event.metadata = { ...(event.metadata ?? {}), espera_pela_ia: null };
     }
   }
@@ -360,8 +305,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     } catch (error) {
       if (error instanceof InvalidRoutingSector) {
         // A fila sumiu entre o enfileiramento e o processamento. A conversa não
-        // perde nada: o `set null` da FK já a deixou sem fila; o próximo evento
-        // a distribui pelo caminho de sempre.
+        // perde nada: o `set null` da FK já a deixou sem fila;
         await notice(orgId, conversationId, "invalid_sector");
         await markDone(event, "skipped_invalid_sector");
         return "skipped_invalid_sector";
@@ -374,12 +318,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   }
 
   // A EXCLUSÃO DE 24 H DA DEVOLUÇÃO AO RODÍZIO (issue #2985). Quem recebeu esta
-  // conversa do rodízio e não respondeu no prazo fica fora dela por um dia
-  // (`conversations.metadata.devolucao_ao_rodizio`, escrito pelo cron
-  // `rodizio-devolucao`). Sem este corte, o cron devolveria a conversa e o
-  // próximo tick deste worker a entregaria à MESMA pessoa — numa instalação com
-  // um atendente só, sempre ela. A regra da marca é pura e mora em
-  // `lib/escalacao/devolucao-ao-rodizio.ts`.
+  // conversa do rodízio e não respondeu no prazo fica fora dela por um dia …
   const elegiveis = filtrarCandidatosExcluidos(eligibles, conv.metadata, now.getTime());
 
   const action = decideRouting({
@@ -388,10 +327,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     eligibles: elegiveis,
     config,
     // (revisão do mantenedor, 31/10) O destino padrão só entra no decide quando
-    // ele PODE receber. `decideRouting` o prefere incondicionalmente (linha 90);
-    // passar o destino padrão barrado pela fila fazia o worker pedir um claim que
-    // o banco recusa com `candidate_not_in_sector` — a conversa girava a cada
-    // minuto, para sempre, sem aviso. Com fila, quem decide é a lista elegível.
+    // ele PODE receber.
     defaultAssigneeUserId: viaDestinoPadrao ? efetivo.defaultAssigneeUserId : null,
     attempts: event.attempts,
     now,
@@ -402,8 +338,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
   switch (action.kind) {
     case "assign": {
       // O destino padrão não passou pela régua de elegibilidade (não é
-      // rodízio): vai sem snapshot de jornada — a RPC checa disponibilidade e
-      // capacidade, mas não compara jornada de quem ninguém escolheu.
+      // rodízio):
       const schedule = viaDestinoPadrao
         ? null
         : (eligibles.find((candidate) => candidate.userId === action.userId)?.scheduleSnapshot ??
@@ -466,9 +401,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
         });
       }
       // #3717: o motivo do caso vai para o `metadata` do evento. As duas causas
-      // ("esperando o cliente" × "caso concluído") viram o MESMO outcome de
-      // contagem — o que se mede é "quantas conversas a fila recusou por causa
-      // do caso" —, e a distinção fica no evento para quem for investigar.
+      // ("esperando o cliente" × "caso concluído") viram o MESMO outcome de …
       await markDone(
         event,
         outcome,
@@ -489,9 +422,7 @@ async function processEvent(event: EventRow, now: Date): Promise<RoutingOutcome>
     }
     case "wait_ai": {
       // Um reagendamento só, para o PRAZO — não a cada minuto. O pedido some da
-      // varredura até lá, então não ocupa o lote nem gera rodada de trabalho.
-      // Não conta tentativa e não avisa: nada falhou. A passagem para humano
-      // traz `next_attempt_at` para agora (`fn_request_channel_routing`).
+      // varredura até lá, então não ocupa o lote nem gera rodada de trabalho. …
       await requeueEvent(
         event,
         now,
@@ -509,9 +440,7 @@ const TITULO_DA_ESPERA_VENCIDA = "The AI didn't hand off the conversation in tim
 
 /**
  * O aviso do prazo vencido (#3966). Insere direto, sem `on conflict`: quem
- * impede a repetição é a marca `avisada` no `metadata` do pedido. Devolve
- * `false` quando não gravou — o worker então tenta de novo na próxima rodada —,
- * e NUNCA lança: o aviso não pode segurar a conversa fora da distribuição.
+ * impede a repetição é a marca `avisada` no `metadata` do pedido.
  */
 async function avisarEsperaVencida(
   orgId: string,
@@ -545,10 +474,7 @@ async function claimEvent(naFila: EventoDaFila): Promise<EventRow | null> {
   const admin = createAdminClient();
   const claimedAt = new Date().toISOString();
   // O corpo do evento vem DAQUI (#3878, item 3): a varredura acima só trouxe
-  // `id/organization_id/consumed_by/attempts`, e este `update ... select` — que
-  // já existia para carimbar o claim e ler o `updated_at` — devolve a
-  // representação da linha reclamada. Uma linha por evento processado, no mesmo
-  // round-trip; nenhum evento que perde o claim paga o JSONB.
+  // `id/organization_id/consumed_by/attempts`, e este `update ...
   const { data, error } = await admin
     .from("event_log")
     .update({ status: "processing", updated_at: claimedAt })
@@ -635,14 +561,7 @@ function strOrNull(v: unknown): string | null {
   return t.length > 0 ? t : null;
 }
 
-/**
- * A pessoa atende esta fila? (migration 9062)
- *
- * Pergunta única usada para decidir se o destino padrão do número vale dentro
- * da fila. A mesma regra está no claim (`fn_channel_routing_claim`): aqui é
- * para NÃO montar um claim que o banco vai recusar; lá é a garantia de que
- * nenhum caminho entrega fora da fila.
- */
+/** A pessoa atende esta fila? (migration 9062) */
 export async function ehMembroDaFila(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
@@ -660,13 +579,7 @@ export async function ehMembroDaFila(
   return Boolean(data);
 }
 
-/**
- * Lê a regra do NÚMERO (#2331) de `channel_routing_policies`.
- *
- * Ausência de policy = número sem regra própria, e é o estado de TODA
- * instalação existente: as duas colunas nasceram nulas. Devolver `null` (e não
- * um objeto default) é o que faz o worker cair no comportamento da organização.
- */
+/** Lê a regra do NÚMERO (#2331) de `channel_routing_policies`. */
 export async function carregarRegraDoNumero(
   admin: Pick<SupabaseClient, "from">,
   orgId: string,
@@ -696,21 +609,6 @@ export async function carregarRegraDoNumero(
 /**
  * Lê o caso MAIS RECENTE da conversa e responde se ele tira a conversa da fila
  * (issue #3717). `null` = a fila pode distribuir.
- *
- * ## Por que a leitura é separada da regra
- *
- * `motivoParaNaoRotear` (`lib/routing/caso-da-conversa.ts`) é puro e não sabe o
- * que é um banco; aqui só existe a pergunta "qual é a linha mais recente?".
- * `agent_cases_conv_idx` (organization_id, conversation_id) existe desde a 0066
- * — não há índice novo a criar.
- *
- * ## Falha de leitura distribui (falha ABERTA)
- *
- * Se o SELECT do caso estourar, o worker segue para a decisão com `null`, e não
- * derruba o evento. Mesma escolha de `operator-turn.ts:686` ("na dúvida o aviso
- * sai, que é o erro barato"): subir a exceção reenfileiraria o evento e deixaria
- * a conversa sem dono — o desfecho caro. O erro sai no log, com a org e a
- * conversa, para não sumir.
  */
 export async function motivoDoCasoParaRoteamento(
   admin: Pick<SupabaseClient, "from">,
@@ -757,35 +655,6 @@ export async function motivoDoCasoParaRoteamento(
 /**
  * O rodízio distribui CONVERSA. Sem esta função ele não distribui LEAD — e é o
  * lead que o dono do negócio olha no funil (issue #144).
- *
- * ## Por que isto existe
- *
- * `fn_conversation_assign` grava `conversations.assigned_to_user_id` e, desde a
- * 9208, adota o negócio quando o contato tem UM aberto sem dono. Esta função
- * cobre o contato com mais de um, que a 9208 não toca (por isso
- * `leads_adotados` conta só esses). Enquanto `visibility_mode` era `all` ou
- * `own_and_unassigned`, ninguém notava: o lead sem dono aparecia para todo
- * mundo. No modo `own` — exatamente o que a issue #144 pede — lead sem dono não
- * aparece para NINGUÉM. O atendente receberia a conversa e o funil dele ficaria
- * vazio. A restrição funcionaria e a fila não existiria.
- *
- * ## As três condições, e por que cada uma
- *
- * Adota só o lead que está `open` (negócio fechado não muda de dono), do
- * `contact_id` da conversa, e **sem dono nenhum** — nem humano (`owner_user_id`)
- * nem agente de IA (`owner_agent_id`). Roubar lead com dono transformaria o
- * rodízio numa reatribuição silenciosa a cada mensagem nova do mesmo contato,
- * que é o oposto de "cada um com a sua carteira".
- *
- * `owner_kind` entra junto com `owner_user_id` de propósito: o CHECK aceita
- * kind nulo, então um lead com dono e sem kind some do filtro por dono e das
- * métricas por kind — drift silencioso já registrado em `leads/_handler.ts`.
- *
- * Best-effort por decisão: a conversa JÁ foi atribuída quando chegamos aqui.
- * Deixar uma exceção subir faria o evento voltar para a fila e tentar atribuir
- * de novo uma conversa que já tem dono — troca um funil incompleto por um
- * retry inútil. O que falhou vira log, e a próxima mensagem do contato tenta
- * de novo.
  */
 export async function adotarLeadsDoContato(
   admin: ReturnType<typeof createAdminClient>,

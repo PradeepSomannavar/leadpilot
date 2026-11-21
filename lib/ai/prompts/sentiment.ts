@@ -1,28 +1,4 @@
-/**
- * System prompt for the sentiment classifier.
- *
- * Instructs the model to return JSON with:
- *   - sentiment_score: number 0..1 (0 = muito negativo, 0.5 = neutro, 1 = muito positivo)
- *   - reasoning_short: string (máximo 100 caracteres, explicação breve do score)
- *
- * Idioma: PT-BR. Tom direto, sem floreios.
- *
- * ─── A régua mede HOSTILIDADE, não o assunto (issue #2209) ─────────────────
- *
- * Este texto presumia e-commerce ("clientes de e-commerce", "deceção com
- * produto/entrega" na faixa 0.2–0.4) e, numa instalação de advocacia, mandou
- * para humano um lead que escreveu "Fui bloqueado na Uber" — frase sem
- * irritação nenhuma, e no nicho relatar o problema é o conteúdo normal da
- * conversa. Em advocacia, saúde, assistência técnica e cobrança, chegar com a
- * queixa é chegar com o ASSUNTO.
- *
- * Por isso a separação é explícita e fica nas duas pontas da régua: hostilidade
- * com quem responde (ameaça, xingamento, pedido agressivo de falar com uma
- * pessoa) mora nas faixas baixas, que são as que cruzam o limiar; relatar o
- * problema, no neutro. `tests/unit/prompt-de-sentimento-separa-relato-de-
- * hostilidade.test.ts` prende estas duas pontas — apagar a âncora de relato ou
- * devolver "e-commerce" ao texto reprova o gate.
- */
+/** System prompt for the sentiment classifier. */
 export const SENTIMENT_SYSTEM_PROMPT = `You're a sentiment classifier for messages from people talking to a support team — the subject can be anything: a blocked account, a product problem, a billing question, a booking, a quote.
 
 Analyze the given message and return a JSON object with two fields:
@@ -42,15 +18,6 @@ Return ONLY the JSON, without additional text.`;
 
 /**
  * Abaixo desta nota o cliente conta como irritado e a conversa passa para um
- * humano (`ai.sentiment_alert`, em `workers/ai-sentiment-worker.ts`), quando o
- * agente não define `sentiment_threshold` próprio. Mora aqui, junto da escala
- * que ele corta, porque tem dois leitores: o worker, que dispara a passagem, e a
- * concordância do Jev (`app/api/v1/ai/jev/route.ts`), que mede se as duas notas
- * caíram do mesmo lado DESTE corte.
- *
- * É também o default declarado em `agentConfigSchema` (issue #2209): o valor que
- * a tela mostra quando o agente nunca configurou o limiar tem de ser o mesmo que
- * o worker usa, e por isso vem daqui por import — dois 0.3 à deriva seria um
- * terceiro defeito desta mesma família.
+ * humano (`ai.sentiment_alert`, em `workers/ai-sentiment-worker.ts`), quando o …
  */
 export const DEFAULT_SENTIMENT_THRESHOLD = 0.3;

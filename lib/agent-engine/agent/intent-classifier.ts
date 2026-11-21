@@ -1,16 +1,6 @@
 /**
  * Classificador de intenção do Intent Router (Fase 3 — Task 3). Roda um modelo
- * BARATO (router.classifierModel, config da org via ai_routers) pelo MESMO seam
- * agnóstico (runModelCall, purpose 'intent_router') pra decidir pra qual agente
- * do router o turno deve ir. Mesmo padrão de stage-classifier.ts: o classificador
- * SUGERE, nunca escreve estado — quem decide o roteamento é o chamador (Task 4).
- *
- * Defesa contra saída de modelo (não-confiável): parseIntentVerdict NUNCA lança —
- * JSON malformado, campo faltando, intenção alucinada (fora da lista de members
- * do router) ou confidence fora de [0,1]/não-numérico tudo vira veredito nulo
- * ({ intentName: null, confidence: 0 }). classifyIntent embrulha tudo em
- * try/catch: qualquer erro (falha do modelo, LlmModelNotEnabledError, timeout)
- * vira log.warn + null — o chamador cai no fallbackAgentId do router.
+ * BARATO (router.classifierModel, config da org via ai_routers) pelo MESMO seam …
  */
 import type pg from 'pg';
 
@@ -27,10 +17,7 @@ export interface IntentVerdict {
   confidence: number;
   /**
    * A saída não era uma resposta: sem JSON, JSON inválido, sem intenção, ou uma
-   * intenção fora da lista. O roteamento de hoje a lê como "nenhuma" (sticky ou
-   * `no_match`), e isso não muda; o que muda é que ninguém a trata como uma
-   * escolha da IA — o Jev decidindo não vale no lugar dela (R2), como na
-   * manipulação (`classifyJailbreak`, `falhou`).
+   * intenção fora da lista.
    */
   falhou?: true;
 }
@@ -43,13 +30,7 @@ const JSON_INSTRUCTION =
 
 /**
  * `recentMessages` é histórico curto (poucas mensagens, mais antiga → mais
- * recente), NUNCA a conversa inteira: o classificador roda em TODO turno,
- * inclusive com sticky ativo (resolve-turn-agent.ts regra 2), então o custo é
- * por mensagem — histórico completo pagaria esse preço a cada turno pra um
- * modelo cuja única pergunta é "mudou de assunto?". Existe só pra resolver
- * ambiguidade de resposta curta (“Primeira”, “sim”) que sem a pergunta
- * anterior parece bater em qualquer intenção — não pra dar memória ao
- * classificador.
+ * recente), NUNCA a conversa inteira:
  */
 export function buildClassifierPrompt(
   members: RouterMember[],
@@ -57,10 +38,7 @@ export function buildClassifierPrompt(
   recentMessages: ClassifierContextMessage[] = [],
   /**
    * Fatos do CRM do contato (#3917): funis/etapas com negócio ABERTO e
-   * etiquetas. Opcional — ausente ou vazio, o prompt é byte a byte o de antes,
-   * e o classificador segue decidindo pelo texto como sempre fez.
-   * Vai para o provedor: cada nome chega com dado pessoal mascarado
-   * (`normalizarNome`, scrub antes do corte de tamanho).
+   * etiquetas.
    */
   fatosDoCrm?: FatosDoCrm | null,
 ): string {
@@ -79,8 +57,7 @@ export function buildClassifierPrompt(
         ]
       : [];
   // Entre o histórico e a mensagem: são fatos do CONTATO (quem ele é), não do
-  // turno. O cabeçalho diz em voz alta que não é o que se classifica, senão o
-  // modelo passa a responder sobre o funil em vez de escolher a intenção.
+  // turno.
   const textoDosFatos = formatarFatosDoCrm(fatosDoCrm);
   const fatos =
     textoDosFatos === ''
@@ -107,10 +84,7 @@ export function buildClassifierPrompt(
 
 /**
  * Parse tolerante via `extrairJsonDoTexto` (cerca de código, prosa em volta e
- * repetição do objeto). NUNCA lança — qualquer saída inesperada do modelo
- * vira { intentName: null, confidence: 0 }. Intenção fora de `members` é
- * recusada (defesa contra alucinação): o chamador não pode rotear pra um
- * agentId que o parse inventou.
+ * repetição do objeto).
  */
 export function parseIntentVerdict(text: string, members: RouterMember[]): IntentVerdict {
   const nullVerdict: IntentVerdict = { intentName: null, confidence: 0, falhou: true };
@@ -152,8 +126,7 @@ export async function classifyIntent(
     recentMessages?: ClassifierContextMessage[];
     /**
      * Fatos do CRM do contato (#3917). Quem lê o banco é o CHAMADOR
-     * (`resolve-turn-agent.ts`), não este módulo: a classificação de teste na UI
-     * pode não ter contato, e quem sabe se vale a consulta é o turno.
+     * (`resolve-turn-agent.ts`), não este módulo:
      */
     fatosDoCrm?: FatosDoCrm | null;
   },
@@ -172,9 +145,7 @@ export async function classifyIntent(
         // Sem modelo próprio ("Automático"), não passa nenhum: o seam resolve
         // pelo painel de provedores ou pelo padrão da organização.
         ...(input.router.classifierModel ? { model: input.router.classifierModel } : {}),
-        // Sem isto, o modelo do roteador viaja para o provedor da ORG: escolher
-        // um modelo OpenAI numa org configurada como Anthropic mandava o id para
-        // o lugar errado, e a classificação falhava sempre.
+        // Sem isto, o modelo do roteador viaja para o provedor da ORG:
         ...(input.router.classifierProvider
           ? { llmOverride: { provider: input.router.classifierProvider } }
           : {}),

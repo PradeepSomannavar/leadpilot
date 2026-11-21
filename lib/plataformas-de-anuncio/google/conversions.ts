@@ -1,35 +1,4 @@
-/**
- * O transporte de conversões do Google Ads.
- *
- * Irmão declarado de `../meta/conversions.ts`: mesmo contrato
- * (`TransporteDeConversao`), mesma disciplina de não vazar o nome do endpoint
- * para fora deste arquivo. O que muda é a identidade e o ciclo de vida do
- * token.
- *
- * ─── A diferença que mais custaria esquecer: o access token não é gravado ──
- *
- * A Meta guarda um token que dura meses; o Google Ads expira em ~1h. Por isso
- * `credenciais.ts` devolve um REFRESH token (`credencial.google.refreshToken`),
- * e é ESTE arquivo — não `credenciais.ts`, que é agnóstico — quem troca ele
- * por um access token, a cada envio, chamando `renovarToken`. Cachear o
- * access token entre envios pouparia uma chamada de rede, mas introduziria um
- * relógio para errar; o transporte hoje envia no máximo algumas vezes por
- * minuto (uma venda por vez), então o custo de sempre renovar é desprezível
- * perto do risco de um cache que expira no meio de um envio.
- *
- * Upload legado exige partialFailure=true e inspeção do resultado por item.
- * Conexões novas podem usar Data Manager, com protocolo consultado pelo worker.
- *
- * ─── O que este arquivo NÃO valida: a idade do evento ───────────────────────
- *
- * A Meta documenta um teto de 7 dias, medido e escrito em código. O Google
- * Ads também recusa evento velho demais, mas a janela exata varia por tipo de
- * conversão e já mudou de valor no passado — sem uma medição própria contra a
- * API de verdade, fixar um número aqui seria inventar uma certeza que não
- * temos. Este transporte deixa o PRÓPRIO Google recusar (`permanente`, com o
- * `message` dele) em vez de adivinhar um teto e escondê-lo do operador atrás
- * de um `sem_atribuicao` que não existe.
- */
+/** O transporte de conversões do Google Ads. */
 import { z } from "zod";
 import { identificadorParaUpload } from "./identificadores";
 import { enviarDataManager, consultarDataManager } from "./data-manager";
@@ -88,11 +57,6 @@ function lerErro(bruto: unknown): ErroDoGoogle {
 /**
  * O corpo do erro, lido como o Google o manda — ou um motivo que alguém
  * consegue ler quando ele NÃO vem em JSON.
- *
- * Quando a versão da API foi desativada (ou o endereço está errado), o Google
- * responde 404 com uma página HTML inteira. Copiar esse HTML para `detalhe`
- * punha 400 caracteres de marcação na tela de Conversões, e a pista que
- * importava — "a versão pode ter saído do ar" — não aparecia em lugar nenhum.
  */
 function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
   try {
@@ -108,9 +72,7 @@ function lerCorpoDeErro(status: number, texto: string): ErroDoGoogle {
 
 /**
  * `RESOURCE_EXHAUSTED` (cota) e `UNAVAILABLE` (instabilidade do lado do
- * Google) se resolvem sozinhos — o mesmo raciocínio do 613 da Meta. O resto —
- * token revogado, ação de conversão errada, gclid velho demais — precisa de
- * alguém mexendo na configuração.
+ * Google) se resolvem sozinhos — o mesmo raciocínio do 613 da Meta.
  */
 function classificaErro(status: number, corpo: ErroDoGoogle): ResultadoDeEnvio {
   if (status >= 500) {
@@ -181,8 +143,7 @@ async function enviar(
   const google = credencial.google;
   if (!google) {
     // Inalcançável em uso normal: `credenciais.ts` só monta este campo para
-    // `google_ads`, e o registry só chama este transporte para essa
-    // plataforma. Fica como defeito de programação, não como caso de negócio.
+    // `google_ads`, e o registry só chama este transporte para essa …
     return { tipo: "permanente", detalhe: "credential without Google Ads data" };
   }
 
@@ -197,8 +158,7 @@ async function enviar(
   const renovacao = await renovarToken(app, google.refreshToken, { agora: new Date() });
   if (!renovacao.ok) {
     // `invalid_grant` é o refresh token revogado — a organização precisa
-    // reconectar pela tela. Qualquer outro motivo de troca de token também
-    // não se resolve tentando de novo sem intervenção.
+    // reconectar pela tela.
     return { tipo: "permanente", detalhe: `token renewal failed: ${renovacao.detalhe}` };
   }
 

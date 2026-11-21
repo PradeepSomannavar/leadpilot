@@ -1,33 +1,4 @@
-/**
- * O ÍNDICE DA AJUDA DENTRO DO PRODUTO (issue #3567, fatia F1).
- *
- * ─── Por que é dado, e não JSX ─────────────────────────────────────────────
- *
- * Tudo aqui é verificável sem renderizar React: cada `href` interno tem de
- * existir em `app/app/**` (uma tela renomeada deixaria o link morto em
- * silêncio) e todo texto tem de ter espanhol no dicionário — o teste
- * `tests/unit/ajuda-leva-a-telas-que-existem` cobra os dois. Conteúdo escrito
- * direto no JSX não teria como ser cobrado sem abrir a tela.
- *
- * ─── Por que SEM prosa longa, e por que SEM link externo ───────────────────
- *
- * F1 é o ÍNDICE, não a enciclopédia: cada item responde "onde eu clico" e leva
- * para a tela onde a dúvida acontece. O texto longo — com capturas, passo a
- * passo e versão — é a fatia F3, e vai morar em markdown versionado.
- *
- * Link para os guias públicos ficou de fora de propósito, por duas razões
- * medidas: `deskcomm.com.br/en/guias` responde 404 hoje (o guia em inglês não
- * existe), e a varredura de marca de `tests/unit/branding.test.ts` cobre
- * `lib/`, então escrever o domínio aqui criaria uma dívida de whitelabel para
- * resolver um link que a F3 vai substituir por conteúdo local.
- *
- * ─── A audiência do instalador é o platform admin ──────────────────────────
- *
- * `/app/settings/atualizacao` está na allowlist de navegação justamente porque
- * o papel que a usa (`is_platform_admin`, o dono do servidor) não é modelado
- * pelo catálogo de menus. Aqui ele é: o bloco inteiro só aparece para quem tem
- * a linha em `platform_admins`.
- */
+/** O ÍNDICE DA AJUDA DENTRO DO PRODUTO (issue #3567, fatia F1). */
 
 import type { NavMetadata } from "@/lib/navigation/catalogo";
 

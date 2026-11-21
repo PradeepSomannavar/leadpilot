@@ -2,19 +2,7 @@ import { z } from "zod";
 
 import { INTERVALOS, MOEDAS, RECURSOS, RECURSOS_DO_PLANO, type RecursoDoPlano } from "@/lib/cobranca/vocabulario";
 
-/**
- * O plano de cobrança da instalação (`cobranca_planos`, spec da cobrança §2.2).
- * São os mesmos limites dos CHECKs da tabela, para a recusa sair com nome antes
- * do banco. A régua é a mesma na rota e no formulário de /admin/cobranca.
- * `moeda` (migration 9332) entra só na CRIAÇÃO, com BRL como padrão: depois de
- * criado, o plano não troca de moeda — quem assinou ficaria cobrado noutra
- * moeda sem ter escolhido, e a Stripe não muda a moeda de um cliente.
- *
- * Os campos de teto NÃO são digitados aqui: saem de `RECURSOS` (vocabulario.ts),
- * que declara a coluna e o piso de cada recurso. Um recurso novo entra no
- * vocabulário e aparece no schema sozinho — o contrário (schema sem o campo)
- * faria a rota aceitar o payload e o banco recusar o valor.
- */
+/** O plano de cobrança da instalação (`cobranca_planos`, spec da cobrança §2.2). */
 const INT4_MAX = 2_147_483_647;
 
 type ColunaDeRecurso = (typeof RECURSOS)[RecursoDoPlano]["coluna"];
@@ -58,10 +46,7 @@ export const edicaoDoPlanoSchema = z
 
 /**
  * O `SELECT` do plano inteiro — string LITERAL de propósito: o supabase-js só
- * tipa as colunas devolvidas quando o argumento é um literal (um `join()` vira
- * `string` e o retorno degrada para `GenericStringError`). As colunas dos tetos
- * são as do vocabulário, e `vocabulario.test.ts` reprova se uma delas faltar
- * aqui — a lista digitada não fica sem gate.
+ * tipa as colunas devolvidas quando o argumento é um literal (um `join()` vira …
  */
 export const COLUNAS_DO_PLANO =
   "id, nome, preco_cents, moeda, intervalo, trial_dias, max_assentos, max_canais, teto_ia_usd_cents, padrao_no_cadastro, oferecido_ao_cliente, arquivado_em, created_at, updated_at";

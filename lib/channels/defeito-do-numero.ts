@@ -1,14 +1,4 @@
-/**
- * O defeito de um número que segue DE PÉ (`WORKING`) — a parte pura.
- *
- * Contrato entre três pontas: o adapter que o detecta (`checkHealth` escreve o
- * detalhe), a regra de aviso (`./health.ts`, que o grava em
- * `channel_sessions.status_reason` e abre o aviso na Central) e a tela de
- * Conexões, que o mostra. Mora num módulo sem banco nem dicionário para a tela,
- * que é cliente, ler o mesmo vocabulário sem arrastar a regra de aviso.
- *
- * O porquê de o status continuar `WORKING` está em `./health.ts`.
- */
+/** O defeito de um número que segue DE PÉ (`WORKING`) — a parte pura. */
 
 /** A plataforma informa que as mensagens dos clientes não chegam ao CRM — o número ainda envia. */
 export const DETALHE_NAO_RECEBE = "numero_nao_recebe_mensagens";

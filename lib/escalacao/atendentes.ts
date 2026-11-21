@@ -1,17 +1,4 @@
-/**
- * Quem pode assumir uma conversa agora — a regra, num lugar só.
- *
- * Ela morava dentro de `app/api/v1/attendants/availability/route.ts` e servia só
- * ao painel de gestão. O agente escalava às cegas: chamava uma pessoa sem saber
- * se havia alguém online, com folga e dentro do horário — e a conversa caía numa
- * fila que ninguém ia puxar. Escalar para o vazio é pior que não escalar, porque
- * o cliente é avisado de que "uma pessoa vai assumir".
- *
- * Extraído (Decisão 4 do briefing IA 360) para que a rota e a capacidade do agente
- * leiam o MESMO roster. A elegibilidade em si continua sendo `isAttendantEligible`
- * (lib/routing/eligibility) — o mesmo predicado do worker de roteamento; aqui só
- * se junta o roster ao cálculo.
- */
+/** Quem pode assumir uma conversa agora — a regra, num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { estaPresente } from "@/lib/atendimento/presenca";
@@ -34,27 +21,11 @@ export interface AtendenteDoRoster {
   cargaAtual: number;
   /** Carimbo do último sinal de presença; null = nunca abriu com a tela logada. */
   ultimoSinalEm: string | null;
-  /**
-   * Tem sinal de presença válido agora (prazo em lib/atendimento/presenca.ts).
-   *
-   * É INFORMAÇÃO, não permissão: `podeAssumirAgora` não a consulta, e nenhum
-   * leitor pode usá-la para tirar alguém da fila. Presença que vira gate é a
-   * chave de plantão se desligando sozinha outra vez — o defeito do #720.
-   */
+  /** Tem sinal de presença válido agora (prazo em lib/atendimento/presenca.ts). */
   presente: boolean;
 }
 
-/**
- * O roster de atendimento da organização (agent+), com carga.
- *
- * Service role e filtro `organization_id` explícito por doutrina: a RLS de
- * `user_organizations` deixa manager ver só a própria linha, então listar a
- * equipe pelo client do usuário devolveria uma linha só.
- *
- * `agora` é PARÂMETRO, não `new Date()` escondido: a presença do roster é
- * derivada na leitura, e um relógio implícito aqui faria o mesmo roster dizer
- * coisas diferentes em dois leitores do mesmo instante (o teste é o terceiro).
- */
+/** O roster de atendimento da organização (agent+), com carga. */
 export async function carregarRosterDeAtendimento(
   admin: SupabaseClient,
   organizationId: string,
@@ -120,8 +91,7 @@ export async function carregarRosterDeAtendimento(
       atualizadoEm: a?.updated_at ?? null,
       cargaAtual: cargaPorUsuario.get(m.user_id) ?? 0,
       // Quem nunca emitiu sinal tem `last_heartbeat_at` null, e o roster diz
-      // `presente: false` — "não sei quando foi a última vez", que a tela mostra
-      // diferente de "o sinal venceu". As duas coisas são ausência de presença.
+      // `presente:
       ultimoSinalEm: a?.last_heartbeat_at ?? null,
       presente: estaPresente(a?.last_heartbeat_at ?? null, agora),
     };
@@ -131,11 +101,6 @@ export async function carregarRosterDeAtendimento(
 /**
  * Consegue receber uma conversa AGORA? Mesmo predicado do worker de roteamento —
  * disponível ∧ com folga ∧ dentro do horário.
- *
- * Quem nunca configurou disponibilidade tem `capacidade` null: isso é "não
- * configurado", e o worker o trata como fora (só entram linhas de
- * `attendant_availability` com `is_available`). Responder true aqui faria o
- * agente prometer um atendente que o roteamento nunca escolheria.
  */
 export function podeAssumirAgora(atendente: AtendenteDoRoster, now: Date): boolean {
   if (atendente.capacidade === null) return false;

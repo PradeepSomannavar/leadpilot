@@ -1,45 +1,4 @@
-/**
- * #1758 — O PROVEDOR `scavio`: lugares do Google Maps pela API da Scavio.
- *
- * ─── O QUE ELE RESOLVE ─────────────────────────────────────────────────────
- *
- * É a classe 1 da #1758: "um provedor de dados por API que a organização já
- * usa". A organização escolhe `scavio` em `settings.prospecting.provider` e
- * salva a chave dela pelo MESMO `configure` de sempre — mesma coluna
- * (`prospecting_settings.credential_encrypted`), mesma cifra, mesmo
- * endereçamento por organização. Nada aqui toca em `PROVEDOR_PADRAO`, no
- * caminho da Apify ou no schema.
- *
- * ─── SÍNCRONO (F4) SEM MEXER EM `store.ts` ─────────────────────────────────
- *
- * A Scavio responde a busca na hora, página a página (20 lugares por página),
- * sem run para sondar. Como o provedor de teste, a execução codifica a BUSCA
- * no próprio id (`scavio:<base64url>`): `startSearch` não chama a rede,
- * `readSearch` devolve `SUCCEEDED` e é `readResults` — chamado UMA vez pelo
- * `synchronizeSearch` no tick seguinte — que busca as páginas. Assim o crédito
- * só é gasto quando o resultado vai ser gravado, e `store.ts`, `worker.ts` e
- * `guard.ts` não mudam.
- *
- * ─── TRADUÇÃO DE CAMPOS (F3), NA BORDA ─────────────────────────────────────
- *
- * Os lugares saem traduzidos para os nomes que `normalizeProspect()`
- * (`schema.ts`) já lê — os do Actor do Google Maps (`title`, `placeId`,
- * `phone`, `categoryName`, `totalScore`, `reviewsCount`…). O tradutor é
- * `itemDaScavio()`, puro e exportado: um segundo normalizador na casa seria
- * uma segunda verdade sobre o que é um candidato.
- *
- * ─── O QUE FICA DE FORA ────────────────────────────────────────────────────
- *
- * - `budget_usd` e `enrich` são parâmetros do Actor da Apify (teto de gasto e
- *   raspagem de contatos). Aqui o custo é fixo por página e e-mails/redes não
- *   vêm da busca; o enriquecimento de site da casa (spec 24) segue valendo.
- * - A busca vai inteira no texto (`"<nicho> em <local>"`), como no
- *   `local-http`. Sem `gl` de propósito: com `gl` e sem centro de mapa, a
- *   busca puxa para a capital do país e mistura cidades.
- * - O idioma da organização (`opcoes.idioma`, `idioma.ts`) vira o `hl` e o
- *   conectivo da busca ("em"/"en"), como a Apify recebe `language`. Id sem
- *   idioma (busca iniciada antes desta mudança) segue em português.
- */
+/** #1758 — O PROVEDOR `scavio`: lugares do Google Maps pela API da Scavio. */
 import { IDIOMA_PADRAO, IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
@@ -82,8 +41,7 @@ function codificar(input: SearchInput, idioma: Idioma): string {
 
 /**
  * FECHADO para id que não é deste provedor: é o que acontece quando a
- * organização troca de provedor com uma busca em andamento (#2174), e ler o
- * run da Apify como se fosse daqui gastaria crédito numa busca errada.
+ * organização troca de provedor com uma busca em andamento (#2174), e ler o …
  */
 function decodificar(id: string): BuscaCodificada {
   if (id.startsWith(MARCA)) {
@@ -107,9 +65,7 @@ function decodificar(id: string): BuscaCodificada {
 
 /**
  * A chave da Scavio começa com `sk_`. Conferir ANTES da rede é o que impede
- * mandar a chave de OUTRO provedor (a da Apify, salva antes da troca de
- * escolha) para a Scavio: a credencial é uma coluna só por organização e
- * ainda não sabe de qual provedor é (#2174).
+ * mandar a chave de OUTRO provedor (a da Apify, salva antes da troca de …
  */
 function conferirFormato(chave: string): string {
   const limpa = chave.trim();
@@ -159,9 +115,7 @@ function fechado(estado: unknown, padrao: RegExp): boolean {
 
 /**
  * Um lugar da Scavio nos nomes que `normalizeProspect()` já lê. Campo ausente
- * fica ausente — o normalizador já o trata como `null`. Sem `place_id` ou sem
- * título o lugar sai como veio e o normalizador o descarta, como faz com
- * qualquer item incompleto da Apify.
+ * fica ausente — o normalizador já o trata como `null`.
  */
 export function itemDaScavio(lugar: Record<string, unknown>): Record<string, unknown> {
   const placeId = typeof lugar.place_id === "string" ? lugar.place_id : undefined;
@@ -195,11 +149,6 @@ function lugaresDaPagina(corpo: unknown): Record<string, unknown>[] {
 /**
  * As páginas necessárias para `limit` lugares (no máximo 5, porque `limit`
  * vai até 100). Para na primeira página curta: não há mais o que buscar.
- *
- * Falha na PRIMEIRA página sobe como `ProspectingError` — o worker grava o
- * motivo e tenta de novo no próximo tick. Falha numa página SEGUINTE devolve o
- * que já veio: repetir tudo gastaria de novo as páginas que deram certo, e a
- * tela já avisa que a quantidade encontrada pode ser menor que o limite.
  */
 async function buscar(chave: string, carga: BuscaCodificada): Promise<Record<string, unknown>[]> {
   const idioma = carga.idioma ?? IDIOMA_PADRAO;

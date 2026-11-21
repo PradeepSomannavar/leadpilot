@@ -1,36 +1,4 @@
-/**
- * A PROVA DE ORIGEM DO AVISO DE PAGAMENTO — o segredo de CADA recebimento (issue #3509).
- *
- * ─── Por que esta função existe ─────────────────────────────────────────────
- *
- * A rota que recebe "pago" é pública (webhook não tem sessão): qualquer pessoa
- * na internet a alcança com um POST. Sem conferir quem falou, um aviso forjado
- * marcaria um recebimento como pago e moveria o negócio de etapa.
- *
- * ─── O que a InfinitePay deixa ter (medido em 31/10 e 03/11/2026) ───────────
- *
- * O aviso dela NÃO vem assinado: nenhum cabeçalho nem campo do corpo traz
- * assinatura, HMAC ou token. O que volta, em todo aviso e nos dois tipos de
- * link (painel e API), é a URL que nós configuramos, com os parâmetros que
- * pusemos nela — em ordem que muda, então eles são lidos por NOME. Por isso o
- * segredo viaja na URL (`?t=`), e é o modo mais fraco que existe: quem tiver a
- * URL pode forjar um `paid`. O que segura o dano:
- *
- * - o segredo é DESTE recebimento, não da instalação nem da empresa: a URL de
- *   um pagamento não abre o de mais ninguém;
- * - só o hash fica no banco; o texto é mostrado uma vez, no registro;
- * - a confirmação é compare-and-set e auditada.
- *
- * A conferência do valor (`lib/pagamentos/confirmar.ts`) NÃO entra nesta lista:
- * ela pega divergência entre o link criado no provedor e o valor registrado
- * aqui, e não segura quem tem a URL — o valor não é segredo.
- *
- * Um provedor que mande o segredo em cabeçalho (`X-Webhook-Token`) usa o mesmo
- * segredo. ⚠️ FAIL CLOSED: cabeçalho presente e errado NÃO cai para a URL —
- * seria deixar quem errou escolher o caminho.
- *
- * Nada aqui loga, nada aqui lança: o segredo não vai para log nem para Sentry.
- */
+/** A PROVA DE ORIGEM DO AVISO DE PAGAMENTO — o segredo de CADA recebimento (issue #3509). */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { urlPublicaUsavel } from "@/lib/escalacao/url-publica";
@@ -78,10 +46,7 @@ function comparar(recebido: string, hashGuardado: string, modo: "token" | "url_t
 
 /**
  * O endereço que a atendente cola como "URL do Webhook" ao criar o link no
- * provedor. `null` quando a instalação não tem endereço https que abra fora da
- * máquina (`NEXT_PUBLIC_APP_URL` no default, placeholder ou host privado): um
- * recebimento cujo aviso nunca chega é pior que não ter — o vendedor confia e
- * para de conferir. Mesma régua do aviso da cobrança (`lib/cobranca/url.ts`).
+ * provedor.
  */
 export function urlDoAviso(base: string, provedor: string, recebimentoId: string, token: string): string | null {
   const limpa = base.trim().replace(/\/+$/, "");

@@ -1,59 +1,4 @@
-/**
- * A ação `notify_team` — MENSAGEM PARA A EQUIPE (#2642).
- *
- * ─── O defeito que esta ação fecha ─────────────────────────────────────────
- *
- * Hoje o agente não avisa a EQUIPE quando o negócio vira ganho. Os caminhos que
- * existem todos entregam no lugar errado:
- *
- *  - `send_whatsapp_message` e `send_ai_message` mandam para o LEAD. São escritas
- *    para o primeiro contato com o cliente, não para a virada para ganho;
- *  - o aviso de caso (`lib/escalacao/texto-do-aviso.ts`) nasce quando o caso
- *    ABRE, com texto fixo e primeiro nome só — nunca quando o negócio é ganho;
- *  - `crm_start_conversation_and_send` é recusado por `escopo-das-escritas.ts`,
- *    e está certo: ele escreveria para outro contato do turno;
- *  - `call-webhook` exige um serviço externo e manda corpo fixo; e-mail nem
- *    existe como ação.
- *
- * Ficava sem resposta o caminho mais provável de todos: o closer fechou a
- * venda e ninguém da equipe ficou sabendo.
- *
- * ─── O destinatário é o NÚMERO DA EQUIPE, e não muda ───────────────────────
- *
- * O recorte do mantenedor no PR #2834 deixou esta ação com UM caminho: o
- * WhatsApp para o número que o ADMIN cadastrou em `config_aviso_de_caso` (a
- * tela de Avisos, a mesma escrita server-side da disciplina da #1347). NÃO
- * existe campo de número nem de endereço na regra — colar destino aqui seria
- * a porta de spam que aquela disciplina fechou —, e por isso o editor também
- * não pergunta mais "quem recebe": o destino é o da empresa.
- *
- * O e-mail para uma PESSOA da equipe não mora mais aqui: ele é o destinatário
- * "membro da equipe" do `send_email` (#2726), com o teto de envios por
- * organização valendo e com a variável `{{resumo}}`. Uma ação, um caminho.
- *
- * Como a ação não escolhe destinatário, não há portão de papel: o gerente
- * configura esta ação como configura as outras (o portão só-admin que existia
- * na rota e no editor saiu junto com o recorte).
- *
- * ─── NÃO abre conversa com o lead ──────────────────────────────────────────
- *
- * O WhatsApp sai pelo MESMO transporte direto do aviso de caso
- * (`criarTransporteDoAviso`): fora do `sendMessageHandler`, sem linha em
- * `messages`, sem conversa nova, sem timeline de ninguém. A ingestão tem um
- * corte (`numero-interno-de-aviso`) que descarta o que vem do número interno
- * justamente para um aviso não virar conversa — e este aviso respeita o mesmo
- * corte. O trigger desta ação é a virada para ganho; o que a conversa
- * combinou fica no registro do lead e não vai na mensagem, que leva o atalho
- * para o negócio (doc 176, A).
- *
- * ─── O resumo é LIDO AGORA, nunca gravado ──────────────────────────────────
- *
- * Nada de texto fixo gravado na regra: `carregarResumoParaAEquipe`
- * (`resumo-do-evento.ts`) lê o lead, o contato e a pontuação numérica no
- * MOMENTO do disparo, e
- * `montarResumoParaAEquipe` escreve o texto. É o MESMO carregador que alimenta
- * a variável `{{resumo}}` do `send_email` — uma régua de limpeza só.
- */
+/** A ação `notify_team` — MENSAGEM PARA A EQUIPE (#2642). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { carregarResumoParaAEquipe, leadDoContexto } from "../resumo-do-evento";
@@ -63,15 +8,7 @@ import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
 
 const TIPO = "notify_team";
 
-/**
- * A configuração da ação — e ela não escolhe DESTINO nem PESSOA.
- *
- * O recorte do mantenedor no PR #2834 deixou um caminho só: o WhatsApp do
- * número que o ADMIN cadastrou em Avisos. `canal` continua existindo como
- * `z.literal("whatsapp")` no schema para que a regra gravada diga, por
- * escrito, por onde o aviso sai — e para que uma regra que ainda traga
- * `"email"` morra na porta em vez de sair por um canal que ninguém configurou.
- */
+/** A configuração da ação — e ela não escolhe DESTINO nem PESSOA. */
 interface ConfigNotifyTeam {
   canal?: string;
 }
@@ -96,12 +33,7 @@ interface CanalDaEquipe {
 
 type Admin = SupabaseClient;
 
-/**
- * O NÚMERO DA EQUIPE é o que o ADMIN registrou em `config_aviso_de_caso`.
- *
- * `null` quando não há nada cadastrado — e o `skipped` diz isso com todas as
- * letras, porque é um erro de CONFIGURAÇÃO, não de execução.
- */
+/** O NÚMERO DA EQUIPE é o que o ADMIN registrou em `config_aviso_de_caso`. */
 async function numeroDaEquipe(admin: Admin, organizationId: string): Promise<NumeroDaEquipe | null> {
   const { data } = await admin
     .from("config_aviso_de_caso")
@@ -158,19 +90,7 @@ async function canalDaEquipe(
   };
 }
 
-/**
- * A CHECAGEM DE CAPACIDADE do canal, antes de qualquer envio.
- *
- * Mesma régua do aviso de caso: arquivado, pausado, desligado e canal que não
- * aceita mensagem livre (template-only) não podem receber este texto. Um envio
- * que passasse por aqui desligaria o número da empresa ou cairia na fila de
- * revisão do provedor. O canal que só manda modelo serve quando há um modelo
- * aprovado escolhido para ele (migration 9094): o texto vai dentro do modelo.
- *
- * O import de capacidades é TARDIO, pelo mesmo motivo do aviso de caso: o
- * catálogo de capacidades puxa o inventário de provedores, e arrastá-lo para
- * o topo de quem só REGISTRA a ação derrubaria o bundle de quem nunca envia.
- */
+/** A CHECAGEM DE CAPACIDADE do canal, antes de qualquer envio. */
 async function motivoDeBloqueioDoCanal(
   canal: CanalDaEquipe,
   modelo: ModeloDoAviso | null,
@@ -190,10 +110,7 @@ async function aceitaTextoLivre(canal: CanalDaEquipe): Promise<boolean> {
 
 /**
  * O MODELO APROVADO que leva o aviso quando a conexão só manda modelo
- * (migration 9094) — o mesmo que o ADMIN escolheu em Avisos para o aviso de
- * caso, conferido AGORA pela regra única (`lib/escalacao/modelo-do-aviso.ts`).
- * `null` quando o canal aceita texto livre (o modelo não é usado) ou quando o
- * modelo não serve mais: aí o bloqueio acima diz por quê.
+ * (migration 9094) — o mesmo que o ADMIN escolheu em Avisos para o aviso de …
  */
 async function modeloSeOCanalPedir(
   admin: Admin,
@@ -248,9 +165,7 @@ async function enviaPorWhatsApp(
 
   const agora = new Date();
   // Mesma forma de `aviso-ao-suporte` e `aviso-no-whatsapp`: o contrato do
-  // transporte é `{ externalId }` — NÃO existe `ok`. Falha é EXCEÇÃO; sucesso é
-  // não lançar (`externalId: null` = canal noop/resposta sem id reconhecível, e
-  // o aviso de caso também o trata como entregue).
+  // transporte é `{ externalId }` — NÃO existe `ok`. Falha é EXCEÇÃO;
   try {
     if (modelo) {
       await transporte.envia(ctx.organizationId, canal as never, destino, resumo, { modelo });
@@ -277,13 +192,7 @@ async function enviaPorWhatsApp(
   };
 }
 
-/**
- * O resumo sai quando o WhatsApp da EQUIPE pode enviar AGORA.
- *
- * `postponeUntil` é o mecanismo esperado (mesmo de `send_whatsapp_message`):
- * a régua do canal atrasa o EVENTO INTEIRO — e não só esta ação —, porque uma
- * regra que disparou não pode deixar a outra ação meia-executada.
- */
+/** O resumo sai quando o WhatsApp da EQUIPE pode enviar AGORA. */
 async function decideEspera(ctx: ActionCtx): Promise<string | null> {
   const numero = await numeroDaEquipe(ctx.admin, ctx.organizationId);
   if (numero === null) return null;
@@ -298,14 +207,7 @@ async function decideEspera(ctx: ActionCtx): Promise<string | null> {
   return decisao.liberaEm.toISOString();
 }
 
-/**
- * `canal` só aceita `whatsapp`; qualquer outra coisa é configuração torta.
- *
- * O schema já recusa `email` na porta, e esta checagem é a defesa em
- * profundidade do executor: uma regra que chegue aqui com outro canal (gravada
- * antes do recorte, ou por uma escrita direta no banco) não pode sair pelo
- * WhatsApp fingindo que o canal pedido foi respeitado.
- */
+/** `canal` só aceita `whatsapp`; qualquer outra coisa é configuração torta. */
 function canalDesconhecido(config: Record<string, unknown>): boolean {
   const bruto = (config as ConfigNotifyTeam).canal;
   return bruto !== undefined && bruto !== "whatsapp";
@@ -335,16 +237,7 @@ export async function executeNotifyTeam(
   return enviaPorWhatsApp(ctx, resumo);
 }
 
-/**
- * Uma entrega por disparo, e o texto NUNCA sai pela conversa do lead.
- *
- * A disciplina do `envio_por_evento` não está exposta aqui: ela vive no canal
- * (`pacing_ledger`), e o `registraEnvio` do caminho de WhatsApp é quem a
- * alimenta. O que segura o disparo quando o canal não está livre é o
- * `postponeUntil` acima, que atrasa o EVENTO INTEIRO — é a mesma alavanca do
- * `send_whatsapp_message`, e reescrevê-la aqui faria a ação nova nascer sem o
- * conserto que a irmã acabou de receber.
- */
+/** Uma entrega por disparo, e o texto NUNCA sai pela conversa do lead. */
 const executor: ActionExecutor = {
   type: TIPO,
   postponeUntil: decideEspera,

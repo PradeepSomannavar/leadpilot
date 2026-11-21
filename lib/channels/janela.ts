@@ -1,31 +1,4 @@
-/**
- * A janela de 24 horas, do lado de QUEM ATENDE.
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * A regra existe e é dura: nos canais com hetero-restrição (a API oficial, e
- * portanto também o parceiro que a intermedia), texto livre só sai enquanto o
- * cliente escreveu nas últimas 24 horas. Fora disso, apenas modelo aprovado —
- * a plataforma recusa com 131047.
- *
- * `windowRemainingMs` calcula isso desde sempre. Só que o ÚNICO consumidor era
- * o guardrail do agente de IA: o humano não via nada. Ele abria a conversa, não
- * tinha como saber que restavam vinte minutos, escrevia depois e recebia um
- * `failed` com um número de cinco dígitos.
- *
- * ─── Por que a tela não pergunta QUAL canal é ──────────────────────────────
- *
- * O invariante 1 da doutrina proíbe nomear provider fora de `lib/channels/` —
- * e é por isso que este arquivo existe aqui e não no componente. A tela recebe
- * um estado já decidido e não sabe (nem precisa saber) de quem é a regra.
- *
- * ─── Por que o estado é derivado a cada leitura ────────────────────────────
- *
- * Mesma razão pela qual não existe coluna de expiração (ver
- * `guardrails/messaging-window.ts`): a janela é uma CONTA sobre
- * `last_inbound_at`, e guardá-la criaria uma segunda verdade que envelhece
- * sozinha — parecendo autoritativa justamente quando já está errada.
- */
+/** A janela de 24 horas, do lado de QUEM ATENDE. */
 import { capabilitiesOf } from "./capabilities";
 import { WINDOW_MS, windowRemainingMs } from "@/lib/agent-engine/guardrails/messaging-window";
 import type { ChannelProvider } from "./types";
@@ -46,13 +19,7 @@ export type EstadoDaJanela =
    */
   | { tipo: "fechada"; fechadaHaMs: number | null };
 
-/**
- * O estado da janela desta conversa, agora.
- *
- * `provider` nulo devolve `sem_restricao` — conversa sem sessão resolvida não
- * tem regra conhecida, e inventar "fechada" faria a tela travar um envio que
- * talvez saísse sem problema.
- */
+/** O estado da janela desta conversa, agora. */
 export function estadoDaJanela(
   provider: string | null | undefined,
   lastInboundAt: string | null,
@@ -80,19 +47,6 @@ export function estadoDaJanela(
 /**
  * Este canal consegue mandar texto livre AGORA — ou o que sair vai ser recusado
  * na entrega (issue #2595)?
- *
- * `estadoDaJanela` é a régua; este predicado é só o veredito "não está fechada"
- * para quem vai ENVIAR, não para quem mostra relógio. O primeiro consumidor é o
- * cron de lembrete de agenda, que antes deste fix escolhia o primeiro canal
- * WORKING e carimbava "enviado" o que a Meta recusa com 131047 — o mesmo engano
- * medido e documentado em `capabilities.ts`.
- *
- * Provider que a matriz NÃO conhece (linha de voz, provider mais novo que esta
- * imagem) responde `true`: `estadoDaJanela` lança ali, e barrar o envio por uma
- * regra que não existe puniria um canal que talvez envie — quem barre é só o
- * `freeformOutsideWindow: false` MEDIDO. Mesma direção de
- * `lib/agent-engine/agent/followup-turn.ts`, que lê o canal não encontrado como
- * "não fechado" em vez de travar.
  */
 export function canalAceitaTextoLivreAgora(
   provider: string | null | undefined,
@@ -108,16 +62,7 @@ export function canalAceitaTextoLivreAgora(
   return estado.tipo !== "fechada";
 }
 
-/**
- * "23h 40m", "40m", "3m".
- *
- * Sem segundos: um número que muda sozinho na tela puxa o olho para o relógio
- * em vez da conversa, e a decisão que ele apoia ("escrevo agora ou mando
- * modelo?") não muda por causa de trinta segundos.
- *
- * Abaixo de um minuto vira "menos de 1m" e não "0m", que se lê como fechada —
- * e ainda dá para escrever.
- */
+/** "23h 40m", "40m", "3m". */
 export function formatarRestante(ms: number): string {
   const totalMin = Math.floor(ms / 60_000);
   if (totalMin < 1) return "menos de 1m";
@@ -126,14 +71,7 @@ export function formatarRestante(ms: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-/**
- * "3d", "5h", "20m" — quanto tempo passou desde que fechou.
- *
- * Uma unidade só, ao contrário do restante: aqui o número não apoia nenhuma
- * decisão fina (já fechou; a saída é a mesma), e "2d 7h 13m" pediria leitura
- * para responder o que "2d" já responde. No restante os minutos importam porque
- * decidem entre escrever agora e montar um modelo.
- */
+/** "3d", "5h", "20m" — quanto tempo passou desde que fechou. */
 export function formatarDecorrido(ms: number): string {
   const min = Math.floor(ms / 60_000);
   if (min < 1) return "just now";
@@ -143,13 +81,7 @@ export function formatarDecorrido(ms: number): string {
   return `${Math.floor(h / 24)}d`;
 }
 
-/**
- * Está perto de fechar? Muda a cor do selo, não o texto.
- *
- * Duas horas porque é o horizonte em que ainda dá para AGIR — perguntar algo,
- * fechar um combinado — sem precisar de modelo. Alertar às vinte horas
- * restantes seria ruído; alertar aos cinco minutos chegaria tarde.
- */
+/** Está perto de fechar? Muda a cor do selo, não o texto. */
 export const LIMIAR_URGENTE_MS = 2 * 60 * 60 * 1000;
 
 export { WINDOW_MS };

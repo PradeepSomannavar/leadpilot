@@ -1,36 +1,11 @@
-/**
- * A lista de exclusão da OPERAÇÃO — "não mande campanha para este número".
- *
- * ═══ Por que não é opt-out ═══
- *
- * Opt-out é do TITULAR: ele pediu para parar, e `contacts.is_blocked` responde
- * por isso no produto inteiro — o agente também para. A exclusão aqui é uma
- * decisão de quem opera ("este número é do contador", "este é um concorrente",
- * "este cliente a gente fala por telefone"), e ela não pode virar bloqueio
- * geral: se a pessoa escrever, o atendimento responde normalmente.
- *
- * Por isso são duas listas, e não uma com um campo a mais. Juntá-las faria a
- * decisão operacional silenciar o atendimento — o oposto do que quem excluiu
- * quis dizer.
- *
- * ═══ Por que hash ═══
- *
- * Dedup e consulta funcionam igual com hash, e uma lista de "não mandar" não
- * precisa ser mais um lugar onde telefone de gente mora. O que fica legível são
- * os últimos dígitos, o suficiente para a pessoa reconhecer o que ela mesma
- * cadastrou.
- */
+/** A lista de exclusão da OPERAÇÃO — "não mande campanha para este número". */
 import { createHash } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * O hash do endereço. Normaliza antes: o que entra pela tela pode vir com
- * espaço, traço e parêntese, e `+55 (48) 99999-0000` tem de casar com
- * `+5548999990000` — senão a exclusão existe e não pega.
- *
- * O mesmo cálculo está documentado no comentário da coluna (migration 0376):
- * mudar um lado sem o outro faz a lista parar de casar, em silêncio.
+ * espaço, traço e parêntese, e `+55 (48) 99999-0000` tem de casar com …
  */
 export function hashDoEndereco(bruto: string): string {
   const normalizado = normalizarEndereco(bruto);
@@ -54,13 +29,7 @@ export function enderecoValido(bruto: string): boolean {
   return /^\+\d{8,15}$/.test(normalizarEndereco(bruto));
 }
 
-/**
- * Os hashes excluídos da organização.
- *
- * Devolve `Set` porque quem chama é a classificação da audiência, que pergunta
- * uma vez por lista e consulta por contato — e uma consulta por contato numa
- * lista de 500 seriam 500 idas ao banco.
- */
+/** Os hashes excluídos da organização. */
 export async function hashesExcluidos(
   admin: SupabaseClient,
   organizationId: string,

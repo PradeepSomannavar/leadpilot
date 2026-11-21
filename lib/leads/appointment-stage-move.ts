@@ -15,16 +15,7 @@ import type { Transicao } from "@/lib/agenda/laco";
 
 /**
  * Espelha a transição de um agendamento (`calendar_appointments.status`) no
- * funil do CRM — MESMO padrão opt-in de `handoff-stage-move.ts`: a ponte é o
- * `slug` da etapa, e pipeline sem a etapa correspondente não muda de
- * comportamento nenhum (`sem_etapa_mapeada`, igual a `sem_etapa_de_handoff`).
- *
- * ⚠️ SÓ `pending` E `confirmed` AVANÇAM O CARD, de propósito. As demais
- * transições (`rescheduled`, `cancelled`, `completed`, `no_show`) não têm
- * entrada no mapa: cancelar ou faltar a UM compromisso não é o negócio
- * esfriando — o cliente pode remarcar, e quem decide que o negócio morreu
- * continua sendo o agente (`crm_stages.agent_stage_hint = 'lost'`) ou um
- * humano arrastando o card, nunca o agendamento sozinho.
+ * funil do CRM — MESMO padrão opt-in de `handoff-stage-move.ts`:
  */
 export const SLUG_ETAPA_POR_TRANSICAO: Partial<Record<Transicao, string>> = {
   pending: "agendamento-solicitado",
@@ -152,15 +143,8 @@ export async function moverLeadParaEtapaDeAgendamento(
     return { moveu: false, motivo: "ja_esta_la" };
   }
 
-  // ── A RÉGUA DE CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────
-  //
   // Agendar também move `stage_id`, então a pergunta é a MESMA do arrasto, do
-  // lote e do agente (`validaCamposExigidos`): entrar nesta etapa exige campo
-  // que o negócio não tem? Sem esta linha, marcar um horário seria a porta de
-  // trás da régua — duas respostas para a mesma pergunta, o defeito da #917 com
-  // outro nome. A recusa não move, devolve o motivo e deixa `detalhe` com a
-  // frase do que falta. O rastro é o warn DESTE módulo: o chamador não lê o
-  // retorno.
+  // lote e do agente (`validaCamposExigidos`):
   const settings = await settingsDoFunil(admin, leadRow.pipeline_id);
   const vereditoDeCampos = validaCamposExigidos({
     lead: leadRow as unknown as Record<string, unknown>,
@@ -234,8 +218,7 @@ export async function moverLeadParaEtapaDeAgendamento(
   }
 
   // Mesmo evento que `agent-stage-sync.ts` e `handoff-stage-move.ts` emitem ao
-  // mover o card — para que regras de automação e follow-up que escutam
-  // `lead.stage_changed` reajam igual, seja qual for a mão que moveu o card.
+  // mover o card — para que regras de automação e follow-up que escutam …
   const { error: erroEvento } = await admin.rpc("emit_event" as never, {
     p_event_type: "lead.stage_changed",
     p_entity_kind: "crm_lead",

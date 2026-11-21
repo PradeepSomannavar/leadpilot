@@ -1,30 +1,6 @@
 /**
  * Aviso na Central quando um negócio ENTRA numa etapa marcada para avisar
  * (`crm_stages.avisar_na_central`, migration 0440).
- *
- * ─── Por que uma etapa, e não o ganho ───────────────────────────────────────
- *
- * O produto já avisa o ganho (`lead.won` → push ao dono do negócio). Numa
- * operação de pagamento na entrega, porém, o ganho é a ENTREGA — e o momento
- * que pede ação da equipe vem antes: o cliente confirmou o pedido com todos os
- * dados e alguém precisa separar e despachar. Qual etapa é essa é decisão da
- * organização; o código só obedece a marca.
- *
- * ─── Por que `kind = 'other'` e `ref_kind = 'lead'` ─────────────────────────
- *
- * `other` já existe no vocabulário do banco e já tem destino "Abrir negócio"
- * (`POLITICAS_DE_AVISO.other` em `lib/ai/inbox-destino.ts`). Um kind novo
- * exigiria reconstruir o CHECK de `agent_inbox_items`, que tem bloco único no
- * baseline — custo sem ganho para um aviso que é, por natureza, genérico.
- *
- * ─── Sem dado pessoal no texto ──────────────────────────────────────────────
- *
- * O título do negócio costuma ser o nome ou o telefone do cliente. O aviso diz
- * só a ETAPA e aponta para o negócio: quem abre vê o resto com a permissão que
- * tem, e a anonimização (LGPD) não precisa alcançar esta linha.
- *
- * O texto sai no idioma da ORGANIZAÇÃO, porque a Central mostra título e corpo
- * como foram gravados (`./aviso-de-etapa.ts`).
  */
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
@@ -42,10 +18,7 @@ const resultado = (status: HandlerResult["status"], detail?: string): HandlerRes
 
 /**
  * Falha do banco é `error`, não `retry`: o `retry` do dreno é o reagendamento
- * BENIGNO (janela de envio, espera de rede) e não conta tentativa — uma falha
- * que não passa ficaria girando para sempre. Com `error`, o dreno aplica o
- * backoff, conta a tentativa e, no teto, marca o evento morto e avisa na
- * Central (`lib/event-log/drain.ts`).
+ * BENIGNO (janela de envio, espera de rede) e não conta tentativa — uma falha …
  */
 const falhou = (detail: string): HandlerResult => ({ consumer_key: CONSUMER_KEY, status: "error", detail });
 

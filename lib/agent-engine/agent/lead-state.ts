@@ -1,21 +1,4 @@
-/**
- * lead_state — estado do funil por lead (F2-10; migration 0008).
- *
- * Doutrina (feature list / Anthropic aplicada ao lead): o modelo MARCA avanços
- * via tool `update_lead_state`; ele nunca redefine nem regride livremente. A
- * máquina de estados vive AQUI, no código (regra dura nº 9 — comportamento
- * crítico é determinístico): transição inválida vira erro de ENSINO pt-br
- * citando o estágio atual e os avanços válidos, nunca gravação silenciosa.
- *
- * Grafo v0 FIXO (não é knob por org — parametrização por tenant é F5):
- *   new → contacted → qualifying → qualified → negotiating → won | lost
- *   `lost` é alcançável de qualquer estágio ativo; won/lost são terminais.
- *
- * Payload da tool é whitelisted por Zod .strict(): campo extra (tenant_id/
- * lead_id/stage_id forjado, __proto__…) é REJEITADO com ensino — nunca stripped
- * em silêncio (stripping esconderia o ataque do modelo-professor). tenant/lead
- * vêm SEMPRE do runtime (row do job), jamais do payload.
- */
+/** lead_state — estado do funil por lead (F2-10; migration 0008). */
 import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
@@ -63,15 +46,7 @@ export const updateLeadStateInputSchema = z.strictObject({
 export type UpdateLeadStateInput = z.infer<typeof updateLeadStateInputSchema>;
 
 // "Responder o cliente" não é próxima ação: o agente já responde a cada
-// mensagem, e a frase ocuparia a faixa do card (a proposta, com Aprovar e
-// Ignorar) sem dizer nada a quem vende — escondendo "esfriando", a retomada e a
-// probabilidade, que moram na MESMA faixa (`lib/kanban/card-state.ts`).
-//
-// Só a frase VAZIA cai aqui: um verbo de resposta + palavras de enchimento, e
-// nada mais. "Responder ao cliente com o orçamento do modelo X" tem conteúdo e
-// passa. As listas são curtas de propósito: o alvo é a frase que não diz nada,
-// não julgar o texto do modelo. Verbos e substantivos aqui valem em espanhol
-// também ("Responder al cliente"), idioma em que o agente igualmente opera.
+// mensagem, e a frase ocuparia a faixa do card (a proposta, com Aprovar e …
 const VERBOS_DE_RESPOSTA = new Set(['responder', 'atender', 'retornar', 'respond', 'reply', 'answer', 'serve']);
 const SO_FIGURANTES = new Set([
   'cliente',
@@ -122,13 +97,7 @@ const DE_LIGACAO = new Set([
   'latest',
 ]);
 
-/**
- * A frase é só "responder o cliente" (ou equivalente): não é próxima ação.
- *
- * Sem acento e sem caixa, porque o modelo escreve "Responder à dúvida do
- * cliente", "responder ao cliente." e "Atender o lead" para dizer a MESMA coisa:
- * a resposta que ele já dá sozinho a cada mensagem.
- */
+/** A frase é só "responder o cliente" (ou equivalente): não é próxima ação. */
 export function proximaAcaoGenerica(texto: string): boolean {
   const [verbo, ...resto] = texto
     .normalize('NFD')
@@ -204,9 +173,7 @@ export function zodIssuesSummary(error: z.ZodError): string {
 }
 
 // Zod v4 DROPA chaves __proto__ silenciosamente (hardening próprio) em vez de
-// acusá-las em unrecognized_keys — aqui o acceptance exige REJEIÇÃO com ensino
-// (strip silencioso esconderia o ataque do modelo-professor), então a checagem
-// é explícita, antes do parse, recursiva no payload raso da tool.
+// acusá-las em unrecognized_keys — aqui o acceptance exige REJEIÇÃO com ensino …
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function findForbiddenKey(value: unknown): string | null {
@@ -239,12 +206,7 @@ export async function getLeadState(
 
 /**
  * Aplica um update marcado pelo modelo: valida whitelist + transição, faz upsert
- * do estado e (se houve avanço) grava a transição no histórico — upsert e append
- * num ÚNICO statement (CTE), atômico sem plumbing de transação.
- *
- * Idempotente: stage igual ao atual → no-op amigável (retry do run não assusta o
- * modelo nem duplica histórico). ponytail: read-then-write sem lock — a fila tem
- * lane por lead (F2-03), turnos do mesmo lead nunca correm em paralelo.
+ * do estado e (se houve avanço) grava a transição no histórico — upsert e append …
  */
 export async function applyLeadStateUpdate(
   db: Queryable,
@@ -262,9 +224,7 @@ export async function applyLeadStateUpdate(
   const input = parsed.data;
 
   // A frase que não diz nada não é gravada — o resto da chamada vale (a mesma
-  // chamada pode marcar avanço de estágio) e o modelo recebe o aviso na resposta
-  // da ferramenta. Não gravar é também o que impede `next_action_seq` de andar:
-  // a proposta que a pessoa está vendo no card continua sendo a mesma.
+  // chamada pode marcar avanço de estágio) e o modelo recebe o aviso na resposta …
   const generica = typeof input.next_action === 'string' && proximaAcaoGenerica(input.next_action);
   const novaProximaAcao = generica ? undefined : input.next_action;
 
@@ -288,15 +248,7 @@ export async function applyLeadStateUpdate(
     novaProximaAcao !== undefined ? novaProximaAcao : (current?.next_action ?? null);
 
   // `next_action_seq` só avança quando a próxima ação é REESCRITA nesta chamada
-  // ($6), e avança mesmo que o texto novo seja idêntico ao anterior: é o que
-  // distingue "a mesma proposta" de "a mesma frase". A autorização humana
-  // carrega este número e a execução o compara — comparar o texto deixaria
-  // passar a proposta reescrita com as mesmas palavras, e comparar `updated_at`
-  // recusaria autorização válida a cada escrita de estágio ou BANT.
-  //
-  // Este é o ÚNICO caminho de escrita de `next_action`, então o incremento tem
-  // um lugar só. Trigger não serviria: do lado do banco, "escreveu o mesmo
-  // valor de novo" é indistinguível de "não escreveu".
+  // ($6), e avança mesmo que o texto novo seja idêntico ao anterior:
   const upsert = `
     insert into lead_state (organization_id, contact_id, stage, qualification, next_action, next_action_seq)
     values ($1, $2, $3, $4::jsonb, $5, case when $6::boolean then 1 else 0 end)
@@ -339,8 +291,7 @@ export async function applyLeadStateUpdate(
       ? `the lead is already in "${currentStage}" — nothing to change in the stage.`
       : `state updated (stage stays "${currentStage}").`;
   // O aviso vai na `message`, que é de onde o modelo lê o desfecho da
-  // ferramenta. Recusar a chamada inteira seria pior: o avanço de estágio que
-  // veio junto é legítimo e se perderia por causa de um campo de texto.
+  // ferramenta. Recusar a chamada inteira seria pior:
   const avisoDaGenerica = generica
     ? " The next action was NOT saved: replying to the customer is what you already do with every message. Save next_action only when there's a concrete action (what, and by when); without one, don't send the field."
     : '';

@@ -1,16 +1,6 @@
 /**
  * Playbook em camadas versionado com carga por ponteiro (F2-07; blueprint 4.4/8.8,
  * linha 176; CLAUDE.md regra dura nº 10).
- *
- * - Conteúdo mora em `playbook_versions` (imutável — trigger no banco veta UPDATE;
- *   mudança = versão nova). O espelho em git (`playbooks/`) guarda seeds/templates.
- * - `loadPlaybook(db, tenantId)` resolve os PONTEIROS (playbook_pointers) no início
- *   de CADA run e concatena plataforma→tenant→campanha de forma determinística
- *   byte-a-byte (mesmas versões ⇒ mesmo output; nada volátil — regra dura nº 15,
- *   o prefixo de cache da F2-17 depende disso). Nenhum cache em memória: mover o
- *   ponteiro ⇒ o próximo run já monta o prompt novo, sem restart.
- * - Regra dura NUNCA vive no playbook (vai pro hook) — disciplina de conteúdo,
- *   validada em revisão; aqui só forma (≤200 linhas, seções nomeadas).
  */
 import type pg from 'pg';
 
@@ -80,9 +70,7 @@ export async function insertPlaybookVersion(
 
 /**
  * Move o ponteiro do escopo (tenant, layer) para uma versão — é O deploy e O
- * rollback (segundos, sem restart). Escopo e camada vêm DA VERSÃO no próprio SQL
- * (fonte confiável), nunca de payload: apontar para versão de outro tenant/camada
- * é impossível por construção.
+ * rollback (segundos, sem restart).
  */
 export async function setPlaybookPointer(
   db: pg.Pool,
@@ -109,9 +97,7 @@ export async function setPlaybookPointer(
 
 /**
  * Resolve os ponteiros e monta o prompt do run. Chamada no início de CADA run —
- * sem cache de processo, de propósito: ponteiro movido = próximo run já vê a
- * versão nova com o daemon vivo (blueprint 8.8).
- * Plataforma é obrigatória (compliance); tenant/campanha entram se apontadas.
+ * sem cache de processo, de propósito:
  */
 export async function loadPlaybook(
   db: pg.Pool,
@@ -119,9 +105,7 @@ export async function loadPlaybook(
   opts?: {
     /**
      * Fase 2B: system_prompt da versão PUBLICADA do agente (tela ai/agents)
-     * SUBSTITUI a camada tenant do playbook — a tela é a fonte de verdade da
-     * persona da org; a camada platform (compliance) continua obrigatória e
-     * sempre à frente.
+     * SUBSTITUI a camada tenant do playbook — a tela é a fonte de verdade da …
      */
     agentLayer?: string;
   },
@@ -162,8 +146,7 @@ export async function loadPlaybook(
 
 /**
  * Serialização determinística byte-a-byte: ordem FIXA plataforma→tenant→campanha,
- * marcador estável por camada, conteúdo verbatim. NADA volátil (timestamp, id de
- * run, ordem de Map) entra aqui — mesmas versões ⇒ mesmo sha256.
+ * marcador estável por camada, conteúdo verbatim.
  */
 export function composePlaybook(
   layers: ReadonlyArray<{ layer: PlaybookLayer; content: string }>,

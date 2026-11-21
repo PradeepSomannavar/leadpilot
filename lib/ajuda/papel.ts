@@ -1,42 +1,4 @@
-/**
- * A AJUDA DIZ O QUE O PAPEL PODE FAZER (issue #3567, fatia F2).
- *
- * ─── Por que existe, se o índice já filtra por papel ──────────────────────
- *
- * `blocosVisiveis` (lib/ajuda/hub.ts) mostra os atalhos que a PESSOA alcança —
- * bom para "onde eu clico", mudo para "o que eu posso aqui". Quem entra como
- * `viewer` vê o Inbox na lista e não sabe se pode responder, assumir ou só
- * olhar; quem é `agent` não sabe que configurar o agente é do `manager`. A
- * dúvida não é sobre a tela, é sobre o próprio alcance — e ela acontece antes
- * de qualquer clique.
- *
- * ─── Cada frase tem de ser conferível ─────────────────────────────────────
- *
- * Todo poder aponta para a rota do catálogo que o sustenta (`href`). O vínculo
- * é pelo `href`, nunca por número de linha: linha fixa do catálogo envelhece a
- * cada tela nova. O teste `tests/unit/ajuda-diz-o-que-o-papel-pode` cobra duas
- * coisas, e é o que impede esta lista de virar FAQ inventado:
- *
- *   1. `poderes` só citam telas cujo `minRole` o papel REALMENTE alcança;
- *   2. `limites` só citam telas que o papel realmente NÃO alcança — o
- *      contrário seria esconder do usuário algo que ele pode abrir.
- *
- * Na tela, os `poderes` ainda passam pelo MESMO filtro do índice
- * (`destinosDaInterface`): porta que a empresa escondeu do menu não vira
- * atalho aqui.
- *
- * ─── `ai_operator` NÃO aparece ────────────────────────────────────────────
- *
- * Ele é o papel do AGENTE PUBLICADO, não de uma pessoa: existe só no token
- * efêmero e nunca em `user_organizations` (`lib/auth/types.ts:9`). Uma seção
- * "o que o seu papel pode fazer" para ele seria uma tela que ninguém abre.
- *
- * ─── Sem versão aqui, de propósito ────────────────────────────────────────
- *
- * Datar artigo é a fatia F4 e está no PR #3863 (`desde` por item do hub). Esta
- * fatia não duplica aquele campo: aqui o texto descreve o alcance do papel, que
- * muda quando muda o catálogo — e o teste acima reprova a divergência.
- */
+/** A AJUDA DIZ O QUE O PAPEL PODE FAZER (issue #3567, fatia F2). */
 
 import type { Role } from "@/lib/auth/types";
 
@@ -59,8 +21,7 @@ export interface AjudaDoPapel {
 
 /**
  * Os destinos citados. O `minRole` de cada um mora no catálogo
- * (`lib/navigation/catalogo.ts`), na entrada com o mesmo `href` — é por ele que
- * o teste confere o papel.
+ * (`lib/navigation/catalogo.ts`), na entrada com o mesmo `href` — é por ele que …
  */
 const DESTINO = {
   inbox: {
@@ -154,9 +115,7 @@ export const AJUDA_POR_PAPEL: Record<
 
 /**
  * O bloco do papel de quem está olhando. `null` quando não há papel (instalação
- * sem vínculo), quando o papel é `ai_operator` (papel de máquina) ou quando o
- * banco devolve um papel que este arquivo não conhece — degradar para "nada" é
- * melhor que prometer o que ninguém conferiu.
+ * sem vínculo), quando o papel é `ai_operator` (papel de máquina) ou quando o …
  */
 export function ajudaDoPapel(papel: Role | string | null | undefined): AjudaDoPapel | null {
   if (!papel || papel === "ai_operator") return null;

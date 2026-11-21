@@ -1,6 +1,4 @@
-/**
- * MCP read tool — crm_list_pipelines (Spec 11 §3.1).
- */
+/** MCP read tool — crm_list_pipelines (Spec 11 §3.1). */
 import { z } from "zod";
 
 import { listPipelinesHandler } from "@/app/api/v1/pipelines/_handler";
@@ -51,14 +49,7 @@ const forecastInputShape = {
 
 /**
  * A previsão ponderada de UM funil (issue #1535) — a MESMA regra da rota REST
- * `GET /api/v1/pipelines/[id]/forecast`, porque duas réguas para a mesma conta
- * divergem no primeiro ajuste de probabilidade.
- *
- * ⚠️ AQUI O CLIENTE É O DO CONTEXTO (service-role, bypassa RLS), então o
- * isolamento vem do filtro explícito de `organization_id` dentro de
- * `carregarPrevisao`. A rota REST usa o client de SESSÃO de propósito: é ela
- * que tem de respeitar `visibility_mode = "own"` (migration 0036) para um
- * atendente ver só a previsão dos próprios negócios.
+ * `GET /api/v1/pipelines/[id]/forecast`, porque duas réguas para a mesma conta …
  */
 export const crmGetPipelineForecast: McpToolDefinition<typeof forecastInputShape> = {
   name: "crm_get_pipeline_forecast",

@@ -1,15 +1,4 @@
-/**
- * O BURACO QUE FAZ UM INBOUND SER RETORNO, não conversa em curso.
- *
- * Silêncio é AUSÊNCIA de inbound por X. Retorno é a CHEGADA de um inbound
- * depois desse X. Os dois leem o mesmo fato (quando o cliente falou pela
- * última vez), mas o instante de agir é o oposto — e por isso a conta vive
- * num módulo que nenhum dos dois motores pode distorcer.
- *
- * A unidade na tela é escolha do operador (minutos / horas / dias). O fio
- * guarda SÓ minutos, igual ao gatilho de silêncio: duas verdades (valor +
- * unidade) divergem na primeira edição. A tela reconstrói a unidade na leitura.
- */
+/** O BURACO QUE FAZ UM INBOUND SER RETORNO, não conversa em curso. */
 
 export const UNIDADES_DE_LIMIAR = ["minutes", "hours", "days"] as const;
 export type UnidadeDeLimiar = (typeof UNIDADES_DE_LIMIAR)[number];

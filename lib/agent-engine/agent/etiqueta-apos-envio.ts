@@ -1,19 +1,6 @@
 /**
  * Depois de o `send_message` com `produto_codigo` SAIR, o produto vira etiqueta
  * do negócio (a regra e o porquê estão em `lib/leads/etiqueta-do-produto-apresentado.ts`).
- *
- * Mora fora do `execute` do `send_message` por uma razão só: aquele `execute`
- * é uma closure do turno sem ponto de injeção barato, e as três garantias que
- * importam aqui precisam ser provadas por COMPORTAMENTO, não por leitura do
- * fonte —
- *
- *   1. só etiqueta o que o canal disse que ENVIOU (`sent`/`already_sent`):
- *      prévia, veto, fila, bloqueio e falha não são produto apresentado;
- *   2. NUNCA lança: a mensagem ao cliente já saiu quando isto roda, e uma
- *      exceção aqui viraria erro da ferramenta — o modelo leria "falhou" sobre
- *      uma mensagem entregue e mandaria de novo;
- *   3. o que aconteceu vai para o log do turno — etiquetou, por que não
- *      etiquetou, ou o erro.
  */
 import type pg from 'pg';
 

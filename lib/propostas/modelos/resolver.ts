@@ -34,10 +34,7 @@ function mapeiaSecoes(linhas: LinhaDeModelo["sections"]): SecaoDoModelo[] {
 
 /**
  * A cópia da organização SEMPRE vence quando existe (decisão #15 da spec de
- * modelos: cópia nunca auto-atualiza a partir da base). Sem cópia, cai no
- * catálogo do código. Sem os dois, `null` — quem chama decide o que mostrar;
- * este resolvedor não lança para "modelo não encontrado", que não é erro de
- * sistema.
+ * modelos: cópia nunca auto-atualiza a partir da base).
  */
 export async function resolverModelo(
   db: SupabaseClient,
@@ -64,10 +61,7 @@ export async function resolverModelo(
   }
 
   // Achado Important da revisão final da M0: `MODELOS_BASE[slug]` sozinho
-  // devolve propriedades HERDADAS de Object.prototype para slugs como
-  // "constructor" ou "toString" — um objeto sem slug/version/sections,
-  // travestido de modelo encontrado. `Object.hasOwn` restringe à própria
-  // chave do catálogo.
+  // devolve propriedades HERDADAS de Object.prototype para slugs como …
   if (!Object.hasOwn(MODELOS_BASE, slug)) return null;
   // hasOwn acima já prova que a chave existe — o índice do TS não sabe disso.
   const base = MODELOS_BASE[slug]!;

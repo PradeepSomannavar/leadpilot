@@ -7,20 +7,7 @@ import {
   lerEscolhaNoEnvio,
   type EscolhaNoEnvio,
 } from "@/lib/agenda/escolha-no-envio";
-/**
- * Ação `send_ai_message` — "Mensagem escrita pela IA".
- *
- * Irmã de `send_whatsapp_message`: MESMAS guardas (contato, opt-out, janela de
- * envio do número, cap diário, espaçamento) e MESMO caminho de saída
- * (`sendMessageHandler`). A única diferença é de onde vem o texto — de um
- * agente publicado que leu o formulário, em vez de um template com
- * `{{nome}}`.
- *
- * As guardas são importadas da irmã de propósito. Reescrevê-las aqui faria a
- * ação nova nascer sem o conserto que a antiga acabou de receber (o desfecho
- * derivado do estado real da mensagem) — que é exatamente o modo de falha que
- * este repo já pagou antes: conserto por instância, não por classe.
- */
+/** Ação `send_ai_message` — "Mensagem escrita pela IA". */
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
@@ -51,9 +38,7 @@ const TIPO = "send_ai_message";
 
 /**
  * O cliente escreveu e ainda não foi respondido? É a mesma pergunta que o turno
- * do agente faz (`temMensagemDoClienteSemResposta`): a última mensagem da
- * conversa é dele. A leitura que falha vale como "esperando": o piso é a
- * passagem à equipe, que era o comportamento de antes — nunca o silêncio.
+ * do agente faz (`temMensagemDoClienteSemResposta`):
  */
 async function clienteEsperaResposta(ctx: ActionCtx, conversationId: string): Promise<boolean> {
   try {
@@ -72,12 +57,7 @@ async function clienteEsperaResposta(ctx: ActionCtx, conversationId: string): Pr
   }
 }
 
-/**
- * #3813 — o pulo por compromisso é `skipped` COM MOTIVO, não falha.
- *
- * Devolver `null` para "não é pulo" mantém os dois `catch` deste arquivo (o da
- * geração do texto e o do envio) com o desfecho que já tinham.
- */
+/** #3813 — o pulo por compromisso é `skipped` COM MOTIVO, não falha. */
 function puloPorAgenda(err: unknown): ActionResultDetail | null {
   if (!(err instanceof AgendaPuladoError)) return null;
   return {
@@ -91,10 +71,7 @@ async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): P
   const escolha = lerEscolhaNoEnvio(config);
   const contato = checarGuardasDeContato(ctx);
   // A GUARDA VEM ANTES DA ESPERA (#4365) — a irmã `send_whatsapp_message` tem o
-  // mesmo conserto e o mesmo motivo: contato que a ação recusaria não tem o que
-  // esperar, e adiar esconderia o motivo real (`contact_blocked`, `no_phone`)
-  // atrás de `fora_da_janela_de_envio`. Quem passa na guarda continua adiando
-  // pela régua do número logo abaixo.
+  // mesmo conserto e o mesmo motivo:
   if (!contato.ok) return null;
   const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contato.contact.id])).get(contato.contact.id)!;
   if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
@@ -119,22 +96,18 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   }
 
   // Guardas compartilhadas com send_whatsapp_message — ver guarda-do-contato.ts
-  // (esta ação nasceu sem o gate de consentimento que a irmã recebeu em
-  // 2026-08-25; a promessa do cabeçalho deste arquivo já dizia "mesmas
-  // guardas... importadas da irmã", e agora é verdade).
+  // (esta ação nasceu sem o gate de consentimento que a irmã recebeu em …
   const guarda = checarGuardasDeContato(ctx);
   if (!guarda.ok) return { type: TIPO, status: "skipped", detail: { reason: guarda.reason } };
   const contact = guarda.contact;
 
   // #3813 — a escolha do passo da regra, no MESMO objeto para a guarda daqui e
-  // para a do handler de envio (escolha que vale só na primeira é desfeita pela
-  // segunda).
+  // para a do handler de envio (escolha que vale só na primeira é desfeita pela …
   const escolha: EscolhaNoEnvio = lerEscolhaNoEnvio(config);
   const contextoDeEnvio = { organizationId: ctx.organizationId, contactId: contact.id, escolhaNoEnvio: escolha };
 
   // Esta ação abre um primeiro contato e por isso ainda não tem conversa para
-  // passar pelo gate comum. No pré-go-live ela precisa parar AQUI, antes da
-  // chamada paga ao modelo e antes de criar qualquer mensagem.
+  // passar pelo gate comum.
   try {
     const acesso = await decidirPreGoLiveDoCanalViaSupabase(ctx.admin, {
       organizationId: ctx.organizationId,
@@ -199,9 +172,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     // #3813 — pulo por compromisso (escolha `nao_enviar`) antes da causa genérica.
     const pulo = puloPorAgenda(err);
     if (pulo) return pulo;
-    // Teto de gasto atingido, credencial inválida, provider fora. A causa vai
-    // inteira para o registro do run — é o que a tela mostra a quem pergunta
-    // "por que a IA não escreveu?".
+    // Teto de gasto atingido, credencial inválida, provider fora.
     const causa = mensagemDeErro(err);
     logger.error("[automation.send_ai_message] a IA não conseguiu escrever", {
       organizationId: ctx.organizationId,
@@ -217,44 +188,15 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     const conversationId = boundary.conversation_id;
     await assertServiceBoundarySupabase(ctx.admin, boundary);
     // ELEGIBILIDADE: a IA vai FALAR com este contato agora, por decisão de uma
-    // regra de automação (tipicamente o `lead.created` de um formulário). Isso o
-    // torna elegível para a resposta dele ser atendida — sem isto, no gate
-    // `allowlist` a IA abriria a conversa e ignoraria o retorno do lead.
+    // regra de automação (tipicamente o `lead.created` de um formulário).
     await autorizarContatoParaIA(ctx.admin, {
       organizationId: ctx.organizationId,
       contactId: contact.id,
       reason: `automacao:${ctx.ruleId}`,
     });
 
-    // ─── #3274 — A RESTRIÇÃO COMERCIAL, TAMBÉM AQUI ──────────────────────────
-    //
     // Esta ação escreve com IA e entrega por `sendMessageHandler` sem atravessar
-    // a cadeia `before_send`. Nas outras portas que falam com o cliente, o gate
-    // `commercial_restriction` barra o corpo com preço e passa a conversa para a
-    // equipe (`#2877`, levado adiante pelo `#3270`). Sem esta régua, a automação
-    // entregava exatamente o preço que a cadeia barra no `send_message` — o mesmo
-    // defeito que o atalho do texto fixo do follow-up tinha, e o motivo desta
-    // régua aqui ser a MESMA das outras portas, não uma cópia.
-    //
-    // A regra e a falha FECHADA vivem em `lib/escalacao/assunto-comercial.ts`
-    // (o dono): `restricaoComercialBarra` só vai ao banco quando o corpo tem cara
-    // de preço, e leitura que estoura vale como camada LIGADA. O desfecho é o do
-    // veto de lá: motivo `commercial_requires_human`. Desde a Spec 34 só passa
-    // a conversa para a equipe quando o cliente tem mensagem esperando; sem
-    // ela, o texto é reescrito (bloco logo abaixo).
-    //
-    // Fica DEPOIS de `autorizarContatoParaIA` de propósito: o orquestrador só
-    // passa bot→humano uma conversa que a IA poderia estar atendendo agora, e no
-    // gate `allowlist` é este carimbo que a torna elegível. Antes dele, o pedido
-    // viraria um silêncio — nem a mensagem, nem a equipe avisada.
-    // ─── Spec 34 — barrado, a automação reescreve UMA vez e não passa à equipe ──
-    //
-    // Esta ação dispara por regra (formulário, tag, etapa): quando chega aqui o
-    // cliente NÃO perguntou nada — o texto com preço foi invenção da IA. Passar a
-    // conversa para a equipe por isso pausava o automático de quem nunca pediu.
-    // Agora a IA escreve de novo, avisada do que a trava apontou; se a segunda
-    // também for barrada, nada é enviado, a conversa segue com a IA, e a aba
-    // Atividade mostra os dois textos e o trecho.
+    // a cadeia `before_send`.
     const barra = (corpo: string) =>
       restricaoComercialBarra(
         corpo,
@@ -269,9 +211,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     let vetoAnterior: { texto_barrado: string; trecho: string | null } | null = null;
     if (await barra(texto)) {
       // `message.received` também dispara automação: ali o cliente PERGUNTOU, e
-      // reescrever sem passar à equipe o deixaria sem resposta e sem ninguém
-      // sabendo. Com mensagem dele esperando, vale a regra do turno do agente:
-      // a passagem segue como sempre, agora com o motivo próprio.
+      // reescrever sem passar à equipe o deixaria sem resposta e sem ninguém …
       if (await clienteEsperaResposta(ctx, conversationId)) {
         logger.info("[automation.send_ai_message] mensagem não enviada — restrição comercial, cliente esperando resposta", {
           organizationId: ctx.organizationId,
@@ -353,9 +293,6 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         serviceBoundary: boundary,
         proactiveContext: contextoDeEnvio,
         // Disparada por regra, ESCRITA pela IA: o carimbo segue a autoria (#652).
-        // O `agent_id` é o agente publicado que escreveu (#3373) — sem ele, a
-        // assinatura `por_agente` (#3310) não tem como saber quem assina e caía
-        // no `nome_ia`, porque o `id` do ator é a REGRA, não o agente.
         actor: {
           type: "webhook_source",
           id: ctx.ruleId,
@@ -375,8 +312,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       conversationId,
     );
     // O texto gerado entra no detalhe: sem ele, quem lê a Atividade não tem como
-    // saber SE a instrução que escreveu produziu a mensagem que queria — e
-    // ajustar a instrução às cegas é o que faz o dono desistir da IA.
+    // saber SE a instrução que escreveu produziu a mensagem que queria — e …
     desfecho.detail = {
       ...(desfecho.detail ?? {}),
       texto_gerado: texto,

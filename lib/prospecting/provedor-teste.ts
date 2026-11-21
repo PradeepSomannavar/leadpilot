@@ -1,27 +1,4 @@
-/**
- * F5 da #1758 — O PROVEDOR DE TESTE: determinístico, local, sem rede.
- *
- * ─── POR QUE ELE EXISTE ────────────────────────────────────────────────────
- *
- * Antes desta fatia, o caminho da busca só podia ser coberto de duas formas:
- * batendo na Apify (gasta crédito real do time) ou não cobrindo. Com a
- * interface separada (`ProvedorDeBusca`), um provedor local permite rodar os
- * testes de prospecção do CI sem gastar crédito da Apify e sem depender de
- * rede externa — é literalmente o que a issue pede em F5.
- *
- * ─── DETERMINISMO, NÃO ALEATORIEDADE ───────────────────────────────────────
- *
- * Nada aqui lê `Date`, `Math.random` ou rede. A execução codifica a BUSCA
- * dentro do próprio id (`teste:<base64url>`), e é dela que `readSearch` e
- * `readResults` reconstroem os resultados — mesma entrada, mesma saída, em
- * qualquer máquina e em qualquer ordem. Sem estado também: não há servidor
- * onde memorizar a busca, então o id é a memória.
- *
- * Os itens saem no formato que `normalizeProspect()` (`schema.ts:57`) já
- * entende — os nomes do Google Maps. O tradutor por provedor é a F3, fora do
- * escopo desta fatia; até lá, o provedor de teste fala a língua do normalizador
- * da casa em vez de inventar uma segunda.
- */
+/** F5 da #1758 — O PROVEDOR DE TESTE: determinístico, local, sem rede. */
 import { ProspectingError } from "./provider";
 import type { ProvedorDeBusca } from "./provedor";
 import type { SearchInput } from "./schema";
@@ -64,8 +41,7 @@ function decodificar(id: string, natureza: string): BuscaCodificada {
 
 /**
  * Empresas fictícias, estáveis e contáveis: `limit` itens, sempre os mesmos,
- * sempre no mesmo ordem. O telefone é brasileiro de propósito — é o único
- * formato que `normalizeProspect()` aceita sem inventar número estrangeiro.
+ * sempre no mesmo ordem.
  */
 function itens(carga: BuscaCodificada): Record<string, unknown>[] {
   const total = Math.min(carga.limit, 100);

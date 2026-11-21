@@ -1,23 +1,4 @@
-/**
- * Server guard for /admin/* (Super-Admin Platform sub-product).
- *
- * Flow:
- *  1. Validate JWT via getUser() (NEVER getSession on backend per CLAUDE.md).
- *  2. Confirm row in platform_admins (active = no revoked_at).
- *  3. Enforce MFA AAL2 if `mfa_required` (default true for platform admins).
- *
- * Redirects:
- *  - no user        → /login?next=/admin
- *  - no row         → /admin/forbidden
- *  - aal1 + (required OU fator cadastrado) → /login/mfa?next=<caminho atual de
- *    /admin> numa tela;
- *    numa rota, 403 `mfa_required` (ver `desafioDeMfa`)
- *
- * The middleware already does an early `fn_is_platform_admin` RPC check;
- * this helper performs the authoritative server-side validation inside the
- * /admin layout (where redirects are cheap, DB calls are allowed in Node
- * runtime, and we have access to AAL state).
- */
+/** Server guard for /admin/* (Super-Admin Platform sub-product). */
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
@@ -62,8 +43,7 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
   }
 
   // Quem TEM fator prova nesta sessão, exigido ou não pela política — a mesma
-  // regra de `mfaEmDivida`. Os fatores vêm do `getUser()` acima, já validado no
-  // servidor: nenhuma leitura a mais.
+  // regra de `mfaEmDivida`.
   const temFator = !!user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified");
   if (paRow.mfa_required || temFator) {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -82,14 +62,7 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
 
 /**
  * A sessão que não provou o fator: a TELA vai ao desafio, de volta para a página
- * do painel onde estava, e a ROTA responde 403 `mfa_required`, com um erro só.
- * O caminho vem do `x-pathname` do `proxy.ts`; fora de `/admin` (a URL de uma
- * rota de API) ou recusado por `safeNext`, o destino é `/admin`.
- *
- * O `digest` copiado do `redirect()` é o que o runtime do Next lê para
- * redirecionar o layout de `/admin`; a rota, que captura
- * o erro, o lê como a recusa nomeada (`falhaDaEscritaDePlatformAdmin`), e a
- * server action, como `{ ok: false, error: "mfa_required" }`.
+ * do painel onde estava, e a ROTA responde 403 `mfa_required`, com um erro só. …
  */
 async function desafioDeMfa(): Promise<never> {
   const caminho = (await headers()).get("x-pathname");
@@ -107,18 +80,7 @@ async function desafioDeMfa(): Promise<never> {
 // A classe mora no módulo sem `next/*` para o formulário ler a mesma frase.
 export { EscritaDePlatformAdminNegada };
 
-/**
- * `requirePlatformAdmin()` + o que a ESCRITA exige e a leitura não:
- * `scope === 'full'` (o `support_readonly` lê o painel e nada muda) e sessão sem
- * dívida de MFA (quem TEM fator prova nesta sessão).
- *
- * `requirePlatformAdmin` devolvia o scope sem impor; só `admin/tenants` POST e as
- * rotas de extensões conferiam. A cerca `tests/unit/admin-escrita-exige-scope-full.test.ts`
- * exige este helper em todo handler de escrita e em toda server action de admin.
- *
- * Mantém o contrato de `requirePlatformAdmin` (quem não é platform admin é
- * REDIRECIONADO); as duas recusas novas LANÇAM `EscritaDePlatformAdminNegada`.
- */
+/** `requirePlatformAdmin()` + o que a ESCRITA exige e a leitura não: */
 export async function requirePlatformAdminEscrita(): Promise<PlatformAdminContext> {
   const ctx = await requirePlatformAdmin();
   if (ctx.platformAdmin.scope !== "full") {
@@ -132,9 +94,7 @@ export async function requirePlatformAdminEscrita(): Promise<PlatformAdminContex
 
 /**
  * Resposta de rota para o que `requirePlatformAdmin` ou `requirePlatformAdminEscrita`
- * lançou — leitura e escrita. A recusa nomeada vira o seu código (`mfa_required`,
- * `forbidden_scope`); o resto (redirect de quem não é platform admin, sessão
- * ilegível) vira o 403 `forbidden` que as rotas de admin já davam.
+ * lançou — leitura e escrita.
  */
 export function falhaDaEscritaDePlatformAdmin(
   err: unknown,

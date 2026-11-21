@@ -1,7 +1,6 @@
 /**
  * A sessão enxerga este negócio? Lido pelo client da SESSÃO: a RLS de
- * `crm_leads` (`fn_can_view_lead`) decide, como nas rotas de negócio. As rotas
- * de inscrição escrevem com service_role, então perguntam aqui antes.
+ * `crm_leads` (`fn_can_view_lead`) decide, como nas rotas de negócio.
  */
 import { createClient } from "@/lib/supabase/server";
 

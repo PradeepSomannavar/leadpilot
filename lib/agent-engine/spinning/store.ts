@@ -1,13 +1,6 @@
 /**
  * Estado durável do gate de spinning (F2-12) — Postgres do harness, sobrevive a
- * restart. Irmão de `pacing/store.ts`:
- *   - `outbound_copies` (0011): a janela deslizante das copies enviadas por número
- *     (normalizada + hash), de onde `loadRecentCopies` lê as últimas N;
- *   - `channel_knobs.spinning_knobs` (jsonb, 0011): override por número; NULL ou
- *     shape inválido cai nos SPINNING_DEFAULTS conservadores (fail-closed + warn).
- *
- * `recordCopy` é o SEAM que a cadeia de envio (F2-13) chama após o accept do CRM —
- * NÃO integrado aqui (F2-12 é só o gate; a serialização por channel_session é da F2-13).
+ * restart.
  */
 import type { Logger } from '../obs/logger';
 import type { Queryable } from '../queue/queue';
@@ -16,10 +9,7 @@ import { hashNormalized, normalizeCopy, type RecentCopy } from './engine';
 
 /**
  * Valida o shape do jsonb de knobs (defesa em profundidade com o CHECK da 0011:
- * cobre linha legada / escritor externo). Não-objeto → null (o load usa defaults +
- * warn). Objeto → merge por campo sobre os defaults: campo ausente/errado usa o
- * default conservador silenciosamente (o CHECK só garante "é objeto"; campo a
- * campo é aqui). Regex inválido em allowlistPatterns é tratado no engine (não isenta).
+ * cobre linha legada / escritor externo).
  */
 function parseSpinningKnobs(value: unknown): SpinningKnobs | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -68,8 +58,7 @@ export async function loadSpinningKnobs(
 
 /**
  * Últimas `windowSize` copies do número (mais recentes primeiro) — a janela que o
- * engine compara. ORDER BY sent_at DESC LIMIT N é determinístico (a F2-13 serializa
- * o read-then-act por channel_session; aqui a leitura só precisa ser consistente).
+ * engine compara.
  */
 export async function loadRecentCopies(
   db: Queryable,
@@ -89,9 +78,7 @@ export async function loadRecentCopies(
 
 /**
  * Registra uma copy efetivamente enviada — SEAM da cadeia de envio (F2-13), após o
- * accept do CRM. Normaliza e guarda o hash aqui (a mesma normalização do gate).
- * A poda é `fn_expurgar_copias_enviadas_vencidas` (migration 0587, cron
- * `data-retention`), que nunca apaga as últimas `windowSize` do número.
+ * accept do CRM.
  */
 export async function recordCopy(
   db: Queryable,

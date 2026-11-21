@@ -1,28 +1,4 @@
-/**
- * A LEITURA DO CONTEXTO DO NEGÓCIO PARA O EVENTO (#4006).
- *
- * O commit do bloco é `lib/agenda/contexto-do-negocio.ts` (função pura). Aqui
- * mora o que ele não pode fazer: ler o banco.
- *
- * ─── De onde vem cada linha ────────────────────────────────────────────────
- *
- * - **Negócio:** o vinculo polimórfico `crm_lead_links` (`target_kind =
- *   'appointment'`). Compromisso sem vínculo devolve `null` — e o bloco inteiro
- *   não existe. Não há `lead_id` na linha do compromisso (DECISÃO 6).
- * - **Etapa:** `crm_stages.name`, pela mesma linha do negócio.
- * - **Produtos:** os itens da proposta do negócio. Vale a ACEITA; sem aceita, a
- *   ENVIADA mais recente. Rascunho, recusada, vencida e cancelada não entram:
- *   mandar para o cliente o que ele recusou é pior que não mandar nada.
- * - **Cliente e telefone:** a ficha do contato, pela régua de rótulo
- *   (`nomeDoContato`) e nunca por identificador técnico. Contato anonimizado
- *   (LGPD) não leva nome nem telefone.
- * - **Link:** `${NEXT_PUBLIC_APP_URL}/app/leads/<id>`, e só quando a instalação
- *   tem base configurada. Sem ela, a linha não aparece — um link relativo no
- *   celular de quem recebeu o convite não leva a lugar nenhum.
- *
- * ⚠️ NADA aqui pode derrubar a publicação. O evento é do compromisso; o bloco é
- * um acessório. Toda falha de leitura degrada para "sem contexto".
- */
+/** A LEITURA DO CONTEXTO DO NEGÓCIO PARA O EVENTO (#4006). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -40,13 +16,7 @@ function linkDoNegocio(leadId: string): string | null {
   return base ? `${base}/app/leads/${leadId}` : null;
 }
 
-/**
- * O contexto do negócio vinculado ao compromisso, ou `null` quando não há.
- *
- * Sem vínculo (`crm_lead_links`, `target_kind='appointment'`) não há bloco: o
- * evento do compromisso avulso continua sendo só o que a pessoa escreveu. É a
- * mesma resposta para falha de leitura — o acessório não derruba a publicação.
- */
+/** O contexto do negócio vinculado ao compromisso, ou `null` quando não há. */
 export async function carregarContextoDoNegocio(
   db: SupabaseClient,
   org: string,
@@ -162,20 +132,7 @@ function instante(p: { sent_at: string | null; created_at: string | null }): num
   return Number.isFinite(ms) ? ms : 0;
 }
 
-/**
- * O bloco que a descrição do evento leva no fim, ou `""` quando não leva.
- *
- * ⚠️ Só compromisso FUTURO ganha o bloco: o passado não se reescreve, e
- * reescrevê-lo seria disparar `sendUpdates` para todo cliente de compromisso
- * encerrado.
- *
- * O interruptor por tipo (`calendar_event_types.levar_dados_do_negocio`) é
- * DESLIGADO de fábrica (doc 272 = B) porque o cliente TAMBÉM é convidado quando
- * a ficha tem e-mail: atualizar o sistema não pode mandar nome, telefone e etapa
- * do funil para fora sem alguém decidir. Quem quer liga na tela do tipo; quem
- * desliga depois faz os compromissos futuros já publicados voltarem a levar só
- * o texto da pessoa.
- */
+/** O bloco que a descrição do evento leva no fim, ou `""` quando não leva. */
 export async function blocoDoNegocioDoEvento(
   db: SupabaseClient,
   org: string,
@@ -195,13 +152,7 @@ export async function blocoDoNegocioDoEvento(
   return montarBlocoDoNegocio(contexto);
 }
 
-/**
- * O interruptor do tipo, com o default do banco (desligado).
- *
- * Só `true` lido do banco leva o bloco. Tipo ausente (compromisso antigo,
- * bloqueio do Google), linha não achada e erro de leitura não têm decisão de
- * ninguém a respeitar e ficam no padrão de fábrica: dado do cliente não sai.
- */
+/** O interruptor do tipo, com o default do banco (desligado). */
 async function levarDadosDoNegocio(
   db: SupabaseClient,
   org: string,

@@ -1,17 +1,4 @@
-/**
- * A MÁQUINA DA ASSINATURA, PURA (spec cobrança do revendedor §3.2).
- *
- * `traduzirSituacao` diz em que estado a assinatura está a partir do que o
- * provedor respondeu na RELEITURA — nunca do corpo do webhook. `aplicarLeitura`
- * diz o que essa leitura muda na linha, com as regras de gravação:
- *   - a dívida é monotônica: `vencidaDesde` só recua, e só zera ao voltar a
- *     ativa/trial (cancelar e reassinar não reinicia o relógio);
- *   - o período pago nunca é apagado por leitura nula;
- *   - transição PARA ativa/trial zera o aviso da régua;
- *   - o plano agendado vira só quando um período novo foi PAGO, e morre com a
- *     assinatura que o carregava (cancelada, ou saindo de cancelada).
- * Sem banco e sem relógio: `lidoEm` é injetado. Quem grava é `sincronizar`.
- */
+/** A MÁQUINA DA ASSINATURA, PURA (spec cobrança do revendedor §3.2). */
 import type { Situacao } from "@/lib/cobranca/provedores/contrato";
 import type { ErroDeLeitura, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
 
@@ -53,12 +40,7 @@ export interface LeituraAplicada {
   readonly zerarAviso: boolean;
   /** true → `checkout_url = null, checkout_expira_em = null, checkout_sessao_id = null`. */
   readonly limparCheckout: boolean;
-  /**
-   * true → `plano_agendado_id = null` SEM tocar `plano_id` e sem audit de troca.
-   * Separado de `planoAplicado` porque quem grava só escreve o plano quando ele vira:
-   * sem este sinal o descarte ficaria só no retorno e o agendado velho viraria
-   * na renovação seguinte.
-   */
+  /** true → `plano_agendado_id = null` SEM tocar `plano_id` e sem audit de troca. */
   readonly descartarAgendado: boolean;
 }
 
@@ -78,16 +60,13 @@ export function aplicarLeitura(atual: AssinaturaAtual, s: Situacao, lidoEm: Date
   }
 
   // Período novo pago: o fim do período avançou com a assinatura em dia, OU o
-  // atraso acabou de ser pago — a Stripe abre o período novo ANTES de cobrar
-  // (past_due já traz o current_period_end novo), então pagar o atraso é pagar
-  // o período em que o plano agendado deveria valer.
+  // atraso acabou de ser pago — a Stripe abre o período novo ANTES de cobrar …
   const periodoNovoPago =
     estado === "ativa" &&
     s.proximoVencimento !== null &&
     (atual.proximoVencimento === null || s.proximoVencimento > atual.proximoVencimento || atual.estado === "em_atraso");
   // O agendado pertence à assinatura em que trocarPlano mexeu no preço. Cancelada,
-  // ela morreu; saindo de cancelada, a assinatura é NOVA e cobra o plano do checkout
-  // (inclusive cancelada → em_atraso → ativa). Nos dois lados o agendado é descartado.
+  // ela morreu;
   const assinaturaMorreu = estado === "cancelada" || atual.estado === "cancelada";
   const agendado = periodoNovoPago && !assinaturaMorreu ? atual.planoAgendadoId : null;
 

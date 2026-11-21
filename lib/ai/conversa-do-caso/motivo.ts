@@ -1,29 +1,4 @@
-/**
- * ERRO DO SEAM DE MODELO → CÓDIGO + FRASE ACIONÁVEL, para o chat do caso.
- *
- * ## Por que não reusar `motivoDaFalha` de `sugestao-de-resposta.ts`
- *
- * Aquele irmão conhece dois marcadores (`reply_no_agent`,
- * `reply_context_unavailable`) e os textos dele falam de "sugestão". Reusá-lo
- * aqui mandaria quem perguntou sobre um caso conferir a publicação de um agente
- * de canal, que não tem nada com isto.
- *
- * ## Por que esta tradução é OBRIGATÓRIA e não cosmética
- *
- * Os três primeiros erros abaixo acontecem ANTES do `try` de `runModelCall` —
- * sem chave de IA, modelo não habilitado, provider desconhecido — e por isso
- * **não geram linha em `llm_calls`**. A tela de Execuções não os mostra. Se a
- * rota não traduzir, a instalação FRESCA sem chave de IA mostra "Não foi
- * possível responder agora" e ninguém descobre que falta configurar — que é
- * exatamente o cenário de primeira impressão que a doutrina de QA Visual manda
- * testar primeiro e com o maior rigor.
- *
- * ## Por que a frase primária diz o GESTO
- *
- * Quem lê é a pessoa que ia decidir o caso, não quem administra a instalação.
- * A frase genérica diz o que ELA pode fazer (tentar de novo, e a quem levar o
- * código), em vez de descrever um estado do servidor que ela não controla.
- */
+/** ERRO DO SEAM DE MODELO → CÓDIGO + FRASE ACIONÁVEL, para o chat do caso. */
 import {
   LlmBudgetExceededError,
   LlmModelNotEnabledError,
@@ -32,8 +7,7 @@ import {
 } from "@/lib/agent-engine/edge/llm/run-model-call";
 
 // As frases moram em `frases.ts` e não aqui porque a TELA precisa delas sem ter
-// erro nenhum em mãos — ela lê `error_code` já gravado no banco — e este módulo
-// arrasta `pg` pelo import acima. Ver o cabeçalho de `frases.ts`.
+// erro nenhum em mãos — ela lê `error_code` já gravado no banco — e este módulo …
 import { FALHA_ACIONAVEL, FRASE_DA_FALHA } from "./frases";
 
 export interface MotivoDaConversa {

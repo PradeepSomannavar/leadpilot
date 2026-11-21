@@ -1,14 +1,4 @@
-/**
- * Carregador reutilizável de atendentes elegíveis (G5-02/G5-03 → G6-01/INB-12).
- *
- * A lógica de "quem pode receber uma conversa agora" (disponível ∧ dentro do
- * horário ∧ com folga) vivia inline no worker de roteamento. G6-01 unifica: o
- * mesmo cálculo alimenta o worker (cron), o handoff v2 (crm_request_human_handoff)
- * e o crm_get_queue_status — UM algoritmo, não três divergentes.
- *
- * O client é injetado (worker passa admin; tools MCP passam ctx.supabase admin),
- * mantendo a org-scoping explícita em toda query (service role bypassa RLS).
- */
+/** Carregador reutilizável de atendentes elegíveis (G5-02/G5-03 → G6-01/INB-12). */
 import type { Json } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -36,9 +26,7 @@ export class InvalidRoutingSector extends Error {
 
 /**
  * A fila existe e está aberta agora? Janela vazia (`{}`) = 24/7 — janela existe
- * para RESTRINGIR, igual à jornada da pessoa. Quem chama usa o `open=false`
- * para ADIAR a entrega (o worker já reenfileira sem elegível), nunca para
- * descartar a conversa.
+ * para RESTRINGIR, igual à jornada da pessoa.
  */
 export async function loadSectorWindow(
   supabase: SupabaseClient,
@@ -91,9 +79,7 @@ export async function loadEligibleAttendants(
   }
 
   // (migration 9062) FILA: existe ∧ está aberta ∧ só quem é membro recebe.
-  // A restrição do número, quando existe, continua valendo em cima: a fila é
-  // interseção, não substituição — quem responde pelo setor mas não pelo número
-  // não recebe por este caminho, e vice-versa.
+  // A restrição do número, quando existe, continua valendo em cima:
   if (scope.kind === "sector") {
     const { data: sector, error: sectorError } = await supabase.from("attendant_sectors")
       .select("id, schedule").eq("organization_id", organizationId).eq("id", scope.sectorId).maybeSingle();
@@ -159,8 +145,7 @@ export async function loadEligibleAttendants(
       .eq("conversations.channel_session_id", scope.channelSessionId);
   } else if (scope.kind === "sector") {
     // Rodízio da FILA: "quem recebeu há mais tempo" dentro da própria fila — sem
-    // isso, uma pessoa que acabou de receber 5 conversas pelo outro setor
-    // apareceria como a mais antiga desta fila e levaria a próxima.
+    // isso, uma pessoa que acabou de receber 5 conversas pelo outro setor …
     history = history.eq("conversations.organization_id", organizationId)
       .eq("conversations.sector_id", scope.sectorId);
   }

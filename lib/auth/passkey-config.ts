@@ -1,33 +1,4 @@
-/**
- * PASSKEY (WebAuthn via GoTrue) — a configuração self-host e a cerâmica binária.
- *
- * A issue #1164 propõe passkey como segundo fator ao lado do TOTP. O GoTrue
- * (v2.186+) já traz o fator `webauthn` desligado por configuração, e a RP
- * (Relying Party) de uma instalação self-host é DOMÍNIO PRÓPRIO — não pode ser
- * hardcode. Este módulo é a única fonte da verdade para:
- *
- *   1. `configPasskeyDoAmbiente` — se a instalação ligou o provider (gate). É
- *      EXATAMENTE o "não registrar provider que só sabe falhar": se o operador
- *      não ligou as chaves, a UI não oferece passkey e as server actions falham
- *      FECHADO. O que as flags NÃO protegem é o lado do GoTrue — ele precisa de
- *      `GOTRUE_MFA_WEB_AUTHN_ENROLL_ENABLED`/`_VERIFY_ENABLED` e do RP vindo
- *      desse mesmo env. As duas pontas têm que bater; esta ponta decide a UI.
- *
- *   2. `temSegundoFatorVerificado` — o conceito de "MFA cadastrado" do app já
- *      viu só TOTP (`isMfaEnrolled`). Um fator webauthn verificado ELEVA aal2
- *      como o TOTP (é um fator real), então a mesma pergunta precisa contar os
- *      dois. Extrair para função pura é o que permite testar isso sem rede.
- *
- *   3. Transporte binário servidor↔navegador. A cerimônia WebAuthn roda só no
- *      navegador (`navigator.credentials`), mas os fatores vivem na sessão do
- *      servidor (cookie httpOnly — ver `lib/supabase/browser.ts`). As server
- *      actions recebem do browser as opções com `challenge`/`user.id`/id de
- *      credencial como `Uint8Array`, e o browser devolve a credencial já em
- *      JSON (`toJSON()`). O meio é JSON — então os bytes viram base64url aqui.
- *
- * Os helpers de transporte são puros e testados (round-trip), para o caminho
- * não depender de "funcionou na minha máquina".
- */
+/** PASSKEY (WebAuthn via GoTrue) — a configuração self-host e a cerâmica binária. */
 
 // ─── Configuração da Relying Party, vinda de env ───────────────────────────
 
@@ -52,20 +23,7 @@ function parseOrigins(bruto: string | undefined): string[] {
     .filter(Boolean);
 }
 
-/**
- * Decide se o provider passkey pode ser oferecido nesta instalação.
- *
- * Duas portas fecham o provider (retorno `{ disponivel: false }`):
- *   1. O operador não ligou `MFA_WEBAUTHN_ENROLL_ENABLED` (= `"true"`).
- *   2. Ligou, mas não definiu `MFA_WEBAUTHN_RP_ID` — sem RP, o GoTrue
- *      responde "webAuthn RP ID cannot be empty" em TODO challenge; seria um
- *      provider que só sabe falhar, então nem aparece.
- *
- * `rpOrigins` é opcional: ausente, o app envia só o `rpId` e o GoTrue usa a
- * origem da própria requisição (o comportamento default da verificação). Presente
- * mas com entradas inválidas, as entradas válidas seguem; a validação de origem
- * é feita pelo navegador/GoTrue, não aqui.
- */
+/** Decide se o provider passkey pode ser oferecido nesta instalação. */
 export function configPasskeyDoAmbiente(
   env: Record<string, string | undefined>,
 ): ConfigPasskey {
@@ -83,15 +41,7 @@ export interface FatorVerificavel {
   status?: string;
 }
 
-/**
- * Verdadeiro quando há ao menos UM fator TOTP ou webauthn verificado.
- *
- * Esta é a pergunta de CADASTRO de MFA (`isMfaEnrolled`). Um fator webauthn
- * verificado é um segundo fator tão real quanto um TOTP verificado — a sessão
- * dele SAI em `aal2` do mesmo `mfa.verify`. Tratar só TOTP faria o app ignorar
- * o passkey na hora de decidir "essa conta tem proteção de segundo fator?", o
- * que é o mesmo que não tê-lo.
- */
+/** Verdadeiro quando há ao menos UM fator TOTP ou webauthn verificado. */
 export function temSegundoFatorVerificado(
   fatores?: FatorVerificavel[] | null,
 ): boolean {
@@ -175,8 +125,7 @@ export function desserializarOpcoesCriacao(
 
 /**
  * Formato de `PublicKeyCredential.toJSON()` (RegistrationResponseJSON) — o que
- * navega do browser para a server action de confirmação depois da cerimônia.
- * Todos os binários já vêm em base64url do próprio navegador.
+ * navega do browser para a server action de confirmação depois da cerimônia. …
  */
 export interface CredencialDeRegistroJSON {
   id: string;
@@ -192,8 +141,7 @@ export interface CredencialDeRegistroJSON {
 
 /**
  * Reconstrói a credencial bruta (com `Uint8Array`) a partir do JSON do browser,
- * no formato que a `mfa.verify` do auth-js re-serializa identicamente antes de
- * mandar ao GoTrue. Round-trip preservado: `serialize(raw).toJSON() === json`.
+ * no formato que a `mfa.verify` do auth-js re-serializa identicamente antes de …
  */
 export function reconstruirCredencialDeRegistro(
   json: CredencialDeRegistroJSON,

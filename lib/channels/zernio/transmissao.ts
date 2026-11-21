@@ -1,23 +1,4 @@
-/**
- * A transmissão pelo parceiro — os broadcasts dele (`/v1/broadcasts`).
- *
- * Fonte: a especificação publicada (https://docs.zernio.com/api/openapi, versão
- * 1.290.1, lida em 16/10/2026) e a prova real do mesmo dia (2 destinatários,
- * entregues em 1 a 3 s). O caminho é sempre o mesmo: criar o rascunho com o
- * modelo → pôr os telefones → mandar → ler o relatório por destinatário.
- *
- * Três coisas que a documentação não diz e a prova mediu:
- *
- *  - O `variableMapping` não é aplicado: a variável chegou ao celular como
- *    "{{1}}". O valor que sai é o TEXTO de cada parâmetro de `components`. Por
- *    isso vai o valor já escrito nos dois lugares — se um dia o mapeamento
- *    passar a valer, ele diz a mesma coisa.
- *  - O nome que o parceiro guarda de cada contato é o número (`contactName`),
- *    inclusive de quem o CRM conhece pelo nome. Nome por destinatário não
- *    existe aqui — e é por isso que a campanha só transmite texto fixo.
- *  - O `profileId` obrigatório não está na conexão: vem da conta, em
- *    `GET /v1/accounts` (um objeto `{_id, name}`).
- */
+/** A transmissão pelo parceiro — os broadcasts dele (`/v1/broadcasts`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -212,8 +193,7 @@ export async function transmissaoDoParceiro(
         if (err instanceof ErroDaTransmissao) {
           if (err.status === 404) return true;
           // A especificação (1.507.1, lida em 06/11/2026) diz "only drafts can be
-          // deleted" sem dizer com que status recusa. Lido como o `cancelar` lê o 400; outro status lança, e a
-          // campanha pausa sem esquecer o id.
+          // deleted" sem dizer com que status recusa. Lido como o `cancelar` lê o
           if (err.status === 400 || err.status === 409) return false;
         }
         throw err;

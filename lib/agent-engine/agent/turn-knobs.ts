@@ -53,10 +53,7 @@ export function turnKnobsFromEnv(env: Env): InboundTurnKnobs {
         : {}),
     },
     // As duas chaves da INSTALAÇÃO (issue #1034) são lidas a CADA ACESSO, e não
-    // uma vez só: este objeto é montado no boot do worker e consumido a cada
-    // turno, então um snapshot aqui faria a tela de admin mentir até o próximo
-    // restart. Sem leitura do banco no processo, o valor é o do `.env` — o que
-    // faz este caminho ser, byte a byte, o de antes da #1034.
+    // uma vez só:
     get disclosureMode() {
       return modoDeDivulgacaoDaInstalacao(env.DISCLOSURE_MODE);
     },

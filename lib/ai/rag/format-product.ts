@@ -1,9 +1,4 @@
-/**
- * Formats a Nuvemshop product into a plain-text document suitable for RAG embedding.
- *
- * Strips HTML from descriptions and produces a labeled, human-readable template
- * that embeds well for semantic search.
- */
+/** Formats a Nuvemshop product into a plain-text document suitable for RAG embedding. */
 
 export interface NuvemshopProductVariant {
   price?: string;
@@ -12,10 +7,7 @@ export interface NuvemshopProductVariant {
 
 /**
  * A API de produtos da Nuvemshop devolve os textos por idioma da loja
- * (`{ "pt": "...", "es": "..." }`) — o nome E a descrição. A descrição era
- * tipada como texto puro e ia direto para `stripHtml`, que quebrava com
- * `html.replace is not a function` em todo produto: a fonte "Catálogo de
- * produtos" ficava com zero trechos e o agente nunca enxergava a loja.
+ * (`{ "pt": "...", "es": "..." }`) — o nome E a descrição.
  */
 type TextoPorIdioma = string | Partial<Record<string, string | null>>;
 
@@ -49,9 +41,7 @@ function resolveName(texto: TextoPorIdioma | null | undefined): string {
   return "";
 }
 
-/**
- * Converts a Nuvemshop product object into a plain-text RAG document.
- */
+/** Converts a Nuvemshop product object into a plain-text RAG document. */
 export function formatProductForRag(product: NuvemshopProduct): string {
   const name = resolveName(product.name);
   const description = stripHtml(resolveName(product.description));

@@ -50,13 +50,7 @@ export async function lerArquivoDoIcone(
   }
 }
 
-/**
- * Um PNG por tamanho do app. Sem arquivo válido, preserva símbolo ou cor + inicial.
- *
- * `conteudo` é a fração do lado que o DESENHO ocupa; o fundo opaco ocupa sempre
- * o lado inteiro. Abaixo de 1 é para quem recorta o ícone: o iPhone arredonda
- * os cantos, e o Android (ícone `maskable`) recorta num círculo de 80% do lado.
- */
+/** Um PNG por tamanho do app. Sem arquivo válido, preserva símbolo ou cor + inicial. */
 export async function gerarIconeDoApp(
   lado: 180 | 192 | 512,
   marca: MarcaDeSaida,

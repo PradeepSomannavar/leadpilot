@@ -1,10 +1,4 @@
-/**
- * Prontidão da proposta (spec de modelos §7.8/§13) — cálculo PURO. Quem monta
- * `EntradaDeProntidao` a partir de `crm_proposals`/itens/briefing é trabalho
- * da Onda M1 (ainda não fiada aqui): esta função só decide o status a partir
- * de booleanos já resolvidos, para poder ser testada sem depender do
- * conteúdo real dos modelos-piloto, que não existe nesta onda.
- */
+/** Prontidão da proposta (spec de modelos §7.8/§13) — cálculo PURO. */
 export interface EntradaDeProntidao {
   temContato: boolean;
   temEscopo: boolean;

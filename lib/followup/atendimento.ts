@@ -1,27 +1,4 @@
-/**
- * Fluxo de ATENDIMENTO (surface `atendimento`) — checklist linear em tempo real.
- *
- * Diferente do follow-up (retomada, conduzido pelo RELÓGIO), este fluxo é
- * conduzido pelo TURNO: a cada mensagem o executor olha o grafo pinado, calcula
- * quais perguntas (`collect`) ainda faltam e injeta isso no contexto do agente.
- * Quando os obrigatórios estão preenchidos — ou esgotaram as tentativas — o fluxo
- * conclui e as perguntas param.
- *
- * Regras que o dono pediu e que moram aqui:
- *  - o dado guardado é o NORMALIZADO (o agente interpreta e grava o sentido);
- *  - o cliente pode dar vários dados de uma vez (o agente preenche o que couber,
- *    mesmo antes de a pergunta ter sido feita);
- *  - o cliente pode CORRIGIR um dado, quando o campo permite;
- *  - uma pergunta não respondida é repetida até `max_tentativas_pergunta`; depois
- *    disso é encerrada como não respondida e não bloqueia a conclusão.
- *
- * ## Por que "checklist linear" nesta versão
- *
- * O grafo completo tem condições, classificação por IA, esperas e laços — isso é
- * do motor de follow-up. Para o atendimento, a peça que resolve o problema é a
- * SEQUÊNCIA de perguntas. Esta versão suporta `trigger → collect/skill → end` por
- * arestas `always`, e REPORTA erro claro quando o grafo ramifica.
- */
+/** Fluxo de ATENDIMENTO (surface `atendimento`) — checklist linear em tempo real. */
 import type pg from "pg";
 
 import {
@@ -60,8 +37,7 @@ const MAX_TENTATIVAS_PADRAO = 3;
 
 /**
  * Lê a sequência de perguntas/skills do grafo, do gatilho até o Fim, seguindo
- * arestas `always`. Recusa ramificação e nós fora do vocabulário do atendimento
- * com motivo escrito.
+ * arestas `always`.
  */
 export function mapearChecklist(graph: FlowGraph): ResultadoDoChecklist {
   const gatilhos = graph.nodes.filter((n) => n.type === "trigger");
@@ -160,12 +136,7 @@ export function situacaoDoChecklist(
     esgotadas,
     skills,
     // O fluxo percorre TODOS os passos, inclusive os opcionais: `completo` só
-    // quando não há mais nada a perguntar. Antes era
-    // `obrigatoriosPendentes.length === 0`, e o efeito medido (2026-09-18) foi
-    // que os passos OPCIONAIS nunca eram perguntados — o fluxo concluía assim
-    // que os obrigatórios preenchiam, e "estado de conservação"/"documentação"
-    // ficavam em branco. "Opcional" significa que pode ser ESGOTADO sem travar
-    // (o teto de tentativas o tira de `pendentes`), não que pode ser pulado.
+    // quando não há mais nada a perguntar.
     completo: pendentes.length === 0,
   };
 }
@@ -196,8 +167,7 @@ export interface FluxoComGatilhos {
 
 /**
  * Qual fluxo LIGA por palavra-gatilho (entrada pelo motor, sem modelo). Ganha o
- * que tiver MAIS gatilhos presentes na mensagem; empate/zero ⇒ `null`.
- * Puro, para testar sem banco.
+ * que tiver MAIS gatilhos presentes na mensagem;
  */
 export function melhorFluxoPorGatilho(
   fluxos: readonly FluxoComGatilhos[],
@@ -220,27 +190,7 @@ export function melhorFluxoPorGatilho(
   return melhor;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Onde cada coisa mora (port do #1130 — plano 2026-09-23, D1–D4)
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// O PR do autor guardava as respostas em `contact_flow_data` e a trilha em
-// `contact_flow_events`. Aqui não há tabela própria:
-//
-//   * a RESPOSTA vai para `contacts.custom_fields[chave]` — um só lugar para o
-//     dado do contato, já exportado ao titular e já zerado pela anonimização nos
-//     dois caminhos. Um campo que o contato JÁ tem não é perguntado;
-//   * EXCETO quando a pergunta declara `destino: 'negocio'` (#3363): aí a
-//     resposta vai para `crm_leads.custom_fields` do card ABERTO do contato e a
-//     régua "já respondido" lê o card, não o histórico do contato — cada
-//     negócio responde por si. O default continua `contato` (ausência da chave
-//     no grafo = o comportamento de sempre, byte a byte);
-//   * a EXECUÇÃO é uma linha de `followup_enrollments` com status 'coletando'
-//     (0394) — fora, por construção, de tudo que o relógio do follow-up lê;
-//   * a TRILHA vai para `followup_enrollment_events` (`roteiro_*`), e o payload
-//     NUNCA leva o valor respondido — só a chave do campo. A trilha não é dado
-//     pessoal, e a LGPD não precisa redigi-la;
-//   * as TENTATIVAS por pergunta são contadas da trilha (`roteiro_tentativa`).
 
 /** Os tipos de evento do roteiro em `followup_enrollment_events.event_type`. */
 export const EVENTOS_DO_ROTEIRO = [
@@ -258,16 +208,14 @@ export const EVENTOS_DO_ROTEIRO = [
   // Emitido pelo banco (`fn_encerrar_roteiros_vencidos`, 0397): o prazo venceu.
   "roteiro_expirado",
   // O VÍNCULO da execução com um card do negócio (#3363), gravado uma vez no
-  // início: payload só com `lead_id` e chave de idempotência fixa, então o
-  // primeiro vence e o destino não troca até a execução terminar.
+  // início:
   "roteiro_negocio",
 ] as const;
 export type EventoDoRoteiro = (typeof EVENTOS_DO_ROTEIRO)[number];
 
 /**
  * O que um evento do roteiro pode carregar. Não há campo para o VALOR de
- * propósito: o tipo é a cerca — quem quiser gravar a resposta na trilha tem de
- * mudar este tipo, e a mudança aparece na revisão.
+ * propósito:
  */
 export interface PayloadDoEvento {
   campo?: string;
@@ -293,11 +241,6 @@ export interface PayloadDoEvento {
 /**
  * O que a IA precisa saber sobre o NEGÓCIO desta execução (#3363), quando
  * alguma pergunta do roteiro grava no card.
- *
- * Ambíguo ou sem card, o recado é de BLOQUEIO explícito: não é para o modelo
- * "dar um jeito" — nem pedindo ao cliente que escolha (ele não conhece o funil
- * da empresa), nem gravando no contato. Quem escolhe é uma pessoa da equipe, na
- * ficha do contato, e o teste nomeia cada uma dessas frases.
  */
 function linhasDoNegocio(negocio: VinculoDoNegocio | undefined): string[] {
   if (negocio === undefined) return [];
@@ -368,9 +311,7 @@ ${nota}`;
   ].join("\n");
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Banco
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** O mínimo do `pg.Pool` que o roteiro usa — o teste injeta um dublê. */
 export type BancoDoRoteiro = Pick<pg.Pool, "query">;
@@ -390,24 +331,18 @@ export interface EstadoDeAtendimento {
   checklist: ChecklistDeAtendimento;
   /**
    * Valor atual de cada chave do checklist — lido na FONTE da própria pergunta:
-   * `contacts.custom_fields` para `destino: 'contato'` (o de sempre) e
-   * `crm_leads.custom_fields` do card aberto para `destino: 'negocio'` (#3363).
+   * `contacts.custom_fields` para `destino:
    */
   valores: Record<string, string>;
   /**
    * O NEGÓCIO desta execução (#3363) — só existe quando alguma pergunta grava
-   * no card. `fixado` = há vínculo (o card do INÍCIO da execução, nunca o último
-   * editado); `ambiguo` = 2+ cards abertos e a escolha é de uma pessoa;
-   * `nenhum` = o contato não tem negócio aberto. Ausente em todo roteiro que
-   * grava só no contato, que nem paga a consulta.
+   * no card.
    */
   negocio?: VinculoDoNegocio;
   tentativas: Record<string, number>;
   /**
    * Chaves das perguntas que JÁ FORAM FEITAS ao cliente nesta execução (evento
-   * `roteiro_pergunta_feita`). Só uma pergunta feita pode ser "a pergunta
-   * atual": sem isso, no turno que COMEÇA o roteiro, "sim, quero financiar"
-   * virava `tem_cnh = true` (revisão adversarial do PR 2).
+   * `roteiro_pergunta_feita`).
    */
   perguntasFeitas: ReadonlySet<string>;
   maxTentativas: number;
@@ -434,20 +369,7 @@ function comoObjeto(v: unknown): Record<string, unknown> {
     : {};
 }
 
-/**
- * PARA ONDE A RESPOSTA DESTA PERGUNTA VAI (#3363).
- *
- * `contato` é `contacts.custom_fields` — o caminho de sempre, e o de TODO grafo
- * que já existe, porque a chave `destino` é opcional no schema e a ausência lê
- * como `contato`. `negocio` é `crm_leads.custom_fields` do card ABERTO do
- * contato: o que o card da tela, os campos obrigatórios da etapa do funil e as
- * automações por data do funil leem (a mesma fonte que `persistir-resposta.ts`
- * já usa no follow-up, `save_to.kind: 'lead_custom'`).
- *
- * Invertido de propósito em relação ao `escopo` dos campos do funil (#2791,
- * cuja ausência é `negocio`): aqui o legado é o contato, e inverter o default
- * mudaria o destino de toda pergunta instalada.
- */
+/** PARA ONDE A RESPOSTA DESTA PERGUNTA VAI (#3363). */
 export type { DestinoDaResposta };
 
 /** A ausência da chave é `contato` — o comportamento de antes, sem exceção. */
@@ -466,9 +388,7 @@ function temPerguntaNoNegocio(checklist: ChecklistDeAtendimento): boolean {
 
 /**
  * Os valores das chaves do checklist. Cada pergunta lê na SUA fonte: `contato`
- * no primeiro `custom_fields`, `negocio` no segundo (o do card). O terceiro
- * argumento é opcional e, ausente, nenhuma chave de negócio é lida — que é o
- * comportamento de sempre para todo grafo que não declara `destino`. Puro.
+ * no primeiro `custom_fields`, `negocio` no segundo (o do card).
  */
 export function valoresDoChecklist(
   checklist: ChecklistDeAtendimento,
@@ -499,14 +419,7 @@ async function lerCamposDoContato(
   return rows[0]?.custom_fields ?? {};
 }
 
-/**
- * O CARD DO VÍNCULO — `custom_fields` do negócio que a execução fixou (#3363).
- *
- * Lido PELO ID (`crm_leads.id = $2`), nunca por `order by updated_at desc`:
- * editar outro card do contato não muda o que esta execução lê. Card fechado no
- * meio do caminho não é lido (`status = 'open'`), e a escrita também o recusa —
- * quem fecha um negócio não quer dado novo nele.
- */
+/** O CARD DO VÍNCULO — `custom_fields` do negócio que a execução fixou (#3363). */
 async function lerCamposDoNegocio(
   db: BancoDoRoteiro,
   args: { organizationId: string; leadId: string },
@@ -520,22 +433,7 @@ async function lerCamposDoNegocio(
   return rows[0]?.custom_fields ?? {};
 }
 
-/**
- * Resolve — e FIXA — o negócio DESTA execução (#3363).
- *
- * Três casos, e só estes:
- *
- *   - já fixado (trilha, `roteiro_negocio`): é ele, e nada o reescreve. Editar
- *     outro card depois não muda nada, porque a leitura e a escrita vão pelo id;
- *   - exatamente UM card aberto e nada fixado: ele é o candidato, fixa-se agora
- *     e a tela não pergunta (`resolverVinculoDoNegocio`);
- *   - 2+ cards abertos: `ambiguo`, e NADA é fixado — a escolha é de uma pessoa,
- *     e o roteiro não grava em card nenhum até ela acontecer.
- *
- * A fixação acontece aqui (primeira leitura da execução) e também no início
- * (`iniciarFluxoDeAtendimento`): `fixarNegocioDoRoteiro` é idempotente e o
- * primeiro vínculo vence, então as duas portas convergem para o mesmo card.
- */
+/** Resolve — e FIXA — o negócio DESTA execução (#3363). */
 async function resolverNegocioDaExecucao(
   db: BancoDoRoteiro,
   args: { organizationId: string; contactId: string; enrollmentId: string },
@@ -609,10 +507,7 @@ export async function carregarEstadoDeAtendimento(
 
   const camposDoContato = await lerCamposDoContato(db, args.organizationId, args.contactId);
   // O NEGÓCIO só é resolvido quando alguma pergunta grava nele (#3363): um
-  // roteiro inteiro `contato` — hoje, todo — não paga consulta nenhuma. Quando
-  // é o caso, o vínculo vem da TRILHA desta execução (ou é fixado agora, se há
-  // um único card); nunca de `updated_at`, porque editar outro card do contato
-  // não pode redirecionar a resposta.
+  // roteiro inteiro `contato` — hoje, todo — não paga consulta nenhuma.
   let negocio: VinculoDoNegocio | undefined;
   let camposDoNegocio: unknown = {};
   if (temPerguntaNoNegocio(checklist.checklist)) {
@@ -709,11 +604,7 @@ async function resumoDoRoteiroAnterior(
   return montarResumoDoRoteiro({ nomeDoFluxo: row.nome, checklist: checklist.checklist, valores });
 }
 
-/**
- * Grava a resposta NORMALIZADA no campo personalizado do contato. Devolve
- * `false` quando nada foi gravado (contato de outra organização, sumiu ou foi
- * anonimizado — depois do esquecimento, o roteiro não regrava dado pessoal).
- */
+/** Grava a resposta NORMALIZADA no campo personalizado do contato. */
 export async function gravarRespostaNoContato(
   db: BancoDoRoteiro,
   args: { organizationId: string; contactId: string; campo: string; valor: string },
@@ -730,19 +621,7 @@ export async function gravarRespostaNoContato(
 
 /**
  * Grava a resposta NO CARD DO VÍNCULO (`crm_leads.custom_fields`) — o que o card
- * da tela, os campos obrigatórios da etapa do funil e as automações por data do
- * funil leem (#3363).
- *
- * O alvo é o `lead_id` EXPLÍCITO da execução (`id = $5`), e não uma subconsulta
- * por `updated_at`: o destino foi decidido no início do roteiro e não muda
- * porque alguém editou outro card do mesmo contato no meio. A régua é a MESMA
- * de `gravarRespostaNoContato`: sem vínculo, card fechado, contato de outra
- * organização, contato sumiu ou anonimizado ⇒ `false`, nada gravado — e
- * `false` quando o contato não tem negócio aberto, porque não há onde gravar.
- *
- * Depois do esquecimento o roteiro não regrava dado pessoal — e a anonimização
- * em cascata também zera `crm_leads.custom_fields` (0019), então o card não
- * vira a porta de trás do LGPD.
+ * da tela, os campos obrigatórios da etapa do funil e as automações por data do …
  */
 export async function gravarRespostaNoNegocio(
   db: BancoDoRoteiro,
@@ -764,14 +643,8 @@ export async function gravarRespostaNoNegocio(
   const gravou = (r.rowCount ?? 0) > 0;
   if (!gravou) return false;
 
-  // ── A REVISÃO POR QUILOMETRAGEM (#4376) ──────────────────────────────────
-  //
   // A resposta a "quantos km?" pelo WhatsApp cai aqui. Com o km no card
-  // e a data de retirada ao lado, a conta do passo 2 (ritmo → marco de 10 mil →
-  // data prevista) pode ser feita: `lib/revisao-por-km/conta.ts` calcula e
-  // `fn_lead_anotar_campos` grava a data no campo de saída, armando o gatilho
-  // `lead.date_field_due`. A resposta do cliente NÃO depende disso — o km já
-  // está gravado; se a projeção falhar, o log diz e a próxima leitura refaz.
+  // e a data de retirada ao lado, a conta do passo 2 (ritmo → marco de 10 mil → …
   try {
     const armacao = await armarProximaRevisaoPeloFluxo(db, {
       organizationId: args.organizationId,
@@ -799,11 +672,7 @@ export async function gravarRespostaNoNegocio(
 
 /**
  * A gravação no destino que a PERGUNTA declara (#3363). `contato` é a chamada
- * de sempre, byte a byte; `negocio` só existe para quem marcou a chave no nó — e
- * só grava quando a execução tem vínculo `fixado` com um card. Sem vínculo (2+
- * cards abertos, ou nenhum), a resposta NÃO cai no contato como prêmio de
- * consolação: o dado do cliente não muda de lugar porque o destino estava
- * indefinido — a pergunta continua pendente até alguém escolher o negócio.
+ * de sempre, byte a byte;
  */
 async function gravarResposta(
   db: BancoDoRoteiro,
@@ -823,8 +692,7 @@ async function gravarResposta(
 
 /**
  * Registra um evento na trilha. Devolve se a linha entrou — com
- * `idempotencyKey`, uma chave repetida não entra (índice único
- * `idx_followup_events_idem`), e é isso que torna o roteiro idempotente.
+ * `idempotencyKey`, uma chave repetida não entra (índice único …
  */
 export async function registrarEventoDoRoteiro(
   db: BancoDoRoteiro,
@@ -856,9 +724,7 @@ export async function registrarEventoDoRoteiro(
 
 /**
  * Reivindica a mensagem para este roteiro (`roteiro_msg:<id>` no índice único
- * de eventos). `false` = ela já foi processada — um job reexecutado (retry da
- * fila) não grava, não conta tentativa e, chamado ANTES do validador, não paga
- * de novo a chamada de modelo (revisão do PR 1).
+ * de eventos).
  */
 export async function reivindicarMensagemDoRoteiro(
   db: BancoDoRoteiro,
@@ -880,18 +746,7 @@ export interface MensagemDoLote {
 
 /**
  * O LOTE que este turno responde, como o ROTEIRO o lê: a mensagem pinada no
- * job e as que chegaram depois dela na mesma conversa (o drain junta uma rajada
- * num job só e as seguintes "pegam carona"). Cada uma com a legenda e o
- * conteúdo derivado da mídia (transcrição do áudio, leitura da imagem), sem o
- * enquadramento que o histórico do agente usa. `texto: null` = mídia sem
- * leitura (figurinha, áudio ainda não transcrito): não há o que ler, e isso NÃO
- * é "não respondeu" — achado 8 da prova do #1130, em que três áudios esgotavam
- * a pergunta.
- *
- * Lote, e não só a primeira: na rajada "oi" + "meu cpf é 529.982.247-25", o job
- * fica preso ao "oi" e o CPF chega de carona — conferir o lastro só na primeira
- * fazia o roteiro reperguntar o que o cliente acabou de dizer (revisão
- * adversarial do PR 2).
+ * job e as que chegaram depois dela na mesma conversa (o drain junta uma rajada …
  */
 export async function lerLoteParaORoteiro(
   db: BancoDoRoteiro,
@@ -988,19 +843,7 @@ export interface ResultadoDoInbound {
   finalizacao?: EndFinish;
 }
 
-/**
- * Processa o INBOUND contra o roteiro antes de o modelo rodar:
- *
- *   - com leitura do VALIDADOR (`validacoes`) → grava cada campo que ele leu
- *     (pendente, ou já preenchido que aceita correção) e conclui se completou;
- *   - sem ela, a captura determinística lê a PRIMEIRA pendente:
- *     `respondeu` grava; `desviou` não conta tentativa; aceno/silêncio conta.
- *
- * Idempotente por mensagem: a primeira coisa é reivindicar a mensagem na
- * trilha (`roteiro_mensagem`, chave `roteiro_msg:<id>`). Um job reexecutado
- * (retry da fila) encontra a chave e não reprocessa — no teste ao vivo do autor,
- * o reprocessamento gravou a frase de abertura no campo seguinte (60bbe49b5).
- */
+/** Processa o INBOUND contra o roteiro antes de o modelo rodar: */
 export async function processarInboundDoFluxo(
   db: BancoDoRoteiro,
   args: {
@@ -1035,8 +878,7 @@ export async function processarInboundDoFluxo(
       const ehCorrecao =
         !ehPendente && node.config.permite_correcao && estado.valores[v.campo] !== undefined;
       // RESPOSTA TARDIA: a pergunta foi encerrada por não resposta (teto), mas o
-      // cliente finalmente a informou. Gravar é melhor que perder o dado — era o
-      // que acontecia (medido pelo autor: CPF informado após esgotar caiu no vazio).
+      // cliente finalmente a informou.
       const ehEsgotada =
         !ehPendente && estado.situacao.esgotadas.some((n) => n.config.key === v.campo);
       if (!ehPendente && !ehCorrecao && !ehEsgotada) continue;
@@ -1067,18 +909,14 @@ export async function processarInboundDoFluxo(
 
   const primeiro = estado.situacao.pendentes[0];
   // Nada pendente = o roteiro já está completo (os valores chegaram por outra
-  // via, ex.: o contato já tinha o campo). Fechar aqui é o que faz a venda
-  // continuar — no teste ao vivo do autor, devolver cedo deixava o roteiro
-  // aberto para sempre.
+  // via, ex.: o contato já tinha o campo).
   if (primeiro === undefined) {
     return estado.situacao.completo ? concluirSeCompleto(db, args, estado) : { estado, concluiu: false };
   }
 
   const leitura = classificarInbound(comoCampoParaCaptura(primeiro), args.texto);
   // Pergunta que NÃO foi feita não é a pergunta atual: a mensagem não é
-  // resposta a ela (nem desvio dela), e não conta tentativa. A captura só vale
-  // para o que tem lastro próprio no texto (data, número, CPF, opção escrita);
-  // um "sim" solto, sem a pergunta, não é resposta de nada.
+  // resposta a ela (nem desvio dela), e não conta tentativa.
   if (!estado.perguntasFeitas.has(primeiro.config.key)) {
     if (leitura.resultado !== "respondeu" || primeiro.config.type === "boolean") {
       return { estado, concluiu: false };
@@ -1150,9 +988,7 @@ async function concluirSeCompleto(
 
 /**
  * RESUMO do roteiro, montado dos campos — o que a tela mostra e o que o
- * próximo roteiro lê (D4: sem síntese por modelo, decisão do titular de
- * 23/09). Percorre as perguntas na ordem; as não respondidas aparecem
- * marcadas, para ninguém tomar ausência por "não".
+ * próximo roteiro lê (D4:
  */
 export function montarResumoDoRoteiro(estado: {
   nomeDoFluxo: string;
@@ -1167,10 +1003,7 @@ export function montarResumoDoRoteiro(estado: {
 
 /**
  * Fecha o roteiro: grava o desfecho, emite o evento final e — se o Fim pedir
- * `ao_finalizar: proximo_fluxo` — começa o PRÓXIMO roteiro (terminou um,
- * continua a venda). O desfecho diz a verdade: `exhausted` só quando alguma
- * pergunta esgotou sem resposta; senão `converted` (na prova, todo roteiro
- * concluído ficava "Esgotado" pelo padrão do nó Fim).
+ * `ao_finalizar:
  */
 export async function finalizarFluxoDeAtendimento(
   db: BancoDoRoteiro,
@@ -1228,7 +1061,6 @@ export async function finalizarFluxoDeAtendimento(
 /**
  * Um roteiro que este contato JÁ concluiu só começa de novo se o próprio
  * roteiro permitir (`settings.pode_recomecar`, padrão não). Contribuição de
- * @vgamkt (#1130); a escolha por roteiro é a decisão do doc 69.
  */
 export function podeComecarParaOContato(
   settings: FlowGraph["settings"],
@@ -1248,17 +1080,7 @@ const jaConcluiuSql = (parametroDoContato: string) => `exists (
 
 /**
  * O NASCIMENTO mais recente de um enrollment DESTE roteiro para o contato — a
- * data que responde "depois da entrada do card na etapa?" (#2630, revisão do
- * #3253). Fica no SELECT, e não na cláusula: a MESMA leitura serve às duas
- * portas do turno. A palavra-gatilho ignora a data (a entrada dela é a própria
- * mensagem, e quem decide se repete é o `pode_recomecar`); a etapa a compara com
- * a entrada do card, em `entradaJaGasta`. Era o contrário que fazia o turno ler
- * a lista de roteiros ativos DUAS vezes sempre que a palavra não casava: cada
- * porta pedia a sua consulta.
- *
- * `started_at` é o nascimento do enrollment (não há `created_at` nesta tabela) —
- * a única data que responde "depois da entrada?". Ela é do ENROLLMENT, e não do
- * turno: por isso o card parado não rearma o roteiro a cada mensagem.
+ * data que responde "depois da entrada do card na etapa?" (#2630, revisão do …
  */
 const ultimoNascimentoSql = (parametroDoContato: string) => `(select max(e.started_at)
            from followup_enrollments e
@@ -1279,29 +1101,18 @@ interface RoteiroAtivo {
 
 /**
  * A entrada do card na etapa já foi GASTA por este roteiro? Quem nasceu depois
- * da entrada JÁ É a resposta dela — não importa por qual porta ele nasceu
- * (etapa, palavra-gatilho, roteador, encadeamento) nem como terminou:
- * 'coletando' segue pelo turno, e o concluído/cancelado/expirado já cumpriu o
- * que a entrada pedia (#2630, revisão do #3253).
+ * da entrada JÁ É a resposta dela — não importa por qual porta ele nasceu …
  */
 function entradaJaGasta(ativo: RoteiroAtivo, entrada: string | Date): boolean {
   // ponytail: o node-pg devolve `timestamptz` como Date; `Date.parse(Date)` passa
-  // pelo toString() e perde o milissegundo (entrada e nascimento no mesmo segundo
-  // empatavam). `getTime()` preserva o ms para Date e para ISO; abaixo do ms (o µs
-  // do Postgres) a régua não enxerga.
+  // pelo toString() e perde o milissegundo (entrada e nascimento no mesmo segundo …
   const ms = (v: string | Date) => new Date(v).getTime();
   return ativo.ultimoNascimento !== null && ms(ativo.ultimoNascimento) > ms(entrada);
 }
 
 /**
  * Os roteiros de atendimento ATIVOS da organização, com o grafo, o `ja_concluiu`
- * do contato e o NASCIMENTO do enrollment mais recente. As três entradas do
- * motor (palavra-gatilho, etapa e — pelo turno — o que o roteador aponta) leem o
- * MESMO conjunto; a disputa entre elas é que é diferente, e mora em quem chama.
- *
- * UMA leitura serve às duas portas do turno (#3253): a comparação com a entrada
- * do card é feita AQUI FORA, em `entradaJaGasta`, e não na cláusula do SQL — por
- * isso não há uma consulta por porta.
+ * do contato e o NASCIMENTO do enrollment mais recente.
  */
 async function roteirosAtivosDeAtendimento(
   db: BancoDoRoteiro,
@@ -1329,9 +1140,7 @@ async function roteirosAtivosDeAtendimento(
     const parsed = flowGraphSchema.safeParse(row.graph);
     if (!parsed.success) continue;
     // O roteiro que o contato já concluiu e não pode recomeçar sai da disputa
-    // AQUI, e não só no `iniciarFluxoDeAtendimento`: se ele ficasse, ganharia a
-    // palavra (ou a etapa) e não começaria — e outro roteiro com a mesma palavra
-    // nunca teria a vez.
+    // AQUI, e não só no `iniciarFluxoDeAtendimento`:
     if (!podeComecarParaOContato(parsed.data.settings, row.ja_concluiu === true)) continue;
     ativos.push({
       id: row.id,
@@ -1358,9 +1167,7 @@ function melhorPeloGatilho(ativos: readonly RoteiroAtivo[], texto: string | null
 
 /**
  * O roteiro que LIGA pela etapa do card do contato, entre os ativos JÁ lidos. O
- * ⚠️ EMPATE: dois roteiros armados na MESMA etapa (ou um contato com mais de um
- * card) dão no mesmo — entre roteiros, o desempate é o `nome`, determinístico e
- * visível para quem configurou, em vez da ordem que o banco devolveu.
+ * ⚠️ EMPATE:
  */
 function melhorPelaEtapa(
   ativos: readonly RoteiroAtivo[],
@@ -1376,10 +1183,7 @@ function melhorPelaEtapa(
 
 /**
  * O card do contato — a ETAPA em que ele está e a ENTRADA nela (`crm_leads`). O
- * card FECHADO (ganho ou perdido) não conta: ele pode ficar parado na etapa, e a
- * porta da etapa não pode ligar o roteiro por um negócio que já terminou
- * (detalhe apontado pelo mantenedor na revisão do #3253). O card lido é o ABERTO
- * de `updated_at` mais recente, como em `loadLeadFacts`.
+ * card FECHADO (ganho ou perdido) não conta:
  */
 async function lerEtapaDoCard(
   db: BancoDoRoteiro,
@@ -1399,8 +1203,7 @@ async function lerEtapaDoCard(
   );
   const etapa = rows[0]?.stage_id ?? null;
   // A ENTRADA nesta etapa. Sem data de entrada não há evento que ligue a etapa
-  // (linha legada sem carimbo e sem criação legível): devolve `null` em vez de
-  // inventar um instante — é a mesma escolha da 0071 e do `ancoraDaEtapa`.
+  // (linha legada sem carimbo e sem criação legível):
   const entrada = rows[0]?.stage_changed_at ?? rows[0]?.created_at ?? null;
   return { etapa, entrada };
 }
@@ -1420,50 +1223,7 @@ export async function escolherFluxoPeloGatilho(
 
 /**
  * ENTRADA POR ETAPA DO FUNIL (motor): entre os roteiros ativos, qual LIGA porque
- * o card do contato ENTROU numa etapa listada em `settings.etapas_do_funil` —
- * irmã da entrada por palavra-gatilho, e sem depender do que foi escrito.
- *
- * ⚠️ O CARD QUE ENTRA NA ETAPA NÃO CHEGA COMO EVENTO AQUI. O roteiro de
- * atendimento é conduzido pelo TURNO (`next_eval_at` nulo, 0394): quem lê a
- * etapa é o turno seguinte da conversa daquele contato, pelo mesmo fio da
- * palavra-gatilho. Isto é o OPOSTO do gatilho de etapa do follow-up, que é
- * event-driven (`lead.stage_changed` → `lib/followup/gatilho-etapa.ts` e o dreno
- * de um minuto) e não alcança a superfície `atendimento` — lá o `trigger_config`
- * é obrigado a `manual` (0394) e o `enrollFollowupFlow` recusa a superfície.
- * Nenhum evento novo nasce daqui, e o `lead.stage_changed` continua com o dono
- * que já tem. O que o turno lê NÃO é "o card está na etapa": é a ÚLTIMA ENTRADA
- * dele lá — o carimbo que o banco já mantém.
- *
- * ─── UMA VEZ POR ENTRADA, e não enquanto o card está lá (#2630, revisão do #3253)
- *
- * A #2630 pede "começar quando o card ENTRAR na etapa". A primeira versão
- * começava enquanto o card ESTAVA na etapa — em todo turno sem roteiro vivo —, e
- * o mantenedor mediu o resultado: o roteiro concluído com `pode_recomecar`
- * reabria na mensagem seguinte, e de novo a cada conclusão, enquanto o card não
- * saísse da etapa; e o roteiro que venceu pelo prazo (vira `cancelled`, que o
- * `ja_concluiu` não conta) recomeçava do zero semanas depois.
- *
- * A entrada é um EVENTO, com data: `crm_leads.stage_changed_at`, carimbada pelo
- * trigger da 0071 (a MESMA âncora de "tempo na etapa" do card, do relatório e do
- * gatilho de etapa parada), com o `created_at` só de reserva para a linha sem
- * carimbo — o trigger da 0071 já carimba `stage_changed_at` no INSERT, então o
- * card criado direto na etapa tem a criação como entrada. A etapa só liga se o
- * roteiro NÃO tiver enrollment nascido depois dessa entrada (`entradaJaGasta`):
- * quem nasceu depois já é a resposta daquela entrada.
- *
- * ⚠️ ACEITO, e declarado na tela e no changelog: o card que JÁ ESTÁ na etapa
- * quando alguém marca a caixa também liga, na mensagem seguinte do cliente — a
- * entrada dele é antiga e nenhum enrollment nasceu depois dela. Ancorar na
- * publicação da versão trocaria esse falso positivo por um falso negativo a
- * cada republicação (o card que entrou antes da edição nunca ligaria).
- *
- * E o CARD FECHADO não conta: ganho ou perdido, ele pode ficar parado na etapa, e
- * a porta da etapa não pode ligar um roteiro por um negócio que já terminou.
- *
- * ⚠️ EMPATE. Dois roteiros armados na MESMA etapa (ou um contato com mais de um
- * card) dão no mesmo. O card lido é o ABERTO de `updated_at` mais recente, como
- * em `loadLeadFacts`; entre roteiros, o desempate é o `nome` — determinístico, e
- * visível para quem configurou — em vez da ordem que o banco devolveu.
+ * o card do contato ENTROU numa etapa listada em `settings.etapas_do_funil` …
  */
 export async function escolherFluxoPelaEtapa(
   db: BancoDoRoteiro,
@@ -1477,19 +1237,7 @@ export async function escolherFluxoPelaEtapa(
   return escolhido === null ? null : { id: escolhido.id, nome: escolhido.nome };
 }
 
-/**
- * AS DUAS PORTAS DO TURNO, numa leitura só (#3253, revisão do mantenedor).
- *
- * A palavra-gatilho e a etapa do funil leem o MESMO conjunto de roteiros ativos.
- * Cada porta pedir a sua consulta fazia o turno ler a lista DUAS vezes sempre que
- * a palavra não casava — o detalhe que o mantenedor apontou. Aqui a lista é lida
- * UMA vez e as duas portas disputam sobre ela, com a precedência declarada:
- * palavra-gatilho → etapa.
- *
- * O card do contato só é lido se a palavra-gatilho não decidir antes: quando ela
- * casa, o pedido explícito do cliente encerra a disputa e a etapa nem é olhada; e
- * quando o contato não tem card aberto, nenhuma leitura de roteiro é paga à toa.
- */
+/** AS DUAS PORTAS DO TURNO, numa leitura só (#3253, revisão do mantenedor). */
 export async function escolherFluxoDoTurno(
   db: BancoDoRoteiro,
   args: { organizationId: string; contactId: string; texto: string | null },
@@ -1513,11 +1261,7 @@ export async function escolherFluxoDoTurno(
 
 /**
  * Começa um roteiro para o contato. Devolve o id do enrollment, ou `null`
- * quando não é para começar: roteiro de outra organização, inativo, sem versão,
- * grafo que o motor não percorre, o contato já tem um roteiro 'coletando'
- * (índice `idx_followup_enrollments_um_roteiro_coletando` — 23505 não é erro),
- * ou o contato já concluiu este roteiro e ele não pode recomeçar. Esta é a
- * guarda de TODAS as entradas (gatilho, roteador, encadeamento).
+ * quando não é para começar:
  */
 export async function iniciarFluxoDeAtendimento(
   db: BancoDoRoteiro,
@@ -1527,9 +1271,7 @@ export async function iniciarFluxoDeAtendimento(
     flowPointerId: string;
     conversationId?: string | null;
     // `automacao` (#2647): a regra de webhooks que arma o roteiro pelo MESMO
-    // caminho do gatilho e do roteador — o evento da trilha diz quem começou.
-    // `etapa` (#2630): o card do contato estava numa etapa de
-    // `settings.etapas_do_funil` — entrada por etapa, também pelo turno.
+    // caminho do gatilho e do roteador — o evento da trilha diz quem começou. …
     origem: "gatilho" | "roteador" | "encadeamento" | "automacao" | "etapa";
   },
 ): Promise<string | null> {
@@ -1584,11 +1326,7 @@ export async function iniciarFluxoDeAtendimento(
   }
   if (enrollmentId !== null) {
     // O VÍNCULO com o card do negócio é resolvido AQUI — no início da execução
-    // (#3363). Com um card aberto, ele fica gravado na trilha e o resto do
-    // roteiro lê o vínculo, nunca `updated_at`; com 2+, nada é fixado e a
-    // escolha é pedida à equipe. A falha não derruba o começo do roteiro: a
-    // primeira leitura do turno (`carregarEstadoDeAtendimento`) repete a
-    // resolução, e as duas portas convergem pelo "primeiro vence".
+    // (#3363).
     if (temPerguntaNoNegocio(checklist.checklist)) {
       try {
         await resolverNegocioDaExecucao(db, {
@@ -1614,9 +1352,7 @@ export async function iniciarFluxoDeAtendimento(
 
 /**
  * Encerra, em lote, o roteiro 'coletando' cujo prazo venceu (0397,
- * `fn_encerrar_roteiros_vencidos`: sem mensagem lida há mais de
- * `settings.expira_em_horas`, padrão 72 h, com o evento `roteiro_expirado`).
- * Chamado pelo relógio do follow-up. Devolve quantos encerrou.
+ * `fn_encerrar_roteiros_vencidos`:
  */
 export async function encerrarRoteirosVencidos(
   db: { rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string } | null }> },

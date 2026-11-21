@@ -9,8 +9,7 @@ export type DecisaoPreGoLive =
 
 /**
  * Guarda para caminhos proativos que ainda não têm conversa. O gate normal
- * decide sobre uma conversa; uma automação de primeiro contato precisa fazer
- * esta checagem ANTES de gastar tokens e antes de criar o thread.
+ * decide sobre uma conversa;
  */
 export async function decidirPreGoLiveDoCanalViaSupabase(
   admin: SupabaseClient,

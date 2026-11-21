@@ -1,53 +1,4 @@
-/**
- * A taxa histórica de ganho por etapa (issue #1753) — a CONTA, sem rota nem tela.
- *
- * A proposta é propositalmente NÃO um modelo: o sistema já sabe a resposta, é
- * contar quantos dos que passaram por cada etapa terminaram ganhos, mostrar a
- * contagem ao gestor e deixar a decisão de gravar com quem opera. O mesmo
- * argumento de `lib/leads/score-formula.ts` (um humano que discorda aponta qual
- * parcela está errada, em vez de discordar de um oráculo) e o mesmo contrato do
- * `crm_lead_scores_needs_reason`: número com AMOSTRA à vista, nunca percentagem
- * solta.
- *
- * ─── As quatro regras que este arquivo não deixa errar ──────────────────────
- *
- * 1. **A AMOSTRA É O NÚMERO.** `total` (encerrados que passaram pela etapa) e
- *    `ganhos` viajam juntos; `percentual` é derivado deles, nunca o contrário.
- *
- * 2. **SEM DADOS NÃO É 0%.** Etapa que ninguém atravessou devolve `total: 0` e
- *    `percentual: null`. `0%` afirmaria «já passaram 20 e nenhum fechou» — o
- *    oposto do silêncio, e um número que calibraria a previsão para trás.
- *
- * 3. **SUGESTÃO EXIGE AMOSTRA (`MINIMO_DE_CASOS`).** Abaixo disso a fração
- *    ainda é mostrada (é dado), mas o CONVITE «usar N%?» não aparece: com 7
- *    casos, arredondar é chute com cara de regra.
- *
- * 4. **SÓ ENCERRADOS CONTEM, e o critério é a ÚLTIMA mudança da janela.** Um
- *    negócio cuja última passagem aterrissa numa etapa comum está ABERTO e fica
- *    de fora — inclusive o que foi ganho e reabriu. É a leitura de «os abertos
- *    ficam de fora» sem depender de nenhuma coluna nova: tudo sai de
- *    `crm_lead_activities.type = 'stage_changed'`, que todos os caminhos de
- *    movimento já emitem (arrasto, lote, handler, IA, handoff, agendamento,
- *    arquivamento de etapa).
- *
- * ─── Duas grafias de payload, e por que as duas entram ──────────────────────
- *
- * Os escritores do repositório não concordam entre si: as rotas de movimento e
- * `stage-operations` gravam `from_stage_id`/`to_stage_id`; `agent-stage-sync`,
- * `handoff-stage-move` e `appointment-stage-move` gravam `de`/`para` (com
- * `pipeline_id` só no payload do evento, não na atividade). Ler só a primeira
- * grafia subcontaria exatamente a mão que não é humana — e a segunda perna
- * (`de`) é também o único rastro de quem NASCEU na etapa: `nascimento-do-lead`
- * não emite `stage_changed` de entrada, então o negócio criado já em «Proposta»
- * só aparece na conta quando sai de lá.
- *
- * ─── O que este arquivo NÃO alcança ─────────────────────────────────────────
- *
- * A passagem conta se aconteceu DENTRO da mesma janela do encerramento. Um
- * negócio que entrou na etapa há 13 meses e fechou há 1 mês não é contado —
- * ler o histórico inteiro exigiria outra consulta (e provavelmente outro índice).
- * Declarado no PR, em «O que NÃO medi», em vez de escondido num número.
- */
+/** A taxa histórica de ganho por etapa (issue #1753) — a CONTA, sem rota nem tela. */
 import type { Json } from "@/lib/database.types";
 
 /**
@@ -89,11 +40,7 @@ export interface TaxaDaEtapa {
   sugestao: number | null;
 }
 
-/**
- * Lê um id de etapa do payload, aceitando as DUAS grafias dos escritores.
- * Qualquer coisa que não seja string não- vazia vale como ausência — o payload
- * é `jsonb` livre e quem o escreve não é só este repositório.
- */
+/** Lê um id de etapa do payload, aceitando as DUAS grafias dos escritores. */
 function idDaEtapa(payload: Json, ...chaves: string[]): string | null {
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return null;
   const registro = payload as Record<string, unknown>;
@@ -104,13 +51,7 @@ function idDaEtapa(payload: Json, ...chaves: string[]): string | null {
   return null;
 }
 
-/**
- * Calcula a taxa de cada etapa do funil.
- *
- * `atividades` é a janela já recortada pela rota; a filtragem por data se
- * repete AQUI porque a conta é o único lugar que sabe o que a janela significa —
- * e é ela que um teste pode fixar sem depender de relógio de sistema.
- */
+/** Calcula a taxa de cada etapa do funil. */
 export function calcularTaxas(
   atividades: readonly AtividadeDaEtapa[],
   etapas: readonly EtapaDaTaxa[],
@@ -150,8 +91,7 @@ export function calcularTaxas(
     mudancas.sort((a, b) => a.quando - b.quando);
 
     // O estado atual do negócio é o destino da ÚLTIMA mudança legível da
-    // janela. Sem destino legível não há como dizer se ele encerrou — fica de
-    // fora em vez de virar um 0% fabricado.
+    // janela.
     let destino: string | null = null;
     const passou: string[] = [];
     for (const mudanca of mudancas) {

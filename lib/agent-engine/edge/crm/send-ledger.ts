@@ -18,21 +18,14 @@ export type Row = {
   id: string;
   status: SendLedgerStatus;
   crm_message_id: string | null;
-  /**
-   * Migration 9051. Opcional no TYPE (não no banco) de propósito: dublês de
-   * teste existentes constroem este objeto sem o campo, e exigi-lo quebraria
-   * cada um — a leitura trata ausência e `null` como a mesma coisa ("nada
-   * sintetizado ainda").
-   */
+  /** Migration 9051. Opcional no TYPE (não no banco) de propósito: */
   media_storage_path?: string | null;
 };
 export interface LedgerStore {
   create(input: Intent, hash: string): Promise<string>;
   find(input: Intent): Promise<Row | null>;
   rotate(input: Intent, hash: string): Promise<string>;
-  /** Pela PK primeiro: o envio grava `messages.id = chave` (`internalMessageId`). O
-   * `metadata->>'idempotency_key'` não tem índice e só alcança linha gravada antes
-   * dessa convenção, então fica de reserva para quando a PK não acha. */
+  /** Pela PK primeiro: o envio grava `messages.id = chave` (`internalMessageId`). */
   message(org: string, key: string): Promise<{ id: string; status: string } | null>;
   update(
     org: string,
@@ -43,9 +36,7 @@ export interface LedgerStore {
   ): Promise<void>;
   /**
    * Grava o caminho da mídia JÁ sintetizada — só se a linha ainda não tiver
-   * um (o `coalesce` é a defesa: duas tentativas correndo em paralelo nunca
-   * deveriam acontecer, já que o job tem dono exclusivo, mas um UPDATE que só
-   * escreve quando está vazio custa zero e fecha a dúvida).
+   * um (o `coalesce` é a defesa:
    */
   setMediaPath(org: string, key: string, path: string): Promise<string>;
 }
@@ -56,14 +47,7 @@ export function bodyHash(body: string): string {
 }
 /**
  * A resolução de CHAVE — extraída de `sendWithLedger` para que a síntese de
- * voz (Fase 6a do plano de voz) possa resolver a MESMA identidade de linha
- * ANTES de decidir se precisa sintetizar, sem duplicar a lógica de
- * create/find/rotate num segundo lugar que pudesse divergir dela.
- *
- * Comportamento idêntico ao bloco que existia inline em `sendWithLedger` —
- * refactor puro, sem mudança de regra. Os cinco casos de
- * `tests/unit/followup-send-ledger.test.ts` são a prova de que a extração não
- * mudou nada.
+ * voz (Fase 6a do plano de voz) possa resolver a MESMA identidade de linha …
  */
 type ResolucaoDeChave =
   | { kind: "key"; key: string; row: Row | null }
@@ -91,9 +75,10 @@ export async function resolverChaveDoLedger(
   }
 }
 
-/** Inline e daemon compartilham identidade (job,seq), reconciliação e mensagem.
- * Página/worker perdido não cria uma segunda intenção. queued é reavaliado pelo
- * handler com o MESMO id; somente sent/delivered/read confirmam entrega. */
+/**
+ * Inline e daemon compartilham identidade (job,seq), reconciliação e mensagem.
+ * Página/worker perdido não cria uma segunda intenção.
+ */
 export async function sendWithLedger(
   store: LedgerStore,
   input: Intent,
@@ -106,8 +91,7 @@ export async function sendWithLedger(
   if (resolucao.kind === "blocked") return { kind: "blocked", idempotencyKey: resolucao.key };
   const key = resolucao.key;
   // Chave saída de `create` ou `rotate` é um uuid que acabou de nascer (`row`
-  // null): nenhuma mensagem pode carregá-la ainda. Procurar seria uma leitura
-  // sob o lock do número que só pode devolver vazio.
+  // null): nenhuma mensagem pode carregá-la ainda.
   const existing = resolucao.row ? await store.message(input.tenantId, key) : null;
   let message = existing;
   if (!message || message.status === "queued") {
@@ -115,9 +99,7 @@ export async function sendWithLedger(
       message = await send(key, existing?.id ?? key);
     } catch (error) {
       // Organização parada NÃO é veto do contato. Gravar `vetoed` faria o dono
-      // do job ler `blocked` — e no agent-engine `blocked` cancela TODOS os
-      // follow-ups do contato como opt-out irrevogável (`applySendOutcome`).
-      // Sobe como está: `terminal: true` encerra o job sem tocar no contato.
+      // do job ler `blocked` — e no agent-engine `blocked` cancela TODOS os …
       if (error instanceof OrgNaoOperanteError) throw error;
       if (error instanceof ApiError && error.status === 403) {
         await store.update(input.tenantId, key, "vetoed", null, "handler 403");
@@ -174,11 +156,7 @@ export function pgSendLedger(db: Queryable): LedgerStore {
       return rows[0] ?? null;
     },
     async rotate(i, hash) {
-      // `media_storage_path=null` É PARTE DA ROTAÇÃO, não um extra: rotate()
-      // é uma tentativa lógica NOVA (a anterior falhou), e o áudio que a
-      // tentativa anterior sintetizou — se houver — pode não corresponder ao
-      // texto desta. Herdar o path antigo serviria o ÁUDIO ERRADO para a
-      // mensagem nova, calado.
+      // `media_storage_path=null` É PARTE DA ROTAÇÃO, não um extra:
       const { rows } = await db.query<{ id: string }>(
         "update send_ledger set id=gen_random_uuid(),status='requested',body_hash=$4,crm_message_id=null,last_error=null,media_storage_path=null,updated_at=now() where organization_id=$1 and job_id=$2 and seq=$3 returning id",
         [i.tenantId, i.jobId, i.seq, hash],
@@ -298,8 +276,7 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
     },
     async setMediaPath(org, key, path) {
       // `coalesce` não existe no builder do supabase-js para update — lê
-      // primeiro, decide, grava; a janela é a mesma "concorrência não
-      // realista" documentada em `pgSendLedger.setMediaPath`.
+      // primeiro, decide, grava;
       const atual = await db
         .from("send_ledger")
         .select("media_storage_path")
@@ -323,11 +300,6 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
 /**
  * Motivo do cancelamento quando o passo de follow-up foi vetado pela trava de
  * repetição (`spinning`, código `mass_identical` — ver `decideSpinning`).
- *
- * `{n}` é a CONTAGEM de repetições que o próprio veto carrega (`matchCount`),
- * materializada no texto por `motivoDoVetoDaTrava`. A chave com `{n}` é a mesma
- * convenção do dicionário para texto que leva número (ex.: "Este contato tem {n}
- * compromissos na Agenda."), e a tradução mora lá.
  */
 export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
   "The repetition safeguard (anti-ban) held this send: the same text has already gone out {n} time(s) from this number. Vary the text before resending.";
@@ -336,14 +308,7 @@ export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
 export const MOTIVO_DO_PASSO_SEM_ENVIO =
   "The assistant finished this step without sending a message. Review the next step.";
 
-/**
- * A CONTAGEM de repetições de um trace de veto — `null` quando o trace não a tem.
- *
- * O `trace` é o JSONB que `persistTrace` grava em `before_send_traces`: um
- * registro por gate, e o `detail` só existe no gate que devolveu valores
- * estruturados. Veto de outra trava (ou linha gravada antes de a cadeia passar
- * a mandar `matchCount`) não tem número — e sem número não há o que nomear.
- */
+/** A CONTAGEM de repetições de um trace de veto — `null` quando o trace não a tem. */
 function contagemDoVetoDeRepeticao(trace: unknown): number | null {
   if (!Array.isArray(trace)) return null;
   for (const entrada of trace) {
@@ -357,18 +322,7 @@ function contagemDoVetoDeRepeticao(trace: unknown): number | null {
   return null;
 }
 
-/**
- * Por que o passo não enviou, quando o `send_ledger` não tem linha para o job.
- *
- * A cadeia `before_send` veta ANTES de gravar no ledger, então o veto da trava
- * de repetição nunca chega ao ramo `status = 'vetoed'` abaixo: o único rastro
- * dele é a linha em `before_send_traces` (`vetoed_gate`/`vetoed_code`/`trace`),
- * escrita na mesma tentativa. Sem esta leitura, o motivo gravado na inscrição é
- * sempre o genérico — quem abre o follow-up não descobre que houve trava.
- *
- * Devolve `null` para TODA causa que não é a trava de repetição com contagem:
- * o chamador cai no texto de sempre, e nenhuma outra causa muda de motivo.
- */
+/** Por que o passo não enviou, quando o `send_ledger` não tem linha para o job. */
 async function motivoDoVetoDaTrava(db: Queryable, org: string, job: string): Promise<string | null> {
   const { rows } = await db.query<{ vetoed_code: string | null; trace: unknown }>(
     `select vetoed_code, trace from before_send_traces

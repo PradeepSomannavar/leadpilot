@@ -2,38 +2,18 @@ import { z } from "zod";
 import type { SearchInput } from "./schema";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/**
- * De QUEM é a falha — e é isso que decide se a campanha inteira para.
- *
- * `campanha`  vale para TODOS os candidatos: canal desconectado, agente sem
- *             versão publicada, configuração inválida. Tentar o próximo daria o
- *             mesmo erro, então pausar é o certo.
- * `candidato` vale só para AQUELE: destino incompleto, abordagem cancelada,
- *             contato que virou bloqueado entre a busca e o envio. Parar a fila
- *             por causa de um item é o oposto do que a casa faz em todo lugar.
- */
+/** De QUEM é a falha — e é isso que decide se a campanha inteira para. */
 export type EscopoDaFalha = "campanha" | "candidato";
 
 export class ProspectingError extends Error {
   constructor(
     message: string,
     public status = 422,
-    /**
-     * O padrão é `campanha` de propósito: falhar FECHADO.
-     *
-     * Um erro que ninguém classificou pode ser sistêmico, e marcar o candidato
-     * e seguir faria a fila repetir a mesma falha mil vezes — com mil linhas de
-     * erro e nenhuma pausa. Pausar uma campanha que podia continuar custa uma
-     * retomada manual; não pausar uma que devia parar custa a lista inteira.
-     */
+    /** O padrão é `campanha` de propósito: falhar FECHADO. */
     public escopo: EscopoDaFalha = "campanha",
     /**
      * O CÓDIGO de wire, quando a recusa é de um TIPO que a tela precisa
-     * distinguir e não só uma frase. Sem código, a rota responde
-     * `prospecting_unavailable` — que é o certo para falha genérica e o errado
-     * para conflito de conexão: o cliente precisa saber que o problema é "esta
-     * conexão já tem campanha" (e qual) para oferecer o caminho, em vez de
-     * tratar como indisponibilidade do provedor.
+     * distinguir e não só uma frase.
      */
     public codigo?: string,
     /** Dados de apoio do código (nunca PII: aqui vai id e nome da campanha). */
@@ -42,25 +22,7 @@ export class ProspectingError extends Error {
     super(message);
   }
 }
-/**
- * O CANAL SAIU DE `WORKING` POR INSTANTES — reconexão, NÃO defeito de configuração.
- *
- * A sessão cai e volta em segundos (a queda de rede é do transporte, não do
- * operador). O tick lia essa situação pelo mesmo `status !== "WORKING"` que
- * serve para canal arquivado e para canal que exige modelo aprovado, e lançava
- * tudo no escopo `campanha` — que é o escopo que o tick usa para PAUSAR a fila.
- *
- * Efeito medido (issue #3073): a sessão caiu às 08:14:57 e voltou em segundos;
- * às 08:15:00 a campanha foi para `paused` com a mensagem de configuração, a
- * sessão voltou a `WORKING` e a campanha ficou parada até alguém notar — o dia
- * de envio seguinte foi perdido.
- *
- * Aqui a falha é declarada TRANSITÓRIA: o tick ADIA o próximo envio
- * (`next_send_at`, o mesmo mecanismo que ele já usa para janela fechada, teto
- * diário e ritmo) em vez de pausar. `retomarEmMs` é curto de propósito — a
- * sessão costuma voltar antes disso, e um adiamento curto não troca a cadência
- * da campanha (o intervalo configurado continua valendo no próximo envio).
- */
+/** O CANAL SAIU DE `WORKING` POR INSTANTES — reconexão, NÃO defeito de configuração. */
 export class CanalReconectandoError extends ProspectingError {
   constructor(
     message: string,
@@ -126,10 +88,7 @@ export async function startSearch(key: string, input: SearchInput, opcoes: Opcoe
         locationQuery: input.location,
         maxCrawledPlacesPerSearch: input.limit,
         // Os códigos de idioma do produto são os mesmos do actor (`pt-BR`, `es`, e também os
-        // que ainda não estão visíveis no seletor) — conferido no esquema de entrada dele em
-        // 02/11/2026. O PAÍS só vai fixo para o português do
-        // Brasil, que é o comportamento de sempre; nos outros idiomas quem diz onde buscar é
-        // a `locationQuery` ("Montevideo, Uruguay"), sem um Brasil por cima.
+        // que ainda não estão visíveis no seletor) — conferido no esquema de entrada dele em …
         language: idioma,
         ...(idioma === "pt-BR" ? { countryCode: "br" } : {}),
         skipClosedPlaces: true,

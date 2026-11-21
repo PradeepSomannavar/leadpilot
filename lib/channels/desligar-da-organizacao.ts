@@ -1,37 +1,6 @@
 /**
  * Desliga do transporte TODOS os canais de uma organização que vai deixar de
- * existir — o par da conexão, visto pela exclusão de tenant
- * (`lib/tenants/exclusao.ts`).
- *
- * Mora aqui, e não na exclusão, porque só a fronteira de canais nomeia o
- * transporte (cerca `pnpm lint:channels`): quem pede é "o tenant está sendo
- * excluído", quem sabe o que cada transporte exige para soltar o número é este
- * módulo. É o mesmo desligamento da exclusão de UM canal
- * (`app/api/v1/channel-sessions/[id]/route.ts`), aplicado a todos:
- *
- *  - sessão por QR: sai do aparelho (logout) e o servidor apaga a sessão;
- *  - número oficial: o webhook do número volta para a URL do app.
- *    A inscrição na WABA não entra: ela é compartilhada com outros números.
- *
- * Em DUAS metades, e a separação é o desenho (decisão do dono, recorte do
- * #1967): `inventariarCanaisDaOrganizacao` LÊ do banco — inclusive a credencial
- * do número oficial, já decifrada, e a sessão de voz — ANTES da transação que
- * apaga as linhas; `desligarCanaisInventariados` só fala com o transporte, sem
- * banco, e roda DEPOIS do commit. Se a transação falhar, nada lá fora caiu: o
- * WhatsApp da empresa segue funcionando e o tenant fica suspenso e intacto. O
- * preço declarado: um desligamento que falha depois do commit deixa a sessão
- * órfã no provedor, com o desfecho `falhou` no registro final.
- *
- * Se a tentativa MORRE depois do commit (resposta perdida, processo
- * reiniciado), o inventário em memória some junto. A lápide da exclusão
- * guarda os identificadores sem segredo de cada canal (migration 0614), e
- * `inventarioDaLapide` os devolve para a nova tentativa: a sessão por QR e a
- * voz voltam a ser desligáveis; o número oficial não — o token só existia na
- * memória da tentativa que morreu —, e vai para o registro como `falhou`, com
- * o `phone_number_id` na lápide para quem for desfazer à mão.
- *
- * Best-effort, canal por canal: um transporte fora do ar não segura a exclusão
- * que o admin pediu, e o desfecho de cada canal volta para o registro final.
+ * existir — o par da conexão, visto pela exclusão de tenant …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

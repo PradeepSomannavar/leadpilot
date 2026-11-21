@@ -1,26 +1,4 @@
-/**
- * A hierarquia do anúncio DE UM CONTATO — cache primeiro, plataforma depois.
- *
- * ─── Por que isto NÃO roda na ingestão ──────────────────────────────────────
- *
- * A restrição é explícita no domínio, e está escrita nos dois extratores:
- * falha de atribuição não pode derrubar a entrada da mensagem, porque devolver
- * erro ao provider faz ele REENVIAR. Uma chamada de rede à plataforma no caminho
- * quente da ingestão trocaria um rótulo faltando por uma tempestade de
- * reentregas — e a plataforma cobra cota por chamada, então a tempestade sairia
- * cara duas vezes.
- *
- * Então se resolve quando alguém ABRE a ficha: é o único momento em que o nome
- * do anúncio serve para alguma coisa, e é quando a lentidão tem dono olhando.
- *
- * ─── O que esta função promete, e o que ela nunca faz ───────────────────────
- *
- * Nunca lança e nunca propaga falha. Devolve o que conseguir — inclusive uma
- * linha VENCIDA do cache quando a plataforma recusa a releitura. Um nome de
- * campanha de uma semana atrás responde à pergunta do operador; um erro na
- * ficha do contato não responde nada, e a ficha inteira não pode quebrar porque
- * a Meta está fora do ar.
- */
+/** A hierarquia do anúncio DE UM CONTATO — cache primeiro, plataforma depois. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -30,18 +8,7 @@ import {
   type HierarquiaDoAnuncio,
 } from "./meta/hierarquia-do-anuncio";
 
-/**
- * Quanto tempo um nome guardado ainda vale.
- *
- * Sete dias, e o número sai da assimetria entre os dois erros. Renomear anúncio
- * é raro — quem faz mídia cria peça nova em vez de reescrever a que já tem
- * histórico. Errar para o lado de reperguntar custa COTA, que é o recurso
- * escasso desta conta (`development_access`, medido); errar para o lado de
- * esperar custa um nome desatualizado numa ficha, que o operador reconhece.
- *
- * ponytail: prazo único para toda organização. Se uma conta de cota alta quiser
- * frescor maior, isto vira coluna da conexão de leitura — não constante nova.
- */
+/** Quanto tempo um nome guardado ainda vale. */
 const IDADE_MAXIMA_MS = 7 * 24 * 60 * 60 * 1000;
 
 const PLATAFORMA = "meta_ads";
@@ -66,14 +33,7 @@ function daLinha(adId: string, linha: LinhaDoCache): HierarquiaDoAnuncio {
   };
 }
 
-/**
- * ⚠️ EXIGE O ADMIN CLIENT e SEMPRE com `organization_id` no filtro.
- *
- * `ad_hierarchy_cache` tem RLS ligada e zero policies (0380) — pelo client de
- * sessão isto não devolve nada. E o id do anúncio é da PLATAFORMA: duas
- * organizações podem alcançar a mesma conta, então ler sem a organização
- * mostraria, na ficha de uma, o nome que a outra deu ao anúncio.
- */
+/** ⚠️ EXIGE O ADMIN CLIENT e SEMPRE com `organization_id` no filtro. */
 export async function resolverHierarquiaDoContato(
   admin: SupabaseClient,
   organizationId: string,
@@ -88,8 +48,7 @@ export async function resolverHierarquiaDoContato(
     .maybeSingle();
 
   // O erro NÃO é descartado: um cache que falha em silêncio vira uma chamada à
-  // plataforma por abertura de ficha, que é exatamente o que o cache existe para
-  // impedir — e o sintoma seria a cota acabando sem causa visível.
+  // plataforma por abertura de ficha, que é exatamente o que o cache existe para …
   if (error) {
     logger.error("[ads.hierarquia-do-contato] leitura do cache falhou", {
       organizationId,

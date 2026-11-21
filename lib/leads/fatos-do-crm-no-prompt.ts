@@ -1,31 +1,4 @@
-/**
- * OS FATOS DO CRM DO CONTATO, EM TEXTO — a parte PURA dos fatos da #3917.
- *
- * ─── Por que este arquivo existe, separado de quem lê o banco ───────────────
- *
- * O bloco de fatos é montado aqui e consumido por DOIS caminhos no mesmo turno:
- * o prompt da IA de sempre (`intent-classifier.ts`) e a pergunta feita ao Jev
- * (`lib/ai/decisao/roteador.ts`). A formatação precisa ser a mesma — um caminho
- * dizendo "isto não é o que classificar" e o outro deixando o modelo responder
- * sobre o funil seria o defeito da issue pela metade.
- *
- * A LEITURA continua em `lib/agent-engine/agent/fatos-do-crm-do-contato.ts`,
- * que importa e reexporta daqui. A separação não é estética: a cerca
- * `tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts` proíbe que o módulo
- * do Jev alcance `lib/agent-engine/agent/**` — de lá saem os que ENVIAM
- * mensagem e passam a conversa adiante. O Jev só decide; ele não pode ter, nem
- * por import transitivo, o caminho de quem fala com o cliente.
- *
- * Nada aqui toca banco, rede, logger ou relógio: entra fato, sai texto.
- *
- * ─── O que sai daqui vai para provedor de IA ────────────────────────────────
- *
- * Os dois consumidores mandam o bloco para fora da máquina. Nome de funil,
- * etapa e etiqueta é digitado pela empresa e pode carregar telefone, CPF ou
- * e-mail do cliente, então cada nome passa pelo `scrubMessage` em
- * `normalizarNome`, ANTES do corte em `MAX_CARACTERES_DE_NOME` — depois do
- * corte, um número partido no limite escaparia do padrão.
- */
+/** OS FATOS DO CRM DO CONTATO, EM TEXTO — a parte PURA dos fatos da #3917. */
 import { scrubMessage } from '@/lib/sentry/scrub';
 
 /** Quantos funis distintos entram no bloco. */
@@ -41,11 +14,7 @@ export const MAX_CARACTERES_DOS_FATOS = 600;
 
 /**
  * O cabeçalho do bloco, compartilhado pelos DOIS caminhos que classificam
- * (#3917): o prompt da IA de sempre (`intent-classifier.ts`) e a pergunta feita
- * ao Jev (`lib/ai/decisao/roteador.ts`). Duas cópias divergiriam no primeiro
- * ajuste, e a divergência seria invisível: um caminho diria ao modelo que o
- * bloco "não é o que classificar" e o outro deixaria o modelo responder sobre
- * o funil.
+ * (#3917):
  */
 export const CABECALHO_DOS_FATOS_NO_PROMPT =
   'This contact\'s CRM facts (OPEN deal and tags — context to decide the intent, NOT what to classify):';
@@ -91,8 +60,7 @@ export const FATOS_VAZIOS: FatosDoCrm = {
 
 /**
  * Nome de config em uma linha só: sem quebra (nome colado no formulário não vira
- * fato novo no prompt), sem espaço duplicado, com dado pessoal mascarado e
- * cortado no teto com reticências — o scrub vem ANTES do corte.
+ * fato novo no prompt), sem espaço duplicado, com dado pessoal mascarado e …
  */
 export function normalizarNome(bruto: unknown): string {
   if (typeof bruto !== 'string') return '';
@@ -111,10 +79,6 @@ function chaveDeEtiqueta(tag: string): string {
 /**
  * Monta o bloco a partir das linhas da consulta. Puro e exportado: é aqui que o
  * teto, a deduplicação e a ordem determinística se provam sem banco.
- *
- * Ordem alfabética de propósito — duas leituras do mesmo contato têm de produzir
- * o MESMO texto, senão o cache do provedor (prefixo estável) é inútil e um teste
- * de "o prompt leva estes fatos" passa a depender da ordem que o banco devolveu.
  */
 export function montarFatosDoCrm(
   negocios: readonly NegocioAbertoRow[],
@@ -165,8 +129,7 @@ export function temFatosDoCrm(fatos: FatosDoCrm | null | undefined): fatos is Fa
 
 /**
  * O bloco em texto. `''` quando não há fato — um bloco dizendo "nenhum" custaria
- * tokens em toda mensagem para informar ausência que o classificador já trata
- * como "sem informação" (mesma direção de `renderCompromissos`).
+ * tokens em toda mensagem para informar ausência que o classificador já trata …
  */
 export function formatarFatosDoCrm(fatos: FatosDoCrm | null | undefined): string {
   if (!temFatosDoCrm(fatos)) return '';

@@ -1,41 +1,4 @@
-/**
- * DE ONDE VEIO ESTE CONTATO — o anúncio que ele clicou, no ritual de abertura.
- *
- * ─── O que faltava ──────────────────────────────────────────────────────────
- *
- * Quem clica num anúncio "Click-to-WhatsApp" manda, como primeira mensagem, o
- * TEXTO-PADRÃO do botão do anúncio ("Quais são as datas de saída disponíveis?").
- * O sistema já grava o anúncio no CONTATO (`contacts.source` +
- * `source_metadata.ad_title/ad_body`, estampado por `estamparAtribuicaoDoContato`
- * na entrada da mensagem), mas o contexto do turno nunca entregou isso ao agente: ele via só a
- * frase solta e respondia como a um cliente qualquer ("para qual destino?"),
- * ignorando que o anúncio já dizia destino, saída e preço.
- *
- * ─── Por que dado e não regra no texto do agente ────────────────────────────
- *
- * Uma regra do tipo "se a frase for X, é o anúncio Y" quebra no primeiro anúncio
- * novo e é ambígua no meio da conversa (a mesma frase pode ser pergunta de
- * verdade). Aqui o agente recebe o anúncio REAL daquele contato, qualquer que
- * seja, e o prompt diz o que fazer com ele.
- *
- * ─── O clique MAIS RECENTE, quando é outro anúncio ──────────────────────────
- *
- * O contato guarda só o PRIMEIRO anúncio (`fn_estampar_atribuicao_de_anuncio`
- * nunca reescreve). Numa loja com mais de um produto anunciado, quem chegou pelo
- * anúncio A e depois clicou no anúncio B — com o mesmo texto-padrão genérico no
- * botão — aparecia ao agente só com o A, e ele oferecia o produto errado. A
- * ingestão já grava o anúncio de cada mensagem nascida de clique
- * (`messages.metadata.anuncio`, `metadataDoAnuncio`), e o painel da conversa já
- * mostra os dois; aqui o agente passa a receber também o mais recente, quando ele
- * é OUTRO anúncio (`mesmoAnuncio`), e o bloco diz que é dele que a pessoa fala
- * agora. Vem na MESMA consulta do contato: o turno não ganha leitura nova em voo.
- *
- * ─── Orçamento ──────────────────────────────────────────────────────────────
- *
- * O bloco vai no SUFIXO do prompt (depois do prefixo cacheável), então é pago em
- * toda conversa que o tem. Título e texto têm teto de tamanho; contato que não
- * veio de anúncio devolve '' e não paga nada.
- */
+/** DE ONDE VEIO ESTE CONTATO — o anúncio que ele clicou, no ritual de abertura. */
 import { lerAnuncioDaMensagem, mesmoAnuncio, type AnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
 import { logger } from "@/lib/logger";
 
@@ -89,21 +52,12 @@ function paraOModelo(titulo: string | null, texto: string | null): { titulo: str
 
 const REGRAS_DO_BLOCO = [
   "People who click usually send the button's default text (a generic question): answer right away in the context of the ad and don't ask what it already says.",
-  // O bloco só IDENTIFICA a campanha. Medido numa instalação real (15/10/2026): a instrução
-  // "responda no contexto do que ele promete — destino, saída, preço" fazia o modelo RESUMIR
-  // o anúncio em ~1 de cada 6 aberturas, no lugar da mensagem pronta da memória da empresa.
+  // O bloco só IDENTIFICA a campanha. Medido numa instalação real (15/10/2026):
   "Use this block only to identify the campaign: never copy or summarize dates, times, airports or prices from it. If memory has a ready message for the campaign, send it word for word; otherwise, don't make up dates or times.",
   "This counts as context for the whole conversation, not as a per-sentence rule: in the following messages reply to what the customer actually says.",
 ];
 
-/**
- * Pura: o texto do bloco, ou '' quando não há anúncio útil para contar.
- *
- * `recente` é o anúncio do clique mais recente (ver o cabeçalho). Ele entra
- * quando está na janela de `ORIGEM_VALE_DIAS` e não é o mesmo anúncio da origem
- * mostrada; sem origem útil (vencida, ou contato que não chegou por anúncio), ele
- * é o único anúncio do bloco.
- */
+/** Pura: o texto do bloco, ou '' quando não há anúncio útil para contar. */
 export function montarBlocoDeOrigem(
   origem: OrigemDoAnuncio | null,
   agora: Date,
@@ -158,16 +112,6 @@ export function montarBlocoDeOrigem(
 /**
  * I/O: o anúncio que trouxe este contato (estampado no contato, só na primeira vez)
  * e o do clique mais recente (gravado na mensagem que ele gerou).
- *
- * UMA consulta: o anúncio mais recente vem por `left join lateral` na mesma ida
- * ao banco, limitada à organização e ao contato (índice de `messages.contact_id`),
- * só entrada, a mais recente. O filtro de origem saiu do `where`: um contato que
- * não chegou por anúncio pode ter voltado por um, e quem descarta a origem que não
- * é anúncio é `montarBlocoDeOrigem`.
- *
- * `contactId` é o contato (no motor, `leadId` É o `contact_id` — issue #509).
- * Falha de leitura não pode calar o atendimento: devolve '' e o turno segue como
- * antes.
  */
 export async function buildOrigemBlock(
   db: Queryable,

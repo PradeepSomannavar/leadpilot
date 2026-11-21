@@ -1,9 +1,6 @@
 /**
  * Publish wrapper around the SQL function fn_publish_ai_agent_version.
  * Spec 10 §4.5.
- *
- * Returns a discriminated result so the caller maps validation errors to 422
- * with a stable error code, and unknown errors to 500.
  */
 import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
 import { audit } from "@/lib/audit";
@@ -12,10 +9,7 @@ import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "./validation";
 
 /**
  * Quem publicou (se houver). Os três caminhos HUMANOS de publicação passam o
- * actor/requestId; os caminhos automatizados (onboarding, primeira publicação,
- * proposta) publicam sem — e a auditoria da chave nova emite de todo jeito, com
- * ator nulo. Um registro sem ator é melhor que nenhum: a pergunta que ele
- * responde é "a chave mudou?", não "quem apertou o botão".
+ * actor/requestId;
  */
 export interface QuemPublicou {
   actorUserId?: string | null;
@@ -86,10 +80,7 @@ export async function publishAgentVersion(
   }
 
   // #2156, seção 5 — um registro À PARTE do `ai_agent.published` que os
-  // call sites já emitem: `ai_agent.legal_handoff_changed`, só quando a
-  // publicação MUDA o valor da chave por assunto jurídico. Ponto único: os
-  // três caminhos humanos (rota REST, salvar rascunho, reverter) e os
-  // automatizados passam por aqui.
+  // call sites já emitem:
   void audarMudancaDeChaveJuridica(admin, {
     orgId: params.orgId,
     agentId: params.agentId,
@@ -110,18 +101,7 @@ export async function publishAgentVersion(
 
 /**
  * `ai_agent.legal_handoff_changed` — o registro À PARTE de `ai_agent.published`
- * que marca, sozinho, que a chave por ASSUNTO JURÍDICO do agente mudou
- * (#2156, seção 5 do desenho do mantenedor).
- *
- * Regras:
- * - emite SÓ quando a publicação muda o valor em relação à versão publicada
- *   anterior (mesmo valor → silêncio: publicar um rascunho que não mexeu na
- *   chave não é mudança de chave);
- * - SEM versão publicada anterior a referência é o PADRÃO da coluna
- *   (`true`, ligado) — assim o primeiro publish de um agente que já nasce com
- *   a chave desligada também audita, com `previous_version_id: null`;
- * - fire-and-forget, como os demais registros desta base: falha de auditoria
- *   nunca derruba a publicação que já aconteceu.
+ * que marca, sozinho, que a chave por ASSUNTO JURÍDICO do agente mudou …
  */
 export async function audarMudancaDeChaveJuridica(
   admin: SupabaseClient,

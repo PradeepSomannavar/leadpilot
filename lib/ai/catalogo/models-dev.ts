@@ -61,8 +61,7 @@ export function traduzirCatalogoNativo(resposta: unknown): LinhaDeCatalogo[] {
 
 /**
  * Catálogo público: https://github.com/anomalyco/models.dev#api.
- * Só acrescenta modelos. Ausência num agregador não confirma aposentadoria no
- * fabricante; conflito preserva inclusive curadoria e depreciação manuais.
+ * Só acrescenta modelos.
  */
 export async function sincronizarModelosNativos(
   admin: ReturnType<typeof createAdminClient>,

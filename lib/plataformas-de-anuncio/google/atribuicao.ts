@@ -1,19 +1,6 @@
 /**
  * Extrator + carimbo da atribuição de Google Ads — a partir do TEXTO da
  * mensagem, não de um payload de provider.
- *
- * Mora aqui, dentro da fronteira de `lib/plataformas-de-anuncio/` (a mesma
- * que `pnpm lint:channels` já allowlista para esta pasta, por causa de
- * `meta/conversions.ts`) — e não em `lib/channels/` nem em `lib/waha/`: os
- * extratores de lá leem a FORMA CRUA que cada transporte usa para o
- * `referral`/`contextInfo` da Meta; este lê o TEXTO já normalizado da
- * mensagem, que é o MESMO em qualquer transporte (API oficial ou QR).
- *
- * Faz DUAS coisas numa função só, ao contrário dos irmãos `extrairAtribuicaoX`
- * de `lib/channels/`/`lib/waha/` (puros, sem I/O): a extração PRECISA de uma
- * consulta ao banco — o token sozinho não diz nada, só o par com o `gclid`
- * guardado no clique (`./captura-de-clique.ts`) diz. Não dá para separar
- * "extrair" de "consultar" como os outros dois fazem.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,15 +11,13 @@ import { casarClickRef } from "./captura-de-clique";
 
 /**
  * O padrão do ref subiu para `../captura-de-clique.ts` quando a captura de UTM
- * da landing page passou a usar o MESMO marcador: um padrão por eixo
- * divergiria no dia em que só um dos dois mudasse de alfabeto.
+ * da landing page passou a usar o MESMO marcador:
  */
 const PADRAO_DO_TOKEN = PADRAO_DO_REF;
 
 /**
  * O chamador trata falhas sem derrubar o inbound. Ausência de match é o
- * caminho NORMAL: o mesmo marcador também identifica um recibo de site/Meta.
- * Quem chama tenta o outro tipo de recibo quando este não existe.
+ * caminho NORMAL:
  */
 export async function extrairEEstamparAtribuicaoGoogle(
   admin: SupabaseClient,
@@ -46,8 +31,7 @@ export async function extrairEEstamparAtribuicaoGoogle(
 
   const token = achado[1];
   // Inalcançável na prática: o grupo de captura é obrigatório no padrão, e
-  // `achado` só existe se o padrão inteiro casou. A guarda é só para o
-  // `noUncheckedIndexedAccess` do tsconfig — não para um caso real.
+  // `achado` só existe se o padrão inteiro casou.
   if (!token) return null;
   const casado = await casarClickRef(admin, organizationId, token, contactId);
   if (!casado) return null;

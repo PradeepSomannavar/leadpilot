@@ -2,10 +2,7 @@ import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 /**
  * O caminho da MÍDIA de um anexo — a porta que a listagem de anexos já serve
- * (`/api/v1/leads/[id]/attachments/[attachmentId]/media`, 302 para a URL
- * assinada do bucket). O card usa o MESMO caminho de propósito: um link direto
- * para o Storage expiraria em 60 s, e uma segunda rota seria uma segunda régua
- * de autorização para o mesmo arquivo.
+ * (`/api/v1/leads/[id]/attachments/[attachmentId]/media`, 302 para a URL …
  */
 export function caminhoDaMidiaDoAnexo(leadId: string, attachmentId: string): string {
   return `/api/v1/leads/${leadId}/attachments/${attachmentId}/media`;
@@ -45,25 +42,6 @@ export interface AnexosDoCampoNoCard {
 /**
  * Anexa a cada negócio do quadro o que os campos `file` do funil TÊM — o bloco
  * que o card desenha sem abrir o dossiê (#2829, fatia 1).
- *
- * PURA de propósito, como `anexarTarefasAosNegocios` e `anexarDadosDoContato`:
- * a rota do quadro faz UMA leitura de `crm_lead_attachments` para o quadro
- * inteiro e entrega as linhas aqui. O card não pode custar uma consulta por
- * negócio — era o que fazia o quadro engasgar com 200 cards.
- *
- * DUAS diferenças em relação às tarefas, e as duas são o pedido da issue:
- *
- *  1. campo declarado e VAZIO entra com `total: 0`. O selo de tarefas some
- *     quando não há tarefa (o normal é não ter), mas aqui o operador CRIOU o
- *     campo no funil e precisa ver que ele está vazio — sumir transformaria
- *     "documento faltando" em "campo inexistente", que é o defeito de origem;
- *  2. o bloco é por CAMPO, não pelo negócio: um funil pode ter "Comprovante" e
- *     "Voucher" e o card não pode misturar os dois numa contagem só.
- *
- * Funil sem nenhum campo `file` devolve os MESMOS objetos, sem campo novo: o
- * payload do quadro não engorda para quem nunca usou o recurso, e o card não
- * muda em nada. Anexo de chave que o funil já não declara não vira bloco (o
- * arquivo continua na tabela e no dossiê; o card não inventa campo).
  */
 export function anexarAnexosAosNegocios<T extends { id: string }>(
   leads: T[],
@@ -88,9 +66,7 @@ export function anexarAnexosAosNegocios<T extends { id: string }>(
     const porCampo = porNegocio.get(lead.id);
     const anexos: AnexosDoCampoNoCard[] = deArquivo.map((campo) => {
       const doCampo = porCampo?.get(campo.key) ?? [];
-      // Ordem de upload (mais antigo primeiro), com o id como desempate: duas
-      // linhas podem nascer no mesmo segundo e o card não pode trocar de ordem
-      // entre um refetch e outro.
+      // Ordem de upload (mais antigo primeiro), com o id como desempate:
       const ordenadas = [...doCampo].sort((a, b) => {
         const ta = a.created_at ?? "";
         const tb = b.created_at ?? "";

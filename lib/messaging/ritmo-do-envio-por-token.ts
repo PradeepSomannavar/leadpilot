@@ -1,34 +1,4 @@
-/**
- * O freio anti-ban de quem envia pela API com TOKEN — REST (`Bearer dsk_...`) e MCP.
- *
- * ## Por que existe
- *
- * `POST /api/v1/messages` e as ferramentas MCP de envio chamam
- * `sendMessageHandler` direto, sem a cadeia `before_send` (`runBeforeSend`). Pela
- * tela isso é certo: um atendente não digita rápido o bastante para queimar o
- * número. Por token não é: um script ou um agente externo em laço mandava
- * centenas de mensagens seguidas pelo mesmo número, sem espaçamento, sem teto de
- * warm-up — e sem contar no `pacing_ledger`, então o agente do próprio CRM seguia
- * achando que o número estava folgado.
- *
- * ## O que NÃO é
- *
- * Não é uma segunda REGRA. A decisão é `criarPacingDoCanal` (`ledger-supabase.ts`),
- * a mesma que o aviso ao suporte usa: espaçamento + teto diário (warm-up e
- * `daily_message_limit`). Os vetos de CONTEÚDO (promessa, vocabulário interno,
- * disclosure) ficam de fora de propósito — são para texto escrito pela IA do
- * CRM, e quem chama por token responde pelo que escreve.
- *
- * A janela de horário (7h-22h) também fica de fora: integração legítima manda
- * confirmação de pedido às 23h, e represá-la até as 7h quebraria o caso de uso.
- *
- * ## Limite conhecido
- *
- * Não há lock por número (o agente usa `pg_advisory_xact_lock`, que o PostgREST
- * não oferece). Duas chamadas CONCORRENTES leem o mesmo ledger e passam juntas.
- * O que segura a rajada paralela é o teto de chamadas por token (REST: nesta
- * rota; MCP: `lib/mcp/rate-limit.ts`), não este freio.
- */
+/** O freio anti-ban de quem envia pela API com TOKEN — REST (`Bearer dsk_...`) e MCP. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -79,12 +49,7 @@ function temRiscoDeBan(provider: string | null): boolean {
   }
 }
 
-/**
- * Segura o envio até o número poder mandar, ou recusa com 429.
- *
- * Devolve `null` quando não há o que frear (canal sem risco de ban, ou conversa
- * que não é desta organização — aí quem responde é o handler, com o 404 dele).
- */
+/** Segura o envio até o número poder mandar, ou recusa com 429. */
 export async function segurarEnvioPorToken(
   deps: DepsDoRitmo,
   entrada: EntradaDoFreio,

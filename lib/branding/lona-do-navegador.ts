@@ -1,30 +1,4 @@
-/**
- * O MOTOR DO AJUSTE — o `<canvas>` de verdade, do lado de fora da regra.
- *
- * `lib/branding/ajuste-de-logo.ts` decide o que tentar e em que ordem; este
- * arquivo só sabe duas coisas: o que a imagem TEM (dimensões e a caixa dos
- * pixels com alfa > 0) e o que ela VIRA ao ser recortada/reduzida. Separação
- * que existe por um motivo medido: a suíte não tem canvas (o jsdom devolve
- * `getContext` nulo e `createImageBitmap` nem existe), então qualquer DOM aqui
- * dentro tiraria o ajuste inteiro do alcance do teste — e o teste é que mede
- * bytes, dimensões e alfa.
- *
- * ── Decodificar aqui, e não no servidor ──────────────────────────────────────
- *
- * É a mesma escolha que `components/branding/CampoDeLogo.tsx` já defende ao
- * mostrar a prévia: a imagem é aberta por quem vai exibi-la. O servidor
- * continua recebendo bytes que ele só FAREJA (`lib/branding/logo-arquivo.ts`)
- * — assinatura PNG/JPEG em 8 bytes, sem decodificar, sem guarda de bomba de
- * descompressão nova.
- *
- * ── O que acontece quando não há decodificador ───────────────────────────────
- *
- * `createImageBitmap` é o único caminho de abertura, e não há fallback com
- * `<img>` + object URL de propósito: sem recurso de imagem no ambiente, o
- * `load` simplesmente nunca dispara e o upload penduraria num `await` sem
- * timeout. Falhou aqui = lançou = o chamador manda o arquivo ORIGINAL e o
- * servidor faz a recusa de sempre. Ambiente ruim não vira recusa na tela.
- */
+/** O MOTOR DO AJUSTE — o `<canvas>` de verdade, do lado de fora da regra. */
 
 import type { AlvoDeReencodagem, ImagemDeLogo, MotorDeAjuste } from "./ajuste-de-logo";
 
@@ -52,8 +26,7 @@ function superficie(largura: number, altura: number): Superficie {
   canvas.height = altura;
   const ctx = canvas.getContext("2d");
   // `null` é o jsdom (e navegador com canvas desativado): mesma saída do
-  // `createImageBitmap` ausente — falha técnica, que o chamador transforma em
-  // "manda o original".
+  // `createImageBitmap` ausente — falha técnica, que o chamador transforma em …
   if (!ctx) throw new Error("getContext(2d) unavailable in this environment");
   return { canvas, ctx };
 }
@@ -125,8 +98,7 @@ export const lonaDoNavegador: MotorDeAjuste = {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = QUALIDADE_DO_REESCALAMENTO;
       // Recorte e escala num único `drawImage`: o recorte é uma janela da
-      // origem, a escala acontece nela — o alfa da borda é copiado como está,
-      // que é o que mantém a transparência do PNG.
+      // origem, a escala acontece nela — o alfa da borda é copiado como está …
       ctx.drawImage(
         bitmap,
         origem.x,

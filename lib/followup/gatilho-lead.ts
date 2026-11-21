@@ -1,26 +1,5 @@
 import { serviceForEvent } from "@/lib/atendimento/origem";
-/**
- * Gatilho LEAD CRIADO (`trigger_config.kind='lead_created'`).
- *
- * EVENT-DRIVEN, irmão de `gatilho-etapa.ts`: o fato já é a linha
- * `event_log.event_type='lead.created'` com `entity_kind='crm_lead'`.
- * Quem emite (levantado no código, não presumido):
- *   - `app/api/v1/leads/_handler.ts` — cadastro manual, API, importação, webhook
- *   - `lib/leads/nascimento-do-lead.ts` — a conversa que abre o primeiro card
- *
- * Importação de planilha NÃO inscreve: ela também passa por
- * `createLeadHandler`, e 400 linhas com telefone viravam 400 mensagens
- * proativas de uma vez — o disparo em massa que a doutrina anti-banimento
- * existe para impedir, sem que a tela do gatilho mencionasse planilha. O
- * evento chega marcado (`metadata.via`) e conta `vindos_de_planilha`, nunca cala.
- *
- * `contact_id` não vem no payload do cadastro; resolve-se pelo negócio.
- * Sem contato não há a quem escrever — conta `sem_contato`, nunca cala.
- *
- * Um follow-up vivo por contato (`23505` → skip). Grafo que pede IA só
- * enrolla com agente publicado armando o pointer; texto fixo nasce com
- * `agent_id` nulo. Trigger Postgres nunca faz HTTP: quem consome é o drain.
- */
+/** Gatilho LEAD CRIADO (`trigger_config.kind='lead_created'`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -111,16 +90,7 @@ function textoOuNulo(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-/**
- * O card que nasceu casa com o filtro do fluxo? (#4587)
- *
- * Sem filtro, casa com tudo — é o comportamento anterior a esta mudança, e é
- * ele que precisa continuar valendo para todo fluxo já publicado.
- *
- * A etiqueta é comparada NORMALIZADA: o banco guarda a forma de
- * `lib/contacts/tag-normalizada` (minúscula, aparam as pontas), então comparar
- * a string crua faria a tela recusar «VIP» para um card etiquetado «vip».
- */
+/** O card que nasceu casa com o filtro do fluxo? (#4587) */
 export function casaComOFiltro(
   filtro: FiltroDeLead | undefined,
   cartao: CartaoDoNegocio,
@@ -181,9 +151,7 @@ export async function aplicaGatilhoDeLead(
   }
 
   for (const pointer of armados) {
-    // #4587: card de outro funil (ou sem a etiqueta) não arma ESTE fluxo. Sem
-    // esta linha, o card do funil B inscrevia o contato no fluxo do funil A e —
-    // por só existir um fluxo vivo por contato — bloqueava o fluxo certo.
+    // #4587: card de outro funil (ou sem a etiqueta) não arma ESTE fluxo.
     if (!casaComOFiltro(pointer.filtro, cartao)) {
       summary.fora_do_filtro = (summary.fora_do_filtro ?? 0) + 1;
       continue;
@@ -191,14 +159,7 @@ export async function aplicaGatilhoDeLead(
     const noDeGatilho = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
     if (!noDeGatilho) continue;
     // #3852: sem canal, e é deliberado. `lead.created` não carrega conversa (o
-    // payload é `{lead_id, pipeline_id, stage_id, contact_id, source}` —
-    // `supabase/baseline.sql:233`), e a conversa nasce/se resolve no INSERT
-    // (`serviceForEvent` → `fn_service_event_origin`, `supabase/baseline.sql:20571`/`20577`).
-    // Deduzir a sessão aqui escolheria um número possivelmente diferente do que
-    // o envio usa — e o turno resolve o agente PELO número
-    // (`agent-config.ts:430`, `v.channel_session_id = $2`), então seria persona
-    // de um número com envio por outro. Este produtor mantém a decisão por
-    // organização até o evento ter canal.
+    // payload é `{lead_id, pipeline_id, stage_id, contact_id, source}` …
     const { agentId, barrado } = await decidirAgenteDoEnrollmentAutomatico(
       deps.gateDb,
       row.organization_id,

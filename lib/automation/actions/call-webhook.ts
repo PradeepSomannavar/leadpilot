@@ -1,24 +1,6 @@
 /**
  * Ação `call_webhook` — POST outbound com envelope
- * {event, occurred_at, happened_at, delivery_id, data}, assinatura HMAC-sha256 opcional
- * (config.secret) e retry 3x (1s/5s) em falha de rede ou status não-2xx.
- * Anti-SSRF via assertSafeOutboundUrl antes de qualquer fetch (pulável só via
- * opts.skipUrlCheck, usado nos testes).
- *
- * Cabeçalhos de toda entrega (#1529) — o guia de quem recebe é
- * docs/integracao/webhooks-de-saida.md:
- *  - X-Deskcomm-Event: o tipo do evento;
- *  - X-Webhook-Delivery: id da ENTREGA (uuid v5 de evento + regra + posição da ação +
- *    lista de ações). É o mesmo nas retentativas e no botão Reenviar — é a
- *    chave de deduplicação;
- *  - X-Webhook-Attempt: número da tentativa (1..n), que continua contando no Reenviar;
- *  - X-Webhook-Timestamp: hora do envio em segundos unix, recalculada a cada tentativa;
- *  - X-Webhook-Signature (só com segredo): `t=<ts>,v1=<hex>`, HMAC de
- *    "<ts>.<delivery>.<corpo>" — cobre a hora e o id, então uma requisição
- *    capturada e repetida fora da janela do receptor é recusável;
- *  - X-Deskcomm-Signature (só com segredo): o HMAC só do corpo, LEGADO. Continua saindo
- *    byte a byte igual durante a convivência (contrato de fio, white-label.md);
- *    a saída dele vai ser anunciada com `exige_acao`.
+ * {event, occurred_at, happened_at, delivery_id, data}, assinatura HMAC-sha256 opcional …
  */
 import { createHash, createHmac } from "node:crypto";
 import { z } from "zod";
@@ -35,11 +17,7 @@ const RETRY_DELAYS_MS = [1_000, 5_000]; // total 3 tentativas
 
 /**
  * Nomes dos cabeçalhos num lugar só: o receptor casa cada um por igualdade.
- * Os de #1529 nascem com nome neutro (X-Webhook-*): nome de protocolo não se
- * renomeia depois do release, e a instalação de marca própria não pode mandar a
- * marca de origem ao sistema do cliente. Event e a assinatura legada já eram
- * contrato publicado e ficam — são as entradas PROTOCOLO de
- * tests/unit/branding.test.ts, lista que só encolhe.
+ * Os de #1529 nascem com nome neutro (X-Webhook-*):
  */
 const CABECALHOS = {
   evento: "X-Deskcomm-Event",
@@ -52,16 +30,13 @@ const CABECALHOS = {
 
 /**
  * Namespace do uuid v5 da entrega. NUNCA TROCAR: ele entra no id de toda
- * entrega, e trocá-lo muda o id das entregas futuras de um evento que já saiu —
- * o receptor que guardou o id para deduplicar passaria a processar o reenvio
- * como coisa nova.
+ * entrega, e trocá-lo muda o id das entregas futuras de um evento que já saiu …
  */
 const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f";
 
 /**
  * uuid v5 (RFC 9562 §5.5): SHA-1 de namespace + nome, com os bits de versão e
- * de variante. Sem dependência nova — o projeto não tem `uuid` instalado, e o
- * algoritmo cabe aqui (o teste confere contra o vetor do próprio RFC).
+ * de variante.
  */
 export function uuidV5(nome: string, namespace: string): string {
   const bytes = createHash("sha1")
@@ -83,8 +58,7 @@ const CHAVES_DE_SEGREDO = new Set(["secret", "secret_enc"]);
 
 /**
  * Impressão digital da lista de ações: tipo e config de cada uma, sem os
- * segredos, com as chaves da config em ordem. A lista vem do jsonb nos dois
- * caminhos (motor e Reenviar), então a ordem do que está aninhado já é estável.
+ * segredos, com as chaves da config em ordem.
  */
 function impressaoDasAcoes(acoes: ReadonlyArray<AcaoDaRegra>): string {
   return JSON.stringify(
@@ -99,17 +73,7 @@ function impressaoDasAcoes(acoes: ReadonlyArray<AcaoDaRegra>): string {
 
 /**
  * O id da entrega: um por (evento, regra, posição da ação em `rule.actions`,
- * lista de ações da regra). Determinístico de propósito — retentativa e
- * Reenviar recalculam o mesmo id sem precisar guardá-lo antes de enviar.
- *
- * A posição é a da lista INTEIRA de ações da regra (a mesma do motor e de
- * `actions_result`), nunca a de uma lista filtrada. A lista entra no id porque
- * a posição sozinha não identifica a ação: se o operador remover ou reordenar
- * ações entre o disparo e o Reenviar, outra ação passaria a ocupar a posição e
- * sairia com o id de uma entrega que o receptor JÁ processou — e ele a
- * descartaria como duplicata, em silêncio. Com a lista no id, qualquer mudança
- * nas ações (fora o segredo) dá um id novo: na dúvida, o receptor recebe de
- * novo, nunca deixa de receber.
+ * lista de ações da regra).
  */
 export function idDaEntrega(
   eventId: string,
@@ -143,18 +107,7 @@ const resultadoGravado = z.object({
 
 /**
  * Maior número de tentativa já registrado para uma entrega, somando todos os
- * runs recebidos (o original e os Reenviar anteriores). O Reenviar começa no
- * seguinte, para o Attempt nunca repetir numeração dentro da mesma entrega.
- *
- * `attempt` é o número absoluto da última tentativa; resultado de falha antigo
- * só tinha `attempts` (quantas nesta execução), que vale o mesmo quando a
- * execução começou em 1.
- *
- * ponytail: resultado gravado antes do #1529 não tem `delivery_id`, então não
- * dá para saber de qual ação ele era — conta para QUALQUER entrega da regra.
- * O teto é a numeração poder pular números (nunca repetir), o que é inofensivo:
- * Attempt é informativo e a chave de deduplicação é o Delivery. Some sozinho
- * quando não houver mais run legado a reenviar.
+ * runs recebidos (o original e os Reenviar anteriores).
  */
 export function tentativasRegistradas(runs: ReadonlyArray<{ actions_result?: unknown }>, entrega: string): number {
   let maior = 0;
@@ -173,18 +126,7 @@ export function tentativasRegistradas(runs: ReadonlyArray<{ actions_result?: unk
 
 /**
  * `happened_at` é a hora do FATO (`event_log.created_at`): o receptor passa a
- * saber quando a coisa aconteceu, e o valor é o mesmo no Reenviar. Normalizado
- * em ISO-8601 UTC com milissegundos, o formato do `occurred_at` (o Postgres
- * manda microssegundos e `+00:00`).
- *
- * O `occurred_at` NÃO mudou: segue sendo a hora em que esta execução montou a
- * entrega, como sempre foi. É contrato público — receptor que recusa
- * requisição velha por ele passaria a recusar o Reenviar e a automação adiada
- * se ele virasse a hora do fato (ajuste sobre o #1830).
- *
- * `created_at` é opcional no `EventRow` (fixtures); o motor e o Reenviar sempre
- * o trazem. Faltando ou inválido, volta para a hora do envio, o comportamento
- * antigo — melhor um carimbo impreciso que uma entrega a menos.
+ * saber quando a coisa aconteceu, e o valor é o mesmo no Reenviar.
  */
 function horaDoFato(criadoEm: string | undefined): string {
   const ms = criadoEm ? Date.parse(criadoEm) : Number.NaN;
@@ -192,8 +134,7 @@ function horaDoFato(criadoEm: string | undefined): string {
 }
 
 // Projeções públicas do envelope — NUNCA repassar a row inteira do DB (vaza
-// organization_id, cpf_*, consent, source_metadata, owner_user_id etc. pra
-// endpoint externo do tenant). Só inclui as chaves presentes na row.
+// organization_id, cpf_*, consent, source_metadata, owner_user_id etc.
 const LEAD_PUBLIC_FIELDS = [
   "id",
   "title",
@@ -205,15 +146,10 @@ const LEAD_PUBLIC_FIELDS = [
   "tags",
   "custom_fields",
   // O motivo de ganho (issue #1536) — o critério de aceite é ele aparecer no
-  // envelope de webhook junto do resto do lead; `lost_reason` já saía por ser
-  // dado antigo, e o ganho nasce com a mesma exposição para a métrica do lado
-  // de fora não nascer vazia.
+  // envelope de webhook junto do resto do lead;
   "won_reason",
   // #1528 — o ENCAMENTO sai junto do lead: `lost_reason` (o motivo da perda) e
-  // `closed_at` (quando fechou) são o que a integração de comissão e de
-  // análise de perda precisa sem uma segunda consulta por token. O comentário
-  // desta lista já afirmava que `lost_reason` saía — não saía: a projeção é a
-  // lista, e ele não estava nela.
+  // `closed_at` (quando fechou) são o que a integração de comissão e de …
   "lost_reason",
   "closed_at",
   "source",
@@ -243,16 +179,7 @@ function projectPublicFields(
   return out;
 }
 
-/**
- * Os quatro IDs internos que o payload de `lead.assigned` traz (#1528).
- *
- * O envelope repassa `...event.payload` inteiro, e ESTE payload nasce no
- * trigger do banco com `from_user_id`/`to_user_id` (+ os do agente): UUID de
- * usuário é dado interno, da mesma família do `owner_user_id` que a lista
- * proibida em `call-webhook.test.ts` já testa. O FATO que interessa — a troca
- * aconteceu, e para qual `owner_kind` — continua saindo; quem passou a ser
- * dono só sai sob `include_owner`, na forma pública de `responsavelPublico`.
- */
+/** Os quatro IDs internos que o payload de `lead.assigned` traz (#1528). */
 const IDENTIDADES_DE_ATRIBUICAO = new Set([
   "from_user_id",
   "to_user_id",
@@ -277,13 +204,7 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * O endereço escrito e o link da reunião do compromisso (#1612), lidos da
- * linha ATUAL (`context.appointment`, que o motor carrega filtrada por
- * organização) e nunca do payload do evento.
- *
- * Eles não moram no `event_log`: nenhuma anonimização nem retenção o alcança,
- * e o redact do contato anula justamente estas duas colunas no compromisso
- * (0184). Lidos daqui, uma regra adiada que dispare depois do redact ou do
- * cancelamento manda o que o banco tem agora — `null` inclusive.
+ * linha ATUAL (`context.appointment`, que o motor carrega filtrada por …
  */
 function localDoCompromisso(appointment: unknown): Record<string, unknown> | undefined {
   if (!appointment || typeof appointment !== "object") return undefined;
@@ -298,20 +219,7 @@ function localDoCompromisso(appointment: unknown): Record<string, unknown> | und
   };
 }
 
-/**
- * O RESPONSÁVEL no corpo, e só por opt-in (#1612, mesma régua de #1528).
- *
- * `config.include_owner !== true` → a chave nem nasce: "sem opt-in, o
- * responsável não aparece no corpo" é asserção de teste, não comentário, e a
- * forma segura de garanti-la é a de não construir o objeto.
- *
- * O id vem do COMPROMISSO já hidratado pelo motor (`context.appointment`) —
- * nenhuma consulta nova no caminho padrão. O NOME é que não viaja no payload:
- * ele mora em `auth.users.user_metadata`, então só é buscado aqui, por
- * `nomeDeUsuario`, que nunca lança e só nomeia quem tem ou teve vínculo com a
- * organização da regra. Sem nome, o corpo sai com o id, que já responde "de
- * quem era", em vez da entrega inteira falhar por causa de um apelido.
- */
+/** O RESPONSÁVEL no corpo, e só por opt-in (#1612, mesma régua de #1528). */
 async function responsavelPublico(
   ctx: ActionCtx,
   config: Record<string, unknown>,
@@ -327,11 +235,7 @@ async function responsavelPublico(
   return responsavelDoNegocio(ctx);
 }
 
-/**
- * O nome do usuário, melhor esforço — nunca é motivo para a entrega falhar.
- * Só sai para quem tem ou teve vínculo com a organização da regra (a mesma
- * regra de `nomesDosAtendentes`, que nunca lança).
- */
+/** O nome do usuário, melhor esforço — nunca é motivo para a entrega falhar. */
 async function nomeDeUsuario(
   ctx: ActionCtx,
   ownerId: string,
@@ -340,22 +244,7 @@ async function nomeDeUsuario(
   return typeof nome === "string" && nome ? { name: nome } : {};
 }
 
-/**
- * O responsável do NEGÓCIO no corpo (#1528), sob o MESMO opt-in do compromisso.
- *
- * Sem `include_owner: true` a chave nem nasce — e é por isso que a forma
- * pública é construída aqui, nunca repassada do payload: o payload do
- * `lead.assigned` traz os UUIDs internos, que `payloadPublico` remove.
- *
- * `{kind, id, name?}`: `kind` é o `owner_kind` GRAVADO no lead (`user`/`ai`),
- * sem tradução — é o vocabulário do banco, e inventar outro faria o integrador
- * casar um valor que o próprio sistema não produz. SEM email: a doutrina do
- * repo (cabeçalho de `lib/users/nome-do-atendente.ts`) é expor só o nome do usuário,
- * nunca o email — quem integra mapeia pelo id, como já faz no compromisso.
- * Nome vem melhor esforço: `full_name` do `auth.users` para dono humano,
- * `ai_agents.name` para dono IA; sem lookup o corpo sai com `kind` + `id` em
- * vez de a entrega inteira falhar por causa de um apelido.
- */
+/** O responsável do NEGÓCIO no corpo (#1528), sob o MESMO opt-in do compromisso. */
 async function responsavelDoNegocio(
   ctx: ActionCtx,
 ): Promise<Record<string, unknown> | undefined> {
@@ -401,8 +290,7 @@ export async function executeCallWebhook(
     try {
       assertSafeOutboundUrl(url);
       // Guard textual não resolve nome: um hostname público apontando para
-      // 169.254.169.254 (metadata da nuvem) ou para os serviços internos da rede do
-      // compose passava por ele. Este segundo resolve e julga o IP.
+      // 169.254.169.254 (metadata da nuvem) ou para os serviços internos da rede do …
       await assertDestinoResolvidoSeguro(new URL(url).hostname);
     } catch (err) {
       return { type: "call_webhook", status: "failed", error: (err as Error).message };
@@ -436,9 +324,7 @@ export async function executeCallWebhook(
     [CABECALHOS.entrega]: entrega,
   };
   // secret_enc (cifrado at-rest, migration 0041) tem precedência; config.secret
-  // plaintext fica só como legado pré-retrofit. Decrypt indisponível (chave da
-  // GUC ausente) → envia SEM assinatura em vez de falhar a entrega; quem recebe
-  // e exige assinatura recusa do lado de lá.
+  // plaintext fica só como legado pré-retrofit.
   let secret: string | null = typeof config.secret === "string" && config.secret ? config.secret : null;
   if (typeof config.secret_enc === "string" && config.secret_enc) {
     secret = await decryptWebhookSecret(ctx.admin, config.secret_enc);
@@ -468,9 +354,7 @@ export async function executeCallWebhook(
     }
     try {
       // redirect: "manual" — nunca seguir 3xx automaticamente. fetch por padrão
-      // segue redirect, e uma URL de tenant que passou no guard anti-SSRF pode
-      // 302 pra um endpoint interno (ex.: http://169.254.169.254/...). Um 3xx
-      // vira falha comum (conta pro retry), nunca é seguido.
+      // segue redirect, e uma URL de tenant que passou no guard anti-SSRF pode …
       const res = await fetch(url, {
         method: "POST",
         headers: headersDaTentativa,

@@ -1,38 +1,4 @@
-/**
- * O REGISTRO DE IDIOMAS — o único lugar onde um idioma existe.
- *
- * ─── O problema que ele resolve ────────────────────────────────────────────
- *
- * Antes deste arquivo, "o produto fala espanhol" estava escrito à mão em seis
- * lugares: a lista `IDIOMAS`, os nomes do seletor do topo, as opções do perfil,
- * as da organização, a tag BCP-47 e o casamento do `Accept-Language`. Um idioma
- * novo exigia lembrar de todos, e o PR #773 (chinês) mostrou o custo do outro
- * lado: acrescentar o código numa lista o fazia APARECER em todas elas no mesmo
- * commit em que entrava o primeiro caractere traduzido.
- *
- * ─── O nível é a promessa, e ele decide o que aparece ──────────────────────
- *
- * - `em_construcao`: está sendo traduzido. Não aparece em tela nenhuma, não é
- *   servido a ninguém e não reprova ninguém — quem acrescenta uma frase em
- *   português não precisa escrever a versão deste idioma.
- * - `telas_principais`: aparece. A régua de "telas principais" é medida, e ela
- *   ainda não existe (fatia 5 do PROG-022) — por isso nenhum idioma pode
- *   declarar este nível hoje, e um teste reprova quem declarar.
- * - `completo`: aparece, e toda frase de tela precisa dele. É o nível do
- *   espanhol, e nada nele afrouxa.
- *
- * Quem decide o que é visível é o TIPO, não uma lista paralela: `Idioma` só
- * inclui códigos cujo nível aparece. Promover um idioma é mudar uma linha
- * aqui, e o compilador aponta cada lugar que passa a precisar dele (o `Locale`
- * de data em `datas.ts`, por exemplo).
- *
- * ─── Por que o `Locale` de data NÃO mora aqui ──────────────────────────────
- *
- * Este arquivo é importado por componente cliente e não pode arrastar os
- * objetos do `date-fns`; e `tests/unit/i18n-a-data-segue-o-idioma` só permite
- * importar `date-fns/locale` na camada de data. O mapa `Record<Idioma, Locale>`
- * de `datas.ts` segue exaustivo, e é ele que o compilador cobra na promoção.
- */
+/** O REGISTRO DE IDIOMAS — o único lugar onde um idioma existe. */
 
 export type NivelDeIdioma = "em_construcao" | "telas_principais" | "completo";
 
@@ -90,11 +56,7 @@ export const IDIOMAS_EM_CONSTRUCAO: readonly IdiomaDoRegistro[] = REGISTRO_DE_ID
   (idioma) => !nivelApareceParaQuemUsa(idioma.nivel),
 );
 
-/**
- * Os dados de um idioma visível. O tipo garante que o código é visível; o
- * padrão do produto (a primeira linha do registro) é só a rede para um valor
- * que tenha escapado do tipo em tempo de execução — nunca uma tela quebrada.
- */
+/** Os dados de um idioma visível. O tipo garante que o código é visível; */
 export function idiomaVisivelPorCodigo(codigo: IdiomaVisivel["codigo"]): IdiomaVisivel {
   return IDIOMAS_VISIVEIS.find((idioma) => idioma.codigo === codigo) ?? REGISTRO_DE_IDIOMAS[0];
 }

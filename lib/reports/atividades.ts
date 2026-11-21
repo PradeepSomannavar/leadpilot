@@ -1,34 +1,4 @@
-/**
- * O RELATÓRIO DE ATIVIDADES — a leitura do barramento no eixo do PERÍODO.
- *
- * ## A pergunta que este relatório responde
- *
- * Uma só: **"o que aconteceu na operação neste período, e quem fez cada
- * coisa — gente ou máquina?"**
- *
- * Ela está escrita aqui em cima porque um relatório que mostra tudo não
- * responde nada, e a pressão para acrescentar "mais uma coluna" é constante.
- * Número que não muda uma decisão é ruído (invariante 5): cada peça abaixo tem
- * de responder à pergunta ou sair.
- *
- * ## Por que a divisão gente × máquina é a espinha
- *
- * `crm_lead_activities.actor_kind` é o ÚNICO lugar do produto onde "isto foi um
- * agente decidindo sozinho" e "isto foi uma pessoa" convivem na mesma linha. O
- * `api_audit_log` conta chamadas de rota (e o motor do agente escreve por fora
- * do HTTP, então nem aparece lá); `/app/metrics` conta desfecho (ganho/perdido)
- * e não conta quem trabalhou. Sem esta divisão, um mês inteiro atendido pela IA
- * e um mês inteiro atendido pela equipe têm exatamente a mesma cara.
- *
- * ## Vocabulário: NENHUMA palavra de nicho mora aqui
- *
- * O rótulo do acontecimento vem de `ACTIVITY_LABELS` (fonte única de escrita e
- * leitura) e o nome do ator de `actorName`/`actorLabel`. A palavra do NEGÓCIO
- * vem do `vocabulary` do funil — clínica escreve "Paciente", imobiliária
- * escreve "Imóvel", e nenhuma delas precisa de código próprio. Esta é a razão
- * de o produto servir cinco nichos com o mesmo binário, e é o pilar que uma
- * extração de contribuição de um nicho não pode serrar.
- */
+/** O RELATÓRIO DE ATIVIDADES — a leitura do barramento no eixo do PERÍODO. */
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import { resolveVocabulary } from "@/lib/kanban/vocabulary";
@@ -39,11 +9,8 @@ import {
   type ActivityActorShape,
 } from "@/lib/leads/activity-vocabulary";
 
-// ---------------------------------------------------------------------------
 // O que `fn_activity_report` devolve (migration 0215) — identificadores, nunca
-// nomes: quem sabe traduzir id em nome é a camada que também sabe degradar
-// quando o nome falta.
-// ---------------------------------------------------------------------------
+// nomes:
 
 export interface AtorBruto {
   actor_kind: string | null;
@@ -87,18 +54,9 @@ export interface RelatorioBruto {
   items_truncated: boolean;
 }
 
-// ---------------------------------------------------------------------------
 // O que a tela consome
-// ---------------------------------------------------------------------------
 
-/**
- * As três ORIGENS do trabalho, e por que são três e não cinco.
- *
- * `actor_kind` tem cinco valores no banco (user/ai/system/rule/contact). Cinco
- * fatias numa barra não respondem "quanto disso foi gente" — obrigam quem lê a
- * somar de cabeça. A leitura grossa é: uma PESSOA do time agiu, um AGENTE agiu,
- * ou nem um nem outro (regra, produto, ou a própria pessoa atendida).
- */
+/** As três ORIGENS do trabalho, e por que são três e não cinco. */
 export interface ResumoPorOrigem {
   pessoas: number;
   agentes: number;
@@ -179,11 +137,7 @@ function fatiaDe(quantidade: number, total: number): number {
 
 /**
  * Uma PESSOA é `user`. Um AGENTE é `ai`. Todo o resto — `system`, `rule`,
- * `contact`, e o `null` de linhas anteriores à migration 0071 — é automático:
- * ninguém do time escolheu fazer aquilo.
- *
- * `contact` cai em "automático" e não em "pessoas" de propósito: a pergunta é
- * "o que a EQUIPE fez", e o cliente respondendo não é trabalho da equipe.
+ * `contact`, e o `null` de linhas anteriores à migration 0071 — é automático …
  */
 function origemDoAtor(actorKind: string | null): keyof ResumoPorOrigem {
   if (actorKind === "user") return "pessoas";
@@ -200,8 +154,7 @@ export function rotuloDoDia(iso: string): string {
 
 /**
  * A janela do período, semiaberta [de, até). `dias` conta para TRÁS a partir de
- * `agora` — o relatório responde "esta semana", não "de tal dia a tal dia", e
- * um seletor de datas seria um controle a mais para a mesma resposta.
+ * `agora` — o relatório responde "esta semana", não "de tal dia a tal dia", e …
  */
 export function janelaDoPeriodo(dias: number, agora: Date): { de: Date; ate: Date } {
   const ate = new Date(agora.getTime());

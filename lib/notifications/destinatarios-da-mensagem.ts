@@ -1,67 +1,4 @@
-/**
- * Quem é avisado de uma MENSAGEM RECEBIDA (`message.received`, conversa 1:1).
- *
- * ═══ A regra, em ordem de precedência ═══
- *
- * 1. Conversa ATRIBUÍDA a um atendente → SÓ ele e os ADMINISTRADORES da
- *    organização (`user_organizations.role = 'admin'`, vínculo não revogado).
- *    Esta regra vem antes de tudo e não lê agente nem plantão: conversa
- *    atribuída já não é da IA (`comandoDaConversa` diz "humano").
- * 2. Sem atendente e a IA ATENDENDO → NINGUÉM, nem o dono do negócio aberto.
- *    O dono recebe o negócio cedo (a IA atribui no meio da triagem), e até
- *    09/11/2026 cada mensagem da triagem ia ao celular dele: num atendimento
- *    de teste, 4 avisos de "Nova mensagem" antes da passagem, que é quando
- *    ele de fato precisa agir. "Atendendo" é a conversa
- *    sem silêncio nem trava (`comandoDaConversa(...).quem === 'automatico'`)
- *    E o turno do dreno rodaria nela: agente automático no ar no NÚMERO da
- *    conversa (versão publicada nele, ou roteador ativo nele com fallback ou
- *    membro que execute — os predicados de `haQuemAtendaASessao`), o FILTRO DE
- *    PALAVRAS da versão (`trigger_config.filters.keyword_regex`) aceitando a
- *    última mensagem recebida ou o agente já tendo respondido neste
- *    atendimento (a âncora do #3240), e a elegibilidade do canal e do contato
- *    permitindo. Na dúvida, não cala.
- *    A pessoa é chamada quando a IA passa a conversa: a passagem grava o
- *    silêncio e abre o aviso `handoff` da Central, que vai ao celular por
- *    `central.aviso_criado` (`./push-dos-avisos.ts`). Dali em diante o silêncio
- *    deixa o comando em "aguardando" e as mensagens seguintes caem na regra 3.
- * 3. Sem atendente, com dono de negócio aberto → o dono e os administradores,
- *    como na regra 1.
- * 4. Sem responsável, com distribuição automática (modo efetivo do canal
- *    `round_robin` ou `load`) → quem está DE PLANTÃO (`estaDePlantao`: a chave
- *    `is_available` e a jornada, a mesma conta do roteador, recortada pelos
- *    responsáveis do canal quando ele os tem). Ninguém de plantão → gerentes e
- *    administradores — o mesmo público do aviso que o roteador abre quando
- *    não acha elegível (`fn_routing_unassigned_notice`).
- * 5. Senão (modo manual) → TODOS da organização: alguém precisa pegar a fila.
- *
- * ═══ Por que o plantão só vale na distribuição automática ═══
- *
- * `attendant_availability.is_available` nasce `false`, e a batida de presença
- * cria a linha de todo atendente que abre o app sem ligá-la. Filtrar sempre
- * pelo plantão calaria a fila de toda organização que nunca configurou
- * disponibilidade — e o modo padrão é `manual`, em que o roteador também não a
- * consulta. A presença (`last_heartbeat_at`) não decide nada aqui.
- *
- * ═══ Quem é "o responsável" ═══
- *
- * 1. `conversations.assigned_to_user_id`, quando preenchido. É quem está
- *    ATENDENDO agora, e vence o dono do negócio.
- * 2. Só quando a conversa está sem atendente: o `owner_user_id` dos negócios
- *    ABERTOS (`crm_leads.status = 'open'`) do contato. Havendo mais de um
- *    negócio aberto com donos diferentes, TODOS os donos são avisados — não
- *    há critério honesto para escolher um.
- *
- * Negócio aberto sem dono (`owner_user_id` nulo, ou dono-agente de IA) não
- * conta como "atribuído": é fila.
- *
- * ═══ Onde a regra roda ═══
- *
- * A MESMA função decide o push do servidor (`push.handler.ts`) e o aviso
- * dentro do app (rota `conversations/[id]/aviso-de-mensagem`, lida por
- * `useInboundMessageAlerts`). Grupos (`message.group_received`) e avisos da
- * Central NÃO passam por aqui. A passagem para pessoa usa só
- * `responsaveisDaConversa`, sem somar os administradores (`./push-dos-avisos.ts`).
- */
+/** Quem é avisado de uma MENSAGEM RECEBIDA (`message.received`, conversa 1:1). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -128,9 +65,7 @@ export function usuarioRecebeAviso(destinatarios: DestinatariosDaMensagem, userI
   return destinatarios.tipo === "todos" || destinatarios.userIds.includes(userId);
 }
 
-// ---------------------------------------------------------------------------
 // Leitura dos fatos no banco
-// ---------------------------------------------------------------------------
 
 type Resultado<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
 
@@ -145,15 +80,7 @@ export interface LeitorDeAtribuicao {
 
 /**
  * Lê os fatos e decide. Quem chama passa um client que ENXERGA tudo da
- * organização (service role): a regra precisa do dono do negócio mesmo quando
- * a pessoa avisada não poderia abrir esse negócio — um `agent` no modo de
- * visibilidade padrão não vê lead de outro dono, e para ele "não vejo lead"
- * se confundiria com "não há lead". Por isso todo filtro de `organization_id`
- * aqui é explícito.
- *
- * `contactId` vem do evento quando o evento o tem; senão, da própria conversa.
- * Conversa inexistente na organização → `null` (quem chama decide o desfecho).
- * Erro de leitura LANÇA: quem chama escolhe entre avisar todos ou ninguém.
+ * organização (service role):
  */
 export async function carregarDestinatariosDaMensagem(
   db: LeitorDeAtribuicao,
@@ -228,9 +155,7 @@ interface ConversaLida {
 
 /**
  * A IA está atendendo? Lê só o necessário, parando assim que a resposta é
- * "não": primeiro os fatos da conversa, depois o contato, os agentes do
- * número e por último a elegibilidade. Leitura de agentes que falha NÃO conta
- * como IA atendendo — aqui isso calaria um aviso.
+ * "não":
  */
 async function iaConduz(
   db: LeitorDeAtribuicao,
@@ -276,30 +201,7 @@ async function iaConduz(
 
 /**
  * Há agente AUTOMÁTICO no ar que o turno executaria neste número? Os
- * predicados de `haQuemAtendaASessao` (`lib/ai/agents/quem-atende-a-sessao.ts`),
- * mais `agenteAtende` (pausado não conta) e sem o modo assistido, cujo
- * rascunho espera uma pessoa. Sem número, ou leitura falhando → `false`.
- *
- * O FILTRO DE PALAVRAS é mais um predicado, porque é mais um predicado do
- * TURNO (`inbound-turn.ts`): a versão com `trigger_config.filters.keyword_regex`
- * que pula a última mensagem recebida encerra o turno sem resposta (#2696) —
- * e aí a IA NÃO vai atender, calar o aviso deixaria o cliente sem ninguém
- * (#3353). Duas exceções, na régua de `palavra-chave-do-gatilho.ts`:
- *
- *  - Mensagem sem TEXTO (`body` nulo, áudio ainda não transcrito): o dreno
- *    ADIA o turno até a transcrição (`drain.ts`, "Mídia ainda virando texto:
- *    ESPERAR") e o filtro julga o texto dela, que o aviso ainda não tem. O
- *    aviso decide no INSERT, antes: o agente com filtro não conta e o aviso
- *    segue a regra da fila. Se a transcrição casar, a IA responde e o aviso
- *    terá sido a mais — a direção da regra é "nunca a menos" (#3353).
- *  - Agente que JÁ RESPONDEU neste atendimento (a âncora do #3240, régua de
- *    `agente-ja-respondeu.ts`): com o filtro decidindo só a ENTRADA, o turno
- *    segue sem filtro e a IA responde a toda mensagem seguinte. Sem esta
- *    âncora o conserto avisaria o meio da conversa que a IA conduz — o barulho
- *    que o #3113 tirou.
- *
- * A mensagem só é lida quando alguma versão no ar tem filtro: quem não usa o
- * campo não paga a consulta, nem a da âncora.
+ * predicados de `haQuemAtendaASessao` (`lib/ai/agents/quem-atende-a-sessao.ts`) …
  */
 async function iaAtendeNoNumero(
   db: LeitorDeAtribuicao,
@@ -370,10 +272,7 @@ async function iaAtendeNoNumero(
 
 /**
  * O corpo da última mensagem recebida na conversa (por `sent_at`, a mesma
- * ordem do contexto do turno, `get-lead-context.ts`): em geral, a que o aviso
- * anuncia. `null` = sem texto (mídia sem legenda) ou sem mensagem;
- * `undefined` = a leitura falhou — nos dois casos o agente com filtro não
- * conta, e o aviso segue a regra da fila.
+ * ordem do contexto do turno, `get-lead-context.ts`):
  */
 async function corpoDaUltimaRecebida(
   db: LeitorDeAtribuicao,
@@ -395,14 +294,7 @@ async function corpoDaUltimaRecebida(
 
 /**
  * O agente já enviou algo neste atendimento? A MESMA régua da âncora do
- * portão do turno (`lib/agent-engine/agent/agente-ja-respondeu.ts`, em SQL
- * puro para o worker de pg): outbound com `sent_via='ai'`, autoria gravada em
- * `metadata->>'ai_actor_id'`, envio que não falhou e dentro da fronteira do
- * atendimento corrente (`service_started_at` nulo conta como dentro).
- *
- * Aqui em supabase-js porque a regra só recebe o `LeitorDeAtribuicao` — o
- * turno usa pool de pg direto. Leitura falhando → `false`: não inventa
- * engajamento (nunca cala o aviso por conta de uma consulta quebrada).
+ * portão do turno (`lib/agent-engine/agent/agente-ja-respondeu.ts`, em SQL …
  */
 async function agenteJaRespondeuNoAtendimento(
   db: LeitorDeAtribuicao,
@@ -428,9 +320,7 @@ async function agenteJaRespondeuNoAtendimento(
 
 /**
  * Com distribuição automática no canal, quem está de plantão e quem gere;
- * no modo manual, `null`. Mesmas fontes do roteador: `settings.routing`, a
- * regra do número, os responsáveis do canal, `attendant_availability` e os
- * vínculos ativos com papel `agent`/`manager`/`admin`.
+ * no modo manual, `null`. Mesmas fontes do roteador:
  */
 async function filaDistribuida(
   db: LeitorDeAtribuicao,

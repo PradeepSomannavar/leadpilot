@@ -1,21 +1,6 @@
 /**
  * A MOLDURA DA MÍDIA — o texto que embrulha a transcrição/descrição de uma mídia
  * do cliente antes de ela ir ao modelo, e o caminho de volta.
- *
- * O embrulho existe para o MODELO: sem ele, o agente via a transcrição e ainda
- * respondia "não consigo ouvir áudio" por reflexo (Onda 3). Só que o mesmo corpo
- * composto também chega a quem LÊ — a lista de falas pendentes do turno vira
- * "Últimas palavras do cliente" no cartão da passagem — e lá a instrução ao
- * modelo ("NUNCA responda que não consegue ver/ouvir mídia…") aparecia como se o
- * cliente a tivesse dito. Quem assume a conversa lia o prompt do sistema entre
- * aspas, no lugar da fala.
- *
- * Por isso o formato e a sua leitura moram no MESMO arquivo: quem mudar a
- * moldura muda o desembrulho junto, e o teste de ida e volta
- * (`tests/unit/moldura-de-midia.test.ts`) reprova se um dos dois ficar para trás.
- *
- * Módulo puro, sem import: é lido tanto pelo motor (`get-lead-context.ts`)
- * quanto pela montagem do briefing (`lib/escalacao/briefing-da-passagem.ts`).
  */
 
 /** Media noun by type for the derived-content frame. */
@@ -42,13 +27,7 @@ export const INICIO_DA_MOLDURA_DE_MIDIA = '[Customer media:';
 const PREFIXO_DA_LEGENDA = 'Customer\'s caption: ';
 const PREFIXO_DO_CONTEUDO = 'Content: ';
 
-/**
- * Enquadra o derivado de mídia como PERCEPÇÃO do agente (Onda 3, ajuste pós-prova).
- * Sem isto, o modelo via a transcrição/descrição mas respondia "não consigo ver
- * mídia" por reflexo. O enquadramento diz explicitamente: o conteúdo já foi
- * processado; trate como se tivesse visto/ouvido; nunca negue a mídia. Legenda do
- * cliente (se houver) e conteúdo derivado coexistem. @internal exposto p/ teste.
- */
+/** Enquadra o derivado de mídia como PERCEPÇÃO do agente (Onda 3, ajuste pós-prova). */
 export function frameMediaBody(type: string, caption: string | null, derived: string): string {
   const noun = MEDIA_NOUN[type] ?? 'a media file';
   const parts = [
@@ -61,16 +40,7 @@ export function frameMediaBody(type: string, caption: string | null, derived: st
 
 /**
  * A foto no turno do agente que NÃO vê imagens (9108). Começa pela mesma moldura
- * de mídia, para nunca passar por texto que o cliente digitou
- * (`textoDoClienteNaUltimaMensagem`), e diz as duas coisas que evitam a
- * invenção: chegou uma imagem, e ele não sabe o que ela mostra. A primeira linha
- * declara o tipo como `tipoDaMoldura` o lê (" ele enviou uma imagem ", sem
- * vírgula), senão o cartão da passagem mostraria `[mídia]` no lugar de `[imagem]`.
- *
- * ⚠️ Sem palavra com cara de pedido de pessoa ("atendimento", "agente",
- * "atendente"): este texto entra no corpo da mensagem recebida, e a detecção de
- * passagem (`matchesHandoffKeyword`) busca por TRECHO as palavras que o dono
- * cadastrou. "atendimento" cadastrado mandava toda foto para a fila de pessoas.
+ * de mídia, para nunca passar por texto que o cliente digitou …
  */
 export const MARCADOR_IMAGEM_NAO_VISTA =
   `${INICIO_DA_MOLDURA_DE_MIDIA} they sent an image and you don't see images, so you don't know what it shows. NEVER describe or guess its content; if needed, ask them to tell you what they sent.]`;
@@ -86,16 +56,6 @@ function tipoDaMoldura(primeiraLinha: string): string | null {
 /**
  * O que a PESSOA deve ler de uma fala do cliente: a mesma string quando ela não
  * é mídia enquadrada; sem a instrução ao modelo quando é.
- *
- * O que sobra depende de quem produziu o texto, porque o cartão promete "palavras
- * dele" e as cita entre aspas:
- *   · áudio — a transcrição É a fala do cliente: `[áudio] <transcrição>`;
- *   · imagem, vídeo, documento, figurinha — o "conteúdo" é uma DESCRIÇÃO feita
- *     pela IA, não algo que o cliente disse; fica só a legenda que ele escreveu,
- *     se houver: `[imagem] <legenda>` ou só `[imagem]`.
- *
- * Moldura cortada (o orçamento de contexto corta corpos longos ao meio) ou de
- * tipo desconhecido degrada para o rótulo, nunca devolve a instrução.
  */
 export function falaDoClienteSemMoldura(texto: string): string {
   if (!texto.startsWith(INICIO_DA_MOLDURA_DE_MIDIA)) return texto;
@@ -107,8 +67,7 @@ export function falaDoClienteSemMoldura(texto: string): string {
   const rotulo = (tipo !== null ? ROTULO_PARA_QUEM_LE[tipo] : undefined) ?? '[mídia]';
 
   // O conteúdo é sempre o ÚLTIMO bloco que a moldura escreve, e a legenda (se
-  // houver) vem antes dele. Procurar o primeiro `\nConteúdo: ` depois da linha
-  // da instrução separa os dois mesmo com legenda de várias linhas.
+  // houver) vem antes dele. Procurar o primeiro `\nConteúdo:
   const comQuebra = `\n${resto}`;
   const posConteudo = comQuebra.indexOf(`\n${PREFIXO_DO_CONTEUDO}`);
   const antesDoConteudo = posConteudo === -1 ? comQuebra : comQuebra.slice(0, posConteudo);

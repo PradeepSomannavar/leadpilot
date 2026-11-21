@@ -1,17 +1,4 @@
 // lib/propostas/pdf-da-proposta.ts
-//
-// O PDF DA PROPOSTA — MONTADO NUM SÓ LUGAR, LIDO POR DUAS PORTAS.
-//
-// Duas telas pedem exatamente o mesmo arquivo: o envio (o que o cliente recebe
-// no WhatsApp) e a prévia "Ver como o cliente recebe" do editor. Antes a
-// montagem vivia inteira dentro de `app/api/v1/proposals/[id]/send/route.ts`, e
-// a prévia não existia — abrir a segunda porta obrigaria a copiar o bloco, e
-// uma diferença entre as duas cópias é defeito por construção: o gestor confere
-// o arquivo A e o cliente recebe o arquivo B.
-//
-// Quem chama decide o `numero`/`ano` e o que fazer com o resultado. TODA
-// consulta aqui filtra `organization_id`: o `admin` é o cliente de serviço,
-// que NÃO passa pela RLS.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
@@ -39,12 +26,7 @@ export interface OpcoesDoPdfDaProposta {
   t: (texto: string) => string;
   /** Prévia de tela — o número ainda não existe e o PDF diz isso no lugar dele. */
   previa?: boolean;
-  /**
-   * Quando true, a recusa por campo do documento sem preencher NÃO acontece:
-   * o PDF é montado com o "[a definir]" que o renderizador já coloca no lugar
-   * do campo faltando. A recusa por falta de modelo (documento null) continua
-   * sempre — sem modelo não há seções para renderizar.
-   */
+  /** Quando true, a recusa por campo do documento sem preencher NÃO acontece: */
   permitirPendencias?: boolean;
 }
 
@@ -59,16 +41,7 @@ interface ItemDaPropostaParaPdf {
   product_id: string | null;
 }
 
-/**
- * Monta o PDF de uma proposta — o mesmo arquivo para o envio e para a prévia.
- *
- * A ordem das leituras é a que o envio já tinha, e a recusa por falta de
- * modelo não confirmado é a mesma (C1 da spec de 27/09). Já a recusa por campo
- * do documento sem preencher (§7 item 2 da spec de 26/09) só vale para o
- * envio: a prévia passa `permitirPendencias` e monta com "[a definir]" no
- * lugar do campo faltando. Recusa aqui é o que impede a prévia de virar uma
- * terceira versão do arquivo.
- */
+/** Monta o PDF de uma proposta — o mesmo arquivo para o envio e para a prévia. */
 export async function montarPdfDaProposta(
   admin: SupabaseClient,
   orgId: string,
@@ -95,9 +68,7 @@ export async function montarPdfDaProposta(
     : { data: null };
   const documento = await montarDocumentoDaProposta(admin, orgId, proposta, contatoParaDoc ?? null);
   // Sem `template_slug` não há documento, e o que o cliente recebia nesse caso
-  // era o PDF legado — sem as seções do modelo. É a diferença que o gestor não
-  // consegue ver na tela, e a mesma recusa serve ao envio e à prévia (C1 da
-  // spec de 27/09).
+  // era o PDF legado — sem as seções do modelo.
   if (!documento) {
     return { ok: false, motivo: t("Choose and confirm the proposal's template before sending.") };
   }
@@ -111,8 +82,7 @@ export async function montarPdfDaProposta(
   }
 
   // A imagem do item de catálogo (primeira foto/capa) viaja para o PDF.
-  // Só leitura, filtrada pela organização; item manual (sem product_id)
-  // contribui com null e o layout fecha sem buraco.
+  // Só leitura, filtrada pela organização;
   const idsDeProduto = listaDeItens.map((it) => it.product_id).filter((id): id is string => id !== null);
   const imagensPorProduto = new Map<string, string | null>();
   if (idsDeProduto.length > 0) {
@@ -122,13 +92,7 @@ export async function montarPdfDaProposta(
       .eq("organization_id", orgId)
       .in("id", idsDeProduto);
     // Achado Importante da revisão C4: `imagem_url` é gravável por qualquer
-    // manager+ da organização (rota de produto) e o schema só exige "é uma
-    // URL", sem restringir protocolo/destino — `file://`, IP privado/
-    // link-local e host inalcançável chegavam direto ao `<Image src>` do
-    // react-pdf, que busca no SERVIDOR (leitura de arquivo local do
-    // contêiner, SSRF para a rede interna, ou trava o envio até o timeout).
-    // Mesmo guard textual que `call-webhook.ts` já usa para egress outbound;
-    // falha = trata como "sem imagem" (null), nunca lança nem barra o envio.
+    // manager+ da organização (rota de produto) e o schema só exige "é uma …
     for (const p of (produtos ?? []) as Array<{ id: string; imagem_url: string | null }>) {
       if (p.imagem_url === null) {
         imagensPorProduto.set(p.id, null);

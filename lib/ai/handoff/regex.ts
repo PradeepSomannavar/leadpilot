@@ -1,13 +1,4 @@
-/**
- * Regex + heuristics used by the handoff orchestrator (EPIC-06 wave 3).
- *
- * G1 — pedido humano explícito (PT-BR).
- * G4 — menção a termos jurídicos / regulatórios.
- * UNCERTAINTY — frases que sinalizam que o bot não tem confiança na resposta.
- *
- * Estes são heurísticos puros (regex / string matching). Mudanças aqui
- * impactam diretamente a taxa de handoff — toque com testes.
- */
+/** Regex + heuristics used by the handoff orchestrator (EPIC-06 wave 3). */
 
 export const G1_REGEX =
   /\b(quero|preciso|posso)\s+(falar|conversar|atendimento|atendente|humano|pessoa|gente|alguem|alguém|operador|gerente)\b|\b(humano|atendente|operador)\s+por\s+favor\b|\bsai\s+do\s+bot\b|\bnão\s+(quero|gosto)\s+(de\s+)?(robô|bot|automatic\w*)\b/i;

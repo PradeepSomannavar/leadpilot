@@ -1,31 +1,6 @@
 /**
  * Extrai o PRIMEIRO objeto JSON válido do texto do modelo (ou o texto inteiro,
  * quando ele todo já é JSON).
- *
- * POR QUE EXISTE: os classificadores auxiliares do agente pedem JSON no
- * PROMT ("responda SOMENTE JSON: {...}") — não há `response_format` no seam
- * (`runModelCall`). Modelos roteados por OpenRouter produzem as mesmas saídas
- * com três formas que os parsers antigos (slice `indexOf('{')` →
- * `lastIndexOf('}')`) quebravam:
- *
- *   1. Cerca de código  — ```json\n{...}\n```  (prosa em volta);
- *   2. Repetição        — `{...} {a segunda cópia...}` (o modelo ecoa o JSON
- *                         mais de uma vez: o `lastIndexOf('}')` pegava o fim
- *                         da SEGUNDA cópia e o slice abrangia duas, invalidando
- *                         o parse — "JSON inválido em 7 de 11 checagens");
- *   3. Objeto completo no MEIO de prosa.
- *
- * Esta função NUNCA lança: a leitura de um auxiliar não pode derrubar o turno
- * (colapso de falha). Devolve `null` quando não encontra nada parseável.
- *
- * A varredura de blocos é ciente de STRINGS (o texto costuma carregar PII com
- * `{`, `}` e `"` dentro), e tenta cada bloco `{...}` de nível superior até um
- * parsear — primeiro valor (estável), não o último.
- *
- * Só `{` abre bloco: os chamadores esperam objeto, e um `[` da prosa ("[1]",
- * "[ver abaixo") viraria a resposta ou encerraria a busca. A cerca de código não
- * é retirada: a varredura começa no `{` e a deixa de fora — retirá-la antes
- * reescreveria crases DENTRO das strings do JSON.
  */
 const NADA = Symbol("nao-achou-json");
 
@@ -39,12 +14,7 @@ function tentarParsear(texto: string): unknown | typeof NADA {
   }
 }
 
-/**
- * Blocos `{…}` de nível superior da string, cientes de strings com escapes.
- * Não interpreta conteúdo — só respeita `"..."` (com `\\`) para não deixar `}`
- * dentro de texto derrubar o balanceamento. Devolve os blocos na ordem em que
- * aparecem.
- */
+/** Blocos `{…}` de nível superior da string, cientes de strings com escapes. */
 function blocosDeNivelSuperior(texto: string): string[] {
   const blocos: string[] = [];
   let i = 0;
@@ -82,9 +52,7 @@ function blocosDeNivelSuperior(texto: string): string[] {
       }
     }
     // Não fechou até o fim — nada mais a extrair. Seguir do próximo caractere
-    // devolveria um objeto INTERNO de uma saída truncada (o schema do checkpoint
-    // aceita `{"nada_a_declarar":true}` como checkpoint vazio) e tornaria a
-    // varredura quadrática. Parar mantém o fechamento falhando fechado.
+    // devolveria um objeto INTERNO de uma saída truncada (o schema do checkpoint …
     if (!fechouFora) i = n;
   }
   return blocos;
@@ -106,16 +74,7 @@ export function extrairJsonDoTexto(texto: string): unknown | null {
   }
   return null;
 }
-/**
- * Primeiro OBJETO JSON do texto, ou `null` — o que todo leitor de veredito quer.
- *
- * `extrairJsonDoTexto` devolve o texto inteiro quando ele todo parseia, e um
- * `[{...}]` vira ARRAY — que passa pela guarda `typeof x !== "object"` dos
- * leitores e chega a eles como veredito sem campo nenhum (triagem do #2144: o
- * guardrail de promessa caía em "sem promessa" sem o warn de parse-fail).
- * Aqui array e escalar no topo não são a resposta: a varredura de blocos acha o
- * primeiro objeto lá dentro — o mesmo que o recorte antigo `{…}` achava.
- */
+/** Primeiro OBJETO JSON do texto, ou `null` — o que todo leitor de veredito quer. */
 export function extrairObjetoJsonDoTexto(texto: string): Record<string, unknown> | null {
   const valor = extrairJsonDoTexto(texto);
   if (ehObjeto(valor)) return valor;

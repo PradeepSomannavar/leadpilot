@@ -1,42 +1,6 @@
 /**
  * O DIAGNÓSTICO DA EMPRESA na ficha do contato: segmento, CNPJ, o que a equipe
  * (ou a IA) levantou e a oferta sugerida.
- *
- * ── Este arquivo é o ESQUEMA CENTRAL (anti-pattern 6 do CLAUDE.md) ────────────
- *
- * Os valores moram em `contacts.custom_fields`, sob as chaves de
- * `CHAVES_DO_DIAGNOSTICO`. Sem coluna nova pelo mesmo motivo dos `link_*`
- * (`lib/leads/links-de-contato.ts`): coluna exige migration e apêndice no
- * baseline, e o diagnóstico é um punhado de textos lidos e gravados JUNTO com a
- * ficha. Em troca, nenhuma tela, rota ou ferramenta lê esse jsonb pelo nome da
- * chave: todo mundo passa por `lerDiagnostico` (leitura tolerante) e
- * `aplicarDiagnostico` (escrita que devolve o objeto completo). Quem grava pelo
- * agente (a ferramenta do PR seguinte) usa `autoriaDoAgente`.
- *
- * ── Por que a leitura é tolerante e a escrita é por DIFERENÇA ────────────────
- *
- * `segmento` e `documento_cnpj` são nomes que uma organização pode já ter
- * criado como campo personalizado próprio, com outro tipo (uma lista de
- * opções, um número). A leitura recusa em silêncio o valor que não é do nosso
- * formato, e a tela mostra o campo vazio. Se a escrita regravasse TODAS as
- * chaves a partir do formulário, salvar sem tocar no segmento apagaria o valor
- * da organização. Por isso `aplicarDiagnostico` só toca na chave que a pessoa
- * MUDOU em relação ao que a tela leu; o resto do `custom_fields` volta byte a
- * byte como estava.
- *
- * ── Por que devolve o objeto COMPLETO ────────────────────────────────────────
- *
- * O `PATCH /api/v1/contacts/:id` SUBSTITUI `custom_fields` inteiro
- * (`app/api/v1/contacts/_handler.ts`, "SUBSTITUIÇÃO, não merge"). Mandar só o
- * diagnóstico apagaria os links e os campos da organização.
- *
- * ── LGPD ─────────────────────────────────────────────────────────────────────
- *
- * Tudo aqui é `custom_fields`, que o gatilho
- * `trg_contacts_anonimizado_limpa_custom_fields` zera por inteiro quando o
- * contato é anonimizado — pelos dois caminhos (cascata e rota direta). Cerca:
- * `tests/unit/diagnostico-do-contato-some-na-anonimizacao.test.ts` e o
- * invariante `tests/invariants/lgpd-alcanca-campos-personalizados-do-contato.test.ts`.
  */
 import { z } from "zod";
 
@@ -60,8 +24,7 @@ export type CampoDeTexto = (typeof CAMPOS_DE_TEXTO)[number];
 
 /**
  * Só o diagnóstico propriamente dito muda a AUTORIA. A observação é recado da
- * equipe: anotar ao lado de um texto da IA não o transforma em texto da equipe,
- * e o selo "escrito pela IA" continuaria verdadeiro.
+ * equipe:
  */
 const CAMPOS_QUE_DEFINEM_A_AUTORIA: readonly CampoDeTexto[] = ["resumo", "oferta"];
 
@@ -131,8 +94,7 @@ export type TextosDoDiagnostico = Record<CampoDeTexto, string>;
 
 /**
  * Lê o diagnóstico de um `custom_fields`. Nunca lança: cada chave é conferida
- * sozinha, e o valor fora do formato (de um campo homônimo da organização, ou
- * gravado à mão pela API) simplesmente não aparece.
+ * sozinha, e o valor fora do formato (de um campo homônimo da organização, ou …
  */
 export function lerDiagnostico(
   customFields: Record<string, unknown> | null | undefined,
@@ -203,17 +165,7 @@ function valorParaGravar(campo: CampoDeTexto, textoDigitado: string): string | n
   return limpo.slice(0, TETO_DO_DIAGNOSTICO[campo]);
 }
 
-/**
- * O `custom_fields` NOVO, para o PATCH que substitui o objeto inteiro.
- *
- * - Só a chave cujo texto MUDOU em relação a `inicial` é tocada; as outras,
- *   inclusive valores que a leitura não entendeu, ficam como estavam.
- * - Texto vazio apaga a chave (ausência, nunca string vazia).
- * - CNPJ inválido não é gravado: a chave fica como estava. Quem chama confere
- *   antes com `cnpjInvalido` e avisa a pessoa.
- * - Mudou o diagnóstico ou a oferta: a autoria passa a ser `autor` e a data,
- *   `agora`. Sem diagnóstico nem oferta, autoria e data saem junto.
- */
+/** O `custom_fields` NOVO, para o PATCH que substitui o objeto inteiro. */
 export function aplicarDiagnostico(
   customFields: Record<string, unknown> | null | undefined,
   inicial: TextosDoDiagnostico,
@@ -251,15 +203,7 @@ export function aplicarDiagnostico(
 
 /**
  * O segmento com que o contato NASCE pela prospecção: a categoria do Google
- * Maps (ou da planilha). Só para contato novo — a ficha que já existe não é
- * tocada, pela mesma decisão dos links (spec 26 §7.1).
- *
- * `chavesDaOrganizacao` são as chaves dos campos de CONTATO que a organização
- * declarou nos funis (`defsDoPadraoDaOrg(..., "contato")`). Se uma delas é
- * `segmento`, o campo é DELA, com o tipo, as opções e o padrão que ela
- * escolheu: a categoria do Maps não entra. Sem isto, um campo `segmento` com
- * padrão (`^(Varejo|Serviços)$`) recusava a criação do contato com 422, e a
- * primeira mensagem da campanha não saía para ninguém.
+ * Maps (ou da planilha).
  */
 export function segmentoDoContatoNovo(
   categoria: string | null | undefined,
@@ -276,10 +220,7 @@ export function segmentoDoContatoNovo(
 
 /**
  * Quem EDITA a aba Diagnóstico; os demais só leem. Atendente (`agent`) ou
- * acima, fora do suporte só-leitura e com o contato não anonimizado — o mesmo
- * piso do `PATCH /api/v1/contacts/:id` (`requireRole("agent")`,
- * `requireSupportWrite`, 403 do anonimizado). A API é a cerca do dado; esta é
- * a da tela: sem ela, quem só lê veria o formulário e levaria 403 ao salvar.
+ * acima, fora do suporte só-leitura e com o contato não anonimizado — o mesmo …
  */
 export function podeEditarDiagnostico(
   contato: { is_anonymized?: boolean | null },
@@ -303,20 +244,7 @@ export interface EdicaoDaAba {
 
 /**
  * O corpo do PATCH da aba: a DIFERENÇA entre o que a tela leu e o que a pessoa
- * deixou no formulário, aplicada sobre o `custom_fields` RELIDO na hora de
- * salvar (`relido`), e não sobre a cópia de quando a aba abriu.
- *
- * O PATCH substitui o objeto inteiro e não confere versão. Partir da cópia
- * antiga desfazia em silêncio o que outro caminho gravou nesse meio-tempo (o
- * "Completar fichas" da campanha, uma proposta de dado aprovada, o Editar
- * contato em outra aba). Relendo antes e tocando só nas chaves que a pessoa
- * mudou, o que ela não tocou fica como está no servidor. Na MESMA chave, vale
- * a gravação desta pessoa, a mais recente.
- *
- * O que isto NÃO fecha: entre a releitura e o PATCH sobra uma ida e volta à
- * API. Uma gravação que caia exatamente nesse intervalo ainda é desfeita.
- * Fechar de vez exige merge no servidor (uma função no molde de
- * `fn_lead_anotar_campos`) ou conferência de versão no PATCH.
+ * deixou no formulário, aplicada sobre o `custom_fields` RELIDO na hora de …
  */
 export function gravacaoDaAba(
   relido: Record<string, unknown> | null | undefined,

@@ -1,12 +1,6 @@
 /**
  * Monta o payload da tela "Uso de IA" a partir do que `public.fn_uso_de_ia`
  * já agregou no banco (migration 0586).
- *
- * A agregação morava aqui, em JS, sobre as linhas de `llm_calls` — e o PostgREST
- * entrega no máximo `max_rows` (1000) linhas: passada a milésima chamada do
- * período, os dias mais recentes sumiam da conta. Agora o banco soma tudo e este
- * arquivo só completa os dias sem uso e calcula as razões. (A tabela histórica
- * `ai_invocations` não é lida aqui nem pela função.)
  */
 import { z } from "zod";
 
@@ -20,9 +14,7 @@ const agregadoSchema = z.object({
   cache_read_tokens: numero,
   /**
    * Recorte CACHEÁVEL do mesmo bucket (entrada >= MIN_TOKENS_DE_ENTRADA_PARA_CACHE,
-   * `fn_uso_de_ia` da migration 9366). A taxa de cache da tela divide por estes,
-   * não pelos totais acima: chamada abaixo do piso do provedor nunca cacheia e
-   * afundaria a taxa sem defeito de prefixo nenhum (#4362).
+   * `fn_uso_de_ia` da migration 9366).
    */
   chamadas_cacheaveis: numero,
   input_tokens_cacheaveis: numero,
@@ -56,9 +48,7 @@ export interface UsagePayload {
     cache_read_tokens: number;
     /**
      * cache_read / input das chamadas CACHEÁVEIS (o input já inclui a parte lida
-     * do cache). É a régua do #4362: entrada abaixo de
-     * MIN_TOKENS_DE_ENTRADA_PARA_CACHE não entra — o provedor não guarda prefixo
-     * desse tamanho, então ela não diz nada sobre o prefixo do prompt.
+     * do cache). É a régua do #4362:
      */
     cache_hit_rate: number;
     /** tokens de entrada e de cache das chamadas cacheáveis, para quem quiser a conta crua */
@@ -130,9 +120,7 @@ export function montarPayloadDeUso(
       input_tokens: t.input_tokens,
       cache_read_tokens: t.cache_read_tokens,
       // A taxa NÃO é cache_read/input de tudo: as chamadas abaixo do piso do
-      // provedor (classificadores, conferências curtas) nunca cacheiam e
-      // entravam no denominador como "0% de cache" (#4362). Ver a régua em
-      // lib/ai/cache-de-prompt.ts.
+      // provedor (classificadores, conferências curtas) nunca cacheiam e …
       cache_hit_rate: razao(t.cache_read_tokens_cacheaveis, t.input_tokens_cacheaveis),
       cacheable_input_tokens: t.input_tokens_cacheaveis,
       cacheable_cache_read_tokens: t.cache_read_tokens_cacheaveis,

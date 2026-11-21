@@ -111,11 +111,7 @@ export async function generateReplyDraft(
       });
       const body = result.candidates.map((c) => c.body).join("\n\n");
       // #3093, caso 2 — o rascunho ia para `failed` sempre que o corpo ficava
-      // vazio, mesmo com PROPOSTA registrada (a prévia do agente que só propõe
-      // uma ação e não escreve). O painel dizia "Não foi possível concluir a
-      // sugestão" para um desfecho que deu certo. A oferta é o corpo OU as
-      // propostas; sem nenhum dos dois, `failed` continua certo.
-      // Com veto/truncamento/teto, a proposta não basta: o motivo só aparece em `failed`.
+      // vazio, mesmo com PROPOSTA registrada (a prévia do agente que só propõe …
       const temOferta = temOfertaAoAtendente(body, result.proposals, result.impediments[0]?.code);
       const { rows: finished } = await pool.query(
         `update ai_reply_drafts set status=case when not fn_reply_context_current($1,id) then 'stale' when $4::boolean then 'pending' else 'failed' end,

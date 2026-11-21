@@ -1,15 +1,4 @@
-/**
- * Cadastrar, a partir de uma captação, um campo que o formulário mandou.
- *
- * O webhook grava tudo que o formulário manda em `custom_fields` do lead, pela
- * chave crua (`servico`). O que dá nome, tipo e lugar na tela a esse valor é a
- * DEFINIÇÃO em `crm_pipelines.settings.fields[]` (Configurações › Funis) — a mesma
- * fonte que o card do lead, o Kanban e as mensagens já leem. Este módulo só
- * decide COMO acrescentar uma definição a partir do que chegou; quem grava é a
- * server action `updatePipelineConfig`, que valida papel, organização e schema.
- *
- * Puro, sem I/O.
- */
+/** Cadastrar, a partir de uma captação, um campo que o formulário mandou. */
 import {
   customFieldSchema,
   MAX_CAMPOS_DO_NEGOCIO,
@@ -18,8 +7,7 @@ import {
 
 /**
  * Os tipos oferecidos na captação. `select` e `multiselect` ficam de fora de
- * propósito: pedem a lista de opções, e uma captação só sabe o valor escolhido,
- * não as alternativas. Quem quer lista fechada cadastra em Configurações › Funis.
+ * propósito:
  */
 export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
   "text",
@@ -35,14 +23,7 @@ export const TIPOS_CADASTRAVEIS_DA_CAPTACAO = [
 
 export type TipoCadastravel = (typeof TIPOS_CADASTRAVEIS_DA_CAPTACAO)[number];
 
-/**
- * O teto de campos do NEGÓCIO do funil (issue #3111).
- *
- * É a MESMA cota de `pipelineConfigPatchSchema.fields` — a captação cadastra um
- * campo de negócio, e o teto que a server action aplica é este. A fonte única é
- * `MAX_CAMPOS_DO_NEGOCIO`; os campos do CONTATO não entram nesta conta (eles não
- * aparecem no card, e o valor deles não vira `crm_leads.custom_fields`).
- */
+/** O teto de campos do NEGÓCIO do funil (issue #3111). */
 export const MAX_CAMPOS_DO_FUNIL = MAX_CAMPOS_DO_NEGOCIO;
 
 /** A chave vira `key` da definição, e `customFieldSchema` só aceita isto. */
@@ -79,8 +60,7 @@ export type ResultadoDoNovoCampo =
 
 /**
  * A lista que `updatePipelineConfig` deve gravar: as definições que já existiam,
- * na ordem, mais a nova no fim. `fields` é regravado INTEIRO pela server action,
- * então `atuais` precisa ser a leitura mais fresca possível.
+ * na ordem, mais a nova no fim.
  */
 export function comNovoCampo(
   atuais: CustomFieldDef[],
@@ -93,8 +73,7 @@ export function comNovoCampo(
   if (!label) return { ok: false, motivo: "rotulo_vazio" };
   if (atuais.some((c) => c.key === chave)) return { ok: false, motivo: "ja_cadastrado" };
   // A cota é do NEGÓCIO (issue #3111): a captação acrescenta um campo de
-  // negócio, então só os do negócio contam — um funil com 50 do negócio cheio de
-  // campos do contato ainda cabe a captação.
+  // negócio, então só os do negócio contam — um funil com 50 do negócio cheio de …
   const doNegocio = atuais.filter((c) => c.escopo !== "contato").length;
   if (doNegocio >= MAX_CAMPOS_DO_FUNIL) return { ok: false, motivo: "limite" };
   return { ok: true, fields: [...atuais, { key: chave, label, type: tipo }] };

@@ -1,33 +1,4 @@
-/**
- * OUVIDORIA — A LEITURA DA MANIFESTAÇÃO (#3611, fatia 1).
- *
- * ─── Por que a leitura mora em arquivo próprio, e não junto do registro ─────
- *
- * Porque as duas têm REGRAS DIFERENTES, e juntá-las convidaria a próxima pessoa
- * a aplicar a régua de uma na outra:
- *
- *   registro → exige o módulo LIGADO e roda sem sessão (o `organization_id` vem
- *              do canal, e a única cerca de tenancy é o predicado escrito à mão);
- *   leitura  → NÃO exige o módulo ligado e roda COM sessão: desligar a porta de
- *              entrada não pode apagar nem trancar o acervo — a empresa que
- *              desliga o módulo continua devendo resposta a quem já tem
- *              protocolo, e o histórico tem de continuar legível para quem é
- *              autorizado. O que fecha a leitura é papel (`admin`), medido na
- *              ação (`app/actions/ouvidoria/ler-manifestacao.ts`) e na RLS.
- *
- * ─── Duas cercas, e a ordem importa ─────────────────────────────────────────
- *
- * 1. AQUI: `organization_id` entra no predicado de TODA leitura, sempre. Num
- *    cliente de serviço a RLS não separa nada; um `.eq("id", …)` sem a
- *    organização devolveria a manifestação do vizinho, e o vazamento não teria
- *    sintoma nenhum na tela.
- * 2. A RLS da 9040 (`fn_user_org_ids()` E `fn_role_at_least(…, 'admin')`) barra
- *    de novo, no banco, o que passar pela camada de cima.
- *
- * "Não encontrada" é a resposta ÚNICA para id que não existe, id de outra
- * organização e id malformado: distinguir os três contaria ao vizinho que a
- * manifestação existe — e manifestação é o dado mais sensível do produto.
- */
+/** OUVIDORIA — A LEITURA DA MANIFESTAÇÃO (#3611, fatia 1). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 

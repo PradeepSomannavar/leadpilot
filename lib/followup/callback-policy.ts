@@ -1,11 +1,4 @@
-/**
- * Decide quais retornos um agente pode criar por conta própria.
- *
- * `callback_enabled` é independente de `followup.enabled`: o segundo controla
- * a inscrição em fluxos publicados; o primeiro controla apenas a criação de um
- * retorno pontual a partir de uma promessa do agente. Versões sem o campo
- * preservam o comportamento legado (habilitado).
- */
+/** Decide quais retornos um agente pode criar por conta própria. */
 export function callbacksHabilitados(followup: unknown): boolean {
   if (followup === null || typeof followup !== "object" || Array.isArray(followup)) {
     return true;

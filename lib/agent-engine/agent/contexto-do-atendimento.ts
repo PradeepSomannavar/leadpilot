@@ -66,16 +66,13 @@ const provenienciaDaAcao = z.object({
 });
 
 // Cadastro/notas do beneficiário e materiais organizacionais não disputam a
-// mesma quota. Uma memória geral válida não deve expulsar o perfil individual,
-// nem desaparecer só porque o cadastro também foi carregado. Mantém fontes
-// inteiras, teto por item e cobertura fechada se qualquer condição ficar fora.
+// mesma quota.
 const ORIGENS_ORGANIZACIONAIS = new Set(['memoria_org', 'skill_ativa', 'referencia_skill']);
 const LIMITE_ITENS_PERFIL = 32;
 const LIMITE_ITEM_PERFIL = 8000;
 const LIMITE_PERFIL_INDIVIDUAL = 8000;
 // Memória + múltiplas skills completas podem ultrapassar 16k mesmo com cada
-// item dentro de 8k. O grupo recebe 24k; categorias somam no máximo 52k antes
-// das demais partes do pacote, que ainda falha fechado no teto global de 64k.
+// item dentro de 8k. O grupo recebe 24k;
 const LIMITE_PERFIL_ORGANIZACIONAL = 24000;
 function cabeNoPerfil(perfil: readonly FonteDoAtendimento[], item: FonteDoAtendimento): boolean {
   const size = JSON.stringify(item).length;

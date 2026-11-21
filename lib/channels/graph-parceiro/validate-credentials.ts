@@ -1,18 +1,4 @@
-/**
- * Valida o token do Datafy ANTES de gravar a sessão (recorte do #1130, @vgamkt).
- *
- * Duas chamadas, e as duas importam:
- *
- *  1. `GET /me` — descobre `phone_number_id` e `waba_id` a partir do token. É o
- *     que permite a conexão ser SÓ com o token: o operador não caça o id do
- *     número no painel, e não há erro de digitação possível nesse campo.
- *  2. `GET /v1/{phone_number_id}` — confirma que o número responde e traz
- *     `display_phone_number`/`verified_name`, para a tela mostrar QUAL número foi
- *     conectado em vez de um "conectado" anônimo.
- *
- * Gravar primeiro e descobrir depois é o que faz o operador achar que conectou e
- * só entender que não na primeira mensagem que não sai.
- */
+/** Valida o token do Datafy ANTES de gravar a sessão (recorte do #1130, @vgamkt). */
 import { graphPartnerRootUrl } from "./credentials";
 
 export type ValidacaoGraphPartner =
@@ -61,8 +47,7 @@ export async function validateGraphPartnerCredentials(input: {
   }
 
   // O número responde? `error` no corpo com HTTP 200 é comportamento real da
-  // Graph API, por isso a checagem olha os dois. Falhar aqui não recusa: o
-  // `/me` já provou o essencial, e o perfil do número é o que a tela mostra.
+  // Graph API, por isso a checagem olha os dois. Falhar aqui não recusa:
   let displayPhoneNumber: string | null = null;
   let verifiedName: string | null = null;
   try {

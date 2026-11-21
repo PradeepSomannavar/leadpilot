@@ -1,21 +1,7 @@
-/**
- * Contrato de `GET /api/v1/lead-captures` — o histórico de leads captados.
- *
- * Cursor keyset opaco sobre (received_at DESC, id DESC), no mesmo formato do
- * audit (`base64url("<data>|<id>")`). Os DOIS critérios são obrigatórios:
- * ordenar só por data faria duas captações no mesmo instante — que é o normal
- * quando uma ferramenta dispara um lote — pularem ou repetirem entre páginas.
- */
+/** Contrato de `GET /api/v1/lead-captures` — o histórico de leads captados. */
 import { z } from "zod";
 
-/**
- * Espelha o CHECK de `webhook_lead_captures.outcome` (migration 0683).
- *
- * `atualizado` entrou junto com a opção por fonte do #2316 — o desfecho do card
- * que a integração reescreveu. Ele é o único dos quatro que NÃO é um envio
- * isolado: depende de a fonte ter a opção ligada, e por isso quem não liga
- * continua vendo só os três de sempre.
- */
+/** Espelha o CHECK de `webhook_lead_captures.outcome` (migration 0683). */
 export const DESFECHOS_DA_CAPTACAO = ["criado", "duplicado", "atualizado", "recusado"] as const;
 
 export const leadCapturesQuerySchema = z.object({

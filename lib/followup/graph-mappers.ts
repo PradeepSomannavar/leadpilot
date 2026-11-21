@@ -5,14 +5,11 @@ import type { FlowGraph, FlowNode, FlowEdge, NodeType } from "./graph-schema";
 
 /**
  * FlowGraph (Task 2.1) ⇄ React Flow node/edge arrays for the visual builder
- * (Task 6.2). Pure, no DB. React Flow's own `Node`/`Edge` shapes carry
- * id/type/position/data — `label` and `config` live under `data` because RF
- * has no first-class slot for them, everything else maps 1:1.
+ * (Task 6.2). Pure, no DB.
  */
 
 // `errors` is UI-only (Task 6.2 — publish 422 anchored to the offending node),
-// never read/written by the mappers below; `data` is `Record<string, unknown>`
-// per @xyflow/react's Node<NodeData> constraint, so it can't be dropped here.
+// never read/written by the mappers below;
 export type RFNodeData = { label: string; config: FlowNode["config"]; errors?: string[] };
 export type RFNode = Node<RFNodeData, NodeType>;
 
@@ -30,9 +27,7 @@ export function toReactFlow(graph: FlowGraph): { nodes: RFNode[]; edges: RFEdge[
   const edges: RFEdge[] = graph.edges.map((e) => {
     const source = nodesById.get(e.source);
     // `sourceHandle` é DERIVADO, nunca guardado: a verdade da aresta é a
-    // `condition`. Sem recalcular aqui, reabrir um fluxo salvo desenharia toda
-    // aresta saindo da primeira bolinha — o roteamento continuaria certo e só o
-    // desenho mentiria, que é o tipo de defeito que ninguém percebe a tempo.
+    // `condition`.
     const branches = source ? nodeBranches(source) : [];
     const branchId = source ? branchIdForCondition(source, e.condition) : null;
     const sourceHandle = branches.length > 1 && branchId !== null ? branchId : undefined;

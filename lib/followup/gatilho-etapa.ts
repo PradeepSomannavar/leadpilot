@@ -2,48 +2,6 @@ import { serviceForEvent } from "@/lib/atendimento/origem";
 /**
  * Gatilho de ETAPA DO FUNIL (`trigger_config.kind='stage_change'`) — o
  * follow-up passa a nascer sozinho quando o negócio entra numa etapa escolhida.
- *
- * EVENT-DRIVEN, não time-driven, e a escolha não é gosto. "O lead entrou na
- * etapa X" É um evento, com hora e autor: já existe a linha
- * `event_log.event_type='lead.stage_changed'`. Silêncio (`silence-sweep.ts`) é
- * o contrário — AUSÊNCIA de evento por um período, que nenhuma linha registra,
- * e por isso aquele é varredura periódica. Aqui reusamos o dispatcher genérico
- * (`lib/event-log/dispatcher.ts` + `drain.ts`), como `reactivity.ts` já faz:
- * `consumed_by[]` dá idempotência de re-drain de graça, e uma falha nossa não
- * derruba o tick do motor, que roda noutra rota.
- *
- * QUEM EMITE `lead.stage_changed` (levantado no código, não presumido):
- *   - `app/api/v1/leads/[id]/move/route.ts`  — o arrasto do card no Kanban
- *   - `app/api/v1/leads/_handler.ts` (`moveLeadHandler`) — MCP e automações
- *   - `app/api/v1/leads/bulk/route.ts` — movimento em lote
- * O payload traz `from_stage_id`/`to_stage_id` e `entity_id` = id do negócio;
- * `contact_id` NÃO vem, por isso é resolvido aqui a partir do lead.
- *
- * ⚠️ O ASSISTENTE TAMBÉM ARMA ESTE GATILHO. `lib/leads/agent-stage-sync.ts:309`
- * emite `lead.stage_changed` no `event_log` quando a IA move o card, igual às
- * rotas HTTP de movimento — então card movido por humano e card movido pelo
- * assistente entram por aqui pelo mesmo caminho. (Este bloco já afirmou o
- * contrário, e a afirmação sobreviveu ao conserto do emissor: typecheck, lint e
- * a suíte inteira passam com um comentário falso dentro. Num arquivo em que o
- * comentário é a doutrina, isso grava modelo mental errado — o gate não lê
- * comentário, então quem lê é quem edita.)
- *
- * Regras do motor que este produtor RESPEITA (nenhuma é contornada):
- *   - **Um follow-up vivo por lead.** `idx_followup_enrollments_one_live` é
- *     org-wide `(organization_id, contact_id)`: um contato vivo em QUALQUER
- *     fluxo barra o insert. `23505` é caminho normal — vira `skipped_existing`,
- *     nunca erro.
- *   - **Gate do agente.** `decidirAgenteDoEnrollmentAutomatico` — grafo que
- *     pede IA só enrolla se algum agente PUBLICADO da org arma este pointer.
- *     Texto fixo / template segue com `agent_id` nulo, igual a `manual`.
- *   - **Trigger Postgres nunca faz HTTP.** Nada aqui roda dentro da transação
- *     do banco: o trigger só emitiu a linha, quem consome é este worker.
- *
- * PROVENIÊNCIA sem coluna nova (doutrina DIRC — Calcular/Referenciar antes de
- * Duplicar): o enrollment nascido aqui grava um `followup_enrollment_events`
- * `enrolled_by_stage_change` com o negócio, a etapa de origem e a de destino.
- * A fila lê essa timeline; uma coluna `origem` em `followup_enrollments` seria
- * uma segunda verdade sobre o mesmo fato.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -79,9 +37,7 @@ export interface LinhaDePointer {
 
 /**
  * A etapa que este pointer arma por `stage_change` — `null` quando ele não arma
- * nenhuma. PURA, e a MESMA para o motor (`carregaPointersDeEtapa`, abaixo) e
- * para a tela de etapas (`./fluxos-da-etapa.ts`, #3603): duas cópias da regra
- * dariam uma tela listando fluxo que o motor não dispara.
+ * nenhuma.
  */
 export function etapaQueOPointerArma(row: LinhaDePointer): string | null {
   // Roteiro de atendimento (0394) é do turno, nunca do relógio: o banco
@@ -94,9 +50,7 @@ export function etapaQueOPointerArma(row: LinhaDePointer): string | null {
   return parsed.data.params.stage_id;
 }
 
-/** Interface estreita de DB — mesma doutrina de `SilenceSweepDb`/`ReactivityAdminClient`:
- *  narrow por consumidor, para o teste rodar contra Postgres cru sem arrastar o
- *  `SupabaseClient` inteiro. */
+/** Interface estreita de DB — mesma doutrina de `SilenceSweepDb`/`ReactivityAdminClient`: */
 export interface GatilhoEtapaDb {
   /** Pointers `status='active'` da org com `trigger_config.kind='stage_change'`. */
   carregaPointersDeEtapa(orgId: string): Promise<PointerDeEtapa[]>;
@@ -115,13 +69,7 @@ export interface GatilhoEtapaDb {
     current_node_id: string;
     /**
      * ⚠️ OMITIDO DE PROPÓSITO quando o enrollment nasce vencido — e é sempre o
-     * caso deste produtor. Quem grava aqui o "agora" do PROCESSO grava um
-     * instante que ainda é FUTURO para o claim (que compara com `now()` do
-     * Postgres, e o banco fica 17–34 ms atrás): o tick seguinte pula o
-     * enrollment e ele espera o tick DEPOIS, até 60 s. Ausente, o
-     * `default now()` da coluna (migration 0147) resolve com o relógio certo,
-     * sem round-trip e sem nada para chamar errado. Só preencha para agendar no
-     * FUTURO, onde o desvio é irrelevante.
+     * caso deste produtor.
      */
     next_eval_at?: string;
     agent_id: string | null;
@@ -186,8 +134,7 @@ export async function aplicaGatilhoDeEtapa(
   const etapaDestino = textoOuNulo(row.payload.to_stage_id);
   const negocioId = textoOuNulo(row.entity_id);
   // Sem etapa de destino ou sem negócio o evento não descreve o fato que este
-  // gatilho espera. `matched:false` faz o dispatcher registrar 'skipped' — o
-  // evento fica marcado como visto, não como consumido com efeito.
+  // gatilho espera.
   if (!etapaDestino || !negocioId) return summary;
   summary.matched = true;
 
@@ -196,8 +143,7 @@ export async function aplicaGatilhoDeEtapa(
   );
   summary.pointers_armados = armados.length;
   // Sai ANTES de consultar o negócio: a esmagadora maioria das mudanças de
-  // etapa não tem fluxo armado, e uma ida ao banco por card arrastado seria
-  // custo puro.
+  // etapa não tem fluxo armado, e uma ida ao banco por card arrastado seria …
   if (armados.length === 0) return summary;
 
   const contatoId = await deps.db.carregaContatoDoNegocio(row.organization_id, negocioId);
@@ -207,8 +153,7 @@ export async function aplicaGatilhoDeEtapa(
   }
 
   // Doc 301 = B: a IA moveu o card no modo ASSISTIDO (ou a regra que rodou por
-  // causa dela). Sequência fala com o cliente, então não inscreve: o handler
-  // abre o aviso na Central, e quem quiser inscreve pelo painel do contato.
+  // causa dela). Sequência fala com o cliente, então não inscreve:
   if (eventoDaIaNoAssistido(row)) {
     summary.parados_no_assistido = armados.length;
     return summary;
@@ -218,16 +163,7 @@ export async function aplicaGatilhoDeEtapa(
     const noDeGatilho = await deps.db.carregaNoDeGatilho(row.organization_id, pointer.active_version_id);
     if (!noDeGatilho) continue;
     // #3852: este produtor NÃO passa o canal, e é deliberado. O evento
-    // `lead.stage_changed` não carrega conversa: o payload do gatilho traz só
-    // `lead_id/from_stage_id/to_stage_id` (`supabase/baseline.sql:244`), e a
-    // conversa só é resolvida DEPOIS, no INSERT (`serviceForEvent` →
-    // `fn_service_event_origin`, `supabase/baseline.sql:20571`/`20577` — que
-    // escolhe a sessão pelo snapshot do comando, não por "a última conversa").
-    // Deduzir a conversa aqui escolheria uma sessão possivelmente diferente da
-    // que o envio vai usar, e o turno resolve o agente pelo número
-    // (`agent-config.ts:430`, `v.channel_session_id = $2`): persona de um número
-    // e envio por outro. Diferença haveria, conserto não. Fica o comportamento
-    // por organização até o evento ter canal.
+    // `lead.stage_changed` não carrega conversa:
     const { agentId, barrado } = await decidirAgenteDoEnrollmentAutomatico(
       deps.gateDb,
       row.organization_id,
@@ -260,8 +196,7 @@ export async function aplicaGatilhoDeEtapa(
 
     if (id) {
       // A proveniência é o que faz a fila conseguir responder "por que este
-      // contato está aqui?". Chave idempotente pela linha do event_log: um
-      // re-drain do MESMO evento não escreve a linha duas vezes.
+      // contato está aqui?". Chave idempotente pela linha do event_log:
       await deps.db.insereEventoDoEnrollment({
         organization_id: row.organization_id,
         enrollment_id: id,
@@ -281,9 +216,7 @@ export async function aplicaGatilhoDeEtapa(
   return summary;
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção — `GatilhoEtapaDb` sobre o client service-role real.
-// ---------------------------------------------------------------------------
 
 export function createSupabaseGatilhoEtapaDb(admin: SupabaseClient): GatilhoEtapaDb {
   return {

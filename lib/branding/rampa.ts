@@ -1,19 +1,4 @@
-/**
- * Derivação da rampa de 11 stops a partir de UM hex — o núcleo de cor do whitelabel.
- *
- * Por que existe: o revendedor que instala o CRM numa VPS escolhe a cor da marca dele
- * e o produto inteiro precisa se pintar com ela, sem que ninguém edite CSS. Uma rampa
- * de 11 graus é o que o design system consome (`app/globals.css`), então derivá-la
- * corretamente é a diferença entre "trocou a cor" e "quebrou a interface".
- *
- * Zero dependência de biblioteca de cor, de propósito: a imagem Docker do self-host é
- * pré-buildada e cada dependência nova é superfície de advisory num produto que o
- * cliente hospeda. As conversões (sRGB ↔ OKLab, de Björn Ottosson) cabem em 60 linhas.
- *
- * A régua é `app/globals.css`. `rampaDeSemente('#506d48')` reproduz os 11 stops Sage
- * com Δ ≤ 2/255 por canal — medido, e vigiado por
- * `tests/unit/branding-rampa.test.ts`, que LÊ os stops esperados do próprio CSS.
- */
+/** Derivação da rampa de 11 stops a partir de UM hex — o núcleo de cor do whitelabel. */
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -55,8 +40,7 @@ export function ehHexValido(hex: string): boolean {
 
 /**
  * Lança em hex malformado. É deliberado: quem recebe cor de fora do sistema valida
- * com Zod antes (doutrina do repo), e engolir lixo aqui devolveria preto silencioso —
- * a marca do cliente sumiria sem ninguém saber por quê.
+ * com Zod antes (doutrina do repo), e engolir lixo aqui devolveria preto silencioso …
  */
 export function hexParaRgb(hex: string): Rgb {
   const bruto = hex.trim();
@@ -148,19 +132,10 @@ function oklchParaLinear({ L, C, h }: Oklch): Linear {
 }
 
 // Folga de 1e-4 no teste de gamut: sem ela, arredondamento de ponto flutuante
-// rejeitaria cores que o `Math.round` para 0..255 devolveria intactas, e a busca
-// binária desbotaria stops que já estavam dentro do sRGB.
+// rejeitaria cores que o `Math.round` para 0..255 devolveria intactas, e a busca …
 const dentroDoSrgb = (lin: Linear): boolean => lin.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
 
-/**
- * OKLCh → hex, com clamp de gamut por **redução de croma**.
- *
- * Clipar canal (o caminho preguiçoso: `min(1, max(0, v))` em cada um) desloca o
- * matiz — um roxo saturado vira azul quando só o canal vermelho estoura. Reduzir o
- * croma mantendo L e h faz a cor perder saturação, que é o que o olho perdoa. Busca
- * binária em 40 passos: resolução muito abaixo de 1/255, o custo é irrelevante e o
- * resultado é determinístico (nada de laço com passo fixo que pára cedo).
- */
+/** OKLCh → hex, com clamp de gamut por **redução de croma**. */
 export function oklchParaHex({ L, C, h }: Oklch): string {
   const Lc = Math.max(0, Math.min(1, L));
   const direto = oklchParaLinear({ L: Lc, C, h });
@@ -185,9 +160,7 @@ export function deltaEOklab(a: string, b: string): number {
 
 /**
  * Composição alfa em sRGB gama-codificado — de propósito: é assim que o navegador
- * compõe `rgba()` sobre um fundo, e o número que queremos é o que o olho vê na tela,
- * não o fisicamente correto. Compor em linear daria outro hex e outra razão de
- * contraste, e aí o gate mediria uma tela que não existe.
+ * compõe `rgba()` sobre um fundo, e o número que queremos é o que o olho vê na tela …
  */
 export function compor(cor: string, alfa: number, sobre: string): string {
   const c = hexParaRgb(cor);
@@ -212,23 +185,13 @@ export const ESCADA_L = [
 
 /**
  * Croma de cada stop RELATIVO ao stop 600 (por isso `CURVA_C[6] === 1`). Sobe até o
- * 500 e cai nas pontas: cor clara demais ou escura demais não sustenta saturação
- * dentro do sRGB, e insistir só produz clamp.
+ * 500 e cai nas pontas:
  */
 export const CURVA_C = [
   0.11, 0.247, 0.486, 0.765, 1.021, 1.111, 1.0, 0.789, 0.63, 0.508, 0.334,
 ] as const;
 
-/**
- * O índice da SEMENTE: stop 600, o `--color-accent` do tema claro.
- *
- * Este é o coração da decisão. A alternativa óbvia — ancorar a semente no stop cuja
- * lightness mais se aproxima da dela — parece mais "natural" e está errada: `#0f172a`
- * (navy, a identidade corporativa mais comum que existe) cai num índice alto, e o
- * accent do tema claro vira `#4360a7`, um azul-periwinkle. O cliente cola o hex da
- * marca e recebe outra cor. Ancorar por PAPEL garante que o hex escolhido é
- * exatamente o que a interface pinta no papel para o qual ele foi escolhido.
- */
+/** O índice da SEMENTE: stop 600, o `--color-accent` do tema claro. */
 export const K = 6;
 
 const L0 = ESCADA_L[0];
@@ -239,10 +202,6 @@ const CK = CURVA_C[K];
 /**
  * Reescala a escada de L em DOIS segmentos lineares, para que ela atravesse a
  * lightness da semente exatamente no índice K, sem mover as pontas.
- *
- * Um segmento só (interpolar L0→L10 passando pela semente) torceria a curva inteira e
- * a ponta clara perderia a separação entre 50 e 100. Dois segmentos preservam a forma
- * relativa de cada metade e movem só a articulação.
  */
 function lightnessDoStop(indice: number, Lsemente: number): number {
   const L = ESCADA_L[indice] ?? LK;
@@ -251,14 +210,7 @@ function lightnessDoStop(indice: number, Lsemente: number): number {
     : Lsemente + (L - LK) * ((L10 - Lsemente) / (L10 - LK));
 }
 
-/**
- * Deriva os 11 stops a partir do hex da marca.
- *
- * O stop K recebe o hex LITERAL no fim, e não o resultado da ida-e-volta por OKLab:
- * a conversão erra ±1/255 por arredondamento, e o seletor de cor mostraria ao cliente
- * uma cor que a UI não usa. Um pixel de diferença ninguém vê; a desconfiança de ver
- * `#506d48` no campo e `#516d49` na tela custa caro.
- */
+/** Deriva os 11 stops a partir do hex da marca. */
 export function rampaDeSemente(semente: string): Rampa {
   const { L: Ls, C: Cs, h } = hexParaOklch(semente);
   const C0 = Cs / CK;

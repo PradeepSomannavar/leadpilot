@@ -1,19 +1,6 @@
 /**
  * O par token↔gclid: criado no clique da landing page, consumido quando a
  * mensagem do WhatsApp chega com o token no texto.
- *
- * Mora aqui — dentro de `lib/plataformas-de-anuncio/google/` — e não em
- * `lib/leads/`, porque o DADO é específico do Google: o `gclid` é o clique de
- * pesquisa paga, e a Meta não precisa dele (o clique-para-WhatsApp dela chega
- * com `ctwa_clid` nativo no `referral`/`contextInfo`). Nomear "google" aqui é
- * legítimo pela mesma razão que `meta/conversions.ts` nomeia "meta" — esta
- * pasta é a segunda fronteira que `lib/plataformas-de-anuncio/types.ts`
- * declara, e dentro dela nomear a plataforma é o ponto, não a exceção.
- *
- * O MECANISMO do token curto (alfabeto, tamanho, retentativa em colisão) não
- * mora mais aqui: ele é o mesmo para a captura de UTM da Meta e subiu para
- * `../captura-de-clique.ts`. O que fica neste arquivo é o que é do Google — o
- * `gclid` e o casamento dele com o contato.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -49,9 +36,7 @@ export type ClickRefCasado = IdentificadoresGoogle & {
 
 /**
  * Casa um token com um contato — a UPDATE condicional que garante que um
- * clique só é consumido UMA vez. `matched_at is null` no WHERE é a trava:
- * duas mensagens com o mesmo token (replay, ou o mesmo texto reencaminhado)
- * só uma ganha a linha, e a segunda simplesmente não encontra o que atualizar.
+ * clique só é consumido UMA vez.
  */
 export async function casarClickRef(
   admin: SupabaseClient,

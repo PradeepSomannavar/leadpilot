@@ -1,42 +1,4 @@
-/**
- * PROVEDOR SEM SALDO — a resposta ESPERA a recarga, em vez de morrer.
- *
- * ## O que acontecia
- *
- * Quando a conta do provedor de IA fica sem crédito, toda chamada volta
- * recusada ("Your credit balance is too low to access the Anthropic API", 400).
- * A fila tratava isso como qualquer falha: 5 tentativas com espera de 10 s a
- * 80 s — **dois minutos e meio** — e depois `dead` + `job_dead` na Central.
- * Só que saldo não volta sozinho em dois minutos e meio: volta quando alguém
- * recarrega, e isso leva o tempo de a pessoa perceber.
- *
- * Medido numa instalação real (24/09/2026): o saldo acabou às 09:48, a recarga
- * entrou às 11:02. Nesse intervalo 19 chamadas foram recusadas; um cliente foi
- * respondido 67 minutos depois (por sorte, pelo follow-up que caiu depois da
- * recarga) e outro NUNCA foi respondido pela IA — o job dele tinha morrido às
- * 09:51. Na Central, três "Uma tarefa do assistente falhou e parou de tentar",
- * que não dizem que a causa era uma só e que se resolvia com uma recarga.
- *
- * ## O que muda
- *
- *   - o job que falhou por falta de saldo volta à fila SEM gastar tentativa
- *     (`rescheduleJob`), a cada 2 min na primeira meia hora e a cada 10 min
- *     depois — quem recarrega logo é respondido logo;
- *   - a espera tem teto: `JANELA_DA_ESPERA_MS` a partir da criação do job.
- *     Passado o teto, o erro segue o caminho de sempre (`failJob` → `job_dead`),
- *     e a conversa aparece na Central como qualquer outra que falhou;
- *   - UM aviso na Central, por organização, que diz a causa e o remédio — e que
- *     some sozinho quando a primeira resposta que esperava sai (o saldo voltou);
- *   - a resposta que esperou não sai se, enquanto isso, alguém do nosso lado já
- *     respondeu o cliente (`jaNaoHaOQueResponder`): uma espera de horas deixa de
- *     ser invisível para a conversa, e a IA não pode repetir quem já atendeu.
- *
- * ## Por que 6 horas
- *
- * É o tempo de alguém ver o aviso num dia de trabalho e recarregar, e fica longe
- * da janela de 24 h do WhatsApp oficial (fora dela a resposta livre é recusada
- * pela plataforma). Uma resposta 3 h atrasada é ruim; nenhuma resposta é pior.
- */
+/** PROVEDOR SEM SALDO — a resposta ESPERA a recarga, em vez de morrer. */
 import type pg from 'pg';
 
 import { traduzir } from '@/lib/i18n/dicionario';
@@ -59,15 +21,12 @@ const CORPO_DO_AVISO =
 
 /**
  * As frases com que cada provedor diz "sem crédito". São frases e não o status
- * HTTP porque o status não distingue: a Anthropic devolve 400 (o mesmo de um
- * pedido malformado) e a OpenAI devolve 429 (o mesmo de um limite de ritmo, que
- * passa sozinho e JÁ tem a espera curta da fila).
+ * HTTP porque o status não distingue:
  */
 const FRASES_DE_SEM_SALDO: ReadonlyArray<{ padrao: RegExp; provedor: 'anthropic' | 'openai' }> = [
   { padrao: /credit balance is too low/i, provedor: 'anthropic' },
   // "You have no credits remaining. Add credits to continue using the API…" —
-  // a frase que a OpenAI devolveu numa VPS em set/2026 (5–10/09 e 21/09). Sem
-  // ela a espera não acontecia: ~102 mil chamadas recusadas e 17 mil `job_dead`.
+  // a frase que a OpenAI devolveu numa VPS em set/2026 (5–10/09 e 21/09).
   { padrao: /insufficient_quota|exceeded your current quota|no credits remaining/i, provedor: 'openai' },
 ];
 
@@ -102,8 +61,7 @@ export function deveEsperarSaldo(
 
 /**
  * Quanto esperar até a próxima tentativa: 2 min na primeira meia hora (quem
- * recarrega logo é respondido logo), 10 min depois (sem encher `llm_calls` de
- * recusas durante horas).
+ * recarrega logo é respondido logo), 10 min depois (sem encher `llm_calls` de …
  */
 export function intervaloDaEspera(job: Pick<JobRow, 'created_at'>, agora: number = Date.now()): number {
   const esperando = agora - new Date(job.created_at).getTime();
@@ -134,9 +92,7 @@ export async function adiarAteORecarregar(
 
 /**
  * Alguém do nosso lado já falou com o cliente depois da última mensagem dele?
- * Vale só para `inbound_turn`: é o único job que existe PARA responder uma
- * mensagem. Um follow-up que esperou continua fazendo sentido, e a resposta de
- * um caso leva a palavra de uma pessoa ao cliente.
+ * Vale só para `inbound_turn`:
  */
 export async function jaNaoHaOQueResponder(
   db: Queryable,
@@ -163,15 +119,7 @@ async function idiomaDaOrganizacao(db: Queryable, orgId: string) {
   return normalizarIdioma(rows[0]?.locale ?? null);
 }
 
-/**
- * Abre o aviso na Central — um por organização enquanto estiver aberto. O
- * `kind_e_titulo` é sustentado pelo índice único parcial
- * `agent_inbox_other_por_titulo_aberto_unico` (migration 0539), que cobre os
- * dois casos (com e sem credencial: a chave é o título). Aponta
- * para a credencial da organização daquele provedor quando ela existe; com a
- * chave da instalação (sem linha em `ai_provider_credentials`) o aviso fica sem
- * destino e o corpo diz o que fazer.
- */
+/** Abre o aviso na Central — um por organização enquanto estiver aberto. */
 export async function avisarFaltaDeSaldo(
   db: Pick<pg.Pool, 'query'>,
   orgId: string,

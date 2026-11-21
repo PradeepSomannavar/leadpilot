@@ -1,26 +1,6 @@
 /**
  * A PRÉVIA GUARDADA (B1): a copy que a tela gerou, o veredito em que ela se
- * apoiou e a hora. Morada única da CHAVE e da validação — a leitura (worker) e a
- * escrita (rota) precisam concordar sobre o que é "a mesma auditoria", ou o pair
- * tela×envio se rompe em silêncio.
- *
- * ═══ Por que a prévia é ancorada numa CHAVE, e não só guardada ═══
- *
- * O envio pode sair dias depois da prévia. Nesse meio-tempo o site pode ter
- * sido reauditado (`reanalisar_site`, o tick) e mudado de classe — a copy que a
- * pessoa revisou cita "site fora do ar" e agora o site está no ar. Mandar a
- * prévia velha seria afirmar um fato que já não vale. A chave diz SOBRE QUAL
- * medição a copy foi escrita; quando a medição muda, a prévia vence e o envio
- * volta a escrever do zero.
- *
- * ═══ A regra da chave: NUNCA "agora" ═══
- *
- * - Veredito GRAVADO (`data.site`): a chave é a própria medição
- *   (`classe@verificado_em`). Só muda quando o site é reauditado.
- * - Veredito DERIVADO sem rede (sem-site): a chave é a CLASSE. O
- *   `verificado_em` de um derivado é o instante da leitura — usá-lo como chave
- *   faria a prévia nascer inválida no segundo seguinte, porque cada leitura
- *   produz um "agora" novo.
+ * apoiou e a hora.
  */
 import { z } from "zod";
 
@@ -48,8 +28,7 @@ export interface DadosDaPrevia {
 
 /**
  * A chave da auditoria de um candidato, ou `null` quando ele ainda depende de
- * rede (sem veredito gravado e com site na web). É a MESMA derivação que a
- * leitura usa (`siteEfetivo`), mas sem o instante: derivado ancora na classe.
+ * rede (sem veredito gravado e com site na web).
  */
 export function chaveDaAuditoria(data: Pick<DadosDaPrevia, "website" | "site">): string | null {
   const gravado = data.site;
@@ -61,8 +40,7 @@ export function chaveDaAuditoria(data: Pick<DadosDaPrevia, "website" | "site">):
 
 /**
  * A prévia do candidato SE ela ainda vale: bem-formada e ancorada na auditoria
- * atual. `null` em qualquer outro caso — o envio então escreve do zero, que é
- * mais honesto do que mandar uma copy presa a uma medição que mudou.
+ * atual.
  */
 export function previaValida(data: DadosDaPrevia): PreviaSalva | null {
   if (!data.previa) return null;
@@ -75,14 +53,7 @@ export function previaValida(data: DadosDaPrevia): PreviaSalva | null {
 
 /**
  * A prévia que o ENVIO pode usar: válida (ancorada na auditoria atual) E escrita
- * pelo MESMO agente que vai enviar. A prévia pode ter nascido com o agente
- * padrão da organização (a campanha ainda não tinha o seu); se a pessoa escolheu
- * outro na etapa 2, o tom da prévia não é o dele — o envio escreve do zero.
- *
- * E escrita com o texto ATUAL da campanha (#4570, doc 358): `briefingEditadoEm`
- * é o carimbo da `config` no envio. A prévia de antes da última edição — ou a que
- * o preparo terminou de gerar com o texto velho durante a edição — não confere,
- * e o envio escreve do zero.
+ * pelo MESMO agente que vai enviar.
  */
 export function previaDoAgente(
   data: DadosDaPrevia,
@@ -96,11 +67,7 @@ export function previaDoAgente(
 
 /**
  * Grava a prévia no candidato: merge de UMA chave (`data || jsonb_build_object`)
- * — as outras chaves de `data` (site, endereço…) ficam intactas. Filtro de
- * organização OBRIGATÓRIO: `admin`/service role não passa por RLS, e um `update`
- * por id sem tenant escreveria na prévia de outra empresa. Não toma o lock da
- * organização: é uma escrita de uma chave só, e prender o lock por causa dela
- * travaria a fila do tick.
+ * — as outras chaves de `data` (site, endereço…) ficam intactas.
  */
 export async function gravarPrevia(
   db: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
@@ -119,16 +86,7 @@ export async function gravarPrevia(
 
 /**
  * A prévia ainda está POR GERAR para este candidato? É a régua do preparo
- * automático (`preparo.ts`) E da tela (contador, "Gerando prévia…", recarga
- * automática): as duas leem esta função, então a tela nunca promete uma prévia
- * que o servidor não vai gerar — nem fica recarregando à espera dela.
- *
- * Verdadeiro só quando TODAS valem: empresa marcada, ainda na fila (`new`/
- * `queued` — quem já foi abordado não ganha prévia), SEM prévia nenhuma (a
- * vencida não conta como "por gerar": regerar custa IA e o operador a refaz
- * pelo botão) e com veredito efetivo DEFINITIVO. Provisório ainda pode mudar —
- * gastar IA nele é pagar por uma copy que o próximo veredito invalida; e sem
- * veredito (site na web ainda não auditado) a espera é pela verificação.
+ * automático (`preparo.ts`) E da tela (contador, "Gerando prévia…", recarga …
  */
 export function previaPorGerar(
   c: {

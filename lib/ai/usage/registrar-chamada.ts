@@ -1,29 +1,6 @@
 /**
  * Uma linha em `llm_calls` para chamada de IA que NÃO passa pelo seam do engine
  * e cujo `purpose` não cabe em `InvocationKind`.
- *
- * ═══ POR QUE NÃO `logInvocation` ═══
- *
- * O formato é o mesmo — mesmas colunas, mesma régua de provedor
- * (`providerDoModelo`) e de código de erro (`codigoDoErro`), as duas
- * importadas de lá, nunca copiadas. O que muda é o tipo do `purpose`:
- * `InvocationKind` espelha o CHECK de `ai_invocations.invocation_kind` e é
- * vigiado por `tests/invariants/vocabulario-banco-x-typescript.test.ts`, então
- * acrescentar `voz_ao_vivo` ali reprovaria o invariante por um valor que
- * aquela tabela nunca recebe. `llm_calls.purpose` é texto livre; o vocabulário
- * dele é o registro de pontos (`lib/ai/pontos/registro.ts`), cobrado por
- * `tests/unit/pontos-de-ia-completude.test.ts`.
- *
- * ═══ POR QUE EXISTE ═══
- *
- * A sessão de voz (`workers/voice-agent/`) chamava provedor pago sem deixar
- * linha nenhuma: a tela de Uso de IA somava zero para ela — gasto que existe e
- * não aparece. A mídia (transcrição e visão) grava pelo próprio caminho, em
- * `workers/media-derive-worker.ts`, porque passa também pelo teto
- * (`aplicarOrcamento`); a voz ainda não tem tarifa no catálogo para entrar nele.
- *
- * Awaitable, mas NUNCA LANÇA: telemetria que falha não pode derrubar uma
- * ligação em curso. A falha vai para o log.
  */
 import { codigoDoErro, provedorDaChamada } from "@/lib/ai/log-invocation";
 import { logger } from "@/lib/logger";
@@ -44,8 +21,7 @@ export interface ChamadaDeIa {
   output_tokens: number;
   /**
    * Centavos de dólar, fracionados. `null` = preço desconhecido (a régua do
-   * teto soma como zero e a tela acusa "medição incompleta"). Quem chama
-   * decide e documenta — ver os dois emissores.
+   * teto soma como zero e a tela acusa "medição incompleta").
    */
   cost_cents: number | null;
   latency_ms: number;

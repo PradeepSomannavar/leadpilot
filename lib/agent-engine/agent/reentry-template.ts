@@ -1,14 +1,6 @@
 /**
  * Templates de re-entrada versionados (F3-04; blueprint 1.3) — artefato do harness
- * carregado por PONTEIRO, espelhando a disciplina do playbook (F2-07; regra dura
- * nº 10): conteúdo IMUTÁVEL por versão (trigger no banco veta UPDATE — mudança =
- * versão nova), troca/rollback = mover o ponteiro sem restart. Cada versão guarda
- * N VARIANTES pt-br de spinning; a escolha por lead é DETERMINÍSTICA (hash do
- * lead_id % nº de variantes): mesmo lead sempre a mesma variante, leads diferentes
- * variam — o anti-template-idêntico da F2-12 no caminho $0 (sem LLM).
- *
- * O daemon NÃO cacheia em processo (como loadPlaybook): mover o ponteiro ⇒ o
- * próximo follow-up já usa a versão nova com o daemon vivo.
+ * carregado por PONTEIRO, espelhando a disciplina do playbook (F2-07;
  */
 import { createHash } from 'node:crypto';
 
@@ -59,8 +51,7 @@ export async function insertReentryTemplateVersion(
 
 /**
  * Move o ponteiro do tenant para uma versão — é O deploy e O rollback (segundos, sem
- * restart). O tenant vem DA VERSÃO no próprio SQL (fonte confiável): apontar para
- * versão de outro tenant é impossível por construção.
+ * restart). O tenant vem DA VERSÃO no próprio SQL (fonte confiável):
  */
 export async function setReentryTemplatePointer(
   db: pg.Pool,
@@ -82,8 +73,7 @@ export async function setReentryTemplatePointer(
 
 /**
  * Resolve o ponteiro do tenant → variantes ativas. Chamada no disparo de CADA
- * follow-up determinístico — sem cache de processo, de propósito: ponteiro movido =
- * próximo disparo já vê a versão nova (acc1). `null` = tenant sem template apontado.
+ * follow-up determinístico — sem cache de processo, de propósito:
  */
 export async function loadReentryTemplate(db: pg.Pool, tenantId: string): Promise<LoadedReentryTemplate | null> {
   const { rows } = await db.query<{ version_id: string; variants: string[] }>(
@@ -102,8 +92,7 @@ export async function loadReentryTemplate(db: pg.Pool, tenantId: string): Promis
 
 /**
  * Variante DETERMINÍSTICA por lead: sha256(lead_id) → uint32 → módulo nº de variantes.
- * Mesmo lead ⇒ sempre a mesma variante; leads diferentes distribuem (acc2 — dois leads
- * que caem em variantes distintas recebem copy não-idêntica). Sem estado, sem relógio.
+ * Mesmo lead ⇒ sempre a mesma variante;
  */
 export function pickReentryVariant(leadId: string, variants: string[]): string {
   if (variants.length === 0) {

@@ -8,10 +8,7 @@ import type { ContatoParaDocumento } from "./documento/montar-dados";
 
 /**
  * Consumido por `lib/propostas/aviso-no-whatsapp.handler.ts` — o aviso no
- * WhatsApp da equipe que pode revisar. O push ao celular NÃO vem por aqui: ele
- * nasce no barramento da Central (`central.aviso_criado`, migration 0442) e sai
- * por `lib/notifications/push-dos-avisos.ts`. O literal está repetido dentro do
- * `.insert` abaixo de propósito: é lá que a cerca de eventos o lê.
+ * WhatsApp da equipe que pode revisar. O push ao celular NÃO vem por
  */
 export const EVENTO_PROPOSTA_PRONTA_PARA_REVISAO = "proposal.ready_for_review";
 
@@ -39,10 +36,7 @@ async function contatoDaProposta(
 
 /**
  * Abre o aviso "proposta pronta para revisão" na Central quando a IA
- * rascunha — e, SÓ quando abre um item novo, emite o evento que o aviso no
- * WhatsApp consome. O push ao celular é outro caminho: nasce do
- * `central.aviso_criado` que o trigger da Central emite (0442), não deste
- * evento. Fire-and-forget: nada aqui derruba o rascunho.
+ * rascunha — e, SÓ quando abre um item novo, emite o evento que o aviso no …
  */
 export async function avisarQuePropostaPrecisaDeRevisao(
   supabase: SupabaseClient,
@@ -104,8 +98,7 @@ export async function avisarQuePropostaPrecisaDeRevisao(
 
 /**
  * Fecha o aviso quando a proposta está DE FATO pronta — modelo confirmado,
- * preço definido e zero pendência no documento (P4A) — ou, com
- * `forcar: true`, incondicionalmente (enviada ou descartada).
+ * preço definido e zero pendência no documento (P4A) — ou, com …
  */
 export async function resolverAvisoDeRevisaoSeProntaOuEncerrada(
   supabase: SupabaseClient,

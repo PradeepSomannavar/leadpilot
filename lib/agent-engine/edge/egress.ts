@@ -1,17 +1,6 @@
 /**
  * Cliente de egress ÚNICO com ALLOWLIST (F4-03; blueprint 6.1/6.6 — ForcedLeak: o
- * fix é allowlist de REDE, não prompt). TODO HTTP do runtime sai por aqui: o host da
- * URL é validado contra uma allowlist derivada de CONFIG (nunca hardcoded) ANTES do
- * fetch nativo. Host desconhecido → FAIL CLOSED (lança) + evento de segurança.
- *
- * A allowlist é montada por org/config: host do CRM (CRM_BASE_URL) + WAHA do tenant +
- * endpoint do provedor LLM (F2-23) + utilitários (count-tokens/embed). Os call sites
- * de edge/ (mcp-client, count-tokens, embed — e o sink WAHA-via-CRM, que passa pelo
- * mcp-client) roteiam por `allowlistedFetch`; qualquer outro destino falha closed.
- *
- * Contenção de exfiltração: uma URL de imagem com dados no querystring ou um payload
- * de injeção pedindo POST externo aponta para um host FORA da allowlist → bloqueado.
- * O evento de segurança loga SÓ o host (nunca a URL/querystring/token/PII, regra 8).
+ * fix é allowlist de REDE, não prompt). TODO HTTP do runtime sai por aqui:
  */
 import type { Logger } from '../obs/logger';
 
@@ -39,8 +28,7 @@ export function hostOf(target: string | URL): string | null {
 
 /**
  * Monta a allowlist a partir de entradas de CONFIG (URLs completas ou hosts crus).
- * Entradas vazias/undefined são ignoradas. O resultado é o conjunto de hosts
- * permitidos — nunca uma constante de código.
+ * Entradas vazias/undefined são ignoradas.
  */
 export function buildAllowlist(entries: ReadonlyArray<string | undefined>): ReadonlySet<string> {
   const hosts = new Set<string>();
@@ -93,8 +81,7 @@ export async function allowlistedFetch(
     throw new EgressBlockedError(host ?? 'unparseable');
   }
   // Contenção de REDIRECT (F4-08 ressalva 5): o fetch nativo seguiria um 3xx SEM re-checar
-  // a allowlist — um host allowlistado poderia redirecionar para fora (exfil por Location).
-  // `redirect: 'manual'` não segue; re-checamos o host do Location e bloqueamos se externo.
+  // a allowlist — um host allowlistado poderia redirecionar para fora (exfil por Location). …
   const res = await (deps.fetchImpl ?? fetch)(input, { ...init, redirect: 'manual' });
   if (res.status >= 300 && res.status < 400) {
     const location = res.headers.get('location');

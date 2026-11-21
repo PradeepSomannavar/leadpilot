@@ -25,18 +25,6 @@ async function postponeUntil(ctx: ActionCtx, config: Record<string, unknown>): P
   const escolha = lerEscolhaNoEnvio(config);
   const contato = checarGuardasDeContato(ctx);
   // ═══ A GUARDA DO CONTATO VEM ANTES DA ESPERA (#4365) ═══
-  //
-  // Contato que a ação recusaria de qualquer jeito (bloqueado, sem telefone,
-  // sem consentimento, inexistente) não tem o que esperar: adiar só empurra o
-  // evento para a próxima abertura da janela, onde ele volta, é adiado de novo
-  // e — se a janela seguir fechada — nunca chega a ser julgado. O recibo saía
-  // `postponed/fora_da_janela_de_envio` para um contato que NUNCA seria
-  // enviado, escondendo o motivo real (o bloqueio) de quem olha a Atividade.
-  //
-  // Devolver `null` aqui NÃO fura a janela: quem passa na guarda continua
-  // adiando logo abaixo, pela régua do número — a proteção do número segue
-  // intacta. Sem espera, o motor executa a ação, ela reprova na mesma guarda e
-  // grava `skipped` com o motivo (`contact_blocked`, `no_phone`, ...).
   if (!contato.ok) return null;
   const protection = (await protecaoAgendaSupabase(ctx.admin, ctx.organizationId, [contato.contact.id])).get(contato.contact.id)!;
   if (protection.motivo === "leitura_indisponivel") throw new Error("agenda_read_failed");
@@ -63,11 +51,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "send_whatsapp_message", status: "failed", error: "missing_config" };
   }
   // MÍDIA OPCIONAL (#2734, ampliada pelo #2972): quando vier, o texto atual é a
-  // LEGENDA, e o que sai é uma mensagem de mídia — imagem, vídeo, áudio (como
-  // nota de voz) ou documento — pelo MESMO caminho do Inbox e das campanhas
-  // (`sendMessageHandler`), nunca por um segundo envio. O que não for um arquivo
-  // identificável (sem MIME declarado e sem extensão conhecida) é recusado AQUI,
-  // antes de nascer linha nenhuma.
+  // LEGENDA, e o que sai é uma mensagem de mídia — imagem, vídeo, áudio (como …
   const mediaUrl =
     typeof config.media_url === "string" && config.media_url.trim() ? config.media_url.trim() : null;
   let midia: { type: TipoDeMidiaComLegenda; mime: string } | null = null;
@@ -85,16 +69,12 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   const contact = guarda.contact;
 
   // #3813 — "Quando o contato tiver horário marcado", escolhido NO PASSO da regra
-  // (`config.quando_ha_compromisso`). O mesmo objeto vai para a guarda daqui e
-  // para a do handler de envio: uma escolha que valesse só na primeira seria
-  // desfeita pela segunda, e a mensagem não sairia mesmo autorizada.
+  // (`config.quando_ha_compromisso`).
   const escolha: EscolhaNoEnvio = lerEscolhaNoEnvio(config);
   const contextoDeEnvio = { organizationId: ctx.organizationId, contactId: contact.id, escolhaNoEnvio: escolha };
 
   // O espaçamento é COMPARTILHADO com a ação de IA (mesmo número, mesmo
-  // contador) — ver lib/automation/throttle.ts.
-  // A agenda já decidiu PULAR na primeira avaliação do evento (outra regra o
-  // adiou): o compromisso pode ter passado, e reler a agenda aqui enviaria.
+  // contador) — ver lib/automation/throttle.ts. …
   if (ctx.puloCongeladoPelaAgenda) {
     return {
       type: "send_whatsapp_message",
@@ -107,10 +87,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     const boundary = await serviceForAutomation(ctx, contact.id, sessionId);
     const conversationId = boundary.conversation_id;
     // CANAL OFICIAL, janela fechada: a mídia NÃO sai — e o texto NÃO sai sozinho
-    // no lugar dela. A recusa é explícita, com motivo, para o operador saber por
-    // que a regra não entregou. Canal de QR e parceiros sem janela passam direto
-    // (o helper consulta a matriz de capabilities). Só o caminho COM mídia passa
-    // por esta régua: o envio de texto puro segue com o contrato de antes.
+    // no lugar dela.
     if (midia) {
       const recusa = await recusaDeMidiaForaDaJanela(ctx.admin, {
         organizationId: ctx.organizationId,
@@ -146,14 +123,10 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         : { conversation_id: conversationId, type: "text", body }) as Parameters<typeof sendMessageHandler>[2],
     );
     // O desfecho vem do ESTADO DA MENSAGEM, nunca da ausência de exceção:
-    // `sendMessageHandler` marca `failed`/`queued` e devolve normalmente (ver
-    // lib/automation/desfecho-do-envio.ts para o defeito medido).
     return await reportarEnvio(ctx, "send_whatsapp_message", message as unknown as MensagemEnviada, conversationId);
   } catch (err) {
     // #3813 — escolha `nao_enviar`: o pulo tem MOTIVO e vira `skipped` (o mesmo
-    // canal dos outros pulos: `guarda-do-contato`, `elegibilidade`), não falha.
-    // Antes desta escolha o `AgendaDeferredError` chegava aqui e o run dizia
-    // "falhou" para uma recusa que é decisão de produto.
+    // canal dos outros pulos:
     if (err instanceof AgendaPuladoError) {
       return {
         type: "send_whatsapp_message",

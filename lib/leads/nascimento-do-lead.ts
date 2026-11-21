@@ -1,56 +1,4 @@
-/**
- * A CONVERSA VIRA LEAD — o elo que faltava (spec 17 §3).
- *
- * ═══ O PROBLEMA, MEDIDO ═══
- *
- * Na produção deste projeto, em 2026-08-06: **32 conversas para 15 leads**, e
- * **13 dos 15 leads sem contato vinculado**. Varredura no repo: nenhum código
- * inseria em `crm_leads` a partir de conversa. Quem escrevia no WhatsApp virava
- * contato e parava ali.
- *
- * O `crm_leads.contact_id` sempre existiu, e a UI já o usa (`LeadDossier` abre a
- * timeline por contato). O vínculo não estava quebrado — estava **vazio**.
- *
- * ═══ POR QUE ISTO É O ANTI-MORTE, E NÃO CONVENIÊNCIA ═══
- *
- * O invariante 4 do sistema vivo diz que nenhuma demanda fica sem próximo passo.
- * Hoje **conversa fora do funil não é cobrada por ninguém**: nem pelo Radar de
- * Risco, nem pelo motor de follow-up — os dois trabalham sobre `crm_leads`.
- *
- * Alguém que escreveu, não foi respondido e não estava no funil desaparecia sem
- * deixar rastro em lugar nenhum que alguém olhe. O lead nascendo é o que coloca
- * essa pessoa no radar.
- *
- * ═══ O SISTEMA CRIA, NÃO O MODELO ═══
- *
- * Determinístico, no ingest. É a mesma razão da spec 16 impor o checkpoint em
- * vez de confiar numa tool: entrada de funil que depende de o modelo lembrar é
- * entrada que falha justamente no turno atípico.
- *
- * ═══ NADA É FIXO ═══
- *
- * O funil de entrada é `crm_pipelines.is_default` — que já existe, já tem tela e
- * já tem regra de exclusividade (`lib/pipelines/pipeline-editing.ts`). A etapa é
- * a de menor `position` entre as não-arquivadas, SALVO quando o funil declara
- * outra (`settings.entrada_do_inbox`, issue #3011): a declarada vence, e a de
- * menor `position` continua sendo o destino de todo funil que não declara
- * nenhuma — que é toda instalação de hoje. Criar `is_entry_pipeline` ou uma
- * flag de primeira etapa seria um segundo lugar para uma verdade que já existe,
- * e é daí que a divergência nasce.
- *
- * ⚠️ ESTE CABEÇALHO DIZIA "nenhum campo novo", E DEIXOU DE SER VERDADE na
- * migration 0262, que criou `crm_pipelines.is_client_pipeline` — o funil de quem
- * JÁ é cliente. A regra acima não foi afrouxada, foi aplicada: `is_entry_pipeline`
- * foi recusado porque `is_default` já era a MESMA verdade com outro nome; "onde
- * entra quem já é cliente" não tem verdade equivalente no schema, e a alternativa
- * (deduzir pelo nome do funil, ou por uma chave em `settings` sem constraint
- * possível) é pior nos dois eixos. O que continua valendo sem exceção é a frase
- * seguinte.
- *
- * Isto vale para o produto inteiro, não para uma organização: uma clínica, uma
- * imobiliária e um infoprodutor montam funis diferentes, e nenhum nome de funil
- * aparece neste arquivo.
- */
+/** A CONVERSA VIRA LEAD — o elo que faltava (spec 17 §3). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { marcaDaOrigem, origemDeCampanhaDaConversa } from "@/lib/campanhas/origem-do-lead";
 import { entradaDoInboxDeclarada } from "@/lib/leads/entrada-do-inbox";
@@ -76,28 +24,19 @@ import { metadadosDaAtribuicao, type AtribuicaoDeAnuncio } from "./atribuicao-de
 
 /**
  * O rótulo que aparece no card do funil quando o lead nasceu de um clique em
- * anúncio — pedido explícito do produto: "Meta_ads"/"Google_ads" visível,
- * não escondido atrás de hover. `crm_leads.tags` já é o mecanismo que o
- * Kanban usa para isso (`canonicalTag` em `lib/kanban/card-state.ts`, ponto
- * ao lado do título quando a tag está em `crm_pipelines.settings.canonical_tags`) —
- * reaproveitado aqui, não reinventado.
+ * anúncio — pedido explícito do produto:
  */
 const ROTULO_DE_ANUNCIO: Record<string, string> = {
   meta_ads: "Meta_ads",
   google_ads: "Google_ads",
   // #924: a origem de site/landing page. Sem esta linha o contato fica com
-  // `source = "site"` e o CARD nasce sem rótulo nenhum — o dado sobrevive no
-  // contato, que é justamente onde ninguém olha.
+  // `source = "site"` e o CARD nasce sem rótulo nenhum — o dado sobrevive no …
   site: "Website",
 };
 
 /**
  * De onde a conversa veio, para os dois pontos que precisam de um rotulo
- * legivel: o titulo de fallback do card (quando nao ha nome cadastrado) e o
- * `source` gravado em `crm_leads` (quando nao ha atribuicao de anuncio).
- *
- * Default preserva o comportamento de sempre (WhatsApp, unico canal ate a
- * chamada de voz existir) -- os chamadores atuais nao precisam informar isto.
+ * legivel:
  */
 export interface OrigemDoNascimento {
   /** Nome do canal para o fallback do titulo ("Novo contato pelo X"). */
@@ -157,13 +96,7 @@ export interface DadosDoNascimento {
 
 /**
  * A PRIMEIRA etapa de um funil — a de menor `position`, que é o que a ordem do
- * funil já diz. Etapas de ganho/perda ficam de fora: um lead não nasce fechado,
- * e um funil mal ordenado não pode fazer alguém entrar como "Perdido".
- *
- * Extraída porque os DOIS destinos possíveis (entrada e clientes) precisam da
- * mesma regra. Duplicá-la faria o funil de clientes divergir no primeiro
- * conserto — e divergir em silêncio, porque o card apareceria, só que no lugar
- * errado.
+ * funil já diz. Etapas de ganho/perda ficam de fora:
  */
 async function primeiraEtapa(
   db: SupabaseClient,
@@ -185,23 +118,7 @@ async function primeiraEtapa(
   return (etapa?.id as string | undefined) ?? null;
 }
 
-/**
- * A etapa de entrada DECLARADA nas configurações do funil (issue #3011, fatia 1).
- *
- * O valor bruto é jsonb, escrito por fora do zod que o PATCH usa — script,
- * seed, API antiga —, então a leitura é delegada a
- * `lib/leads/entrada-do-inbox.ts`, que a faz pela MESMA régua da gravação e é a
- * mesma que a TELA usa para abrir o seletor no valor escolhido. Uma leitura só:
- * duas divergiriam. Um `stage_id` que não passa lá não vira etapa nenhuma: quem
- * chama cai na primeira do funil, que é o comportamento de antes desta fatia.
- *
- * ⚠️ IDENTIFICADOR COM FORMA NÃO É ETAPA QUE EXISTE. O `safeParse` só diz que o
- * valor *parece* um uuid. Que ele seja etapa DESTE funil, desta organização e
- * aberta é conferido contra o banco em `etapaDeEntrada` — sem isso, uma
- * configuração apontando para o funil do vizinho, para uma etapa arquivada ou
- * para "Perdido" faria o card nascer no lugar errado, ou não nascer: é a falha
- * que este arquivo inteiro existe para impedir.
- */
+/** A etapa de entrada DECLARADA nas configurações do funil (issue #3011, fatia 1). */
 export function stageDeEntradaDeclarado(settings: unknown): string | null {
   const lido = entradaDoInboxDeclarada(settings);
   // Só o `true` explícito liga — a régua de `settings.crm.cliente_pela_agenda`.
@@ -211,18 +128,6 @@ export function stageDeEntradaDeclarado(settings: unknown): string | null {
 /**
  * ONDE o lead nasce dentro de um funil: a etapa declarada nas configurações
  * dele, ou a primeira etapa aberta.
- *
- * A declarada vale **só se for uma etapa utilizável DESTE funil**: a consulta
- * repete os quatro filtros de `primeiraEtapa` (organização, funil, não
- * arquivada, não ganho, não perdido), e é ela que fecha a distância entre "o
- * valor que está gravado" e "o que o banco aceita". Falha de leitura, valor
- * ausente ou etapa inexistente caem na primeira etapa — a mesma escolha
- * silenciosa de `funilDeEntrada`: errar a etapa é visível e corrigível, não
- * nascer é a pessoa sumir.
- *
- * ⚠️ O CAMINHO COMUM NÃO PAGA CONSULTA A MAIS. A config só é consultada quando
- * a chave está ligada e há um identificador: sem configuração (o estado de toda
- * instalação hoje) a segunda ida ao banco não acontece.
  */
 async function etapaDeEntrada(
   db: SupabaseClient,
@@ -244,11 +149,7 @@ async function etapaDeEntrada(
       .maybeSingle();
     if (etapa?.id) return etapa.id as string;
     // A etapa declarada NÃO VALE MAIS: arquivada, apagada, de outro funil, ou
-    // fechada como ganho/perdido. O card entra na primeira etapa, como antes
-    // deste ajuste — a decisão é a certa (errar a etapa é visível, não nascer é
-    // a pessoa sumir), mas ela não pode ser SILENCIOSA: o log fica para quem
-    // opera e a tela do funil mostra a escolha como indisponível, com o aviso
-    // de que as conversas estão caindo na primeira etapa.
+    // fechada como ganho/perdido.
     logger.warn("[nascimento-do-lead] etapa de entrada do Inbox não vale mais", {
       organizationId,
       pipelineId,
@@ -258,36 +159,11 @@ async function etapaDeEntrada(
   return primeiraEtapa(db, organizationId, pipelineId);
 }
 
-/**
- * O funil de entrada da organização e a etapa onde o lead nasce.
- *
- * Exportada porque a decisão "onde entra" precisa ser inspecionável por quem
- * configura (spec 17 §7, invariante 6): uma tela que queira dizer "novos
- * contatos entram em X, etapa Y" pergunta aqui, em vez de reimplementar a regra
- * e divergir dela.
- */
+/** O funil de entrada da organização e a etapa onde o lead nasce. */
 export async function funilDeEntrada(
   db: SupabaseClient,
   organizationId: string,
-  /**
-   * Quem JÁ é cliente não entra pelo funil de captação.
-   *
-   * O destino é declarado por `crm_pipelines.is_client_pipeline`, irmão
-   * exclusivo de `is_default` — nenhum NOME de funil aparece aqui, que é a
-   * mesma regra do cabeçalho deste arquivo. E só vale quando o chamador diz que
-   * a pessoa é cliente: quem passa `true` é `garantirLeadDaConversa`, com a
-   * regra da agenda (`settings.crm.cliente_pela_agenda`, migration 0262) OU a
-   * da venda (`settings.crm.cliente_pela_venda`, #3644) ligada. Este arquivo não
-   * lê chave nenhuma — são duas regras, e quem sabe qual delas vale é quem tem
-   * o contato na mão.
-   *
-   * ⚠️ TODA FALHA CAI NO FUNIL DE ENTRADA, e isso é o desenho, não descuido.
-   * Sem funil de clientes marcado (o estado de toda instalação nova), ou com um
-   * marcado que não tem etapa utilizável, o lead nasce onde nascia antes. A
-   * classificação pode errar o funil; ela não pode impedir o lead de nascer —
-   * errar o funil é visível e corrigível, não nascer é a pessoa sumir, que é a
-   * doença que este arquivo inteiro existe para curar.
-   */
+  /** Quem JÁ é cliente não entra pelo funil de captação. */
   ehCliente = false,
 ): Promise<{ pipelineId: string; stageId: string } | { erro: MotivoSemLead }> {
   if (ehCliente) {
@@ -330,17 +206,7 @@ export async function funilDeEntrada(
   return { pipelineId: funil.id as string, stageId };
 }
 
-/**
- * O destino quando a CAMPANHA declara o funil.
- *
- * Etapa declarada vale como está. Sem etapa, cai na primeira do funil — a mesma
- * régua de `funilDeEntrada`, e pelo mesmo motivo: um card não nasce fechado.
- *
- * O funil da campanha pode ter sido arquivado depois de ela ser criada; nesse
- * caso não há etapa viável e o card não nasce ali. Devolver `sem_etapa` é
- * melhor que cair calado no funil do número, porque a campanha DISSE onde
- * queria — e o silêncio faria os cards dela aparecerem noutro lugar.
- */
+/** O destino quando a CAMPANHA declara o funil. */
 async function destinoDaCampanha(
   db: SupabaseClient,
   organizationId: string,
@@ -366,18 +232,6 @@ async function destinoDaCampanha(
 /**
  * Garante que a conversa tenha um lead. Idempotente por contato: chamar de novo
  * não cria um segundo card.
- *
- * **Um lead por DEMANDA, não por mensagem.** Enquanto houver lead aberto para o
- * contato, novas mensagens alimentam o que já existe. Quando ele fecha (ganho ou
- * perdido) e a pessoa volta a escrever, nasce outro — que é o comportamento
- * certo: é uma demanda nova.
- *
- * ⚠️ UMA EXCEÇÃO, e ela é opt-in (#4076): o perdido de MINUTOS atrás. O autor da
- * issue mediu 5 de 7 perdas virando card vazio em até 85 minutos, quase sempre
- * por uma mensagem de despedida — a demanda não morreu, a conversa é a mesma.
- * Com `settings.reabrir_perdido_dias` ligado no funil, o card PERDIDO dentro da
- * janela volta a `aberto` (mesmo `id`, histórico intacto) em vez de nascer
- * outro. Desligado — o padrão de todo funil de hoje —, nada muda aqui.
  */
 export async function garantirLeadDaConversa(
   db: SupabaseClient,
@@ -387,11 +241,7 @@ export async function garantirLeadDaConversa(
   const origem = dados.origem ?? ORIGEM_PADRAO;
 
   // 1 · quem pediu para sair não vira oportunidade. O gate de envio já respeita
-  // o opt-out; abrir um card para essa pessoa seria a mesma desatenção num
-  // lugar onde ninguém olharia. Pessoal (spec 21) recusa igual: não é
-  // oportunidade, e a recusa aqui é a segunda defesa — cobre o voice-agent,
-  // que chama direto (`workers/voice-agent/index.ts`), e qualquer chamador
-  // futuro que não passe pela pós-entrada.
+  // o opt-out;
   const { data: contato } = await db
     .from("contacts")
     // `first_service_at` viaja no select que JÁ existe: decidir o funil não custa
@@ -409,36 +259,21 @@ export async function garantirLeadDaConversa(
     return { criado: false, motivo: "contato_pessoal" };
 
   // 1b · #2353 · contato INTERNO (equipe, sócio, família, fornecedor) não vira
-  // card. A tag pode ter sido posta ANTES da primeira mensagem (cadastro ou
-  // importação), que é o caso que a issue resolve. A leitura da lista da
-  // organização só acontece quando o contato TEM etiqueta: o caminho comum
-  // (contato sem tag) não paga consulta a mais no quente. Falha de leitura cai
-  // em lista vazia — o card nasce, e o motivo do erro fica no log (fail-open,
-  // como o resto do arquivo).
+  // card.
   const tagsDoContato = (contato as { tags?: string[] } | null)?.tags ?? [];
   if (tagsDoContato.length > 0) {
     const tagsInternas = await lerTagsInternas(db, organizationId);
     if (ehContatoInterno(tagsDoContato, tagsInternas))
       return { criado: false, motivo: "contato_interno" };
     // 1c · #3534 · contato da EQUIPE (lista separada: `team_contact_tags`)
-    // também não vira card — o sócio que testa o agente não é oportunidade de
-    // captação. A DIFERENÇA para o interno é o que acontece depois: aqui a IA
-    // atende e a conversa segue o turno normal; lá a IA é vetada. Mesma leitura
-    // condicional do bloco acima (só quem tem etiqueta paga a consulta) e o
-    // mesmo fail-open: falha de leitura → lista vazia → o card nasce.
+    // também não vira card — o sócio que testa o agente não é oportunidade de …
     const tagsDaEquipe = await lerTagsDaEquipe(db, organizationId);
     if (ehContatoDaEquipe(tagsDoContato, tagsDaEquipe))
       return { criado: false, motivo: "contato_da_equipe" };
   }
 
   // 1d · D3 · quem ACABOU de dizer "não tenho interesse" NA PROSPECÇÃO não ganha card
-  // novo na mesma conversa. Sem isto, a mensagem que gravou a recusa (ou o "ok,
-  // obrigado" que vem depois) faria nascer — ou reabrir, pelo passo 3c — o negócio que
-  // a recusa acabou de encerrar. A trava vale só na janela da despedida
-  // (`JANELA_SEM_CARD_DEPOIS_DA_RECUSA_MS`): a conversa do WhatsApp é a mesma para
-  // sempre e o `prospecting_campaign_id` não sai dela, e uma trava sem prazo deixaria
-  // sem card quem volta semanas depois para comprar. A conversa só é lida quando a
-  // recusa é recente: o caminho comum não paga consulta a mais.
+  // novo na mesma conversa.
   if (recusaSemInteresseRecente((contato as { consent?: unknown } | null)?.consent, Date.now())) {
     const { data: conversa } = await db
       .from("conversations")
@@ -463,30 +298,6 @@ export async function garantirLeadDaConversa(
   if (existente) return { criado: false, motivo: "ja_existe" };
 
   // 3 · onde entra
-  //
-  // Cliente que volta a escrever não é captação: ele tem histórico, e o funil de
-  // entrada existe para medir quem é novo. Duas coisas fazem alguém ser cliente:
-  //
-  //   a) `first_service_at` (a COLUNA, carimbada pelo agendamento), e só com a
-  //      regra `settings.crm.cliente_pela_agenda` ligada (migration 0262).
-  //      Desligada, a coluna fica congelada no que era quando a regra estava
-  //      ligada, e rotear por ela seria decidir o funil com um fato vencido.
-  //   b) TER COMPRADO — negócio `won` e nenhum aberto (o aberto já saiu no passo
-  //      2) —, com `settings.crm.cliente_pela_venda` ligada (#3644). É o caso que
-  //      faltava: quem comprou sem nunca agendar nada tem a coluna nula e caía no
-  //      funil de captação, como lead frio.
-  //
-  // Nunca a tag `cliente`: ela é removível à mão e pelo PATCH de contatos, e
-  // âncora removível faria alguém voltar a ser lead por descuido de quem editou
-  // etiquetas.
-  //
-  // ⚠️ AS TRÊS CHAVES DE `settings.crm` SÃO LIDAS DE UMA VEZ. Uma consulta por
-  // chave seriam três `select` na mesma linha de `organizations`, no caminho
-  // quente da ingestão. E a leitura da VENDA só acontece com a chave ligada.
-  // A leitura das regras, porém, roda em todo nascimento de card, com a opção
-  // desligada também: antes, o contato sem `first_service_at` não lia
-  // `organizations` aqui; agora lê uma vez. É uma consulta por card que nasce
-  // (o passo 2 já saiu quando há demanda aberta), não por mensagem.
   const regras = await lerRegrasDeCliente(db, organizationId);
   const venda = regras.pelaVenda ? await lerVendaAnterior(db, organizationId, contactId) : null;
   const pelaVenda = decidirPelaVenda({
@@ -496,9 +307,7 @@ export async function garantirLeadDaConversa(
   });
 
   // 3b · pós-venda: quem comprou ontem e escreve hoje não abre demanda nova — é
-  // o "chegou certinho?". Sem isso, a janela de `pos_venda_dias` prometeria na
-  // tela o que o nascimento ignoraria. Só vale COM a chave ligada (o `decidir`
-  // já devolve `posVenda: false` desligada).
+  // o "chegou certinho?".
   if (pelaVenda.posVenda) {
     logger.info("[nascimento-do-lead] pós-venda: a conversa não abre negócio", {
       organization_id: organizationId,
@@ -512,10 +321,7 @@ export async function garantirLeadDaConversa(
   }
 
   const ehCliente = (contato?.first_service_at != null && regras.pelaAgenda) || pelaVenda.cliente;
-  // A CAMPANHA ganha do padrão quando declara funil (migration 0378): é a
-  // escolha mais específica, e quem montou a campanha sabe onde quer medir o
-  // resultado dela. Campanha sem funil declarado, ou conversa que não nasceu de
-  // campanha, seguem a regra da 0262 sem diferença nenhuma.
+  // A CAMPANHA ganha do padrão quando declara funil (migration 0378):
   const origemDaCampanha = await origemDeCampanhaDaConversa(db, organizationId, conversationId);
   const destino = origemDaCampanha?.pipelineId
     ? await destinoDaCampanha(
@@ -528,16 +334,6 @@ export async function garantirLeadDaConversa(
   if ("erro" in destino) return { criado: false, motivo: destino.erro };
 
   // 3c · #4076 · o perdido de MINUTOS atrás não vira card vazio.
-  //
-  // Vem DEPOIS do pós-venda (3b) de propósito: aquela recusa é "a conversa não
-  // abre negócio nenhum", e reabrir um card ali criaria justamente o card que a
-  // regra de pós-venda acabou de recusar. Vem antes do insert (4), porque a
-  // decisão é entre reabrir e criar — e é aqui que o histórico comercial fica
-  // no card certo.
-  //
-  // `null` é "siga como hoje": opção desligada, nenhum perdido, perdido fora da
-  // janela, etapa de volta indisponível ou falha de leitura. O card novo é o
-  // desfecho seguro; não criar nada faria a pessoa sumir.
   const reaberto = await reabrirPerdidoRecente(db, {
     organizationId,
     contactId,
@@ -565,22 +361,6 @@ export async function garantirLeadDaConversa(
   }
 
   // 4 · o card.
-  //
-  // O nome vem do CADASTRO, não do payload — e a correção é do próprio passo 1.
-  // A versão anterior usava `notifyNameOf(p)` cru, então um contato conhecido
-  // que mandasse uma mensagem sem nome no pacote (acontece em 2 de cada
-  // 271 inbounds, e em TODO ack) abria um card chamado "Novo contato pelo
-  // WhatsApp" — para alguém que o CRM conhece pelo nome.
-  //
-  // ⚠️ E o comentário que estava aqui MENTIA: dizia que "o chamador garante" que
-  // o nome não é identificador técnico. O chamador (a ingestão do canal) passava
-  // o payload cru, sem guarda nenhuma. Typecheck e testes passavam com a
-  // afirmação falsa gravada no código. Quem garante agora é `rotuloDoContato` —
-  // a MESMA função que as telas usam, para que o título do card e o nome no
-  // inbox não possam divergir.
-  //
-  // O payload entra só como reforço: o upsert do contato roda ANTES deste ponto,
-  // então o cadastro já incorporou o `pushName` desta mensagem.
   const doCadastro = rotuloDoContato(contato);
   const doPayload = (dados.nomeDoContato ?? "").trim();
   const titulo =
@@ -593,11 +373,7 @@ export async function garantirLeadDaConversa(
           `New contact via ${origem.rotulo}`;
 
   // De onde veio: o contato já carrega a atribuição de anúncio (gravada no
-  // primeiro toque, por `fn_estampar_atribuicao_de_anuncio` — ver
-  // `lib/leads/atribuicao-de-anuncio.ts`). O lead COPIA em vez de referenciar
-  // (DIRC-D): a origem que importa é a de QUANDO O NEGÓCIO NASCEU, e o
-  // contato pode ganhar conversas/leads futuros por outros canais sem que
-  // isso reescreva a origem deste.
+  // primeiro toque, por `fn_estampar_atribuicao_de_anuncio` — ver …
   const sourceDeOrigem = dados.atribuicaoDaMensagem?.plataforma ?? contato?.source;
   const metadataDeOrigem = dados.atribuicaoDaMensagem
     ? metadadosDaAtribuicao(dados.atribuicaoDaMensagem)
@@ -605,22 +381,10 @@ export async function garantirLeadDaConversa(
   const rotuloDeAnuncio = sourceDeOrigem ? ROTULO_DE_ANUNCIO[sourceDeOrigem] : undefined;
 
   // A origem da CAMPANHA vence a do anúncio: esta conversa nasceu porque NÓS
-  // falamos com a pessoa. O anúncio que a trouxe meses atrás continua no
-  // contato; o lead copia o que é verdade sobre o próprio nascimento.
+  // falamos com a pessoa.
   const marca = origemDaCampanha ? marcaDaOrigem(origemDaCampanha) : null;
 
   // ⚠️ PELA RPC, E NÃO POR INSERT DIRETO — a checagem do passo 2 não basta.
-  //
-  // Entre aquele `select` e este insert não havia nada, e duas mensagens que
-  // chegam juntas passam as duas pela checagem antes de qualquer insert
-  // concluir. Medido em produção: um contato mandou três mensagens seguidas
-  // ("oi", "tudo bem?", "queria marcar") e nasceram TRÊS cards, os três às
-  // 17:07, no mesmo funil e na mesma etapa.
-  //
-  // `fn_nascer_lead_da_conversa` serializa por (organização, contato) com
-  // advisory lock e devolve NULL quando já existe um aberto. O passo 2 fica
-  // onde está: ele evita a ida ao banco no caso comum, que é a mensagem número
-  // dez de uma conversa que já tem card.
   const { data: novoId, error } = await db.rpc(
     dados.messageId ? "fn_nascer_lead_da_mensagem" : "fn_nascer_lead_da_conversa",
     {
@@ -629,16 +393,13 @@ export async function garantirLeadDaConversa(
       p_pipeline: destino.pipelineId,
       p_stage: destino.stageId,
       p_title: titulo,
-      // A campanha ganha: quem montou a lista sabe de onde o card veio. Sem ela,
-      // vale a regra do upstream — anúncio mantém a origem do contato, e o resto
-      // usa `origem.source`.
+      // A campanha ganha: quem montou a lista sabe de onde o card veio.
       p_source: marca ? marca.source : rotuloDeAnuncio ? sourceDeOrigem : origem.source,
       p_source_metadata: removerProvaMetaLeadSubmitted(
         marca ? marca.source_metadata : rotuloDeAnuncio ? metadataDeOrigem : {},
       ),
       // O ponto ao lado do título só acende se a organização cadastrar este
-      // rótulo em `crm_pipelines.settings.canonical_tags` (Configurações do
-      // funil) — a tag sempre entra; o destaque visual é opt-in do operador.
+      // rótulo em `crm_pipelines.settings.canonical_tags` (Configurações do …
       p_tags: rotuloDeAnuncio ? [rotuloDeAnuncio] : [],
       ...(dados.messageId ? { p_message: dados.messageId, p_conversation: conversationId } : {}),
     } as never,
@@ -655,35 +416,20 @@ export async function garantirLeadDaConversa(
   const lead = { id: novoId as string };
 
   // 5 · o registro, pelo EMISSOR CANÔNICO — não por insert cru.
-  //
-  // `emitLeadActivity` existe porque há vários escritores da timeline e o tipo
-  // solto foi como a tela e o banco divergiram antes. Ele também é
-  // fire-and-forget por desenho: a timeline não derruba a operação que descreve.
-  //
-  // Sem esta linha o card aparece no kanban sem que ninguém saiba de onde veio —
-  // e "apareceu sozinho" é como se perde a confiança num automatismo
-  // (invariante 3 do sistema vivo).
   const registro = await emitLeadActivity(db, {
     organizationId,
     leadId: lead.id as string,
     contactId,
     type: "lead_created",
     // `canal.ingest`, e não o nome da tecnologia: a doutrina de restrição de
-    // canal (invariante 1) proíbe feature nomear provider — quem sabe qual é o
-    // provider é `lib/channels/`. Aqui o que importa é o QUE originou (a
-    // ingestão de uma mensagem de canal), não POR ONDE ela entrou.
+    // canal (invariante 1) proíbe feature nomear provider — quem sabe qual é o …
     sourceModule: "canal.ingest",
     sourceId: conversationId,
     // `webhook_source` e não um "system" inventado: `actorParaAtividade` já
-    // traduz esta variante para `kind: "system"` na timeline, e ela descreve o
-    // que de fato aconteceu — a mensagem chegou por webhook, o produto agiu.
+    // traduz esta variante para `kind:
     actor: { type: "webhook_source", id: "canal-inbound" },
     // A timeline é o ÚNICO lugar onde quem abre o card descobre por que ele
-    // nasceu naquele funil. Sem esta distinção, o cliente antigo aparece num
-    // quadro diferente do resto sem explicação nenhuma, e quem vê conclui que
-    // alguém arrastou. Com a venda (#3644) o texto diz mais: há quanto tempo foi
-    // a compra, em que funil e por quanto — o vendedor sabe que é recompra mesmo
-    // quando o card caiu no funil padrão por falta de um funil de clientes.
+    // nasceu naquele funil.
     reason:
       pelaVenda.cliente && pelaVenda.motivo
         ? pelaVenda.motivo
@@ -708,11 +454,7 @@ export async function garantirLeadDaConversa(
     });
   }
 
-  // O mesmo fato que o cadastro manual já emitia (`createLeadHandler`). Sem
-  // esta linha, o card nasce no funil e o gatilho "Lead criado" nunca vê a
-  // conversa — o follow-up só existiria para formulário e API. `emit_event`
-  // carimba a origem do atendimento quando o payload não traz uma; falha aqui
-  // não desfaz o card.
+  // O mesmo fato que o cadastro manual já emitia (`createLeadHandler`).
   if (!dados.messageId) {
     const { error: erroEvento } = await db.rpc("emit_event", {
       p_event_type: "lead.created",

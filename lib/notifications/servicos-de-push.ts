@@ -1,10 +1,4 @@
-/**
- * Os serviços de push dos navegadores aceitos como destino de uma inscrição.
- * O servidor faz POST no `endpoint` gravado, então só entram hosts dos
- * serviços de push conhecidos, por https, sem porta nem credencial na URL.
- *
- * Testes: `servicos-de-push.test.ts`.
- */
+/** Os serviços de push dos navegadores aceitos como destino de uma inscrição. */
 
 /** Host exato. */
 const HOSTS = new Set([
@@ -14,7 +8,7 @@ const HOSTS = new Set([
 
 /** Subdomínio do serviço (o ponto inicial impede `evilpush.apple.com`). */
 const SUFIXOS = [
-  ".push.apple.com", // Safari (web.push.apple.com)
+  ".push.apple.com",
   ".notify.windows.com", // Edge no Windows (WNS)
 ];
 

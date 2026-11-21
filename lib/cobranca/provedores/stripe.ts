@@ -1,22 +1,6 @@
 /**
  * O ADAPTADOR DA STRIPE da cobrança do revendedor (spec
  * docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §6.1).
- *
- * Sem SDK: `fetch` + `node:crypto` (§1.2). Regras, cada uma com caso em
- * stripe.test.ts:
- * - A chave vai SÓ no header `Authorization`: nunca em query string, log,
- *   mensagem de erro, audit ou Sentry. `ErroDoProvedor` leva o status HTTP e o
- *   `code` da Stripe — nunca o `message`, que ecoa pedaço da chave.
- * - O MODO sai do prefixo da chave (`sk_`/`rk_` + `test`/`live`), que a Stripe
- *   não deixa mentir. Chave real só vai para a base oficial: o stub do e2e roda
- *   em loopback e nunca recebe uma.
- * - Todo POST leva `Idempotency-Key`; a nova tentativa (429, 5xx, rede, 409 de
- *   trava) reusa a MESMA chave, então repetir não cria em dobro. No máximo 3
- *   tentativas e 5 s por espera: webhook, cron e tela têm o próprio retry, e
- *   segurar o clique do usuário por minutos é pior que "provedor indisponível".
- * - Toda resposta passa por Zod lendo só o que é usado; forma inesperada vira
- *   `ErroDoProvedor(200, "resposta_invalida")`, que `sincronizar` grava como
- *   `leitura_invalida` sem tocar o estado.
  */
 
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -40,30 +24,13 @@ export const STRIPE_API_BASE = "https://api.stripe.com/v1";
 
 /**
  * A versão da API fixada. Sem o header, a Stripe responde na versão da CONTA,
- * que o revendedor muda no painel — e `current_period_end` (no item desde a
- * basil) ou `invoice.parent` sumiriam sem erro nenhum.
- *
- * DECISÃO (05/10/2026, docs.stripe.com/changelog lido nesse dia): a última da
- * família dahlia, 2026-08-26.dahlia. A Stripe declara na página da dahlia que
- * as versões depois de 2026-03-25.dahlia "will include only additive changes",
- * então o código escrito contra a 03-25 segue valendo. A GA mais recente é
- * 2026-09-30.endive, uma major, e ficou de fora: das quebras dela, duas caem no
- * escopo da cobrança — unifica o formato de `billing_cycle_anchor` entre
- * Subscription e Invoice, e passa a responder erro "Failed Tax Calculation" em
- * Billing/Checkout. (Remover `payment_method_types` do Checkout não nos pega:
- * nenhum código ou brief o envia.) Subir para a endive é decisão da Task 22, que
- * prova contra a conta de teste: essa prova é scripts/smoke-stripe.ts (fora do
- * CI), que roda na STRIPE_VERSION daqui — trocar a constante e rodá-lo.
+ * que o revendedor muda no painel — e `current_period_end` (no item desde a …
  */
 export const STRIPE_VERSION = "2026-08-26.dahlia";
 
 /**
  * Marca o que ESTA instalação criou na conta (endpoint e portal), para achar de
- * novo sem guardar id: 16 hex do sha256 da ORIGEM do app. Uma constante igual em
- * toda instalação faria a homologação e a produção de um revendedor, na mesma
- * conta Stripe, apagarem o webhook uma da outra a cada conexão.
- * ponytail: trocar o domínio deixa o endpoint do domínio velho na conta (a Stripe
- * o desativa quando ele falha); um id guardado no banco resolveria, quando pesar.
+ * novo sem guardar id: 16 hex do sha256 da ORIGEM do app.
  */
 export function marcaDaInstalacao(urlDoApp: string): string {
   const origem = URL.canParse(urlDoApp) ? new URL(urlDoApp).origin : urlDoApp.trim().toLowerCase();
@@ -170,8 +137,7 @@ const UUID = z.string().uuid();
 const TESTE_MINIMO_MS = 48 * 3600 * 1000;
 /**
  * Folga sobre as 48 h: o relógio da VPS pode estar atrás do da Stripe e `chamar`
- * pode levar ~70 s em novas tentativas. Sem ela, quem assina com 48 h + segundos
- * de teste recebe 400 não transitório. Custo: nessa faixa a cobrança é imediata.
+ * pode levar ~70 s em novas tentativas.
  */
 const FOLGA_DO_TESTE_MS = 10 * 60 * 1000;
 
@@ -231,11 +197,7 @@ function pagouAssinaturaEncerrada(pagas: FaturaDaStripe[], assinaturas: Assinatu
   return dona !== undefined && TERMINAIS.has(dona.status) && pagaEm !== null && fim !== null && pagaEm > fim;
 }
 
-/**
- * O idioma da página de pagamento: real fica em português, como sempre; dólar e
- * euro deixam a Stripe escolher pelo navegador de quem paga, que é quem a moeda
- * diz estar fora do Brasil.
- */
+/** O idioma da página de pagamento: real fica em português, como sempre; */
 function idiomaDoCheckout(moeda: Moeda): "pt-BR" | "auto" {
   return moeda === "BRL" ? "pt-BR" : "auto";
 }
@@ -263,10 +225,7 @@ const eventoDaStripe = z.object({
 
 /**
  * `Stripe-Signature: t=<unix>,v1=<hex>[,v1=<hex>]` = HMAC-SHA256(segredo,
- * `${t}.${corpoCru}`). Confere CADA `v1` (na rotação do segredo a Stripe assina
- * com o velho e o novo por 24 h); `v0` é ignorado. Devolve só ponteiros
- * (§6: o corpo nunca é fonte de estado) e `null` para tudo que não for evento
- * assinado. Nunca lança: quem chama responde 401 e segue.
+ * `${t}.${corpoCru}`).
  */
 export function verificarWebhookStripe(
   corpoCru: string,
@@ -403,8 +362,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
 
   /**
    * Link do provedor que vira href, redirect ou botão de e-mail: só https (http
-   * só com a base de teste em loopback). Defesa em profundidade num caminho de
-   * dinheiro: uma resposta adulterada com `javascript:` nunca chega à tela.
+   * só com a base de teste em loopback).
    */
   function linkSeguro(u: string | null | undefined): string | null {
     if (!u || !URL.canParse(u)) return null;
@@ -434,8 +392,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     const achado = ler(listaDeIds, await chamar("GET", `/customers/search?${consulta}`)).data[0];
     if (achado) return achado.id;
     // Chave de idempotência DA ORG (não aleatória): o índice da busca da Stripe
-    // atrasa ~1 min, e um 2º clique depois de uma fase 2 que falhou criaria um
-    // cliente duplicado — e `lerSituacao` passaria a ler só um dos dois.
+    // atrasa ~1 min, e um 2º clique depois de uma fase 2 que falhou criaria um …
     return ler(
       comId,
       await chamar("POST", "/customers", { email: org.email, name: org.nome, metadata: { organization_id: orgId } }, `cliente:${orgId}`),
@@ -506,10 +463,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
 
   /**
    * Boleto (e todo método que confirma depois) deixa a sessão `complete` com
-   * `payment_status: unpaid` até compensar: isso é PENDENTE, não encerrado —
-   * lido como encerrado, a troca era esquecida e o boleto pago depois nunca
-   * virava plano. Quem diz se ainda vai pagar é o PaymentIntent: `processing` ou
-   * `requires_action` (boleto emitido, esperando) seguem vivos; o resto morreu.
+   * `payment_status: unpaid` até compensar:
    */
   async function lerPagamentoProporcional(pagamentoRef: string): Promise<"pendente" | "pago" | "encerrado"> {
     const sessao = ler(
@@ -528,11 +482,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
 
   /**
    * `POST /checkout/sessions/{id}/expire` (#2609): a sessão morre na hora e o
-   * link para de aceitar pagamento — é o que deixa a troca de plano valer na
-   * hora. 404 é sessão já expirada/apagada: o efeito desejado, não falha.
-   * Id que não é de checkout da Stripe (id de OUTRO provedor na mesma linha) não
-   * expira nada aqui, então recusa em vez de deixar quem chama limpar o link
-   * achando que ele morreu.
+   * link para de aceitar pagamento — é o que deixa a troca de plano valer na …
    */
   async function expirarSessao(sessaoId: string): Promise<void> {
     if (!sessaoId.startsWith("cs_")) throw new ErroDoProvedor(422, "sessao_de_outro_provedor", false);
@@ -568,9 +518,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
     const emAtraso = principal !== null && EM_ATRASO.has(principal.status);
     let link = linkSeguro((await faturasDaPrincipal("open"))[0]?.hosted_invoice_url);
     // Depois das tentativas, o painel da Stripe pode marcar a fatura como
-    // incobrável ("Manage failed payments"): ela sai de `open`, mas a página
-    // hospedada ainda recebe o pagamento. Sem isto, quem deve e quer pagar não
-    // tem por onde (o "Assinar" some com assinatura viva).
+    // incobrável ("Manage failed payments"):
     if (link === null && emAtraso) link = linkSeguro((await faturasDaPrincipal("uncollectible"))[0]?.hosted_invoice_url);
     const existe = principal !== null && COM_PAGAMENTO.has(principal.status);
     const fimDoTeste = principal?.status === "trialing" ? (principal.trial_end ?? null) : null;
@@ -663,10 +611,7 @@ export function criarAdaptadorStripe(dep: DependenciasDaStripe): AdaptadorDeCobr
 
   /**
    * Cria o endpoint novo e NÃO apaga nada: quem chama grava o segredo e só
-   * então `confirmar()` apaga os antigos. Se a gravação falhar, `desfazer()`
-   * apaga o novo e o antigo, com o segredo que está no banco, segue valendo —
-   * a ordem inversa deixaria todo aviso em 401 até o dono reconectar.
-   * O segredo só vem na criação; por isso não se "atualiza" um endpoint existente.
+   * então `confirmar()` apaga os antigos.
    */
   async function prepararWebhook(url: string): Promise<WebhookPreparado> {
     // O portal vem ANTES: se ele falhar (chave restrita sem billing_portal, 4xx, 5xx), nada foi criado

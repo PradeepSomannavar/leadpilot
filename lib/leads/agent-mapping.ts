@@ -1,23 +1,6 @@
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 
-/**
- * As regras do mapeamento passo-do-agente → etapa-do-tenant, sem tocar no banco.
- *
- * A ponte é `crm_stages.agent_stage_hint` (migration 0084) e ela JÁ MOVE cards em
- * produção — só que nenhuma tela do produto escreve nessa coluna ainda. Este
- * arquivo é a camada pura que sustenta essa tela.
- *
- * ⚠️ POR QUE VALIDAR SE O BANCO JÁ RECUSA. O CHECK é a rede de segurança, não a
- * primeira linha: um `23514` cru chega ao dono da clínica como "violates check
- * constraint crm_stages_hint_coerente_com_won_lost", que não ensina nada e não
- * diz QUAL etapa está errada. As mensagens daqui vão direto para a tela — por
- * isso citam o NOME da etapa e o rótulo em português do passo, nunca o id nem o
- * token interno ('won', 'e2').
- *
- * ⚠️ `null` É RESPOSTA, NÃO PENDÊNCIA. "Em separação" e "Pós-venda" não têm
- * equivalente no funil do agente; a 0084 diz isso explicitamente. Tratar passo
- * sem etapa como erro cobraria do tenant uma escolha que ele já fez.
- */
+/** As regras do mapeamento passo-do-agente → etapa-do-tenant, sem tocar no banco. */
 
 /** O que a tela sabe de cada etapa. Arquivadas não chegam aqui — quem monta a lista filtra. */
 export interface EtapaDoMapa {
@@ -28,24 +11,12 @@ export interface EtapaDoMapa {
   agent_stage_hint: string | null;
 }
 
-/**
- * Passo → id da etapa escolhida (`null` = de propósito sem etapa).
- *
- * Chave é `string`, não `LeadStage`, de propósito: isto vem de request body, e o
- * vocabulário fechado do CHECK precisa ser verificado em runtime — tipo não
- * valida JSON que chegou pela rede.
- */
+/** Passo → id da etapa escolhida (`null` = de propósito sem etapa). */
 export type EntradaDeMapeamento = Record<string, string | null | undefined>;
 
 export type ResultadoValidacao = { ok: true } | { ok: false; erros: string[] };
 
-/**
- * Como cada passo do agente se chama para quem não conhece o produto por dentro.
- *
- * Exportado porque a TELA precisa exatamente destes rótulos: dois lugares
- * traduzindo 'negotiating' à mão viram duas traduções diferentes no primeiro
- * ajuste — a família de defeito que a própria 0084 nasceu para fechar.
- */
+/** Como cada passo do agente se chama para quem não conhece o produto por dentro. */
 export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   new: "New lead",
   contacted: "First contact",
@@ -56,16 +27,7 @@ export const ROTULO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   lost: "Lost",
 };
 
-/**
- * O mesmo passo, explicado para quem nunca configurou um CRM.
- *
- * ⚠️ MORA AO LADO DO RÓTULO DE PROPÓSITO. O wizard precisa de uma frase, e não
- * de um rótulo de duas palavras: "Em qualificação" não diz nada a quem instalou
- * o sistema há dez minutos e está decidindo o que cada coluna do quadro
- * significa. Escrever essa frase lá teria criado uma SEGUNDA redação dos mesmos
- * sete passos — e duas redações divergem no primeiro ajuste de qualquer uma.
- * Aqui, quem mudar o vocabulário do funil do agente vê as duas juntas.
- */
+/** O mesmo passo, explicado para quem nunca configurou um CRM. */
 export const EXPLICACAO_DO_PASSO: Readonly<Record<LeadStage, string>> = {
   new: "just reached out and no one has responded yet",
   contacted: "already responded to",
@@ -140,9 +102,7 @@ export function validarMapeamento(
     }
     etapaJaUsadaPor.set(etapa.id, passo);
 
-    // Coerência com is_won/is_lost, nos DOIS sentidos (CHECK da 0084). Sem os
-    // dois, `is_won` e o hint viram duas fontes capazes de discordar sobre o
-    // mesmo lugar do funil.
+    // Coerência com is_won/is_lost, nos DOIS sentidos (CHECK da 0084).
     if (passo === "won" && !etapa.is_won) {
       erros.push(
         `The stage «${etapa.name}» isn't this pipeline's closing (won) stage, so it can't represent «${rotulo}».`,
@@ -162,17 +122,6 @@ export function validarMapeamento(
     }
 
     // ⚠️ ETAPA OCUPADA POR UM PASSO QUE A ENTRADA NÃO MENCIONA.
-    //
-    // O banco aceitaria (é uma coluna, um valor) — e é justamente por isso que
-    // a recusa precisa morar aqui: aceitar DESMAPEARIA o passo antigo em
-    // silêncio, e o tenant só descobriria meses depois, quando o agente
-    // parasse de mover o card e ninguém soubesse dizer por quê.
-    //
-    // Se o passo antigo ESTÁ na entrada, é permuta ou liberação declarada — o
-    // tenant sabe o que está fazendo e `diffParaUpdates` sabe ordenar.
-    //
-    // Só acusa se este passo ainda não errou por outro motivo: a tela mostra os
-    // erros, e dois textos sobre a mesma escolha ensinam menos que um.
     const hintAtual = etapa.agent_stage_hint;
     if (erros.length === errosAntes && hintAtual && hintAtual !== passo && !mencionados.has(hintAtual)) {
       erros.push(
@@ -189,23 +138,7 @@ export interface UpdateDeEtapa {
   hint: LeadStage | null;
 }
 
-/**
- * O mapa desejado traduzido nos UPDATEs mínimos.
- *
- * Chame DEPOIS de `validarMapeamento` — aqui não há veredito, só diferença.
- *
- * ⚠️ SÓ OS PASSOS MENCIONADOS NA ENTRADA ENTRAM NA CONTA. Mapa parcial (a tela
- * mandando um passo só) não apaga passo que a entrada não cita — "ausente"
- * significa "não mexi nisso", nunca "limpe"; para limpar, a entrada diz `null`.
- * O contrato só se fecha COM `validarMapeamento`: a etapa que é ALVO da entrada
- * larga o hint que declarava, e é a validação que recusa isso quando o passo
- * largado não foi mencionado. Chamar o diff sozinho perde configuração.
- *
- * ⚠️ TODOS OS UNSETs VÊM PRIMEIRO, e não é estética: o índice único
- * `uniq_crm_stages_pipeline_hint` é imediato (não deferível), então qualquer
- * estado intermediário com dois donos do mesmo passo é recusado pelo banco —
- * tanto o passo que SAI do mapa quanto o que TROCA de dono numa permuta.
- */
+/** O mapa desejado traduzido nos UPDATEs mínimos. */
 export function diffParaUpdates(
   atual: EtapaDoMapa[],
   desejado: EntradaDeMapeamento,
@@ -221,15 +154,11 @@ export function diffParaUpdates(
     )?.[0];
 
     // `!== undefined` e não veracidade: `find` devolve ausência como undefined,
-    // e o contrato deste arquivo é "chame depois de validar" — não é papel do
-    // diff decidir que uma chave vazia não conta.
+    // e o contrato deste arquivo é "chame depois de validar" — não é papel do …
     if (alvoDaEtapa !== undefined) {
       if (etapa.agent_stage_hint !== alvoDaEtapa && ehPasso(alvoDaEtapa)) {
         // A etapa alvo LARGA o passo que declarava — e esse unset precisa sair
-        // na primeira leva também. Numa PERMUTA (dois passos trocando de etapa)
-        // nenhuma das duas cai no ramo `else`, então sem esta linha saem dois
-        // SETs e nenhum UNSET: o primeiro colide com o hint que a outra etapa
-        // ainda declara, e o índice único devolve 23505 cru na tela.
+        // na primeira leva também.
         if (etapa.agent_stage_hint) limpar.push({ stageId: etapa.id, hint: null });
         ocupar.push({ stageId: etapa.id, hint: alvoDaEtapa });
       }
@@ -245,18 +174,9 @@ export function diffParaUpdates(
   return [...limpar, ...ocupar];
 }
 
-// ---------------------------------------------------------------------------
 // COBERTURA — a lacuna precisa ser VISÍVEL onde ela custa (spec 17 passo 4)
-// ---------------------------------------------------------------------------
 
-/**
- * Os passos que MOVEM o card, e por isso precisam de destino.
- *
- * `won` e `lost` ficam de fora: têm coluna própria no funil (`is_won`/`is_lost`)
- * e o produto já sabe encontrá-las sem tradução. Cobrá-las aqui inflaria a
- * lacuna com uma pendência que não existe — e uma barra que nunca chega a 100%
- * é uma barra que se aprende a ignorar.
- */
+/** Os passos que MOVEM o card, e por isso precisam de destino. */
 export const PASSOS_QUE_PRECISAM_DE_ETAPA = [
   "new",
   "contacted",
@@ -276,21 +196,7 @@ export interface CoberturaDoFunil {
   faltando: string[];
 }
 
-/**
- * Quanto deste funil o agente sabe percorrer.
- *
- * ═══ O QUE ISTO RESOLVE ═══
- *
- * Medido: 6 de 36 etapas mapeadas na produção, e os funis "Comercial - Andrea",
- * "Comercial - Julia" e "Suporte - IA" com ZERO. Neles o agente não sabe para
- * onde mover — e a única forma de descobrir isso hoje é entrar funil por funil
- * na tela de tradução.
- *
- * ⚠️ A lacuna só custa onde o agente ATUA. Depois do passo 3, um funil sem
- * tradução e FORA do escopo é irrelevante: ninguém prometeu nada sobre ele.
- * Dentro do escopo, é promessa que não se cumpre — o dono marcou o funil
- * achando que o assistente ia organizá-lo, e ele não vai.
- */
+/** Quanto deste funil o agente sabe percorrer. */
 export function coberturaDoFunil(etapas: readonly EtapaDoMapa[]): CoberturaDoFunil {
   const apontados = new Set(
     etapas
@@ -303,8 +209,7 @@ export function coberturaDoFunil(etapas: readonly EtapaDoMapa[]): CoberturaDoFun
     traduzidos,
     total: PASSOS_QUE_PRECISAM_DE_ETAPA.length,
     // MUDO é diferente de incompleto: um funil com 3 de 5 passos o agente
-    // percorre em parte; com 0 ele não consegue mover nada, nunca. Só o segundo
-    // merece alarme, e distinguir os dois é o que evita o alarme constante.
+    // percorre em parte; com 0 ele não consegue mover nada, nunca.
     mudo: traduzidos === 0,
     faltando: faltando.map((p) => rotuloDoPasso(p)),
   };

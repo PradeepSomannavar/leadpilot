@@ -11,20 +11,6 @@ export interface LinhaDaTarefaNoQuadro {
 /**
  * Anexa a cada negócio do quadro o resumo das tarefas presas a ele — o selo do
  * card ("3 tarefas · 1 atrasada").
- *
- * PURA de propósito, como `anexarDadosDoContato`: a rota do quadro faz UMA
- * leitura de `crm_tasks` para o quadro inteiro e entrega as linhas aqui. A
- * regra fica testável sem banco, já que um `route.ts` do Next só pode exportar
- * os métodos HTTP.
- *
- * A contagem é a de `resumoDasTarefas`, a MESMA régua da lista do dossiê: o
- * selo nunca pode dizer "1 atrasada" sobre um negócio cuja lista não mostra
- * nenhuma. Por isso as linhas encerradas podem vir junto sem estragar nada —
- * quem decide o que conta é a régua, não o filtro de quem consultou.
- *
- * Nenhuma tarefa em aberto não vira campo: o card não mostra selo de zero, e o
- * payload do quadro não engorda com `{ abertas: 0 }` em todo negócio. Negócio
- * sem tarefa passa intacto.
  */
 export function anexarTarefasAosNegocios(
   leads: Lead[],

@@ -232,8 +232,7 @@ export async function enrichCompanyHandler(
 
 /**
  * Consulta um CNPJ na BrasilAPI antes de criar (fluxo B2B: consulta → revisão →
- * criação). NÃO grava nada; devolve os campos públicos para a tela preencher.
- * O cliente é injetável para o teste dublar a rede.
+ * criação). NÃO grava nada;
  */
 export async function lookupCompanyCnpjHandler(
   supabase: SB,
@@ -255,8 +254,7 @@ export async function lookupCompanyCnpjHandler(
   const result = await client.lookupCnpj(normalized);
   if (!result.ok) {
     // Recusa (403/429) ou falha da BrasilAPI não é "não encontrado", e a tela
-    // precisa distinguir. A dica NÃO afirma causa: a permanente (o User-Agent
-    // padrão do Node) foi consertada no cliente, e o que sobrar não foi medido.
+    // precisa distinguir. A dica NÃO afirma causa:
     const status = result.code === "not_found" ? 404 : 502;
     const dica =
       result.status === 403 || result.status === 429
@@ -289,8 +287,7 @@ export async function deleteCompanyHandler(
   if (!existing) err(ctx, 404, "not_found", "Company not found.");
 
   // company_people aponta para companies com ON DELETE CASCADE: o banco nunca
-  // devolve 23503 aqui, ele apaga os vínculos (cargo, decisor) em silêncio.
-  // Contar antes é o que recusa a exclusão quando há pessoas vinculadas.
+  // devolve 23503 aqui, ele apaga os vínculos (cargo, decisor) em silêncio. …
   const { count: vinculos, error: countErr } = await supabase
     .from("company_people")
     .select("id", { count: "exact", head: true })

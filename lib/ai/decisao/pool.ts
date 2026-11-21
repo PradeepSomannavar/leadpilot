@@ -1,11 +1,6 @@
 /**
  * O QUE AS TAREFAS DO JEV FAZEM PELO `pg.Pool` — a pilha do agente, e não a do
  * Next (`./ponto.ts` lê a chave pelo cliente admin do Supabase).
- *
- * Duas coisas, iguais para toda tarefa que o turno pergunta (a manipulação, o
- * roteador, a resposta ao follow-up): ler o estado da tarefa na organização, e gravar a linha de erro da
- * falha que pede ação. Nenhuma das duas lança: o turno é o atendimento do
- * cliente.
  */
 import type pg from "pg";
 
@@ -52,17 +47,7 @@ export async function estadoDaTarefaNoPool(
 
 /**
  * A linha de erro da falha que pede ação (chave recusada, sem crédito, pergunta
- * recusada) — a mesma forma da do clima (`workers/ai-sentiment-worker.ts`), com
- * uma diferença: a origem é `jev_observacao`, e não `jev`. No clima, a linha de
- * erro com `jev` só existe quando ninguém mediu, e Execuções mostra a
- * consequência; nas tarefas do turno nada depende só do Jev (a IA de sempre
- * decide, ou, sem ela, a regra de antes), e a tela diz isso
- * (`JEV_FALHOU_AO_LADO`) — com palavras que valem também para a tela "Testar
- * classificação" do roteador, que grava a mesma linha sem atender ninguém: a
- * chave recusada num teste é a mesma recusada no atendimento. É dela que o
- * cartão tira a "Última falha" da tarefa. Devolve o id da linha — o roteador
- * decidindo a remarca quando a IA de sempre cobriu (`./roteador.ts`) — ou
- * `null`. Nunca lança: é telemetria.
+ * recusada) — a mesma forma da do clima (`workers/ai-sentiment-worker.ts`), com …
  */
 export async function registrarFalhaQuePedeAcao(
   pool: pg.Pool,

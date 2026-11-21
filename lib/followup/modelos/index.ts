@@ -1,10 +1,4 @@
-/**
- * O CATÁLOGO DE MODELOS — a face do módulo.
- *
- * Quem consome (a tela, a rota de instalação, o teste) importa daqui e nunca do
- * arquivo do nicho: acrescentar um nicho novo é acrescentar uma lista a
- * `MODELOS_DE_FOLLOWUP`, sem tocar em nenhum consumidor.
- */
+/** O CATÁLOGO DE MODELOS — a face do módulo. */
 import { MODELOS_DE_CLINICA } from "./clinica";
 import type { ModeloDeFollowup, NichoDeModelo } from "./tipos";
 

@@ -1,67 +1,4 @@
-/**
- * A marca da instalação, no BANCO — leitura, semeadura e o estado da falha.
- *
- * Este é o único módulo que fala com `platform_branding`. O resolvedor
- * (`resolve.ts`) continua puro: ele recebe camadas e não sabe de onde vieram.
- *
- * ── Por que sair do `.env` ────────────────────────────────────────────────────
- *
- * Trocar nome, logo ou cor exigia SSH na VPS, editar o `.env` e reiniciar a
- * stack. Para o público-alvo do kit — quem compra hospedagem e instala sozinho —
- * isso é o mesmo que não ser configurável.
- *
- * ── Por que o `.env` CONTINUA sendo escrito (não é redundância) ───────────────
- *
- * O `agent.sh` do kit, em falha de update, reverte só a IMAGEM (`APP_IMAGE`) —
- * não o schema, não o `git checkout`. E o `update.sh` aplica o baseline ANTES de
- * puxar a imagem. Ou seja: o rollback põe CÓDIGO ANTIGO sobre BANCO NOVO por
- * construção. Código antigo não conhece esta tabela; se a marca só existisse
- * aqui, ela SUMIRIA no meio de um rollback — o pior momento possível para o
- * cliente descobrir mais um problema. Com o `.env` intacto, a marca degrada para
- * o valor da instalação e a tela continua sendo a do cliente.
- *
- * ── O cache: memo do PROCESSO com TTL, invalidado pela escrita ────────────────
- *
- * NÃO é `unstable_cache`/`revalidateTag`, e a decisão é de ÂNCORA, não de gosto:
- *
- *   1. `unstable_cache` tem ZERO ocorrências neste repo (controle positivo:
- *      `revalidatePath` aparece em 9 arquivos). Seria primitiva nova num projeto
- *      que nunca a usou, para resolver um problema que o memo resolve.
- *
- *   2. Na VPS — que é o público-alvo, não a Vercel — há UM processo de app
- *      (`Dockerfile`, `node server.js`, sem cluster e sem réplicas), com os 16
- *      crons do `scheduler` batendo nele por HTTP.
- *
- * ⚠️ Este bloco dizia "memo de MÓDULO" e concluía, de (2), que "a invalidação da
- * escrita alcança o mesmo processo que renderiza". A premissa é verdadeira e a
- * conclusão era FALSA, porque um processo não é uma instância de módulo — ver o
- * comentário do memo lá embaixo, com a medição do build.
- *
- * O TTL existe para o que a invalidação NÃO alcança: edição direta no banco
- * (`psql`), e uma segunda réplica no dia em que existir. Curto o bastante para o
- * operador não achar que a mudança se perdeu; longo o bastante para o caminho de
- * render não bater no banco por requisição.
- *
- * ── O `worker` é um SEGUNDO processo e nunca vê a invalidação ─────────────────
- *
- * `Dockerfile.worker` sobe um processo próprio. Ele não renderiza marca hoje —
- * medido: nenhum dos 8 call sites de `lib/branding` está em `workers/`. Quando
- * renderizar (e-mail, PDF), a regra é LER DO BANCO NO ENVIO, sem memo: um envio
- * é raro comparado a um render, o custo de uma leitura é irrelevante ali, e um
- * memo naquele processo entregaria a marca velha por até um TTL inteiro sem
- * ninguém ter como perceber.
- *
- * ── Sem `event_log` ──────────────────────────────────────────────────────────
- *
- * Confirmado lendo `lib/event-log/register-handlers.ts`: os handlers
- * registrados cobrem IA, RAG, LGPD, automações, follow-up, mídia e o aviso de
- * caso ao suporte — para reconferir sem acreditar nesta linha,
- * `grep -c 'registerHandler(' lib/event-log/register-handlers.ts`. Nenhum
- * cobriria um tipo `platform_branding.*`, e o drain deixa evento sem handler
- * INTOCADO — a linha nasceria `pending` para sempre em todo clone. Evento sem
- * consumer é o anti-pattern nº 3 do CLAUDE.md. O registro desta mutação é
- * `audit()`, que tem consumidor real (a tela de auditoria).
- */
+/** A marca da instalação, no BANCO — leitura, semeadura e o estado da falha. */
 
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -87,46 +24,11 @@ export type SementeDoAmbiente = {
   readonly accent_dark_hex?: string | null;
 };
 
-/**
- * ⚠️ Coluna nova aqui é TUDO OU NADA por construção, e isso é escolha declarada.
- *
- * Código novo sobre schema velho (o rollback pela outra ponta, e o que acontece
- * num deploy que sobe a `main` sem ninguém aplicar o baseline) faz o PostgREST
- * devolver `42703` para a linha inteira — não uma linha com a coluna faltando.
- * `lerLinha` trata isso como "o banco não falou" e o resolvedor cai no `.env`,
- * com aviso no log. Ou seja: quem não aplicou a 0158 perde a marca DO BANCO,
- * não só o logo, até aplicar.
- *
- * A alternativa (um segundo `select` só para `logo_path`, tolerando o erro dele)
- * custaria uma ida ao banco por render para proteger um estado que o `install.sh`
- * e o `update.sh` já resolvem — os dois aplicam o `baseline.sql` antes de subir a
- * imagem. Mesma exposição que `fallback_at`/`fallback_reason` já tinham desde a
- * 0155; tratá-la diferente agora criaria duas regras para o mesmo caso.
- */
+/** ⚠️ Coluna nova aqui é TUDO OU NADA por construção, e isso é escolha declarada. */
 const COLUNAS =
   "app_name, logo_url, logo_path, logo_dark_path, favicon_path, accent_hex, accent_dark_hex, show_powered_by, seeded_from_env, fallback_at, fallback_reason";
 
-/**
- * Códigos de recusa — os que significam "a cor configurada NÃO pintou".
- *
- * Lista explícita, e não "qualquer motivo", porque a diferença entre as duas é
- * o que decide se `fallback_at` vira um alarme útil ou ruído:
- *
- *   - `semantica_deslocada` e `accent_deslocado` acontecem em quase toda marca:
- *     a cor PINTOU, só andou na rampa. Contá-los deixaria o alarme aceso sempre.
- *   - `accent_sem_contraste_possivel` também NÃO entra: o produto pinta a cor do
- *     cliente mesmo assim, fora do piso. É degradação, não fallback — e o nome
- *     da coluna é o contrato.
- *   - `token_nao_serializado` é dívida DECLARADA desta fase (as semânticas não
- *     saem no CSS), não recusa da cor de ninguém.
- *   - `algoritmo_desconhecido` é informativo: a cor pinta, derivada por este
- *     build. É justamente o caso que faz um rollback manter a marca no ar.
- *   - `cor_ausente` e `papel_nao_pinta` são configuração, não falha.
- *
- * Sobra o que de fato derruba a cor: envelope ilegível, hex inválido, formato de
- * outra versão, papel desconhecido, derivação que lançou, e as três recusas da
- * serialização.
- */
+/** Códigos de recusa — os que significam "a cor configurada NÃO pintou". */
 const CODIGOS_DE_RECUSA: ReadonlySet<string> = new Set([
   "envelope_malformado",
   "semente_invalida",
@@ -138,16 +40,7 @@ const CODIGOS_DE_RECUSA: ReadonlySet<string> = new Set([
   "saida_suspeita",
 ]);
 
-/**
- * O que o `.env` promove na primeira leitura.
- *
- * `accent_hex` é NORMALIZADO aqui (`#FFF` → `#ffffff`) porque o CHECK do banco é
- * `^#[0-9a-f]{6}$`: gravar duas grafias da mesma cor faria a comparação
- * "mudou?" mentir, e gravar `#FFF` cru derrubaria o INSERT com um 23514 que
- * ninguém saberia ler. Hex inválido NÃO é promovido — mas continua no `.env`, e
- * a camada do ambiente o recusa com motivo, que é onde o operador vê o erro.
- * Falhar fechado na AÇÃO, aberto na INFORMAÇÃO.
- */
+/** O que o `.env` promove na primeira leitura. */
 export function sementeDoAmbiente(fonte: {
   APP_NAME?: string;
   APP_LOGO_URL?: string;
@@ -170,21 +63,7 @@ export function sementeDoAmbiente(fonte: {
 
 export type Semeadura = "inserir" | "completar" | "nao";
 
-/**
- * Decide se o `.env` promove — e é aqui que mora a regra que protege o operador.
- *
- * `seeded_from_env` NÃO é enfeite de proveniência: é o que impede a semeadura de
- * desfazer uma escolha humana. A escrita pela server action zera o campo, então
- * uma linha `seeded_from_env = false` NUNCA é semeada de novo — inclusive quando
- * a pessoa apagou os três campos de propósito para voltar ao padrão do produto.
- * Sem essa condição, o `.env` reescreveria a decisão dela no render seguinte, e
- * o campo pareceria não funcionar.
- *
- * `completar` existe para o caso real do kit: instalação feita com o `.env` sem
- * marca (a pergunta `APP_NAME` é a ÚLTIMA da entrevista e pode ser pulada), e o
- * operador preenchendo o `.env` depois. Sem ele, a linha vazia semeada no
- * primeiro render travaria a promoção para sempre.
- */
+/** Decide se o `.env` promove — e é aqui que mora a regra que protege o operador. */
 export function precisaSemear(
   linha: LinhaDaMarca | null,
   semente: SementeDoAmbiente | null,
@@ -199,14 +78,7 @@ export function precisaSemear(
   return vazia ? "completar" : "nao";
 }
 
-/**
- * O motivo do fallback, ou `null` quando não houve recusa.
- *
- * Emite FORMA, nunca IDENTIDADE — mesma disciplina de `resolve.ts` e
- * `contraste.ts`. Aqui isso não é zelo abstrato: `fallback_reason` é uma coluna
- * que o suporte lê, e o hex da marca de um cliente não tem por que aparecer no
- * diagnóstico de outro quando a tabela por organização entrar.
- */
+/** O motivo do fallback, ou `null` quando não houve recusa. */
 export function motivoDoFallback(
   motivos: readonly { readonly codigo: string; readonly alvo?: string | null }[],
 ): string | null {
@@ -216,8 +88,7 @@ export function motivoDoFallback(
     ...new Set(recusas.map((m) => (m.alvo ? `${m.codigo}@${m.alvo}` : m.codigo))),
   ].sort();
   // Corte defensivo: `fallback_reason` é `text` e não tem limite no banco, mas
-  // uma string sem teto num campo que a tela vai mostrar é como se cria um
-  // layout quebrado meses depois.
+  // uma string sem teto num campo que a tela vai mostrar é como se cria um …
   const texto = rotulos.join(", ");
   return texto.length > 500 ? `${texto.slice(0, 497)}…` : texto;
 }
@@ -226,9 +97,7 @@ export function motivoDoFallback(
 
 /**
  * Curto de propósito. O que a invalidação da escrita já cobre (o processo do
- * app) não precisa de TTL nenhum; o TTL só existe para edição direta no banco e
- * para uma segunda réplica hipotética. 30s é abaixo do que uma pessoa espera
- * antes de concluir "não salvou", e acima do intervalo entre dois renders.
+ * app) não precisa de TTL nenhum;
  */
 const TTL_MS = 30_000;
 
@@ -236,60 +105,13 @@ type Memoria = { readonly linha: LinhaDaMarca | null; readonly expiraEm: number 
 
 /**
  * O memo mora no PROCESSO, e não num `let` deste módulo. A diferença não é
- * estilo: um `let` aqui é por INSTÂNCIA DE MÓDULO, e este módulo é instanciado
- * DUAS vezes dentro do mesmo processo.
- *
- * MEDIDO em 2026-08-14 no `next build` deste repo (Next 16.3, Turbopack). Os
- * nomes de chunk e os ids são HASHES daquele build — o que se repete em qualquer
- * build é a FORMA: entrada de rota e entrada de página carregam runtimes
- * diferentes.
- *
- *   .next/server/app/api/v1/marca/logo/route.js
- *     → require("chunks/[turbopack]_runtime.js")      → chunks/lib_0oox3fh._.js     (id 545718)
- *   .next/server/app/admin/(protected)/marca/page.js
- *     → require("chunks/ssr/[turbopack]_runtime.js")  → chunks/ssr/lib_14h72ih._.js (id 301182)
- *
- * São dois ARQUIVOS de runtime, e a divisão é limpa: das entradas geradas,
- * 206/206 `route.js` carregam o primeiro e 98/98 `page.js` carregam o segundo —
- * zero exceção nos dois lados. Cada um tem o seu
- * `const moduleCache = Object.create(null)` e ZERO registro em `globalThis`
- * (conferido nos dois), e dois ids diferentes para este mesmo arquivo. Ou seja:
- * a rota que GRAVA e a tela que RENDERIZA nunca compartilharam este módulo.
- * `invalidarMarcaDaInstalacao()` chamada de `app/api/v1/marca/logo/route.ts`
- * zerava um memo que nenhuma tela lê, e a troca de logo só aparecia quando o TTL
- * de 30s expirasse sozinho — atrás de um toast que já dizia "Logo atualizado.".
- *
- * Para reproduzir a medição num build novo:
- *
- *   head -1 '.next/server/app/admin/(protected)/marca/page.js'
- *   head -1 .next/server/app/api/v1/marca/logo/route.js
- *   grep -rl 'não deu para ler do banco' .next/server/chunks
- *
- * O CONTROLE que separa "a invalidação não funciona" de "a invalidação não
- * ALCANÇA": a server action `app/actions/settings/updateBranding.ts` chama
- * exatamente a mesma função e sempre funcionou. Ela é compilada no runtime das
- * PÁGINAS (`chunks/ssr/…`, medido), então zera o memo que a tela lê. Mesma
- * função, mesmo processo, resultados opostos — a variável era o runtime.
- *
- * `globalThis` é o único endereço que as duas instâncias enxergam (mesmo
- * processo, mesmo realm), e por isso é ele, e não um módulo "compartilhado":
- * qualquer módulo novo seria duplicado pelo bundler exatamente como este.
- *
- * O que isto NÃO resolve, declarado: o dia em que houver mais de um processo de
- * app. Ali continua valendo o TTL acima — a mesma garantia que este arquivo
- * sempre declarou para a edição direta no banco.
+ * estilo:
  */
 declare global {
   var __memoDaMarcaDaInstalacao: Memoria | null | undefined;
   /**
    * Contador de escritas. Mora em `globalThis` pelo MESMO motivo que o memo — e
-   * o motivo está escrito acima: a rota que grava e a tela que renderiza são
-   * duas instâncias do módulo, e um `let` de arquivo falharia calado.
-   *
-   * Ele existe porque zerar o memo não basta: uma leitura que já estava em voo
-   * quando a escrita aconteceu volta com a linha PRÉ-ESCRITA e a reinstala por
-   * um TTL inteiro, desfazendo a invalidação. Ver o comentário de
-   * `marcaDaInstalacao`.
+   * o motivo está escrito acima:
    */
   var __geracaoDaMarcaDaInstalacao: number | undefined;
 }
@@ -322,18 +144,7 @@ function avisarUmaVez(chave: string, mensagem: string, contexto: Record<string, 
   logger.warn(mensagem, contexto);
 }
 
-/**
- * Lê (e, na primeira vez, semeia) a marca da instalação.
- *
- * NUNCA LANÇA. É chamada de `app/layout.tsx`, que embrulha o produto inteiro —
- * uma exceção aqui é 500 em todas as telas, inclusive na tela onde alguém
- * corrigiria o que quebrou. `null` significa "o banco não falou", e o resolvedor
- * cai na camada do `.env`, que é uma instalação funcionando.
- *
- * O caso `42P01` (relation does not exist) é o rollback pela OUTRA ponta: código
- * novo sobre schema velho — o que acontece quando a imagem nova sobe antes de o
- * baseline ser aplicado. Ele degrada para o `.env` igual, com um aviso.
- */
+/** Lê (e, na primeira vez, semeia) a marca da instalação. */
 export async function marcaDaInstalacao(
   opcoes: { semMemo?: boolean } = {},
 ): Promise<LinhaDaMarca | null> {
@@ -347,35 +158,10 @@ export async function marcaDaInstalacao(
   if (memoria && memoria.expiraEm > Date.now()) return memoria.linha;
 
   // A geração é lida ANTES do await, e conferida depois. Sem isso o memo sofre
-  // lost-update: uma leitura que entrou em voo antes de `invalidarMarcaDaInstalacao()`
-  // volta com a linha PRÉ-ESCRITA e a grava com TTL novo, desfazendo a
-  // invalidação da rota — e a tela passa a negar o logo por até TTL_MS inteiros,
-  // ATRÁS DE UM TOAST VERDE.
-  //
-  // Não é hipótese: medido no trace do CI em 2026-08-20. Um POST 200 em
-  // `/api/v1/marca/logo` às 462851ms; 19,6s depois, num contexto NOVO com login
-  // NOVO, a tela de marca ainda renderizava "Sem logo próprio, o sistema usa o
-  // logo do arquivo de instalação do servidor" e o botão Remover da camada de
-  // instalação não existia. A rajada de prefetch RSC que envenenou o memo tinha
-  // começado 53ms ANTES do POST.
-  //
-  // O `Date.now()` do TTL também passa a ser lido DEPOIS da ida ao banco: antes
-  // ele era capturado antes, e a espera do banco descontava do próprio TTL.
+  // lost-update:
   const geracao = globalThis.__geracaoDaMarcaDaInstalacao ?? 0;
   const lido = await lerOuSemear();
   // ⚠️ `"erro"` fica FORA do memo, e é a razão de `lerOuSemear` ter três saídas.
-  //
-  // A guarda de geração acima cobre a leitura que volta com a linha PRÉ-ESCRITA
-  // quando a escrita já invalidou. Ela NÃO cobre — e não pode cobrir — a leitura
-  // que FALHOU depois da invalidação: ali a geração não mudou, a guarda passa, e
-  // `null` entra no memo com TTL novo. O efeito é o mesmo sintoma, por outra
-  // porta: `null` = "o banco não falou" → o resolvedor cai na camada do `.env` →
-  // a barra lateral desenha a marca do PRODUTO e `aside img` não existe — por
-  // até TTL_MS inteiros, ATRÁS DO MESMO TOAST VERDE de "Logo atualizado.".
-  //
-  // O contrato do arquivo sempre foi "na FALHA vale o `.env` EM RUNTIME", e o
-  // TTL sempre foi justificado por edição direta no banco — nunca por falha de
-  // transporte. Promover uma falha a fato é um terceiro estado que não existia.
   if (lido !== "erro" && (globalThis.__geracaoDaMarcaDaInstalacao ?? 0) === geracao) {
     guardarMemo({ linha: lido, expiraEm: Date.now() + TTL_MS });
   }
@@ -387,18 +173,14 @@ async function lerOuSemear(): Promise<LinhaDaMarca | null | "erro"> {
   if (atual === "erro") return "erro";
 
   // `env` e não `process.env` cru: é a mesma fonte que `app/layout.tsx` passa
-  // para `camadaDoAmbiente`, já validada por Zod. Duas leituras do ambiente com
-  // regras diferentes divergiriam justamente no caso de borda (chave declarada e
-  // vazia), que é o estado que o `install.sh` deixa quando ninguém responde.
+  // para `camadaDoAmbiente`, já validada por Zod.
   const semente = sementeDoAmbiente(env);
   const acao = precisaSemear(atual, semente);
   if (acao === "nao" || !semente) return atual;
 
   const semeada = await semear(acao, semente);
   // A semeadura pode perder uma corrida com outro processo (dois renders
-  // simultâneos no primeiro acesso). Perder é inócuo — os dois escreveriam o
-  // MESMO `.env` —, e reler é mais honesto que devolver o que eu queria ter
-  // gravado.
+  // simultâneos no primeiro acesso).
   if (semeada) return semeada;
   const relida = await lerLinha();
   return relida === "erro" ? null : relida;
@@ -449,8 +231,7 @@ async function semear(
       acao === "inserir"
         ? cliente.from("platform_branding").insert({ id: 1, ...valores })
         : // As três condições de `is null` vão no WHERE do UPDATE, e não num `if`
-          // do TypeScript: entre o `select` e o `update` cabe outro processo, e o
-          // banco é o único lugar onde a condição e a escrita são atômicas.
+        // do TypeScript:
           cliente
             .from("platform_branding")
             .update(valores)
@@ -486,22 +267,7 @@ async function semear(
 /** O último estado que este processo gravou — evita reescrever o mesmo a cada render. */
 let ultimoEstadoGravado: string | null | undefined = undefined;
 
-/**
- * Grava (ou apaga) o estado de fallback.
- *
- * Sem isto, o degrade é INDISTINGUÍVEL de "a feature nunca foi instalada": o
- * operador vê a cor do produto e conclui que o campo não funciona. É o
- * invariante 6 da doutrina Sistema Vivo — informação com propósito — e o motivo
- * pelo qual `fallback_at`/`fallback_reason` são colunas e não um `logger.warn`
- * que ninguém abre.
- *
- * E LIMPA quando a resolução volta a passar. Alarme que não apaga sozinho ensina
- * a ignorar alarme — o operador corrigiria o hex e continuaria vendo "sua cor
- * foi recusada" para sempre.
- *
- * Fire-and-forget e sem `await` no caminho de render: um problema para gravar o
- * diagnóstico não pode derrubar a página que o diagnóstico descreve.
- */
+/** Grava (ou apaga) o estado de fallback. */
 export async function registrarEstadoDaMarca(
   linha: LinhaDaMarca | null,
   motivo: string | null,
@@ -514,8 +280,7 @@ export async function registrarEstadoDaMarca(
   const jaGravado = linha.fallback_at === null ? null : linha.fallback_reason;
   if (motivo === jaGravado) return;
   // A linha veio do memo, que pode ser mais velha que a última escrita deste
-  // processo (dois renders concorrentes entram aqui antes de qualquer releitura).
-  // Sem esta guarda, os dois gravariam o mesmo estado.
+  // processo (dois renders concorrentes entram aqui antes de qualquer releitura). …
   if (ultimoEstadoGravado === motivo) return;
 
   try {
@@ -535,8 +300,7 @@ export async function registrarEstadoDaMarca(
     }
     ultimoEstadoGravado = motivo;
     // A linha em memória ficou velha (o trigger mexeu no `updated_at`, e os dois
-    // campos de estado mudaram). Deixar o memo mentir sobre o próprio estado que
-    // acabamos de gravar faria o render seguinte tentar gravar de novo.
+    // campos de estado mudaram).
     invalidarMarcaDaInstalacao();
   } catch (erro) {
     avisarUmaVez("estado|excecao", "installation branding: state not saved", {

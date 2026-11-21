@@ -18,8 +18,7 @@ export function camposDeAutorizacaoDoFormulario(payload: Record<string, unknown>
 
 /**
  * Os campos de autorização entram PRIMEIRO: `limitarCampos` guarda só os 60
- * iniciais, e um formulário grande cortaria o consentimento — ou a recusa,
- * que é o lado aberto da falha (a revogação não aconteceria).
+ * iniciais, e um formulário grande cortaria o consentimento — ou a recusa …
  */
 export function camposDaCaptacao(
   camposDoFormulario: Record<string, unknown>,
@@ -31,8 +30,7 @@ export function camposDaCaptacao(
 
 /**
  * A decisão e a escrita são atômicas no banco; falha deixa a captação para humano.
- * A validade vai do servidor para o banco: a renovação de uma autorização vencida
- * usa a MESMA régua do gate (`AI_ALLOWLIST_TTL_DAYS`).
+ * A validade vai do servidor para o banco:
  */
 export async function autorizarCaptacaoParaIA(
   admin: SupabaseClient,

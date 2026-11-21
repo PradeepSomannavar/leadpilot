@@ -1,53 +1,4 @@
-/**
- * O CATÁLOGO ÚNICO DE `{{variável}}` — uma lista, sem resolvedor, sem tela.
- *
- * ═══ O DEFEITO QUE ESTE ARQUIVO ATA ════════════════════════════════════════
- *
- * Cada lugar que aceita `{{...}}` tem a sua própria lista, e a mesma frase
- * significa coisas diferentes conforme onde foi escrita. "Bom dia,
- * `{{primeiro_nome}}`" sai certa na campanha e sai ", Ana" na automação, porque
- * lá `{{saudacao}}` é chave desconhecida e vira STRING VAZIA. A tela de
- * automação oferece três botões (`{{nome}}`, `{{telefone}}`, `{{lead.title}}`)
- * enquanto o motor resolve `{{contact.*}}`, `{{email}}` e o atalho de campo do
- * negócio. Ninguém tem como saber o que vale onde sem ler cinco arquivos.
- *
- * ═══ O QUE ESTE MÓDULO É (e o que ele NÃO é) ═══════════════════════════════
- *
- * É DADO: nome, descrição em português, exemplo e — o campo que resolve a
- * dúvida — em QUAIS fontes a variável existe hoje (`disponivelEm`). Nada aqui
- * interpola, nada aqui lê banco, nada aqui decide o que a tela oferece. Quem
- * consome escolhe; a fatia do resolvedor e a do seletor vêm depois.
- *
- * `disponivelEm` responde "esta fonte tem REGRA para este nome hoje" — e só
- * isso. Não promete texto preenchido: com o dado ausente o Inbox deixa o token
- * literal, a automação devolve vazio e a campanha marca `faltando` para quem
- * chama tirar a pessoa da lista. Preservar as três diferenças é o ponto;
- * "melhorar" uma sem pedir mudaria o que chega ao cliente.
- *
- * ═══ AS FONTES CONFERIDAS (todas, não uma amostra) ═════════════════════════
- *
- *   - Resposta rápida (Inbox)   · `lib/inbox/template-vars.ts`
- *   - Campanha                  · `lib/campanhas/renderizador.ts`
- *   - Automação e follow-up     · `lib/automation/template.ts` (o follow-up de
- *     texto reaproveita o mesmo `renderTemplate`, em
- *     `lib/automation/texto-do-followup.ts`)
- *   - Modelo da Meta no fluxo   · `lib/channels/meta/variaveis-do-fluxo.ts`
- *     (dialeto posicional `{{1}}` — a tradução origem→token está no teste)
- *   - Seletor da automação      · `app/app/webhooks/_components/ActionConfigForm.tsx`
- *
- * `lib/propostas/documento/variaveis.ts` e os campos criados pela organização
- * NÃO têm lista fechada: estão em `VOCABULARIOS_ABERTOS`, com o motivo, porque
- * catálogo que finge cobrir vocabulário aberto é pior que catálogo declarado.
- * `lib/templates/midias.ts` foi medido e não interpola `{{...}}`: é o payload de
- * mídia da resposta rápida, não uma fonte de variável.
- *
- * ═══ AS LACUNAS SÃO DADO, NÃO COMENTÁRIO ══════════════════════════════════
- *
- * `LACUNAS_CONHECIDAS` lista TODO par (variável, fonte) em que a fonte não tem
- * regra, com o efeito que o operador vê. O teste de paridade compara a lista
- * com o que o catálogo implica por IGUALDADE: lacuna a mais é catálogo que
- * mente sobre a fonte; lacuna a menos é divergência que fica sem explicação.
- */
+/** O CATÁLOGO ÚNICO DE `{{variável}}` — uma lista, sem resolvedor, sem tela. */
 
 /** As fontes de `{{variável}}` conferidas contra este catálogo. */
 export const RESOLVEDORES = ["inbox", "campanha", "automacao", "fluxo"] as const;
@@ -56,8 +7,7 @@ export type Resolvedor = (typeof RESOLVEDORES)[number];
 
 /**
  * As variáveis que falam do NOME da pessoa — as que a trava de envio do Inbox
- * precisa conferir quando o contato não tem nome (#2744). Lista semântica, não
- * vocabulário de tela: vive aqui para a trava e o catálogo não divergirem.
+ * precisa conferir quando o contato não tem nome (#2744).
  */
 export const VARIAVEIS_DE_NOME_DO_CONTATO: readonly string[] = ["nome", "primeiro_nome"];
 
@@ -117,20 +67,12 @@ export interface VariavelDoCatalogo {
 /** A chave que o catálogo usa para um caminho: raiz + `.*`. */
 export const SUFIXO_DE_CURINGA = ".*";
 
-/**
- * As raízes de caminho do produto, cada uma no dialeto da fonte que a usa:
- * `lead` e `contato` (campanha, automação e fluxo), `contact` (só automação —
- * é o nome da linha de `contacts` no contexto de `renderTemplate`).
- */
+/** As raízes de caminho do produto, cada uma no dialeto da fonte que a usa: */
 export const RAIZES_DE_CAMPO = ["lead", "contato", "contact"] as const;
 
 export type RaizDeCampo = (typeof RAIZES_DE_CAMPO)[number];
 
-/**
- * O que o seletor mostra no lugar de um curinga. `{{lead.*}}` não é token: a
- * marcação não casa com `*` e iria LITERAL para o cliente — então o curinga não
- * é item de inserir, é DICA de como escrever o caminho. Chave do dicionário.
- */
+/** O que o seletor mostra no lugar de um curinga. `{{lead.*}}` não é token: */
 export const DICA_DO_CURINGA: Readonly<Record<RaizDeCampo, string>> = {
   lead: "For other deal data, write {{lead.nome_do_campo}}",
   contato: "For a contact field, write {{contato.nome_do_campo}}",
@@ -139,8 +81,7 @@ export const DICA_DO_CURINGA: Readonly<Record<RaizDeCampo, string>> = {
 
 /**
  * O catálogo. A ORDEM é a de leitura na tela: primeiro o que toda mensagem usa,
- * depois os aliases que só a automação tem, e por último os caminhos — que não
- * são uma variável, são um mapa.
+ * depois os aliases que só a automação tem, e por último os caminhos — que não …
  */
 export const VARIAVEIS_DO_CATALOGO: readonly VariavelDoCatalogo[] = [
   {
@@ -260,13 +201,7 @@ export function nomesDoCatalogo(): string[] {
   return VARIAVEIS_DO_CATALOGO.map((v) => v.nome);
 }
 
-/**
- * A entrada de um nome — `null` para chave desconhecida.
- *
- * Aceita o token como o operador escreveu (`{{ Primeiro_Nome }}`) e o caminho de
- * campo com ou sem `custom_fields`: é a mesma tolerância dos resolvedores, e a
- * tela não pode ser mais exigente que o motor.
- */
+/** A entrada de um nome — `null` para chave desconhecida. */
 export function variavelDoCatalogo(token: string): VariavelDoCatalogo | null {
   const caminho = normalizarToken(token);
   if (caminho === "") return null;
@@ -331,9 +266,7 @@ export interface Lacuna {
 
 /**
  * TODA lacuna do produto, uma por par (variável, fonte). Mantida à mão de
- * propósito: o efeito é texto para humano. O teste confere que ela é EXATAMENTE
- * o complemento de `disponivelEm` — crescer o catálogo sem atualizar aqui
- * reprova, e apagar uma linha aqui sem cobrir a fonte também.
+ * propósito: o efeito é texto para humano.
  */
 export const LACUNAS_CONHECIDAS: readonly Lacuna[] = [
   {
@@ -426,8 +359,7 @@ export interface SentidoDivergente {
 
 /**
  * As armadilhas de significado — o caso em que a variável EXISTE nas duas pontas
- * e devolve dados diferentes. É pior que a lacuna: a lacuna se vê (literal ou
- * vazio), o sentido trocado passa por acerto.
+ * e devolve dados diferentes. É pior que a lacuna:
  */
 export const SENTIDOS_DIVERGENTES: readonly SentidoDivergente[] = [
   {
@@ -452,9 +384,7 @@ export interface VocabularioAberto {
 
 /**
  * O que este catálogo NÃO enumera, e por quê. São três naturezas diferentes: a
- * proposta tem vocabulário próprio; os campos personalizados são criados pela
- * organização em runtime; e o seletor da automação é TELA — o teste confere
- * cada botão dele contra o motor, mas ele não é fonte de verdade.
+ * proposta tem vocabulário próprio;
  */
 export const VOCABULARIOS_ABERTOS: readonly VocabularioAberto[] = [
   {

@@ -1,51 +1,16 @@
-/**
- * Adapter do bot do Telegram (Bot API — issue #3440, fatia T1).
- *
- * Burro como os irmãos: traduz formato e nada mais. Janela, cap, horário e
- * retry são da cadeia `before_send` (`docs/doctrine/restricao-de-canal.md`).
- *
- * ─── O destinatário NÃO sai do contato ─────────────────────────────────────
- *
- * Como no canal social, o endereço é um id que a plataforma entrega: o
- * `chat_id` do update, gravado em `conversations.provider_conversation_id` pela
- * ingestão. Telefone não existe aqui — o robô fala com quem o iniciou —, e é
- * exatamente por isso que este provider NÃO está em `PROVIDERS_DE_TELEFONE`:
- * quem tem um número na mão não alcança ninguém por este canal (#3358/#3364).
- *
- * `resolveRecipient` devolve um marcador, no molde do adapter das redes
- * sociais: o envelope precisa de um `to` não nulo para quem chama saber que há
- * destinatário, e o que endereça é `providerConversationId`.
- *
- * ─── Uma mensagem custa zero, mas não é de graça em atenção ────────────────
- *
- * `costPerMessage: false` na matriz — a Bot API não cobra por mensagem. O
- * limite que existe é de RITMO (≈1 msg/s por conversa, `minIntervalMs: 1000`):
- * estourar devolve `429` com `retry_after`, e o erro sobe com ele para quem
- * decide esperar.
- */
+/** Adapter do bot do Telegram (Bot API — issue #3440, fatia T1). */
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { telegramCredsForBotId, telegramRequest } from "../bot/credentials";
 import { telegramExternalId } from "../bot/webhook";
 import type { ChannelAdapter, ChannelHealth, ChannelTenantScope, OutboundEnvelope, RecipientInput } from "../types";
 
-/**
- * O marcador de destinatário deste canal.
- *
- * Não é o `chat_id` de propósito: `resolveRecipient` recebe o CONTATO, e o
- * contato do Telegram não carrega o chat. Inventar um valor que parecesse
- * endereço (um telefone vazio, um id falso) faria o handler gravar
- * `missing_phone_number` ou — pior — endereçar em silêncio para o lugar errado.
- */
+/** O marcador de destinatário deste canal. */
 const DESTINO_PELA_THREAD = "provider-chat";
 
 /**
  * O `message_id` que o Telegram deu, extraído do nosso id canônico
  * (`tg:<robô>:<conversa>:<mensagem>`).
- *
- * Existe porque a citação (`reply_to_message_id`) precisa do id CRU: o Telegram
- * não conhece o nosso prefixo. Se o formato não casar, devolve `null` e a
- * mensagem sai solta — a citação é enfeite, nunca condição de envio.
  */
 export function telegramMessageId(externalId: string): string | null {
   const partes = externalId.split(":");
@@ -71,15 +36,7 @@ export const telegramAdapter: ChannelAdapter = {
     return DESTINO_PELA_THREAD;
   },
 
-  /**
-   * SEMPRE `true`, pelo mesmo motivo medido do canal intermediado: a credencial
-   * vive cifrada na SESSÃO, e este método é síncrono — não pode consultar o
-   * banco. Responder `false` faria o handler gravar `queued` sem nunca tentar
-   * enviar, com o canal conectado e funcionando.
-   *
-   * Quem desiste é `send`, que LANÇA: `{externalId: null}` faria o chamador
-   * gravar `sent` sem id, dizendo "enviado" para algo que nunca saiu.
-   */
+  /** SEMPRE `true`, pelo mesmo motivo medido do canal intermediado: */
   isConfigured(): boolean {
     return true;
   },
@@ -140,10 +97,6 @@ export const telegramAdapter: ChannelAdapter = {
   /**
    * A conexão está de pé AGORA? `getMe` é a sonda mais barata da Bot API e é a
    * única que responde a pergunta certa: o token ainda vale?
-   *
-   *   401/404 → token revogado ou bot apagado. FAILED (a falha calada).
-   *   rede/timeout → `reachable: false`, sem status: não deu para perguntar,
-   *                  e "caiu" seria informação falsa.
    */
   async checkHealth(input: ChannelTenantScope & { sessionRef: string }): Promise<ChannelHealth> {
     const admin = createAdminClient();

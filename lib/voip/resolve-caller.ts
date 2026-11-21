@@ -1,17 +1,6 @@
 /**
  * Identificador de ligações — quem está do outro lado de uma chamada, pelo
- * número. Reaproveita `encontrarContatoPorTelefone` (a mesma busca
- * anti-duplicação do WhatsApp: variantes com/sem nono dígito, contato
- * fundido nunca é alvo) em vez de reimplementar o lookup.
- *
- * Contato NOVO nasce com `source: "voip"` — nunca via `fn_upsert_wa_contact`,
- * que grava `source: "whatsapp"` e exige identidade de canal (wa_identity)
- * que uma chamada não tem.
- *
- * Devolve `{ id, is_blocked, is_personal }`: o bloqueio e o pessoal viajam
- * juntos porque a recusa da ligação decide pelos dois positivos. O nome pra exibir é
- * decisão de tela (`rotuloDoContato`, lido direto de `contacts` via join em
- * `GET /api/v1/calls`), não deste resolvedor.
+ * número.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -27,17 +16,7 @@ export interface ContatoDaChamada {
   is_personal: boolean;
 }
 
-/**
- * Acha o contato pelo número, ou cria um novo se não existir nenhum.
- *
- * `admin` é o client de service-role (RLS não filtra aqui — o worker de voz
- * não tem sessão de usuário) — quem chama já resolveu qual organização.
- *
- * Devolve `{ id, is_blocked, is_personal }`: `is_blocked` e `is_personal` vêm
- * NA MESMA consulta do lookup (sem consulta extra); contato criado na hora
- * nasce com os dois falsos (default das colunas). `null` em falha ou número
- * inválido — o caminho `null` (contato desconhecido) nunca recusa.
- */
+/** Acha o contato pelo número, ou cria um novo se não existir nenhum. */
 export async function resolveOrCreateCallerContact(
   admin: SupabaseClient,
   orgId: string,
@@ -68,8 +47,7 @@ export async function resolveOrCreateCallerContact(
   if (!error && data) return { id: data.id as string, is_blocked: false, is_personal: false };
 
   // Corrida: outra chamada (ou mensagem WhatsApp do mesmo número) criou o
-  // contato entre o lookup e este insert — uniq_contacts_org_phone reprova
-  // com 23505, e o lookup de novo acha quem venceu a corrida.
+  // contato entre o lookup e este insert — uniq_contacts_org_phone reprova …
   if (error?.code === "23505") {
     const depois = await encontrarContatoPorTelefoneComBloqueio(admin, orgId, canonico);
     if (depois)

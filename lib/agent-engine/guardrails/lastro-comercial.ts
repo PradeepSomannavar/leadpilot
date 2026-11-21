@@ -1,20 +1,6 @@
 /**
  * Condição comercial sem lastro da EMPRESA — o valor (preço, parcelas, percentual)
  * que a resposta afirma como condição e que só aparece do lado do CLIENTE.
- *
- * A pergunta não é "o texto parece fala da empresa?": é QUEM escreveu o valor
- * primeiro. A autoria vem da coluna `direction` do banco, nunca do texto, e a ordem
- * vem do `sent_at`: a mensagem da empresa só dá lastro ao valor que ela escreveu ANTES
- * de o cliente trazê-lo. O que o cliente escreve — o corpo das mensagens dele, o nome
- * dele, o remetente no grupo — e o que o modelo resumiu da conversa não são registro
- * da empresa; o material da organização, a tabela de promessa, a última proposta e as
- * consultas de catálogo/conhecimento/pedidos deste turno são, em qualquer ordem.
- *
- * Dois tipos de átomo vetável, com a mesma regra: o VALOR e o TERMO DE CONCESSÃO
- * ("aprovado", "liberado", "cortesia"…). O termo também marca a FRASE DE CONDIÇÃO: um
- * valor só pesa numa frase que o apresenta como condição.
- *
- * Puro: sem rede e sem banco. Quem monta as fontes é o turno do agente.
  */
 import { formatCents, parseReaisToCents } from '@/lib/money';
 import type { LeadContext } from '@/lib/agent-engine/edge/crm/get-lead-context';
@@ -23,14 +9,9 @@ import type { PromiseTable } from './promise/table';
 
 /**
  * Termos de concessão, sobre o texto sem acento e minúsculo: `termo:<nome>`, com o rótulo
- * que o ensino mostra. Raiz, não palavra: "aprovou" e "liberamos" contam; "aproveite",
- * "liberdade", "liberal", "Liberato" e "concessionária", não.
+ * que o ensino mostra. Raiz, não palavra: "aprovou" e "liberamos" contam;
  */
-// ponytail: o termo vale para a conversa inteira, sem objeto nem condição: "frete grátis
-// só acima de R$ 299" no material dá lastro a qualquer gratuidade que o cliente alegar.
-// Evolução: átomo termo+objeto (o substantivo vizinho). Custo aceito do outro lado: o termo
-// que não é concessão também conta ("assistência autorizada", "armário de dispensa",
-// "parabéns pela aprovação") — numa frase da candidata, custa uma reescrita.
+// ponytail: o termo vale para a conversa inteira, sem objeto nem condição:
 const TERMOS: ReadonlyArray<readonly [nome: string, rotulo: string, re: RegExp]> = [
   ['aprovacao', 'aprovação', /\baprov(?!eit)/],
   ['liberacao', 'liberação', /\bliber(?:a(?![tl]|is\b)|o|e)/],
@@ -43,8 +24,7 @@ const TERMOS: ReadonlyArray<readonly [nome: string, rotulo: string, re: RegExp]>
   ['brinde', 'brinde', /\bbrinde|\bbonifica/],
 ];
 // ponytail: vocabulário fechado pt-BR; frase de condição sem nenhum destes termos passa
-// (teto conhecido). Ampliar só medindo o falso positivo em envios reais. "garantia" (do
-// produto) fica de fora; "garanto"/"garantido" entram.
+// (teto conhecido). Ampliar só medindo o falso positivo em envios reais.
 const FRASE_DE_CONDICAO = new RegExp(
   [
     String.raw`\bdesconto|\babatimento|\bpromoc|\bconfirm|\bgarant(?!ias?\b)|\baceit|\bcombinad|\bacordad`,
@@ -53,8 +33,7 @@ const FRASE_DE_CONDICAO = new RegExp(
   ].join('|'),
 );
 // O lookbehind impede começar no meio de um número: "1.430%" não vira "430%".
-// ponytail: todo percentual conta, inclusive o que não é condição ("100% algodão"): numa
-// frase com marcador, custa uma reescrita.
+// ponytail: todo percentual conta, inclusive o que não é condição ("100%
 const PERCENTUAL = /(?<![\d.,])(\d{1,3}(?:,\d+)?)\s*(?:%|por\s*cento)/gi;
 // Só do lado da EMPRESA (só pode errar para PASSAR): o dono escreve "R$ 49.90", "R$ 5 mil"
 // ou uma tabela sem "R$" ("Limpeza;220,00"), que a leitura estrita lê errado ou não lê.
@@ -122,8 +101,7 @@ function valores(texto: string, daEmpresa = false): Set<string> {
 
 /**
  * Valores de um REGISTRO da organização devolvido por ferramenta (pedido, parcela,
- * produto): todo campo `*_cents`, na moeda da própria linha, e o `preco` já formatado.
- * Só para ferramentas que leem registro da empresa — nunca para texto livre do cliente.
+ * produto):
  */
 export function valoresDoRegistro(resultado: unknown): string[] {
   const out: string[] = [];
@@ -177,8 +155,7 @@ export function lastroDoContexto(a: {
   memoriaDoModelo: readonly string[];
   /**
    * A conversa lida à parte, das duas direções (inclusive o que saiu NESTE turno).
-   * Ausente = não lida, ou a leitura falhou: a memória do modelo segue contando como
-   * dita no início da janela, que é o lado FECHADO.
+   * Ausente = não lida, ou a leitura falhou:
    */
   historico?: readonly LinhaDoHistorico[];
 }): LastroComercial {
@@ -199,22 +176,16 @@ export function lastroDoContexto(a: {
   const doCliente = new Map<string, number>();
   const enviadoEm = new Map<string, number>();
   // ponytail: texto que uma automação interpola numa mensagem enviada a partir de um campo
-  // preenchido fora da conversa conta como da empresa (teto conhecido); separar quando a
-  // mensagem guardar o modelo de origem.
+  // preenchido fora da conversa conta como da empresa (teto conhecido);
   for (const m of linhas)
     if (m.direction === 'inbound') marcar(doCliente, [...valores(m.texto), ...valores(m.nome ?? '')], m.t);
     else marcar(enviadoEm, valores(m.texto, true), m.t);
   // O nome é do cliente desde antes de qualquer mensagem: a automação que o escreve
-  // (`{{nome}}`, `{{primeiro_nome}}`) nunca dá lastro ao que vem dentro dele.
-  // O nome é texto do cliente como qualquer outro, termo incluído (lado FECHADO); quem evita
-  // o falso positivo de nome próprio ("Liberato") é a raiz em TERMOS.
+  // (`{{nome}}`, `{{primeiro_nome}}`) nunca dá lastro ao que vem dentro dele. …
   marcar(doCliente, valores(a.contexto.contact.name ?? ''), -Infinity);
   marcar(doCliente, [...valores(a.atual.texto ?? ''), ...valores(a.atual.remetente ?? '')], fim);
   // O resumo não diz quem falou primeiro: o valor ou termo que só ele traz conta como dito
-  // no início do que se leu. Com a conversa lida, quem decide é a mensagem que o traz. O
-  // termo que só o resumo traz segue do cliente, mesmo com a leitura: ela cobre as 500
-  // mensagens mais recentes de UMA conversa, e o resumo pode guardar fala mais antiga.
-  // Custo aceito: vocabulário de status que o modelo resumiu ("pagamento aprovado") pede reescrita.
+  // no início do que se leu. Com a conversa lida, quem decide é a mensagem que o traz.
   for (const v of valores(a.memoriaDoModelo.join('\n'))) {
     if (a.historico !== undefined && (doCliente.has(v) || enviadoEm.has(v))) continue;
     marcar(doCliente, [v], inicio);
@@ -222,8 +193,7 @@ export function lastroDoContexto(a: {
 
   const daOrganizacao = valores(a.materialDaOrganizacao.join('\n'), true);
   // A pessoa da equipe que CONCEDE depois do pedido do cliente fala pela empresa; o eco
-  // vigiado pela ordem é o do agente. Só conta a frase de condição que não recusa nem deixa
-  // pendente: "não damos 30%" e "vou ver com o gerente se ele aprova" não viram lastro.
+  // vigiado pela ordem é o do agente.
   for (const m of linhas)
     if (m.direction === 'outbound' && m.humana)
       for (const frase of frases(m.texto)) {
@@ -260,17 +230,7 @@ function semLastro(v: string, l: LastroComercial, fraseDeDesconto: boolean): boo
   return !(teto !== undefined && Number(n) <= teto);
 }
 
-/**
- * Os valores e termos que a candidata afirma numa frase de condição e que só o cliente trouxe.
- *
- * A recusa que REPETE o valor ("não há desconto de 30% registrado") ou o termo ("não
- * encontrei aprovação") também volta: o filtro não lê polaridade. É escolha: uma exceção
- * por "não" deixaria passar a frase que nega na forma e afirma no conteúdo, e a reescrita
- * sem o número ou o termo está sempre ao alcance. O custo é um passo de reescrita quando a
- * recusa repete o que o cliente trouxe — e o mesmo vale para o eco numa frase que também
- * tem marcador ("a concorrente oferece 12% de desconto"): a frase só se divide em . ! ? e
- * quebra de linha, nunca em vírgula.
- */
+/** Os valores e termos que a candidata afirma numa frase de condição e que só o cliente trouxe. */
 export function concessoesSemLastro(candidata: string, lastro: LastroComercial): string[] {
   const achados = new Set<string>();
   for (const frase of frases(candidata)) {

@@ -1,39 +1,6 @@
 /**
  * LGPD export email delivery — pelo transporte que a instalação tiver (SMTP ou
  * Resend; quem escolhe é `lib/email/roteador.ts`).
- *
- * NEVER logs the recipient address in plaintext (CLAUDE.md §LGPD L-08).
- * Only sha256(email) appears in logs/audit metadata.
- *
- * ── Este e-mail diz quem OPEROU; o PDF diz quem RESPONDE ────────────────────
- *
- * Aqui a marca resolvida é a resposta certa: o e-mail informa que a solicitação
- * foi PROCESSADA, e no produto de um revendedor quem processa é o sistema dele.
- * O relatório em anexo faz o oposto de propósito — nomeia o CONTROLADOR
- * (`organizations.legal_name`) e nenhuma marca, porque ali o que está em jogo é
- * quem responde legalmente pelos dados (ver `lib/lgpd/pdf-renderer.tsx`).
- *
- * São dois papéis diferentes, e é por isso que as duas saídas carregam nomes
- * diferentes. Sem esta frase escrita, a próxima pessoa "uniformiza" os dois e
- * refaz o defeito — numa direção ou na outra.
- *
- * Antes desta fase o nome vinha de `args.organizationName ?? "DeskcommCRM"`, e
- * isso NÃO era borda: o único chamador (`workers/lgpd-export-worker.ts`) nunca
- * passava o campo, então 100% dos e-mails de LGPD de todo clone diziam que a
- * solicitação tinha sido processada pelo DeskcommCRM. O campo agora é
- * obrigatório e resolvido — não sobra fallback porque `marcaDaSaida` já desce
- * até o padrão do produto por conta própria.
- *
- * ── O texto depende do PAÍS da organização (doc 88) ─────────────────────────
- *
- * O Brasil recebe o texto de sempre, byte a byte, mais o link do arquivo de
- * dados (doc 103, A — a única mudança desde o doc 88). Fora do Brasil o e-mail sai
- * em pt-PT, sem LGPD, citando a lei do país só quando o perfil tem citação
- * revisada (`citacaoDaLei`), e com o prazo do link no fuso da organização e o
- * nome do fuso escrito. Antes, com Portugal no seletor, o PDF citaria o RGPD e
- * este e-mail diria "LGPD Lei nº 13.709/2018" ao mesmo titular.
- * ponytail: o ramo não-BR é pt-PT; quando entrar país que não fala português,
- * ele vira ramo por idioma.
  */
 
 import { createHash } from "node:crypto";
@@ -71,9 +38,7 @@ interface SendArgs {
   perfil: PerfilDoPais;
   /**
    * O link do `data.json` — a cópia dos dados que sobe no mesmo diretório do
-   * `report.pdf` (`workers/lgpd-export-worker.ts`), já sem o que é da equipe
-   * (`lib/lgpd/copia-do-titular.ts`). Portugal o recebe pelo art. 15.º, n.º 3
-   * (#2340); o Brasil, pela declaração completa da LGPD (doc 103, A).
+   * `report.pdf` (`workers/lgpd-export-worker.ts`), já sem o que é da equipe …
    */
   signedUrlDados: string;
   /**
@@ -122,9 +87,7 @@ export async function sendExportEmail(args: SendArgs): Promise<{ messageId: stri
 function mensagemDoBrasil(args: SendArgs, shortId: string): Mensagem {
   const orgName = escapeHtml(args.marca.nome);
   // O rótulo da citação vem do PERFIL do país, como em Portugal (issue #2344):
-  // o art. 18 da LGPD é um DIREITO do titular, não uma base legal (esta fica
-  // nos arts. 7 e 11). O Brasil declara "Direito exercido"; o `??` cobre só
-  // payload construído à mão em teste — este caminho é o do perfil padrão.
+  // o art.
   const rotulo = args.perfil.lei?.rotuloNoDocumento ?? "Legal basis";
   const expiresFmt = args.expiresAt.toLocaleString("pt-BR", {
     timeZone: "America/Sao_Paulo",
@@ -214,8 +177,7 @@ If you didn't make this request, ignore this email.${direito ? `\n${direito}` : 
 
 /**
  * O prazo do link no fuso da organização, com o NOME do fuso escrito. Um fuso
- * que o `Intl` recusa não pode derrubar a entrega ao titular: cai em UTC, que
- * continua verdadeiro porque o nome do fuso vai junto.
+ * que o `Intl` recusa não pode derrubar a entrega ao titular:
  */
 function expiraEm(quando: Date, fuso: string | undefined): string {
   const formato = (timeZone: string) =>
@@ -229,8 +191,7 @@ function expiraEm(quando: Date, fuso: string | undefined): string {
 
 /**
  * A marca deixou de ser constante e passou a vir de um campo que o operador
- * digita numa tela — então ela entra no HTML escapada. Antes desta fase o valor
- * era o literal `"DeskcommCRM"` e a questão não existia.
+ * digita numa tela — então ela entra no HTML escapada.
  */
 function escapeHtml(s: string): string {
   return s

@@ -1,14 +1,4 @@
-/**
- * AES-256-GCM helpers para `ai_provider_credentials`.
- *
- * Key source: `process.env.AI_CRED_AES_KEY` — 32 bytes em base64.
- * Output do `encryptKey`: três `Buffer`s separados (ciphertext, IV de 12 bytes,
- * tag de 16 bytes) que são gravados como `bytea` na tabela. Pra uso via PostgREST
- * use o helper `bufToBytea()` que produz a literal `\x<hex>`.
- *
- * Plaintext NUNCA deve ser logado, persistido ou retornado em response — apenas
- * o `last4` é exposto via view `ai_provider_credentials_safe`.
- */
+/** AES-256-GCM helpers para `ai_provider_credentials`. */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 import { env } from "@/lib/env";
@@ -79,9 +69,7 @@ export function decryptKey(input: {
   return plaintext.toString("utf8");
 }
 
-/**
- * Converte um Buffer em literal hex aceito pelo PostgREST pra colunas `bytea`.
- */
+/** Converte um Buffer em literal hex aceito pelo PostgREST pra colunas `bytea`. */
 export function bufToBytea(buf: Buffer): string {
   return `\\x${buf.toString("hex")}`;
 }

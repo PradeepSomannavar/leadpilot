@@ -1,27 +1,4 @@
-/**
- * A linha de `meta_templates` que define um modelo PARA UMA CONEXÃO.
- *
- * O espelho tem dois donos, e eles gravam a conexão de jeitos diferentes:
- *
- *   - os parceiros (Datafy, Zernio — `app/api/v1/channels/{partner,graph-partner}/templates`)
- *     gravam `channel_session_id`: a definição é DAQUELE número;
- *   - o sync do canal oficial (`lib/channels/meta/template-sync.ts`) grava por
- *     `waba_id` e deixa `channel_session_id` nulo — a definição é da conta, e o
- *     webhook de status da Meta também chaveia por `waba_id`.
- *
- * Filtrar só por `channel_session_id = <conexão>` (como fazia o envio desde a
- * v1.45.0) não acha NENHUMA linha do canal oficial: o envio de modelo lançava
- * `template_missing` e a conferência deixava passar sem conferir — logo o modelo,
- * que é o único jeito de falar com o lead depois de 24 h.
- *
- * Por isso a busca tem duas etapas: a linha da própria conexão e, só se não
- * houver, a linha sem conexão DA CONTA OFICIAL DESTA SESSÃO — e só quando a
- * sessão É do canal oficial. Sem essas duas travas, o segundo passo serviria a
- * um número de parceiro a definição do canal oficial (ou a linha órfã de um
- * parceiro apagado, que o `on delete set null` deixa sem conexão), que é o
- * defeito que a v1.45.0 fechou. A `waba_id` é a MESMA que o sync grava
- * (`channel_sessions.meta_waba_id`, via `metaSessionForOrg`).
- */
+/** A linha de `meta_templates` que define um modelo PARA UMA CONEXÃO. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CHANNEL_PROVIDER_META } from "./capabilities";
@@ -84,12 +61,7 @@ export interface ConsultaSql {
 
 /**
  * A MESMA regra de `linhaDoEspelho`, para quem fala SQL direto (a ferramenta
- * `send_template` do agente, que roda com o `pg` do agent-engine): a linha da
- * conexão tem precedência; na falta dela, a linha sem conexão do canal oficial,
- * só se a sessão é do canal oficial e só da WABA dela. Uma consulta, `limit 1`,
- * com a precedência no `order by`.
- *
- * `colunas` é uma lista de colunas de `meta_templates` (sem prefixo).
+ * `send_template` do agente, que roda com o `pg` do agent-engine):
  */
 export async function definicaoNaConexao<R>(
   db: ConsultaSql,
@@ -120,10 +92,7 @@ export async function definicaoNaConexao<R>(
 
 /**
  * TODAS as definições espelhadas que valem para uma conexão — a lista que a
- * campanha oferece para escolher. Mesma regra de `linhaDoEspelho`, para a lista:
- * as linhas da própria conexão e, se o número é o oficial direto, as linhas sem
- * conexão da conta dele. Quando o mesmo nome + idioma aparece nos dois lugares,
- * vale a da conexão (é a que o envio vai conferir).
+ * campanha oferece para escolher.
  */
 export async function modelosDaConexao<T extends { name: string; language: string }>(
   db: SupabaseClient,

@@ -1,38 +1,13 @@
 /**
  * O EXPORT de contatos — CSV e vCard, os dois formatos que a tela de Contatos
  * passa a oferecer ao lado de "Importar CSV" (issue #2759).
- *
- * ─── Por que estes dois, e não um terceiro ──────────────────────────────────
- *
- * O CSV é o MESMO formato que a tela já importa (`lib/contacts/csv.ts`): as
- * colunas de cá são exatamente as que o importer de lá reconhece, então o
- * round-trip é de verdade — exportar e reimportar devolve as mesmas pessoas
- * com as mesmas etiquetas. O vCard (`.vcf`) é o formato que o celular importa,
- * Android e iOS nativamente, e o produto já sabe LER cartão desde a #2712
- * (`lib/messaging/contact-card.ts`); faltava escrever. Quem passou a operação
- * para o CRM não conseguia tirar a agenda de volta para o aparelho, e o caminho
- * de ida já existe: a #2736 propõe importar a agenda do celular para cá.
- *
- * ─── O que o writer promete ao reader ───────────────────────────────────────
- *
- * `parseVcard` lê `FN:` e `TEL…:` linha a linha, SEM unescape nenhum. Por isso
- * o `FN` sai aqui sem escape de vírgula (`SILVA, MARIA` chega inteiro ao
- * reader de cá e ao celular); o que sai é só o que quebraria a LINHA — quebra
- * de linha e caractere de controle. A troca é declarada: escapar produziria
- * `SILVA\, MARIA` na tela de quem usa o reader próprio, e o produto não tem
- * quem desfaça o escape.
- *
- * O CSV nasce com BOM: o Excel em português precisa dele para ler acento, e o
- * import já o remove (`parseCsv`/`decodificarCsv`) — é o mesmo contrato de
- * sempre, só que do lado de cá.
  */
 import type { ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
 import { marcadoresEscolhidos } from "@/lib/inbox/marcador-da-conversa";
 
 /**
  * As colunas que o importer reconhece (`HEADER_ALIASES` em
- * `lib/contacts/csv.ts`) — nesta ordem, sem nenhuma a mais: uma coluna que o
- * import não lê seria promessa de round-trip que não fecha.
+ * `lib/contacts/csv.ts`) — nesta ordem, sem nenhuma a mais:
  */
 export const COLUNAS_DO_CSV = [
   "name",
@@ -46,13 +21,7 @@ export const COLUNAS_DO_CSV = [
 
 export type FormatoDeExport = "csv" | "vcf";
 
-/**
- * O recorte de um contato que os dois formatos usam.
- *
- * `cpf` vem EM CLARO — a rota decifra com a RPC `decrypt_cpf` (papel manager,
- * audit dentro da própria função); sem cifra disponível a coluna sai vazia em
- * vez de derrubar o arquivo.
- */
+/** O recorte de um contato que os dois formatos usam. */
 export interface ContatoParaExportar {
   name?: string | null;
   display_name?: string | null;
@@ -70,18 +39,13 @@ function neutralizarFormula(trecho: string): string {
 
 /**
  * RFC 4180, mais a neutralização de célula que começa com caractere de fórmula
- * — a mesma regra do export de tenants (`app/api/v1/admin/tenants/export/_csv.ts`).
- * Telefone E.164 (`+` e só dígitos) passa intacto: o `'` na frente dele
- * quebraria o round-trip.
+ * — a mesma regra do export de tenants (`app/api/v1/admin/tenants/export/_csv.ts`). …
  */
 function csvEscape(valor: unknown): string {
   if (valor === null || valor === undefined) return "";
   const bruto = typeof valor === "string" ? valor : String(valor);
   // Quem lê o CSV nem sempre divide como nós: o Excel em pt-BR divide por `;`
-  // e ali as aspas de um campo que não começa com aspa não protegem nada, então
-  // uma quebra de linha abre linha nova; leitor sem aspas divide em `,`. Todo
-  // trecho que começa depois de `;`, `,`, LF ou CR pode virar célula: cada um
-  // sai como texto, e não só o começo.
+  // e ali as aspas de um campo que não começa com aspa não protegem nada, então …
   const texto = bruto.split(/(?<=[;,\n\r])/).map(neutralizarFormula).join("");
   if (/[",\n\r]/.test(texto)) return `"${texto.replace(/"/g, '""')}"`;
   return texto;
@@ -89,13 +53,7 @@ function csvEscape(valor: unknown): string {
 
 export const CABECALHO_DO_CSV = COLUNAS_DO_CSV.join(",");
 
-/**
- * Uma linha de dados.
- *
- * `tags` sai com `;` de separador porque é o que `mapLinha` usa para voltar a
- * lista (`split(/[;|]/)`) — a vírgula estaria dentro de um campo que o
- * importador não divide, e a barra é o outro separador dele.
- */
+/** Uma linha de dados. */
 export function linhaDoCsv(contato: ContatoParaExportar): string {
   const tags = (contato.tags ?? []).filter((tag) => tag !== "").join(";");
   return [
@@ -125,14 +83,7 @@ function valorDeCartao(valor: string | null | undefined): string {
   return (valor ?? "").replace(/[\r\n]+/g, " ").trim();
 }
 
-/**
- * UM cartão (vCard 3.0) com `FN`, `TEL` e `EMAIL`.
- *
- * `TEL;TYPE=CELL,VOICE:` casa com o regex do reader próprio
- * (`/^(?:[\w-]+\.)?TEL[^:]*:(.+)$/mi`) e é a forma que Android e iOS escrevem.
- * Sem telefone o cartão sai com `FN` + `EMAIL` — cartão só de e-mail ainda é
- * um contato que o celular aceita; cartão sem nada de apresentável não sai.
- */
+/** UM cartão (vCard 3.0) com `FN`, `TEL` e `EMAIL`. */
 export function vcardDoContato(contato: ContatoParaExportar): string | null {
   const nome = valorDeCartao(contato.name) || valorDeCartao(contato.display_name);
   const telefone = valorDeCartao(contato.phone_number);
@@ -160,8 +111,7 @@ export function vcardsDosContatos(contatos: readonly ContatoParaExportar[]): str
 
 /**
  * `contatos-YYYY-MM-DD.csv|vcf` — o MESMO formato do export de auditoria
- * (`audit-YYYY-MM-DD.csv`), só muda o prefixo: o nome do arquivo diz QUANDO a
- * base foi tirada, que é a metade da prova que a LGPD pede.
+ * (`audit-YYYY-MM-DD.csv`), só muda o prefixo:
  */
 export function nomeDoArquivo(formato: FormatoDeExport, hoje: Date = new Date()): string {
   return `contatos-${hoje.toISOString().slice(0, 10)}.${formato}`;
@@ -178,14 +128,7 @@ export interface FiltrosDaTela {
   order_dir?: "asc" | "desc";
 }
 
-/**
- * A query do export a partir do MESMO estado de filtro da lista.
- *
- * Repete as regras de `useContactList` (`hooks/contacts/useContactList.ts`) de
- * propósito: exportar é exportar o que a tela está mostrando, então o `?tag=`
- * viaja repetido, o `modo=ou` só quando é ou, e `pessoais` só quando ligado —
- * o parâmetro desligado mudaria a URL sem mudar o resultado.
- */
+/** A query do export a partir do MESMO estado de filtro da lista. */
 export function queryDaExportacao(
   formato: FormatoDeExport,
   filtros: FiltrosDaTela,

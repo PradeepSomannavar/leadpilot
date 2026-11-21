@@ -1,23 +1,6 @@
 /**
  * OAuth 2.1 + PKCE de um servidor MCP externo, conforme a especificação de
- * autorização do MCP (2025-06-18): descoberta (RFC 9728 + RFC 8414, com o
- * fallback OIDC), registro dinâmico de cliente (RFC 7591), troca do `code`,
- * renovação e revogação (RFC 7009), sempre com `resource` (RFC 8707).
- *
- * ── Toda saída passa pelo MESMO guard anti-SSRF ──────────────────────────────
- *
- * `fetchDeSaida` (de `../chamada.ts`): prova textual da URL, resolução de DNS
- * sem faixa privada e `redirect: "manual"` dentro de uma allowlist que só tem
- * os hosts que a própria descoberta encontrou. Um 3xx para fora dela falha
- * fechado. `fetch` injetável é JUNTA DE TESTE (o stub mora em `127.0.0.1`,
- * que o guard recusa) — quem chama em produção não passa nada.
- *
- * ── O que nunca sai daqui ────────────────────────────────────────────────────
- *
- * Token, `code`, `code_verifier` e `client_secret` não vão para log, erro nem
- * retorno textual. `ErroDeOauth` carrega um CÓDIGO (vocabulário fechado), e o
- * texto de erro do authorization server é descartado — ele é de terceiro e
- * pode ecoar o que recebeu.
+ * autorização do MCP (2025-06-18):
  */
 import { randomBytes } from "node:crypto";
 
@@ -63,8 +46,7 @@ function saida(urls: readonly string[], opcoes?: OpcoesDeRede): FetchLike {
 
 /**
  * O prazo vale até o FIM da leitura do corpo: `AbortSignal.timeout` continua
- * armado depois que os cabeçalhos chegam, e o abort cancela o stream — um
- * corpo a conta-gotas não prende a requisição nem o turno.
+ * armado depois que os cabeçalhos chegam, e o abort cancela o stream — um …
  */
 async function pedir(
   url: string,
@@ -180,13 +162,7 @@ async function primeiroQueResponde<T>(
   return null;
 }
 
-/**
- * Pergunta ao endpoint MCP, sem token, onde mora o authorization server.
- *
- * Um `initialize` JSON-RPC sem credencial: o servidor protegido responde 401
- * com `WWW-Authenticate: Bearer resource_metadata="..."`. Sem o cabeçalho, os
- * endereços `.well-known` do próprio host (RFC 9728 §3.1).
- */
+/** Pergunta ao endpoint MCP, sem token, onde mora o authorization server. */
 async function urlsDoRecursoProtegido(endpoint: string, opcoes?: OpcoesDeRede): Promise<string[]> {
   const candidatos = candidatosDeRecursoProtegido(endpoint);
   try {
@@ -216,13 +192,7 @@ async function urlsDoRecursoProtegido(endpoint: string, opcoes?: OpcoesDeRede): 
   return candidatos;
 }
 
-/**
- * A descoberta inteira, para o cadastro e para o "Testar conexão".
- *
- * Recusa (com código) o authorization server que não anuncia `S256` em
- * `code_challenge_methods_supported`: sem ele não há PKCE que o cliente público
- * possa provar, e o cadastro não acontece.
- */
+/** A descoberta inteira, para o cadastro e para o "Testar conexão". */
 export async function descobrir(
   endpoint: string,
   opcoes?: OpcoesDeRede,
@@ -236,9 +206,7 @@ export async function descobrir(
   );
   if (!recurso) throw new ErroDeOauth("descoberta_falhou");
   // RFC 9728 §3.3: a metadata tem de ser DESTE recurso. A régua é a do SDK do
-  // MCP (mesma origem, endpoint dentro do caminho do `resource`), e não a
-  // igualdade: o `.well-known` da raiz, que `candidatosDeRecursoProtegido`
-  // também consulta, descreve legitimamente a ORIGEM.
+  // MCP (mesma origem, endpoint dentro do caminho do `resource`), e não a …
   if (
     recurso.resource &&
     !checkResourceAllowed({
@@ -271,8 +239,7 @@ export async function descobrir(
 
 /**
  * Os hosts com que este servidor pode falar: o MCP e os do authorization server
- * descobertos. É a allowlist das saídas de token e revogação, e o que a tela
- * mostra ao admin.
+ * descobertos.
  */
 export function hostsDoServidor(endpoint: string, m: MetadadosOauth | null): string[] {
   const urls = [endpoint];

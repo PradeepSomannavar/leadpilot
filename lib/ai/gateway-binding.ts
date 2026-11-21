@@ -1,26 +1,4 @@
-/**
- * O PAINEL DE PROVEDORES ALCANÇA TAMBÉM A PILHA ANTIGA.
- *
- * O sistema resolvia modelo por três caminhos que não se falam. O seam do
- * agente (`run-model-call.ts`) já obedece ao painel. Faltavam os pontos que
- * ainda passam por `lib/ai/gateway.ts` — `sentiment_classify`, `bot_respond` e
- * o ensaio de agente.
- *
- * Enquanto faltavam, a tela cometia o pior erro que uma tela de configuração
- * pode cometer: oferecia esses três pontos, aceitava a escolha, dizia "salvo" —
- * e nenhuma chamada a respeitava. Botão que não controla nada é pior que botão
- * ausente, porque gasta a confiança de quem clicou. É a mesma classe de defeito
- * que `tests/unit/pontos-de-ia-completude.test.ts` proíbe no registro; ela só
- * não era pega aqui porque o teste olha a LISTA, não a execução.
- *
- * ## Por que este módulo existe em vez de o worker chamar o seam
- *
- * O seam do agente fala `pg.Pool`; estes workers falam Supabase. Migrá-los para
- * o seam é a mudança certa e é grande — mexe em transação, em credencial e no
- * caminho que hoje responde o cliente. Este módulo é a ponte mínima que faz o
- * painel valer JÁ nos três pontos, sem reescrever o runtime que está no ar.
- * A unificação segue registrada como dívida no handoff.
- */
+/** O PAINEL DE PROVEDORES ALCANÇA TAMBÉM A PILHA ANTIGA. */
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -43,19 +21,7 @@ export interface ModeloResolvido {
   origem: "binding" | "credencial_da_organizacao" | "padrao";
   /**
    * O provedor do binding ou da credencial da organização; vazio quando quem
-   * atende é a chave da instalação (origem `padrao`). Nesse caso quem escolhe o
-   * endereço é o ambiente (`resolveLanguageModel`: gateway, OpenRouter, ou o
-   * fornecedor direto pelo prefixo), não o provedor configurado na organização,
-   * e o vazio devolve a decisão ao palpite de `provedorDaChamada`.
-   *
-   * Existe para quem chama pelo gateway ENTREGAR este valor ao log de invocação
-   * (issue #3098). Antes, quem logava só tinha o id do modelo, e o palpite por
-   * barra de `providerDoModelo` carimbava `openrouter` numa chamada ao provedor
-   * personalizado da empresa (`qwen/qwen3.8-27b` no Groq) — a divisão de custo
-   * por provedor ficava errada e a instalação parecia usar um provedor que ela
-   * tinha decidido não usar. É o MESMO valor que vai para o log estruturado da
-   * resolução (`logarResolucaoDeModelo`) nas origens `binding` e
-   * `credencial_da_organizacao`.
+   * atende é a chave da instalação (origem `padrao`).
    */
   provider: string;
 }
@@ -66,32 +32,11 @@ export interface ModeloResolvido {
  */
 type ResolucaoSemProvedor = Omit<ModeloResolvido, "provider">;
 
-/**
- * Resolve o modelo de um ponto, honrando o painel quando há binding.
- *
- * `organizationId` é obrigatório porque binding é por organização — e um
- * resolvedor que aceitasse organização opcional acabaria chamado sem ela no
- * caminho que mais importa, aplicando a configuração de ninguém.
- *
- * Sem binding, a ordem é a MESMA do resto do produto (`resolveOrgLlmConfig`):
- * a credencial ativa e validada do provider da organização e, só então, a chave
- * da instalação. Esta linha já disse "devolve exatamente o que
- * `resolveLanguageModel` devolvia"; era verdade até o degrau do meio entrar, e
- * deixá-la de pé faria a próxima pessoa concluir que a chave do `.env` ainda
- * vence a chave que a organização cadastrou na tela.
- */
+/** Resolve o modelo de um ponto, honrando o painel quando há binding. */
 export interface OpcoesDoResolvedor {
   /**
    * Quando nem a credencial da organização nem a chave da instalação executam
-   * o modelo pedido, usar o padrão da organização (`settings.llm`: provedor e
-   * modelo JUNTOS) em vez de devolver `null`.
-   *
-   * É para o ponto que mede, não para o que conversa: o clima pede um id da
-   * Anthropic, e uma empresa que atende pela OpenAI (ou Google, ou DeepSeek)
-   * sem modelo escolhido para ele ficava com o clima mudo — enquanto o painel
-   * dizia "Usando o padrão da organização" para esse mesmo ponto. O modelo do
-   * agente que responde o cliente é a personalidade dele e muda pela
-   * publicação, nunca por esta queda; por isso é opção, e não regra.
+   * o modelo pedido, usar o padrão da organização (`settings.llm`:
    */
   naFaltaUsarOPadraoDaOrganizacao?: boolean;
 }
@@ -106,8 +51,7 @@ export async function resolverModeloDoPonto(
   const binding = await lerBinding(purpose, organizationId);
 
   // O provedor do ENDEREÇO vem de quem vai receber a chamada: o binding, ou a
-  // credencial da própria organização — cuja leitura já abre `settings.llm`,
-  // então conferir o par não custa consulta nenhuma.
+  // credencial da própria organização — cuja leitura já abre `settings.llm` …
   const daOrg = binding === null ? await credencialDaOrganizacao(organizationId) : null;
   const providerEfetivo = binding !== null ? binding.provider : daOrg?.provider ?? null;
 
@@ -119,8 +63,7 @@ export async function resolverModeloDoPonto(
     motivo?: string,
   ): ModeloResolvido | null => {
     // O log da execução: provedor, modelo, propósito e origem da configuração,
-    // em TODO ponto — é o que a tela e o operador usam para dizer qual modelo
-    // efetivamente rodou em cada finalidade (issue #2377).
+    // em TODO ponto — é o que a tela e o operador usam para dizer qual modelo …
     logarResolucaoDeModelo(logger, {
       organization_id: organizationId,
       purpose,
@@ -129,53 +72,25 @@ export async function resolverModeloDoPonto(
       origem,
       motivo,
     });
-    // O provedor EFETIVO entra aqui, e não em cada degrau (#3098): é o MESMO
-    // valor que acabou de ir para o log da resolução, que é o que o worker
-    // confirma ao operador ("provider: custom, origem_da_configuracao: binding").
-    // Quem chama pelo gateway entrega este campo ao log de invocação, e é ele
-    // que impede `llm_calls` de carimbar `openrouter` numa chamada ao provedor
-    // personalizado cujo id de modelo tem barra.
-    //
-    // Só nas origens em que o provedor É o executor. Com origem `padrao` quem
-    // atende é a chave do `.env`, e o provedor configurado na organização não
-    // decide o destino: uma org em `openrouter` sem credencial, numa instalação
-    // só com `ANTHROPIC_API_KEY`, faz chamada Anthropic direta, e gravar
-    // `openrouter` ali seria o mesmo sintoma da #3098 por outro caminho.
+    // O provedor EFETIVO entra aqui, e não em cada degrau (#3098):
     return resolvido === null
       ? null
       : { ...resolvido, provider: resolvido.origem === "padrao" ? "" : provider };
   };
 
-  // ── O DEFAULT DO PRODUTO NÃO CRUZA PROVEDOR ─────────────────────────────
-  //
   // `DEFAULT_CLASSIFIER_MODEL` nasceu Anthropic quando a Anthropic era a
-  // única chave que o instalador pedia: é compatibilidade EXPLÍCITA (item (c)
-  // da issue #2377), não fallback oculto. Enquanto o provedor efetivo for a
-  // Anthropic ou um agregador, ele segue valendo. Quando o provedor efetivo é
-  // OUTRO provedor direto, ele não é executado aqui — vale o par coerente da
-  // organização. Sem esta linha, uma empresa em OpenAI classificava o clima
-  // com um Claude que a tela nunca anunciava, pelo caminho que respondia
-  // sozinho (item (a) da mesma issue).
+  // única chave que o instalador pedia:
   const defaultNaoExecutaAqui =
     ehODefaultAnthropicDoProduto(idPadrao) && provedorDiretoNaoAnthropic(providerEfetivo);
 
   /**
    * O fallback comum aos TRÊS pontos em que o resolvedor precisava escolher
-   * algo para executar: o padrão do ponto, ou — quando aquele padrão é o
-   * default da Anthropic e o provedor efetivo é outro provedor direto — o par
-   * coerente da organização.
-   *
-   * Recusa não é logada aqui: `padraoDaInstalacao` e `padraoDaOrganizacao`
-   * já registram o motivo, e dois logs para um mesmo motivo só poluem o
-   * filtro de quem procura a causa.
+   * algo para executar:
    */
   const padraoExecutavel = async (
     motivoDeQueda?: string,
     // `true` quando o BINDING foi descartado (sem chave utilizavel ou par
-    // invalido): o provedor daquela linha nao manda mais em nada, e o padrao do
-    // ponto volta a valer com o PROPRIO provedor do id — que e sempre coerente.
-    // Sem isto, um binding morto apontando para a OpenAI deixaria o ponto em
-    // silencio (a recusa da issue #2377 e do PAR, nao do ponto inteiro).
+    // invalido):
     bindingDescartado = false,
   ): Promise<ModeloResolvido | null> => {
     const providerDoPadrao = bindingDescartado
@@ -185,10 +100,7 @@ export async function resolverModeloDoPonto(
       const motivo =
         `this point's default is Anthropic's default ("${idPadrao}") and the effective provider is "${providerEfetivo}" — the product's default isn't run under another provider`;
       // Quem NÃO pediu a queda continua recebendo `null` (a mesma regra da
-      // opção `naFaltaUsarOPadraoDaOrganizacao`): o agente que responde o
-      // cliente não passa a ter um modelo que ninguém escolheu para ele. O
-      // que muda é que agora ele não ganha um Claude silencioso — ganha um
-      // `null` com o motivo no log.
+      // opção `naFaltaUsarOPadraoDaOrganizacao`):
       if (opcoes.naFaltaUsarOPadraoDaOrganizacao !== true) {
         logarResolucaoDeModelo(logger, {
           organization_id: organizationId,
@@ -203,9 +115,7 @@ export async function resolverModeloDoPonto(
       const coerente = await padraoDaOrganizacao(organizationId, credencialUtilizavel(daOrg), purpose);
       if (coerente !== null) return devolver(coerente, providerEfetivo ?? "", coerente.modelId, coerente.origem, motivo);
       // PISO, não silêncio: sem par próprio executável, o default do produto
-      // segue rodando pelo PRÓPRIO provedor dele, como antes da régua — uma
-      // VPS que classificava com a chave Anthropic da instalação não para de
-      // classificar ao atualizar. O aviso vai no log com o motivo.
+      // segue rodando pelo PRÓPRIO provedor dele, como antes da régua — uma …
       const piso = await padraoDaInstalacao(provedorNaturalDoModelo(idPadrao), padrao, { purpose, organizationId });
       return devolver(
         piso === null ? null : { model: piso, modelId: idPadrao, origem: "padrao" },
@@ -221,9 +131,7 @@ export async function resolverModeloDoPonto(
   };
 
   if (binding === null) {
-    // Sem modelo nenhum para servir de padrão: nada é inventado. Um agente sem
-    // `model` (ou um chamador que não sabe qual usar) cai no par da
-    // organização em vez de ganhar um Claude silencioso.
+    // Sem modelo nenhum para servir de padrão: nada é inventado.
     if (idPadrao.trim() === "") {
       const coerente = opcoes.naFaltaUsarOPadraoDaOrganizacao === true
         ? await padraoDaOrganizacao(organizationId, credencialUtilizavel(daOrg), purpose)
@@ -269,9 +177,7 @@ export async function resolverModeloDoPonto(
       }
     }
     // Sem credencial cadastrada sobra a chave da INSTALAÇÃO, e quem diz de QUEM
-    // é essa chave é o provedor que a organização escolheu (issue #1181). A
-    // leitura desse provedor é preguiçosa: id que já traz rota resolve sem ela,
-    // e é esse o caminho de toda instalação padrão.
+    // é essa chave é o provedor que a organização escolheu (issue #1181).
     const instalacao = await padraoExecutavel(
       "no key on this installation serves the point's provider+model pair",
     );
@@ -292,8 +198,7 @@ export async function resolverModeloDoPonto(
   const apiKey = await decifrarChave(binding.credential_id, organizationId);
   if (apiKey === null) {
     // Binding configurado mas sem chave utilizável: cai no padrão em vez de
-    // deixar o ponto morto. O aviso é o que impede isso de virar mais uma
-    // falha muda — foi justamente o que esta frente veio acabar.
+    // deixar o ponto morto.
     logger.warn("[gateway-binding] binding sem credencial utilizável — usando o padrão", {
       organization_id: organizationId,
       purpose,
@@ -302,8 +207,7 @@ export async function resolverModeloDoPonto(
   }
 
   // O PAR DO BINDING também é conferido antes de instanciar: a tela valida na
-  // escrita, mas uma linha gravada antes da validação (ou um provedor que
-  // mudou de catálogo) não pode virar chamada com id que o endpoint não conhece.
+  // escrita, mas uma linha gravada antes da validação (ou um provedor que …
   const parDoBinding = validarParProvedorModelo(binding.provider, binding.model_id);
   const model =
     parDoBinding.valido ? instanciar(binding.provider, apiKey, binding.model_id, binding.base_url) : null;
@@ -329,15 +233,7 @@ export async function resolverModeloDoPonto(
   );
 }
 
-/**
- * O default de CLASSIFICAÇÃO do produto — o único que sobrou como constante.
- *
- * Compatibilidade explícita (issue #2377): nasceu Anthropic quando era a única
- * chave que o instalador pedia, e continua valendo como padrão do ponto. Quem
- * impede de virar fallback oculto é a conferência de par em
- * `resolverModeloDoPonto`: sob provedor direto diferente da Anthropic ele não
- * executa.
- */
+/** O default de CLASSIFICAÇÃO do produto — o único que sobrou como constante. */
 function ehODefaultAnthropicDoProduto(id: string): boolean {
   return id === DEFAULT_CLASSIFIER_MODEL;
 }
@@ -391,16 +287,6 @@ async function lerBinding(
 /**
  * O id canônico traduzido para o que o provider da organização entende — ou
  * `null` quando ele não sabe executar aquele modelo.
- *
- * O prefixo de um id canônico (`anthropic/claude-haiku-4-5`) é ROTA, não nome
- * de modelo: quem já está dentro do provedor recebe só o nome, e é o que
- * `resolveLanguageModel` faz ao rotear pelo prefixo. A OpenRouter é a exceção
- * porque é agregadora — lá o prefixo é parte do endereço e vai inteiro.
- * A Requesty também é agregadora, e segue a mesma regra.
- *
- * O `null` é o freio do PR #151: id de outro provedor não vira chamada com a
- * chave da organização, vira queda para `resolveLanguageModel`, que sabe achar
- * a chave certa para aquele prefixo.
  */
 function idParaOProvider(provider: string, id: string): string | null {
   // Os roteadores levam o prefixo inteiro — inclusive o provedor personalizado
@@ -415,38 +301,6 @@ function idParaOProvider(provider: string, id: string): string | null {
 /**
  * O último degrau da escada: a chave da INSTALAÇÃO, no provedor que a
  * configuração manda usar.
- *
- * `resolveLanguageModel` roteia pelo PREFIXO do id canônico
- * (`openai/gpt-5.6-terra`) — e o catálogo serve id BARE: `gpt-5.6-terra` é o
- * `is_default_for_provider` da OpenAI (migration 0104, `ai_models`). Id sem
- * prefixo não acha provedor nenhum, o resolver devolvia `null` e o worker de
- * resposta automática PULAVA a mensagem do cliente com
- * `reason: "ai_gateway_key_missing"` mesmo com `OPENAI_API_KEY` no `.env` —
- * enquanto o ensaio do agente e o "Sugerir resposta", que montam o provedor
- * pelo par (provider, chave), respondiam pela mesma chave (issue #1181).
- *
- * O prefixo sintetizado aqui vem do provedor que a ORGANIZAÇÃO escolheu, e é só
- * isso que ele é: ROTA. O nome do modelo que chega ao SDK continua sendo o do
- * catálogo, como em `idParaOProvider`. Id que já traz rota não passa por aqui:
- * quem o roteia (ou recusa) é o próprio `resolveLanguageModel`, acima — e é o
- * mesmo freio do PR #151, que impede id de outro provedor de virar chamada com
- * a chave desta organização.
- *
- * O provedor chega PRONTO, como string, e não como função: ele sai da mesma
- * leitura de `settings.llm` que a procura de credencial já fazia — conferir o
- * par antes de executar não custa consulta nenhuma. Id que já traz rota não
- * passa pela síntese de prefixo: o prefixo É o endereço dele, e o par é
- * coerente por construção.
- *
- * O degrau de BAIXO é a conta SEM chave: quando a rota do provedor que a
- * organização escolheu não acha chave no ambiente (o `anthropic` que o gatilho
- * semeia numa instalação onde o instalador coletou `OPENAI_API_KEY`, por
- * exemplo), o id BARE é resolvido pelo provedor do MODELO no catálogo
- * `ai_models` — a mesma fonte que o resto do produto usa para o id BARE, e o
- * que a própria mensagem de `LlmNotConfiguredError` já declara ("fallback de
- * plataforma, conforme o provider do modelo"). Sem linha no catálogo, nada é
- * adivinhado: devolve `null` e o chamador PULA com motivo claro, em vez de
- * mandar um id para o endpoint de outro provedor.
  */
 async function padraoDaInstalacao(
   providerEfetivo: string | null,
@@ -456,9 +310,7 @@ async function padraoDaInstalacao(
   const id = String(padrao);
   const recusar = (provider: string, motivo: string): null => {
     // O buraco da issue #2377: o prefixo desta linha era sintetizado AQUI, a
-    // partir do provedor da configuração, e um id BARE como `claude-sonnet-5`
-    // saía para o endpoint da OpenAI. A recusa vem antes de qualquer byte e
-    // leva o par inteiro no log.
+    // partir do provedor da configuração, e um id BARE como `claude-sonnet-5` …
     logarResolucaoDeModelo(logger, {
       organization_id: contexto.organizationId,
       purpose: contexto.purpose,
@@ -474,18 +326,8 @@ async function padraoDaInstalacao(
   const ehBare = !id.includes("/");
   const podeRotearPeloProvider = provider !== null && provider !== "openrouter";
 
-  // ── O PAR É CONFERIDO ONDE O ENDEREÇO É ESCOLHIDO POR NÓS ───────────────
-  //
   // Id BARE: quem decide o destino desta linha é ESTA função (degrau 1, o id
-  // cru; degrau 2, `${providerEfetivo}/${id}` sintetizado aqui). É por isso
-  // que `{openai, claude-sonnet-5}` mandava um id da Anthropic para o
-  // endpoint da OpenAI — o prefixo nasce nesta função (issue #2377).
-  //
-  // A recusa não é imediata: o CATÁLOGO é quem diz de quem é o id de fato, e
-  // o degrau 3 existe justamente para uma organização em Anthropic sem chave
-  // da Anthropic resolver o `gpt-5.6-terra` pela `OPENAI_API_KEY` (issue
-  // #1181). Então o par errado com a configuração vira MOTIVO PENDENTE, e só
-  // é cobrado se nenhum degrau seguinte achar um provedor coerente.
+  // cru; degrau 2, `${providerEfetivo}/${id}` sintetizado aqui).
   let recusaDoProvider: string | null = null;
   if (ehBare && podeRotearPeloProvider) {
     const par = validarParProvedorModelo(provider, id);
@@ -497,8 +339,7 @@ async function padraoDaInstalacao(
   };
 
   // Degrau 1 — o id cru. Pulado quando a configuração já prova que este id não
-  // é deste endereço: mandá-lo ao gateway ou ao OpenRouter assim seria trocar
-  // um 400 do provedor por um 404 igualmente mudo.
+  // é deste endereço:
   if (recusaDoProvider === null) {
     const peloId = resolveLanguageModel(id);
     if (peloId !== null) return peloId;
@@ -512,17 +353,7 @@ async function padraoDaInstalacao(
   }
 
   // A CONTA NÃO TEM CHAVE PARA ESTE ID — e a instalação tem. A rota de cima
-  // sintetiza o prefixo a partir do provedor que a ORGANIZAÇÃO escolheu (ou do
-  // `anthropic` que `fn_seed_org_llm_defaults` semeia), e quando esse provedor
-  // não tem chave no `.env` o ponto pedia silêncio com
-  // `reason: "ai_gateway_key_missing"` enquanto `OPENAI_API_KEY` estava lá — a
-  // instalação que responde pelo teste do agente e pelo "Sugerir resposta" ficava
-  // muda só no caminho que responde sozinho (issue #1181).
-  //
-  // Quem diz de QUEM é o id é o CATÁLOGO (`ai_models`), não a vontade de usar
-  // qualquer chave que exista: é a mesma fonte que serve o id BARE e o mesmo
-  // predicado que `resolveOrgLlmConfig` declara. Id que o catálogo não conhece,
-  // ou cujo provedor é exatamente o que já tentamos, segue sem resposta.
+  // sintetiza o prefixo a partir do provedor que a ORGANIZAÇÃO escolheu (ou do …
   const provedorDoModelo = await provedorDoModeloNoCatalogo(id);
   if (provedorDoModelo !== null) {
     const parDoCatalogo = validarParProvedorModelo(provedorDoModelo, id);
@@ -535,19 +366,13 @@ async function padraoDaInstalacao(
     }
   }
   // Nenhum degrau achou endereço para este id: se o par com a configuração
-  // estava errado, agora sim ele é cobrado — com provedor, modelo e motivo no
-  // log, antes de qualquer byte.
+  // estava errado, agora sim ele é cobrado — com provedor, modelo e motivo no …
   return cobrarRecusa();
 }
 
 /**
  * O provedor de um id BARE segundo o catálogo `ai_models` — `null` quando o
  * catálogo não o conhece (id legado, catálogo ainda não sincronizado).
- *
- * Leitura só no degrau de baixo, que hoje termina em skip: o custo é uma
- * consulta no caminho que, sem ela, responderia "nenhuma chave configurada".
- * Admin client sem coluna de organização — `ai_models` é catálogo da
- * instalação, e é assim que `definirPadraoDeIaDaOrganizacao` o lê.
  */
 async function provedorDoModeloNoCatalogo(modelId: string): Promise<string | null> {
   try {
@@ -573,11 +398,7 @@ async function provedorDoModeloNoCatalogo(modelId: string): Promise<string | nul
 
 /**
  * O último recurso de `naFaltaUsarOPadraoDaOrganizacao`: o par (provedor,
- * modelo) que a organização escolheu, com a credencial dela quando existe e,
- * sem ela, com a chave da instalação daquele provedor.
- *
- * O par vai inteiro — a lição do PR #151. O `modelId` sai com o prefixo do
- * provedor, porque é ele que diz a `llm_calls` de quem é o gasto.
+ * modelo) que a organização escolheu, com a credencial dela quando existe e …
  */
 async function padraoDaOrganizacao(
   organizationId: string,
@@ -595,11 +416,7 @@ async function padraoDaOrganizacao(
       ? defaultModel
       : `${llm.provider}/${defaultModel}`;
   // O ÚLTIMO freio do par (issue #2377): `modeloDoProvedor` conserta o par
-  // lido no caminho normal, mas o degrau `oGravado` — catálogo ilegível,
-  // banco indisponível — devolve o que está GRAVADO, e era por ali que
-  // `{provider: 'openai', default_model: 'claude-sonnet-5'}` chegava inteiro
-  // ao endpoint da OpenAI. Recusa aqui é `null` com o motivo no log, nunca
-  // chamada com id que o provedor não conhece.
+  // lido no caminho normal, mas o degrau `oGravado` — catálogo ilegível …
   const par = validarParProvedorModelo(llm.provider, modelId);
   if (!par.valido) {
     logarResolucaoDeModelo(logger, {
@@ -627,19 +444,6 @@ async function padraoDaOrganizacao(
 /**
  * O `default_model` da organização, se ele for DESTE provedor — senão, o do
  * catálogo do provedor pela régua do onboarding.
- *
- * Instalações feitas antes de `bootstrap-owner.ts` e `install.sh` gravarem o
- * par inteiro têm `{provider: 'openai', default_model: 'claude-sonnet-5'}`: o
- * gatilho semeou o par da Anthropic e o instalador trocou só o provedor. Montar
- * `openai/claude-sonnet-5` com isso mandava à OpenAI um id que ela não conhece,
- * em todo ponto que cai no padrão da empresa — e sem migration de dados, é aqui
- * que o par se conserta, na leitura.
- *
- * A pertença é conferida pelo id como o catálogo o guarda: sem o prefixo do
- * próprio provedor, exceto na OpenRouter, onde o `/` faz parte do id. Par
- * coerente passa intacto, inclusive quando não é o curado — é a escolha de
- * alguém. Catálogo vazio ou ilegível devolve o gravado: o desfecho de antes,
- * nunca um id inventado. Nunca lança.
  */
 async function modeloDoProvedor(
   organizationId: string,
@@ -687,17 +491,7 @@ async function modeloDoProvedor(
   }
 }
 
-/**
- * O provedor que a organização escolheu (Configurações › IA).
- *
- * `credencialDaOrganizacao` já o leu na MESMA ida a `organizations`, e é ele
- * que diz de QUEM é a chave da instalação que atende o ponto — e também o
- * endereço contra o qual o par provedor+modelo é conferido antes de executar
- * (issue #2377). Ter lido junto é o que faz a conferência não custar consulta.
- *
- * (Existia uma segunda leitura, `providerDaOrganizacao`, só para o id BARE.
- * Ela saiu junto com a mudança: o provedor já vem pronto.)
- */
+/** O provedor que a organização escolheu (Configurações › IA). */
 async function llmDaOrganizacao(
   organizationId: string,
 ): Promise<{ provider: string; defaultModel: string | null } | null> {
@@ -725,36 +519,11 @@ async function llmDaOrganizacao(
   }
 }
 
-/**
- * A credencial que a organização cadastrou para o SEU provider.
- *
- * É o degrau que faltava a esta pilha. `resolveOrgLlmConfig`
- * (lib/agent-engine/edge/llm/credentials.ts) já ordena assim há muito tempo:
- * credencial escolhida, senão a mais recente ativa/validada do provider da
- * organização, senão a chave da instalação. Aqui só havia o primeiro e o
- * terceiro — e uma organização com chave própria cadastrada e validada ficava
- * refém da chave do `.env`, que não é dela. Medido em produção: `.env` com
- * `OPENROUTER_API_KEY` revogada derrubou `sentiment_classify` com 401
- * `User not found.` enquanto os pontos do agent-engine, no mesmo minuto,
- * respondiam pela credencial da organização.
- *
- * O MODELO não vem daqui — vem de quem chamou. Trocá-lo pelo `default_model`
- * da organização mandaria o modelo de conversa fazer o trabalho do
- * classificador barato, e é a metade errada do par que o PR #151 ensinou a não
- * cruzar: aqui provider e credencial andam juntos, que é o par que importa.
- *
- * Nunca lança: leitura que falha devolve `null` e o chamador segue para a
- * chave da instalação. Um clone sem o baseline aplicado não pode ficar sem
- * atendimento por causa de uma consulta a mais.
- */
+/** A credencial que a organização cadastrou para o SEU provider. */
 async function credencialDaOrganizacao(
   organizationId: string,
 ): Promise<{ provider: string | null; apiKey: string | null }> {
-  // O PROVEDOR sai desta leitura mesmo sem credencial utilizável: ele é a
-  // metade que diz qual endereço a organização escolheu, e é contra ele que o
-  // par provedor+modelo é conferido antes de qualquer chamada (issue #2377).
-  // Antes, o `null` de "sem credencial" jogava fora as duas metades, e a
-  // conferência do padrão do produto só passou a existir porque elas ficam.
+  // O PROVEDOR sai desta leitura mesmo sem credencial utilizável:
   try {
     const admin = createAdminClient();
     const { data: org } = await admin
@@ -790,11 +559,7 @@ async function credencialDaOrganizacao(
     };
   } catch (erro) {
     // Falha FECHADA na ação (segue para a chave da instalação) e ABERTA na
-    // informação. Sem rastro, uma leitura quebrada — baseline sem a tabela,
-    // chave de decifragem trocada — é indistinguível de "esta organização não
-    // cadastrou credencial", e o operador vê a conta do `.env` sendo debitada
-    // sem nunca saber por quê. Vai só a CLASSE do erro: a mensagem pode
-    // carregar material da credencial, o nome do erro não.
+    // informação.
     logger.warn("credencial da organização não pôde ser lida; seguindo para a chave da instalação", {
       organizationId,
       erro: erro instanceof Error ? erro.name : typeof erro,
@@ -838,10 +603,7 @@ async function decifrarChave(
 
 /**
  * Instancia o provider. Espelha `createDefaultRegistry` do agent-engine — e a
- * duplicação é consciente e temporária: unificar exige que estes workers falem
- * `pg.Pool`, que é a dívida registrada no handoff. Provider desconhecido
- * devolve `null` para o chamador cair no padrão com aviso, nunca um fallback
- * silencioso para outro provedor.
+ * duplicação é consciente e temporária:
  */
 function instanciar(
   provider: string,
@@ -857,18 +619,12 @@ function instanciar(
     case "google":
       return createGoogleGenerativeAI({ apiKey })(modelId);
     case "openrouter":
-      return createOpenAI({ apiKey, baseURL: baseUrl ?? OPENROUTER_BASE_URL }).chat(modelId); // ver providers.ts
-    // A DeepSeek fala a API da OpenAI. Sem este caso, uma organização em
-    // DeepSeek cairia no `default` (null) e a pilha antiga seguiria para o
-    // padrão com aviso — a tela ofereceria um provedor que estes workers ignoram.
+      return createOpenAI({ apiKey, baseURL: baseUrl ?? OPENROUTER_BASE_URL }).chat(modelId); // ver providers.ts A DeepSeek fala a API da OpenAI.
     case "deepseek":
       return createOpenAI({ apiKey, baseURL: baseUrl ?? DEEPSEEK_ENDPOINT })(modelId);
     case "requesty":
-      return createOpenAI({ apiKey, baseURL: baseUrl ?? REQUESTY_ENDPOINT }).chat(modelId); // ver providers.ts
-    // Provedor personalizado (#1642): endpoint do operador. Sem `baseUrl` não
-    // há onde ir — `null` deixa o chamador cair no padrão COM AVISO, que é o
-    // contrato deste switch; inventar um endpoint seria mandar a chave do
-    // gateway para outro lugar.
+      return createOpenAI({ apiKey, baseURL: baseUrl ?? REQUESTY_ENDPOINT }).chat(modelId); // ver providers.ts Provedor personalizado (#1642): endpoint do
+      // operador.
     case "custom":
       return baseUrl
         ? createOpenAI({

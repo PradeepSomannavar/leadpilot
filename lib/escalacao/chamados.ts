@@ -1,53 +1,15 @@
-/**
- * Os chamados humanos — leitura compartilhada entre a tela e o agente.
- *
- * As duas consultas viviam dentro de `app/api/v1/ai/cases/route.ts` e
- * `.../[id]/route.ts`, servindo só à tela. O agente abria o chamado e não
- * conseguia mais olhar para ele: não sabia listar, não sabia se foi respondido,
- * não lia o que a pessoa decidiu. Extraído (Decisão 4 do briefing IA 360) para
- * que a pessoa e o agente vejam o MESMO chamado, pela mesma consulta.
- *
- * Só leitura aqui. A máquina de estados do chamado é
- * `lib/agent-engine/agent/human-cases.ts` (transições sobre `pg`, atômicas) —
- * duplicá-la em PostgREST daria dois donos para a mesma regra.
- */
+/** Os chamados humanos — leitura compartilhada entre a tela e o agente. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const ESTADOS_ABERTOS = ["awaiting_human", "awaiting_lead"] as const;
 export const ESTADOS_FECHADOS = ["resolved", "escalated", "cancelled"] as const;
 
-/**
- * Quais conversas quem está lendo pode ver — parâmetro OBRIGATÓRIO, sem default.
- *
- * `conversations` tem RLS por atendente (`fn_can_view_conversation`, migration
- * 0035): numa organização em `visibility_mode = 'own'`, o papel `agent` só
- * enxerga a conversa dele. Estas duas consultas, porém, rodam com cliente
- * privilegiado e devolvem `title`, `summary`, `blocker`, nome e telefone do
- * contato — o que a tela de conversas escondia, a tela de casos entregava.
- *
- * **Por que argumento e não filtro embutido:** o MCP chama as MESMAS funções
- * (`lib/mcp/tools/escalacao.ts`), onde o cliente é admin por contrato. Embutir o
- * recorte faria o agente de IA enxergar menos casos que hoje — e o cabeçalho de
- * `app/api/v1/ai/cases/route.ts` declara que a tela e o agente discordarem sobre
- * o que está aberto seria o pior tipo de divergência. A divergência passa a ser
- * DECLARADA no tipo.
- *
- * **Por que sem default:** um default escolheria um dos dois lados para todo
- * chamador futuro, e os dois estão certos em contextos diferentes. Quem chama
- * declara; o tipo cobra (e `pnpm typecheck` cobre `tests/**`, então o
- * `@ts-expect-error` de `tests/unit/chamados-visibilidade.test.ts` é gate).
- */
+/** Quais conversas quem está lendo pode ver — parâmetro OBRIGATÓRIO, sem default. */
 export type ConversasVisiveis = string[] | "todas";
 
 /**
  * O recorte, com falha FECHADA: `"todas"` devolve `null` (não filtra), array
  * devolve o array, e qualquer outra coisa estoura.
- *
- * O `throw` não é zelo — é o que impede o modo de falha silencioso. Tipo é
- * apagado em runtime: um chamador em JS, um cast frouxo ou um `any` vindo de
- * fora entregaria `undefined` aqui, e `undefined` significaria "não filtrei" —
- * isto é, devolver a fila inteira com PII para quem não podia vê-la. Falha
- * fechada na ação, aberta na informação.
  */
 function recorte(visiveisPara: ConversasVisiveis): string[] | null {
   if (visiveisPara === "todas") return null;
@@ -59,22 +21,7 @@ function recorte(visiveisPara: ConversasVisiveis): string[] | null {
   return visiveisPara;
 }
 
-/**
- * As conversas que ESTA sessão enxerga entre as dos casos da organização.
- *
- * Quem responde é a RLS de `conversations` — por isso o cliente passado aqui tem
- * de ser o de SESSÃO (`lib/supabase/server.ts`), nunca o admin: com o admin a
- * policy não se aplica e o recorte vira enfeite. Repetir a regra em TypeScript
- * seria pior ainda: no dia em que `visibility_mode` mudasse, a tela e o banco
- * passariam a discordar sobre quem vê o quê, e a tela ganharia.
- *
- * **O universo sai dos CASOS, não do histórico de conversas**, porque os ids
- * voltam para a consulta seguinte dentro de uma query string até o PostgREST:
- * enumerar todas as conversas de uma instalação antiga montaria uma URL de
- * megabytes. `agent_cases` é legível org-wide pelo papel
- * (`tenant_isolation_agent_cases_select`) e `conversation_id` é uuid opaco —
- * este primeiro passo não mostra nada sobre a pessoa atendida.
- */
+/** As conversas que ESTA sessão enxerga entre as dos casos da organização. */
 export async function conversasVisiveisDosCasos(
   sessao: SupabaseClient,
   organizationId: string,
@@ -112,31 +59,13 @@ export interface ChamadoDaLista {
   summary: string;
   blocker: string;
   status: string;
-  /**
-   * Do que o caso trata — o corte por onde a fila se tria.
-   *
-   * ⚠️ ESTE CAMPO PRECISA APARECER EM TRÊS LUGARES, e os três são o contrato:
-   * na `COLUNAS_*` (o que o PostgREST traz), aqui (o que a rota promete) e em
-   * `achatarContato` (o que a rota de fato devolve). Ele já entrou na consulta
-   * sem entrar na projeção uma vez: a coluna vinha do banco e morria no `map`,
-   * e a tela renderizava "Outro" para todo caso, para sempre, com os gates
-   * verdes. `string` e não a união porque o vocabulário é ABERTO no banco —
-   * quem resolve valor desconhecido é `tipoDeCasoLabel`.
-   */
+  /** Do que o caso trata — o corte por onde a fila se tria. */
   kind: string;
   opened_at: string;
   conversation_id: string;
   contact_name: string | null;
   contact_phone: string | null;
-  /**
-   * Quantas perguntas a equipe já fez à IA dentro deste caso.
-   *
-   * Hoje é sempre `0`, e `0` aqui é LITERAL, não um "não sei": a tabela do chat
-   * do caso (`agent_case_chat_messages`) só nasce na onda 4, então ninguém
-   * perguntou nada ainda. Quem ligar a contagem de verdade move as TRÊS pontas
-   * juntas — consulta, projeção e tipo —, que é a regra que o comentário de
-   * `kind` acima registra em sangue.
-   */
+  /** Quantas perguntas a equipe já fez à IA dentro deste caso. */
   perguntas_no_chat?: number;
 }
 
@@ -189,9 +118,7 @@ function achatarContato(r: LinhaComContato): ChamadoDaLista {
     blocker: r.blocker,
     status: r.status,
     // `?? "outro"` e não `r.kind` cru: a coluna é `not null default 'outro'`,
-    // mas uma linha lida por um caminho que ainda não a traga viraria
-    // `undefined` no JSON — e `undefined` some na serialização, devolvendo à
-    // tela exatamente o buraco que este campo existe para fechar.
+    // mas uma linha lida por um caminho que ainda não a traga viraria …
     kind: r.kind ?? "outro",
     opened_at: r.opened_at,
     conversation_id: r.conversation_id,
@@ -229,8 +156,7 @@ export async function listarChamados(
   if (error) throw new Error(error.message);
 
   // O contador recebe o MESMO recorte: ele é o crachá da navegação, e dizer
-  // "2 em aberto" sobre uma lista de um manda a pessoa procurar um caso que ela
-  // nunca vai achar.
+  // "2 em aberto" sobre uma lista de um manda a pessoa procurar um caso que ela …
   const contagem = supabase
     .from("agent_cases")
     .select("id", { count: "exact", head: true })
@@ -248,8 +174,7 @@ export async function listarChamados(
 
 /**
  * null = não existe, é de outra organização, OU a conversa dele está fora do
- * recorte de quem pediu — os três pelo MESMO caminho, de propósito: a rota
- * devolve 404 nos três, e um 403 no terceiro confirmaria que o caso existe.
+ * recorte de quem pediu — os três pelo MESMO caminho, de propósito:
  */
 export async function lerChamado(
   supabase: SupabaseClient,
@@ -258,8 +183,7 @@ export async function lerChamado(
   opts: { visiveisPara: ConversasVisiveis },
 ): Promise<ChamadoDetalhado | null> {
   // `opts?` embora o tipo o exija: quem esquecer o argumento inteiro tem de
-  // cair na mensagem de `recorte`, não num "cannot read properties of
-  // undefined" que não diz a quem ler o log o que faltou declarar.
+  // cair na mensagem de `recorte`, não num "cannot read properties of …
   const conversas = recorte(opts?.visiveisPara);
 
   const consulta = supabase

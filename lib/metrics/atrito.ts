@@ -1,20 +1,6 @@
 /**
  * Índice de Atrito — montagem dos pares eficiência/dano (spec 17; doutrina
  * `docs/doctrine/sistema-vivo/03-medida-do-proposito.md` §3.3).
- *
- * A regra que este módulo EXISTE para materializar: toda medida que empurra o
- * sistema a fazer mais de alguma coisa é publicada junto da medida que denuncia
- * o custo dessa coisa — mesmo painel, mesmo destaque. Separadas, a de eficiência
- * vence sempre, porque é a que sobe. Por isso o formato de saída é o PAR, e não
- * uma lista de números: a tela não consegue renderizar uma eficiência sozinha
- * sem violar o tipo.
- *
- * Guardado por `tests/unit/atrito-par-eficiencia-dano.test.ts`, que reprova par
- * sem dano — o gate mecânico da doutrina, não um comentário pedindo cuidado.
- *
- * ⚠️ AUSÊNCIA DE DADO É `null`, NUNCA `0`. Denominador zero devolve null e a
- * tela mostra "—". Um zero aqui viraria "0% de contorno" numa org sem nenhum
- * envio — a frase tranquilizadora que a falta de medição não autoriza.
  */
 
 /** Shape cru devolvido por `fn_atrito_metrics` (migrations 0133 + 0134). */
@@ -40,9 +26,7 @@ export interface AtritoRaw {
     espera_resposta_p90_s: number | null;
     /**
      * O LAÇO DE RETORNO DA PASSAGEM (migration 0294). Numerador e denominador
-     * SEPARADOS, e não uma razão pronta: só assim a borda consegue distinguir
-     * "ninguém repetiu" (0 de 10) de "ninguém voltou a falar" (0 de 0, que é
-     * ausência de dado e sai como `—`).
+     * SEPARADOS, e não uma razão pronta:
      */
     repeticao_pos_passagem: number;
     passagens_medidas: number;
@@ -57,8 +41,7 @@ export interface AtritoRaw {
     envios_por_ia: number;
     /**
      * Envios de REGRA (automação, follow-up fixo, lembrete de agenda): saíram
-     * sozinhos, mas ninguém os escreveu. É o número que a #652 acrescentou ao
-     * painel para a queda do "por IA" não ser lida como o agente encolhendo.
+     * sozinhos, mas ninguém os escreveu.
      */
     envios_por_automacao: number;
     envios_por_integracao: number;
@@ -96,14 +79,7 @@ const ABANDONO_HORAS_MAX = 24 * 90;
 
 /**
  * Leitura DEFENSIVA de settings->'atrito' (jsonb livre): valor fora da faixa,
- * de tipo errado ou ausente cai no default. Régua inválida não pode derrubar o
- * painel — e não pode virar `NaN` no rótulo que a tela exibe.
- *
- * ⚠️ O `typeof` vem ANTES do `Number()` de propósito. `Number(true)` é `1`, que
- * é inteiro e cai dentro da faixa — um `true` no jsonb passaria como "abandono
- * após 1h" e o painel acusaria abandono em massa, com aparência de dado. Pego
- * por `tests/unit/atrito-par-eficiencia-dano.test.ts`, não por revisão.
- * `Number([])` é `0` e `Number([5])` é `5` pelo mesmo caminho.
+ * de tipo errado ou ausente cai no default.
  */
 export function lerAbandonoHoras(settings: unknown): number {
   const s = settings as { atrito?: { abandono_horas?: unknown } } | null | undefined;
@@ -124,32 +100,20 @@ export function razao(numerador: number, denominador: number): number | null {
 
 /**
  * Quanto das respostas saiu do agente, sobre as saídas que TÊM dono entre o
- * agente e uma pessoa (IA + humano no sistema + humano fora). Incluir o
- * `external_device` no denominador é o que impede a automação de parecer alta
- * numa org onde o time responde pelo celular: ali a IA não absorveu, ela apenas
- * não foi usada.
- *
- * As linhas de AUTOMAÇÃO (#652) ficam de fora das duas pontas: nem o agente nem
- * uma pessoa as escreveu, e misturá-las aqui faria o número do agente subir por
- * mensagem que ele não escreveu. Elas aparecem no número próprio, no painel.
+ * agente e uma pessoa (IA + humano no sistema + humano fora).
  */
 export function taxaDeAutomacao(e: AtritoRaw["empresa"]): number | null {
   return razao(e.envios_por_ia, e.envios_por_ia + e.envios_humano_no_sistema + e.envios_humano_fora);
 }
 
-/**
- * Das respostas dadas por gente, quantas saíram POR FORA do sistema.
- * Mede quantas vezes o operador contornou a própria ferramenta — o sinal de
- * atrito da empresa mais honesto que existe, porque ninguém o reporta.
- */
+/** Das respostas dadas por gente, quantas saíram POR FORA do sistema. */
 export function taxaDeContorno(e: AtritoRaw["empresa"]): number | null {
   return razao(e.envios_humano_fora, e.envios_humano_no_sistema + e.envios_humano_fora);
 }
 
 /**
  * Das conversas em que O SISTEMA FALOU, quantas terminaram no silêncio.
- * Denominador é "conversas em que falamos", não o total: 12 abandonos não diz
- * nada sem saber se é 12 de 15 ou 12 de 1200.
+ * Denominador é "conversas em que falamos", não o total:
  */
 export function taxaDeAbandono(c: AtritoRaw["cliente"]): number | null {
   return razao(c.abandonos, c.conversas_com_fala_nossa);
@@ -157,9 +121,7 @@ export function taxaDeAbandono(c: AtritoRaw["cliente"]): number | null {
 
 /**
  * Das perguntas que TIVERAM resposta nossa, quantas a pessoa teve de refazer.
- * É um PISO: a camada lexical só pega repergunta quase literal (limiar 0.7,
- * calibrado para zero falso positivo). Reformulação com outro vocabulário
- * escapa — ver o cabeçalho da migration 0135.
+ * É um PISO:
  */
 export function taxaDeRepergunta(c: AtritoRaw["cliente"]): number | null {
   return razao(c.reperguntas, c.perguntas_com_resposta);
@@ -179,13 +141,7 @@ const ESCOPO_PARCIAL = "About cases closed in the period.";
 
 /**
  * `t` é opcional (identidade por padrão) porque `montarPares` roda no servidor
- * — dentro de uma API route (`app/api/v1/metrics/atrito/route.ts`), não de um
- * componente React — e é chamado também pelos testes unitários sem tradução
- * nenhuma. O idioma vem de `user.locale`, resolvido pela própria rota, e é a
- * PRIMEIRA vez que este sistema de tradução atravessa a fronteira da API: até
- * aqui só telas liam `traduzir()`. O rótulo interpola números (regra `${...}`),
- * então cada `t()` cobre só a parte fixa da frase — o número nunca passa por
- * tradução.
+ * — dentro de uma API route (`app/api/v1/metrics/atrito/route.ts`), não de um …
  */
 export function montarPares(
   raw: AtritoRaw,
@@ -219,10 +175,7 @@ export function montarPares(
           nota: `${t("How many times the agent followed up with the client on its own. Measured over the")} ${escopo.demandas_com_caso} ${t("cases that went through human support.")}`,
         },
         // O MÁXIMO ao lado da média, e não no lugar dela. A spec 17 nasceu do
-        // agente que insiste seis vezes: numa base de 40 demandas, seis retornos
-        // num único cliente somem na média e é justamente esse caso que precisa
-        // aparecer. Publicar só a média reintroduziria o defeito pelo lado da
-        // exibição — o sistema mediria o dano e a tela o esconderia.
+        // agente que insiste seis vezes:
         {
           chave: "insistencia_max",
           rotulo: t("Worst-case persistence"),
@@ -238,9 +191,7 @@ export function montarPares(
           nota: t("Maximum friction: the person asked to leave."),
         },
         // ABANDONO é irmão do descadastro e muito mais comum: em vez de pedir
-        // para sair, a pessoa simplesmente para de responder. Não gera ticket,
-        // não gera nota baixa, não aparece em lugar nenhum — e é a perda que
-        // mais acontece. A régua vem do payload para o rótulo não mentir.
+        // para sair, a pessoa simplesmente para de responder.
         {
           chave: "taxa_de_abandono",
           rotulo: `${t("Conversations that died in silence (after")} ${escopo.abandono_horas}h)`,
@@ -274,20 +225,15 @@ export function montarPares(
           unidade: "razao",
           nota: t("The team replied from their phone, bypassing the tool."),
         },
-        // ─── O LAÇO DE RETORNO DA PASSAGEM (invariante 7) ─────────────────
         // Encostada em `pedidos_de_humano` de propósito: aquela medida conta
-        // QUANTAS vezes a IA desistiu; esta diz se a desistência custou caro à
-        // pessoa do outro lado. A pergunta que ela responde é a única que mede
-        // se o cartão da passagem serviu para alguma coisa — se o briefing
-        // chegou a quem assumiu, a repetição cai; se não chegou, ela não muda.
+        // QUANTAS vezes a IA desistiu;
         {
           chave: "repeticao_pos_passagem",
           rotulo: t("Clients who came back after the handoff"),
           valor: razao(cliente.repeticao_pos_passagem, cliente.passagens_medidas),
           unidade: "razao",
           // A régua viaja com o número (doutrina §3.4 regra 4), e junto vai a
-          // ressalva de escopo: `fn_atrito_metrics` é SECURITY INVOKER, então
-          // dois papéis veem números diferentes de boa-fé.
+          // ressalva de escopo:
           nota: `${cliente.repeticao_pos_passagem} ${t("of")} ${cliente.passagens_medidas} ${t("handoffs where the client spoke again: they had to repeat what they'd already said.")} ${t("Threshold of 0.7 and a 24h window. Whoever's on `visibility_mode='own'` sees only their own conversations.")}`,
         },
         // O agente respondeu — e a pessoa teve de perguntar de novo. É o dano
@@ -338,8 +284,7 @@ export function montarPares(
               : t("The p90 is the experience of those who wait longest — the median hides it."),
         },
         // O INVARIANTE 4 como número: demanda aberta sem próximo passo é o
-        // vazamento que a doutrina inteira combate — e vazamento que ninguém vê
-        // é o pior tipo. Antes da entidade de demanda isto não era enumerável.
+        // vazamento que a doutrina inteira combate — e vazamento que ninguém vê …
         {
           chave: "demandas_sem_proximo_passo",
           rotulo: t("Open cases with no next step"),
@@ -381,13 +326,7 @@ export function montarPares(
           unidade: "media",
           nota: t("How much the system had to hold itself back before speaking."),
         },
-        // O número da #652. Ele existe porque o contrário dele mente: quando o
-        // carimbo da automação saiu de `'ai'`, o "por IA" CAIU para quem usa
-        // regra — sem este número, a queda apareceria como o agente encolhendo.
-        // O irmão do número acima, pela decisão da #866: o envio por TOKEN DE
-        // SERVIDOR também não é a IA — mas chamá-lo de "automação" seria mentir
-        // no rótulo, porque quem manda é um sistema de fora, não uma regra desta
-        // instalação. Número próprio, e os dois somados aos que já existiam.
+        // O número da #652. Ele existe porque o contrário dele mente:
         {
           chave: "envios_por_integracao",
           rotulo: t("Messages sent by integration"),

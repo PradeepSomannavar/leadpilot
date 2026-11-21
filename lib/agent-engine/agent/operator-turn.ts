@@ -1,39 +1,5 @@
 import { setExecutionAgentOperation } from '@/lib/atendimento/fronteira-server';
-/**
- * Handler do job `operator_turn` — o papel OPERADOR (spec 16 §3.2).
- *
- * O que mexe no sistema, e que **nunca fala com o lead**. Não é regra de prompt:
- * ele não tem `send_message` no toolset. A separação é por AUSÊNCIA, e é a única
- * forma que não depende de o modelo obedecer.
- *
- * ═══ POR QUE ELE NÃO É CHAMADO PELO CONVERSADOR ═══
- *
- * Porque isso devolveria o problema inteiro. Se o Operador só rodasse quando o
- * Conversador lembrasse de acioná-lo, o turno em que ele "não achasse necessário"
- * seria um lead parado no funil, em silêncio — e silêncio é justamente o modo de
- * falha que ninguém vê. O disparo é do RUNTIME, não do modelo.
- *
- * "Incondicional" era o que este comentário dizia, e era falso em dois pontos que
- * vale medir em vez de prometer: o job é enfileirado DEPOIS de o checkpoint
- * existir, então um turno que morre antes do fechamento não gera Operador naquela
- * tentativa (e quando o job esgota as tentativas, quem fecha o laço é o `job_dead`
- * crítico da fila); e ele só é enfileirado com o PAPEL LIGADO, porque enfileirar
- * com o papel desligado gastava fila e a vaga do lead para escrever uma linha de
- * log. O que não depende de nada é o modelo lembrar — e é isso que importava.
- *
- * ═══ O CURTO-CIRCUITO, e por que ele é fiel em vez de econômico ═══
- *
- * Quando a declaração (spec 16 §5) diz `nada_a_declarar: true`, o Operador NÃO
- * chama modelo: registra "nada a fazer" e encerra. Não é economia disfarçada de
- * desenho — é a distinção do passo 2 valendo a pena. Quem avaliou o turno foi o
- * Conversador, que estava lá; repetir a avaliação com menos contexto para chegar
- * à mesma conclusão é gastar a chave do self-hoster para nada.
- *
- * Mas quando a declaração está AUSENTE (`null`), ele roda. Ausente significa que
- * NINGUÉM avaliou — o fechamento veio incompleto —, e é exatamente aí que um
- * turno pode ter deixado promessa sem dono. Os dois estados que o passo 2 tomou o
- * cuidado de não colapsar decidem, aqui, se uma chamada de modelo acontece.
- */
+/** Handler do job `operator_turn` — o papel OPERADOR (spec 16 §3.2). */
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -61,11 +27,6 @@ import { type Idioma } from '@/lib/i18n/idiomas';
 /**
  * O que o runtime enfileira ao fim do turno do Conversador. Só PONTEIROS: org e
  * contato vêm da row do job (fonte confiável, regra dura nº 1), nunca daqui.
- *
- * `agent_id` viaja porque o Operador precisa saber QUAL agente atendeu para ler a
- * config do papel (`operator_enabled`, `operator_model`) — e resolvê-lo de novo
- * pelo router aqui poderia dar outro agente, já que o roteamento depende do sinal
- * da mensagem, que não existe mais neste ponto.
  */
 export const operatorTurnPayloadSchema = z
   .object({
@@ -79,39 +40,16 @@ export const operatorTurnPayloadSchema = z
 /**
  * O system do papel. Fala de OPERAÇÃO com todas as letras — e pode, porque este
  * texto nunca alcança um cliente: este papel não tem canal.
- *
- * É o inverso exato do prompt do Conversador, e a assimetria é o desenho inteiro
- * da spec 16 em duas frases. Lá, vocabulário de sistema é o defeito (30% de
- * vazamento medido); aqui, é o vocabulário de trabalho.
  */
 export const SYSTEM_DO_OPERADOR =
   'You are the system operator. Your job is to make the CRM reflect what happened in the conversation that just took place — move the lead, record, open whatever needs to be opened.\n\nYOU DON\'T TALK TO THE CUSTOMER. You have no way to send a message, and shouldn\'t try: someone else does the talking. If something requires talking to the person, record it and move on.\n\nNOTE: whoever had the conversation only TALKS — they don\'t save anything in the CRM on their own. If their promise was worded as already done ("I recorded it with So-and-so", "it\'s already with the team", "it\'s been agreed"), that\'s what they SAID to the customer, not proof that anything was recorded. The past tense in the sentence isn\'t evidence of action — treat the promise as pending until you confirm or record it yourself (move the lead, open a note, whatever makes sense with the tools you have).\n\nUse only what the conversation supports. Don\'t make up progress, don\'t record what nobody said. If there\'s nothing to do, do nothing — a turn without action is a valid answer.';
 
-/**
- * O system do papel no idioma da organização (#4260, item 1).
- *
- * O Operador não fala com o cliente, mas o BRIEFING que ele lê é escrito na
- * língua do atendimento — e um system inteiro em português puxava o registro
- * dele para o português. `pt-BR` devolve a constante acima, byte a byte.
- */
+/** O system do papel no idioma da organização (#4260, item 1). */
 export function systemDoOperador(idioma: Idioma = 'en'): string {
   return falaDoMotor(SYSTEM_DO_OPERADOR, idioma);
 }
 
-/**
- * O briefing do turno: o que o Conversador declarou, em linguagem de negócio.
- *
- * `agoraBlock` é o relógio (`renderAgora`), e ele não é enfeite aqui: o
- * Operador é quem EXECUTA a promessa com prazo — o briefing abaixo já ecoa
- * `— até ${p.prazo}` em ISO —, e `crm_schedule_followup` pode estar entregue só
- * a ele (`entrega-de-capacidade.ts`), o que faz dele o único papel do turno com
- * a ferramenta que precisa de data. Cobrar um prazo sem saber que dia é hoje é
- * o mesmo buraco que a abertura do Conversador tinha.
- *
- * Opcional com default vazio de propósito: os chamadores de teste montam o
- * briefing sem relógio, e o que este parâmetro não pode fazer é obrigar quem já
- * chamava a mudar.
- */
+/** O briefing do turno: o que o Conversador declarou, em linguagem de negócio. */
 export function renderBriefingDoOperador(
   declaracao: DeclaracaoDoTurno | null,
   promessas: ReturnType<typeof promessasEmAberto>,
@@ -119,11 +57,7 @@ export function renderBriefingDoOperador(
   ids?: { leadId: string | null; contactId: string; conversationId: string },
 ): string {
   // Identificadores REAIS do atendimento. Sem eles o modelo inventava UUIDs
-  // zerados (`00000000-…`) em `crm_get_lead`/`crm_get_conversation_history` a
-  // cada turno — chamadas inúteis que falhavam ("Lead não encontrado") e
-  // gastavam modelo. ATENÇÃO ao par: `lead_id` é o CARD do funil (`crm_leads.id`),
-  // não o contato — passar o contato fazia `crm_get_lead` falhar mesmo com o id
-  // "real". O Operador não fala com o cliente; expor ids aqui é seguro.
+  // zerados (`00000000-…`) em `crm_get_lead`/`crm_get_conversation_history` a …
   const idsLinhas =
     ids === undefined
       ? []
@@ -135,9 +69,7 @@ export function renderBriefingDoOperador(
   const comAgora = (linhas: string[]): string =>
     (agoraBlock === '' ? linhas : [agoraBlock, '', ...linhas]).concat(idsLinhas).join('\n');
   if (declaracao === null) {
-    // Ausente ≠ vazia, de novo — e aqui a diferença vira instrução. Dizer ao
-    // modelo "não houve declaração" e pedir que ele olhe o estado é diferente de
-    // deixá-lo achar que o turno foi vazio.
+    // Ausente ≠ vazia, de novo — e aqui a diferença vira instrução.
     return comAgora([
       'The previous turn did NOT leave a statement of what happened (incomplete closing).',
       'Check the lead\'s state and record what\'s clearly pending.',
@@ -162,14 +94,7 @@ export function renderBriefingDoOperador(
 
 /**
  * O CARD do funil (`crm_leads.id`) do contato — que NÃO é o `contact_id`. As
- * ferramentas de lead do Operador operam sobre o card; sem este id o modelo
- * inventava UUIDs zerados e `crm_get_lead`/`crm_update_lead` falhavam.
- *
- * Qual card é a MESMA regra do resto do motor (`resolveActiveLeadForContact`):
- * o negócio ABERTO; ambíguo ou nenhum = `null`, e o briefing diz para não chamar
- * ferramenta de lead. "O mais recente" apontaria para um negócio perdido/ganho.
- *
- * Best-effort: falha de leitura vira `null` — mas registrada, não engolida.
+ * ferramentas de lead do Operador operam sobre o card;
  */
 export async function cardDoFunil(
   pool: Pick<pg.Pool, 'query'>,
@@ -205,11 +130,6 @@ export type DesfechoDoOperador =
 /**
  * Os NOMES das ferramentas que o turno chamou. Só os nomes: argumento carrega o
  * que o cliente disse, e isso não entra em registro nenhum.
- *
- * ⚠️ Lê `steps`, NUNCA `result.toolCalls`. No AI SDK o `toolCalls` do topo é o do
- * ÚLTIMO passo; um turno que chamou ferramenta no passo 1 e encerrou no 2
- * contaria ZERO — e zero, aqui, vira "ninguém assumiu a promessa", que é
- * exatamente o alarme falso que este conserto existe para matar.
  */
 export function nomesDasFerramentasChamadas(
   saida: {
@@ -233,26 +153,6 @@ export type DonoDaPromessa =
 /**
  * A APURAÇÃO — pura, testável sem banco, sem modelo e sem fila, como
  * `decidirSeRoda`.
- *
- * Ela existe porque o aviso da Central afirmava não-cumprimento sem nunca medir
- * nada: disparava pela CONTAGEM de promessas declaradas, que é um fato sobre o
- * Conversador, não sobre o Operador. Aqui se apura o que o sistema realmente
- * consegue saber — se **alguém ficou responsável** —, e é só isso que o texto
- * pode afirmar. Se a promessa foi CUMPRIDA, ninguém aqui sabe: agendar um
- * retorno não é cumprir.
- *
- * A precedência é o desenho, não detalhe de implementação:
- *
- * - ferramenta chamada NESTE turno vence retorno pré-existente, porque foi este
- *   turno que agiu;
- * - CASO aberto esperando uma pessoa também é dono: o Conversador pediu ajuda à
- *   equipe ("dejame confirmar con el equipo") e a pergunta já está na Central,
- *   com resumo e bloqueio. Acusar "ninguém ficou responsável" ali é falso — e
- *   foi medido em produção: o caso aberto às 02:42 e, às 02:59, o aviso de
- *   promessa sem dono para a MESMA pergunta;
- * - `operador_sem_ferramentas` vence `operador_nao_agiu` mesmo com o papel
- *   ligado, porque a AÇÃO que cabe ao dono do negócio é outra — marcar
- *   capacidades na tela, não decidir sobre este cliente.
  */
 export function apuraDonoDaPromessa(input: {
   ferramentasChamadas: readonly string[];
@@ -271,36 +171,18 @@ export function apuraDonoDaPromessa(input: {
   return { assumida: false, porque: 'operador_nao_agiu' };
 }
 
-/**
- * Lê a declaração do último checkpoint do lead.
- *
- * `null` tem DOIS significados aqui e eles não se confundem: o turno que me
- * originou não fechou (não há checkpoint com aquele `job_id`) ou o checkpoint
- * existe e não trouxe declaração (o modelo não declarou). Os dois levam o
- * Operador a RODAR, não a pular — nos dois casos ninguém avaliou o turno, que é a
- * condição em que ele mais importa.
- *
- * A leitura é pela CHAVE DO TURNO, não pelo mais recente do lead: ver
- * `checkpointDoJob`. Ler o mais recente fazia o Operador N agir sobre a
- * declaração N+1 quando uma mensagem nova chegava no meio do fechamento.
- */
+/** Lê a declaração do último checkpoint do lead. */
 export async function lerDeclaracaoDoTurno(
   db: pg.Pool,
   tenantId: string,
   leadId: string,
-  /**
-   * O job do turno do Conversador que originou este. OBRIGATÓRIO de propósito:
-   * com parâmetro opcional o compilador aceitaria o call site que esquece a
-   * chave, que é exatamente o defeito que isto conserta.
-   */
+  /** O job do turno do Conversador que originou este. OBRIGATÓRIO de propósito: */
   originJobId: string,
 ): Promise<{ declaracao: DeclaracaoDoTurno | null; houveCheckpoint: boolean }> {
   const checkpoint = await checkpointDoJob(db, tenantId, leadId, originJobId);
   if (checkpoint === null) return { declaracao: null, houveCheckpoint: false };
   if (checkpoint.declaracao === null) return { declaracao: null, houveCheckpoint: true };
   // O jsonb do banco não é confiável por vir do banco: foi escrito por um modelo.
-  // Shape quebrado é tratado como "não declarou" — a direção segura, porque leva
-  // o Operador a rodar em vez de pular.
   const parsed = declaracaoDoTurnoSchema.safeParse(checkpoint.declaracao);
   return { declaracao: parsed.success ? parsed.data : null, houveCheckpoint: true };
 }
@@ -314,9 +196,6 @@ export function decidirSeRoda(input: {
   declaracao: DeclaracaoDoTurno | null;
 }):
   // A união é DISCRIMINADA na origem em vez de `desfecho?: DesfechoDoOperador`:
-  // com o opcional, quem lê precisa de `?.` e o compilador aceita ler `porque`
-  // de um desfecho que não o tem. Aqui, `roda: false` GARANTE um desfecho de
-  // não-execução, e `roda: true` garante que não há desfecho a inspecionar.
   | { roda: true }
   | { roda: false; desfecho: Extract<DesfechoDoOperador, { tipo: 'nada_a_fazer' | 'pulado' }> } {
   if (!input.papelLigado) {
@@ -350,24 +229,12 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     });
 
     // Um humano assumiu ENTRE o turno do Conversador e este job. O Operador é
-    // enfileirado no fim daquele turno e roda depois — inclusive depois de um
-    // handoff pedido NO MEIO dele (a tool `request_human_handoff`) ou pelo botão
-    // "assumir eu" da tela. Escrever no CRM aqui seria a IA operando por cima da
-    // pessoa que assumiu, e handoff não se revoga pelo agente.
-    //
-    // A guarda é AQUI, na EXECUÇÃO, e não no enfileiramento: o estado nasce
-    // durante o turno anterior e pode mudar depois dele, então só o instante da
-    // execução lê o estado que vale. Era o único dos quatro handlers de turno sem
-    // ela — `inbound-turn` e `followup-turn` a têm, e o formato aqui é o deles
-    // (registrar o motivo e sair). Persistir o desfecho de cada caminho é
-    // trabalho separado, e vale para os quatro do mesmo jeito.
+    // enfileirado no fim daquele turno e roda depois — inclusive depois de um …
     if (
       await isLeadInHandoff(pool, tenantId, leadId, { conversationId: payload.conversation_id })
     ) {
       // Único caminho que sai SEM apurar promessa, e é deliberado: quem assumiu
-      // está com a conversa aberta na frente. Abrir um item de Central para uma
-      // pessoa que já está olhando é o alarme redundante que ensina a ignorar os
-      // outros. O desfecho vai a registro do mesmo jeito.
+      // está com a conversa aberta na frente.
       await registrarDesfecho(
         pool,
         {
@@ -389,13 +256,6 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     }
 
     // A DECLARAÇÃO É LIDA ANTES DA CONFIG, e a ordem é o conserto.
-    //
-    // Ela sai de `lead_checkpoints` e não depende de agente publicado nenhum: o
-    // fechamento do turno grava a declaração com ou sem agente. Lendo depois, o
-    // caminho `sem_agente` — que é o estado de uma instalação FRESCA, antes de
-    // alguém publicar o primeiro agente — saía antes de apurar qualquer coisa, e
-    // uma promessa feita ali não gerava rede nenhuma. Primeira impressão é onde
-    // um lead perdido custa o cliente inteiro.
     const { declaracao, houveCheckpoint } = await lerDeclaracaoDoTurno(
       pool,
       tenantId,
@@ -437,8 +297,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     }
 
     // Modo assistido NÃO barra o Operador; só a pausa barra. O que o assistido
-    // garante é na MÃO: `maoDoOperador` tira dela, no assistido, toda ferramenta
-    // que faz algo sair (`saiSemAprovacao`) — mesmo que esteja em `operator_tool_ids`.
+    // garante é na MÃO:
     if (agentConfig.pausedAt) return;
     if (agentConfig.operationRevision)
       setExecutionAgentOperation({
@@ -451,8 +310,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
 
     if (!decisao.roda) {
       // "Nada a fazer" é DECISÃO REGISTRADA, não silêncio (invariante 4 do
-      // sistema vivo). Um turno em que o Operador não agiu e ninguém soube é
-      // indistinguível de um turno em que ele falhou.
+      // sistema vivo).
       await registrarDesfecho(
         pool,
         {
@@ -479,12 +337,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     }
 
     // A MÃO do papel: só as ferramentas DELE (`operator_tool_ids`), nunca as do
-    // Conversador. `send_message` não está aqui e não pode estar — é assim que
-    // "nunca fala com o lead" deixa de ser instrução de prompt e vira ausência.
-    //
-    // Sem ferramenta configurada o papel ainda tem valor e ainda roda: ele
-    // registra a promessa em aberto. Chamar o modelo para descobrir que ele não
-    // tem mão nenhuma seria gastar a chave do self-hoster para nada.
+    // Conversador.
     let mcp: Awaited<ReturnType<typeof buildMcpTurnTools>> = null;
     const mao = maoDoOperador(agentConfig);
     if (mao.toolIds.length > 0) {
@@ -498,10 +351,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
             conversationId: payload.conversation_id,
           },
           // A ponte lê `toolIds`; o papel guarda a lista dele em
-          // `operatorToolIds`. A troca acontece AQUI, num ponto só, para que
-          // nenhum caminho do Operador alcance a lista do Conversador por
-          // engano — que seria dar a ele a mão do outro. E sem o que é
-          // `FORA_DO_OPERADOR` (a proposta nascia na primeira mensagem).
+          // `operatorToolIds`.
           mao,
           log,
           // No assistido, remota só entra se MONTOU como leitura: a marca no id
@@ -510,8 +360,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
         );
       } catch (err) {
         // Mesma doutrina do turno do Conversador: capacidade que não montou não
-        // derruba o job, mas também não morre no log de um contêiner que
-        // ninguém abre — o aviso vai para a Central.
+        // derruba o job, mas também não morre no log de um contêiner que …
         const detalhe = (err instanceof Error ? err.message : String(err)).slice(0, 200);
         log.error('capacidades do operador não montadas — o papel segue sem elas', {
           error: detalhe,
@@ -530,9 +379,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
     });
 
     // O RETORNO É CAPTURADO. Descartá-lo era a raiz de dois defeitos ao mesmo
-    // tempo: o desfecho não tinha o que persistir (virou log.info) e o aviso
-    // precisou de um proxy — a contagem de promessas DECLARADAS, que é um fato
-    // sobre o Conversador, não sobre o Operador.
+    // tempo:
     const leadCardId = mcp === null ? null : await cardDoFunil(pool, tenantId, leadId, log);
 
     // Fuso e idioma da organização numa leitura só (#4260, item 1): o system e o
@@ -550,8 +397,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
             leadId,
             jobId: job.id,
             // Atribuição de custo própria: sem isto o gasto do Operador entraria
-            // como se fosse conversa, e "quanto custa ligar o papel?" — a
-            // pergunta que o dono do negócio vai fazer — não teria resposta.
+            // como se fosse conversa, e "quanto custa ligar o papel?" — a …
             purpose: 'operator_turn',
             system: systemDoOperador(idiomaDoOperador),
             messages: [
@@ -568,14 +414,7 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
             tools: mcp.tools,
             maxSteps: agentConfig.maxSteps,
             // O modelo E o provider/credencial, sempre juntos — a regra do PR
-            // #151 (`aux-model-args.ts`). Este era o último call site que
-            // mandava só a string: com o Operador publicado em OpenAI e a org
-            // em Anthropic, o id ia para o endpoint errado e o papel morria.
-            //
-            // E `operatorModel` vazio significa "a mesma que conversa" — é o
-            // que a tela escreve no campo (`PainelDoOperador.tsx`: "A mesma
-            // que conversa (…)"). Sem o `??`, vazio caía no `default_model` da
-            // organização: o controle mostrava uma promessa e entregava outra.
+            // #151 (`aux-model-args.ts`).
             model: agentConfig.operatorModel ?? agentConfig.model,
             llmOverride: {
               provider: agentConfig.provider,
@@ -616,22 +455,10 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
   };
 }
 
-/**
- * A apuração, com a consulta de retorno vivo feita só quando ela decide algo.
- *
- * Sem promessa declarada não há dono a apurar, e a query não acontece — o papel
- * roda a cada turno e a maioria não promete nada.
- *
- * `buscaRetornoVivo` é REUSADO de `lib/followup/retorno-pg.ts` em vez de um SQL
- * novo aqui: é a mesma regra que decide se o lead tem retorno em voo no Radar de
- * Risco. Duas queries para a mesma pergunta viram, com o tempo, duas respostas.
- */
+/** A apuração, com a consulta de retorno vivo feita só quando ela decide algo. */
 /**
  * EXPORTADA so para o teste alcancar a FIACAO. A regra (`apuraDonoDaPromessa`)
- * ja tinha rede; o fio que a liga ao `buscaRetornoVivo` nao tinha — medido:
- * trocar `retorno !== null` por `false` deixava a suite INTEIRA verde (3516
- * casos, exit 0), e o comportamento restaurado era exatamente o que este PR diz
- * ter matado: a Central acusando quem acabou de agendar o retorno.
+ * ja tinha rede;
  */
 export async function apurarComRetorno(
   pool: pg.Pool,
@@ -647,9 +474,7 @@ export async function apurarComRetorno(
   },
   /**
    * Costura só para o teste alcançar o FIO. Produção nunca passa este argumento.
-   * Mock de módulo não serve aqui: o grafo já está carregado quando o caso roda,
-   * e o `criaRetornoDbPg` real acaba chamado com um pool falso — medido,
-   * `db.query is not a function`.
+   * Mock de módulo não serve aqui:
    */
   buscaRetorno: (t: string, l: string) => Promise<unknown> = (t, l) =>
     criaRetornoDbPg(pool).buscaRetornoVivo(t, l),
@@ -666,8 +491,7 @@ export async function apurarComRetorno(
 
 /**
  * O idioma da organização — ninguém está logado quando o motor escreve. Nunca
- * lança: idioma é enfeite perto do aviso, e um `select` que falhe não pode
- * impedi-lo de nascer (mesma regra do aviso de passagem, `human-handoff.ts`).
+ * lança:
  */
 async function idiomaDaOrganizacao(pool: pg.Pool, tenantId: string): Promise<Idioma> {
   try {
@@ -679,11 +503,7 @@ async function idiomaDaOrganizacao(pool: pg.Pool, tenantId: string): Promise<Idi
 
 /**
  * Há caso desta conversa esperando uma pessoa? `awaiting_human` e `escalated`
- * são os estados em que a pergunta está com a equipe; `awaiting_lead` já voltou
- * para o cliente, e resolvido/cancelado não é dono de nada.
- *
- * Falha de leitura responde `false`: na dúvida o aviso sai, que é o erro barato
- * — calar uma promessa sem dono é o caro.
+ * são os estados em que a pergunta está com a equipe;
  */
 async function temCasoAbertoPg(pool: pg.Pool, tenantId: string, conversationId: string): Promise<boolean> {
   try {
@@ -703,30 +523,6 @@ async function temCasoAbertoPg(pool: pg.Pool, tenantId: string, conversationId: 
 /**
  * O desfecho do turno do Operador vira registro — e, quando muda o que alguém
  * faria a seguir, vira linha na timeline e item na Central.
- *
- * ═══ A REGRA DE EMISSÃO, E A JUSTIFICATIVA DE CADA LINHA ═══
- *
- * **`event_log`, SEMPRE.** É o que mata o `return` mudo: um turno em que o papel
- * não agiu e ninguém soube é indistinguível de um em que ele falhou. É também o
- * que torna CONTÁVEIS as três medidas que a spec 16 §7 promete — taxa de ação
- * por turno, promessas declaradas × assumidas, e turnos em que ele quis agir e
- * não pôde. Sem uma linha por execução, nenhuma delas tem denominador.
- * `status='done'` explícito porque a linha é REGISTRO, não item de trabalho: o
- * drain só processa `event_type` com handler, e sem o `done` ela ficaria
- * `pending` para sempre fingindo backlog.
- *
- * **Timeline, só quando há promessa SEM dono.** É a disciplina do
- * `diffCheckpoint`: entra o que muda o que alguém faria a seguir, não o relato do
- * turno. Quando o Operador AGE, as ferramentas dele já emitem as atividades delas
- * (`stage_changed`, `followup_scheduled`); uma segunda linha dizendo "o Operador
- * trabalhou" é exatamente o ruído que enterra a linha que importa.
- *
- * **Central, mesmo critério, MENOS o handoff.** A Central é para o que ninguém
- * está olhando.
- *
- * Tudo best-effort: o registro não derruba o job que ele descreve. Mas o
- * silêncio também não serve — log de worker em VPS não é superfície de nada, e
- * este produto é instalado por quem nunca vai abrir um contêiner.
  */
 export async function registrarDesfecho(
   pool: pg.Pool,
@@ -773,9 +569,7 @@ export async function registrarDesfecho(
           desfecho: desfecho.tipo,
           porque: 'porque' in desfecho ? desfecho.porque : null,
           // QUAL agente. Sem esta chave a medida do papel só existe agregada por
-          // organização, e o painel que a mostra vive na página de UM agente —
-          // apontando ação de configuração para o agente errado (invariante 7:
-          // o sinal de retorno precisa ter a dimensão do atuador).
+          // organização, e o painel que a mostra vive na página de UM agente …
           agent_id: entrada.agentId,
           ferramentas_chamadas: entrada.ferramentasChamadas,
           promessas_declaradas: entrada.promessasDeclaradas,

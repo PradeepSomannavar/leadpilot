@@ -1,34 +1,4 @@
-/**
- * OS RECURSOS OPCIONAIS — a lista única de tudo que se liga e desliga.
- *
- * ─── O defeito que ela fecha ────────────────────────────────────────────────
- *
- * Pedido do mantenedor (doc 73, desenho no doc 80): "estamos acumulando muitas
- * coisas opcionais e até agora não entendi onde ficam os lugares para
- * ativar/desativar". Não existia um lugar que as juntasse: os módulos do
- * servidor moravam numa tela chamada "Comportamento", as chaves de cada empresa
- * em pelo menos nove telas, e as que dependem do servidor em tela nenhuma.
- *
- * ─── O que esta lista É, e o que ela NÃO é ──────────────────────────────────
- *
- * É o MAPA: o que cada recurso faz, quem decide, o padrão, onde se liga e, onde
- * dá para ler, se está ligado. As duas telas que a projetam
- * (`/admin/sistema` e `/app/settings/recursos`) só mostram e levam até lá.
- *
- * NÃO é um segundo caminho de escrita. Quem liga continua sendo a tela do
- * assunto (`href`); duas telas gravando a mesma chave acabariam discordando.
- *
- * ─── Por que ninguém esquece de pôr um recurso aqui ─────────────────────────
- *
- * Os módulos da instalação saem DIRETO de `MODULOS_OPCIONAIS`: o texto de cada
- * um é um `Record<ModuloOpcional, …>`, então módulo novo sem texto não compila.
- * E `tests/unit/recursos-opcionais-catalogo.test.ts` reprova porta com
- * `modulo:`/`capacidade:` no menu que não esteja aqui — o mesmo mecanismo que
- * impede tela sem porta.
- *
- * Os textos são a CHAVE em português do dicionário (`lib/i18n/dicionario.ts`);
- * quem desenha passa por `t()`/`traduzir()`.
- */
+/** OS RECURSOS OPCIONAIS — a lista única de tudo que se liga e desliga. */
 import { type Role, visibilidadeRestritaAoAtendente } from "@/lib/auth/types";
 import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS, MODULOS_OPCIONAIS_POR_FLAG, MODULOS_SO_DA_INSTALACAO, type ModuloOpcional } from "@/lib/instalacao/modulos";
 import { moduloDoCatalogo } from "@/lib/modulos/catalogo";
@@ -44,9 +14,7 @@ export type NivelDoRecurso = "instalacao" | "organizacao" | "agente" | "servidor
 
 /**
  * `varia`: vale por número, etapa ou agente — não há um "ligado" da empresa.
- * `nao_verificado`: o estado mora na tela do recurso e esta lista não o lê.
- * `nao_lido`: a leitura falhou agora. Nunca vira "desligado" — "não sei"
- * disfarçado de "desligado" faz procurar um interruptor quando o problema é o banco.
+ * `nao_verificado`:
  */
 export type EstadoDoRecurso = "ligado" | "desligado" | "varia" | "nao_verificado" | "nao_lido";
 
@@ -61,9 +29,7 @@ export interface FontesDeEstado {
   servidor: Readonly<Record<string, boolean | null>>;
   /**
    * A telefonia está em uso NESTA organização (#1290) — o mesmo sinal que decide
-   * o item Chamadas no menu (`lib/telefonia/em-uso.ts`): o tronco SIP salvo.
-   * `null` = não lido. Booleano porque a leitura compartilhada falha fechada e
-   * não distingue "desligada" de "não li" — igual a `modulosLigados()`.
+   * o item Chamadas no menu (`lib/telefonia/em-uso.ts`):
    */
   telefonia: boolean | null;
 }
@@ -128,8 +94,7 @@ const TEXTO_DO_MODULO: Record<ModuloOpcional, { nome: string; oQueFaz: string }>
     oQueFaz: "Fee contracts with installments and tracking of what's already been paid.",
   },
   // #1907 item 4 — a linha do catálogo de recursos opcionais (#1876): a
-  // comanda, o caixa e as comissões. Módulo de tabela, então o `href` do mapa
-  // (`MODULOS_OPCIONAIS_POR_FLAG`) já aponta para `/admin/modulos`.
+  // comanda, o caixa e as comissões.
   financeiro: {
     nome: "Service orders",
     oQueFaz: "The service tab: items, payment method, commissions and loyalty.",
@@ -222,9 +187,10 @@ export function portaDoModuloNaEmpresa(modulo: ModuloOpcional): { href: string; 
 
 const porFlag = (modulo: ModuloOpcional) => (MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(modulo);
 
-/** Módulo de tabela (ADR-0002) fora de `CATALOGO_DE_MODULOS` não se instala ainda
- * (`instalarModulo` o recusa): a linha mandaria a `/admin/modulos`, onde ele não está.
- * A linha volta sozinha quando o slug entra no catálogo. */
+/**
+ * Módulo de tabela (ADR-0002) fora de `CATALOGO_DE_MODULOS` não se instala ainda
+ * (`instalarModulo` o recusa):
+ */
 function moduloTemLinha(modulo: ModuloOpcional): boolean {
   return porFlag(modulo) || moduloDoCatalogo(modulo) !== undefined;
 }
@@ -357,11 +323,7 @@ const DO_SERVIDOR: RecursoOpcional[] = [
   },
   {
     // Entra aqui pelo review do #2441: a feature passa a ser visível ao dono
-    // do servidor do mesmo jeito que a voz — `JITSI_SERVER_URL` no `.env`,
-    // liga ou não, sem rebuild. A linha existe mesmo o teste não cobrando
-    // recurso que vive só em env: quem chega nesta tela é justamente para
-    // saber o que está ligado, e a videochamada não pode ser a uma que só
-    // aparece quando alguém lembra do `.env`.
+    // do servidor do mesmo jeito que a voz — `JITSI_SERVER_URL` no `.env` …
     id: "videochamada_jitsi",
     nome: "Video call (Jitsi Meet)",
     oQueFaz:
@@ -707,10 +669,7 @@ const DA_EMPRESA: RecursoOpcional[] = [
   {
     /**
      * O par da empresa para a telefonia (#1290), no molde de
-     * `propostas_da_empresa`: `telefonia_sip` é o profile do servidor, que o app
-     * não lê; ESTA linha é o que a empresa fez — salvou o tronco em
-     * `/app/settings/voip-trunk`. É o mesmo sinal que o menu lê para mostrar (ou
-     * esconder) Chamadas: uma régua, dois lugares.
+     * `propostas_da_empresa`:
      */
     id: "telefonia_da_empresa",
     nome: "Company telephony",
@@ -810,13 +769,7 @@ export const RECURSOS_OPCIONAIS: readonly RecursoOpcional[] = [
   ...DE_CADA_AGENTE,
 ];
 
-/**
- * Os módulos que a EMPRESA vê em Configurações › Recursos opcionais: todos os da
- * instalação, menos os que são decisão só de quem administra o servidor
- * (`MODULOS_SO_DA_INSTALACAO`) e os que ninguém consegue ligar ainda
- * (`MODULOS_AINDA_NAO_LIGAVEIS`): "desligado por quem administra o servidor"
- * faria a empresa pedir um interruptor que o servidor não oferece.
- */
+/** Os módulos que a EMPRESA vê em Configurações › Recursos opcionais: */
 export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS.filter(
   (r) =>
     r.nivel === "instalacao" &&
@@ -827,8 +780,7 @@ export const MODULOS_DA_EMPRESA: readonly RecursoOpcional[] = RECURSOS_OPCIONAIS
 
 /**
  * O estado de um recurso. NUNCA lança: leitura que explode vira `nao_lido`,
- * nunca "desligado" (falha aberta na informação). Recurso que exige um módulo
- * desligado no servidor fica desligado, seja qual for a chave da empresa.
+ * nunca "desligado" (falha aberta na informação).
  */
 export function estadoDoRecurso(recurso: RecursoOpcional, fontes: FontesDeEstado): EstadoDoRecurso {
   try {

@@ -1,12 +1,4 @@
-/**
- * Endereços reutilizáveis na hora de marcar.
- *
- * A lista que a tela mostra é a união de três fontes (salvos de propósito,
- * local do tipo, local de compromissos já marcados). A união mora AQUI, e não
- * na rota nem no componente: se cada um filtrasse do seu jeito, "Sala 2" e
- * "sala 2" virariam duas opções e o botão de salvar apareceria para um
- * endereço que a clínica já usa.
- */
+/** Endereços reutilizáveis na hora de marcar. */
 
 export const TETO_DE_ENDERECO = 300;
 export const TETO_DA_LISTA = 30;

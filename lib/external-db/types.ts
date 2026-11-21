@@ -1,10 +1,4 @@
-/**
- * Tipos compartilhados do conector de PostgreSQL externo.
- *
- * O schema do banco externo NÃO é espelhado em TypeScript gerado: ele muda com
- * frequência e cópia de schema envelhece. Estes tipos descrevem só o que o
- * conector precisa — a conexão decifrada e o retrato do catálogo lido ao vivo.
- */
+/** Tipos compartilhados do conector de PostgreSQL externo. */
 import type { TipoDeIdentificador } from "./schemas";
 
 /** Modos de TLS aceitos, alinhados ao CHECK de `external_db_connections.ssl_mode`. */
@@ -16,14 +10,7 @@ export type ModoDeFontes = "all" | "list";
 /** Motores aceitos, alinhados ao CHECK de `external_db_connections.db_type`. Mais motores que a API aceita hoje: ver `TIPOS_DE_BANCO_ACEITOS` em `schemas.ts`. */
 export type TipoBanco = "postgres" | "mysql";
 
-/**
- * Conexão já decifrada, pronta para abrir o pool.
- *
- * A senha vive só no escopo de quem chamou `carregarConexao()` — nunca é logada,
- * cacheada em claro ou devolvida por rota. `versao` (o `updated_at` da linha)
- * existe para invalidar o pool quando o cadastro muda: editar a conexão sem
- * derrubar o pool antigo manteria credencial velha viva em memória.
- */
+/** Conexão já decifrada, pronta para abrir o pool. */
 export interface ConexaoExterna {
   id: string;
   organizationId: string;
@@ -42,11 +29,7 @@ export interface ConexaoExterna {
   maxFilters: number;
   /** Teto de bytes da resposta devolvida ao modelo (`max_response_bytes`). */
   maxResponseBytes: number;
-  /**
-   * Qual coluna das tabelas externas guarda o telefone ou o e-mail do cliente.
-   * Durante a conversa, a consulta do agente é filtrada por ela com o dado do
-   * contato do turno; `null` = não configurada, e a consulta segue sem esse filtro.
-   */
+  /** Qual coluna das tabelas externas guarda o telefone ou o e-mail do cliente. */
   chaveDoCliente: ChaveDoCliente | null;
   /** `all` = vê tudo que o usuário do banco vê; `list` = só `fontes`. */
   sourceMode: ModoDeFontes;

@@ -1,69 +1,14 @@
-/**
- * O idioma da interface — o mínimo que faz a escolha SIGNIFICAR alguma coisa.
- *
- * ─── O que existia antes ───────────────────────────────────────────────────
- *
- * Um seletor de idioma no perfil, salvo em `user_metadata.locale`, que NINGUÉM
- * lia. Medido: nenhuma biblioteca de i18n instalada, nenhuma pasta de tradução,
- * nenhum consumidor do campo. Escolher "English (US)" não mudava uma letra.
- *
- * Isso é pior que não ter a opção: o operador escolhe, nada acontece, e ele
- * conclui que o sistema está quebrado — a mesma classe do rodapé que mostra uma
- * versão que não é a que roda.
- *
- * ─── Por que dicionário próprio, e não uma biblioteca ──────────────────────
- *
- * As bibliotecas de i18n do App Router pedem o idioma no CAMINHO da URL
- * (`/es/app/inbox`), o que mexeria em TODA rota do produto — links salvos,
- * webhooks, redirects, testes e2e. Risco enorme para uma tradução parcial.
- *
- * Aqui o idioma vem de quem está logado e o texto é resolvido em memória. Nada
- * de rota muda, e a tradução pode crescer tela a tela sem nenhuma migração.
- *
- * ─── Já foi parcial. Não é mais, e agora há um guarda dizendo isso ─────────
- *
- * Esta seção dizia, com números, que a tradução cobria "o que a equipe usa todo
- * dia — inbox, kanban, contatos, conexões" e que o resto seguia em português.
- * Era verdade quando foi escrita e venceu: o PR #352 cobriu IA e Admin, e o
- * passe seguinte fechou Agenda, Desempenho, Radar e Respostas rápidas.
- *
- * O que substitui a frase não é outro número — números envelhecem calados. É um
- * guarda: `tests/unit/i18n-espanhol-cobre-a-tela` varre o AST de toda tela e
- * reprova prosa portuguesa que não passe por `t()`, mais toda chave usada sem
- * tradução. Para saber o estado agora, rode-o; ele não tem como estar
- * desatualizado.
- *
- * A cobertura de TEXTO é completa. A de DATA não: `locale: ptBR` é passado à
- * mão em dezenas de arquivos, e trocar isso é um passe próprio. A ressalva está
- * no cabeçalho do guarda, com o comando que a re-mede.
- *
- * ─── De onde vem o idioma de quem está olhando ─────────────────────────────
- *
- * Não é só do perfil. A cadeia é `preferência da pessoa → idioma da organização
- * → padrão`, resolvida em `lib/auth/server.ts` e entregue pronta em
- * `AuthUser.idioma`. É o elo do meio que faz o idioma escolhido no instalador
- * alcançar quem entra depois e nunca abriu o próprio perfil.
- */
+/** O idioma da interface — o mínimo que faz a escolha SIGNIFICAR alguma coisa. */
 
 import { IDIOMAS_VISIVEIS, type IdiomaVisivel } from "./registro";
 
-/**
- * Os códigos que a interface serve. Derivados do registro (`./registro`): um
- * idioma `em_construcao` não entra aqui, então não é aceito na gravação, não é
- * servido na leitura e não é oferecido em tela nenhuma.
- */
+/** Os códigos que a interface serve. Derivados do registro (`./registro`): */
 export type Idioma = IdiomaVisivel["codigo"];
 export const IDIOMAS: readonly Idioma[] = IDIOMAS_VISIVEIS.map((idioma) => idioma.codigo);
 
 export const IDIOMA_PADRAO: Idioma = "en";
 
-/**
- * O que veio do perfil é um idioma que sabemos servir?
- *
- * Fecha para o padrão em vez de confiar: o campo aceita qualquer string desde
- * antes desta feature (o seletor já ofereceu `en-US`, que nunca teve tradução),
- * e um valor desconhecido chegando ao dicionário devolveria a CHAVE na tela.
- */
+/** O que veio do perfil é um idioma que sabemos servir? */
 export function normalizarIdioma(bruto: string | null | undefined): Idioma {
   return (IDIOMAS as readonly string[]).includes(bruto ?? "")
     ? (bruto as Idioma)
@@ -73,13 +18,6 @@ export function normalizarIdioma(bruto: string | null | undefined): Idioma {
 /**
  * Sinal de idioma de quem ainda não tem preferência salva: o cabeçalho
  * `Accept-Language` que o navegador manda em toda requisição.
- *
- * Não é o `normalizarIdioma` de um valor solto — aqui há uma LISTA ordenada
- * por preferência (`es-MX,es;q=0.9,en;q=0.8`), e o primeiro idioma que este
- * produto sabe servir na ordem do visitante vence, mesmo que não seja o de
- * maior `q`. Pura por design: sem `next/headers` aqui, porque este arquivo é
- * importado por componente cliente (`SeletorDeIdioma.tsx`) — quem lê o
- * cabeçalho é `idiomaDoVisitante` em `lib/i18n/idiomaAnonimo.ts`, server-only.
  */
 export function parseAcceptLanguage(header: string | null | undefined): Idioma | null {
   if (!header) return null;
@@ -103,11 +41,7 @@ export function parseAcceptLanguage(header: string | null | undefined): Idioma |
   return null;
 }
 
-/**
- * A lista de idiomas do navegador (`["es-MX", "es", "en"]`) para um idioma servido.
- * Reusa `parseAcceptLanguage` para que `es-MX` ou `es-419` caiam em `es` e não
- * no padrão, que é o que `normalizarIdioma` faria com o código regional.
- */
+/** A lista de idiomas do navegador (`["es-MX", "es", "en"]`) para um idioma servido. */
 export function idiomaDelNavegador(languages: readonly string[]): Idioma {
   return parseAcceptLanguage(languages.join(",")) ?? IDIOMA_PADRAO;
 }
@@ -115,13 +49,6 @@ export function idiomaDelNavegador(languages: readonly string[]): Idioma {
 /**
  * O idioma do DICIONÁRIO para a etiqueta BCP-47 de um DESTINATÁRIO — o `pt-PT`
  * do país de Portugal, o `es` de um país que fale espanhol.
- *
- * Não é `normalizarIdioma`: aqui a etiqueta não é uma preferência de interface
- * (que só pode ser um dos códigos servidos) e sim a LÍNGUA de um país, que pode
- * ser uma variante regional que o seletor de idioma não oferece (`pt-PT`,
- * `es-419`). A degradação é a mesma de `idiomaDelNavegador`, pela mesma razão:
- * o primário casa o idioma servido, e uma língua que o produto ainda não traduz
- * cai no padrão em vez de devolver a chave crua na tela (issue #2347, item 2).
  */
 export function idiomaDoTexto(tag: string | null | undefined): Idioma {
   return parseAcceptLanguage(tag) ?? IDIOMA_PADRAO;

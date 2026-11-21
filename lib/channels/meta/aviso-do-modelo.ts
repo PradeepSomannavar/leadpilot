@@ -1,38 +1,4 @@
-/**
- * AVISO DE STATUS DO MODELO no canal OFICIAL DIRETO (fatia 3 do #3635).
- *
- * ─── O que estava invisível ────────────────────────────────────────────────
- *
- * Quando a Meta aprova, reprova ou pausa um modelo, o CRM atualiza o espelho em
- * `meta_templates` e cala. Quem usa o canal de parceiro já recebe aviso na
- * Central (`lib/channels/zernio/avisos.ts`); quem conecta direto pela Cloud API
- * descobria a reprovação no disparo que não saiu — com a campanha montada e o
- * cliente esperando.
- *
- * ─── Por que o mesmo caminho, e não uma segunda Central ────────────────────
- *
- * O aviso é a MESMA linha de `agent_inbox_items` que o canal de parceiro usa:
- * mesma tabela, mesmo lugar na tela, mesma régua de severidade. O que muda é o
- * `kind` — e ele precisa ser próprio, por duas razões medidas:
- *
- *   - o destino do aviso de parceiro aponta para `aba=parceiro`; mandar quem
- *     tem canal oficial para a aba do parceiro é um aviso que leva ao lugar
- *     errado, que é pior que não linkar;
- *   - o dedup de lá é por (kind, título, aberto). Com um kind só para os dois
- *     canais, um modelo homônimo reprovado nas DUAS conexões da mesma empresa
- *     viraria um aviso só, e o operador consertaria o modelo errado.
- *
- * Por isso o aviso daqui nasce com `ref_kind='channel_session'` + `ref_id` da
- * conexão: o escopo é a conexão, não a organização.
- *
- * ─── Texto cru da Meta não chega ao operador ───────────────────────────────
- *
- * `rejected_reason` vem como código (`PROMOTIONAL`, `INVALID_FORMAT`…) ou como
- * frase em inglês, e o vocabulário dela é aberto. Isto traduz o que conhecemos
- * e, para o resto, diz que não veio detalhe — nunca repassa o cru: "PROMOTIONAL"
- * na Central não ensina ninguém a corrigir o texto, e frase em inglês no meio de
- * uma tela em português parece defeito nosso.
- */
+/** AVISO DE STATUS DO MODELO no canal OFICIAL DIRETO (fatia 3 do #3635). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -69,15 +35,7 @@ interface Desfecho {
   frase: string;
 }
 
-/**
- * Os desfechos que a revisão da Meta produz.
- *
- * `critical` fica para o que INTERROMPE o envio (reprovado, desativado): a
- * campanha que dependia do modelo não sai. `warn` para o que pede atenção sem
- * parar nada (pausado por qualidade, em recurso). `info` para boa notícia e
- * para o que ainda vai acontecer — marcar tudo de vermelho é o mesmo que não
- * marcar nada.
- */
+/** Os desfechos que a revisão da Meta produz. */
 const DESFECHOS: Record<string, Desfecho> = {
   APPROVED: {
     rotulo: "aprovado",
@@ -118,13 +76,7 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
 };
 
-/**
- * Motivo da recusa em português, a partir do que a Meta manda.
- *
- * O vocabulário dela é aberto e muda sem aviso; o que não está aqui vira texto
- * genérico, e é o comportamento certo: inventar tradução para um código
- * desconhecido seria adivinhar o problema do cliente.
- */
+/** Motivo da recusa em português, a partir do que a Meta manda. */
 const MOTIVOS: Record<string, string> = {
   ABUSIVE_CONTENT: "The text was considered abusive by Meta.",
   INVALID_FORMAT:
@@ -151,14 +103,7 @@ export function motivoLegivel(reason: string | null): string | null {
   return MOTIVOS[cru.trim().toUpperCase()] ?? null;
 }
 
-/**
- * O aviso deste evento — ou `null` quando não há o que avisar.
- *
- * `null` cobre DOIS casos que a rota não distingue hoje, e os dois são
- * intencionais: evento que não conhecemos (a Meta amplia o vocabulário sem
- * avisar; tratar como erro faria re-entrega em loop) e estado que não muda nada
- * para quem opera.
- */
+/** O aviso deste evento — ou `null` quando não há o que avisar. */
 export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | null {
   const desfecho = DESFECHOS[status.event?.toUpperCase() ?? ""];
   if (!desfecho) return null;
@@ -180,8 +125,7 @@ export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | n
     kind: KIND_DO_AVISO_DO_MODELO,
     severity: desfecho.severity,
     // Título curto com o que identifica o assunto na lista: nome + idioma +
-    // desfecho. É ele que o dedup usa, então precisa conter o EVENTO — um
-    // aprovado depois de um reprovado é notícia nova, não repetição.
+    // desfecho.
     title: `Modelo "${nome}" (${idioma}): ${desfecho.rotulo}`,
     body: corpo,
   };
@@ -189,14 +133,7 @@ export function avisoDoStatusDoModelo(status: StatusDoModelo): AvisoDoModelo | n
 
 export type DesfechoDoAviso = "aviso" | "aviso_repetido" | "sem_aviso" | "aviso_falhou";
 
-/**
- * Como o aviso aparece em `outcomes` da resposta do webhook.
- *
- * O desfecho do EVENTO continua sendo `modelo` (o espelho foi atualizado) e o
- * do aviso entra como sufixo. Achatar os dois num rótulo só apagaria a
- * distinção que esta mudança existe para criar: "espelho atualizado, aviso não"
- * é justamente o caso que precisa aparecer quando alguém for depurar.
- */
+/** Como o aviso aparece em `outcomes` da resposta do webhook. */
 export function desfechoDoAviso(desfecho: DesfechoDoAviso): string {
   return desfecho === "sem_aviso" ? "modelo" : `modelo:${desfecho}`;
 }
@@ -207,19 +144,7 @@ export interface AlvoDoAviso {
   channelSessionId: string;
 }
 
-/**
- * Grava o aviso na Central. NUNCA lança.
- *
- * ─── Por que engolir a falha é o certo aqui ────────────────────────────────
- *
- * Quem chama é o webhook. Um throw viraria 5xx, e a Meta re-entrega tudo que não
- * recebe 2xx — em backoff por horas. O evento é o MESMO para sempre, então a
- * falha não se conserta com re-entrega: vira auto-DDoS contra a nossa própria
- * rota. O espelho do modelo já foi atualizado antes desta chamada, que é a
- * informação que a tela usa; perder o empurrão é ruim, perder a rota é pior.
- *
- * A falha também não fica muda: vai para o log estruturado com org e conexão.
- */
+/** Grava o aviso na Central. NUNCA lança. */
 export async function avisarStatusDoModelo(
   admin: SupabaseClient,
   alvo: AlvoDoAviso,
@@ -230,8 +155,7 @@ export async function avisarStatusDoModelo(
 
   try {
     // `ref_kind`+`ref_id` são o escopo: o dedup do canal de parceiro é por
-    // título, e título igual em duas conexões da mesma empresa é o caso normal
-    // (o mesmo nome de modelo criado nos dois números).
+    // título, e título igual em duas conexões da mesma empresa é o caso normal …
     const { data: jaAberto, error: erroDaConsulta } = await admin
       .from("agent_inbox_items")
       .select("id")
@@ -246,8 +170,7 @@ export async function avisarStatusDoModelo(
 
     if (erroDaConsulta) {
       // Consulta que falha não é "já existe": seguir para o insert é escolher
-      // aviso repetido em vez de aviso nenhum — a Central ruidosa se conserta
-      // fechando um item; o aviso que não existe, ninguém sabe que faltou.
+      // aviso repetido em vez de aviso nenhum — a Central ruidosa se conserta …
       logger.error("[aviso-do-modelo] dedup não consultado", {
         organization_id: alvo.organizationId,
         channel_session_id: alvo.channelSessionId,

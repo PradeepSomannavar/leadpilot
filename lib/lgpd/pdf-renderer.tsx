@@ -1,35 +1,4 @@
-/**
- * LGPD export PDF renderer (PT-BR).
- *
- * Template para Art. 18, II — direito de acesso aos dados. Renderizado para
- * Buffer via @react-pdf/renderer e entregue ao titular via Resend.
- *
- * ── ESTE DOCUMENTO NÃO LEVA MARCA. É decisão, não esquecimento ──────────────
- *
- * O rodapé imprime o CONTROLADOR (`organizations.legal_name`) e o Encarregado
- * resolvido. Não imprime a marca do revendedor, não imprime a nossa, não leva
- * logo e não leva cor.
- *
- * O motivo: o relatório do Art. 18 II responde a um DIREITO LEGAL do titular.
- * Nomear ali o revendedor — que é OPERADOR, não controlador — inverteria os
- * papéis num documento jurídico. Trocar `DeskcommCRM` por `Vendas Turbo CRM`
- * no rodapé não é "completar o white-label": é piorar o defeito, porque hoje o
- * nome é obviamente o do software, e depois passaria a parecer a declaração de
- * quem responde pelos dados.
- *
- * Consequência boa e deliberada: a armadilha do @react-pdf não nos alcança.
- * `var(--x)` e `oklch()` renderizam PDF VÁLIDO e descartam a cor em silêncio
- * (medido: 1514 bytes contra 1538 do hex), então qualquer prova do tipo "gerei
- * o PDF e ele abriu" passaria com a marca perdida. Como o documento não recebe
- * cor de marca nenhuma, o `styles` de módulo abaixo pode continuar de módulo:
- * zero risco assumido. Não parametrize, não mova para dentro do componente.
- *
- * A tela que resolve o outro lado disto é `/app/settings/tenant` (campo "Razão
- * social"): `legal_name` nasce IGUAL a `display_name` no bootstrap
- * (`scripts/bootstrap-owner.ts`, os dois recebem `ORG_NAME`), então o caso ruim
- * aqui não é o campo vazio — é o nome fantasia impresso como razão social. Uma
- * guarda "se vazio, use X" nunca dispararia; o que resolve é preencher a tela.
- */
+/** LGPD export PDF renderer (PT-BR). */
 
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
@@ -44,15 +13,7 @@ import {
 
 import type { ExportPayload } from "./export-collector";
 
-/**
- * O vocabulário legal do PAÍS que o produto chama de padrão (issue #2344).
- *
- * O payload que este renderizador desenha não traz o código do país: o Brasil
- * é quem não declara nada (`foraDoBrasil`), e é o perfil dele que decide o
- * rótulo de quem responde pelos dados e o da citação. Quem DESenha sem perfil
- * — payload de teste, país sem registro — cai no mesmo padrão, que é o
- * vocabulário brasileiro de sempre ("Controlador", "Encarregado (DPO)").
- */
+/** O vocabulário legal do PAÍS que o produto chama de padrão (issue #2344). */
 /** O papel do responsável pelos dados: o do payload, ou o do perfil padrão. */
 function papelControlador(_data: ExportPayload): string {
   return "Controller";
@@ -63,15 +24,7 @@ function papelEncarregado(_data: ExportPayload): string {
   return "Data Protection Officer (DPO)";
 }
 
-/**
- * O que a alínea do art. 15.º em branco diz, no vocabulário do país.
- *
- * `naoInformadoPelo("Controlador")` é a constante brasileira de sempre, e o
- * Brasil é o perfil padrão: no papel dele o texto continua byte a byte o mesmo.
- * Fora dele a frase repete o nome que a lei do país dá ao papel — em Portugal
- * a seção do art. 15.º falava em "controlador", palavra que o RGPD pt-PT não
- * usa (issue #2344).
- */
+/** O que a alínea do art. 15.º em branco diz, no vocabulário do país. */
 function naoInformado(data: ExportPayload): string {
   return naoInformadoPelo(papelControlador(data));
 }
@@ -135,8 +88,7 @@ interface Props {
 
 /**
  * Sem `fuso` (Brasil) a data sai como sempre saiu. Com `fuso` (organização
- * fora do Brasil) sai no fuso DELA e com o nome do fuso escrito: um horário de
- * São Paulo apresentado como local erra 3 a 4 h em Lisboa (doc 88).
+ * fora do Brasil) sai no fuso DELA e com o nome do fuso escrito:
  */
 function formatarData(s: string | null | undefined, fuso?: string): string {
   if (!s) return "—";
@@ -156,20 +108,10 @@ function fmtMoney(cents: number | null | undefined, currency: string | null | un
 
 /**
  * A MESMA cadeia que `lib/lgpd/sla-alarm.ts:93` já usa
- * (organização acima, instalação abaixo — resolvida pelo coletor). Reusar a ordem, e não
- * inventar outra, é o que impede o documento e o alarme de apontarem para
- * encarregados diferentes na mesma organização.
- *
- * O texto anterior era `DPO: contato via canal oficial do controlador` — um
- * não-resposta num campo cuja função é dizer a quem o titular reclama.
+ * (organização acima, instalação abaixo — resolvida pelo
  */
 function encarregado(data: ExportPayload): string {
-  // O renderizador não consulta configuração: ele desenha o que recebeu. Quem
-  // resolve o encarregado (organização acima, instalação abaixo) é o coletor,
-  // que é assíncrono e já busca `dpo_email` da organização. Deixar a busca aqui
-  // obrigaria um componente de PDF a falar com o banco no meio do desenho.
-  // Sem DPO, o rodapé diz quem não informou com o nome que a lei do país dá
-  // ao papel — a mesma frase das alíneas do art. 15.º (`naoInformado`).
+  // O renderizador não consulta configuração: ele desenha o que recebeu.
   return data.dpo_email || naoInformado(data);
 }
 
@@ -191,23 +133,6 @@ const noticeStatus: Record<string, string> = {
 /**
  * O CPF que o titular informou na conversa, MASCARADO, para a linha do
  * documento no relatório (issue #2341).
- *
- * Antes esta linha dizia "valor no arquivo de dados", mas o `data.json` ficava no
- * Storage sem link no e-mail ao titular — o documento apontava para um
- * arquivo que quem o lê não tinha. A saída escolhida (uma das duas da issue) foi
- * imprimir o valor mascarado aqui mesmo. A outra — entregar o `data.json` junto
- * — veio depois (doc 103, A), com o que é da equipe tirado do arquivo
- * (`lib/lgpd/copia-do-titular.ts`); a linha mascarada ficou.
- *
- * QUAL chave: o coletor reconhece o CPF pelo TIPO da pergunta (`cpf`), mas a
- * chave onde ela grava é o operador que escolhe, e este relatório só enxerga o
- * nome da chave. Então: das chaves que contêm "cpf", valem as que trazem um
- * CPF de verdade (`tem_cpf: "sim"` não conta). Com UMA, sai a máscara. Com
- * duas ou mais valores diferentes (mesmo que uma se chame `cpf`, como
- * `cpf_responsavel` numa clínica), não há como saber qual é do titular, e sai
- * a frase sem dígito de ninguém. O conserto de verdade é o coletor expor a
- * chave que reconheceu. Sem valor achado, a frase sai SEM ponteiro: nunca o
- * texto antigo.
  */
 function cpfMascarado(contact: ExportPayload["contact"]): string {
   const campos = contact?.custom_fields ?? {};

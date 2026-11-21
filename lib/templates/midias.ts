@@ -1,34 +1,6 @@
 /**
  * AS MÍDIAS DA RESPOSTA RÁPIDA — as regras que a rota de upload, a tela de
- * criação/edição e o compositor compartilham (issue #2526), e o ÁUDIO como mais
- * um TIPO ACEITO na mesma coluna (issue #2833).
- *
- * O banco guarda a DESCRIÇÃO (`storage_path` + mime + tamanho) em
- * `message_templates.midias` (migration 0643); os BYTES ficam no bucket
- * privado `whatsapp-media`, no prefixo `<org>/templates/<template>/`, gerado
- * pela rota — nunca aceito do cliente, como já faz `lib/catalogo/fotos.ts` para
- * as fotos do produto.
- *
- * ── O áudio é tipo de `midias`, não uma coluna nova (#2833) ─────────────────
- *
- * O primeiro desenho deste PR guardava o áudio do recurso em QUATRO colunas
- * próprias (`tipo`/`media_path`/`media_mime`/`media_size_bytes`), num bucket
- * novo (`recursos-media`) e numa rota de upload paralela (`/media`). Era um
- * segundo vocabulário de mídia ao lado do primeiro — e o preço apareceu na
- * cerca: um SITE NOVO de fronteira de Storage que ninguém tinha registrado
- * (`tests/unit/identificadores-que-cruzam-fronteira.test.ts`). O mantenedor
- * apontou o caminho: o áudio entra pelo MESMO caminho de `midias`, que já gera
- * e confere o caminho do arquivo.
- *
- * Quem diz que uma entrada é áudio é o CAMINHO (`mimeDaMidia`), nunca o
- * `media_mime` da linha: a coluna é gravável pelo PostgREST, e quem LÊ confere,
- * não só quem escreve.
- *
- * O caminho é da MESMA forma da foto do produto (uuid + extensão conhecida)
- * porque é a mesma garantia que interessa: a coluna é gravável pelo PostgREST e
- * a leitura do arquivo é por service role, sem RLS — sem a conferência, um
- * caminho de outra organização gravado na linha viraria mídia alheia na tela
- * ou, na remoção, arquivo alheio APAGADO pela rota.
+ * criação/edição e o compositor compartilham (issue #2526), e o ÁUDIO como mais …
  */
 import { farejarTipo as farejarLogo, type TipoDeLogo } from "@/lib/branding/logo-arquivo";
 
@@ -46,11 +18,7 @@ export const TAMANHO_MAXIMO_DA_MIDIA = 5 * 1024 * 1024;
 
 /**
  * 16 MB: o teto de ÁUDIO do WhatsApp oficial (a mesma fonte que fixa 5 MB para
- * imagem). O de imagem NÃO serve aqui, e não é por folga: uma nota de voz de
- * 2 minutos em Opus já passa de 5 MB dependendo do bitrate, e o áudio que este
- * produto envia é justamente o gravado/exportado pelo operador. O número é o do
- * TERCEIRO (quem recebe), não um gosto nosso — acima dele o envio falha no
- * provider, depois do arquivo já estar no bucket.
+ * imagem). O de imagem NÃO serve aqui, e não é por folga:
  */
 export const TAMANHO_MAXIMO_DO_AUDIO = 16 * 1024 * 1024;
 
@@ -98,8 +66,7 @@ const FORMA_DO_ARQUIVO = new RegExp(
 
 /**
  * Quantos bytes bastam para decidir. As assinaturas de áudio cabem em 12 (o
- * `RIFF`+`WAVE` do WAV precisa pular 4 bytes); 64 dá folga e mantém a leitura
- * barata.
+ * `RIFF`+`WAVE` do WAV precisa pular 4 bytes);
  */
 const BYTES_PARA_FAREJAR = 64;
 
@@ -121,19 +88,6 @@ function comecaCom(bytes: Uint8Array, assinatura: readonly number[]): boolean {
 /**
  * O tipo de ÁUDIO real do arquivo, pela assinatura. `null` = não é áudio
  * aceito.
- *
- * ── O que NÃO entra, e por quê ──────────────────────────────────────────────
- *
- * M4A/MP4 (`ftyp`) e WebM/Matroska (EBML) ficam de fora — não por preguiça, por
- * honestidade: as duas assinaturas são as MESMAS de vídeo. Um farejador que não
- * distingue áudio de vídeo não pode ser o farejador de uma rota que promete
- * aceitar áudio; ele aceitaria o MP4 do vídeo e gravá-lo-ia como áudio. Se um
- * dia o produto precisar desses contêineres, o lugar de decidir é a leitura da
- * caixa de marca (`ftyp`/DocType), não os 4 bytes de abertura.
- *
- * A ordem importa: MP3 (11 bits de sync + layer != 0) ANTES do ADTS do AAC
- * (sync de 12 bits + layer 0). Os dois se sobrepõem em `FF Fx` e é o campo
- * layer que os separa — por isso o teste do farejador cobre os dois.
  */
 function farejarAudio(bytes: Uint8Array): TipoDeAudio | null {
   const janela = bytes.subarray(0, BYTES_PARA_FAREJAR);
@@ -158,11 +112,6 @@ function farejarAudio(bytes: Uint8Array): TipoDeAudio | null {
 /**
  * O tipo REAL da mídia que a rota vai gravar — imagem (`farejarTipo` do logo)
  * ou áudio. `null` = não é nenhum dos aceitos.
- *
- * Não tenta adivinhar o que é quando não reconhece: a lista de aceitos é
- * fechada, então "não reconheci" e "reconheci algo que não aceito" levam ao
- * mesmo lugar e distingui-los só daria ao atacante um oráculo de formato.
- * NUNCA lê `file.type` nem a extensão do nome que o cliente mandou.
  */
 export function farejarTipoDeMidia(bytes: Uint8Array): TipoDeMidia | null {
   return farejarLogo(bytes) ?? farejarAudio(bytes);
@@ -183,12 +132,7 @@ export function prefixoDoTemplate(orgId: string, templateId: string): string {
   return `${orgId}/templates/${templateId}/`;
 }
 
-/**
- * O caminho é DESTE template e tem a forma exata que a rota gera?
- *
- * Vale para quem grava (PATCH) e para quem apaga (DELETE): sem isto, um
- * `storage_path` de outra org enviado no corpo apagaria arquivo alheio.
- */
+/** O caminho é DESTE template e tem a forma exata que a rota gera? */
 export function midiaPertenceAoTemplate(
   caminho: string,
   orgId: string,
@@ -209,30 +153,14 @@ export function ehMidiaDeAudio(midia: { storage_path: string }): boolean {
   return mimeDaMidia(midia.storage_path).startsWith("audio/");
 }
 
-/**
- * A entrada de áudio de uma lista de mídias — a PRIMEIRA, na ordem gravada.
- *
- * Um recurso de áudio é um template cujo `midias` carrega o arquivo; a barra de
- * recursos pergunta aqui para escolher o ícone (🎧) do botão — o caminho de
- * escolha é o MESMO `applyTemplate` do `/`, que não precisa desta resposta.
- * `undefined` = recurso de texto (ou template antigo, sem mídia nenhuma).
- */
+/** A entrada de áudio de uma lista de mídias — a PRIMEIRA, na ordem gravada. */
 export function midiaDeAudioDe(
   midias: readonly { storage_path: string }[] | null | undefined,
 ): MidiaDeTemplate | undefined {
   return (midias ?? []).find(ehMidiaDeAudio) as MidiaDeTemplate | undefined;
 }
 
-/**
- * A lista nova que a tela mandou no PATCH: só mantém e remove, nunca acrescenta.
- *
- * Mídia nova entra pelo upload, que é quem confere os bytes. Aceitar um
- * caminho inédito aqui seria aceitar um arquivo que ninguém conferiu — ou de
- * outro template. Espelha `conferirNovaOrdem` das fotos do produto.
- *
- * `mantidas` são as entradas da LINHA (na ordem pedida), não as do corpo: o
- * mime e o tamanho foram gravados pelo upload, e o PATCH não os reescreve.
- */
+/** A lista nova que a tela mandou no PATCH: só mantém e remove, nunca acrescenta. */
 export function conferirMidias(
   atual: readonly MidiaDeTemplate[],
   nova: readonly MidiaDeTemplate[],

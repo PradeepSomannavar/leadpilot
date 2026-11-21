@@ -1,25 +1,4 @@
-/**
- * O catálogo das chaves da instalação — o que a tela mostra, em português.
- *
- * ── Por que um catálogo declarativo, e não a lista de `lib/env.ts` ───────────
- *
- * `lib/env.ts` fala com o programa; esta tela fala com uma pessoa que comprou
- * uma VPS. `RESEND_API_KEY` não diz nada a ela; "Chave do serviço de e-mail"
- * diz. Sem esta camada, o painel seria um editor de arquivo `.env` com outra
- * fonte — que é justamente o que ela não consegue usar hoje.
- *
- * ── A regra que decide o campo `controle` ────────────────────────────────────
- *
- * `edita` SÓ para chave cujo código de produção JÁ lê pelo resolvedor
- * (`valorDaInstalacao`). Enquanto o call site continuar lendo `env.X`, gravar no
- * banco não tem efeito nenhum — e um campo que aceita e ignora é PIOR que campo
- * ausente: ele mente com aparência de funcionar. Este projeto já pagou essa
- * conta uma vez, com cinco controles decorativos num PR.
- *
- * Por isso a lista de `edita` é curta de propósito e cresce junto com os call
- * sites, nunca antes deles. `tests/unit/painel-nao-promete-o-que-nao-cumpre.test.ts`
- * reprova quem adicionar `edita` sem trocar o call site.
- */
+/** O catálogo das chaves da instalação — o que a tela mostra, em português. */
 
 import { CHAVES_DE_CANAL_DA_INSTALACAO } from "@/lib/channels/chaves-da-instalacao";
 
@@ -56,24 +35,10 @@ export interface ChaveDaInstalacao {
   readonly chave: string;
   /**
    * QUAL TELA mostra esta chave. O padrão é a tela de Credenciais
-   * (`/admin/configuracao`); `"email"` a leva para `/admin/email`, ao lado do
-   * servidor SMTP.
-   *
-   * Existe por decisão de produto (DEC-009, opção A), não por arquitetura:
-   * "como o meu servidor manda e-mail" é UM assunto, e estava dividido em duas
-   * telas — o servidor próprio numa, o serviço externo na outra. Quem instala
-   * abria "E-mail", não achava a chave do serviço externo e concluía que ele
-   * não era suportado.
-   *
-   * ⚠️ O que muda é o LUGAR, e só. A linha continua em `platform_config`, com a
-   * mesma ação de servidor, o mesmo cofre e o mesmo catálogo: duas telas
-   * mostram campos diferentes do MESMO mecanismo, e nenhuma opção aparece em
-   * duas. Se um dia aparecer, o defeito não é de tela — é de catálogo.
+   * (`/admin/configuracao`);
    */
-  //
   // `"cobranca"` (spec da cobrança do revendedor §10): as chaves da cobrança
-  // moram em `/admin/cobranca`, e SÓ a Conexão e a Régua as escrevem — as ações
-  // genéricas de configuração as recusam.
+  // moram em `/admin/cobranca`, e SÓ a Conexão e a Régua as escrevem — as ações …
   readonly telaDona?: "credenciais" | "email" | "cobranca";
   readonly rotulo: string;
   /** O que é, para quem não programa. Uma frase. */
@@ -88,24 +53,12 @@ export interface ChaveDaInstalacao {
 }
 
 /**
- * ── A PRIMEIRA LEVA EDITÁVEL ────────────────────────────────────────────────
- *
  * E-mail e contatos, e a escolha não é arbitrária: a doutrina de QA do projeto
- * manda testar "com os envs opcionais AUSENTES (ex.: sem `RESEND_API_KEY`) — é o
- * estado real de um primeiro deploy, e é onde moram os piores bugs de primeira
- * impressão". Ou seja: é exatamente a configuração que falta em toda instalação
- * nova e que hoje exige SSH.
- *
- * As credenciais de IA NÃO entram nesta leva, e o motivo é bom: elas já têm um
- * caminho próprio e mais rico (`ai_provider_credentials`, cifradas POR
- * ORGANIZAÇÃO, com escada de resolução). Duplicá-las aqui criaria duas respostas
- * para "qual chave vale", que é como se cria um bug que ninguém consegue depurar.
+ * manda testar "com os envs opcionais AUSENTES (ex.:
  */
 /**
  * As chaves de CANAL vêm de `lib/channels/`, e não estão escritas aqui de
- * propósito: o nome delas é o nome do provider, e a doutrina `restricao-de-canal`
- * (vigiada por `pnpm lint:channels`) proíbe nomeá-lo fora daquela fronteira.
- * Este arquivo as consome como DADOS — continua sem nomear ninguém.
+ * propósito:
  */
 const DE_CANAL: readonly ChaveDaInstalacao[] = CHAVES_DE_CANAL_DA_INSTALACAO.map((c) =>
   c.comoTrocar
@@ -171,11 +124,8 @@ export const CATALOGO_DA_INSTALACAO: readonly ChaveDaInstalacao[] = [
     controle: "edita",
   },
 
-  // ── COBRANÇA DOS SEUS CLIENTES (spec cobrança do revendedor §10) ─────────
   // Moram em /admin/cobranca. A Conexão é a ÚNICA escritora do provedor e das
-  // credenciais (confere a chave, registra o webhook, recusa trocar o provedor
-  // de quem tem assinatura viva); a Régua, da tolerância. Os leitores
-  // (`lib/cobranca/configuracao.ts`) ignoram o `.env`: só vale o que a tela gravou.
+  // credenciais (confere a chave, registra o webhook, recusa trocar o provedor …
   {
     chave: "COBRANCA_PROVEDOR",
     rotulo: "Your customers' billing provider",

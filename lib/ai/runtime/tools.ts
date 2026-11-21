@@ -1,16 +1,4 @@
-/**
- * In-process MCP-tool bridge for the agent runtime (S-13.08).
- *
- * The agent runtime does NOT round-trip through `/api/mcp`; instead it pulls
- * tool definitions from the same catalog (`lib/mcp/tools/index.ts`) and wraps
- * each as an AI SDK `Tool`. Audit, role/scope checks, and PII redaction stay
- * identical because we reuse `auditMcpToolCall` and `ensureRole/ensureScope`.
- *
- * The handoff tool (`crm_request_human_handoff`) is special: when the agent
- * calls it, the runtime needs to know mid-flight so it can short-circuit the
- * loop. We wrap that tool's execute to publish a one-shot signal via
- * `runtimeHandoffSignal`, which `runAgent` checks after each step.
- */
+/** In-process MCP-tool bridge for the agent runtime (S-13.08). */
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -65,18 +53,11 @@ export interface PickToolsInput {
   toolIds: string[];
   handoffToolEnabled: boolean;
   proposalAiDraftEnabled?: boolean;
-  /**
-   * Funis em que ESTE agente pode escrever (`ai_agent_versions.pipeline_ids`).
-   *
-   * `?? []` no chamador, e vazio significa NENHUM: o clone que ainda não aplicou
-   * a migration 0125 nasce fechado, pela mesma razão de `operator_tool_ids` — a
-   * direção segura é agir de menos.
-   */
+  /** Funis em que ESTE agente pode escrever (`ai_agent_versions.pipeline_ids`). */
   pipelineIds?: readonly string[];
   /**
    * Módulos opcionais LIGADOS na instalação (`modulosLigados()`). Ausente vale
-   * como nenhum: capacidade de módulo não entra no turno sem que o chamador
-   * tenha perguntado — a direção segura, como a de `pipelineIds`.
+   * como nenhum:
    */
   modulosLigados?: readonly ModuloOpcional[];
   /**
@@ -86,25 +67,11 @@ export interface PickToolsInput {
   capacidadesLigadas?: readonly CapacidadeDaOrganizacao[];
   /** Mutable signal — runtime checks after each step. */
   handoffSignal: RuntimeHandoffSignal;
-  /**
-   * O CONTATO que este turno atende, quando o turno é de uma conversa.
-   *
-   * No motor do agente, "lead" é o CONTATO (`job.contact_id`), e é esse id que o
-   * modelo vê rotulado como lead. As ferramentas do catálogo chamam de
-   * `lead_id` o NEGÓCIO (`crm_leads.id`). Medido em produção: o assistente
-   * fechou um pedido e chamou `crm_update_lead` duas vezes com o id do contato
-   * — as duas recusadas, e o pedido confirmado ficou sem valor. Com o contato
-   * do turno à mão, esse id é traduzido para o negócio aberto dele.
-   */
+  /** O CONTATO que este turno atende, quando o turno é de uma conversa. */
   contatoDoTurno?: string;
   /**
    * Servidor MCP externo REGISTRADO pela instalação, já com as ferramentas que
    * ele anunciou (#2147).
-   *
-   * Ausente = não existe servidor: o catálogo compilado continua sendo a
-   * única fonte de tool do turno, sem nenhuma chamada de rede. Quem monta é
-   * `carregarServidorMcpExternoDoTurno`, ANTES daqui — descobrir é rede e este montador
-   * é síncrono.
    */
   servidorMcpExterno?: ServidorMcpExternoMontado;
   /**
@@ -114,46 +81,22 @@ export interface PickToolsInput {
   servidoresDoAgente?: readonly ServidorDoAgenteNoTurno[];
   /**
    * Coletor: recebe o nome de cada remota do `servidorMcpExterno` MONTADA como
-   * LEITURA (`category: "read"` de `definirFerramentasRemotas`). Quem passa é
-   * o turno, que registra o resultado delas como evidência da conferência de
-   * promessa. Os servidores do agente ficam fora de propósito. Ausente =
-   * ninguém pergunta.
+   * LEITURA (`category: "read"` de `definirFerramentasRemotas`).
    */
   leiturasRemotas?: Set<string>;
   /**
    * Só monta remota que montou como LEITURA (as duas metades: marca `leitura`
-   * em `tool_ids` E `readOnlyHint` do servidor). É a mão do Operador no modo
-   * assistido: a marca no id sozinha é escolha de configuração, e o assistido
-   * promete que nada sai sem aprovação. Ausente = como sempre.
+   * em `tool_ids` E `readOnlyHint` do servidor).
    */
   remotasSoLeitura?: boolean;
   /**
    * O PREDICADO ÚNICO do efeito deste turno (#3333) — ver
    * `lib/ai/runtime/efeito-das-escritas.ts`.
-   *
-   * Esta ponte é o ÚNICO ponto que sabe o desfecho de uma escrita (ela decide o `success`
-   * do audit depois do escopo de contato, do negócio do turno, do escopo de funil, da
-   * recusa do handler e da escrita sem desfecho). Por isso é ELA que responde à pergunta
-   * "esta ação já produziu efeito?", uma vez por saída, em vez de cada call site
-   * reimplementar "deu certo?".
-   *
-   * Ausente = ninguém pergunta: um chamador que não conhece o campo simplesmente não
-   * registra desfecho. A direção segura aqui é NÃO registrar — o que desarma um gate,
-   * nunca libera uma escrita.
    */
   efeitos?: EfeitoDasEscrituras;
 }
 
-/**
- * `lead_id` que é o id do CONTATO do turno → o negócio ABERTO desse contato.
- *
- * Só o contato do turno, e só quando o negócio aberto é um só: com dois
- * abertos a escolha não é do runtime e o id segue como veio, para a recusa de
- * sempre. Quem recusa é o guarda abaixo, não `resolveActiveLeadForContact` —
- * ela só chama de ambíguo o EMPATE de atividade; fora dele, escolhe o mais
- * recente, e uma escrita (valor, ganho/perdido) cairia num cartão por palpite.
- * Falha de leitura também devolve o id intacto.
- */
+/** `lead_id` que é o id do CONTATO do turno → o negócio ABERTO desse contato. */
 export async function leadIdDoContatoDoTurno(
   supabase: SupabaseClient,
   organizationId: string,
@@ -176,22 +119,6 @@ export async function leadIdDoContatoDoTurno(
 /**
  * Uma ESCRITA do agente numa conversa só mira um negócio DO CONTATO desta
  * conversa.
- *
- * `leadIdDoContatoDoTurno`, logo acima, conserta a confusão contato × negócio.
- * Ficavam dois casos de fora, e o segundo é o que faz dano calado:
- *
- *  1. o id INVENTADO. Medido em produção (2026-09-15): o assistente ouviu "sim,
- *     já tenho os textos", chamou `crm_update_lead` com a chave certa e um
- *     `lead_id` que não existe em lugar nenhum. O escopo recusou, e a
- *     resposta do cliente se perdeu.
- *  2. o id REAL de OUTRO cliente, no mesmo funil. O escopo aprova (o funil é
- *     do agente), a escrita acontece, a auditoria grava sucesso — e o dado de
- *     um cliente vai para a ficha de outro, sem erro para ninguém investigar.
- *
- * A regra segue a de `leadIdDoContatoDoTurno`: o runtime não escolhe por
- * palpite. Um negócio deste contato segue como veio; fora dele, só se troca
- * quando o contato tem UM negócio aberto; com nenhum ou vários, recusa com o
- * motivo, em texto, para o modelo seguir a conversa.
  */
 export async function negocioDaEscritaDoTurno(
   supabase: SupabaseClient,
@@ -241,12 +168,6 @@ const PREPARAR_PROPOSTA_TOOL_NAME = "crm_preparar_proposta";
 
 export function shapeToZodObject(shape: Record<string, z.ZodTypeAny>): z.ZodTypeAny {
   // The MCP tool inputSchema is a Zod *raw shape* (object of zod types).
-  //
-  // Shape VAZIO vira registro livre, e não `z.object({})`: um servidor MCP
-  // externo pode anunciar ferramenta sem `properties` (#2147), e `z.object({})`
-  // faria o Zod DESCARTAR todo argumento antes do handler ver — a chamada
-  // sairia vazia para o ERP, sem erro em lugar nenhum. Nenhuma tool compilada
-  // tem shape vazio, então isto só muda o que é novo.
   if (Object.keys(shape).length === 0) return z.record(z.string(), z.unknown());
   return z.object(shape);
 }
@@ -258,15 +179,8 @@ function wrapMcpTool(
 ): Tool {
   const inputSchema = shapeToZodObject(def.inputSchema as Record<string, z.ZodTypeAny>);
 
-  // ── A RESPOSTA ÚNICA PARA "ESTA AÇÃO JÁ PRODUZIU EFEITO?" (#3333) ────────
-  //
   // Toda saída desta ponte que ENCERRA uma escrita passa por aqui, com o MESMO
-  // desfecho que já vai para o `api_audit_log`: o efeito não é uma segunda
-  // opinião sobre "deu certo?", é a que já existe, publicada para quem produz a
-  // fala (`guardrails/before-send.ts`, gate `registro_sem_efeito`).
-  //
-  // Leitura (`read`) não registra: ela não cria registro nenhum, e o predicado é
-  // sobre o que passou a existir.
+  // desfecho que já vai para o `api_audit_log`:
   const anotarEfeito = (desfecho: DesfechoDaEscrita): void => {
     if (def.category === "read") return;
     input.efeitos?.registrar(def.name, desfecho);
@@ -274,9 +188,7 @@ function wrapMcpTool(
 
   /**
    * A ESCRITA de servidor MCP externo (#4445) — a única que não grava registro
-   * do CRM e a única que depende de liberação explícita para rodar no
-   * atendimento. A leitura remota não entra: ela já é escopada pela identidade
-   * do contato (`carregar.ts`).
+   * do CRM e a única que depende de liberação explícita para rodar no …
    */
   const escritaRemota = def.remotoExterno !== undefined && def.category !== "read";
 
@@ -287,18 +199,8 @@ function wrapMcpTool(
       const startedAt = Date.now();
       const geracaoDaAgenda = ESCRITAS_DE_AGENDAMENTO.has(def.name)
         ? input.efeitos?.iniciarAgendamento() : undefined;
-      // ── O UUID QUE O MODELO INVENTA PARA "NÃO SEI" ────────────────────────
-      //
       // Aqui, na fronteira, e não em cada handler. Medido em produção: um
-      // agente mandou `owner_user_id: "00000000-…"` num campo OPCIONAL, o
-      // `?? tipo.default_owner_user_id` do outro lado não caiu no default
-      // porque o valor não era `undefined`, e a agenda de um usuário que não
-      // existe voltou vazia. A paciente ficou sem consulta e a chamada está no
-      // audit com `success: true` — não havia erro para investigar.
-      //
-      // O catálogo tem 28 campos de uuid que aceitam ausência, e todos vazavam
-      // a mesma sentinela. Consertar por handler seria consertar por instância:
-      // o 29º nasceria fora. Ver `lib/mcp/uuid-de-aterro.ts`.
+      // agente mandou `owner_user_id:
       const higiene = higienizarUuidsDeAterro(
         def.inputSchema as Record<string, z.ZodTypeAny>,
         (args ?? {}) as Record<string, unknown>,
@@ -320,21 +222,13 @@ function wrapMcpTool(
       }
       // O que vai ao audit não é necessariamente o que vai ao handler: a tool
       // pode declarar como tirar PII dos args (ex.: valores de filtro).
-      //
-      // Na ESCRITA de servidor MCP externo (#4445) quem manda é o resumo: o
-      // argumento é o que o cliente ditou na conversa (nome, documento,
-      // endereço) e a chave pode ter qualquer nome — o `redactArgs` do audit só
-      // protege um punhado de nomes conhecidos. Vai FORMA (campo, tipo, tamanho,
-      // identificador curto), nunca o payload inteiro.
       const argsAudit = def.redigirParaAuditoria
         ? def.redigirParaAuditoria(argsRecord)
         : def.remotoExterno && def.category !== "read"
           ? resumirArgumentosDaEscrita(argsRecord)
           : argsRecord;
       // A conexão do servidor externo (#4445) — em toda saída do audit desta
-      // chamada, inclusive nas recusas: `metadata.conexao` é o que diz de qual
-      // sistema de fora veio a escrita (nome igual em duas conexões não é a
-      // mesma coisa).
+      // chamada, inclusive nas recusas:
       const desfechoExterno = (desfecho: "ok" | "negado" | "erro_externo") =>
         def.remotoExterno === undefined ? {} : { desfecho, conexao: def.remotoExterno.conexao };
       if (higiene.descartados.length > 0) {
@@ -349,24 +243,8 @@ function wrapMcpTool(
         ensureScope(input.auth.scopes, def.requiresScope);
         ensureRole(input.auth.role, def.requiresRole);
 
-        // ── A LIBERAÇÃO EXPLÍCITA DA ESCRITA REMOTA (#4445) ──────────────────
-        //
         // Durante o atendimento, ferramenta de ESCRITA de servidor MCP externo
-        // só roda quando a organização a liberou POR NOME e POR CONEXÃO
-        // (`organizations.settings.mcp_externo_escrita`, lida por
-        // `escrita-liberada.ts`). A lista é explícita: curinga não é expandido —
-        // ele cai fora na leitura, e o nome que ele pretendia liberar continua
-        // recusado aqui.
-        //
-        // A recusa é NOMEADA (`escrita_nao_liberada`, com ferramenta e conexão
-        // na mensagem) e sobe para o modelo como texto, não como exceção: ele
-        // aprende que a ação depende de configuração e segue a conversa, em vez
-        // de repetir a chamada ou inventar que reservou.
-        //
-        // A escrita DELEGADA ao contato fica de fora: ela não usa a chave da
-        // empresa, e sim o token do próprio contato, concedido por ele no
-        // step-up (`do-agente/`). Quem consente ali é o dono da conta no
-        // terceiro, não a lista da organização.
+        // só roda quando a organização a liberou POR NOME e POR CONEXÃO …
         if (
           input.contatoDoTurno &&
           escritaRemota &&
@@ -387,16 +265,8 @@ function wrapMcpTool(
           return recusaDaEscritaNaoLiberada(def.name, def.remotoExterno?.conexao ?? "desconhecida");
         }
 
-        // ── DE QUEM É O REGISTRO QUE ESTA ESCRITA ALCANÇA — do contato do turno
-        //
         // `write` E `handoff`: a passagem também age sobre uma conversa. A regra
-        // e o mapa campo → dono moram em `escopo-das-escritas.ts`; o `lead_id`
-        // segue com a guarda logo abaixo. Sem contato do turno, nada muda.
-        //
-        // A escrita de servidor MCP EXTERNO fica FORA desta conferência (#4445):
-        // ela não grava registro do CRM — acontece no sistema do terceiro, com a
-        // identidade e a chave daquele sistema. Quem a governa é a liberação
-        // explícita logo acima (e, no caso delegado, o token do próprio contato).
+        // e o mapa campo → dono moram em `escopo-das-escritas.ts`;
         if (
           input.contatoDoTurno &&
           def.category !== "read" &&
@@ -424,28 +294,13 @@ function wrapMcpTool(
           }
         }
 
-        // ── DE QUE NEGÓCIO É ESTA ESCRITA — do contato da conversa ──────────
-        //
         // Só ESCRITA (`write` e `handoff`): `crm_list_followups`, `crm_list_appointments` e irmãs têm
-        // `lead_id` e são leituras; trocar ali faria o modelo perguntar por um
-        // negócio e receber outro. Só com contato do turno — que o turno de
-        // atendimento E o do Operador recebem (`operator-turn.ts` passa
-        // `contactId: job.contact_id`): a rota HTTP e as automações seguem com o
-        // `lead_id` de quem chamou. Antes do escopo, para o escopo julgar o
-        // negócio que de fato vai ser escrito.
-        //
-        // A LEITURA não traduz — ela ESCOPA, e o faz no handler, com o
-        // `ctx.contatoDoTurno` que passamos na chamada abaixo (#2158): trocar o
-        // id mudaria a pergunta do modelo, escopar muda só quem a resposta
-        // alcança. Quem recebe identificador de contato e é do turno segue
-        // abrindo; quem é de outro cliente é recusado com o motivo em texto.
+        // `lead_id` e são leituras;
         if (
           input.contatoDoTurno &&
           def.category !== "read" &&
           // `lead_id` de ferramenta remota é id DO SISTEMA DE FORA (#4445), não
-          // uuid de `crm_leads`: traduzir ali trocaria o argumento do terceiro
-          // por um negócio do CRM — ou recusaria a escrita por um id que nunca
-          // foi do CRM.
+          // uuid de `crm_leads`:
           def.remotoExterno === undefined &&
           typeof argsRecord.lead_id === "string"
         ) {
@@ -477,22 +332,14 @@ function wrapMcpTool(
           }
         }
 
-        // ── ESCOPO DE FUNIL (spec 17 passo 3) ────────────────────────────────
-        //
         // Aqui, e não dentro de cada handler: `moveLeadHandler` e irmãos servem
-        // o agente, a rota HTTP sob sessão E as automações. Um gate lá dentro
-        // cobraria de uma regra de automação cujo funil foi escolhido por um
-        // humano de propósito, e de um atendente fazendo o trabalho dele.
-        //
-        // Este ponto sabe que quem age é o AGENTE — é o que torna a restrição
-        // aplicável sem atingir quem não deve ser atingido.
+        // o agente, a rota HTTP sob sessão E as automações.
         const veredito = await podeChamarFerramenta({
           ferramenta: def.name,
           argumentos: argsRecord,
           escopo: input.pipelineIds,
           // A escrita delegada ao contato age na conta DELE no terceiro, não em
-          // negócio do CRM: não há funil a escopar (e ela nunca é classificada
-          // em `ALVO_DE_FUNIL`, que a recusaria por vacuidade).
+          // negócio do CRM:
           ehEscrita:
             def.category === "write" &&
             def.escritaDelegadaAoContato !== true &&
@@ -505,24 +352,11 @@ function wrapMcpTool(
               .eq("id", leadId)
               .maybeSingle();
             // `throw` e não `null`: erro de consulta precisa virar
-            // `indisponivel` lá dentro, nunca "fora do escopo". Traduzir falha
-            // de banco em recusa de permissão ensinaria ao modelo que o card
-            // não é dele, e ele pararia de tentar para sempre.
+            // `indisponivel` lá dentro, nunca "fora do escopo".
             if (error) throw new Error(error.message);
             return (data as { pipeline_id: string } | null)?.pipeline_id ?? null;
           },
-          /**
-           * O negócio ABERTO de um contato — para `funil_vem_do_contato`.
-           *
-           * A agenda opera por CONTATO (quem é atendido), não por lead. Sem este
-           * resolvedor, `crm_book_appointment` só poderia ser `sem_funil` e o escopo
-           * não valeria para ela em caso nenhum.
-           *
-           * ⚠️ A DECISÃO de qual negócio é do contato NÃO nasce aqui: é de
-           * `resolveActiveLeadForContact`, a MESMA que o roteamento de atividade usa.
-           * Reimplementar "qual negócio da pessoa está em jogo" faria o escopo e a
-           * timeline discordarem sobre o mesmo cliente.
-           */
+          /** O negócio ABERTO de um contato — para `funil_vem_do_contato`. */
           resolveLeadDoContato: async (contactId) => {
             const { data, error } = await input.supabase
               .from("crm_leads")
@@ -552,21 +386,13 @@ function wrapMcpTool(
             errorMessage: `escopo_de_funil:${veredito.motivo}`,
           });
           // Devolve TEXTO em vez de lançar: o modelo lê, entende por que foi
-          // recusado e segue a conversa. Uma exceção viraria erro de execução e
-          // o turno morreria — para o cliente, o assistente teria emudecido.
+          // recusado e segue a conversa.
           anotarEfeito("falhou");
           return { permitido: false, motivo: veredito.motivo, mensagem: explicacao };
         }
 
         // O contato do turno como CONTEXTO ao lado de `ctx.organizationId`, e
-        // não como argumento que o modelo escreve: é o handler que precisa
-        // saber com quem a conversa está, e quem sabe é o runtime. Injetado
-        // aqui, no único ponto que tem `input`, para valer para todo chamador
-        // de `pickToolsFromMcp` — quem não tem contato de turno (rota HTTP,
-        // MCP externo, agente sem conversa) continua com o ctx de antes (#2158).
-        // Depois da tradução contato → negócio: ids diferentes podem mirar o mesmo card.
-        // Aguarda TODAS as escritas do handler, inclusive atividade que troca updated_at.
-        // A trava otimista nativa continua recusando interferência humana real.
+        // não como argumento que o modelo escreve:
         const result = await executarEscrita(
           chaveDaEscritaDoNegocio(input.ctx.organizationId, def, argsRecord),
           async () => {
@@ -588,39 +414,12 @@ function wrapMcpTool(
         }
 
         // "Não achei" NÃO é sucesso (#484).
-        //
-        // A tool declara (`motivoDoVazio`) quando a resposta é um vazio: a busca
-        // de produtos que não achou nada terminava bem e era auditada com
-        // `success: true`, então o painel de capacidades contava `falhas: 0` —
-        // "nenhuma falha" — enquanto o agente nunca achava um produto. O número
-        // não mentia; ele não existia. Aqui o vazio declarado vira
-        // `success: false` e o motivo sobe em `metadata.desfecho`/`metadata.motivo`,
-        // que é o que separa "não achei" de "quebrou" no dado gravado.
-        //
-        // Só quem declara é afetado: sem `motivoDoVazio` nada muda.
         const motivoDoVazio = def.motivoDoVazio?.(result) ?? null;
 
         // O TERMO desta chamada, quando a tool declara um (#484, caminho 2).
-        //
-        // É o que deixa a leitura no painel contar "não achei POR TERMO" — a
-        // lista de compras do dono da loja — em vez de só "falhou por tool". O
-        // termo sobe mesmo quando a busca ACHOU: total × falhas por termo é o
-        // sinal que separa "termo difícil" de "termo que não existe", e só as
-        // falhas mostrariam o termo sem a régua dele. Sem `termoBuscado` nada
-        // muda — a chave nem aparece no `metadata` (mesma disciplina do motivo).
         const termoBuscado = def.termoBuscado?.(argsRecord as never) ?? null;
 
-        // Recusa devolvida PELO HANDLER também não é sucesso (#2158, #4342): a
-        // ficha de outro cliente recusada em `crm_get_contact`, a escrita de
-        // funil e QUALQUER tool que recuse no formato do catálogo
-        // (`{ erro, mensagem }`) voltam no mesmo formato e entram no audit como
-        // recusa — `success: false`, o CÓDIGO em `error`/`motivo` —, senão a
-        // recusa some contada como acerto e o gate `registro_sem_efeito` lê
-        // `produziu_efeito` numa chamada que não criou nada.
-        //
-        // A régua é UMA (`lib/mcp/desfecho-da-chamada.ts`), a mesma do traço e
-        // da rota MCP externa: antes daqui, só `{ permitido: false }` era
-        // reconhecido, e o formato real das tools passava por sucesso.
+        // Recusa devolvida PELO HANDLER também não é sucesso (#2158, #4342):
         const recusa = recusaDaChamada(result);
         if (recusa !== null) {
           void auditMcpToolCall({
@@ -665,13 +464,10 @@ function wrapMcpTool(
           success: false,
           errorMessage: message,
           // O terceiro não respondeu, recusou ou estourou o tempo: `erro_externo`
-          // é o desfecho que separa "o ERP falhou" de "a configuração recusou"
-          // (`negado`) na trilha (#4445).
+          // é o desfecho que separa "o ERP falhou" de "a configuração recusou" …
           ...desfechoExterno("erro_externo"),
         });
-        // Escrita sem desfecho NÃO é falha: ninguém sabe se ela aconteceu. O predicado
-        // guarda a diferença (`incerto`) porque o ensino do veto muda — em `falhou` a fala
-        // pode dizer "não registrei"; em `incerto` ela não pode afirmar nem negar.
+        // Escrita sem desfecho NÃO é falha: ninguém sabe se ela aconteceu.
         anotarEfeito(err instanceof EscritaDoNegocioSemDesfechoError ? "incerto" : "falhou");
         if (err instanceof EscritaDoNegocioSemDesfechoError) {
           logger.error("escrita do negócio sem desfecho; novas escritas recusadas", {
@@ -687,10 +483,7 @@ function wrapMcpTool(
           };
         }
         // Recusa por papel/scope NAO e erro de execucao — e defeito de
-        // configuracao: o humano ligou a capacidade na tela e ela nao existe na
-        // pratica. Devolver so ao modelo faz a promessa quebrada sumir sem
-        // alarme (o modelo le o erro, segue conversando, e ninguem fica
-        // sabendo). Emite sinal proprio para que apareca na observabilidade.
+        // configuracao:
         if (err instanceof McpAuthError) {
           logger.error("capacidade ligada na tela e inalcancavel em execucao", {
             tool_name: def.name,
@@ -702,20 +495,11 @@ function wrapMcpTool(
           });
         }
         // ⚠️ O QUE VOLTA AO MODELO NÃO É A MENSAGEM TÉCNICA quando a recusa é de
-        // papel. Medido com LLM real: `Role 'agent' insufficient (required:
-        // 'manager')` virou "SEU perfil atual é agent" na cara de quem perguntou
-        // — o modelo não tinha como saber que o papel era DELE, não do leitor. A
-        // mensagem original continua no log e na observabilidade acima, onde
-        // serve; para o modelo vai uma instrução que já sabe o que é.
+        // papel. Medido com LLM real:
         if (err instanceof McpAuthError) {
           return { error: recusaDeCapacidadeParaOModelo(def.name) };
         }
-        // A FALHA DO SISTEMA EXTERNO NÃO DERRUBA O ATENDIMENTO (#4445). O
-        // texto que volta ao modelo diz o que aconteceu e proíbe a confirmação
-        // inventada; o motivo técnico do terceiro (`Timeout of 15000ms
-        // exceeded`, XML-RPC, 502) fica no audit e no log, onde serve para
-        // investigar. Sem esta tradução o modelo leria um erro de infraestrutura
-        // como resposta e poderia dizer ao cliente que a reserva está feita.
+        // A FALHA DO SISTEMA EXTERNO NÃO DERRUBA O ATENDIMENTO (#4445).
         if (escritaRemota) {
           return {
             error: "erro_externo",
@@ -741,21 +525,10 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     if (def.name === HANDOFF_TOOL_NAME && !input.handoffToolEnabled) continue;
 
     // Capacidade `apenasHumano` NÃO é montada no turno do agente.
-    //
-    // Medido com IA real: `crm_create_stage` aparecia no painel como "1
-    // tentativa, 1 falha". O que acontecia: o dono liga na tela, a ponte monta
-    // a tool, o modelo GASTA uma chamada, e só então o servidor recusa por
-    // papel. A trava existia (requiresRole acima do papel do agente) mas só
-    // agia DEPOIS da tentativa — o modelo aprendia o limite errando, e o painel
-    // registrava falha onde não havia defeito.
-    //
-    // A marca era declaração sem efeito no runtime: eu a criei no catálogo e
-    // não a apliquei aqui. Não montar é o que faz a declaração valer.
     if (catalogEntry(def.name)?.apenasHumano) continue;
 
     // Módulo opcional desligado nesta instalação (doc 37): a capacidade não
-    // existe aqui, então nem chega ao modelo — mesmo que a versão publicada do
-    // agente a tenha marcada de quando o módulo estava ligado.
+    // existe aqui, então nem chega ao modelo — mesmo que a versão publicada do …
     if (deModuloDesligado(def.name, input.modulosLigados ?? [])) continue;
 
     // Capacidade que a ORGANIZAÇÃO desligou: a ferramenta não é oferecida ao
@@ -763,9 +536,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     if (deCapacidadeDesligada(def.name, input.capacidadesLigadas ?? [])) continue;
 
     // A chave da VERSÃO DO AGENTE manda nos dois sentidos: antes ela só
-    // impedia o acréscimo automático, e a ferramenta vinda do pacote `vender`
-    // passava com a chave desligada. Vale para o rascunho e para o preparo —
-    // os dois andam juntos, nas mesmas condições.
+    // impedia o acréscimo automático, e a ferramenta vinda do pacote `vender` …
     if (
       (def.name === DRAFT_PROPOSAL_TOOL_NAME || def.name === PREPARAR_PROPOSTA_TOOL_NAME) &&
       !input.proposalAiDraftEnabled
@@ -785,8 +556,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
   }
 
   // A ferramenta de rascunho entra sozinha quando a chave da versão está
-  // ligada — o preparo vai junto, nas mesmas condições: sem ele o modelo não
-  // tem como saber o que perguntar antes de rascunhar.
+  // ligada — o preparo vai junto, nas mesmas condições:
   if (input.proposalAiDraftEnabled) {
     for (const nome of [DRAFT_PROPOSAL_TOOL_NAME, PREPARAR_PROPOSTA_TOOL_NAME]) {
       if (deCapacidadeDesligada(nome, input.capacidadesLigadas ?? []) || result[nome]) continue;
@@ -797,26 +567,8 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     }
   }
 
-  // ── Ferramentas remotas ESCOLHIDAS pelo agente (#2147, itens 6, 7 e 8) ───
-  //
   // Depois de tudo: as remotas somam às compiladas e nunca substituem nenhuma
-  // (o nome colidindo é descartado lá em `definirFerramentasRemotas`, com o
-  // motivo no log). Passam pelo MESMO `wrapMcpTool`, então auditoria, papel,
-  // escopo e a devolução de texto em vez de exceção valem para elas — e é
-  // passando por ele que uma remota classificada como ESCRITA cai na
-  // conferência de escopo do turno logo acima (`escrita_sem_escopo_do_turno`)
-  // em vez de atravessá-la.
-  //
-  // A ESCOLHA é do `tool_ids` da versão, com prefixo estável `mcp_externo:`
-  // (item 6, `servidor-externo/ids.ts`) — não do cadastro: registrar o servidor
-  // não dá ferramenta a agente nenhum. DESLIGADO POR PADRÃO (item 7): sem
-  // servidor, ou com servidor mas sem id remoto escolhido, este bloco não
-  // monta nada, e o turno é o catálogo de sempre sem rede nenhuma.
-  //
-  // Fora dos filtros de módulo e capacidade de ORGANIZAÇÃO por desenho: quem
-  // registra o servidor é a instalação, o endereço não vem de pacote nenhum e
-  // o catálogo compilado não sabe que essas ferramentas existem — filtrá-las
-  // por chave que só existe dentro dele as deixaria invisíveis para sempre.
+  // (o nome colidindo é descartado lá em `definirFerramentasRemotas`, com o …
   if (input.servidorMcpExterno) {
     const escolhas = escolhasRemotas(input.toolIds);
     if (escolhas.length > 0) {
@@ -836,8 +588,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
             : {}),
         },
         // #4445 — as escritas liberadas PARA ESTA CONEXÃO, já resolvidas pela
-        // carga. Sem a lista (instalação que nunca configurou), `[]`: toda
-        // escrita remota sai daqui recusável, que é o estado seguro de fábrica.
+        // carga. Sem a lista (instalação que nunca configurou), `[]`:
         input.servidorMcpExterno.escritasLiberadas ?? [],
       );
       // O servidor carrega a identidade DESTE contato? Só então a leitura
@@ -852,12 +603,7 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
         : input;
       for (const def of remotas) {
         // ESCOLHA (b), item 8, em dois níveis. O primeiro é
-        // `carregarServidorMcpExterno`, que só carrega servidor para turno com
-        // contato quando o agente ligou a opção — este é o de defesa: sem a
-        // identidade do contato amarrada ao servidor, a LEITURA remota não
-        // monta (poderia devolver dado de outro cliente), e a ESCRITA monta
-        // para ser RECUSADA logo acima por `escrita_sem_escopo_do_turno`,
-        // nunca executada — com ou sem identidade.
+        // `carregarServidorMcpExterno`, que só carrega servidor para turno com …
         if (input.contatoDoTurno && def.category === "read" && !identificado) continue;
         if (input.remotasSoLeitura && def.category !== "read") continue;
         const montada = wrapMcpTool(def, entradaDaRemota, executarEscrita);
@@ -868,13 +614,8 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     }
   }
 
-  // ── Servidores MCP DO AGENTE (migration 9095) ────────────────────────────
-  //
   // Mesma porta das remotas acima — `wrapMcpTool`, auditoria, papel, escopo —,
-  // com nomes namespaced (`<slug>__<nome>`). Servidor `oauth_por_contato` só
-  // chega aqui em turno com contato (a carga não o monta sem contato), e
-  // sempre ganha a ferramenta `solicitar_acesso_<slug>`: sem token, ela é a
-  // ÚNICA desse servidor; com token, serve ao step-up de escopo.
+  // com nomes namespaced (`<slug>__<nome>`).
   for (const montado of input.servidoresDoAgente ?? []) {
     const ocupados = new Set([...allTools.map((t) => t.name), ...Object.keys(result)]);
     const entradaDaRemota = input.contatoDoTurno
@@ -894,11 +635,6 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
         if (input.remotasSoLeitura && def.category !== "read") continue;
         const montada = wrapMcpTool(def, entradaDaRemota, executarEscrita);
         // #4317 — a MESMA marca do servidor externo da organização (#3575):
-        // `category === "read"` aqui JÁ é as duas metades juntas, decididas em
-        // `definirFerramentasDoServidorDoAgente` (marca `leitura` do admin em
-        // `tool_ids` E `somenteLeitura` capturado por `declarouSomenteLeitura`
-        // — `readOnlyHint === true` exato). Sem as duas, a definição sai
-        // `write` e NÃO recebe a marca: a prévia continua recusando.
         result[def.name] = def.category === "read" ? marcarLeituraRemota(montada) : montada;
       }
     } else if (!input.contatoDoTurno || montado.contato !== input.contatoDoTurno) {

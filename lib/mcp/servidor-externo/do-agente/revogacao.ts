@@ -1,21 +1,6 @@
 /**
  * A revogação AGENDADA das credenciais por contato — o lado HTTP do que os
  * gatilhos da migration 9095 só marcam (`revogar_apos`).
- *
- * Quem agenda: o encerramento da conversa (`fn_mcp_agenda_revogacao_no_encerramento`,
- * com a retenção do servidor) e a anonimização do contato
- * (`fn_mcp_contato_anonimizado_revoga_acessos`, imediata). Trigger não faz
- * HTTP; quem chama o `revocation_endpoint` (RFC 7009) do terceiro é esta rodada,
- * no cron `mcp-oauth-revogacao`. Contato anonimizado: a linha é APAGADA depois
- * de revogar (LGPD). Os demais: tokens em `NULL` e `revogado_em` marcado.
- *
- * A mesma rodada poda os pedidos de autorização vencidos há mais de um dia —
- * eles guardam `code_verifier` cifrado e não servem para mais nada.
- *
- * A rodada tem ORÇAMENTO de tempo menor que o `-m60` do scheduler e prazo
- * curto por chamada ao terceiro: o que não coube fica para a próxima, e cada
- * linha é reclamada antes da rede (`revogarCredencialPorId`), então rodadas
- * sobrepostas não repetem chamada nem auditoria.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -103,11 +88,7 @@ export async function revogarVencidas(
 
 /**
  * Revoga no terceiro e APAGA todos os acessos vivos de um servidor, com a
- * configuração que o emitiu (`servidor`, lido antes de qualquer mudança). Os
- * pedidos pendentes saem PRIMEIRO, para nenhum callback novo gravar credencial
- * no meio. Quem chama: a remoção do servidor e a edição que troca a origem dos
- * tokens (endereço, modo ou `client_id`) — token emitido por um authorization
- * server não vai para outro host.
+ * configuração que o emitiu (`servidor`, lido antes de qualquer mudança).
  */
 export async function revogarAcessosDoServidor(
   supabase: SupabaseClient,
@@ -128,12 +109,7 @@ export async function revogarAcessosDoServidor(
   return revogadas;
 }
 
-/**
- * Antes de EXCLUIR o contato: revoga no terceiro os acessos vivos dele. A
- * cascata da exclusão apaga as linhas — e com elas o token que a RFC 7009
- * exige —, então a revogação tem de vir antes. Melhor esforço: falha do
- * terceiro não impede a exclusão (a linha sai do mesmo jeito).
- */
+/** Antes de EXCLUIR o contato: revoga no terceiro os acessos vivos dele. */
 export async function revogarAcessosDoContato(
   supabase: SupabaseClient,
   organizationId: string,

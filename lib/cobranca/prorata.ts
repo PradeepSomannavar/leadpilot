@@ -6,16 +6,11 @@ export const SEM_TROCA = {
 
 /**
  * Abaixo disto o provedor recusa a cobrança avulsa (Asaas: R$ 5,00; Stripe BRL:
- * R$ 0,50 — vale o maior). Fonte: a documentação dos dois, não medido aqui. Um
- * ajuste menor vira 0, e o upgrade cai no agendamento, como o de ajuste zero.
+ * R$ 0,50 — vale o maior). Fonte: a documentação dos dois, não medido aqui.
  */
 export const AJUSTE_MINIMO_CENTS = 500;
 
-/**
- * Calcula o ajuste de um upgrade pelo tempo restante do período já pago.
- * O período vem do provedor (em instantes), e o valor fica em centavos BRL.
- * É a mesma conta na tela (estimativa) e em `troca.ts` (cobrança).
- */
+/** Calcula o ajuste de um upgrade pelo tempo restante do período já pago. */
 export function calcularAjusteProporcional(input: {
   precoAtualCents: number;
   precoNovoCents: number;

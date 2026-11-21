@@ -1,21 +1,6 @@
 /**
  * Task 8.2 — agregação de outcomes de follow-up por fluxo (pointer+version),
- * org-scoped. O sinal bruto já existe (`followup_enrollments.outcome`,
- * gravado pelo engine/reactivity nas Ondas 4/5); este módulo só soma.
- *
- * Definições (ver check constraints do baseline, migration 0054):
- * - `in_flight` = enrollments vivos (status active/waiting_reply/paused_handoff/
- *   paused_manual); outcome é sempre null nesses estados. Pausado por uma pessoa
- *   (0145) conta como vivo porque é isso que ele é: não terminou, e some do
- *   painel se não for contado — o fluxo pareceria ter menos gente do que tem.
- * - terminal (denominador de conversion_rate) = status completed OU cancelled.
- *   'dead' (worker desistiu por erro/max_attempts) é EXCLUÍDO do terminal de
- *   propósito — é falha de infra, não resultado do fluxo, e não deve puxar a
- *   taxa de conversão pra baixo.
- * - `conversion_rate` = converted / terminal; `null` quando terminal = 0
- *   (divisão por zero — nenhum enrollment terminou ainda pra esse fluxo).
- * - `total` = todos os enrollments do pointer/version (inclui `dead`, fora
- *   dos buckets de `counts`) — visibilidade bruta, não entra na taxa.
+ * org-scoped.
  */
 import type pg from "pg";
 

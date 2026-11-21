@@ -1,11 +1,4 @@
-/**
- * Vocabulário das cadências — espelho dos CHECK da migration 0426.
- *
- * ⚠️ A forma `const X = [...] as const` é requisito de instrumento:
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` lê estas tuplas e as
- * compara com o banco. Código e rótulo são coisas diferentes — o rótulo mora na
- * tela, passando por `t()`.
- */
+/** Vocabulário das cadências — espelho dos CHECK da migration 0426. */
 
 export const STATUS_DA_CADENCIA = ["rascunho", "ativa", "pausada"] as const;
 

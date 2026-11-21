@@ -1,20 +1,6 @@
 /**
  * EDITAR E APAGAR uma definição aprovada, pela tela — o que o adapter já sabia
- * fazer desde que o canal entrou (`templates.update` / `templates.remove`) e a
- * tela não oferecia. Quem opera tinha de ir à plataforma do provedor para trocar
- * uma vírgula ou tirar um modelo velho da lista.
- *
- * As duas rotas de modelos do canal intermediado (`partner` e `graph-partner`)
- * usam este módulo: a regra é uma só, e duas cópias envelheceriam separadas.
- *
- * ─── Apagar pergunta antes: onde o modelo está em uso ──────────────────────
- *
- * Um modelo aprovado é referenciado por id no grafo dos follow-ups
- * (`template_id` / `fallback_template_id`) e por NOME no prompt do agente
- * (`send_template`). Apagar sem avisar faria o passo do fluxo pular e o agente
- * errar o envio — em silêncio, dias depois. Por isso o apagar sem
- * `confirmado: true` devolve a lista de usos, e a tela pede a confirmação com
- * ela à vista.
+ * fazer desde que o canal entrou (`templates.update` / `templates.remove`) e a …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -44,17 +30,14 @@ export interface EscopoDaGestao {
   sessionRef: string;
   /**
    * Só o canal OFICIAL: a WABA desta sessão. O sync oficial grava o espelho por
-   * `waba_id` e deixa `channel_session_id` NULO (ver `linha-do-espelho.ts`), então
-   * filtrar pela conexão não acharia nenhuma linha dele — o apagar não tirava o
-   * modelo do espelho e o "em uso" não via os follow-ups que apontam para ele.
+   * `waba_id` e deixa `channel_session_id` NULO (ver `linha-do-espelho.ts`), então …
    */
   wabaOficial?: string;
 }
 
 /**
  * As linhas do espelho deste modelo NESTA conexão. É a mesma régua que decide se
- * a conexão pode editar/apagar o modelo: o espelho é da organização inteira, e o
- * homônimo de outra conexão é de outra conta.
+ * a conexão pode editar/apagar o modelo:
  */
 export async function linhasDoModeloNaConexao(
   admin: SupabaseClient,
@@ -76,8 +59,7 @@ export async function linhasDoModeloNaConexao(
 
 /**
  * Onde o modelo é usado, em frases para a tela (pt; a rota traduz os rótulos).
- * Lê só o que VALE hoje: a versão ativa e o rascunho de cada follow-up, e a
- * versão publicada de cada agente.
+ * Lê só o que VALE hoje:
  */
 export async function usosDoModelo(
   admin: SupabaseClient,
@@ -138,8 +120,7 @@ export type ResultadoDaGestao =
 
 /**
  * Executa a edição ou o apagamento. Erro da plataforma SOBE com o texto dela —
- * é ele que diz "editado demais nesta semana" ou "nome inválido", e a rota o
- * entrega inteiro à tela, como no criar.
+ * é ele que diz "editado demais nesta semana" ou "nome inválido", e a rota o …
  */
 export async function executarGestao(
   ops: ChannelTemplateOps,
@@ -172,8 +153,7 @@ export async function executarGestao(
     language: corpo.language,
   });
   // O sincronizar só ACRESCENTA modelos desta conta (ausência na lista pode ser
-  // erro transitório); o apagado sai do espelho aqui, porque aqui sabemos que
-  // ele deixou de existir.
+  // erro transitório);
   if (ids.length > 0) {
     const { error: ed } = await admin
       .from("meta_templates")

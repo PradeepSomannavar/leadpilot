@@ -1,22 +1,4 @@
-/**
- * Leitura de planilha neutra (CSV e XLSX), usada pelo import B2B e pela prospecção.
- *
- * Mora em `lib/planilha/` e não em `lib/crm-b2b/` porque o módulo B2B pode estar
- * desligado, e a prospecção (núcleo) não importa de dentro de um módulo.
- *
- * CSV reusa o parser do importador de contatos (`lib/contacts/csv.ts`): RFC 4180,
- * detecta `;` do Excel em português, decodifica Latin-1.
- *
- * XLSX é lido com `fflate`, que JÁ está instalado (o pacote de skills descompacta
- * com ele). O PR original trazia `exceljs` só para isto: MIT, mas 21,8 MB
- * desempacotado, nove dependências diretas (archiver, unzipper, jszip, tmp…) e
- * ~100 pacotes novos no lockfile, para ler a PRIMEIRA aba de uma planilha. Um
- * `.xlsx` é um zip de XML; o que se lê aqui é o mínimo desse formato: a primeira
- * aba do `workbook.xml`, a tabela de textos compartilhados e as células. O que
- * fica de fora de propósito: fórmula (vale o último valor calculado, que o Excel
- * grava), estilo, data (sai o número de série; nenhum campo importado é data) e
- * `.xls` binário antigo — este é recusado com mensagem, em vez de virar lixo.
- */
+/** Leitura de planilha neutra (CSV e XLSX), usada pelo import B2B e pela prospecção. */
 import { strFromU8, unzipSync } from "fflate";
 
 import { decodificarCsv, parseCsvComLinhas } from "@/lib/contacts/csv";
@@ -31,11 +13,7 @@ type LinhaLida = { cells: string[]; rowNumber: number };
 
 export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const IMPORT_MAX_DATA_ROWS = 2_000;
-/**
- * Teto do XML DESCOMPACTADO por arquivo do zip. Os 2 MB do upload são do zip; XML
- * repetitivo comprime 100x, e sem este teto um arquivo pequeno vira centenas de
- * megabytes de memória no servidor.
- */
+/** Teto do XML DESCOMPACTADO por arquivo do zip. Os 2 MB do upload são do zip; */
 const XLSX_MAX_XML_BYTES = 40 * 1024 * 1024;
 const XLSX_MAX_ROW_NUMBER = 1_048_576;
 

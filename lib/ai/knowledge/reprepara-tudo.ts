@@ -1,16 +1,4 @@
-/**
- * Põe TODO material ativo da organização na fila do indexador.
- *
- * Dois chamadores: "Preparar tudo de novo" (`POST /api/v1/ai/knowledge/reindex-all`)
- * e a troca de provedor da base (`PUT /api/v1/ai/knowledge/provedor`). Na troca,
- * refazer a base NÃO é opcional — a busca só compara com trechos do mesmo modelo,
- * e até o indexador passar o agente não acha o material calculado pelo outro.
- * Por isso a fila sai no mesmo pedido que troca o provedor, e não num segundo
- * clique que a pessoa poderia não dar.
- *
- * Emite `knowledge_source.updated` por fonte (nada é apagado). O worker pula a
- * fonte cujo conteúdo E modelo não mudaram (`content_hash`, migration 0409).
- */
+/** Põe TODO material ativo da organização na fila do indexador. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -53,9 +41,7 @@ export async function enfileirarTodosOsMateriais(p: {
   }
 
   // PRIORIDADE: primeiro o que AINDA NÃO está pronto (nunca preparado,
-  // falhou, sem credencial); depois o que já está `success` — que o worker PULA
-  // se o conteúdo não mudou (hash) e o modelo é o mesmo. Assim "Preparar tudo"
-  // não reembeda o que não mudou.
+  // falhou, sem credencial);
   const prioridade1 = fontes.filter((f) => f.last_index_status !== "success");
   const prioridade2 = fontes.filter((f) => f.last_index_status === "success");
 

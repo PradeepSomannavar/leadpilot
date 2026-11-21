@@ -6,10 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Apaga do bucket — só o que é DESTE produto. A lista vem da linha, e a linha é
- * gravável pelo PostgREST: sem o filtro, um caminho de outra organização
- * gravado ali seria apagado por esta rota, que roda como service role.
- * Falha aqui não desfaz nada: a foto já saiu do produto, e o que sobra é um
- * arquivo que ninguém referencia.
+ * gravável pelo PostgREST:
  */
 export async function apagarDoBucket(
   orgId: string,

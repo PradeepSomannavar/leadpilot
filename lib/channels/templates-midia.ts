@@ -1,36 +1,4 @@
-/**
- * A IMAGEM DO CABEÇALHO de uma definição aprovada — a lógica, uma vez só.
- *
- * ─── Por que não mora na rota ──────────────────────────────────────────────
- *
- * Cada FONTE de tela tem a sua rota de modelos (ver
- * `lib/channels/templates-fonte.ts`), e cada uma precisa de subir imagem. O
- * upload, porém, não tem NADA de específico de canal: o arquivo vai para o NOSSO
- * storage, em `{org}/templates/…`, e a rota devolve um link assinado que a
- * plataforma baixa na revisão. Duas cópias deste arquivo seriam duas chances de
- * divergir na validação — que é a parte que protege o bucket.
- *
- * ─── Por que a rota de mídia do inbox não serve ────────────────────────────
- *
- * Ela exige uma CONVERSA (o caminho no storage é `org/conversa/…`, e valida
- * acesso à conversa). Aqui não há conversa nenhuma: a imagem é de uma definição
- * que ainda nem foi criada.
- *
- * ─── Por que URL assinada, e por quanto tempo ──────────────────────────────
- *
- * O bucket é PRIVADO (migration 0055), e a plataforma precisa BAIXAR o arquivo
- * para revisar. Uma URL assinada resolve os dois: o arquivo continua fechado
- * para o mundo, e quem tem o link consegue buscá-lo.
- *
- * Sete dias porque a revisão da Meta leva até 24h e a margem tem de caber num
- * fim de semana com feriado. O link é usado UMA vez, no momento da criação — a
- * plataforma copia o arquivo para o armazenamento dela e devolve um
- * identificador próprio; o nosso não precisa sobreviver ao envio.
- *
- * Tornar o bucket público seria a alternativa fácil e está errada: ele guarda
- * também a mídia das conversas, e abrir o bucket inteiro para resolver o
- * cabeçalho de um modelo exporia o histórico de todos os clientes.
- */
+/** A IMAGEM DO CABEÇALHO de uma definição aprovada — a lógica, uma vez só. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -44,29 +12,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /** A revisão leva até 24h; a margem tem de caber num feriado. */
 const VALIDADE_SEGUNDOS = 7 * 24 * 60 * 60;
 
-/**
- * Só imagem, e só os formatos que a plataforma aceita no cabeçalho.
- *
- * Recusar aqui é melhor que deixar subir: o arquivo iria para o storage, a
- * definição seria criada, e a recusa chegaria horas depois falando de um
- * formato que o operador escolheu porque a tela deixou.
- *
- * O conjunto é consultado DUAS vezes, e as duas importam: contra o `type` que o
- * navegador declarou (barato, descarta o engano honesto) e contra o tipo
- * FAREJADO nos bytes (`farejarTipo`), que é o que decide. O rótulo é do cliente
- * e mente quando quer — um SVG renomeado para `.png` passava pela primeira
- * peneira e chegava ao storage com `contentType: image/png`.
- */
+/** Só imagem, e só os formatos que a plataforma aceita no cabeçalho. */
 const TIPOS = new Set(["image/jpeg", "image/png"]);
 const TAMANHO_MAX = 5 * 1024 * 1024;
 
-/**
- * O handler das rotas de mídia do cabeçalho (parceiro e canal oficial).
- *
- * A guarda de suporte (`requireSupportWrite`) fica em CADA rota, antes de
- * chamar este handler: é lá que `tests/unit/suporte-cobertura-de-efeitos.test.ts`
- * a procura, e uma rota nova que reexportasse o handler sem ela passaria calada.
- */
+/** O handler das rotas de mídia do cabeçalho (parceiro e canal oficial). */
 export async function subirImagemDoCabecalho(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 

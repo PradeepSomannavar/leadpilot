@@ -1,19 +1,6 @@
 /**
  * O veredito EFETIVO de um candidato — o que a LEITURA deve mostrar (tela,
  * prévia, contador). Morada única: ninguém deriva "sem site" de segunda mão.
- *
- * `data.site` é o veredito GRAVADO. Quando ele não existe e a empresa não tem
- * `website`, o veredito é determinístico e não depende de rede: `sem-site`
- * (`vereditoPuro`). Sem esta derivação, as linhas sem `website` ficavam em
- * "A verificar" para sempre — medido na VPS em 15/10/2026: 113 candidatas, porque
- * o `select` do enriquecimento exige `website` não-nulo e elas nunca chegavam à
- * fase pura.
- *
- * Nada aqui grava no banco: quem persiste o veredito puro é a cura em lote do
- * botão "Verificar sites" (`site-enrich.ts`).
- *
- * Client-safe (sem `node:*`): a tela importa daqui, e `site-fetch.ts`
- * (server-only) reexporta os limites para não duplicar a régua.
  */
 import {
   ehSemSite,
@@ -41,14 +28,7 @@ export function deveReverificar(site: { provisorio: boolean; tentativas: number 
   return site.provisorio && site.tentativas < LIMITE_TENTATIVAS;
 }
 
-/**
- * O checklist que a LEITURA usa: `wa.me` no site é telefone de contato.
- *
- * O veredito gravado antes do #3723 marcava `falta-tel` em site que tinha link
- * de WhatsApp — o próprio checklist, duas linhas acima, marcava `whatsapp`
- * como presente. Corrigir só o gerador deixaria as linhas já gravadas mentindo;
- * a regra vale, portanto, também na leitura (sem reescrever o banco).
- */
+/** O checklist que a LEITURA usa: `wa.me` no site é telefone de contato. */
 function checklistLido(checklist: RaioXDoSite | undefined, resumo: string | null): RaioXDoSite {
   const lido: RaioXDoSite = {
     tem: [...(checklist?.tem ?? [])],
@@ -66,19 +46,7 @@ function checklistLido(checklist: RaioXDoSite | undefined, resumo: string | null
 
 /**
  * A LEITURA do veredito gravado, corrigida pela regra "medido × não medido"
- * (#3723). Função pura, sem banco: os vereditos já gravados NÃO são migrados —
- * é aqui que eles deixam de mentir, e a próxima auditoria regrava com a regra
- * nova.
- *
- * Três correções, e só elas (o resto passa byte a byte):
- *
- * 1. `falta-*` sai de `problemas`: item de checklist é melhoria, nunca foi
- *    defeito medido — e `problemas` é o que a copy cita.
- * 2. `site-ruim` que só tinha `falta-*` volta a `site-ok`: era o falso positivo
- *    que fez 30 de 47 empresas virarem "site com problemas".
- * 3. Medição bloqueada (`http-403/401/406/429/451/503`) e `fora-do-ar` sem
- *    prova (`http_status` nulo e sem `dns-morto`) viram `nao-medido`: o site
- *    pode estar no ar, só não olhamos. Antes congelavam citáveis.
+ * (#3723). Função pura, sem banco:
  */
 export function normalizarVeredito(gravado: SiteEnrichment): SiteEnrichment {
   const checklist = checklistLido(gravado.checklist, gravado.conteudo_resumo);
@@ -115,8 +83,7 @@ export function normalizarVeredito(gravado: SiteEnrichment): SiteEnrichment {
 
 /**
  * O veredito que a leitura usa: o gravado (já corrigido por
- * `normalizarVeredito`) quando existe; o `sem-site` derivado quando não há
- * `website`; `null` quando ainda depende de rede (pendente de verdade).
+ * `normalizarVeredito`) quando existe;
  */
 export function siteEfetivo(data: DadosComSite, agoraIso: string): SiteEnrichment | null {
   if (data.site) return normalizarVeredito(data.site);
@@ -126,9 +93,7 @@ export function siteEfetivo(data: DadosComSite, agoraIso: string): SiteEnrichmen
 
 /**
  * Quem o botão "Verificar sites" ainda pode socorrer: site preenchido e ainda
- * sem veredito, ou provisório já elegível para nova rodada. O `sem-site`
- * derivado NÃO entra — não há rede a fazer, e contá-lo dava um número que nunca
- * zerava.
+ * sem veredito, ou provisório já elegível para nova rodada.
  */
 export function precisaDeRede(data: DadosComSite, agoraIso: string): boolean {
   const gravado = data.site;

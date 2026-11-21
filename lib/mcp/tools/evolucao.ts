@@ -1,15 +1,6 @@
 /**
  * Capacidades do pacote "Aprender e evoluir" — o acervo da empresa e a memoria
  * da organizacao.
- *
- * PROMOCAO DE CAPACIDADE SOMBRA: `search_knowledge` ja existia dentro do turno
- * do agente (`lib/agent-engine/agent/inbound-turn.ts`), funcionando e invisivel
- * — o humano que configura nao a via, nao a desligava e nao auditava seu uso.
- * Aqui ela vira capacidade de primeira classe: entra no catalogo, aparece na
- * tela e passa pela mesma auditoria das demais.
- *
- * A regra de busca NAO e reimplementada: vive em `lib/ai/knowledge/busca.ts` e
- * e a mesma para o agente e para a pessoa.
  */
 import { z } from "zod";
 
@@ -21,9 +12,7 @@ import {
 import { dataIsoNoFuso, fusoDaOrganizacao } from "@/lib/propostas/data-no-fuso";
 import type { McpToolDefinition } from "../types";
 
-// ---------------------------------------------------------------------------
 // buscar no acervo
-// ---------------------------------------------------------------------------
 
 const buscarInputShape = {
   pergunta: z.string().trim().min(1).describe("What you want to know, in natural language."),
@@ -58,8 +47,7 @@ export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
     const fontes = await resolverAcervoDoAgente(ctx.supabase, ctx.organizationId, agentId);
     if (fontes.length === 0) {
       // Nao e erro: e um estado legitimo e acionavel — o assistente ainda nao
-      // tem material publicado. Devolver como falha faria o modelo tratar como
-      // bug e tentar de novo em vez de dizer que nao sabe.
+      // tem material publicado.
       return {
         trechos: [],
         melhor_similaridade: null,
@@ -82,9 +70,7 @@ export const crmSearchKnowledge: McpToolDefinition<typeof buscarInputShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // listar o material do acervo
-// ---------------------------------------------------------------------------
 
 const listarMateriaisInputShape = {
   apenas_ativos: z.boolean().optional().default(true),
@@ -118,9 +104,7 @@ export const crmListKnowledgeSources: McpToolDefinition<typeof listarMateriaisIn
   },
 };
 
-// ---------------------------------------------------------------------------
 // propostas de melhoria (flywheel) — LEITURA. A IA não aprova a si mesma.
-// ---------------------------------------------------------------------------
 
 const propostasInputShape = {
   limite: z.number().int().min(1).max(20).optional().default(10),
@@ -147,9 +131,7 @@ export const crmListImprovementProposals: McpToolDefinition<typeof propostasInpu
   },
 };
 
-// ---------------------------------------------------------------------------
 // memória da organização
-// ---------------------------------------------------------------------------
 
 const lerMemoriaInputShape = {
   limite: z.number().int().min(1).max(50).optional().default(20),
@@ -165,8 +147,7 @@ export const crmGetOrgMemory: McpToolDefinition<typeof lerMemoriaInputShape> = {
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     // #2369 — o prazo é decidido no fuso da ORGANIZAÇÃO (`dataIsoNoFuso`, a régua
-    // de D8), e não em `new Date().toISOString()`: às 23h de domingo em São
-    // Paulo ainda é domingo, e a programação de domingo ainda vale.
+    // de D8), e não em `new Date().toISOString()`:
     const hoje = dataIsoNoFuso(new Date(), await fusoDaOrganizacao(ctx.supabase, ctx.organizationId));
     const { data, error } = await ctx.supabase
       .from("org_memory_entries")
@@ -187,8 +168,7 @@ const gravarMemoriaInputShape = {
   corpo: z.string().trim().min(10).max(4000),
   /**
    * #2369 — último dia em que a anotação vale (`YYYY-MM-DD` no fuso da
-   * organização). Para conteúdo que envelhece sozinho — a programação desta
-   * semana, o cardápio de hoje. Ausente = sem prazo.
+   * organização).
    */
   valido_ate: z.string().date().optional(),
 };
@@ -200,8 +180,7 @@ export const crmSaveOrgMemory: McpToolDefinition<typeof gravarMemoriaInputShape>
   inputSchema: gravarMemoriaInputShape,
   category: "write",
   // `ai_operator`: a rota equivalente (`ai/memory/entries` POST) exige `manager`
-  // — um atendente humano não escreve política da empresa pela tela, e a IA não
-  // pode ter mais poder que uma pessoa do mesmo papel.
+  // — um atendente humano não escreve política da empresa pela tela, e a IA não …
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {

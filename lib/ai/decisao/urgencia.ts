@@ -1,46 +1,6 @@
 /**
  * O SINAL DE URGÊNCIA QUE A REGRA NÃO VIU, PERGUNTADO AO JEV (#2232) — a
- * terceira tarefa em cascata dele, e a primeira no RAMO REPRESADO do turno
- * (`lib/agent-engine/agent/inbound-turn.ts`, bloco `pacingCapVeto`).
- *
- * ═══ A CASCATA É A MESMA DO #1747 ═══
- *
- * `lib/agent-engine/guardrails/sinal-de-urgencia.ts` é léxico PT e
- * conservador de propósito. Quando o `pacingCapVeto` adia o turno, ele abre o
- * alerta CRÍTICO da Central para um relato de risco no vocabulário dele — e só
- * nele. Um "minha mãe caiu", um "o pedal afundou, tô na estrada", um "the
- * battery is swelling" ou um "la estufa huele a gas" espera a mesma janela que
- * um "bom dia", às vezes 20h+.
- *
- * A REGRA continua decidindo. O Jev só é perguntado onde ela disse NÃO
- * (`urgenciaDaRegra` é falso em quem chama), e SÓ no ramo em que ela já roda:
- * mensagem represada pelo teto de envio. A pergunta que a regra já pegou nem
- * sai — por isso o rótulo gravado ao lado do dele é sempre `nao`, e o cartão
- * não mostra concordância: mostra em quantas MENSAGENS ele percebeu o risco
- * que a regra não reconheceu (a unidade é a mensagem, como na onda 3).
- *
- * ═══ O QUE ELE FAZ, EM CADA ESTADO ═══
- *
- *  - observando (toda tarefa nova começa assim): só se grava. Quem decide é a
- *    regra de hoje, e a linha em `jev_observacoes` é a matéria do cartão.
- *  - decidindo ("Avisar a equipe", atrás de confirmação, como no #1747): o
- *    risco passando dos limiares abre o MESMO alerta crítico que a regex abre
- *    (`kind='handoff'`), com a origem "percebido pelo modelo de decisão" — que
- *    só a equipe vê.
- *
- * Limiares, em código: `risco_agora > 0,8` E `hipotetico < 0,5`. Os dois
- * juntos: sem o segundo, "esse extintor serve para incêndio em cozinha?" ou
- * "morri de rir com o vídeo de vocês" seriam risco.
- *
- * ═══ O QUE ELE NUNCA FAZ (R3) ═══
- *
- * Não passa a conversa, não cala o agente, não responde e não fura o teto de
- * envio — ele roda DEPOIS que o teto vetou, e só para avisar. O alerta NÃO
- * copia a frase do cliente (mesma decisão 3 do #1747: a Central é lida pela
- * organização inteira, a conversa só por quem a enxerga). Grava uma linha por
- * resposta em `jev_observacoes` (sem texto) e uma por chamada em `llm_calls`
- * — só quando a chamada aconteceu: desligada, sem credencial ou com o
- * fornecedor falhando, zero linha, comportamento de hoje. Nunca lança.
+ * terceira tarefa em cascata dele, e a primeira no RAMO REPRESADO do turno …
  */
 import type pg from "pg";
 
@@ -62,10 +22,7 @@ export const LIMIAR_HIPOTETICO = 0.5;
 
 /**
  * As duas perguntas tipadas, no estado `{ mensagem }` (a última, depois do
- * `scrubMessage` — o aceite em vigor: cada mensagem, sozinha). As duas vão
- * juntas numa chamada PRÓPRIA, separada da do clima e da dos pedidos: uma
- * recusa do fornecedor a uma pergunta nova não pode derrubar o que já decide
- * em produção.
+ * `scrubMessage` — o aceite em vigor: cada mensagem, sozinha).
  */
 export const PERGUNTAS_DA_URGENCIA: Record<string, Pergunta> = {
   risco_agora: {
@@ -123,17 +80,7 @@ export interface EntradaDaUrgencia {
   jobId: string | null;
 }
 
-/**
- * Pergunta ao Jev, só onde a regra disse não. `null` quando ele não opina:
- * tarefa desligada (ou interruptor, ou aceite), disjuntor aberto, sem chave,
- * falha do fornecedor ou resposta fora dos dois limiares de probabilidade — em
- * todos, o turno segue exatamente como seguia sem ele, e NENHUMA linha entra
- * em `llm_calls`.
- *
- * Quem chama garante as outras guardas: o ramo do `pacingCapVeto` (mensagem
- * represada pelo teto de envio) e `urgenciaDaRegra` falso (a regex de hoje não
- * disparou).
- */
+/** Pergunta ao Jev, só onde a regra disse não. `null` quando ele não opina: */
 export async function perguntarUrgenciaAoJev(
   pool: pg.Pool,
   entrada: EntradaDaUrgencia,
@@ -152,11 +99,6 @@ export async function perguntarUrgenciaAoJev(
     {
       ...deps,
       // A chave desta tarefa (e não a de um ponto — não há ponto no registro).
-      // `decidirNoPonto` sem `ponto` só resolveria a chave se cada PERGUNTA
-      // fosse id de tarefa, e aqui as duas perguntas são de UMA tarefa. A
-      // ORIGEM vem junto: ela escolhe base, nome do modelo e provedor da
-      // credencial. Chave injetada por teste continua vencendo (caminho de
-      // sempre).
       ...(deps.buscarDestino || deps.buscarChave
         ? {}
         : { buscarDestino: (org: string) => destinoDasTarefas(org, [TAREFA_DA_URGENCIA]) }),
@@ -209,15 +151,7 @@ export interface RegistroDaUrgencia {
 
 /**
  * Uma linha em `jev_observacoes` (sem texto: só rótulo, probabilidade e
- * ponteiros) e uma em `llm_calls` (o custo, em Execuções), no MESMO comando —
- * uma sem a outra contaria uma resposta que não custou, ou um custo sem
- * resposta.
- *
- * `rotulo_atual` é sempre `nao`: por construção a regra de urgência disse não
- * nesta mensagem — é o que faz do cartão "mensagens em que a regra não
- * reconheceu o risco", e não "alertas que o Jev abriu". A origem é
- * `jev_observacao` observando e `jev` decidindo (é a resposta dele que abre o
- * alerta).
+ * ponteiros) e uma em `llm_calls` (o custo, em Execuções), no MESMO comando …
  */
 export async function registrarUrgenciaDoJev(pool: pg.Pool, r: RegistroDaUrgencia): Promise<void> {
   try {

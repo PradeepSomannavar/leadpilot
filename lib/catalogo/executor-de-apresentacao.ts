@@ -30,8 +30,7 @@ export interface CatalogPresentationExecutionArgs {
   maxSendsPerTurn: number;
   /**
    * Copia a mídia privada do catálogo para a pasta da conversa. O executor
-   * preserva o MIME e o kind preparados; este seam resolve somente o caminho
-   * que o ChannelAdapter pode entregar.
+   * preserva o MIME e o kind preparados;
    */
   materializeMedia: (
     payload: Extract<PreparedCatalogPresentationPayload, { kind: "audio" | "image" }>,
@@ -113,14 +112,7 @@ function validCount(value: number): boolean {
   return Number.isInteger(value) && value >= 0;
 }
 
-/**
- * Executa um plano já validado, uma mensagem física por vez e na ordem preparada.
- *
- * O preflight do teto acontece antes de qualquer leitura/escrita ou cópia de
- * mídia. Cada seq é derivado da posição física, portanto replay usa a mesma
- * identidade no send_ledger. Entre itens há um ponto explícito de interrupção;
- * a pausa é consultada antes de cada mensagem física ainda não iniciada.
- */
+/** Executa um plano já validado, uma mensagem física por vez e na ordem preparada. */
 export async function executeCatalogPresentationSerial(
   plan: CatalogPresentationPlan,
   args: CatalogPresentationExecutionArgs,

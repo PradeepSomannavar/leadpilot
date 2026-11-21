@@ -11,22 +11,6 @@ import type { ActivityType } from "@/lib/leads/activity-vocabulary";
 /**
  * O OBSERVADOR DA TRAVESSIA — a peça que faz "esfriando" acontecer sem ninguém
  * abrir tela nenhuma.
- *
- * Antes desta wave, `classifyRisk` só rodava dentro de rotas de LEITURA: o
- * estado não existia até alguém olhar. Um radar que só enxerga quando observado
- * não é mecanismo anti-morte — é a mesma morte, com testemunha opcional.
- *
- * ⚠️ SÓ ESCREVE QUANDO O BUCKET MUDA. É a contrapartida que a 0078 pediu e que o
- * banco não consegue garantir: a tabela está DENTRO da publicação de realtime,
- * então um `update` que só refresque `detected_at` publicaria evento sem
- * mudança de estado e o board voltaria a piscar à toa — o defeito que a
- * separação toda existe para impedir.
- *
- * ⚠️ E NÃO TOCA `crm_leads`. Nem por escrita direta, nem pelo trigger: as
- * atividades que ele emite (`lead_cooled`, `lead_reactivated`) estão FORA da
- * lista positiva da 0079, então não carimbam `last_activity_at`. É por isso que
- * o produtor não se autodestrói, e é por isso que o arrasto em voo do usuário
- * não é invalidado por um worker rodando em segundo plano (o 409 fantasma).
  */
 
 export interface ResultadoDaObservacao {
@@ -39,22 +23,11 @@ export interface ResultadoDaObservacao {
   falhasDeAtividade: number;
   /** Propostas de reativação criadas nesta passada. */
   propostas: number;
-  /**
-   * Gravacoes que falharam nesta passada. CONTADA, e nao engolida: sem este
-   * numero, trocar o `throw` por `continue` teria virado silencio — que e
-   * pior que o defeito que ele conserta.
-   */
+  /** Gravacoes que falharam nesta passada. CONTADA, e nao engolida: */
   falhasDeGravacao: number;
 }
 
-/**
- * O que a travessia CONTA para um humano — e o que ela não conta.
- *
- * `null` significa "mude o estado, mas não escreva na timeline". Nem toda
- * mudança de bucket é acontecimento: entrar em `em_voo` é a IA ter agendado
- * retorno, e isso já é registrado por quem agendou. Duplicar viraria duas linhas
- * para um evento só, e a timeline passa a parecer que o sistema fala sozinho.
- */
+/** O que a travessia CONTA para um humano — e o que ela não conta. */
 function narra(
   de: RiskBucket | null,
   para: RiskBucket,
@@ -119,25 +92,13 @@ export async function observaTravessias(
         bucket: e.bucket,
         since: e.since.toISOString(),
         // `detected_at` OMITIDO de propósito: o default `now()` do banco é o
-        // mesmo relógio que ancora `since` (via `last_activity_at`). Com o
-        // relógio do processo aqui, um negócio tocado 2s antes da passada
-        // produzia `since > detected_at` e o worker INTEIRO abortava na
-        // constraint. Ver o cabeçalho de `risk-seed.ts`.
+        // mesmo relógio que ancora `since` (via `last_activity_at`).
         cold_hours: e.coldHours,
       },
       { onConflict: "lead_id" },
     );
     if (upErr) {
       // ⛔ UMA LINHA RUIM CUSTA UMA LINHA.
-      //
-      // Antes este `throw` parava o laço, e o observador INTEIRO da organização
-      // morria na primeira travessia problemática — as demais nem chegavam a
-      // ser avaliadas. Medido em produção: um `since` no futuro derrubava a
-      // passada toda.
-      //
-      // ⛔ E NÃO É SILÊNCIO: a falha é CONTADA e registrada. Engolir seria
-      // trocar "para e grita" por "não faz e cala", que ninguém descobre — e é
-      // pior que o defeito original.
       r.falhasDeGravacao += 1;
       logger.error("risco.gravacao_falhou", {
         organizationId,
@@ -155,13 +116,7 @@ export async function observaTravessias(
     if (linha.tipo === "lead_cooled") {
       r.esfriaram += 1;
       // A PROPOSTA NASCE COM O ESFRIAMENTO, no mesmo tick. Deixar para um
-      // segundo worker criaria uma janela em que o negócio está frio e não tem
-      // o que fazer a respeito — e é justamente a janela em que alguém olharia.
-      //
-      // Nasce SEM RASCUNHO de propósito: se ela só existisse com texto de LLM,
-      // uma indisponibilidade do provedor viraria silêncio, que é a doença que
-      // esta wave cura. "Sem rascunho ainda" é estado honesto; "proposta que não
-      // nasceu" não é estado, é ausência.
+      // segundo worker criaria uma janela em que o negócio está frio e não tem …
       const proposta = await propoeReativacao(admin, {
         organizationId,
         leadId: e.leadId,
@@ -179,20 +134,16 @@ export async function observaTravessias(
       sourceModule: "crm",
       sourceId: e.leadId,
       // `webhook_source` é como o produto se declara ator: não foi pessoa nem
-      // agente, foi o sistema observando o relógio. `actorParaAtividade` o
-      // traduz para `actor_kind = 'system'`, que é a FORMA tracejada na
-      // timeline — a mesma de qualquer coisa que aconteceu sem alguém decidir.
+      // agente, foi o sistema observando o relógio.
       actor: { type: "webhook_source", id: "risk-worker" },
       // O reason NOMEIA o estado, nunca dado do negócio — mesma regra do
-      // `lead_edited`: reason é renderizado na tela e vai junto em captura,
-      // exportação e ticket de suporte.
+      // `lead_edited`:
       reason: linha.reason,
       payload: { de, para: e.bucket, cold_hours: e.coldHours },
     });
     if (!atividade.ok) {
       // Rastro de mudança já ocorrida: falha BAIXO, mas CONTADA e alertada. O
-      // estado já foi gravado; engolir aqui faria a timeline divergir da tabela
-      // em silêncio — o card mudaria de cor sem nada explicando por quê.
+      // estado já foi gravado;
       r.falhasDeAtividade += 1;
       await registraFalhaDeAtividade(admin, {
         organizationId,

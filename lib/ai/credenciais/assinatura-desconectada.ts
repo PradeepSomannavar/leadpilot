@@ -1,25 +1,4 @@
-/**
- * A ASSINATURA DESCONECTADA NÃO FICA DESCONECTADA EM SILÊNCIO (#3371, fatia 2).
- *
- * ## O que aconteceu em produção
- *
- * Cliente Obralivre: `401 · Provided authentication token is expired` em 107
- * turnos seguidos, ~26 h sem a IA responder, cota sobrando — e a Central de
- * avisos VAZIA. Quem olhava a operação não tinha por que suspeitar da conta: o
- * único vestígio era a linha de `llm_calls`, que ninguém abre para descobrir que
- * o problema é um login vencido.
- *
- * ## A regra, e só ela
- *
- * Sem banco e sem rede (é ela que precisa de casos): UM item por incidente —
- * 107 turnos não podem virar 107 avisos —, aberto quando o provedor recusa o
- * token COM sinal de expiração e a renovação também foi recusada, e FECHADO
- * sozinho quando o login volta (mesmo padrão do `canal-pausado` do #2389: aviso
- * que só sai no clique de alguém vira lista que ninguém lê).
- *
- * Quem aplica é `./aviso-da-assinatura.ts`, chamado pelo seam do turno (que
- * abre) e pela rota que recebe o login novo (que fecha).
- */
+/** A ASSINATURA DESCONECTADA NÃO FICA DESCONECTADA EM SILÊNCIO (#3371, fatia 2). */
 
 /** O kind em `agent_inbox_items` (vocabulário fechado por CHECK, migration 9027). */
 export const KIND_ASSINATURA_DESCONECTADA = "assinatura_desconectada" as const;
@@ -43,9 +22,7 @@ export interface SituacaoDaAssinatura {
   conectada: boolean;
   /**
    * O motivo da recusa, no vocabulário da fatia 3 (`refresh_token_revoked`,
-   * `invalid_grant`, `token_expired`, `fetch_failed`, `timeout`, `recusado`,
-   * `desconhecido`). `null` = a falha NÃO é de login (rede, cota, 5xx): aí não
-   * se anuncia conta desconectada, porque reconectar não conserta nada.
+   * `invalid_grant`, `token_expired`, `fetch_failed`, `timeout`, `recusado` …
    */
   recusa: string | null;
 }
@@ -62,8 +39,7 @@ export type DecisaoDoAvisoDaAssinatura =
 
 /**
  * O motivo cru vira frase. Sem isto o corpo do aviso mostraria
- * `refresh_token_revoked` para o dono do negócio — que decide entre reconectar
- * a conta e chamar o suporte.
+ * `refresh_token_revoked` para o dono do negócio — que decide entre reconectar …
  */
 const MOTIVO_LEGIVEL: Record<string, string> = {
   refresh_token_revoked:
@@ -76,14 +52,7 @@ const MOTIVO_LEGIVEL: Record<string, string> = {
   desconhecido: "the login renewal failed for no identified reason",
 };
 
-/**
- * A frase do motivo; um motivo fora do vocabulário não vira jargão na tela.
- *
- * O turno entrega `<motivo>:<rótulo>` (ex.: `falha:refresh_token_revoked`, de
- * `run-model-call.ts`), não o rótulo puro — por isso o mapa é consultado pelo
- * que vem depois do último `:`. Sem isso todo aviso real dizia "sem motivo
- * identificado".
- */
+/** A frase do motivo; um motivo fora do vocabulário não vira jargão na tela. */
 export function motivoLegivelDaAssinatura(recusa: string): string {
   const rotulo = recusa.slice(recusa.lastIndexOf(":") + 1);
   return MOTIVO_LEGIVEL[rotulo] ?? MOTIVO_LEGIVEL.desconhecido!;
@@ -107,14 +76,7 @@ To get back: reconnect the account in AI › Credentials. This warning closes it
 export const CORPO_DA_RESOLUCAO_DA_ASSINATURA =
   "Resolved by the system: the account's login was renewed and the AI is replying again.";
 
-/**
- * A decisão, para UMA organização, num instante.
- *
- * A ordem importa: o login voltando resolve SEMPRE (inclusive item aberto por um
- * incidente anterior), e só a recusa de LOGIN abre item. Recusa que não é de
- * login (`recusa === null`) não pode anunciar conta desconectada — mandaria o
- * operador reconectar uma conta que está boa.
- */
+/** A decisão, para UMA organização, num instante. */
 export function avaliarAvisoDaAssinatura(
   situacao: SituacaoDaAssinatura,
   item: ItemDaAssinaturaAberto | null,

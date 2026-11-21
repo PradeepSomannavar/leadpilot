@@ -1,14 +1,7 @@
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 /**
  * Conversa programática p/ automação: acha a conversa aberta do contato na
- * sessão, REABRE a fechada, ou cria uma nova. Distinto da ingestão WAHA (que
- * usa RPCs de identidade) — aqui contato e sessão já são conhecidos.
- *
- * Por que reabrir: o índice uniq_conversations_1to1_per_contact_session é
- * único por (org, contato, sessão) SEM filtro de status — um contato cuja
- * única conversa está closed/archived tornaria o INSERT impossível (23505) e
- * o envio automatizado falharia pra sempre. Reabrir é também o comportamento
- * certo de produto: a conversa É o thread com aquele contato naquele número.
+ * sessão, REABRE a fechada, ou cria uma nova.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -27,64 +20,18 @@ import { logger } from "@/lib/logger";
 export interface PreferenciaDeSessao {
   /**
    * O destino é um TELEFONE — o número que a pessoa deixou ou o `phone_number`
-   * do contato. Só quem resolveu o telefone sabe disso; a organização pode ter
-   * Instagram e WhatsApp ao mesmo tempo.
+   * do contato. Só quem resolveu o telefone sabe disso;
    */
   preferirTelefone?: boolean;
 }
 
-/**
- * Sessão viva da org: WORKING primeiro; senão qualquer uma não arquivada.
- *
- * ─── A PREFERÊNCIA DO CHAMADOR (#3358) ───────────────────────────────────────
- * A regra sozinha escolhe a sessão de MENSAGEM `WORKING` mais ANTIGA da
- * organização. Isso está errado quando o destino é um TELEFONE: numa
- * organização que conectou o Instagram/Facebook antes do WhatsApp — a ordem em
- * que as conexões costumam ser feitas — a escolhida era a social, e a rede
- * social não tem telefone (o contato de lá é outro endereço, e o envio fora da
- * janela de 24h é recusado). O lembrete de tarefa saía pelo Instagram e não
- * chegava.
- *
- * Com `preferirTelefone`, os degraus passam a ser:
- *
- *   telefone WORKING → telefone qualquer → mensagem WORKING → mensagem qualquer
- *
- * A preferência vem ANTES do degrau de vivacidade de propósito: um canal social
- * `WORKING` continua sem alcançar telefone nenhum, então preferi-lo ali não é
- * escolher o melhor dos dois — é escolher o único que não pode funcionar, e
- * quem recebe a falha lê "confira a conexão" sem haver conexão a conferir.
- *
- * Sem sessão de WhatsApp na organização, a cadeia termina na regra de sempre (a
- * de mensagem mais antiga) — a preferência reordena, nunca inventa canal. E
- * quem não passa a opção continua escolhendo exatamente como antes. O `create`
- * de contato já passa (`lib/contacts/conversa-ao-criar.ts`). A conversa
- * compartilhada só cai neste fallback quando chega sem `channel_session_id`
- * (`POST /api/v1/conversations/open-with-contact`), e ali passa
- * `preferirTelefone` quando o pedido traz telefone (#3483). O MCP exige a
- * sessão de quem chama e nunca chega ao fallback.
- *
- * ─── O CANAL DESLIGADO NÃO ENTRA NA ESCOLHA (#4092) ──────────────────────────
- * `metadata.disabled` é a intenção declarada do dono do número (#2318): o canal
- * não entra na inbox, não acorda a IA, não envia. A regra acima não conhecia a
- * chave e pegava a `WORKING` mais antiga assim mesmo — numa organização em que
- * o número velho foi DESLIGADO e um novo foi conectado depois, toda abertura
- * sem canal escolhido caía no desligado e era recusada (409 `session_unavailable`)
- * mesmo havendo outro canal pronto. O pulo vale em TODOS os degraus: o que a
- * escada decide é a ORDEM (WORKING antes da degradação; telefone antes de
- * mensagem), não a elegibilidade. Quem diz "desligado" é `canalDesativado`
- * (`lib/channels/desativado.ts`) — a mesma régua do resto do produto, leitura
- * estrita de `=== true`, nunca um segundo critério escrito aqui.
- */
+/** Sessão viva da org: WORKING primeiro; senão qualquer uma não arquivada. */
 export interface EscolhaDeSessao {
   /** A sessão escolhida, ou `null` quando nenhuma pode enviar. */
   id: string | null;
   /**
    * Havia canal de MENSAGEM na organização e todos estavam DESLIGADOS pelo
-   * operador. `id` e `todosDesligados` são perguntas diferentes: "não há canal
-   * nenhum" e "desligaram todos" entregam `id: null`, mas só o segundo mantém a
-   * recusa de antes — `session_unavailable` (409), que manda reativar ou
-   * escolher outro canal. Virar 404 ("sessão não encontrada") esconderia a
-   * causa que o operador precisa ver.
+   * operador. `id` e `todosDesligados` são perguntas diferentes:
    */
   todosDesligados: boolean;
 }
@@ -147,13 +94,7 @@ export async function escolherSessaoParaEnvio(
   return { id: null, todosDesligados: viuDesligado };
 }
 
-/**
- * A sessão por onde a automação envia — o id, ou `null` quando nenhuma pode.
- *
- * Continua devolvendo só o id porque é o que os chamadores precisam; quem tem
- * de DISTINGUIR "não há canal" de "todos desligados" usa
- * `escolherSessaoParaEnvio`, que responde as duas coisas.
- */
+/** A sessão por onde a automação envia — o id, ou `null` quando nenhuma pode. */
 export async function sessaoProntaParaEnvio(
   supabase: SupabaseClient,
   organizationId: string,
@@ -171,32 +112,7 @@ export async function ensureConversation(
   const boundary = await beginServiceAtOrigin(admin, organizationId, contactId, channelSessionId);
   const conversationId = boundary.conversation_id;
 
-  /**
-   * A CONVERSA QUE NASCE AQUI ENTRA NO FUNIL — SE A ORGANIZAÇÃO LIGOU (#3603).
-   *
-   * Esta é a porta ÚNICA das conversas que o CRM abre por conta própria: o
-   * "Iniciar conversa" do Inbox (`openSharedContactConversation`), a ficha do
-   * contato, o lembrete de agenda e de tarefa e a ferramenta de início de
-   * conversa do agente de IA passam todos por aqui. Ligar a entrada automática
-   * em cada chamador seria N cópias da mesma regra; aqui é uma. A conversa que
-   * CHEGA não passa por aqui e já ganha negócio sempre; a chave
-   * `settings.entrada_automatica_no_funil.ativa` vale só para esta porta, e o
-   * destino é o mesmo da entrada (funil padrão + etapa de entrada do Inbox).
-   *
-   * ⚠️ NUNCA derruba a abertura. Quem chama está no meio de um atendimento (ou
-   * de um cron), e a conversa é o pedido — o card é consequência. Abaixo há um
-   * `try` porque a promessa é essa: preferir um card a menos a uma conversa que
-   * não abre. Sem configuração na organização, nada é escrito e nada muda.
-   *
-   * ⚠️ A conversa pode ser REABERTA (não criada) por esta RPC — `fn_service_begin`
-   * reaproveita a aberta e reabre a fechada. O card não distingue os dois casos:
-   * a pergunta que ele responde é "o contato desta conversa tem negócio
-   * aberto?", e ela é idempotente por desenho (RPC serializada). Uma conversa
-   * reaberta de quem não tem card é uma demanda nova, e é assim que o
-   * nascimento pela ingestão já trata a segunda mensagem. Com
-   * `reabrir_perdido_dias` ligado no funil, um lembrete de agenda ou de tarefa
-   * pode, por isso, reabrir um negócio PERDIDO recente em vez de criar outro.
-   */
+  /** A CONVERSA QUE NASCE AQUI ENTRA NO FUNIL — SE A ORGANIZAÇÃO LIGOU (#3603). */
   try {
     await abrirNegocioDaConversaNova(admin, { organizationId, contactId, conversationId });
   } catch (erro) {

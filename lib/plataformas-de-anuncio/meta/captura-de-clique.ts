@@ -1,16 +1,6 @@
 /**
  * O par ref↔UTM: criado quando alguém clica no botão da landing page (a rota
- * `app/api/v1/anuncios/meta/[org]/route.ts`), consumido quando a mensagem do
- * WhatsApp chega com o ref no texto.
- *
- * Mora aqui, e não em `lib/leads/`, pela mesma razão do irmão do Google: o
- * DADO é o da captura de anúncio, e esta pasta é a segunda fronteira que
- * `lib/plataformas-de-anuncio/types.ts` declara. O MECANISMO do ref (alfabeto,
- * tamanho, retentativa, padrão no texto) é compartilhado em
- * `../captura-de-clique.ts`.
- *
- * Só a metade de CONSUMO vive aqui — a de criação é a genérica, chamada
- * direto pela rota com a tabela como parâmetro.
+ * `app/api/v1/anuncios/meta/[org]/route.ts`), consumido quando a mensagem do …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,18 +14,7 @@ export interface ClickRefDaPaginaCasado {
 
 /**
  * Casa um ref com um contato — a UPDATE condicional que garante que um clique
- * só é consumido UMA vez. `matched_at is null` no WHERE é a trava: o mesmo
- * texto encaminhado adiante não vira atribuição de quem o recebeu, porque a
- * segunda tentativa não encontra o que atualizar.
- *
- * `organization_id` no WHERE é a lição da #236: ref de uma organização nunca
- * pode casar na outra.
- *
- * O clique pode estar RESERVADO por dedução para outro contato
- * (`contact_id` preenchido, `matched_at` nulo — ver
- * `lib/leads/origem-por-horario.ts`). O código é a prova e vence: o clique
- * passa a ser de quem o trouxe, e a origem deduzida do outro é desfeita. Sem
- * isso, um clique virava origem de dois contatos.
+ * só é consumido UMA vez. `matched_at is null` no WHERE é a trava:
  */
 export async function casarClickRef(
   admin: SupabaseClient,
@@ -44,10 +23,7 @@ export async function casarClickRef(
   contactId: string,
 ): Promise<ClickRefDaPaginaCasado | null> {
   // Quem a dedução tinha posto no clique, lido ANTES do consumo (o UPDATE
-  // troca o `contact_id`). O token é único por organização, então o
-  // `matched_at` é conferido aqui, não no filtro.
-  // ponytail: dedução que reserve ENTRE esta leitura e o UPDATE escapa; a
-  // janela é de milissegundos, e fechá-la pediria uma função no banco.
+  // troca o `contact_id`).
   const { data: antes, error: erroDaReserva } = await admin
     .from("meta_ads_click_refs")
     .select("contact_id, matched_at")

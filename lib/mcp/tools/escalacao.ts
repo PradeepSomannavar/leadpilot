@@ -1,27 +1,4 @@
-/**
- * Handlers das capacidades de ESCALAÇÃO — o ciclo agente ↔ pessoa.
- *
- * Fachada fina (Decisão 4 do briefing IA 360): toda regra de negócio já existe e é
- * chamada daqui —
- *   - roster + elegibilidade → `lib/escalacao/atendentes.ts` (mesma função da rota
- *     `/api/v1/attendants/availability`, mesmo predicado do worker de roteamento);
- *   - leitura de chamados   → `lib/escalacao/chamados.ts` (mesma função das rotas
- *     `/api/v1/ai/cases`);
- *   - transições de chamado → `lib/agent-engine/agent/human-cases.ts` (a máquina de
- *     estados, atômica, sobre `pg`);
- *   - devolver o atendimento → `lib/escalacao/retomada.ts` (mesma função da rota
- *     `/api/v1/conversations/[id]/reactivate-bot`).
- * Nenhum SQL novo mora aqui. Se a IA e a pessoa operassem por regras diferentes, o
- * sistema mentiria para uma das duas.
- *
- * `organization_id` SEMPRE do `ctx` (fonte confiável), NUNCA do input — service
- * role bypassa RLS.
- *
- * As transições de chamado rodam sobre `pg.Pool` porque é onde a máquina de
- * estados vive (UPDATE condicional + INSERT dos eventos no MESMO statement).
- * Reimplementá-las em PostgREST daria dois donos para a mesma regra e perderia a
- * atomicidade — o mesmo motivo pelo qual `POST /ai/cases/[id]/reply` usa o pool.
- */
+/** Handlers das capacidades de ESCALAÇÃO — o ciclo agente ↔ pessoa. */
 import { z } from "zod";
 
 import {
@@ -50,9 +27,7 @@ function actorAudit(ctx: McpContext): {
   return { actorUserId: null, metadataActor: { actor_type: actor.type, actor_id: actor.id } };
 }
 
-// ---------------------------------------------------------------------------
 // crm_list_available_attendants
-// ---------------------------------------------------------------------------
 
 const atendentesInputShape = {
   /** true = só quem pode receber AGORA; false = o roster inteiro, com o motivo. */
@@ -71,9 +46,7 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInpu
     const agora = new Date();
     const roster = await carregarRosterDeAtendimento(ctx.supabase, ctx.organizationId, agora);
     // Nome de quem atende (issue #1539): para a IA escrever uma regra de
-    // roteamento no prompt ela precisa de GENTE, não de UUID. O helper expõe
-    // SÓ `full_name` (mínimo LGPD do `team/assignable`) — nunca e-mail,
-    // telefone ou o `user_metadata` inteiro.
+    // roteamento no prompt ela precisa de GENTE, não de UUID.
     const nomes = await nomesDosAtendentesCom(
       ctx.supabase,
       ctx.organizationId,
@@ -88,10 +61,7 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInpu
       current_load: a.cargaAtual,
       can_take_now: podeAssumirAgora(a, agora),
       // Leitor declarado (issue #996): a IA passa a saber se há alguém de fato
-      // na frente da tela. `present: false` NÃO tira ninguém da lista nem
-      // impede a passagem — quem decide isso é `can_take_now`. Serve para
-      // escolher o prazo que o agente promete ao cliente e para dizer a verdade
-      // quando prometer atendimento imediato for exagero.
+      // na frente da tela. `present:
       present: a.presente,
       last_signal_at: a.ultimoSinalEm,
     }));
@@ -99,13 +69,10 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInpu
     const presentes = elegiveis.filter((l) => l.present).length;
     return {
       attendants: input.only_available ? elegiveis : linhas,
-      // O total elegível vai SEMPRE, mesmo com only_available=false: é o número
-      // que decide se escalar agora faz sentido, e deixá-lo implícito na
-      // contagem do array faria o modelo errar quando a lista vem filtrada.
+      // O total elegível vai SEMPRE, mesmo com only_available=false:
       available_count: elegiveis.length,
       // Quantos dos elegíveis têm sinal de presença agora. `present` nunca
-      // reduz `available_count`; este campo é o que permite ao agente medir o
-      // próprio exagero ao prometer "uma pessoa vai te atender".
+      // reduz `available_count`;
       present_count: presentes,
       total_count: linhas.length,
       next_action:
@@ -118,15 +85,11 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof atendentesInpu
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_list_human_cases
-// ---------------------------------------------------------------------------
 
 /**
  * O recorte dos casos humanos para quem pede: sem contato do turno, `"todas"`
- * (ver o comentário de `crm_list_human_cases`); com ele, só as conversas desse
- * contato — o caso é de uma conversa, e a conversa tem dono em
- * `conversations.contact_id`. Lista vazia é recorte válido: nenhum caso passa.
+ * (ver o comentário de `crm_list_human_cases`);
  */
 async function casosVisiveisNoTurno(ctx: McpContext): Promise<ConversasVisiveis> {
   if (!ctx.contatoDoTurno) return "todas";
@@ -157,22 +120,14 @@ export const crmListHumanCases: McpToolDefinition<typeof listaChamadosInputShape
       estado: input.state,
       limite: input.limit,
       // `"todas"`, e não o recorte por atendente que a TELA aplica: `ctx.supabase`
-      // é admin por contrato (o agente não é um usuário com sessão, e a org vem
-      // do `ctx`, nunca do input). Recortar aqui faria o agente de IA enxergar
-      // MENOS casos do que enxerga hoje — ele abriu esses casos e é quem
-      // acompanha a fila inteira. A divergência com a tela é deliberada e está
-      // declarada no tipo (`ConversasVisiveis`), não escondida num default.
-      // DURANTE UM TURNO, o recorte é o do contato da conversa — lista e
-      // `open_count` pelo mesmo recorte, como `listarChamados` já garante.
+      // é admin por contrato (o agente não é um usuário com sessão, e a org vem …
       visiveisPara: await casosVisiveisNoTurno(ctx),
     });
     return { cases: chamados, open_count: abertos };
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_get_human_case
-// ---------------------------------------------------------------------------
 
 const chamadoInputShape = {
   case_id: z.string().uuid(),
@@ -188,10 +143,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof chamadoInputShape> = {
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
     // `"todas"` pela mesma razão de `crm_list_human_cases`: cliente admin por
-    // contrato, e um caso que o agente abriu não pode sumir para ele porque a
-    // conversa não está atribuída a ninguém. DURANTE UM TURNO, o recorte é o
-    // do contato da conversa, e `null` (não existe, outra organização, outro
-    // cliente) vira UMA recusa só — um uuid não vira oráculo de existência.
+    // contrato, e um caso que o agente abriu não pode sumir para ele porque a …
     const chamado = await lerChamado(ctx.supabase, ctx.organizationId, input.case_id, {
       visiveisPara: await casosVisiveisNoTurno(ctx),
     });
@@ -222,9 +174,7 @@ export const crmGetHumanCase: McpToolDefinition<typeof chamadoInputShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_add_case_note
-// ---------------------------------------------------------------------------
 
 const notaInputShape = {
   case_id: z.string().uuid(),
@@ -268,9 +218,7 @@ export const crmAddCaseNote: McpToolDefinition<typeof notaInputShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_close_human_case
-// ---------------------------------------------------------------------------
 
 const encerrarInputShape = {
   case_id: z.string().uuid(),
@@ -317,9 +265,7 @@ export const crmCloseHumanCase: McpToolDefinition<typeof encerrarInputShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_resume_ai_attendance
-// ---------------------------------------------------------------------------
 
 const retomarInputShape = {
   conversation_id: z.string().uuid(),
@@ -331,23 +277,12 @@ export const crmResumeAiAttendance: McpToolDefinition<typeof retomarInputShape> 
     "Returns the conversation to the agent: releases the human owner, clears contacts.force_human and bot_silenced_until, and saves in the lead's checkpoint what the person decided — the next turn opens already knowing it. Returns `human_continuity` with the summary. Idempotent. ONLY a person can call it: an AI agent gets `resume_requires_person`. Errors: conversation_not_found, assignment_conflict.",
   inputSchema: retomarInputShape,
   category: "write",
-  /**
-   * `agent`, e a regra dura mora no handler, NÃO no papel.
-   *
-   * A tentação era exigir `manager` para impedir o agente de desfazer a própria
-   * passagem. Medido: `lib/ai/runtime/agent.ts` grava `role: "agent"` fixo (3
-   * pontos), `mcp_token.ts` mint a `"role:agent"` sem parâmetro para variar, e
-   * `ensureRole` compara por `ROLE_RANK` — então `manager` aqui não seria uma
-   * regra, seria uma capacidade INALCANÇÁVEL por qualquer agente publicado,
-   * devolvendo `Role 'agent' insufficient` ao modelo. Regra que só funciona por
-   * acidente de ranking é regra que ninguém consegue ler nem testar.
-   */
+  /** `agent`, e a regra dura mora no handler, NÃO no papel. */
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     // REGRA DURA 2, dita em voz alta: quem devolve o atendimento é uma PESSOA.
-    // O cliente pediu para falar com gente; o agente desfazer a própria passagem
-    // seria devolvê-lo à automação contra o que ele pediu.
+    // O cliente pediu para falar com gente;
     if (ctx.actor.type === "ai_agent") {
       throw new Error(
         "resume_requires_person: returning the conversation is a person's decision. You don't undo your own handoff — use crm_get_human_case to read what was decided.",

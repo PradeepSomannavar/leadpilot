@@ -1,8 +1,6 @@
 /**
  * Flywheel vivo (Fase 2C/4B) — judge + distiller sobre turnos REAIS, como
- * módulo reutilizável: o script one-shot (scripts/flywheel-judge-live.ts) e o
- * loop agendado do worker chamam o MESMO runFlywheelOnce. Gate humano
- * inegociável: propostas só viram comportamento quando o dono publica na tela.
+ * módulo reutilizável:
  */
 import type pg from 'pg';
 
@@ -13,15 +11,7 @@ import type { Logger } from '../obs/logger';
 import { aggregateFollowupOutcomes, type FlowOutcomeStat } from '../../followup/outcome-stats';
 
 // Os dois pontos do flywheel NÃO fixam modelo aqui. Fixavam `claude-haiku-4-5`,
-// e um id de modelo só é válido no vocabulário do provedor que a instalação usa:
-// numa VPS com a org apontada para OpenRouter, esse id literal voltava 400
-// `claude-haiku-4-5 is not a valid model ID` e a rodada agendada morria a cada
-// disparo (medido em produção em 2026-09-05). Sem `model`, cada ponto resolve
-// pela cadeia normal — escolha do painel de provedores, senão o padrão da
-// organização —, que é a mesma que faz todos os outros pontos funcionarem na
-// instalação. Onde não houver nenhum dos dois, o erro passa a ser o acionável
-// "modelo LLM não definido — configure o ponto no painel de provedores", em vez
-// de um 400 do provedor.
+// e um id de modelo só é válido no vocabulário do provedor que a instalação usa …
 const DIMENSION = 'memory_hygiene';
 const DATASET = 'live';
 
@@ -37,18 +27,7 @@ interface TraceMaterial {
   rollingSummary: string;
 }
 
-/**
- * O turno mais recente de cada contato, ainda sem veredito desta dimensão.
- *
- * A deduplicação do INSERT (`on conflict do nothing`) protege a TABELA, não a
- * chamada: sem o `not exists`, cada rodada pagava o juiz de novo pelos mesmos
- * turnos e jogava o veredito fora. Um por contato porque o material
- * (`buildMaterial`) é do contato, não do turno — dois turnos do mesmo contato
- * dariam o mesmo prompt. O `distinct on` vem ANTES do `not exists`: se o último
- * turno do contato já foi julgado, o contato fica de fora, em vez de um turno
- * mais velho dele ser julgado sobre o mesmo material. A janela impede que uma
- * rodada vá desenterrar o histórico; `null` (o script manual) não a aplica.
- */
+/** O turno mais recente de cada contato, ainda sem veredito desta dimensão. */
 async function collectRecentTurns(pool: pg.Pool, limit: number, janelaMs: number | null): Promise<TurnRow[]> {
   const { rows } = await pool.query<TurnRow>(
     `select t.job_id, t.organization_id, t.contact_id
@@ -148,10 +127,10 @@ export interface FlywheelRunResult {
   runId: string;
   judged: number;
   proposals: number;
-  /** Task 8.2 — outcomes de follow-up (converted/replied/exhausted/opted_out/
-   *  handoff/in_flight) por pointer+version, por org tocada nesta rodada
-   *  (via os turnos coletados). Fecha o loop: o flywheel passa a enxergar
-   *  quais fluxos convertem, não só a higiene de memória do turno. */
+  /**
+   * Task 8.2 — outcomes de follow-up (converted/replied/exhausted/opted_out/
+   * handoff/in_flight) por pointer+version, por org tocada nesta rodada …
+   */
   followupOutcomes: Array<{ organization_id: string; stats: FlowOutcomeStat[] }>;
 }
 
@@ -242,12 +221,6 @@ export async function runFlywheelOnce(
     }
   }
   // Task 8.2 — o sinal (followup_enrollments.outcome) já existe (Ondas 4/5);
-  // aqui só agregamos por org tocada nesta rodada (via os turnos coletados
-  // acima) e logamos, pra a rodada do flywheel surfacear "flow X converte a
-  // N%" junto do resto. Sem tabela nova: nenhum destino de persistência
-  // óbvio existe pra artefatos de rodada do flywheel (ver flywheel_judge_verdicts/
-  // flywheel_distiller_proposals no baseline) — log + retorno no resultado é
-  // suficiente por instrução do brief.
   const orgIds = [...new Set(turns.map((t) => t.organization_id))];
   const followupOutcomes: FlywheelRunResult['followupOutcomes'] = [];
   for (const orgId of orgIds) {
@@ -269,8 +242,7 @@ export async function runFlywheelLoop(
 ): Promise<void> {
   while (!signal.aborted) {
     // dorme PRIMEIRO: no boot os turnos recentes já foram julgados pela rodada
-    // anterior (o `not exists` de `collectRecentTurns`), e subir o worker não
-    // deve custar LLM.
+    // anterior (o `not exists` de `collectRecentTurns`), e subir o worker não …
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, opts.intervalMs);
       signal.addEventListener('abort', () => {

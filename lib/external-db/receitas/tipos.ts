@@ -1,12 +1,6 @@
 /**
  * RECEITA PRONTA do banco externo: um JOIN pré-escrito e revisado, por família
- * (woocommerce, wordpress), mais o schema dos parâmetros que o admin preenche
- * na tela (`fixos`) e do que o agente preenche na conversa (`parametrosDaBusca`).
- *
- * A receita NÃO tem SQL livre: ela monta `sql + valores` com placeholders `?`,
- * e o prefixo das tabelas é o ÚNICO pedaço de texto que entra no SQL — já
- * validado por regex e quotado com crase, nunca cru. O validador em
- * `validador.ts` é a segunda trava.
+ * (woocommerce, wordpress), mais o schema dos parâmetros que o admin preenche …
  */
 import type { z } from "zod";
 
@@ -33,24 +27,9 @@ export interface DefinicaoDeReceita {
   parametrosFixos: z.ZodTypeAny;
   /** O que o agente preenche na conversa (ex.: busca, preço máximo). Strict. */
   parametrosDaBusca: z.ZodTypeAny;
-  /**
-   * Os FILTROS que a instância aceita, derivados dos fixos.
-   *
-   * A receita `wordpress-conteudo` tem o conjunto de filtros dependente do
-   * que a pessoa mapeou: o mesmo id de receita filtra "ano" numa instância de
-   * veículos e "bairro" numa de imóveis. Sem esta descrição, o agente chuta o
-   * nome do filtro. As receitas de conjunto fixo não implementam — para elas o
-   * Zod da busca já diz tudo.
-   */
+  /** Os FILTROS que a instância aceita, derivados dos fixos. */
   descreverFiltros?: (fixos: unknown) => string;
-  /**
-   * As tabelas que o JOIN lê, com os FIXOS já validados.
-   *
-   * Recebe os fixos (e não o prefixo) porque a receita pode precisar de mais do
-   * que o prefixo: a `wordpress-conteudo` só libera as tabelas de taxonomia
-   * (`terms`, `term_taxonomy`, `term_relationships`) quando o administrador
-   * mapeou ALGUMA categoria — quem não usa categoria não precisa liberá-las.
-   */
+  /** As tabelas que o JOIN lê, com os FIXOS já validados. */
   tabelas: (fixos: unknown) => string[];
   /** Por tabela, as colunas que o JOIN usa — entra na lista de fontes liberadas. */
   colunas: (fixos: unknown) => Record<string, string[]>;

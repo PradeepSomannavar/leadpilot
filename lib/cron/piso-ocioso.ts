@@ -1,65 +1,6 @@
 /**
  * O PISO OCIOSO DO CRON (#3731, parte 1) — a saída antecipada que NÃO custa
  * requisição ao Supabase.
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Numa instalação ociosa, o `event_log` e ~13,9 chamadas/min do crontab
- * (`docker/scheduler/entrypoint.sh`) sustentam ~44 req/min enquanto ninguém usa
- * o produto. Boa parte delas é de recurso que a organização NÃO TEM LIGADO:
- * prospecção sem campanha, campanhas sem campanha, importação de histórico sem
- * importação e Google Agenda sem conexão nem compromisso a empurrar — e, desde o
- * #3694 (crédito: @webtecnica), replay de webhook sem linha transitória,
- * follow-up sem inscrição vencida, pointer ou turno na fila, agendador de pausa
- * sem janela começada e proposta sem envio em curso. Cada uma dessas rotas ia
- * ao PostgREST
- * a cada minuto só para descobrir que a fila está vazia — e no plano grátis do
- * Supabase isso consome o projeto até o `PGRST002` derrubar a instalação.
- *
- * ─── O SINAL: um RETRATO em memória, alimentado por UMA consulta por janela ──
- *
- * O portão lê, de uma vez só, um `exists` por recurso e guarda o
- * resultado num mapa de PROCESSO com validade de `TTL_DO_RETRATO_MS` (30 s).
- *
- * Por que ele não custa requisição:
- *
- * - **Não é PostgREST.** A consulta vai pelo pool `pg` direto (`getRequestPool`),
- *   então não gasta a cota de requisições do PostgREST — é justamente a cota que
- *   o `PGRST002` estoura.
- * - **Uma por janela, não uma por rota.** Todas as rotas que consultam o portão
- *   dividem o MESMO retrato: ~60 consultas/h para a instalação inteira (uma
- *   por minuto, porque o crond dispara tudo no segundo 0 e o retrato de 30 s
- *   vence antes da batida seguinte), contra 60/h POR ROTA que cada uma fazia
- *   antes. Dentro da mesma batida, a resposta é do mapa.
- * - **Uma consulta, todos os recursos.** As perguntas cabem num `select`
- *   só; consultas separadas seriam o mesmo custo multiplicado.
- *
- * O que NÃO se perde: a 1ª batida depois de ligar um recurso já roda. Um TTL
- * de minutos economizaria mais e quebraria a promessa da tela da campanha
- * ("Envio rápido: sai tudo em cerca de {n} min.") — com 5 min, a campanha
- * recém-ligada esperava quatro batidas paradas. 30 s dá uma leitura por
- * minuto com folga; 55 s deixaria só ~5 s entre a batida e o vencimento.
- *
- * ─── A REGRA DE FALHA: na dúvida, RODA ──────────────────────────────────────
- *
- * Erro de leitura (tabela ausente numa instalação antiga, banco fora, pool sem
- * `SUPABASE_DB_URL`) = `true`, ou seja, a rota segue o caminho normal. Este
- * portão existe para economizar cota, não para decidir se um recurso funciona:
- * um "não sei" que virasse "desligado" apagaria a prospecção de quem tem
- * campanha rodando, e o sintoma apareceria dias depois, sem log de erro.
- * O retrato com falha também fica em cache pela mesma janela — senão a leitura
- * quebrada voltaria a ser uma consulta por minuto, que é o que este arquivo
- * veio remover.
- *
- * ─── QUEM CRIA TRABALHO NO PROCESSO AVISA (`invalidarRetrato`) ──────────────
- *
- * Para o que nasce fora deste processo (gatilho no banco, `agent-worker` em
- * outro contêiner), o atraso é o TTL — no máximo uma batida. Para o que nasce
- * aqui, não: a inscrição manual num fluxo (`lib/followup/enroll.ts`) e a batida
- * do follow-up que inscreveu, reclamou ou enfileirou trabalho chamam
- * `invalidarRetrato()`, e a batida seguinte relê. Medido no e2e
- * `followup-journey.spec.ts` (#3694): sem isso, os POSTs em rajada liam o
- * retrato de ANTES da inscrição e o enrollment ficava parado em `trigger-1`.
  */
 import type pg from "pg";
 
@@ -97,118 +38,19 @@ export type RecursoDoCron = (typeof RECURSOS_DO_CRON)[number];
 
 /**
  * Validade do retrato. 30 s = ~60 consultas/h para a instalação inteira (uma
- * por batida do crond), contra 60/h POR ROTA antes. Mais que um minuto faria a
- * batida seguinte a ligar um recurso pular — e a campanha recém-ligada ficar
- * parada; a economia vem de as rotas dividirem o retrato e de ele ir pelo
- * pool `pg`, não de o TTL ser longo.
+ * por batida do crond), contra 60/h POR ROTA antes.
  */
 export const TTL_DO_RETRATO_MS = 30_000;
 
 /**
  * Teto da consulta do retrato. Um banco que aceita conexão e não responde não
- * pode segurar um cron de minuto a minuto: passado o teto, vale a regra de falha
- * (roda) e o resultado fica em cache como qualquer outro.
+ * pode segurar um cron de minuto a minuto:
  */
 const TETO_DA_LEITURA_MS = 2_000;
 
 /**
  * Uma linha, um booleano por recurso. `exists` para na primeira linha encontrada — é o
  * predicado mais barato que responde "esta fila tem trabalho?" sem contar nada.
- *
- * As colunas de status são as mesmas que as rotas já filtram:
- * - `prospecting_campaigns`: `draft`/`paused` também contam — elas têm
- *   candidatos que a rodada promove (`draft -> running`), então "só running"
- *   deixaria a promoção sem tick.
- * - `campaigns`: `scheduled` é a fila que o worker promove para `running`.
- * - `historico` (a rota anda a importação de histórico E as recuperações de queda
- *   do número, Spec 32): importação `rodando` ou `aguardando` (a recuperação nasce
- *   `aguardando`); saída de `WORKING` nos últimos 8 dias no `event_log` (7 de olhar
- *   para trás + 1 de folga, as constantes de `lib/channels/historico/quedas.ts`) —
- *   é o que abre uma recuperação; e aviso aberto da queda, que a rota fecha quando o
- *   cliente é respondido. O predicado é mais LARGO que o trabalho (uma queda já
- *   recuperada mantém a rota ligada por 8 dias): o lado seguro, como o do push.
- * - `calendar_connections`: só conexão saudável sincroniza; `google_calendar` é
- *   o único valor que o CHECK da coluna aceita. Vale para o SYNC, que filtra
- *   `healthy` na rota.
- * - `calendar_appointments` (o PUSH): o mesmo `or` de `googlePushCandidates`
- *   (lib/agenda/google/candidates.ts), SEM filtro de status da conexão — a rota
- *   não tem: compromisso de conexão que precisa de atenção recebe o aviso
- *   "Confira a conexão" pelo executor, e um portão por `healthy` o deixaria
- *   pendente calado. Lê a tabela, não a view `calendar_service_google_candidates`:
- *   sem os filtros da view (dono, publicação, anonimizado) e sem o de
- *   `google_next_attempt_at`, o predicado é mais LARGO que o da rota, que é o
- *   lado seguro com cache — e não depende do GRANT da view (o baseline o dá
- *   explicitamente só ao `service_role`): uma role menor no pool sem ele
- *   derrubaria o retrato inteiro, e as rotas voltariam a rodar sempre.
- * - os seis do #3694 são a condição EXATA da consulta que cada rota faz, ou um
- *   superconjunto dela: `webhook_events_log` sem o corte de espera de 2 min (a
- *   linha recém-arquivada nunca fica invisível) e sem o filtro de provider (o
- *   nome dele não sai de lib/channels/; mais largo é o lado seguro) — nas DUAS
- *   filas do replay: a transitória do canal por QR e a entrada aceita que
- *   respondeu antes de processar (`received` com `valid_signature`, na janela de
- *   6 h de `reprocessar-entradas-aceitas.ts`, sem o corte de 5 min). Esta segunda
- *   filtra o provider, pelo parâmetro `$1` (`CANAIS_QUE_RESPONDEM_ANTES`, sem
- *   escrever o nome): a captação por webhook e a loja também gravam `received`
- *   com assinatura válida e nunca fecham a linha, e sem o filtro o replay
- *   rodaria a cada minuto por 6 h depois de cada lead; `followup_enrollments` com o
- *   mesmo filtro da CTE de `fn_claim_due_followup_enrollments` (status vivo,
- *   vencido, sem lease, organização `active` — o teste do portão compara os
- *   dois); pointer `active` (o que `runSilenceSweep` varre); `followup_turn`
- *   `pending` (o dreno de texto fixo); janela `scheduled`/`running` já começada
- *   (`aplicarAgendas` não lê a que ainda vai começar); proposta `enviando` (o
- *   corte de 5 min continua sendo da rodada).
- *
- * ─── AS FILAS (segunda fatia do #3731) ─────────────────────────────────────
- *
- * Depois do #3753/#3707 o que sobrou de piso ocioso no crontab eram as rotas de
- * FILA: soneca vencida, mensagem presa, fila de redação de objeto, devolução de
- * handoff e ao rodízio, saúde de canal, revogação de MCP, lembrete de tarefa e
- * de agenda. Medido numa instalação parada: 15 `from()`/`rpc()` por batida de 5
- * min = **2,4 req/min (144/h)** — mais da metade do crontab que restava. As
- * nove linhas novas seguem a mesma regra das anteriores, e cada uma é
- * DELIBERADAMENTE mais larga que o predicado da rota, porque fechar o portão
- * com trabalho na fila é o defeito que este arquivo existe para não ter:
- *
- * - `mensagem_presa`: `sending` acima de 3 min, contra o corte de 5 min da rota
- *   (`STUCK_AFTER_MS`) — a folga cobre o relógio do portão e o da rodada. E
- *   `queued` entre 10 min e 25 h, contra os 15 min e as 24 h da espera esquecida
- *   (`avisarEsperaEsquecida`), sem o filtro de conexão de pé e sem o prazo por
- *   motivo, que a rodada aplica depois: a mensagem mais velha que a janela não
- *   acorda o cron, e por isso a instalação parada volta a dormir sozinha;
- * - `ligacao_presa`: `starting`/`ringing` acima de 3 min, contra o corte de 5 min
- *   da rota (`STUCK_CALL_AFTER_MS`), pela mesma folga da `mensagem_presa`;
- * - `lembrete_de_tarefa`: a janela de ±1 dia de `janelaDaVarredura`, sem o
- *   filtro de organização parada, que a rodada aplica depois;
- * - `lembrete_de_agenda`: compromisso confirmado e futuro em 30 dias — a maior
- *   antecedência configurável (`MAIOR_ANTECEDENCIA_MS`), SEM o join do tipo de
- *   evento: tipo com lembrete desligado só mantém a rota acordada, que é o lado
- *   seguro;
- * - `devolucao_de_handoff`/`devolucao_ao_rodizio`: as mesmas quatro colunas que
- *   as rotas filtram, sem o prazo por organização (que muda por empresa e vive
- *   em `organizations`);
- * - `canal_vigiado`, `fila_de_soneca`, `redacao_de_storage`: a condição exata
- *   da consulta da rodada.
- *
- * ─── O ROTEAMENTO (#3878) ──────────────────────────────────────────────────
- *
- * `routing-worker` era a última rota de MINUTO A MINUTO sem saída barata: cada
- * batida fazia duas leituras no PostgREST contra `event_log` (a varredura de
- * `processing` preso e a de `pending`) e, ociosa, recebia dois vazios. O sinal
- * `roteamento` é a UNIÃO EXATA dessas duas varreduras: `pending` com
- * `next_attempt_at` vencido, ou `processing` acima da janela de 5 min de
- * `PROCESSING_STALE_MS` (`lib/routing/worker.ts`). Diferente dos outros sinais,
- * aqui não há "mais largo que a rodada": é o mesmo predicado, porque alargar
- * manteria a rota acordada para sempre — o `processing` de um handler normal é
- * trabalho de OUTRO consumidor, e é justamente o que a rodada também ignora.
- *
- * Duas rodadas fazem MAIS do que a consulta principal, e o portão cobre as duas
- * (medido em `tests/invariants/piso-ocioso-retrato.test.ts`):
- *
- * - `mcp_a_revogar`: além da credencial vencida, a poda dos pedidos de
- *   autorização vencidos há mais de um dia (`revogarVencidas`);
- * - `lembrete_de_agenda`: além do compromisso futuro, o aviso de remetente
- *   aberto, que `fn_resolver_avisos_de_lembrete_expirados` resolve quando o
- *   compromisso já passou — sem ele o aviso ficava aberto na Central.
  */
 const SQL_DO_RETRATO = `
 select
@@ -355,16 +197,12 @@ type Retrato = { emUso: Record<RecursoDoCron, boolean>; ate: number };
 let retrato: Retrato | null = null;
 /**
  * A leitura em andamento. Sem ela, os crons que batem na mesma janela
- * (o crontab dispara vários no mesmo segundo) começariam uma leitura cada, em
- * paralelo — o retrato só existe depois do primeiro `await`, então todos veem
- * "vazio". Uma promessa dividida mantém a promessa do arquivo: uma leitura por
- * janela, não uma por rota.
+ * (o crontab dispara vários no mesmo segundo) começariam uma leitura cada, em …
  */
 let carregando: Promise<Record<RecursoDoCron, boolean>> | null = null;
 /**
  * Conta as invalidações. A leitura que já estava em voo quando alguém
- * invalidou NÃO pode gravar o retrato de antes do evento — seria devolver 30 s
- * de "nada a fazer" para o trabalho que acabou de nascer.
+ * invalidou NÃO pode gravar o retrato de antes do evento — seria devolver 30 s …
  */
 let geracao = 0;
 
@@ -414,9 +252,6 @@ async function lerRetrato(db?: BancoDoPortao): Promise<Record<RecursoDoCron, boo
 /**
  * `true` = o recurso tem trabalho nesta instalação, a rota deve rodar.
  * `false` = fila vazia, a rota pode sair ANTES de qualquer outra ida ao banco.
- *
- * `agora` e `db` são pontos de injeção do teste (`lib/cron/piso-ocioso.test.ts`);
- * nenhuma rota os passa.
  */
 export async function recursoTemTrabalho(
   recurso: RecursoDoCron,
@@ -435,13 +270,7 @@ export async function recursoTemTrabalho(
   return emUso[recurso];
 }
 
-/**
- * O atalho que as rotas chamam: `true` = pode sair.
- *
- * Existe para a rota não repetir `!(await recursoTemTrabalho(...))` — a negação
- * dupla é o tipo de detalhe que alguém "conserta" ao revisar e transforma a
- * saída antecipada em `return` prematuro do caminho normal.
- */
+/** O atalho que as rotas chamam: `true` = pode sair. */
 export async function recursoOcioso(
   recurso: RecursoDoCron,
   agora: number = Date.now(),
@@ -452,8 +281,7 @@ export async function recursoOcioso(
 
 /**
  * Esquece o retrato: a próxima batida relê. Quem cria trabalho DENTRO deste
- * processo chama (ver "Quem cria trabalho no processo avisa", no cabeçalho);
- * o resto espera o TTL.
+ * processo chama (ver "Quem cria trabalho no processo avisa", no cabeçalho) …
  */
 export function invalidarRetrato(): void {
   retrato = null;
@@ -464,13 +292,7 @@ export function invalidarRetrato(): void {
 /** O nome que os testes usam para zerar o estado entre casos. */
 export const esquecerRetrato = invalidarRetrato;
 
-/**
- * Semeia o retrato sem tocar no banco. Só o teste usa (`tests/unit/piso-ocioso-dos-crons.test.ts`):
- * as rotas chamam `recursoOcioso(recurso)` sem argumentos, então este é o único
- * jeito de exercitar a saída antecipada de cada rota pelo caminho REAL do
- * portão, sem depender de banco nem de mock do módulo (mock de módulo vaza
- * entre arquivos da suíte — medido nesta entrega).
- */
+/** Semeia o retrato sem tocar no banco. Só o teste usa (`tests/unit/piso-ocioso-dos-crons.test.ts`): */
 export function semearRetrato(
   emUso: Record<RecursoDoCron, boolean>,
   ate: number = Date.now() + TTL_DO_RETRATO_MS,

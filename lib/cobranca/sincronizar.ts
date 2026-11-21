@@ -1,20 +1,4 @@
-/**
- * SINCRONIZAR E A RÉGUA EM AÇÃO (spec da cobrança do revendedor §3.2, §7c, §7d).
- *
- * O ÚNICO lugar que grava `estado`, `vencida_desde`, `relida_em` e
- * `link_de_pagamento`, e que suspende ou reativa por cobrança. Regras:
- *   - o provedor é lido FORA de qualquer transação ou lock (anti-pattern 9);
- *   - a leitura é gravada por compare-and-set em `relida_em`: sinal e cron
- *     podem reler ao mesmo tempo, e a leitura mais velha perde — nunca apaga a
- *     mais nova;
- *   - leitura que falha grava só `ultimo_erro`: o estado fica intacto, e a
- *     régua não roda sobre ele (com o provedor fora, nada é suspenso);
- *   - a régua age só por funções SQL idempotentes, e o aviso nasce junto com o
- *     item da Central (`fn_cobranca_registrar_aviso`); o e-mail vem depois,
- *     melhor esforço.
- * O `service_role` ignora RLS: toda cadeia filtra `organization_id`, que vem do
- * evento, da rodada do cron ou da sessão — nunca de um corpo de requisição.
- */
+/** SINCRONIZAR E A RÉGUA EM AÇÃO (spec da cobrança do revendedor §3.2, §7c, §7d). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -131,13 +115,7 @@ export async function sincronizar(
   const cliente = primeira.provedor_cliente_id;
 
   // A cobrança do upgrade é uma sessão avulsa. Só depois de reler o estado
-  // diretamente no provedor aplicamos o novo preço recorrente e os novos limites.
-  // Ela vale até o fim do período em que foi calculada (`troca_reserva_ate`):
-  //   - paga no prazo: o plano vale na hora;
-  //   - paga FORA do prazo: ela foi calculada para um período que já acabou —
-  //     o plano só vale na próxima cobrança paga (agendado);
-  //   - não paga e vencida (ou encerrada): morre no provedor e sai da linha —
-  //     senão ela seguiria pagável e travaria toda troca com `troca_pendente`.
+  // diretamente no provedor aplicamos o novo preço recorrente e os novos limites. …
   if (primeira.troca_status === "aguardando_pagamento" && primeira.troca_id && primeira.troca_pagamento_ref && primeira.plano_troca_pendente_id && primeira.provedor_assinatura_id) {
     const instante = agora();
     const venceu = primeira.troca_reserva_ate !== null && Date.parse(primeira.troca_reserva_ate) <= instante.getTime();
@@ -156,8 +134,7 @@ export async function sincronizar(
           // Transitório, ou a mensalidade do período ainda aberta (Asaas): a próxima leitura tenta de novo.
           if (!(e instanceof ErroDoProvedor) || e.transitorio || e.codigo === "pagamento_do_periodo_pendente") throw e;
           // Recusa definitiva (ex.: assinatura cancelada no meio): a diferença foi
-          // PAGA, então o plano vale; o preço que ficou para trás no provedor é
-          // auditado por `conferirPreco` a cada releitura (`cobranca.preco_divergente`).
+          // PAGA, então o plano vale;
           precoAtualizado = false;
         }
         const plano = venceu
@@ -206,12 +183,7 @@ export async function sincronizar(
     return { tipo: "falhou", erro, transitorio: erro === "provedor_fora" };
   }
 
-  // Concorrência otimista na linha INTEIRA: `updated_at` é a versão dela. Se
-  // alguém gravou entre a leitura da linha e agora (troca de plano, publicação,
-  // prazo, outra releitura), relê a linha e recalcula UMA vez — sem isso a
-  // escrita, calculada sobre a linha velha, apagaria a do outro (o
-  // `plano_agendado_id` recém-agendado, ou o "voltou ao teste" da publicação).
-  // O provedor NÃO é relido: a leitura dele é o dado mais novo que existe.
+  // Concorrência otimista na linha INTEIRA: `updated_at` é a versão dela.
   let linha: Linha | null = primeira;
   for (let tentativa = 1; ; tentativa += 1) {
     // Isentada, publicada ou com outro cliente no meio: esta leitura é de outra
@@ -250,9 +222,7 @@ export async function sincronizar(
       ...(r.descartarAgendado ? { plano_agendado_id: null } : {}),
       ...(r.zerarAviso ? { ultimo_aviso: null, ultimo_aviso_em: null } : {}),
       // Reserva de checkout EM ANDAMENTO (sem link, prazo vivo) não é desta leitura: o
-      // checkout a fecha na fase 3 por compare-and-set nela. No Asaas o cliente é gravado
-      // ANTES de criar a assinatura, e o aviso dela pode chegar aqui no meio — limpar
-      // agora dava "link de pagamento não gravado" (500 falso) a quem acabou de assinar.
+      // checkout a fecha na fase 3 por compare-and-set nela.
       ...(r.limparCheckout && !reservaEmAndamento(linha, lidoEm)
         ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null }
         : {}),
@@ -293,14 +263,7 @@ export async function sincronizar(
 
 /**
  * #2609 — o preço da assinatura NO PROVEDOR contra o preço do PLANO gravado.
- * O alvo é o AGENDADO, senão o atual: é o mesmo que `troca.ts` leva ao provedor
- * (e que `reconciliar` usa para desfazer), então depois de uma troca os dois são
- * o mesmo número — divergir é drift, e drift é o que se quer ver.
- *
- * Só AUDITA: mexer no preço de quem já assinou a partir de um cron seria pior que
- * o defeito (uma edição do preço do PLANO depois da assinatura também aparece
- * aqui, e quem julga é quem administra). Os DOIS números vão no metadata, mais o
- * plano e a assinatura — a conferência nunca derruba a leitura que a originou.
+ * O alvo é o AGENDADO, senão o atual:
  */
 async function conferirPreco(
   admin: SupabaseClient,
@@ -426,10 +389,7 @@ export async function aplicarRegua(
       });
       if (error) throw new Error(`cobranca: reactivation failed (${error.code ?? "sem_codigo"})`);
       // O estado da empresa mora no snapshot de autorização em cache (30 s), que
-      // é memória do PROCESSO (`lib/auth/cache-curto.ts`). Isto só vale na hora
-      // quando a régua roda no app: "Já paguei", cancelar, cron/cobranca,
-      // admin/cobranca/conexao. Pelo webhook do provedor ela roda no worker
-      // (`sinal.handler` via event_log), e lá o teto do app segue sendo o TTL.
+      // é memória do PROCESSO (`lib/auth/cache-curto.ts`).
       invalidarOrg(orgId);
       if (!mudou(data)) return "nada";
       auditar("cobranca.org_reativada", orgId, { motivo: "pagamento_confirmado" });

@@ -1,37 +1,4 @@
-/**
- * O LAÇO DE RETORNO DO AVISO — o aviso encurta a espera do cliente?
- *
- * Invariante 7 do Sistema Vivo: *"o que muda no sistema quando ela erra"*. Uma
- * feature que manda mensagem e nunca mede se a mensagem adiantou alguma coisa é
- * uma feature que não pode ser desligada com argumento — só com opinião.
- *
- * ## O contraste, e por que ele existe de graça
- *
- * Numa instalação self-host existe UMA organização; comparar com outras está
- * descartado. Mas o contraste intra-organização já está no banco: alguns casos
- * tiveram o aviso ENTREGUE (`entregas_de_aviso_de_caso.status = 'enviado'`) e
- * outros não (falhou, foi cancelado, ou é anterior a alguém ligar o recurso —
- * e esse último grupo nem tem linha de entrega, que é por que o "antes × depois
- * de ligar" do plano e o "com × sem aviso" são o MESMO corte, não dois).
- *
- * ## ⚠️ Os dois grupos são medidos a partir do MESMO marco, e isso é correção
- *
- * O plano mandava medir o grupo com aviso a partir de `enviado_em` e o grupo
- * sem aviso a partir de `opened_at`. Isso enviesa **a favor** do aviso: como
- * `enviado_em >= opened_at`, o grupo avisado começa a contar depois, e todo
- * atraso da própria entrega desaparece da conta. Os dois grupos aqui contam de
- * `opened_at`, que é o instante em que o CLIENTE começou a esperar — a única
- * régua que responde à pergunta que a feature faz.
- *
- * O atraso da entrega não some: ele vira `medianaAteOAvisoMinutos`, medido
- * separado. Duas perguntas, dois números.
- *
- * ## Mediana, nunca média
- *
- * Um caso respondido três dias depois (fim de semana) move a média de uma
- * amostra pequena para onde ela quiser. A mediana descreve o caso típico, que é
- * o que quem opera precisa comparar.
- */
+/** O LAÇO DE RETORNO DO AVISO — o aviso encurta a espera do cliente? */
 
 /** Uma linha do contraste: um caso, com ou sem aviso entregue. */
 export interface CasoParaOLaco {
@@ -73,10 +40,6 @@ function medianaEmMinutos(intervalosMs: number[]): number | null {
 /**
  * Intervalo em ms entre dois instantes, ou `null` quando um deles não dá para
  * ler ou a ordem está invertida.
- *
- * Relógio torto e carimbo ausente existem: uma ação humana ANTES da abertura do
- * caso é dado que não descreve nada, e entrar com valor negativo puxaria a
- * mediana para baixo em silêncio. Fora da amostra é melhor que dentro errado.
  */
 function intervalo(de: string | null, ate: string | null): number | null {
   if (!de || !ate) return null;

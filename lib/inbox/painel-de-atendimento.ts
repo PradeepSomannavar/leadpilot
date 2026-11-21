@@ -1,23 +1,4 @@
-/**
- * O PAINEL DE ATENDIMENTO — três colunas para quem atende um número só.
- *
- * O Inbox tem sete abas e vários filtros; quem cuida de um número (o suporte, o
- * comercial) só quer saber três coisas: quem está esperando resposta, quem já
- * está sendo atendido e quem foi atendido hoje. Esta é a REGRA das colunas e das
- * consultas, separada do React para o teste prender as duas no mesmo conjunto.
- *
- *   - Aguardando: o cliente falou por último, ou a conversa foi entregue à equipe
- *     e ninguém assumiu (a régua da aba Fila: `comando_da_conversa`). Resposta da
- *     IA conta como atendimento (o que ela não resolve vira Caso, que tem fila
- *     própria). Ordem: quem espera há mais tempo em cima.
- *   - Em atendimento: viva e com a última palavra nossa. Mais recente em cima.
- *   - Atendidos hoje: encerradas no dia da organização. Mais recente em cima.
- *
- * Por que não `awaiting_since` sozinho: o banco não o limpa quando sai resposta
- * (medido em 23/10: conversa respondida às 17h19 seguia "esperando desde
- * 15h59"). Fora da régua da Fila, ele só vale enquanto for posterior à nossa
- * última resposta.
- */
+/** O PAINEL DE ATENDIMENTO — três colunas para quem atende um número só. */
 
 import { comandosDaFila, esperaDaConversa, silencioVigente, STATUS_ENCERRADOS } from "@/lib/inbox/comando-da-conversa";
 import { inicioDoDia } from "@/lib/notifications/push-de-venda";
@@ -49,11 +30,7 @@ const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 
 
 /**
  * As três consultas da tela. A rota corta em 100, e por isso há duas para as
- * conversas vivas: `abertas` vem por última mensagem, e sozinha perderia justo
- * quem espera há mais tempo. `fila` é a pergunta da aba Fila (`tabToFilter`, caso
- * `unassigned`), que vem na ordem da espera. Ela pede `comando`, não
- * `assigned_to=unassigned`: "sem dono" inclui a conversa que o robô já respondeu,
- * cujo `awaiting_since` antigo tomaria o topo dos 100.
+ * conversas vivas:
  */
 export function consultasDoPainel({
   numero,
@@ -92,14 +69,7 @@ export function esperandoDesde(c: ConversaDoPainel): string {
 
 /**
  * A conversa entregue à equipe segue na espera até alguém assumir, como na Fila.
- * O `status` não decide: passada pelo motor, ela fica `open` com silêncio
- * `infinity` (medido na prova de tela do #3403).
- *
- * A Fila também mostra a conversa sem dono nos 5 min depois de uma resposta manual.
- * Essa janela não entra: alguém acabou de responder, e ela volta sozinha ao
- * automático, então o cartão iria para Aguardando e sairia de lá sem ninguém agir.
- * O silêncio é lido sem depender do relógio: quem disse `aguardando` foi o banco, e
- * a janela vencer no navegador antes da próxima consulta não muda a resposta.
+ * O `status` não decide:
  */
 function esperaUmaPessoa(c: ConversaDoPainel, agora: Date): boolean {
   if (c.comando_da_conversa !== "aguardando") return false;
@@ -107,11 +77,7 @@ function esperaUmaPessoa(c: ConversaDoPainel, agora: Date): boolean {
   return c.bot_silenced_until == null || silencioVigente(c.bot_silenced_until, agora).duravel;
 }
 
-/**
- * O automático está no comando? É o selo do Inbox, e não `assignee_kind`: `'ai'` só
- * é gravado ao devolver a conversa (`devolverAtendimentoAoAgente`, que o encerramento
- * também chama), e o motor não o grava ao responder.
- */
+/** O automático está no comando? É o selo do Inbox, e não `assignee_kind`: */
 export function automaticoNoComando(c: ConversaDoPainel, automaticoDaOrg: boolean | undefined): boolean {
   return automaticoDaOrg === true && c.comando_da_conversa === "automatico";
 }

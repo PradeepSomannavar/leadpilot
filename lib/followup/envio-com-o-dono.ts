@@ -1,53 +1,4 @@
-/**
- * A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída a uma pessoa" (#3974).
- *
- * ─── O que a issue mediu ────────────────────────────────────────────────────
- *
- * Numa instalação real, de 28 inscrições de etapa 7 foram CANCELADAS com
- * `cancel_reason = 'pessoa_no_comando'` já na primeira mensagem, e só 2 clientes
- * receberam alguma coisa. O vendedor com a conversa atribuída é o caso NORMAL:
- * assumir, atribuir e transferir gravam `bot_silenced_until = 'infinity'`, então
- * `isLeadInHandoff` responde verdadeiro e a `handoff_policy` do fluxo (default
- * `pause`) adia para sempre ou cancela (`cancel`).
- *
- * ─── O recorte desta opção ──────────────────────────────────────────────────
- *
- * Ligada, ela vence SÓ a posse da conversa — a pessoa dona do thread. Não vence,
- * e não pode vencer:
- *
- *   • `force_human` — handoff pedido pela IA ou pelo cliente. Enquanto o
- *     atendimento está passado para gente de propósito, o follow-up programado
- *     falar por cima é o defeito que `pessoa-no-comando-no-turno.ts` existe para
- *     evitar;
- *   • `ai_opt_out` — a marca permanente "sempre atendimento humano";
- *   • etiqueta de contato interno (equipe, sócio, fornecedor);
- *   • contato bloqueado e opt-out (barrados na cadeia de envio, como hoje);
- *   • as duas janelas de horário (canal e faixa do agente).
- *
- * E ela NÃO acorda a IA: o veto do turno (`bot_silenced_until` em
- * `inbound-turn.ts`) fica intocado. O que muda é o follow-up PROGRAMADO poder
- * sair; a resposta da IA à mensagem do cliente continua barrada.
- *
- * ─── A posse é `assigned_to_user_id`, a MESMA régua de `comando_da_conversa` ─
- *
- * "Com uma pessoa" é a definição canônica do banco (`fn_comando_da_conversa`:
- * dono primeiro), não "está calada": conversa atribuída pelo rodízio também tem
- * dono, e é justamente uma das que hoje morrem no gate (`conversa_de_humano`).
- *
- * O que NÃO é posse é o silêncio sem dono: o de 5 min gravado pela resposta
- * enviada pela tela e a pausa manual (`pause-ai`). Esses são uma pessoa falando
- * AGORA, e liberar o passo ali seria mandar o fluxo no meio da conversa de quem
- * acabou de responder. Por isso a liberação exige conversa aberta COM dono e
- * nenhuma conversa aberta calada SEM dono.
- *
- * ─── Dois transportes, UMA regra ────────────────────────────────────────────
- *
- * O turno do worker fala `pg`; o atalho inline (`enviarTextoFixoPendente`) fala
- * `supabase-js`. Os dois leitores devolvem o MESMO `EstadoDoComando`, e quem
- * decide é a função pura `opcaoLiberaEnvio` — a mesma disciplina de
- * `lib/ai/elegibilidade/` (dois transportes, uma regra), porque duas cópias da
- * decisão divergem na primeira correção.
- */
+/** A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída a uma pessoa" (#3974). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type pg from "pg";
 
@@ -68,9 +19,6 @@ export interface EstadoDoComando {
 /**
  * A REGRA. `true` = o envio programado pode sair apesar de haver uma pessoa no
  * comando. `false` = vale o comportamento de sempre (cancela ou adia).
- *
- * `estado` nulo (contato sumiu, leitura vazia) NUNCA libera: a opção é uma
- * exceção estreita, e exceção sem o dado que a justifica não existe.
  */
 export function opcaoLiberaEnvio(opcao: boolean, estado: EstadoDoComando | null): boolean {
   if (!opcao || estado === null) return false;
@@ -136,8 +84,7 @@ export async function lerEstadoDoComando(
 
 /**
  * A decisão completa pelo `pg`: lê a opção e, só quando ela está ligada, o
- * estado do comando. Desligada (ou sem inscrição), paga UMA consulta e devolve
- * `false` — o caminho de quem não usa a opção continua o de hoje.
+ * estado do comando.
  */
 export async function liberaEnvioComODono(
   pool: pg.Pool,
@@ -238,8 +185,7 @@ export async function lerEstadoDoComandoViaSupabase(
 
 /**
  * A decisão completa pelo `supabase-js` do atalho inline. Falha de leitura SOBE
- * — quem chama trata como "não libera" (fail-closed), a mesma disciplina do
- * gate de elegibilidade.
+ * — quem chama trata como "não libera" (fail-closed), a mesma disciplina do …
  */
 export async function liberaEnvioComODonoViaSupabase(
   admin: Pick<SupabaseClient, "from">,

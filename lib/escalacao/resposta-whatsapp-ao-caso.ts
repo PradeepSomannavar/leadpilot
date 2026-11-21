@@ -51,8 +51,7 @@ export function parseComandoDeRespostaDoSuporte(
 
 /**
  * Intercepta apenas mensagens do telefone que recebeu avisos. Todo o resto
- * segue pelo ingestor normal. O RPC valida canal, destino e entrega do caso na
- * mesma transação em que grava a resposta e enfileira a retomada da IA.
+ * segue pelo ingestor normal.
  */
 export async function consumirRespostaDoSuporteNoWhatsApp(
   admin: SupabaseClient,
@@ -87,14 +86,10 @@ export async function consumirComResultado(
   );
   if (!interno) return { consumed: false, result: null };
   // `ehNumeroInternoDeAviso` já memoiza a leitura; reusar o valor permite
-  // consultar o opt-in sem uma segunda ida ao banco e mantém os ingestores que
-  // só precisam do corte compatíveis com seus mocks/integrações.
+  // consultar o opt-in sem uma segunda ida ao banco e mantém os ingestores que …
   const config = await lerNumeroInternoDeAviso(admin, entrada.organizationId);
   // O corte acima já provou que é o número de avisos. Em modo privacidade
-  // (`@lid`) o telefone vem do `remoteJidAlt` do payload, que o ingestor põe em
-  // `identidade.phone`; só quando ele falta e o `@lid` casou pelo `destino_jid`
-  // gravado o remetente é tomado como o próprio número cadastrado. O transporte
-  // do aviso resolve o destino por telefone, então esse segundo caminho é raro.
+  // (`@lid`) o telefone vem do `remoteJidAlt` do payload, que o ingestor põe em …
   const phone = entrada.identidade.phone ??
     (entrada.identidade.kind === "lid" ? config.destino : null);
 
@@ -102,31 +97,14 @@ export async function consumirComResultado(
     ? parseComandoDeRespostaDoSuporte(entrada.texto)
     : null;
 
-  // ── O MEMBRO DA EQUIPE QUE TAMBÉM É CLIENTE (#3900) ─────────────────────
-  //
   // Em `destino_modo = 'responsavel'` o destino do aviso é o WhatsApp PESSOAL de
-  // quem atende — e essa pessoa pode ser cliente da própria empresa (agência em
-  // que a equipe viaja pela agência). Cortar a mensagem dela é o defeito da
-  // issue: ela viaja, escreve como cliente, e a mensagem não chega ao CRM.
-  //
-  // A exceção é ESTREITA de propósito, e são três condições:
-  //   · só ENTRADA — o eco do aviso que acabou de sair continua cortado, senão
-  //     cada aviso criaria uma conversa com o próprio destinatário;
-  //   · só quando NÃO há comando reconhecível — `RESPONDER`/`PERGUNTAR` do
-  //     número do aviso continuam sendo resposta de caso, como antes;
-  //   · só quando o destino é o WhatsApp de um membro ATIVO — cliente comum
-  //     segue cortado, e é o caso de todo mundo em modo `fixo`.
-  //
-  // A mensagem que passa não é "quase perdida": ela segue o caminho normal do
-  // ingestor, vira contato e conversa como a de qualquer cliente.
+  // quem atende — e essa pessoa pode ser cliente da própria empresa (agência em …
   if (entrada.direction === "inbound" && !comando && destinoDoAvisoEhDeMembroDaEquipe(config)) {
     return { consumed: false, result: null };
   }
 
   // Comando só vale na conexão que ENVIA os avisos. Fora dela (o número de
-  // vendas, por exemplo) a mensagem segue o corte de antes: ignorada e contada,
-  // sem RPC e sem resposta — uma confirmação ali gastaria o ritmo anti-banimento
-  // do número de clientes e ensinaria o comando a quem não devia.
+  // vendas, por exemplo) a mensagem segue o corte de antes:
   if (!config.respostaWhatsappHabilitada || config.sessaoId !== entrada.channelSessionId) {
     await registrarMensagemIgnorada(admin, entrada.organizationId, {
       direction: entrada.direction,

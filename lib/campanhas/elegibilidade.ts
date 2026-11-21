@@ -1,29 +1,4 @@
-/**
- * Quem PODE receber — puro, sem banco e sem rede.
- *
- * ═══ Por que os vetos são função pura, e não `if` no worker ═══
- *
- * Cada veto é uma decisão sobre uma PESSOA: bloqueada, anonimizada, que recusou
- * contato comercial. Espalhados no worker viram condições que ninguém testa
- * isoladamente — e o veto que ninguém testa é o que um refactor apaga sem nada
- * ficar vermelho. Aqui cada um tem nome, motivo legível e teste.
- *
- * ═══ Por que a MESMA função roda duas vezes ═══
- *
- * Na preparação (para o snapshot já nascer com os excluídos marcados e o
- * operador ver o recorte real antes de apertar) e de novo IMEDIATAMENTE antes de
- * cada envio. Entre uma e outra podem passar horas, e nelas a pessoa pode ter
- * pedido para parar. Revalidar é o que impede a campanha de honrar um opt-out
- * com atraso de um dia — que é o mesmo que não honrar.
- *
- * ═══ De onde vêm os vetos ═══
- *
- * Nenhum é inventado aqui: `is_blocked` é escrito pela detecção canônica de
- * opt-out (`lib/opt-out/deteccao.ts`, via `lib/channels/pos-entrada.ts`),
- * `is_anonymized` é a LGPD, e `consent.marketing.declined_at` é a recusa
- * registrada que `lib/automation/guarda-do-contato.ts` já respeita no resto do
- * produto. A campanha não cria régua concorrente: lê as que existem.
- */
+/** Quem PODE receber — puro, sem banco e sem rede. */
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 
 import type { CamposPersonalizados } from "./renderizador";
@@ -33,11 +8,7 @@ import type { MotivoDeExclusao, StatusDoDestinatario } from "./tipos";
 export interface ContatoParaDecidir {
   contactId: string;
   telefone: string | null;
-  /**
-   * `contacts.email` (único por organização). Só o canal de e-mail o usa; é
-   * opcional porque o despacho do WhatsApp monta o contato por outro caminho e
-   * não tem por que carregar o e-mail.
-   */
+  /** `contacts.email` (único por organização). Só o canal de e-mail o usa; */
   email?: string | null;
   bloqueado: boolean;
   /** `contacts.is_personal` (spec 21): fora da operação, nada sai para ele. */
@@ -56,14 +27,7 @@ export type CanalDaAudiencia = "whatsapp" | "email";
 /** O telefone que o canal aceita: E.164 com `+`, o mesmo CHECK de `contacts.phone_number`. */
 const E164 = /^\+\d{8,15}$/;
 
-/**
- * O e-mail que o envio aceita: uma @ e um domínio com ponto e TLD.
- *
- * Não é a RFC 5322 inteira — endereço citado, `+`, subdomínio e IDN passam na
- * primeira parte; o que se recusa aqui é o que o provedor de envio recusaria de
- * qualquer jeito (espaço, sem @, sem domínio). O teto de 254 caracteres é o do
- * SMTP (`RFC 5321` §4.5.3.1.3), e o dobro de qualquer endereço real.
- */
+/** O e-mail que o envio aceita: uma @ e um domínio com ponto e TLD. */
 const EMAIL_DE_ENVIO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TETO_DO_EMAIL = 254;
 
@@ -77,18 +41,7 @@ export function emailValido(email: string): boolean {
   return email.length <= TETO_DO_EMAIL && EMAIL_DE_ENVIO.test(email);
 }
 
-/**
- * Este contato pode receber? `null` = pode.
- *
- * A ordem importa pelo motivo que o operador lê: opt-out vem antes de tudo
- * porque é o veto irrevogável — quem pediu para parar não é "sem telefone", é
- * alguém que pediu para parar, e trocar isso na tela seria mentir sobre o
- * motivo de não ter recebido.
- *
- * Os vetos que não são de endereço valem nos dois canais; os de endereço, só no
- * canal perguntado. Um contato sem telefone PODE receber e-mail, e vice-versa —
- * por isso `canal` é parâmetro, e não um segundo conjunto de motivos.
- */
+/** Este contato pode receber? `null` = pode. */
 export function motivoParaExcluir(
   c: ContatoParaDecidir,
   canal: CanalDaAudiencia = "whatsapp",
@@ -124,10 +77,7 @@ export interface CandidatoDaAudiencia extends ContatoParaDecidir {
   nome: string | null;
   /**
    * Campos personalizados que o TEXTO usa — `{{lead.gancho}}`,
-   * `{{contato.link_previa}}`. Só entram quando o corpo pede (ver
-   * `consulta-de-audiencia.ts`): sem eles o renderizador marca FALTA e a pessoa
-   * sai da lista com `variavel_ausente`, que é a MESMA regra de `{{nome}}` sem
-   * nome no cadastro.
+   * `{{contato.link_previa}}`.
    */
   lead?: CamposPersonalizados | null;
   contato?: CamposPersonalizados | null;
@@ -165,22 +115,6 @@ export interface ContextoDaClassificacao {
 /**
  * Classifica a lista inteira — é aqui que moram os dois vetos que não cabem numa
  * pessoa isolada: DUPLICADO (dois cadastros, um telefone) e JÁ EM CAMPANHA.
- *
- * ═══ Por que duplicado é veto, e não "manda para os dois" ═══
- *
- * Dois cadastros com o mesmo número são uma pessoa só, e ela receberia a mesma
- * mensagem duas vezes — do mesmo número, com segundos de diferença. Quem vence é
- * o primeiro da ordem estável do recorte, para a prévia e o snapshot darem o
- * mesmo resultado.
- *
- * ═══ Por que "já em campanha" só olha campanha VIVA ═══
- *
- * O produto convida a testar variantes (três textos, três campanhas), e sem este
- * veto as TRÊS mensagens iriam para a mesma pessoa: além de queimar o contato,
- * invalida a medição — a segunda mensagem não mede a segunda copy, mede alguém
- * que já foi abordado. Mas o veto termina quando a campanha termina: bloquear por
- * campanha CONCLUÍDA impediria para sempre falar de novo com quem já se falou,
- * que é o oposto do que um CRM serve para fazer.
  */
 export function classificarAudiencia(
   candidatos: readonly CandidatoDaAudiencia[],
@@ -210,12 +144,9 @@ export function classificarAudiencia(
       continue;
     }
     // O endereço é o do CANAL: telefone no WhatsApp, e-mail (normalizado) no
-    // e-mail. É ele que a unicidade compara — dois cadastros com o mesmo e-mail
-    // são a mesma pessoa recebendo duas vezes.
+    // e-mail.
     const endereco = canal === "email" ? normalizarEmail(candidato.email) : candidato.telefone!.trim();
     // A lista de supressão da operação guarda HASH DE TELEFONE (migration 0376):
-    // perguntá-la com um e-mail daria "não está suprimido" sempre, que é pior do
-    // que não perguntar. A supressão de e-mail entra na fatia dela (#3441, E1).
     if (canal === "whatsapp" && ctx.suprimidos.has(ctx.hashDoEndereco(endereco))) {
       excluir("suprimido");
       continue;
@@ -254,13 +185,7 @@ export function recusouMarketing(consent: unknown): boolean {
   return recusaRegistrada(consent, "marketing");
 }
 
-/**
- * A base legal declarada basta para um primeiro toque frio?
- *
- * Mesma régua de `lib/agent-engine/guardrails/lgpd/legal-basis.ts`: interesse
- * legítimo sem a referência da avaliação (LIA) não responde "com base em quê
- * você me mandou isto?", e por isso não vale.
- */
+/** A base legal declarada basta para um primeiro toque frio? */
 export function baseLegalValida(input: { baseLegal: string; liaRef: string | null }): boolean {
   if (input.baseLegal === "consent") return true;
   if (input.baseLegal === "legitimate_interest") return (input.liaRef?.trim() ?? "") !== "";

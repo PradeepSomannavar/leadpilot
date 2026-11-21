@@ -1,22 +1,6 @@
 /**
  * Tool schedule_followup (F3-02) — o agente agenda o PRÓPRIO retorno ao lead: o
- * motor da continuidade (dor nº 4 do dono). Valida o que o modelo prometeu e cria
- * um cron_job one-shot (kind 'at') em promised_at. No disparo o cron enfileira um
- * followup_turn na fila do lead (lane por lead, F2-03) e se desabilita — one-shot.
- * A re-entrada temporal plena ("passaram N dias, você prometeu X") é a F3-03; aqui
- * a tool só CRIA o agendamento com o snapshot.
- *
- * Disciplina espelhada da update_lead_state (F2-10): whitelist .strict() + guard de
- * prototype pollution ANTES do parse (Zod v4 dropa __proto__ em silêncio — F2-12);
- * campo extra/forjado vira ENSINO pt-br ao modelo, nunca strip silencioso. tenant e
- * lead vêm SEMPRE do runtime (row do job), jamais do payload do modelo. Data no
- * passado / fora da janela aceitável (knobs) → ensino, sem agendar nada.
- *
- * ⚠️ A REGRA NÃO MORA MAIS AQUI (IA 360 · wave 2). Janela, guard anti-empilhamento
- * e formato do payload vivem em `lib/followup/retorno.ts`, compartilhados com a
- * capacidade configurável na tela e com a rota do humano. O que sobrou neste
- * arquivo é o que é só do modelo: a whitelist do payload e o ENSINO em português —
- * texto que existe para o LLM se corrigir, e que não faz sentido numa rota REST.
+ * motor da continuidade (dor nº 4 do dono).
  */
 import { z } from 'zod';
 import type pg from 'pg';
@@ -44,8 +28,7 @@ export const scheduleFollowupInputSchema = z.strictObject({
   promise: z.string().min(1).max(1_000),
   context_snapshot: z.string().max(4_000).nullable().optional(),
   // Só a variante de quem tinha `crm_schedule_followup` o mostra ao modelo
-  // (`SCHEDULE_FOLLOWUP_COM_NEGOCIO`). Ele não escolhe o ALVO do retorno — esse é o
-  // contato do runtime —, só em qual negócio dele a linha da timeline cai.
+  // (`SCHEDULE_FOLLOWUP_COM_NEGOCIO`).
   lead_id: z.string().max(64).nullable().optional(),
 });
 export type ScheduleFollowupInput = z.infer<typeof scheduleFollowupInputSchema>;
@@ -72,9 +55,7 @@ function teachInvalidPayload(issues: string): ScheduleFollowupResult {
 
 /**
  * Valida o payload prometido e cria o cron_job one-shot. Idempotência/exactly-once do
- * DISPARO é da F3-01 (scheduleCronJob + tickCron); aqui a garantia é só de validação
- * na CRIAÇÃO. Erros de DB (ex.: lead sumiu) sobem — o tool wrapper do run os captura
- * e ensina o modelo a encerrar (padrão F2-09).
+ * DISPARO é da F3-01 (scheduleCronJob + tickCron);
  */
 export async function applyScheduleFollowup(
   db: pg.Pool,
@@ -116,9 +97,7 @@ export async function applyScheduleFollowup(
 
   if (!resultado.ok) {
     // ⚠️ A RECUSA DIZ QUE HORAS SÃO. O modelo não sabe que dia é hoje — medido
-    // num turno real: pedido "daqui a três dias", ele mandou a data do próprio
-    // treino. Dizer só "já passou" é verdade e é inútil: ele repete a mesma data
-    // e queima os passos do turno. Quem recusa devolve o que falta para corrigir.
+    // num turno real:
     const agoraIso = agora.toISOString();
     switch (resultado.codigo) {
       case 'instante_invalido':
@@ -148,10 +127,7 @@ export async function applyScheduleFollowup(
       }
       case 'ja_existe_retorno': {
         // Guard anti-empilhamento (1 follow-up VIVO por lead): sem isto, o agente
-        // marca um "reconfirmar amanhã" a cada turno e o lead vira alvo de N
-        // sequências paralelas com data relativa congelada — o bug de spam de
-        // produção. Um follow-up pendente já cobre o retorno; o modelo é ENSINADO
-        // a não duplicar (não é erro fatal, é continue-sem-agendar).
+        // marca um "reconfirmar amanhã" a cada turno e o lead vira alvo de N …
         const quando = resultado.existente?.prometidoPara ?? null;
         return {
           ok: false,
@@ -166,10 +142,7 @@ export async function applyScheduleFollowup(
   }
 
   // O RETORNO ENTRA NA TIMELINE DO NEGÓCIO. Antes desta wave, o agendamento feito
-  // pelo motor só existia em `cron_jobs`: o humano via o card do negócio parar de
-  // esfriar (o radar o classifica "em voo") e não tinha onde ler POR QUÊ. Falha
-  // baixo e roteamento sem adivinhação são de `emitAgentActivityForContact` — não
-  // se inventa emissor novo aqui.
+  // pelo motor só existia em `cron_jobs`:
   await emitAgentActivityForContact({
     pool: db,
     organizationId: ids.tenantId,

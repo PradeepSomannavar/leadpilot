@@ -1,38 +1,6 @@
 /**
  * Receita `wordpress-conteudo`: o CONTEÚDO de um site WordPress, uma linha por
- * post publicado, de QUALQUER tipo — imóveis, veículos, cursos, cardápio,
- * eventos.
- *
- * **Por que a receita é genérica (decisão do dono do produto, 21/10/2026).** A
- * receita anterior (`acf-imoveis`) tinha os campos da imobiliária fixos no
- * código (quartos, suítes, vagas…). Um site de veículos, de cursos ou de
- * cardápio guarda os dados do MESMO jeito (tipo de post + `wp_postmeta` +
- * categorias), mas não conseguia usar aquela receita. E uma receita de um
- * nicho só tende a ser EXTENSÃO, não núcleo (`docs/doctrine/extensoes.md`).
- * Então a receita virou o que toda receita de WordPress tem em comum: o
- * administrador diz o tipo de post, quais campos o site guarda e de onde vem
- * cada um.
- *
- * **O que a receita faz:**
- *
- *  - `<prefixo>posts` — post_type = (tipo do admin), post_status = 'publish';
- *  - `<prefixo>postmeta` — uma junção por CAMPO mapeado. **LEFT JOIN**: nenhum
- *    campo é obrigatório, porque um cadastro real não tem o mesmo campo em
- *    todo post (um imóvel só de aluguel não tem preço de venda);
- *  - `<prefixo>terms`, `<prefixo>term_taxonomy`, `<prefixo>term_relationships` —
- *    as CATEGORIAS do site. Entram só quando o administrador mapeou alguma.
- *
- * **O que a receita NÃO faz:** não conhece imóvel, veículo nem curso. O
- * nicho entra pela CONFIGURAÇÃO, que o administrador preenche na tela; o
- * "Imóveis" é só um MODELO que pré-preenche essa configuração (um clique), e
- * vive em `modelos-wordpress.ts` — fora do núcleo da receita.
- *
- * O prefixo entra no SQL SOMENTE via quotar com crase, depois de validado pela
- * regex. Todo valor (meta_key, slug de taxonomia, valor de filtro) vai por
- * placeholder `?`. Nunca concatenação.
- *
- * SEM FOTO nesta fatia (como na R1 e na R2): a receita não traz `imagem_url` e
- * não junciona `_thumbnail_id` nem a tabela de anexos — a foto é a R4.
+ * post publicado, de QUALQUER tipo — imóveis, veículos, cursos, cardápio …
  */
 import { z } from "zod";
 
@@ -157,13 +125,7 @@ const rotuloSchema = z
   .min(1, "Write a label for the data.")
   .max(40, "The label can have at most 40 characters.");
 
-/**
- * Um campo mapeado.
- *
- * A compatibilidade entre o TIPO e o FILTRO é regra do Zod, não do SQL: um
- * campo de texto não tem "mínimo" (não é número), e um campo de preço não
- * casa por "contém" (o valor é número, não pedaço de texto).
- */
+/** Um campo mapeado. */
 const campoSchema = z
   .object({
     chave: chaveSchema,
@@ -267,14 +229,7 @@ export const PARAMETROS_FIXOS_WORDPRESS_CONTEUDO = z
     });
   });
 
-/**
- * O que o agente preenche na conversa.
- *
- * A busca é um DICIONÁRIO de filtros: a chave é o nome do dado (o que a
- * instância mapeou) e o valor é o que se quer. O conjunto de chaves depende da
- * instância, então a validação de cada chave acontece na montagem
- * (`validarFiltrosDaBusca`), contra os fixos gravados.
- */
+/** O que o agente preenche na conversa. */
 export const PARAMETROS_DA_BUSCA_WORDPRESS_CONTEUDO = z
   .object({
     filtros: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
@@ -299,13 +254,7 @@ interface FixosDaReceita {
   esconder?: EsconderMapeado;
 }
 
-/**
- * A chave gerada a partir do rótulo: sem acento, minúscula e com underscore.
- *
- * É o que permite a tela NÃO pedir a chave a quem opera: ele escreve "Preço
- * de venda" e a chave sai "preco_de_venda". A chave continua editável na
- * tela (a pessoa sabe o que o site chama o dado).
- */
+/** A chave gerada a partir do rótulo: sem acento, minúscula e com underscore. */
 export function chaveDoRotulo(rotulo: string): string {
   const base = rotulo
     .normalize("NFD")
@@ -323,10 +272,6 @@ export function chaveDoRotulo(rotulo: string): string {
 /**
  * Uma chave que ainda não existe entre as outras — para o rótulo repetido
  * não virar o mesmo dado duas vezes.
- *
- * As chaves RESERVADAS (id, titulo, link) contam como já usadas: elas já
- * estão na SAÍDA da consulta, e um dado chamado "Título" viraria `titulo` —
- * a mesma coluna duas vezes. O rótulo "Título" vira `titulo_2`.
  */
 export function chaveUnica(base: string, usadas: readonly string[]): string {
   // Um rótulo que não vira chave nenhuma (só símbolos) fica vazio: quem
@@ -353,13 +298,7 @@ const ROTULO_DO_FILTRO: Record<Exclude<FiltroDeCampo | FiltroDeCategoria, "nenhu
   igual: "igual",
 };
 
-/**
- * A descrição dos FILTROS que a instância aceita, derivada dos fixos.
- *
- * É o que o agente precisa para não chutar o nome do filtro: sem esta linha,
- * o agente manda `filtros: { bairro: "centro" }` numa instância de veículos e
- * a consulta volta inteira — ou o agente erra o nome e recebe um erro.
- */
+/** A descrição dos FILTROS que a instância aceita, derivada dos fixos. */
 export function descreverFiltrosDaInstancia(fixos: unknown): string {
   const f = (fixos ?? {}) as FixosDaReceita;
   const partes: string[] = [];
@@ -375,16 +314,7 @@ export function descreverFiltrosDaInstancia(fixos: unknown): string {
   return `available filters: ${partes.join("; ")}`;
 }
 
-/**
- * A busca bate com o mapeamento da instância?
- *
- * Três recusas, todas com frase legível:
- *  - a chave não existe no mapeamento → o agente inventou o nome;
- *  - a chave existe mas o filtro é "nenhum" → o dado está mapeado, mas não é
- *    filtrável (devolver a lista inteira seria mentir sobre o filtro);
- *  - o valor não é do tipo que o filtro pede → número para mínimo/máximo,
- *    texto para contém/igual.
- */
+/** A busca bate com o mapeamento da instância? */
 export function validarFiltrosDaBusca(fixos: unknown, busca: unknown): void {
   const f = (fixos ?? {}) as FixosDaReceita;
   const b = (busca ?? {}) as { filtros?: Record<string, string | number> };
@@ -428,8 +358,7 @@ export function validarFiltrosDaBusca(fixos: unknown, busca: unknown): void {
 
 /**
  * A comparação numérica de um campo: o `meta_value` é texto, e o filtro de
- * mínimo/máximo compara como número. O PREÇO usa a conversão robusta (o site
- * grava "650.000,00"); os outros números usam CAST.
+ * mínimo/máximo compara como número.
  */
 function comparacaoNumerica(campo: CampoMapeado, alias: string): string {
   if (campo.tipo === "preco") return precoNumero(`${alias}.meta_value`);
@@ -480,8 +409,7 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
     const esconder = f.esconder;
 
     // A busca bate com o mapeamento? Se não bater, é ERRO — nunca silêncio.
-    // A validação olha os MESMOS campos e categorias que o SQL vai ler: um
-    // dado fora da lista não pode "filtrar" nada.
+    // A validação olha os MESMOS campos e categorias que o SQL vai ler:
     validarFiltrosDaBusca({ ...f, campos, categorias }, busca);
 
     const posts = quotarIdentificadorMysql(`${p}posts`);
@@ -495,20 +423,12 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
 
     const ctx: ContextoDeTaxonomia = { prefixo: p, objeto: "p.ID", marcador };
 
-    /**
-     * O apelido da junção de um campo (o nome do campo, com `m` na frente).
-     *
-     * O apelido é QUOTADO: ele sai da chave que a pessoa digitou (no
-     * "avançado" da tela), e identificador não vai cru no SQL. A chave já
-     * passa pela regex do Zod — e `chaveSegura` filtra o que escapa.
-     */
+    /** O apelido da junção de um campo (o nome do campo, com `m` na frente). */
     const aliasDe = (campo: CampoMapeado): string =>
       quotarIdentificadorMysql(`m${campo.chave}`);
 
-    // ─── 1. A SAÍDA ──────────────────────────────────────────────────────────
     // O SELECT vem PRIMEIRO no texto, então os `?` das categorias saem
-    // primeiros na lista de valores. A ordem das colunas é o contrato:
-    // id, titulo, cada campo pela chave, cada categoria pela chave, link.
+    // primeiros na lista de valores.
     const colunas: string[] = ["p.ID as id", "p.post_title as titulo"];
 
     for (const campo of campos) {
@@ -517,8 +437,7 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
       // 480000); os outros campos saem como o site gravou.
       const expressao = campo.tipo === "preco" ? precoNumero(`${alias}.meta_value`) : `${alias}.meta_value`;
       // O apelido da SAÍDA vai QUOTADO: a chave sai do rótulo que a pessoa
-      // escreveu, e `key`, `order`, `range` e `rank` são palavras reservadas
-      // do MySQL — cru no texto, a consulta não roda.
+      // escreveu, e `key`, `order`, `range` e `rank` são palavras reservadas …
       colunas.push(`${expressao} as ${quotarIdentificadorMysql(campo.chave)}`);
     }
 
@@ -530,7 +449,6 @@ export const RECEITA_WORDPRESS_CONTEUDO: DefinicaoDeReceita = {
 
     colunas.push("p.guid as link");
 
-    // ─── 2. AS JUNÇÕES ───────────────────────────────────────────────────────
     // Uma LEFT JOIN por campo mapeado. Nenhuma é obrigatória: o LEFT JOIN traz
     // o post mesmo sem o campo (com o valor vazio).
     const juncoes: string[] = [];

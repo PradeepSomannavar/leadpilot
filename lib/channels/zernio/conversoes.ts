@@ -1,25 +1,4 @@
-/**
- * Venda reportada à Meta PELO CANAL intermediado.
- *
- *   POST /v1/whatsapp/conversions
- *
- * O provedor liga um conjunto de dados da Meta ao número (tela "Conversions"
- * dele) e repassa o evento com o vínculo do clique que ELE guardou ao receber
- * a conversa. Do lado do CRM não há token nem dataset: basta a chave da conta.
- *
- * ─── O 200 que não é sucesso ────────────────────────────────────────────────
- *
- * A resposta é `{ eventsReceived, eventsFailed, failures[], traceId }`, e ela
- * vem 200 mesmo quando a Meta recusou o evento. Ler só o status HTTP gravaria
- * "enviada" para uma venda que nunca chegou — exatamente o silêncio que a tela
- * de conversões existe para impedir. Por isso `eventsFailed > 0` é recusa.
- *
- * ─── Unidades, não centavos ─────────────────────────────────────────────────
- *
- * `value` é número na unidade da moeda. O CRM guarda `value_cents` = valor×100
- * em TODA moeda, então a conversão é a mesma divisão do transporte direto da
- * Meta (`lib/plataformas-de-anuncio/meta/conversions.ts`).
- */
+/** Venda reportada à Meta PELO CANAL intermediado. */
 import type { ChannelConversionInput, ChannelConversionResult } from "../types";
 
 import { resolveZernioCreds } from "./credentials";

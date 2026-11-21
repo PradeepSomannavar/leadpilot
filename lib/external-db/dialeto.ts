@@ -1,13 +1,6 @@
 /**
  * O DIALETO de uma conexão: o ÚNICO caminho por onde o assistente, o MCP externo,
  * a grade e o Testar do prompt leem o banco externo.
- *
- * Ele nasce LIGADO à conexão (pool + regra de fontes liberadas). Por isso a regra
- * de visibilidade é aplicada AQUI, uma vez — nenhuma tool nem rota decide o que
- * é visível, e uma rota nova que use o dialeto herda a regra sem lembrar dela.
- *
- * A regra mora em `criarDialetoDeLeitura` e cada motor entrega as suas
- * `OperacoesDoMotor` (PostgreSQL aqui, MySQL em `dialetos/mysql/dialeto.ts`).
  */
 import type pg from "pg";
 
@@ -41,8 +34,7 @@ export interface Dialeto {
   schemaDasReceitas(): string;
   /**
    * Executa uma receita pronta (JOIN revisado): tabelas e colunas já foram
-   * checadas contra as fontes liberadas pelo chamador (criarDialetoDeLeitura).
-   * Devolve as linhas já serializadas, cortadas em `limiteMax`, com `truncado`.
+   * checadas contra as fontes liberadas pelo chamador (criarDialetoDeLeitura). …
    */
   executarReceita(
     consulta: { sql: string; valores: unknown[]; tabelas: string[]; colunasPorTabela: Record<string, string[]> },

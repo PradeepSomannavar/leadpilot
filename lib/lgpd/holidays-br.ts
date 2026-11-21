@@ -1,32 +1,6 @@
 /**
  * Feriados nacionais do Brasil — CALCULADOS, não listados à mão.
  * Usados pelo cálculo do prazo da LGPD para saltar dias não úteis.
- *
- * Os fixos são a mesma data em todo ano. Os móveis saem da Páscoa
- * (Meeus/Jones/Butcher, em `./pascoa`): Carnaval (segunda −48 e terça −47),
- * Sexta-feira Santa (−2) e Corpo de Deus (+60).
- *
- * ─── Por que o cálculo substituiu a tabela (#2413) ───────────────────────────
- *
- * Os fixos E os móveis eram listados à mão só para 2026–2030: a partir de 2031
- * o prazo de um pedido de titular (D+7 / D+15) seria contado sem feriado
- * nenhum, sem erro e sem aviso. Agora tudo é calculado por ano, a cobertura é
- * uma CONSTANTE vigiada por teste (`ULTIMO_ANO_COBERTO` tem de alcançar o ano
- * atual + 2) e as datas de 2026–2030 da lista antiga continuam todas lá — o
- * teste reproduz os cinco anos, ano a ano (o 20/11, abaixo, é o único acréscimo).
- *
- * ─── O 20 de novembro só a partir de 2024 (doc 108, A — Lei 14.759/2023) ───────
- *
- * O Dia Nacional de Zumbi e da Consciência Negra virou feriado NACIONAL pela
- * Lei 14.759, de 21/12/2023 — o primeiro 20/11 feriado é o de 2024. Antes
- * disso ele não entra: um prazo de 2023 que atravessa a data continua contado
- * como era. De 2024 em diante o ano tem 13 feriados, e o prazo que atravessa
- * um 20/11 em dia útil vence um dia depois (#2421).
- *
- * ⚠️ A lista pode repetir uma data: quando a Páscoa cai em 23/04, a
- * Sexta-feira Santa cai em 21/04 (Tiradentes) — os dois feriados são o MESMO
- * dia. Quem consome usa `Set`, então a repetição não muda a contagem de dias
- * úteis.
  */
 
 import { diaEmTornoDaPascoa } from "./pascoa";
@@ -57,8 +31,7 @@ export const PRIMEIRO_ANO_DA_CONSCIENCIA_NEGRA = 2024;
 
 /**
  * Os feriados de um ano: os oito fixos, o 20/11 a partir de 2024, a segunda e a
- * terça de Carnaval (Páscoa − 48 e − 47), a Sexta-feira Santa (Páscoa − 2) e o
- * Corpo de Deus (Páscoa + 60). Doze até 2023, treze de 2024 em diante.
+ * terça de Carnaval (Páscoa − 48 e − 47), a Sexta-feira Santa (Páscoa − 2) e o …
  */
 export function feriadosDoBrasilDoAno(ano: number): string[] {
   return [

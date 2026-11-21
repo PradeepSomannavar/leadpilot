@@ -1,18 +1,4 @@
-/**
- * Surrogates online (métricas proxy de alta frequência do flywheel).
- *
- * Cada surrogate é um EVENTO derivável por lead: identificadores (org_id +
- * lead_id, chaves de 1ª classe), timestamp da observação, valor da métrica e a
- * referência de derivação (de qual evento/coluna do CRM veio). A regra de
- * derivação de cada métrica está em docs/surrogates.md.
- *
- * Doutrina (blueprint achado 4.5): surrogates VALIDAM contra a conversão final
- * (correlação periódica), nunca gateiam decisão do flywheel — gate online
- * automático só como guardrail de degradação grosseira.
- *
- * A derivação executável (leitura do event_log/messages do CRM) chega em F2/F5;
- * este módulo é só o contrato.
- */
+/** Surrogates online (métricas proxy de alta frequência do flywheel). */
 import { z } from 'zod';
 
 /** Base compartilhada: todo surrogate é observado por lead, dentro de uma org. */

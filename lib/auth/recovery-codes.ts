@@ -1,10 +1,6 @@
 /**
  * Recovery code generator. Single-use 8-char codes from an ambiguity-free
  * alphabet (no 0/O, 1/I/L). Rejection sampling avoids modulo bias.
- *
- * Stored in `user_recovery_codes.code_hash` (bytea) as the value of
- * `hashRecoveryCode` — the SAME string is written by the actions and used by
- * the login lookup, so both sides cross PostgREST in the same form.
  */
 import { createHmac, randomBytes } from "node:crypto";
 
@@ -40,15 +36,7 @@ export function normalizeRecoveryCode(input: string): string {
 
 /**
  * Literal `bytea` em hex (`\x` + 64 dígitos): uma string atravessa o corpo JSON
- * do insert e a URL do filtro sem mudar, e o Postgres a lê como os mesmos 32
- * bytes nos dois casos. (Um Buffer não: no JSON ele vira o texto
- * `{"type":"Buffer",...}`, e na URL vira o digest decodificado como UTF-8.)
- *
- * HMAC com o `INTERNAL_SECRET` da instalação: só o servidor produz um valor que
- * casa, e nenhuma linha gravada antes desta forma casa com ela — códigos
- * antigos precisam ser gerados de novo. Trocar o `INTERNAL_SECRET` invalida os
- * códigos emitidos (a pessoa gera outros em Segurança). Sem o segredo, lança:
- * melhor recusar o fluxo que gravar um valor que qualquer um calcula.
+ * do insert e a URL do filtro sem mudar, e o Postgres a lê como os mesmos 32 …
  */
 export function hashRecoveryCode(code: string): string {
   const segredo = process.env.INTERNAL_SECRET?.trim();

@@ -8,10 +8,7 @@ export const MAX_CARACTERES_DA_ANALISE = 48_000;
 
 /**
  * Teto de clientes por rodada (decisão 315, alternativa A). Cada cliente é uma
- * chamada de IA paga do MESMO orçamento mensal do atendimento ao vivo: uma
- * importação grande vira várias rodadas, cada uma confirmada pelo administrador
- * com a contagem e a estimativa na tela.
- * ponytail: constante, não knob por organização — vira configuração quando alguém pedir outro valor.
+ * chamada de IA paga do MESMO orçamento mensal do atendimento ao vivo:
  */
 export const TETO_DE_CLIENTES_POR_RODADA = 50;
 
@@ -68,8 +65,7 @@ export type ResultadoDaAnaliseDoHistorico = z.infer<typeof resultadoDaAnaliseDoH
 
 /**
  * A transcrição vai como DADO, com ids citáveis. Conserva as mensagens mais
- * novas quando o teto estoura: decisão de compra e próxima ação envelhecem, e
- * uma janela silenciosamente cortada no meio seria pior do que o aviso explícito.
+ * novas quando o teto estoura:
  */
 export function montarTranscricaoDoHistorico(
   mensagens: MensagemDoHistoricoParaAnalise[],

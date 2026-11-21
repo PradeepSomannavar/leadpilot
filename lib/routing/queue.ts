@@ -1,19 +1,4 @@
-/**
- * Snapshot da fila de atendimento por org (G6-01, crm_get_queue_status).
- *
- * "Fila" canônica = conversas SEM dono e status='open' (mesma definição do badge
- * `unassigned` em /conversations/counts e da aba fila do InboxLayout — o número
- * que o manager vê é o mesmo). Read-only; org-scoping explícita em toda query.
- *
- * ─── A espera é `awaiting_since`, a mesma da lista (issue #990) ──────────────
- *
- * A régua era `last_inbound_at`, que é reescrita a cada mensagem do cliente
- * (`fn_mark_conversation_message`, migration 0267) — o cliente que insiste
- * reiniciava a própria espera. Aqui isso tinha uma consequência própria: o
- * `avg_wait_seconds` que o gerente lê no painel caía quando alguém voltava a
- * escrever, ou seja, o painel dizia que a fila estava MELHORANDO exatamente no
- * momento em que o cliente mais estava esperando.
- */
+/** Snapshot da fila de atendimento por org (G6-01, crm_get_queue_status). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { orgTemAutomatico } from "@/lib/ai/agents/org-tem-automatico";
@@ -21,15 +6,7 @@ import { ORDEM_DA_ESPERA, comandosDaFila } from "@/lib/inbox/comando-da-conversa
 
 import { loadEligibleAttendants } from "./eligibles";
 
-/**
- * Payload do crm_get_queue_status:
- * - queue_size: nº de conversas na fila (unassigned ∧ status='open').
- * - avg_wait_seconds: média de (now − awaiting_since) das conversas na fila, em
- *   segundos, arredondada. 0 quando a fila está vazia; conversa sem
- *   awaiting_since conta como espera 0.
- * - online_eligible_count: atendentes elegíveis AGORA (disponível ∧ horário ∧
- *   com folga de capacidade) — quem pode puxar da fila neste instante.
- */
+/** Payload do crm_get_queue_status: - queue_size: */
 export interface QueueStatus {
   queue_size: number;
   avg_wait_seconds: number;
@@ -71,11 +48,7 @@ export async function getQueueStatus(
 
 /**
  * Mapa id→posição (1-based) da fila de atendimento, na MESMA fonte e ordenação
- * que o inbox vê (G5-03 / gov-5d): sem dono ∧ status='open', ordenado por
- * `ORDEM_DA_ESPERA` — `awaiting_since` ASC (nulls last), tiebreak id ASC. O
- * número que a tool MCP devolve é EXATAMENTE o índice desta lista — bate com a
- * posição da fila do atendente. Uma query só (a fila é limitada) — evita N+1 numa
- * listagem.
+ * que o inbox vê (G5-03 / gov-5d):
  */
 export async function getQueuePositions(
   supabase: SupabaseClient,
@@ -96,17 +69,7 @@ export async function getQueuePositions(
   return map;
 }
 
-/**
- * Posição de uma conversa na fila de espera humana (handoff v2 fallback).
- * Conta as conversas sem dono aguardando (status open|pending) cujo
- * `awaiting_since` é ≤ ao da conversa alvo — 1-based, incluindo ela mesma
- * (o mais antigo aguardando = posição 1). `awaiting_since` ausente ⇒ usa `now`
- * (recém-chegada, vai ao fim).
- *
- * O referencial tem de ser o MESMO que ordena a lista (`ORDEM_DA_ESPERA`): com
- * `last_inbound_at` aqui, o cliente que insistia ouvia uma posição contada por
- * outro relógio que o da fila que o atendente vê (#990).
- */
+/** Posição de uma conversa na fila de espera humana (handoff v2 fallback). */
 export async function getQueuePosition(
   supabase: SupabaseClient,
   organizationId: string,

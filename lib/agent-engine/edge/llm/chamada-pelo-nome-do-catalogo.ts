@@ -1,18 +1,4 @@
-/**
- * A CHAMADA PELO NOME DO CATÁLOGO VAI PARA A NATIVA QUE O COBRE.
- *
- * No atendimento, a ferramenta do catálogo coberta por uma nativa sai do turno
- * (`COBERTA_PELA_NATIVA`: `crm_search_knowledge` → `search_knowledge`,
- * `crm_schedule_followup` → `schedule_followup`). Prompt e skill escritos antes disso
- * mandam chamar o nome do catálogo — e versão publicada é imutável, então o conserto
- * não pode ser reescrever o texto. Sem isto, o modelo chama um nome que não está no
- * turno, recebe erro e gasta um passo para chamar o certo.
- *
- * Só o `NoSuchToolError` de um nome coberto, e só quando a nativa ESTÁ no turno; a
- * entrada leva apenas os campos que a nativa declara (ela valida a própria whitelist
- * por dentro, e campo do catálogo viraria erro de ensino). Qualquer outro caso devolve
- * `null`: o SDK segue com o erro original, como sempre.
- */
+/** A CHAMADA PELO NOME DO CATÁLOGO VAI PARA A NATIVA QUE O COBRE. */
 import { NoSuchToolError, type ToolCallRepairFunction, type ToolSet } from 'ai';
 
 import { COBERTA_PELA_NATIVA } from '@/lib/mcp/tools/ferramentas-do-harness';

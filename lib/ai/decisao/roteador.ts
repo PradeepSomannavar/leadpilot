@@ -1,52 +1,6 @@
 /**
  * O ROTEADOR, PERGUNTADO AO JEV — a terceira tarefa dele, a segunda no turno do
  * agente (`lib/agent-engine/agent/resolve-turn-agent.ts`).
- *
- * Com um roteador de intenção ativo no número, cada mensagem nova do cliente
- * passa por um classificador que escolhe a intenção (`intent_router`), e a
- * intenção escolhe o agente. Em comparação, Jev e IA de sempre recebem a
- * mesma pergunta em paralelo. No modo sob demanda, o Jev responde primeiro.
- *
- * ═══ O QUE ELE PODE, EM CADA ESTADO ═══
- *
- *  - observando (toda tarefa nova começa assim, R1/R7): só se grava, e o turno
- *    NÃO espera por ele — a resposta vai para `jev_observacoes` quando chegar.
- *  - decidindo: vale a escolha dele, com o `min_confidence` do roteador sobre a
- *    probabilidade dele, e a IA de sempre é a reserva quando ele não responde —
- *    e a cobertura deixa rastro: uma linha em `llm_calls` com a origem
- *    `reserva_do_jev`, a que o cartão conta em "Vezes que a IA de sempre cobriu
- *    o Jev" (`registrarCobertura`).
- *    No modo comparação, o turno espera por ele o que ele passar da IA de sempre, que roda junto:
- *    a leitura do estado (pelo banco do turno, como as demais consultas dele) e,
- *    num prazo só de no máximo `TETO_PADRAO_MS`, a busca da chave e a resposta
- *    (`decidirNoPonto`).
- *  - sem a IA de sempre (o classificador falhou ou a empresa não tem um): vale
- *    a regra de hoje — o agente de antes, ou o de reserva do roteador —, nunca
- *    o Jev (R2). Quem aplica é o turno; aqui só se pergunta e se grava.
- *
- * A concordância é o MESMO AGENTE FINAL, e não a mesma intenção: duas
- * intenções podem levar ao mesmo agente, e o mínimo de confiança pode mandar
- * uma intenção certa para o agente de reserva. Quem sabe calcular o agente é o
- * turno (`destinoDoVeredito`); ele entrega os rótulos prontos a `observar`.
- *
- * ═══ O QUE SAI DA MÁQUINA ═══
- *
- * A última mensagem do cliente, sozinha (R4), passada pelo `scrubMessage`, e as
- * intenções do roteador — descrição e exemplos, que são textos da empresa, não
- * do cliente. Com os fatos do CRM do contato (#3917), a instrução leva também
- * nomes de funil e de etapa onde ele tem negócio aberto e as etiquetas dele —
- * nunca título do card, telefone, e-mail ou documento do cadastro. O nome é
- * digitado pela empresa e pode conter dado do cliente: cada um passa pelo
- * `scrubMessage` antes do corte de tamanho (`normalizarNome`, em
- * `lib/leads/fatos-do-crm-no-prompt.ts`), e o bloco passa de novo aqui.
- * Pergunta dinâmica, montada com os membros da organização, vai em chamada
- * PRÓPRIA (R6): uma pergunta malformada derruba a chamada inteira
- * (medido), e ela não pode levar junto a de outra tarefa.
- *
- * ═══ NUNCA LANÇA ═══
- *
- * Falha de leitura, do fornecedor ou da gravação vira `null` ou um aviso no
- * log, sem o texto da mensagem.
  */
 import type pg from "pg";
 
@@ -81,25 +35,13 @@ const INSTRUCAO =
 
 /**
  * A pergunta, ou `null` quando não há o que perguntar: sem membro nenhum, ou
- * com mais do que o fornecedor aceita — a API recusaria a chamada inteira, e a
- * recusa abriria o disjuntor da tarefa sem ninguém ter errado nada.
- *
- * Os critérios são os do prompt do classificador de sempre
- * (`buildClassifierPrompt`), intenção a intenção. Um membro chamado `none`
- * fica de fora, como lá: o classificador de sempre também lê `none` como
- * "nenhuma".
+ * com mais do que o fornecedor aceita — a API recusaria a chamada inteira, e a …
  */
 export function perguntaDoRoteador(
   membros: readonly RouterMember[],
   /**
    * Fatos do CRM do contato (#3917), lidos no TURNO: funis/etapas onde ele tem
-   * negócio ABERTO e as etiquetas. Opcional — ausente ou vazio, a pergunta é
-   * byte a byte a de antes, e o Jev decide só pela mensagem, como fazia.
-   *
-   * É o MESMO bloco que a IA de sempre recebe (`buildClassifierPrompt`): com
-   * dois caminhos de decisão no turno, deixar um deles cego ao funil produzia o
-   * defeito da issue pela metade — a cliente com viagem fechada continuava indo
-   * para vendas sempre que o Jev decidia.
+   * negócio ABERTO e as etiquetas.
    */
   fatos?: FatosDoCrm | null,
 ): Pergunta | null {
@@ -111,9 +53,7 @@ export function perguntaDoRoteador(
   }
   criterios[NENHUMA] = "None of the intents above applies.";
   // Cada nome já sai mascarado de `normalizarNome` (scrub ANTES do corte). O
-  // scrub do bloco aqui é a borda de quem envia: idempotente e barato, cobre um
-  // `FatosDoCrm` montado sem passar por `montarFatosDoCrm`. Fica na instrução,
-  // e não no `estado`, porque o `estado` é o que se classifica.
+  // scrub do bloco aqui é a borda de quem envia:
   const textoDosFatos = scrubMessage(formatarFatosDoCrm(fatos));
   // O cabeçalho é o mesmo do classificador de sempre, e diz em voz alta que o
   // bloco NÃO é o que se classifica: sem isso o Jev responderia sobre o funil.
@@ -129,8 +69,7 @@ export interface EscolhaDoJev {
   estado: EstadoQuePergunta;
   /**
    * Na língua do classificador de sempre: a intenção (`null` = nenhuma, ou uma
-   * que não é do roteador) e a probabilidade calibrada da escolha — é sobre ela
-   * que o `min_confidence` do roteador vale.
+   * que não é do roteador) e a probabilidade calibrada da escolha — é sobre ela …
    */
   veredito: IntentVerdict;
   confianca: number;
@@ -143,10 +82,7 @@ export interface EscolhaDoJev {
 
 /**
  * Por que ele não opinou — é o que a cobertura grava. Também quando nada saiu
- * para a rede (sem chave, disjuntor aberto): decidindo, a IA de sempre cobriu
- * do mesmo jeito, e numa queda longa eram centenas de coberturas sem rastro.
- * `linhaId` é a linha de erro que a falha que pede ação já deixou
- * (`registrarFalhaQuePedeAcao`): a cobertura a remarca, sem duplicar.
+ * para a rede (sem chave, disjuntor aberto):
  */
 interface FalhaDoJev {
   motivo: MotivoDaAusencia;
@@ -172,24 +108,13 @@ export interface EntradaDoRoteador {
   membros: readonly RouterMember[];
   contactId: string | null;
   jobId: string | null;
-  /**
-   * Os fatos do CRM do contato (#3917) — getter, e não valor, de propósito:
-   * quem lê o banco é o TURNO (uma leitura por turno, compartilhada com a IA de
-   * sempre), e a leitura só acontece se a pergunta ao Jev for de fato montada.
-   * Com a tarefa desligada, ou com o Jev decidindo sem a IA de sempre, nenhuma
-   * consulta nova é paga — a promessa do bloco 2.2 (o turno não paga o que não
-   * usa) continua valendo.
-   */
+  /** Os fatos do CRM do contato (#3917) — getter, e não valor, de propósito: */
   fatosDoCrmDoTurno?: () => Promise<FatosDoCrm | null>;
 }
 
 /**
  * Pergunta ao Jev com a tarefa já lida (`estado`). Sem escolha quando ele não
- * opina: disjuntor aberto, sem chave, falha do fornecedor, resposta que não é
- * uma escolha — e sempre com o porquê. Uma escolha fora
- * das intenções do roteador vale "nenhuma" — a mesma defesa do classificador
- * de sempre contra intenção inventada: o roteamento dá ao cliente as
- * ferramentas do agente escolhido.
+ * opina:
  */
 async function perguntar(
   pool: pg.Pool,
@@ -261,13 +186,7 @@ async function perguntar(
   };
 }
 
-/**
- * Decidindo, o Jev não respondeu e a IA de sempre escolheu no lugar dele: a
- * linha que o cartão conta em "Vezes que a IA de sempre cobriu o Jev" e que
- * Execuções mostra. Sem ela, com o Jev estourando o teto em parte das
- * mensagens, o cartão dizia zero coberturas e nenhuma falha. A falha que pede
- * ação já deixou a linha dela: é remarcada, e não duplicada. Nunca lança.
- */
+/** Decidindo, o Jev não respondeu e a IA de sempre escolheu no lugar dele: */
 async function registrarCobertura(pool: pg.Pool, entrada: EntradaDoRoteador, falha: FalhaDoJev): Promise<void> {
   try {
     if (falha.linhaId !== null) {
@@ -325,8 +244,7 @@ export interface RegistroDoRoteador {
 
 /**
  * Uma linha em `llm_calls` (o custo, em Execuções — R8) e, no turno, uma em
- * `jev_observacoes`, no MESMO comando: uma sem a outra contaria uma resposta que
- * não custou, ou um custo sem resposta. Nunca lança.
+ * `jev_observacoes`, no MESMO comando:
  */
 export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteador): Promise<void> {
   const custo = [
@@ -398,8 +316,7 @@ export async function registrarRoteadorDoJev(pool: pg.Pool, r: RegistroDoRoteado
 export interface JevNoRoteador {
   /**
    * O estado da tarefa, lido do banco — rápido, e é ele que diz se o turno
-   * espera pela escolha. Nunca rejeita (`desligada` quando a leitura falha, ou
-   * quando a mensagem vem vazia).
+   * espera pela escolha.
    */
   estado: Promise<EstadoDaTarefa>;
   /** No modo sob demanda, o classificador da IA de sempre só roda se a escolha do Jev não bastar. */
@@ -442,8 +359,7 @@ export function consultarJevNoRoteador(
     .then(async (e) => {
       if (e === "desligada") return SEM_OPINIAO;
       // Os fatos vêm do TURNO (#3917): uma leitura só, feita por quem já ia
-      // ler para o classificador. Falha da leitura é `null` — a pergunta sai
-      // como antes, e o turno não perde o roteamento por causa de um adjetivo.
+      // ler para o classificador.
       const fatos =
         entrada.fatosDoCrmDoTurno === undefined
           ? null

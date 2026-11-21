@@ -1,27 +1,6 @@
 /**
  * Renderiza o texto que o LEAD vai ler — os componentes de texto do template com os
  * `{{n}}` já substituídos pelos valores.
- *
- * Existe por causa de uma consequência boa do desenho da cadeia: `runBeforeSend`
- * recebe `body: string` e o entrega aos gates de promessa, spinning e disclosure.
- * Passando o template RENDERIZADO como `body`, esses gates avaliam **exatamente o
- * que o contato vai ler** — em vez de o template ser um ponto cego onde a IA poderia
- * prometer o que a tabela de promessas proíbe.
- *
- * Sem isto, "usar template" viraria a forma de escapar dos guardrails de conteúdo.
- *
- * ─── Uma função só para o texto, e a prévia é filha dela ─────────────────────
- *
- * A #2446 pede que a prévia da janela fechada mostre a mensagem INTEIRA enquanto
- * o atendente digita, com uma exigência que decide o desenho: prévia e mensagem
- * enviada não podem divergir. Duas rotinas de substituição — uma aqui, outra na
- * tela — cumpririam o pedido e reabririam o buraco que a derivação de contrato
- * fechou: o mesmo fato declarado em dois lugares.
- *
- * Por isso a prévia (`renderTemplatePreview`) e este texto (`renderTemplateBody`)
- * saem do MESMO núcleo: o mapa de valores por `slotKey` e a troca do `{{n}}`.
- * `renderTemplateBody` é a projeção CABEÇALHO+CORPO da prévia — o que os gates
- * avaliam é literalmente um pedaço do que a tela mostra.
  */
 import { slotKey } from "./build-components";
 import {
@@ -47,9 +26,7 @@ export interface BlocoDaPrevia {
   cabecalho: string | null;
   /**
    * HEADER de mídia. `formato` é o `expects` do slot (`image` | `video` |
-   * `document`) e `link` é o valor do campo — `null` enquanto ele estiver vazio,
-   * que é quando a tela tem de dizer "falta o link" em vez de desenhar um
-   * retângulo de imagem quebrada.
+   * `document`) e `link` é o valor do campo — `null` enquanto ele estiver vazio …
    */
   midia: { formato: string; link: string | null } | null;
   /** BODY com os valores aplicados. Vazio quando o modelo não tem corpo. */
@@ -62,8 +39,7 @@ export interface BlocoDaPrevia {
 export interface PreviaDaMensagem extends BlocoDaPrevia {
   /**
    * FOOTER. Nunca carrega parâmetro (a plataforma não aceita) e mesmo assim entra
-   * aqui: mostrar só corpo e cabeçalho seria a prévia de OUTRA mensagem — rodapé
-   * e botão são o que o cliente vê e o atendente confere antes de enviar.
+   * aqui:
    */
   rodape: string | null;
   /** Cada card de um carrossel, com os seus próprios quatro pedaços. */
@@ -73,13 +49,7 @@ export interface PreviaDaMensagem extends BlocoDaPrevia {
 /** O pedaço do template do qual se quer o endereço dos seus slots. */
 type AlvoDoPedaco = { kind: "header" } | { kind: "body" } | { kind: "button"; index: number };
 
-/**
- * Mapa `slotKey` → valor, só com valor PREENCHIDO.
- *
- * Em branco conta como ausente — a MESMA régua de `missingSlots`, que trata valor
- * de espaço em branco como falta. Apagar o `{{n}}` da prévia seria esconder
- * justamente o que falta preencher, e o envio sairia recusado do mesmo jeito.
- */
+/** Mapa `slotKey` → valor, só com valor PREENCHIDO. */
 function mapaDeValores(
   contrato: TemplateContract,
   values: Record<string, string>,
@@ -101,17 +71,7 @@ function folhaDe(s: ParamSlot, cardIndex: number | null): LeafAddress | null {
   return cardIndex === null ? s.address : null;
 }
 
-/**
- * O endereço dos slots de um pedaço, TIRADO DO CONTRATO.
- *
- * Não se monta endereço aqui: `deriveTemplateContract` é quem sabe onde cada
- * parâmetro mora, e remontar o endereço a partir do texto seria uma segunda
- * declaração do mesmo fato — o defeito que a derivação existe para eliminar.
- * `null` quando o pedaço não tem parâmetro, e aí não há o que substituir.
- *
- * O endereço é o que separa o `{{1}}` do cabeçalho do `{{1}}` do corpo: os dois
- * cabem no mesmo modelo, com a mesma `key` e valores diferentes.
- */
+/** O endereço dos slots de um pedaço, TIRADO DO CONTRATO. */
 function enderecoDo(
   slots: ParamSlot[],
   alvo: AlvoDoPedaco,
@@ -186,13 +146,7 @@ function lerBloco(
   return bloco;
 }
 
-/**
- * A mensagem COMPLETA com os valores aplicados — a prévia que a tela mostra.
- *
- * Mesmo contrato, mesma leitura de endereço e mesmo mapa de valores do texto do
- * envio; a única diferença é que aqui os pedaços ficam separados (cabeçalho,
- * corpo, rodapé, botões), porque é assim que a tela os desenha.
- */
+/** A mensagem COMPLETA com os valores aplicados — a prévia que a tela mostra. */
 export function renderTemplatePreview(
   components: unknown,
   values: Record<string, string>,
@@ -229,16 +183,7 @@ export function renderTemplatePreview(
   return { ...bloco, rodape, cards };
 }
 
-/**
- * Junta os textos de HEADER e BODY (nessa ordem) com os valores aplicados.
- *
- * FOOTER fica de fora: é rodapé fixo da marca, nunca carrega parâmetro, e incluí-lo
- * poluiria a análise dos gates com texto que não é da conversa.
- *
- * Hoje é a projeção de `renderTemplatePreview`: o texto do envio é UM pedaço do
- * que a prévia mostra, e as duas saem do mesmo núcleo — prévia e mensagem enviada
- * não têm como divergir.
- */
+/** Junta os textos de HEADER e BODY (nessa ordem) com os valores aplicados. */
 export function renderTemplateBody(
   components: unknown,
   values: Record<string, string>,

@@ -1,20 +1,4 @@
-/**
- * Pool de conexões com o banco externo — e a transversal de SOMENTE LEITURA.
- *
- * Cada conexão cadastrada tem o seu pool, memoizado por processo e chaveado por
- * `id + updated_at`: editar a credencial derruba o pool antigo, senão a senha
- * velha continuaria viva em memória depois de trocada.
- *
- * Toda query passa por `consultar()`, que abre `BEGIN READ ONLY` e aplica
- * `statement_timeout`/`lock_timeout` LOCAIS. Fazer isso por transação — e não
- * pelo parâmetro `options` do pool — é deliberado: `options` de startup é
- * recusado por alguns poolers (o PgBouncer do Supabase, por exemplo) e derruba a
- * conexão inteira; `SET LOCAL` funciona em qualquer um e garante o mesmo efeito
- * de leitura obrigatória.
- *
- * O teto de pools é finito: sem ele, uma instalação com muitas conexões abertas
- * esgota sockets do processo.
- */
+/** Pool de conexões com o banco externo — e a transversal de SOMENTE LEITURA. */
 import pg from "pg";
 
 import { logger } from "@/lib/logger";
@@ -121,8 +105,7 @@ export async function fecharTodosOsPools(): Promise<void> {
 
 /**
  * Roda um SELECT dentro de `BEGIN READ ONLY`. A seleção só-leitura é imposta
- * pelo Postgres, não por análise de string: mesmo que algo escapasse da
- * validação de identificadores, um `INSERT`/`UPDATE`/DDL seria recusado aqui.
+ * pelo Postgres, não por análise de string:
  */
 export async function consultar<T extends pg.QueryResultRow = pg.QueryResultRow>(
   pool: pg.Pool,

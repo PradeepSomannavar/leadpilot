@@ -2,22 +2,14 @@ import type { ScoreBand } from "@/lib/kanban/score-band";
 import { resolveLeadOwner, type OwnerDisplay } from "@/lib/kanban/owner";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * O que o card do Kanban precisa saber — e SÓ isso.
- *
- * Explicitamente não é `Lead`: o card responde quatro perguntas (quanto vale ·
- * vai fechar · o que fazer agora · quem está tocando), e receber a linha inteira
- * do banco é o convite para uma quinta. Quem monta este objeto é o board, que
- * tem o estágio, a janela de esfriamento e o dono resolvidos.
- */
+/** O que o card do Kanban precisa saber — e SÓ isso. */
 export interface CardInput {
   id: string;
   title: string;
   valueCents: number | null;
   /**
    * A mensalidade do negócio (fatia 1 da #3602) — e `null` quando não há.
-   * É campo PRÓPRIO, e não uma soma com `valueCents`: o card mostra as duas
-   * parcelas lado a lado, e quem monta o card não decide número nenhum.
+   * É campo PRÓPRIO, e não uma soma com `valueCents`:
    */
   recurringValueCents?: number | null;
   /** Periodicidade da recorrência (`monthly` na v1). */
@@ -30,35 +22,16 @@ export interface CardInput {
   hoursInStage: number | null;
   /**
    * Esfriou pela janela DO ESTÁGIO. Quem classifica é o board, via
-   * `resolveStageWindow` (lib/leads/risk-radar.ts) — o card não classifica nada:
-   * um segundo classificador de esfriamento seria a doença que esta entrega cura.
+   * `resolveStageWindow` (lib/leads/risk-radar.ts) — o card não classifica nada …
    */
   isCooling: boolean;
   /** Wave 4 — próxima ação proposta pelo agente, aguardando decisão humana. */
   nextAction?: { label: string } | null;
-  /**
-   * Wave 7 — proposta de retomada VIVA, com o prazo dela.
-   *
-   * Só chega aqui se `status = 'pending'`: proposta decidida ou vencida é
-   * histórico e não pode ocupar a faixa, senão o card ofereceria um botão para
-   * algo que já acabou.
-   */
+  /** Wave 7 — proposta de retomada VIVA, com o prazo dela. */
   reactivation?: { proposalId: string; expiresAt: string };
-  /**
-   * Wave 5 — probabilidade 0-100 com evidência.
-   *
-   * `null` e `0` são COISAS DIFERENTES: null é "sinal insuficiente" (cenário
-   * 17) e 0 é "calculei e deu zero". Quem trocar isto por `probability || …`
-   * some com o zero legítimo; quem usar `?? 0` inventa score onde não há.
-   */
+  /** Wave 5 — probabilidade 0-100 com evidência. */
   probability?: number | null;
-  /**
-   * A faixa PERSISTIDA, nunca derivada aqui.
-   *
-   * Recalcular a faixa a partir do número ignoraria a histerese e devolveria o
-   * card piscando na fronteira — no único lugar onde o CHECK de coerência do
-   * banco não alcança.
-   */
+  /** A faixa PERSISTIDA, nunca derivada aqui. */
   band?: ScoreBand | null;
   /** Até três, e só as que existem: cota se preenche, e lastro inventado passa na constraint. */
   scoreFactors?: Array<{ pontos: number; frase: string; ancora?: { kind: string; id: string } }>;
@@ -69,11 +42,7 @@ export interface CardInput {
   tags: string[];
 }
 
-/**
- * Monta o CardInput a partir do que o board tem em mãos. Pura e testável: é
- * aqui que se decide o que o card VÊ, e é o único lugar onde a linha do banco
- * encosta no card.
- */
+/** Monta o CardInput a partir do que o board tem em mãos. Pura e testável: */
 export function buildCardInput(
   lead: Pick<
     Lead,
@@ -110,16 +79,7 @@ export function buildCardInput(
   const reference = lead.stage_changed_at ?? lead.created_at;
   const now = opts.now ?? new Date();
   // "tempo no estágio" é medido pela ENTRADA no estágio, e a coluna que sabe
-  // disso é `crm_leads.stage_changed_at` (carimbada por trigger na 0071). O
-  // conserto anterior usava `last_activity_at` com um "ponytail" de que a Wave 3
-  // tornaria aquilo exato — mas a Wave 3 nunca veio, e a promessa não se
-  // comprou: atividade é tempo SEM RESPOSTA, não tempo na etapa. Qualquer nota
-  // escrita na conversa zerava o rodapé de um negócio parado há semanas, e o
-  // número mentia justamente para quem mais olhava o card.
-  //
-  // O `created_at` fica de reserva para o lead sem carimbo (dado legado): é a
-  // única data honesta que existe nesse caso — inventar entrada no estágio a
-  // partir da última mensagem seria o mesmo defeito com o sinal trocado.
+  // disso é `crm_leads.stage_changed_at` (carimbada por trigger na 0071).
   const hoursInStage = reference
     ? Math.max(0, (now.getTime() - new Date(reference).getTime()) / 3_600_000)
     : null;
@@ -147,8 +107,7 @@ export function buildCardInput(
     scoreReason: lead.score?.reason ?? null,
     scoreFactors: lead.score?.factors ?? [],
     // Sem proposta o campo fica NULO, não vazio: `resolveCardState` já trata
-    // "não tem" como estado normal, e um label em branco produziria o slot vazio
-    // que o §5 proíbe (dado sem propósito ocupando linha).
+    // "não tem" como estado normal, e um label em branco produziria o slot vazio …
     nextAction: lead.next_action ? { label: lead.next_action.label } : null,
     canonicalTag: (opts.canonicalTags ?? []).find((t) => lead.tags.includes(t)) ?? null,
     tags: lead.tags,
@@ -175,27 +134,11 @@ export interface CardState {
   /** Cor da borda de estado — a ÚNICA cor do card (Lei C). */
   border: "accent" | "warning" | "neutral";
   slot: CardSlot;
-  /**
-   * O rodapé mostra o número de horas/dias, ou só o nome do estágio.
-   *
-   * UM relógio por card: hoje "sem resposta há 6 dias" e "6d em Proposta
-   * enviada" saem os dois de `last_activity_at`, então mostrar os dois é o
-   * mesmo número duas vezes — ruído com cara de informação. Quando o slot já
-   * conta o tempo, o rodapé fica só com o lugar ("em Proposta enviada").
-   */
+  /** O rodapé mostra o número de horas/dias, ou só o nome do estágio. */
   showStageAge: boolean;
 }
 
-/**
- * Precedência estrita da faixa ③ (contrato de UI §5).
- *
- * Um lead pode estar em todos os estados ao mesmo tempo; o card mostra **só o
- * que exige decisão agora**. Empilhar os três é o que mata o Kanban — o card
- * não ganha informação, ganha estado.
- *
- * Função pura e única: card, radar e testes leem daqui. Precedência
- * reimplementada dentro de componente é rejeição de review.
- */
+/** Precedência estrita da faixa ③ (contrato de UI §5). */
 export function resolveCardState(
   input: CardInput,
   t: (texto: string) => string = (texto) => texto,
@@ -210,15 +153,7 @@ export function resolveCardState(
   }
 
   // A PROPOSTA DE RETOMADA SUBSTITUI O "ESFRIANDO", e a razão é a diferença
-  // entre informar e permitir agir: `cooling` diz "este negócio parou";
-  // `reactivation` diz "parou E aqui está o que fazer a respeito". Mostrar
-  // "parado há 3 dias" quando existe uma proposta viva ESCONDE a decisão — e o
-  // card cujo propósito é provocar decisão passaria a só descrever o problema.
-  //
-  // Continua PERDENDO para `awaiting`, por coerência com o cenário 24 já
-  // decidido: quando há proposta do agente E o negócio está frio, o card mostra
-  // só "Aguardando você". Duas decisões pendentes no mesmo card é a pilha que o
-  // §5 proíbe.
+  // entre informar e permitir agir:
   if (input.reactivation) {
     return {
       kind: "cooling",

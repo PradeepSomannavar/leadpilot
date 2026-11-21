@@ -1,18 +1,6 @@
 /**
  * LISTA DOS AGENDAMENTOS DE TODAS AS CONVERSAS QUE A SESSÃO ENXERGA (segunda
  * parte da #3118, escopo do "Exibir todos").
- *
- * A RÉGUA É A DA CONVERSA, não a do autor. Quem lê é o cliente de SESSÃO: a
- * policy de `mensagens_agendadas` (migration 20261111132432_9336) confere a
- * linha em `conversations` pela RLS dela, então o PostgREST só devolve o
- * agendamento cuja conversa a pessoa enxerga — papel, `visibility_mode`, setor,
- * participante e contato pessoal valem aqui sem uma linha de cópia. O gestor vê
- * o envio que OUTRO atendente agendou numa conversa da equipe; quem não enxerga
- * a conversa não vê o envio dela. Por isso esta consulta NÃO filtra por
- * `created_by_user_id`: fazer isso esconderia justamente o envio do colega.
- *
- * Quem chama passa o cliente de sessão, nunca o `service_role`: o admin ignora a
- * RLS e devolveria a empresa inteira.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -54,8 +42,7 @@ function inteiroPositivo(bruto: string | null): number | null {
 
 /**
  * `limit`/`offset` da query string, com os limites aplicados no servidor: o teto
- * não depende de a tela pedir direito. Valor ausente ou inválido cai no padrão;
- * `limit=0` também (página vazia não é página).
+ * não depende de a tela pedir direito.
  */
 export function paginaDaConsulta(parametros: Parametros): { limite: number; deslocamento: number } {
   const limite = inteiroPositivo(parametros.get("limit"));
@@ -77,10 +64,7 @@ export async function listarAgendamentosVisiveis(
   opcoes: { organizationId: string; limite: number; deslocamento: number },
 ): Promise<{ linhas: AgendamentoDaLista[]; total: number | null; erro: string | null }> {
   // `.order("scheduled_at")` DESCENDENTE, como na lista da conversa: o mais
-  // recente/futuro primeiro. A lista mistura todos os status, e em ordem
-  // ascendente o histórico já resolvido enchia a página 1 e empurrava os envios
-  // pendentes para a última. O `id` desempata — sem ele, duas linhas no mesmo
-  // minuto podem trocar de lugar entre a página 1 e a 2 e uma delas some.
+  // recente/futuro primeiro.
   const { data, error, count } = await sessao
     .from("mensagens_agendadas")
     .select(COLUNAS_DA_LISTA, { count: "exact" })

@@ -43,9 +43,7 @@ export interface DocumentoPdfInput {
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
   /**
    * PRÉVIA DE TELA ("Ver como o cliente recebe"): o arquivo é o mesmo que o
-   * envio faria, mas o número ainda não existe — e o lugar dele diz isso, em vez
-   * de ficar em branco (quem lê não pode confundir "sem número" com "faltou
-   * alguma coisa no PDF").
+   * envio faria, mas o número ainda não existe — e o lugar dele diz isso, em vez …
    */
   previa?: boolean;
 }

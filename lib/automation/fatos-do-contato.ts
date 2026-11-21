@@ -3,47 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { lerContatosComInscricaoViva } from "@/lib/followup/inscricao-viva";
 
-/**
- * OS FATOS DO CONTATO que as condições da regra perguntam (#3814).
- *
- * ─── Por que um módulo de leitura, e não um campo do evento ────────────────
- *
- * As condições do motor (`lib/automation/conditions.ts`) até aqui liam só o
- * payload do evento e campos de contato/negócio — tudo já no contexto. "O
- * contato tem follow-up vivo?" e "tem horário marcado?" não estão no evento:
- * são ESTADO de outras tabelas, e por isso precisam de leitura no banco.
- *
- * A leitura é feita UMA vez por avaliação (o motor a chama antes do laço de
- * regras e passa o resultado para o avaliador, que é síncrono), e uma vez por
- * FONTE: nada de uma consulta por regra, por condição ou por contato. Com
- * `contactIds` de um contato só, o lote de `inscricao-viva` é uma consulta
- * única.
- *
- * ─── A fonte de verdade do "follow-up vivo" ────────────────────────────────
- *
- * É a MESMA de `live_enrollment_exists`: o índice único
- * `idx_followup_enrollments_one_live`, lido pelo módulo
- * `lib/followup/inscricao-viva.ts` — o mesmo que a varredura de silêncio usa
- * antes de tentar inscrever. Inventar aqui uma segunda consulta (por exemplo,
- * só `status = 'active'`) faria a condição dizer "não" para quem está em
- * `paused_handoff` e a ação falhar em seguida: a regra viraria loteria.
- *
- * ─── Falha de leitura NÃO decide ───────────────────────────────────────────
- *
- * Se a consulta falhar, o fato fica `null` ("não medido") e a condição
- * correspondente avalia FALSO nos dois sentidos — nem "sim" nem "não". É a
- * diferença entre "medi e não tem" (`false`) e "não consegui medir" (`null`):
- * um `false` inventado faria a regra mandar a ação tentar de novo e bater no
- * 23505 que a condição existe para evitar.
- */
+/** OS FATOS DO CONTATO que as condições da regra perguntam (#3814). */
 
 /** Os status que a agenda considera "horário marcado": o compromisso existe e vale. */
 export const STATUS_MARCADOS = ["pending", "confirmed"] as const;
 
 /**
  * Teto de horários lidos por contato. Um contato com mais compromissos futuros
- * que isto não é o caso desta condição ("tem horário?"), e a leitura precisa
- * ter tamanho conhecido — a alternativa é trazer a agenda inteira do contato.
+ * que isto não é o caso desta condição ("tem horário?"), e a leitura precisa …
  */
 export const LIMITE_DE_HORARIOS = 50;
 
@@ -75,12 +42,7 @@ function nomeDoTipo(linha: LinhaDeAgenda): string | null {
 
 /**
  * Lê os dois fatos do contato. Duas consultas no máximo (uma por fonte), feitas
- * em paralelo, e ZERO quando o chamador só chama o que precisa — o motor
- * pergunta antes se alguma regra casada usa estas condições
- * (`usaFatosDoContato`).
- *
- * `agora` é injetável para o teste; em produção é o relógio do processo, o
- * mesmo que a janela de dias usa.
+ * em paralelo, e ZERO quando o chamador só chama o que precisa — o motor …
  */
 export async function carregarFatosDoContato(
   admin: SupabaseClient,
@@ -115,17 +77,7 @@ export async function carregarFatosDoContato(
   return { agora, inscricao_viva: inscricao, horarios };
 }
 
-/**
- * Os próximos compromissos do contato, do mais perto para o mais longe.
- *
- * `starts_at >= agora` já limita a leitura ao futuro, e `limit` a mantém com
- * tamanho conhecido; o filtro de janela (N dias) e de tipo é feito em memória
- * pelo avaliador, porque os dois são da REGRA, não da consulta.
- *
- * Cancelado, concluído e falta NÃO são "horário marcado": quem cancelou não tem
- * compromisso, e tratar a linha como viva faria a regra de reserva nunca
- * disparar para o contato que desmarcou.
- */
+/** Os próximos compromissos do contato, do mais perto para o mais longe. */
 async function lerHorariosFuturos(
   admin: SupabaseClient,
   organizationId: string,

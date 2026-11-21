@@ -1,17 +1,6 @@
 /**
  * Receita `woocommerce-produtos`: JOIN `<prefixo>posts` + `<prefixo>postmeta`
  * do WordPress/WooCommerce, uma linha por produto publicado.
- *
- * O JOIN lê:
- *  - `<prefixo>posts` — post_type = 'product', post_status = 'publish'
- *  - `<prefixo>postmeta` — metas _price, _regular_price, _sku, _stock_status
- *  - `post_excerpt` (resumo) fica na mesma tabela `posts`.
- *
- * Resultado por produto: id, título, preço, SKU, estoque, link (guid).
- *
- * O prefixo entra no SQL SOMENTE via quotar com crase, depois de validado pela
- * regex `^[A-Za-z0-9_]{1,20}$`. Todo valor vai por placeholder `?`.
- * Nunca concatenação.
  */
 import { z } from "zod";
 
@@ -118,9 +107,10 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
       return [...variantes];
     }
 
-    /** Uma cláusula que exige TODAS as palavras do termo (em qualquer forma aceita)
-     *  em título, SKU ou resumo. Cada palavra gera um bloco de OR (colunas) e as
-     *  palavras se combinam com AND. */
+    /**
+     * Uma cláusula que exige TODAS as palavras do termo (em qualquer forma aceita)
+     * em título, SKU ou resumo.
+     */
     function clausulaDoTermo(termo: string): { sql: string; valores: unknown[] } {
       const palavras = termo.split(/\s+/).filter((w) => w.length > 0);
       const valorLocal: unknown[] = [];
@@ -165,8 +155,6 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
       const precoMax = b.preco_max;
       if (precoMax !== undefined) {
         // PRECO_COLUNA vira NULL quando o produto não tem _price nem _regular_price.
-        // No MySQL `NULL <= x` é falso (desconhecido), então produto sem preço
-        // nenhum nunca passa no filtro de preço máximo — mesmo com left join.
         base.push(`(${PRECO_COLUNA}) <= ${marcador(precoMax)}`);
       }
       const soEmEstoque = b.so_em_estoque;
@@ -180,21 +168,13 @@ export const RECEITA_WOOCOMMERCE_PRODUTOS: DefinicaoDeReceita = {
 
     if (termos && termos.length > 0) {
       // Um bloco por termo, cada um com o seu limite. UNION ALL entre eles.
-      //
-      // Ordem dos `?` no texto de cada sub-select:
-      // 1. termo (coluna `termo` no select)
-      // 2-5. joins (4 meta_key)
-      // 6-N. base (post_type, post_status, [preco_max], [so_em_estoque])
-      // N+1..N+3. busca (cada palavra: or sobre título/SKU/resumo)
-      // último. limite interno
-      // Chamar `marcador` nesta mesma ordem para que `valores` alinhe com os `?`.
       const blocos: string[] = [];
       for (const termo of termos) {
         const termoPos = marcador(termo); // 1
         const joins = montarJoins(); // 2-5
         const base = montarBase(); // 6-N
         const clausula = clausulaDoTermo(termo);
-        clausula.valores.forEach((v) => valores.push(v)); // busca (N+1..N+3)
+        clausula.valores.forEach((v) => valores.push(v));
         const limiteInterno = marcador(efetivoLimite); // último
         blocos.push(
           `(

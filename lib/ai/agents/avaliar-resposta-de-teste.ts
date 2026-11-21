@@ -1,16 +1,6 @@
 /**
  * O que o botão "Testar" consegue dizer sobre uma resposta — e o que ele NÃO
  * consegue.
- *
- * Esta checagem suplementar é pura e inspeciona apenas vocabulário interno no
- * texto — a preparação de mídia NÃO acontece aqui: quem executa a prévia
- * (`preview.ts`) resolve o produto e prepara as fotos pelo caminho do envio real
- * e passa o desfecho adiante (#2490). Com mídia pendente, `passou` é `false`,
- * por mais limpo que o texto esteja.
- *
- * A rota de teste usa o motor de prévia, que executa verificações próprias
- * com contexto simulado e pode fazer chamadas ao modelo; consultar seu trace
- * separadamente. Nem um resultado textual limpo nem a prévia liberam envio real.
  */
 import { detectarVazamentoInterno } from "@/lib/agent-engine/guardrails/vazamento-interno";
 import type { MidiaPreparada } from "@/lib/agent-engine/agent/fotos-do-produto";
@@ -19,9 +9,7 @@ import type { MidiaPreparada } from "@/lib/agent-engine/agent/fotos-do-produto";
 export interface AvaliacaoDaRespostaDeTeste {
   /**
    * `true` quando HAVIA texto e ele passaria pelo gate de vocabulário interno,
-   * E a mídia que a resposta usaria foi preparada (ou não havia `produto_codigo`).
-   * Sem texto é `false` — ver `avaliado`; com mídia pendente é `false` também
-   * (#2490): texto limpo com foto por preparar não é caso aprovado.
+   * E a mídia que a resposta usaria foi preparada (ou não havia `produto_codigo`). …
    */
   passou: boolean;
   /**
@@ -29,23 +17,16 @@ export interface AvaliacaoDaRespostaDeTeste {
    * candidato). Separa "não passou porque vazou termo" de "não havia o que ler".
    */
   avaliado: boolean;
-  /**
-   * Categorias de vazamento detectadas (rótulos nossos, nunca o trecho). O termo
-   * em si é parte da resposta e pode conter dado do contato — vai para a tela de
-   * quem configura, não para log.
-   */
+  /** Categorias de vazamento detectadas (rótulos nossos, nunca o trecho). */
   categorias: string[];
   /** Os termos, para a tela mostrar a quem está configurando o agente. */
   termos: string[];
   /**
    * A mídia que a resposta USARIA — produto resolvido, fotos cadastradas,
-   * preparadas e anexos previstos, apurados pela MESMA preparação do envio real
-   * (#2490). Registro com `falha` deixa `passou` em `false`.
+   * preparadas e anexos previstos, apurados pela MESMA preparação do envio real …
    */
   midia: ReadonlyArray<MidiaPreparada>;
-  /**
-   * Os gates NÃO reavaliados por esta camada textual, não pelo motor de prévia.
-   */
+  /** Os gates NÃO reavaliados por esta camada textual, não pelo motor de prévia. */
   naoAvaliados: ReadonlyArray<{ gate: string; porque: string }>;
 }
 
@@ -104,8 +85,7 @@ const NAO_AVALIAVEIS_SEM_TURNO: ReadonlyArray<{ gate: string; porque: string }> 
 
 /**
  * Avalia o texto que o agente produziria. Puro: não toca em banco, não escreve
- * trace nem gasta modelo por si só. A rota de teste chama o motor de prévia,
- * que pode gravar dados e fazer chamadas ao modelo antes desta função.
+ * trace nem gasta modelo por si só.
  */
 export function avaliarRespostaDeTeste(
   texto: string | undefined,

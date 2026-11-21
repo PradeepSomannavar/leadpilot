@@ -1,23 +1,4 @@
-/**
- * Gate de spinning anti-template-idêntico (F2-12; blueprint 5.2) — decisão PURA:
- * dado (candidata, janela das últimas N copies do NÚMERO, knobs) devolve {allow}
- * ou {veto, reason instrutivo pt-br}. Irmão do motor de pacing (F2-11): sem I/O
- * nenhum aqui — a leitura da janela e o registro da copy enviada ficam no store;
- * a integração na cadeia de envio é da F2-13 (o seam está declarado em store.ts).
- *
- * Detecção em duas frentes sobre a copy NORMALIZADA:
- *   - igualdade exata via sha256 do normalizado (barata, cobre o template puro);
- *   - quase-idêntica via Jaccard de TOKENS (palavras): dois textos que dividem a
- *     maioria das palavras são o mesmo template — trocar uma palavra (ou só o nome
- *     do lead) num template de 10+ palavras fica bem acima do limiar; um spin real
- *     (reordenar, reescrever, abrir diferente) muda palavras o bastante e passa.
- *     Set-based → robusto a reordenação; O(n) → barato na janela.
- *
- * Normalização: lowercase + colapso de whitespace + trim. Pontuação e emoji são
- * MANTIDOS de propósito — fazem parte da assinatura do template e removê-los só
- * baixaria a similaridade (menos veto = menos conservador). Um "spin" real varia
- * conteúdo, não só pontuação.
- */
+/** Gate de spinning anti-template-idêntico (F2-12; blueprint 5.2) — decisão PURA: */
 import { createHash } from 'node:crypto';
 
 import type { SpinningKnobs } from './defaults';
@@ -48,15 +29,7 @@ export function hashNormalized(normalized: string): string {
   return createHash('sha256').update(normalized).digest('hex');
 }
 
-/**
- * QUANTAS cópias da janela a candidata repete — a MEDIDA que o gate aplica.
- *
- * Extraída do veredito porque a escolha da redação do passo (#4429) precisa da
- * medida, não do "pode/não pode": entre as redações vence a de MENOR colisão, e
- * um veto só existe quando nem a menor passa. `0` é também o que devolve uma
- * cópia isenta pela allowlist — repeti-la é legítimo, então ela não conta como
- * colisão (o veredito dela é `allow`, e a medida tem de concordar com ele).
- */
+/** QUANTAS cópias da janela a candidata repete — a MEDIDA que o gate aplica. */
 export function colisoesNaJanela(input: SpinningInput): number {
   const { knobs } = input;
   const normalized = normalizeCopy(input.candidate);
@@ -66,8 +39,7 @@ export function colisoesNaJanela(input: SpinningInput): number {
   if (isAllowlisted(normalized, knobs)) return 0;
 
   // windowSize também é knob AQUI (o store já lê com LIMIT windowSize; o slice é
-  // defesa em profundidade e torna a janela um knob provável no pure layer). A
-  // janela chega mais-recente-primeiro, então slice(0, N) pega as N mais recentes.
+  // defesa em profundidade e torna a janela um knob provável no pure layer).
   const window = input.window.slice(0, knobs.windowSize);
   const candHash = hashNormalized(normalized);
   const candTokens = tokens(normalized);
@@ -91,8 +63,7 @@ export function decideSpinning(input: SpinningInput): SpinningDecision {
 
   if (matchCount >= knobs.repetitionThreshold) {
     // windowSize também é knob AQUI (o store já lê com LIMIT windowSize; o slice é
-    // defesa em profundidade e torna a janela um knob provável no pure layer). A
-    // janela chega mais-recente-primeiro, então slice(0, N) pega as N mais recentes.
+    // defesa em profundidade e torna a janela um knob provável no pure layer).
     const window = input.window.slice(0, knobs.windowSize);
     return {
       allow: false,
@@ -113,8 +84,7 @@ function isAllowlisted(normalized: string, knobs: SpinningKnobs): boolean {
       re = new RegExp(pattern, 'i');
     } catch {
       // Padrão inválido do operador: falha FECHADO (não isenta) — anti-ban prefere
-      // vetar de mais a liberar um blast por causa de um regex mal escrito. O store
-      // registra o warn no load; aqui o pure layer só se protege (defesa em profundidade).
+      // vetar de mais a liberar um blast por causa de um regex mal escrito.
       continue;
     }
     if (re.test(normalized)) return true;

@@ -10,9 +10,10 @@ import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 export interface VoiceAgentConfig {
   id: string;
   systemPrompt: string;
-  /** Voz e velocidade da fala (session.audio.output) e parâmetros de RAG —
-   *  configuráveis por Configurações > Agente > aba Voz, com fallback pros
-   *  defaults quando a organização nunca mexeu nisso. */
+  /**
+   * Voz e velocidade da fala (session.audio.output) e parâmetros de RAG —
+   * configuráveis por Configurações > Agente > aba Voz, com fallback pros …
+   */
   voice: string;
   voiceSpeed: number;
   ragTopK: number;
@@ -22,21 +23,14 @@ export interface VoiceAgentConfig {
   agendaNaLigacao: boolean;
   /**
    * Chave da OpenAI pra abrir a sessão Realtime (WebSocket cru, não passa
-   * pelo AI Gateway). Vem, em ordem: credencial cadastrada em IA >
-   * Credenciais pra esta org, ou env OPENAI_API_KEY do servidor.
+   * pelo AI Gateway). Vem, em ordem:
    */
   apiKey: string;
 }
 
 /**
  * A chave OpenAI ativa e validada desta org, cadastrada em IA > Credenciais --
- * mesma tabela/decrypt que o resto do produto usa (ver lib/ai/embeddings/chave.ts,
- * que resolve o mesmo tipo de chave pra embeddings). Sem credencial de org, cai
- * na chave do .env do servidor -- nunca deixa a ligação sem chave nenhuma.
- *
- * Desempate determinístico pela mais antiga (não "a mais recente"): com duas
- * chaves cadastradas e nenhuma escolha explícita, variar sozinho no dia em que
- * alguém cadastra uma segunda é pior que sempre usar a mesma.
+ * mesma tabela/decrypt que o resto do produto usa (ver lib/ai/embeddings/chave.ts …
  */
 async function resolverChaveOpenAiDaVoz(organizationId: string): Promise<string> {
   try {

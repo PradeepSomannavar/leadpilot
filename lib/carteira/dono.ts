@@ -1,16 +1,6 @@
 /**
  * DONO QUALIFICADO DA CARTEIRA — quem CONTA como dono do cliente (#2591, regra
  * 5) e quem PODE mudar a carteira (regra: só `manager`+).
- *
- * A mesma régua existe no banco (`fn_definir_carteira_do_cliente` e
- * `fn_crm_lead_nasce_na_carteira` validam antes de gravar). Isto aqui é a
- * leitura do lado de fora: a rota que cria negócio e a ficha do contato precisam
- * responder "o dono conta?" num contato cujo dono pode ter SAÍDO da equipe ou
- * ter virado `viewer` depois de definido — a coluna guarda o id, o vínculo é que
- * decide, e é o vínculo que muda sem mexer em `contacts`.
- *
- * Nunca reescreva esta lista em outro arquivo: os dois gatilhos já dizem o
- * mesmo com SQL, e a divergência entre os três é invisível em tela.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -34,10 +24,6 @@ export const SEM_CARTEIRA: CarteiraDoContato = { dono: null, qualificado: false 
 /**
  * Lê a carteira do contato. `admin` é service-role: o `organization_id` do
  * chamador é obrigatório nos dois `.eq` (RLS não segura nada aqui).
- *
- * Falha de leitura devolve `SEM_CARTEIRA` de propósito: quem chama decide
- * degradar (seguir sem carteira) ou recusar, mas NUNCA é a leitura que derruba
- * a criação de um negócio que existiria sem a carteira.
  */
 export async function carteiraDoContato(
   admin: SupabaseClient,

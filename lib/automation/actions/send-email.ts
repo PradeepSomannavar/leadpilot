@@ -1,68 +1,4 @@
-/**
- * Ação `send_email` (#2726) — o e-mail como SAÍDA das regras.
- *
- * ═══ O que esta ação NÃO faz ═══
- *
- * Ela não abre conexão nem decifra credencial. Há UM desvio: se a organização
- * conectou a conta Resend dela, quem entrega é `lib/email/resend-da-organizacao.ts`,
- * e conta ilegível falha com motivo próprio, sem trocar o remetente. Sem conta
- * conectada, quem entrega é `lib/email/roteador.ts` (SMTP configurado → SMTP; sem
- * SMTP → Resend), o MESMO caminho de um convite ou de um alarme de LGPD. Escrever
- * outro transporte aqui seria o defeito que o roteador existe para matar (ver o
- * cabeçalho dele: trocar oito `import` por um não é somar).
- *
- * ═══ O que ela faz ═══
- *
- *   1. resolve PARA QUEM (contato do negócio, responsável do negócio, uma
- *      PESSOA DA EQUIPE ou um endereço fixo escrito na tela);
- *   2. renderiza assunto e corpo com as MESMAS variáveis do WhatsApp
- *      (`{{nome}}`, `{{primeiro_nome}}`, `{{lead.*}}` e os campos do funil
- *      como `{{destino}}`) — `renderTemplate` é o mesmo de sempre —, mais a
- *      variável `{{resumo}}`, que é desta ação: o resumo automático do negócio
- *      (cliente, telefone, valor, pontuação e o atalho para o negócio —
- *      nenhum texto livre da conversa, doc 176 A), montado no disparo pelo
- *      MESMO carregador do `notify_team`;
- *   3. entrega o pedido pronto e registra o desfecho honesto: sucesso só com
- *      o resultado do provedor na mão, recusa de configuração/destinatário
- *      como `skipped`, e falha do transporte como `failed` com o CÓDIGO no
- *      `error` (é o que a aba Atividade traduz, ver `MOTIVO_DA_PARADA`) e a
- *      mensagem crua do provedor no `detail.error`, como detalhe técnico.
- *
- * ═══ O destinatário "membro da equipe" (#2642) ═══
- *
- * O recorte do mantenedor no PR #2834 tirou o e-mail do `notify_team` e o
- * trouxe para cá: uma ação, um caminho de e-mail. O que ele acrescenta é um
- * destinatário que é uma PESSOA (`user_organizations.user_id`), com o endereço
- * lido do GoTrue — nunca digitado na regra.
- *
- * O VÍNCULO é conferido NO MOMENTO DO ENVIO, e não no save: a regra é salva
- * uma vez e dispara para sempre, então uma pessoa removida da organização
- * continuaria recebendo se a checagem morasse na tela. Era o defeito do #2794;
- * aqui a consulta a `user_organizations` (`revoked_at is null`) vem ANTES do
- * endereço, e a recusa é `skipped` com o motivo — não um envio para fora.
- * Consulta que não voltou não é "não é membro": é `membro_indeterminado`.
- *
- * ═══ Por que as recusas são `skipped` e as do transporte são `failed` ═══
- *
- * A mesma régua de `create-task.ts`: sem e-mail no contato ou opt-out
- * registrado é uma recusa que REENVIAR não conserta (o reenvio bate no mesmo
- * contato); recusa de CONFIGURAÇÃO como `failed` ensinaria quem opera a
- * tentar de novo sem mudar nada. Já o provedor caindo no meio do caminho é
- * infraestrutura — `failed` diz que tentou e não deu, que é o que a pessoa
- * precisa para olhar Admin › E-mail.
- *
- * O consentimento segue o gate FIXO de `guarda-do-contato.ts` (lê
- * `declined_at`, não a ausência de `granted_at` — ver o cabeçalho daquele
- * arquivo): sem isso, TODO contato que nunca perguntado não receberia nada.
- *
- * ═══ DE QUEM o e-mail sai (#3287, fatia 1) ═══
- *
- * O remetente é da ORG quando ela configurou nome de exibição e/ou "responder
- * para" (`lib/email/remetente-da-organizacao.ts`), e da PLATAFORMA quando não.
- * O ENDEREÇO do `From` NUNCA vem daqui: trocar o transporte é a fatia 2 desta
- * mesma issue (o SMTP próprio da organização), e o e-mail de SISTEMA — convite,
- * recuperação de senha, LGPD — segue intocado, com o remetente da plataforma.
- */
+/** Ação `send_email` (#2726) — o e-mail como SAÍDA das regras. */
 import { registerAction } from "@/lib/automation/actions";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 import { carregarResumoParaAEquipe } from "@/lib/automation/resumo-do-evento";
@@ -84,22 +20,7 @@ import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 
 /**
  * Teto de e-mails de automação por organização, por janela. O remetente é da
- * INSTALAÇÃO (compartilhado entre empresas), então uma regra desgovernada de
- * uma empresa queimaria a reputação de envio de todas.
- *
- * Duas operações, como em `rate-limit.ts` (#64): `postponeUntil` só CONSULTA
- * (o motor roda a pré-checagem de todas as ações a cada nova tentativa do
- * evento, e um adiamento por OUTRA ação não pode gastar o orçamento), e o
- * `execute` só CONTA quando há tentativa real de envio — recusa (bloqueado,
- * sem e-mail, opt-out) não consome.
- *
- * A consulta do `postponeUntil` sozinha NÃO segura o teto: eventos
- * processados em paralelo passam todos pela consulta antes de qualquer um
- * contar. Quem segura é o retorno do `checkRateLimit` no `execute` — o
- * incremento é atômico (INCR no Redis), então só os primeiros 200 da janela
- * saem; o resto vira `skipped` com `email_limite_atingido`.
- *
- * ponytail: constante, não env — vira knob quando alguém pedir.
+ * INSTALAÇÃO (compartilhado entre empresas), então uma regra desgovernada de …
  */
 export const LIMITE_DE_EMAILS_POR_JANELA = 200;
 export const JANELA_DO_LIMITE_SEG = 3600;
@@ -118,8 +39,7 @@ type Destinatario = "contato" | "dono_do_lead" | "membro_da_equipe" | "fixo";
 
 /**
  * Endereço com cara de endereço. NÃO é validação de entregabilidade — é o
- * piso: `to: "sem arroba"` não é um endereço a tentar, é configuração torta
- * que o provedor devolveria como erro genérico três segundos depois.
+ * piso: `to:
  */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -139,13 +59,7 @@ interface ContatoDoContexto {
 /** O veredito do destinatário — o `motivo` é o que vira `detail.reason`. */
 type DestinatarioResolvido = { ok: true; endereco: string } | { ok: false; motivo: string };
 
-/**
- * PARA QUEM este envio sai, com as recusas na frente.
- *
- * A ordem importa: bloqueio e opt-out vêm ANTES do endereço, porque dizer
- * "sem e-mail" para um contato que pediu para não receber ensinaria quem lê
- * a caçar um cadastro que não é o problema.
- */
+/** PARA QUEM este envio sai, com as recusas na frente. */
 async function resolverDestinatario(
   ctx: ActionCtx,
   destinatario: Destinatario,
@@ -157,9 +71,7 @@ async function resolverDestinatario(
   if (destinatario === "membro_da_equipe") {
     if (membroId === "") return { ok: false, motivo: "sem_membro" };
     // O VÍNCULO, conferido AGORA (#2794). A regra é salva uma vez e dispara
-    // para sempre; revogar a pessoa não reescreve a regra, então a checagem
-    // tem de ser no envio. Mesmo filtro de `assign-owner.ts` e do extinto
-    // caminho de e-mail do `notify_team`: só membro ativo DESTA organização.
+    // para sempre;
     const { data: membro, error: erroDaConsulta } = await ctx.admin
       .from("user_organizations")
       .select("user_id")
@@ -187,8 +99,7 @@ async function resolverDestinatario(
     const ownerId = typeof lead?.owner_user_id === "string" ? lead.owner_user_id : null;
     if (!ownerId) return { ok: false, motivo: "dono_sem_email" };
     // Só quem ainda é da equipe recebe: revogar um membro não limpa
-    // `crm_leads.owner_user_id`, então o responsável gravado pode ser um
-    // ex-membro. Mesma régua de `assign-owner.ts` e das funções de agenda.
+    // `crm_leads.owner_user_id`, então o responsável gravado pode ser um …
     const { data: membro, error: erroDaConsulta } = await ctx.admin
       .from("user_organizations")
       .select("user_id")
@@ -220,14 +131,7 @@ async function resolverDestinatario(
   return email ? { ok: true, endereco: email } : { ok: false, motivo: "no_email" };
 }
 
-/**
- * O CÓDIGO da falha que vai para a tela, um por vocabulário do provedor.
- *
- * Não é tradução: é o mapa que `MOTIVO_DA_PARADA` (aba Atividade) usa para
- * dar a frase. `not_configured` e `sender_rejected` mandam para lugares
- * diferentes (uma chave em branco, um remetente rejeitado), e achatar os dois
- * em "falhou" é o defeito que o roteador já pagou uma vez.
- */
+/** O CÓDIGO da falha que vai para a tela, um por vocabulário do provedor. */
 function codigoDaFalha(erro: EmailDeliveryError | undefined): string {
   switch (erro) {
     case "not_configured":
@@ -246,18 +150,7 @@ function codigoDaFalha(erro: EmailDeliveryError | undefined): string {
 /** Códigos de falha já registrados neste processo — sem isto, um banco fora do ar enche o log. */
 const avisosDeRemetenteRegistrados = new Set<string>();
 
-/**
- * O REMETENTE com que este e-mail sai (#3287, fatia 1).
- *
- * Lê `organizations.settings` — a MESMA linha onde a marca da organização já
- * vive — e devolve o nome de exibição e o "responder para" que ela configurou,
- * quando configurou. Sem configuração, ou com a leitura falhando, devolve o
- * vazio: o envio sai exatamente como sempre saiu.
- *
- * `ctx.admin` e não um cliente novo: a ação já recebe este client para as
- * outras leituras (vínculo de equipe, resumo), e uma segunda conexão aqui
- * esconderia de quem testa que este caminho também vai ao banco.
- */
+/** O REMETENTE com que este e-mail sai (#3287, fatia 1). */
 async function remetenteDaAutomacao(ctx: ActionCtx): Promise<RemetenteDaOrganizacao> {
   const { data, error } = await ctx.admin
     .from("organizations")
@@ -266,9 +159,7 @@ async function remetenteDaAutomacao(ctx: ActionCtx): Promise<RemetenteDaOrganiza
     .maybeSingle();
   if (error) {
     // Recusa que NÃO derruba o envio: o e-mail sai como sempre saiu, e o motivo
-    // fica no log — mesma disciplina de `lib/branding/saida.ts`, onde a leitura
-    // da marca degrada em vez de trocar um problema de estética por um e-mail
-    // que não sai. Um aviso por código evita encher o log a cada disparo.
+    // fica no log — mesma disciplina de `lib/branding/saida.ts`, onde a leitura …
     if (!avisosDeRemetenteRegistrados.has(error.code ?? "?")) {
       avisosDeRemetenteRegistrados.add(error.code ?? "?");
       logger.warn("remetente da automação: não deu para ler a organização; vale o remetente da plataforma", {
@@ -290,16 +181,7 @@ function escaparHtml(texto: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/**
- * O corpo nos DOIS formatos que a tela oferece.
- *
- * Em `texto`, o `<` digitado pelo operador é dado de quem escreve, não HTML —
- * escapar é o que impede `a < b` de virar tag quebrada no cliente de e-mail.
- * Em `html`, a marcação do OPERADOR entra como está (é a promessa do
- * formato), mas os valores interpolados já chegam escapados: o nome do
- * contato é texto, não marcação. A versão `text` tira as tags: cliente sem
- * HTML e leitor de tela comem a mesma frase.
- */
+/** O corpo nos DOIS formatos que a tela oferece. */
 function corpoParaHtml(corpo: string, formato: string): string {
   if (formato === "html") return corpo;
   return escaparHtml(corpo).replace(/\n/g, "<br />\n");
@@ -310,21 +192,7 @@ function corpoParaTexto(corpo: string, formato: string): string {
   return corpo.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/**
- * O contexto das variáveis do envio: o do evento, mais `{{resumo}}`.
- *
- * ─── Por que só quando o modelo USA a variável ─────────────────────────────
- *
- * Montar o resumo custa duas consultas (`organizations`, `crm_lead_scores`).
- * Fazer isso em TODO e-mail de automação seria pagar esse
- * preço por um texto que a maioria dos modelos não usa — e a ação já tem o teto
- * de envios como parte mais cara. O gatilho é o próprio modelo, e o teste de
- * `{{resumo}}` cobre os dois lados (usa → resolvido; não usa → nenhuma leitura).
- *
- * Evento sem negócio devolve o contexto intacto: a marcação fica vazia, que é a
- * verdade disponível (o mesmo critério de `resumo-para-a-equipe.ts` para linha
- * sem conteúdo).
- */
+/** O contexto das variáveis do envio: o do evento, mais `{{resumo}}`. */
 async function contextoDoEnvio(
   ctx: ActionCtx,
   assunto: string,
@@ -389,8 +257,7 @@ async function execute(
     formato === "html" ? renderTemplate(corpo, contexto, escaparHtml, agora) : corpoPronto;
 
   // A consulta do `postponeUntil` é só o atalho; quem decide é esta contagem.
-  // `skipped`, não `postponed`: o motor não reexecuta um evento por resultado
-  // de `execute`, então "adiado" aqui diria que o e-mail ainda vai sair.
+  // `skipped`, não `postponed`:
   const teto = await checkRateLimit(baldeDaOrg(ctx), LIMITE_DE_EMAILS_POR_JANELA, JANELA_DO_LIMITE_SEG);
   if (!teto.allowed) {
     return { type: "send_email", status: "skipped", detail: { reason: "email_limite_atingido", destinatario } };
@@ -404,10 +271,7 @@ async function execute(
     html: corpoParaHtml(corpoHtml, formato),
     text: corpoParaTexto(corpoPronto, formato),
     // O remetente da ORGANIZAÇÃO (#3287, fatia 1): quando ela configurou um
-    // nome de exibição e/ou um "responder para", o e-mail da automação sai com
-    // eles. Sem configuração, as duas chaves ficam AUSENTES e o envio sai byte a
-    // byte como sempre saiu (`fromName: undefined` não é o mesmo que a chave
-    // ausente para quem monta o cabeçalho).
+    // nome de exibição e/ou um "responder para", o e-mail da automação sai com …
     ...(remetente.fromName ? { fromName: remetente.fromName } : {}),
     ...(remetente.replyTo ? { replyTo: remetente.replyTo } : {}),
     // Mesma tag da cobrança, com o valor que diz de ONDE veio: no painel da
@@ -415,10 +279,7 @@ async function execute(
     tags: [{ name: "origem", value: "automacao" }],
   };
   // DE QUEM o e-mail sai (#3287, fatia da conta própria): se a organização
-  // conectou a CONTA Resend DELA, este envio sai por ela — o domínio no `From:`
-  // é o da organização e os eventos de entrega caem na conta dele. Sem conta
-  // conectada, o roteador da plataforma entrega como sempre. Erro de leitura
-  // ou cifra inválida não autoriza trocar a identidade de quem envia.
+  // conectou a CONTA Resend DELA, este envio sai por ela — o domínio no `From:` …
   let conta;
   try {
     conta = await carregarContaResend(ctx.admin, ctx.organizationId);
@@ -441,8 +302,7 @@ async function execute(
       status: "failed",
       error: codigoDaFalha(resultado.error),
       // A frase do provedor é detalhe TÉCNICO (aba Atividade mostra em corpo
-      // menor): ela é em inglês e vem do provedor, não é o que quem opera lê
-      // primeiro — por isso mora aqui e não no `error`.
+      // menor):
       detail: { ...base, error: resultado.details ?? null },
     };
   }

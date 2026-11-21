@@ -1,61 +1,4 @@
-/**
- * O TEXTO DO AVISO DE CASO — puro, sem `env`, sem client, sem DOM.
- *
- * ## O que ele é
- *
- * A mensagem que chega no WhatsApp da equipe quando a IA abre um caso:
- *
- *     🔔 Acme CRM: novo caso esperando você
- *
- *     Tipo: Pagamento
- *     Assunto: Desconto acima da política
- *     Cliente: Maria
- *     O que o cliente precisa: 15% de desconto no plano anual
- *     Por que a IA travou: a política permite até 10%
- *
- *     Abrir: https://crm.exemplo.com.br/app/ai/cases?caso=<uuid>
- *
- *     Responder aqui não chega ao cliente — abra o link para responder.
- *
- * Com a opção «Responder casos por este WhatsApp» ligada, a última linha dá
- * lugar às instruções de `RESPONDER <uuid> <resposta ou decisão>` e
- * `PERGUNTAR <uuid> <pergunta ao cliente>` (ver `montarAvisoDeCaso`).
- *
- * ## As decisões, cada uma com o motivo
- *
- * **A marca vem de FORA.** Quem resolve é `marcaDaSaida(orgId)`
- * (`lib/branding/saida.ts`), que é `async` e lê o banco — este módulo recebe o
- * nome já resolvido. Saída sem DOM é classe A da doutrina de marca própria: um
- * texto que carimbasse o nome do produto aqui apareceria no WhatsApp de todo
- * cliente de todo revendedor. `tests/unit/branding.test.ts` varre este arquivo.
- *
- * **O idioma é o da ORGANIZAÇÃO, não o de quem está logado.** Ninguém está
- * logado quando o aviso sai: o disparo é do dreno do `event_log`. Toda frase
- * fixa passa por `traduzir(texto, idioma)`, e a chave É o texto em português —
- * o mesmo contrato do dicionário da tela.
- *
- * **PRIMEIRO nome, só.** Decisão do dono (opção A): detalhes sem dado sensível.
- * O sobrenome identifica; o primeiro nome faz a equipe reconhecer de quem se
- * trata sem que a mensagem, se encaminhada, entregue uma pessoa.
- *
- * **Título, resumo e bloqueio passam por `sanitizarTextoDoLead`.** Eles são
- * escritos pelo MODELO a partir do que o lead disse: sem a limpeza, um link de
- * phishing, um CPF ou um telefone escritos pelo cliente sairiam daqui dentro de
- * uma mensagem assinada com a marca da empresa.
- *
- * **Linha sem conteúdo não aparece.** Um `Assunto: ` vazio AFIRMA que há assunto
- * e que ele é nada. A ausência da linha é a verdade disponível.
- *
- * **A última linha não é enfeite.** Com a opção desligada (o padrão), o número
- * do suporte só RECEBE — o corte da ingestão
- * (`lib/escalacao/numero-interno-de-aviso.ts`) descarta tudo o que chega dele,
- * de propósito. Sem essa linha, a primeira resposta da equipe vai para o vazio
- * e ninguém descobre por quê.
- *
- * **Os comandos levam o id completo.** Com a opção ligada, uma resposta do
- * suporte precisa apontar para o caso exato, e uma pergunta adicional volta ao
- * cliente pelo agente.
- */
+/** O TEXTO DO AVISO DE CASO — puro, sem `env`, sem client, sem DOM. */
 import { tipoDeCasoLabel } from "@/lib/ai/case-copy";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -88,14 +31,7 @@ export interface AvisoDeCaso {
   atualizacao?: { eventId: string; info: string; ask: string };
 }
 
-/**
- * O primeiro token do nome — exceto no rótulo de anonimizado, que sai inteiro.
- *
- * `Cliente Anonimizado #0b1f7a2e` cortado no primeiro token viraria "Cliente",
- * e aí a equipe leria um aviso sobre alguém chamado Cliente em vez de ver que a
- * pessoa pediu para ser esquecida. A exceção é estreita e olha o PREFIXO do
- * rótulo que a cascata grava — não tenta adivinhar nada além disso.
- */
+/** O primeiro token do nome — exceto no rótulo de anonimizado, que sai inteiro. */
 export function primeiroNome(nome: string | null | undefined): string | null {
   if (typeof nome !== "string") return null;
   const limpo = nome.trim().replace(/\s+/g, " ");
@@ -125,10 +61,7 @@ export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
 
   const precisa = sanitizarTextoDoLead(aviso.summary, TETOS_DO_TEXTO_DO_LEAD.summary);
   if (precisa) {
-    // A ETIQUETA é a defesa barata contra phishing no caso de fail-safe: ali o
-    // `summary` é montado sem revisão — trecho copiado da conversa (#3725) ou a
-    // frase barrada da IA — e sem a etiqueta chega à equipe com cara de
-    // afirmação do sistema. Declarado como citação, volta a ser o que é.
+    // A ETIQUETA é a defesa barata contra phishing no caso de fail-safe:
     if (failSafe) linhas.push(t("(assembled automatically; check the conversation)"));
     linhas.push(`${t("What the customer needs")}: ${precisa}`);
   }
@@ -157,24 +90,7 @@ export function montarAvisoDeCaso(aviso: AvisoDeCaso): string {
   return linhas.join("\n");
 }
 
-/**
- * A MENSAGEM DO BOTÃO "ENVIAR AVISO DE TESTE".
- *
- * Mora aqui, e não na rota, pelo mesmo motivo do texto de cima: **um dono para
- * o que sai sem DOM**. A marca chega resolvida por `marcaDaSaida(orgId)` e o
- * idioma é o da organização — uma mensagem de teste carimbada com o nome do
- * produto apareceria no WhatsApp da equipe de todo cliente de todo revendedor,
- * e `tests/unit/branding.test.ts` varre este arquivo.
- *
- * Ela **NÃO** imita um caso. Repetir "novo caso esperando você" num teste
- * ensinaria a equipe a ler aquele cabeçalho como ruído — e o primeiro caso de
- * verdade seria ignorado. Ela diz o que é, diz o que vai chegar quando for
- * real, e repete a única linha que o teste precisa ensinar: responder ali não
- * chega a ninguém.
- *
- * O link é o da lista de casos e é a razão de o teste exigir endereço público:
- * é ele que prova, no celular de quem recebeu, que o link do aviso abre.
- */
+/** A MENSAGEM DO BOTÃO "ENVIAR AVISO DE TESTE". */
 export function montarAvisoDeTeste(entrada: {
   marca: string;
   idioma: Idioma;

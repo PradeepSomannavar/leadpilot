@@ -1,13 +1,6 @@
 /**
  * Import writer de skill instalável (Fase 2 do épico harness — spec 2026-07-23).
- * `importSkillPackage`: sobe o pacote já parseado (Task 3) pro storage + cria a
- * `skill_version` com manifest + ponteiro da org. `installPlatformSkill`: fork-on-
- * install — copia uma skill do catálogo de plataforma pro catálogo da org.
- *
- * organization_id é SEMPRE o parâmetro do chamador (fonte confiável — cookie/JWT
- * resolvido antes desta função), NUNCA um campo do pkg: `ParsedSkillPackage` não tem
- * organization_id, e mesmo que um pacote adulterado carregasse um, esta função nunca
- * olha pra dentro do pkg em busca de tenant.
+ * `importSkillPackage`:
  */
 import type pg from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -19,10 +12,7 @@ const SKILL_ASSETS_BUCKET = 'skill-assets';
 
 /**
  * Ordem importa: insere a `skill_version` PRIMEIRO (o path de storage precisa do
- * versionId), depois sobe cada arquivo, só então move o ponteiro — a versão só fica
- * visível ao runtime (loadSkills) depois que todo o conteúdo já está no bucket. Upload
- * falho limpa os arquivos já subidos e lança; a versão órfã fica no banco (inofensiva —
- * nenhum ponteiro aponta pra ela), só logada para investigação.
+ * versionId), depois sobe cada arquivo, só então move o ponteiro — a versão só fica …
  */
 export async function importSkillPackage(
   deps: { db: pg.Pool; admin: SupabaseClient },
@@ -72,9 +62,7 @@ interface PlatformSkillRow {
 
 /**
  * Fork-on-install: copia a `skill_version` de PLATAFORMA (organization_id null,
- * resolvida pelo ponteiro de catálogo) pra uma versão nova da org, com
- * `forked_from_version_id` apontando pra origem — a partir daqui a cópia da org é
- * independente (editar/desinstalar não afeta o catálogo de plataforma nem outras orgs).
+ * resolvida pelo ponteiro de catálogo) pra uma versão nova da org, com …
  */
 export async function installPlatformSkill(
   deps: { db: pg.Pool },

@@ -1,40 +1,6 @@
 /**
  * O motor que anda a cadência — chamado pelo cron `cadencia-worker`, minuto a
- * minuto (mesma cadência do `campaign-worker`). Separado da rota HTTP para o
- * teste exercitar a REGRA sem montar request/auth, mesmo padrão de
- * `recover-stuck-messages`.
- *
- * ═══ O que este worker SABE fazer hoje ═══
- *  - `email`: renderiza variáveis do lead, embute pixel de abertura e link de
- *    descadastro, envia pelo transporte único da instalação (`lib/email/roteador`).
- *  - `espera`: avança `dias úteis` preservando a hora.
- *  - `ramo`: só a condição `abriu` é real (lê `aberturas`/`ultimo_email_em`).
- *    `clicou`/`respondeu` NÃO têm fonte de dado ainda (exigiriam reescrever
- *    links e um webhook de resposta) — o ramo aguarda o prazo (`dentroDeDias`)
- *    e cai em "não", nunca em "sim": é a resposta honesta de quem não tem o
- *    sinal, não uma mentira otimista.
- *  - `tarefa`: cria em `crm_tasks` e registra na timeline do negócio.
- *  - `whatsapp`: AINDA NÃO ENVIA. Mandar mensagem fora do pipeline de
- *    anti-banimento (throttle, janela, STOP) seria arriscar a conexão do
- *    cliente — decisão deliberada de não improvisar isso aqui. A inscrição
- *    PARA com `motivo_parada='falha'`, visível na aba Atividade, em vez de
- *    pular o passo em silêncio.
- *
- * `configuracao.paradas.ganhoOuPerdido` é a única parada automática hoje
- * (lê `crm_leads.status`). `respondeu`/`bounce` exigem infra que não existe
- * (webhook de resposta / de bounce do provedor) — mesmo motivo do ramo acima.
- *
- * ═══ Teto diário de envio (migration 9249) ═══
- * O transporte de e-mail é ÚNICO por instalação (`lib/email/roteador.ts`) —
- * a MESMA caixa/conta leva o volume de TODAS as organizações do clone, e
- * provedor de e-mail trava/bane quem manda volume alto de uma vez. Antes de
- * CADA envio o worker checa `CADENCIA_LIMITE_EMAILS_POR_DIA` (padrão 60,
- * `lib/env.ts`) por `checkRateLimit` (Upstash Redis, janela fixa de 24h —
- * o mesmo mecanismo do resto do produto, nenhuma tabela nova). Passado o
- * teto, a inscrição NÃO falha nem soma `tentativas` (não é erro do lead nem
- * da cadência) — só é adiada, reconferida em 1h, com um evento
- * `limite_diario_atingido` na timeline pra quem opera ver O PORQUÊ do atraso
- * em vez de achar que o envio travou sem motivo.
+ * minuto (mesma cadência do `campaign-worker`).
  */
 import { contatoRestringido } from "./guarda-do-contato";
 import { audit } from "@/lib/audit";
@@ -62,8 +28,7 @@ const destinatarioReservadoSchema = z.object({ destinatario_id: z.string().uuid(
 
 /**
  * Bucket ÚNICO (sem sufixo de organização) — de propósito: é a MESMA caixa de
- * e-mail que leva o volume de toda a instalação, então o teto tem que ser
- * medido no agregado, não por organização.
+ * e-mail que leva o volume de toda a instalação, então o teto tem que ser …
  */
 const BUCKET_TETO_DIARIO_DE_EMAIL = "cadencia-email-diario";
 const JANELA_DO_TETO_DIARIO_SEG = 24 * 60 * 60;
@@ -162,9 +127,6 @@ async function executarPassoEmail(
 
   if (!(await cadenciasLigadas(admin, inscricao.organization_id))) return { ok: false, erro: "cadencia_desligada" };
   // Persistir ANTES do efeito: um timeout pode significar que o provedor aceitou.
-  // Outra rodada nunca repete um envio cuja confirmação local ficou incerta.
-  // O pixel já foi assinado acima: sem segredo, o envio para antes da reserva,
-  // e a assinatura do descadastro, logo abaixo, usa o mesmo segredo.
   const { data: reserva, error: erroReserva } = await admin.rpc("fn_cadencia_reservar_destinatario", {
     p_organization_id: inscricao.organization_id, p_enrollment_id: inscricao.id,
     p_processamento_id: inscricao.processamento_id, p_passo_id: passo.id,
@@ -563,8 +525,7 @@ async function pararInscricao(
 async function registrarTentativaFalha(admin: Admin, inscricao: InscricaoRow, erro: string, agora: Date) {
   const tentativas = inscricao.tentativas + 1;
   // Backoff da fonte: 5 min, 10 min; a terceira falha para de
-  // vez — envio em dobro (reenviar cego pra sempre) é pior que registrar a falha
-  // e deixar visível na Atividade.
+  // vez — envio em dobro (reenviar cego pra sempre) é pior que registrar a falha …
   if (tentativas >= 3) {
     await pararInscricao(admin, inscricao, "falha", erro);
     return;

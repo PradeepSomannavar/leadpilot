@@ -1,33 +1,6 @@
 /**
  * MCP write tool — crm_start_conversation_and_send (Spec 11 §3.2, lacuna do
  * cold-start externo).
- *
- * A LACUNA QUE ISTO FECHA. `crm_send_whatsapp_message` só manda mensagem para
- * um `conversation_id` que JÁ EXISTE — não abre conversa nova. O único
- * caminho que abria conversa com um contato NOVO era `POST /api/v1/contacts`
- * (`createContactHandler`), que (a) é cookie-session-only — uma automação
- * externa com chave `dsk_...` não passa por ali — e (b) escolhe a sessão do
- * canal sozinha (`sessaoProntaParaEnvio`, "WORKING primeiro; senão qualquer
- * uma"): o chamador não tinha como dizer POR QUAL número sair. Uma automação
- * de prospecção fria (ex.: n8n captando lead novo) que precise abrir a
- * conversa NUM canal específico não tinha ferramenta MCP para isso.
- *
- * DOUTRINA DIRC (Referenciar, não duplicar) — esta tool não reimplementa
- * nada, só compõe duas peças que já existem e já são a origem autorizada:
- *   - `openSharedContactConversation` (lib/messaging/open-shared-contact-conversation.ts),
- *     o MESMO helper que `POST /api/v1/conversations/open-with-contact` usa:
- *     acha o contato pelas grafias do telefone (`encontrarContatoPorTelefone`)
- *     ou cria um novo (`fn_upsert_wa_contact`), e abre/reabre a conversa 1:1 na
- *     sessão indicada via `ensureConversation` → `beginServiceAtOrigin` →
- *     `fn_service_begin` — a RPC cujo próprio comentário de migration diz
- *     "nova iniciativa autorizada (humano/MCP/regra), chamada NA ORIGEM".
- *   - `sendMessageHandler` (app/api/v1/messages/_handler.ts), o MESMO handler
- *     que `crm_send_whatsapp_message` chama — nenhum código de envio novo,
- *     mesmas guardas (bloqueio, mídia, template, boundary de atendimento).
- *
- * Idempotência: mesmo padrão de `crm_send_whatsapp_message` (tabela
- * `idempotency_keys`, TTL 24h) — a chave cobre o PAR abrir-conversa+enviar,
- * não só o envio, porque um retry não pode abrir uma segunda conversa.
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -89,8 +62,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
     }
 
     // A mensagem é validada ANTES de abrir: depois de aberta, um corpo
-    // inválido deixaria nascer uma conversa vazia. O id real só existe depois
-    // de abrir; o UUID nulo ocupa o lugar dele apenas nesta validação.
+    // inválido deixaria nascer uma conversa vazia.
     const mensagem = sendMessageSchema.parse({
       conversation_id: "00000000-0000-0000-0000-000000000000",
       type: input.type,
@@ -100,9 +72,7 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
     });
 
     // Abrir conversa com pessoal é escrita para fora da operação (spec 21,
-    // etapa 12): recusa ANTES de abrir — depois de aberta, o `send` recusaria
-    // mas a conversa vazia já teria nascido. Contato novo (telefone sem dono)
-    // nunca é pessoal, então só confere quem já existe.
+    // etapa 12):
     let candidato: string | null = input.contact_id ?? null;
     if (!candidato && input.phone_number?.trim()) {
       const achado = await encontrarContatoPorTelefone(
@@ -155,8 +125,6 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
     }
 
     // Freio anti-ban do número (#1491): aplicar ANTES de criar ou reabrir a conversa.
-    // Se o freio segurar o envio por teto diário ou espaçamento, recusa com 429
-    // sem deixar uma conversa vazia pendente no CRM.
     const ritmo = await depsDoRitmo(createAdminClient());
     const segurado = await segurarEnvioPorToken(ritmo, {
       organizationId: ctx.organizationId,

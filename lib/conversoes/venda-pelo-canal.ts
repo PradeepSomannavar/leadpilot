@@ -1,17 +1,6 @@
 /**
  * "Enviar vendas pelo canal da conversa" — a chave da venda pelo canal
  * intermediado (decisão do dono no doc 76, PR #1819).
- *
- * Mora em `organizations.settings.conversions.report_via_channel`, e não numa
- * coluna de `ad_platform_connections` como o telefone do Google: o caminho do
- * canal existe EXATAMENTE quando a organização não tem linha de conexão direta
- * com a Meta (`sem_conexao`). Guardar a chave nessa linha criaria a linha, e a
- * leitura da credencial passaria a responder `credencial_incompleta` — a chave
- * ligada desligaria o próprio caminho.
- *
- * ⚠️ AUSENTE É DESLIGADO, e isso é a decisão: o valor da venda e o telefone do
- * cliente só saem para o provedor quando a empresa pede. Toda organização que
- * existe hoje chega aqui sem a chave.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

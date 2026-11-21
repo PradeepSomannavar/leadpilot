@@ -1,16 +1,6 @@
 /**
  * Defaults CONSERVADORES do circuito de saúde do número (F2-26) — a FONTE ÚNICA dos
- * números do circuito (blueprint risco nº 1: block/response rate como circuito de
- * proteção contra ban; achado 5.2: knobs, nunca constantes). Irmão de
- * `pacing/defaults.ts` e `spinning/defaults.ts`: número que não seja identidade
- * aritmética mora AQUI ou vem de `channel_knobs.health_knobs`, jamais espalhado —
- * `scripts/lint-health.ts` reprova constante de saúde fora deste módulo (acc 3).
- *
- * Filosofia do default: SEGURAR é não-destrutivo (a fila retém, nunca dropa — o
- * humano resolve). Então erramos para segurar cedo no block rate. Já o response
- * rate é um PROXY (inbound/outbound na janela — ver health/circuit.ts) que precisa
- * de tuning com dado real antes de auto-segurar: por isso o piso nasce em 0
- * (desligado), opt-in por número. Block rate é o circuito ativo por default.
+ * números do circuito (blueprint risco nº 1:
  */
 export interface HealthKnobs {
   /** Janela móvel (ms) sobre a qual block/response rate são computados. */

@@ -1,13 +1,7 @@
 // lib/propostas/aviso-no-whatsapp.ts
 /**
  * P4B — o rascunho da IA vira mensagem ao número da EQUIPE, onde o "Aviso no
- * WhatsApp" está configurado. Mesmo desenho do aviso de caso
- * (`lib/escalacao/aviso-ao-suporte.ts`): regra pura, dependências injetadas,
- * nunca devolve `error`.
- *
- * Sem tabela de entrega (D12 da spec de 26/09): a baixa do evento é a trava.
- * Uma queda exatamente entre o envio e a baixa pode repetir o aviso — para a
- * equipe, nunca para o cliente.
+ * WhatsApp" está configurado.
  */
 import type { EventRow } from "@/lib/event-log/dispatcher";
 import {
@@ -40,11 +34,7 @@ export interface AvisoDePropostaDb {
     /** A conversa que gerou o rascunho — de onde a #3803 tira o responsável. */
     conversation_id?: string | null;
   } | null>;
-  /**
-   * O mundo do destino dinâmico (#3803), o MESMO do aviso de caso. Opcional
-   * porque os dublês anteriores a esta entrega não o têm e seguem no número
-   * fixo; o adapter de produção (que é o do aviso de caso) o entrega.
-   */
+  /** O mundo do destino dinâmico (#3803), o MESMO do aviso de caso. */
   carregaMundoDoAviso?(entrada: {
     organizationId: string;
     conversationId: string | null;
@@ -161,11 +151,8 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   const pacing = await deps.pacing.decide(orgId, canalId, agora);
   if (!pacing.liberado) return retry(pacing.liberaEm, `pacing:${pacing.motivo}`);
 
-  // ── PARA QUEM vai o aviso (#3803) ─────────────────────────────────────────
   // Mesma decisão do aviso de caso, pela mesma função: o modo `fixo` (o
-  // `default` da coluna) devolve o número da empresa sem uma consulta a mais, e
-  // o modo `responsavel` lê a conversa do rascunho, o negócio aberto do contato,
-  // a carteira e os telefones — e cai no número da empresa quando ninguém serve.
+  // `default` da coluna) devolve o número da empresa sem uma consulta a mais, e …
   const destino = await resolveDestinoDoEnvio({
     config: { destino_modo: cfg.destino_modo, telefone_destino: cfg.telefone_destino },
     organizationId: orgId,
@@ -176,8 +163,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
   });
   if (!destino.telefone) return falha("sem_destino");
   // O destino agora pode vir do WhatsApp de uma pessoa (#3803), que nenhuma
-  // checagem de configuração viu na hora do envio. Mesma guarda do aviso de
-  // caso: número conectado desta organização fecha o laço robô-com-robô.
+  // checagem de configuração viu na hora do envio.
   if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destino.telefone)) {
     return falha("destino_da_propria_organizacao");
   }
@@ -210,9 +196,7 @@ export async function aplicaAvisoDeProposta(deps: AvisoDePropostaDeps, row: Even
     /* o ledger é best-effort depois do envio — ver comentário acima */
   }
   // O JID só é registrado quando o destino é o número da EMPRESA: ele existe para
-  // o corte da ingestão reconhecer aquele chat como interno, e o celular de um
-  // vendedor que também conversa com o CRM não é interno (mesma decisão do aviso
-  // de caso).
+  // o corte da ingestão reconhecer aquele chat como interno, e o celular de um …
   if (destino.origem === "numero_da_empresa") {
     try {
       await deps.db.registraJidDoAviso(orgId, to);

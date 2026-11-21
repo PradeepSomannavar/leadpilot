@@ -1,23 +1,6 @@
 /**
  * O livro-razão dos envios de conversão — idempotência e superfície, na mesma
  * tabela e de propósito.
- *
- * ─── Por que uma linha por (lead, evento), e não um histórico ───────────────
- *
- * A tela precisa responder "quais vendas de anúncio não foram reportadas, e por
- * quê". Um histórico append-only responderia isso com um GROUP BY e cresceria
- * para sempre; o índice único `(organization_id, lead_id, event_name)` da 0204
- * faz a mesma pergunta virar um SELECT com WHERE. O que se perde é a sequência
- * de tentativas — e ela já vive no `event_log`, que é onde histórico mora.
- *
- * ─── Por que `sent` nunca é rebaixado ───────────────────────────────────────
- *
- * Uma venda reportada não "desreporta". Se o lead mudar de etapa de novo meses
- * depois, o handler passa por aqui outra vez; sem a guarda, o upsert trocaria
- * `sent` por `skipped` e a próxima passagem acharia que nunca foi enviado — e
- * mandaria a MESMA venda de novo. Contar a venda duas vezes é o pior desfecho
- * possível, porque a plataforma aceita, o otimizador age sobre o número errado
- * e nada na tela denuncia.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

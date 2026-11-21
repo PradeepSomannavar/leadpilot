@@ -1,15 +1,4 @@
-/**
- * Introspecção AO VIVO do banco externo.
- *
- * Nada de schema espelhado: as tabelas mudam com frequência, então o retrato é
- * lido do catálogo na hora da consulta. Toda a leitura passa por
- * `consultar()` (transação somente-leitura) e por `information_schema` +
- * `pg_catalog` — portável entre Postgres e Supabase, sem depender de extensão.
- *
- * `pg_catalog` é excluído da listagem: o operador quer ver os dados dele, não
- * as 60 e poucas tabelas internas. Views entram junto com tabelas — muita vez é
- * por view que o outro sistema expõe o dado.
- */
+/** Introspecção AO VIVO do banco externo. */
 import type pg from "pg";
 
 import { consultar } from "./conexao";
@@ -25,8 +14,7 @@ interface LinhaCatalogo {
   posicao: number;
   /**
    * A PK chega como `text[]` (OID 1009, que o driver parseia) ou como o literal
-   * cru `"{id}"` quando o driver não conhece o OID do array de origem (`name[]`
-   * = 1003). O cast no SQL resolve, e `normalizarPk` blinda contra o literal.
+   * cru `"{id}"` quando o driver não conhece o OID do array de origem (`name[]` …
    */
   chave_primaria: string[] | string | null;
   estimativa: string | number;
@@ -69,15 +57,7 @@ function tipoDe(t: string): TabelaExterna["tipo"] {
   return "outro";
 }
 
-/**
- * Garante que a PK seja SEMPRE `string[]`.
- *
- * O driver `pg` parseia `text[]`, mas não todo array do Postgres: quando a
- * função devolvia `name[]`, o valor chegava como o literal cru (`"{id}"`) e o
- * contrato `TabelaExterna.chavePrimaria: string[]` era violado em silêncio — a
- * tela marcava "PK" por acidente (`.includes` funciona em string) e quebrava ao
- * iterar. O cast no SQL já resolve na origem; isto é a rede.
- */
+/** Garante que a PK seja SEMPRE `string[]`. */
 function normalizarPk(valor: string[] | string | null | undefined): string[] {
   if (Array.isArray(valor)) return valor.map((v) => String(v));
   if (typeof valor !== "string") return [];

@@ -1,7 +1,6 @@
 /**
  * Tipos canônicos de mídia do messaging — camada provider-agnóstica.
- * Hoje só o WAHA produz mídia; a Meta Cloud API (futura) implementa a mesma
- * interface de fetch e o resto do sistema não muda (spec Onda 0).
+ * Hoje só o WAHA produz mídia;
  */
 
 export const MAX_MEDIA_BYTES = 52_428_800; // 50MB — espelha file_size_limit do bucket

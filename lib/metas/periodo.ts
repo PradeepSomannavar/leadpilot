@@ -1,19 +1,4 @@
-/**
- * O mês da meta, no calendário de QUEM LÊ a tela (issue #3025, fatia 1).
- *
- * ─── Por que não `new Date().toISOString()` ─────────────────────────────────
- * A meta é mensal e o mês é o do operador, não um instante UTC. Às 22h de 31 de
- * agosto em São Paulo (01h de 1º de setembro em UTC), `toISOString()` diria
- * "setembro" para quem ainda está em agosto — e a tela mostraria a meta do mês
- * que ainda não começou, com realizado zerado, como se a empresa não tivesse
- * vendido nada.
- *
- * ─── O fuso vai EXPLÍCITO na janela, e a rota lê o mês do TEXTO ─────────────
- * `janelaDoMes("2026-09")` devolve `2026-09-01T00:00:00-03:00` (o offset de
- * quem chamou) — e a rota tira o mês dos 7 primeiros caracteres DESSA string,
- * não do instante convertido para UTC. É o que faz o mês pedido ser o mês
- * local também do lado do servidor.
- */
+/** O mês da meta, no calendário de QUEM LÊ a tela (issue #3025, fatia 1). */
 
 function doisDigitos(n: number): string {
   return String(n).padStart(2, "0");

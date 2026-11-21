@@ -1,149 +1,7 @@
 import { protecaoAgendaSupabase } from "@/lib/agenda/protecao-followup";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { StaleServiceBoundaryError, parseServiceBoundary, assertCurrentServiceBoundary, type ServiceBoundary } from "@/lib/atendimento/fronteira";
-/**
- * Gatilho de SILÊNCIO (Task 8.1) — TIME-DRIVEN, não event-driven. Roda como
- * uma varredura periódica dentro do MESMO tick do cron
- * `app/api/v1/cron/followup-flow-worker/route.ts`, lado a lado com
- * `runFollowupTick` (lib/followup/engine.ts) — decisão de arquitetura já
- * tomada (ver HANDOFF): silêncio não tem um EVENTO que o dispare (é ausência
- * de evento por um período), então não pertence a `reactivity.ts` (que reage
- * a linhas de `event_log`).
- *
- * Fluxo por tick: acha pointers `status='active'` com `trigger_config.kind=
- * 'silence'` (de TODAS as orgs — mesmo design cross-org do
- * `fn_claim_due_followup_enrollments`) → GATEIA cada um via
- * `decidirAgenteDoEnrollmentAutomatico` (grafo que pede IA só enrolla se
- * algum agente PUBLICADO da org arma o pointer; texto fixo segue com
- * `agent_id` nulo) → acha contatos silenciosos da org (sem inbound há >=
- * threshold_minutes) → cria 1 enrollment por (pointer, contato) qualificado,
- * nascendo no nó `trigger` do grafo pinado com `next_eval_at=now`. Como
- * `runSilenceSweep` roda DEPOIS de `runFollowupTick` no MESMO tick do cron
- * (route.ts), esse enrollment recém-criado só é reclamado no PRÓXIMO tick
- * (~1min depois), não neste.
- *
- * Idempotência + exclusividade: o índice único `idx_followup_enrollments_one_live`
- * é ORG-WIDE `(organization_id, contact_id)` (migration 0062, Task 8.6) — um
- * contato já vivo em QUALQUER fluxo da org barra novo enrollment (1 follow-up
- * vivo por lead), 23505 vira skip silencioso (`insertEnrollment` devolve
- * `inserted:false`), nunca erro. Um contato que COMPLETOU ou foi cancelado
- * pode ser re-enrollado na varredura seguinte se continuar silencioso — e É
- * ISSO QUE O COOLDOWN ABAIXO LIMITA.
- *
- * ─── Cooldown pós-conclusão (issue reportada em produção, 2026-09-25) ───────
- *
- * Esta linha dizia "aceitável no MVP, sem cooldown table" — e o "aceitável"
- * presumia que o intervalo entre tentativas seguiria sendo, na pior das
- * hipóteses, próximo do `threshold_minutes` configurado. Não é: o cron roda a
- * CADA MINUTO (`docker/scheduler/entrypoint.sh`), e como o contato que nunca
- * responde permanece "silencioso" para sempre (nada atualiza
- * `last_inbound_at`), a varredura seguinte reinscreve assim que o enrollment
- * anterior sai de `active`/`waiting_reply` — não depois de outro
- * `threshold_minutes`. Medido numa instalação real: um pointer "Triagem
- * parada" com `threshold_minutes: 120` reinscreveu o MESMO contato 32 vezes
- * em ~9 horas, a cada ~3 minutos (o tempo de vida de um enrollment de um nó
- * só), não a cada 2 horas — risco de banimento por spam no WhatsApp.
- *
- * O conserto reusa o MESMO `cutoffIso` já calculado para "está silencioso":
- * um contato só é elegível de novo se NENHUM enrollment TERMINADO deste
- * pointer para ele tiver sido concluído depois desse corte — ou seja, precisa
- * ter passado o `threshold_minutes` inteiro desde que a ÚLTIMA tentativa
- * (completed, cancelled ou dead) TERMINOU, não desde que ela começou.
- *
- * ⚠️ Duas armadilhas que a primeira versão deste conserto tinha (achadas em
- * revisão, antes de qualquer instalação real ver o defeito):
- *
- *  1. Ancorar em `started_at` em vez do fim da tentativa. Um nó `wait` do
- *     grafo aceita de 5 minutos a 90 dias (`graph-schema.ts`) — um fluxo cujo
- *     tempo total de execução passa do `threshold_minutes` do pointer já teria
- *     `started_at` fora da janela no momento em que finalmente termina, e a
- *     PRÓXIMA varredura (≤1min depois) reinscreveria na hora — reproduzindo o
- *     defeito original para qualquer fluxo mais lento que o de hoje. A âncora
- *     certa é `updated_at` de um enrollment TERMINAL (o mesmo commit que grava
- *     `completed_at` sempre regrava `updated_at` junto — `engine.ts` linhas
- *     301-302 e 576 — então não precisa de `coalesce`).
- *  2. Não excluir os status VIVOS (`active`, `waiting_reply`, `paused_handoff`,
- *     `paused_manual` — o mesmo conjunto do índice único
- *     `idx_followup_enrollments_one_live`) da consulta de cooldown. Um
- *     enrollment ainda em andamento SEMPRE bateria no filtro (acabou de
- *     começar), e passaria a contar como `skipped_cooldown` em vez do
- *     `skipped_existing` que o índice único já garante via 23505 — trocando o
- *     que cada contador mede sem nenhuma mudança de comportamento real.
- *
- * ─── Pausa de reentrada e pessoa no comando (2026-09-26) ─────────────────
- *
- * O cooldown acima é o PISO de todo fluxo e conta do fim da tentativa. Ele não
- * segura quem RESPONDE: com `cancel_on_reply`, a resposta do cliente encerra a
- * inscrição e começa o silêncio no mesmo instante — cooldown e limiar vencem
- * juntos, e o fluxo recomeça do primeiro passo um limiar depois de cada
- * "obrigado". Por isso o fluxo pode declarar `reentry_pause_minutes`: quem já
- * encerrou uma inscrição deste fluxo espera a pausa, contada também da última
- * mensagem do cliente (`pausa-de-reentrada.ts`). Sem pausa, vale só o cooldown.
- *
- * Conversa com PESSOA NO COMANDO (assumida por alguém da equipe, contato em
- * `force_human`, IA silenciada): não é inscrita, salvo fluxo com
- * `handoff_policy='allow'`. A política de handoff do fluxo já PAUSA ou CANCELA
- * a inscrição quando a pessoa assume no meio do caminho — mas ela reage ao
- * EVENTO do handoff, e uma inscrição criada DEPOIS dele não o vê: o passo de
- * texto saía por cima da pessoa, e o de IA terminava sem enviar e era
- * cancelado, num laço com a varredura seguinte (o cooldown o espaça, não o
- * encerra).
- *
- * ─── Dívida da equipe não é silêncio do cliente (2026-10-15) ──────────────
- *
- * O limiar mede UMA coisa: há quanto tempo o CLIENTE não escreve. Mensagem
- * nossa não zera esse relógio, e nada aqui perguntava se a última palavra da
- * conversa era dele ou nossa — então o contato que escreveu e NÃO FOI
- * ATENDIDO é, pela régua, o silencioso mais perfeito que existe.
- *
- * Medido na instalação do relato (15/10/2026), antes de qualquer publicação:
- * 147 conversas abertas SEM DONO, com média de 5 dias desde a última mensagem
- * do cliente e nenhum atendente disponível. Um fluxo de "primeiro contato sem
- * resposta" com limiar de 180 min alcançaria as 147 e perguntaria "ainda tem
- * interesse?" a quem estava esperando resposta há cinco dias. O gatilho não
- * estava errado sozinho: ele mede silêncio do cliente, e quem o armou leu
- * "ninguém respondeu" — as duas leituras são razoáveis e divergem exatamente
- * onde a fila está atrasada.
- *
- * `exige_resposta_da_equipe` fecha isso: só entra quem já tem resposta nossa
- * DEPOIS da última mensagem dele, medido por conversa (`last_outbound_at >` o
- * inbound vencedor), na MESMA consulta que já decide o silêncio — nenhuma ida
- * a mais ao banco. Fica **desligado por default**: ligá-lo para todos calaria
- * fluxos de silêncio já publicados em outras instalações, que é dado alheio.
- * Quem quer a proteção liga no painel do gatilho.
- *
- * ─── Resposta a mensagem automática não é lead frio (issue #3720) ──────────
- *
- * O outro lado da mesma moeda: aqui o silêncio é real (o cliente respondeu e
- * parou), mas o MOTIVO da última mensagem dele muda o que ela significa. Quem
- * responde "❤️" ao parabéns de aniversário não é um lead que esfriou — é
- * alguém reagindo à única coisa que NÓS dissemos, e o fluxo tratava a reação
- * como desinteresse: até 6 mensagens de venda em 7 dias para um cliente que só
- * agradeceu. `resposta-a-automacao.ts` responde "a última mensagem recebida é
- * resposta a uma automática nossa?" e o contato não é inscrito. Não é knob: a
- * premissa do fluxo ("o lead não voltou") é simplesmente falsa.
- *
- * agent_id: `decidirAgenteDoEnrollmentAutomatico` pina o agente publicado que
- * ARMA o pointer (menor uuid se >1). Grafo só de texto fixo nasce com
- * `agent_id` nulo. Grafo que pede IA sem agente é gate-out.
- *
- * ─── Um número, um agente (#3852) ─────────────────────────────────────────
- *
- * Com dois números, cada um com seu agente, a varredura escolhia o agente só
- * pelo ponteiro: o fluxo do agente A inscrevia quem conversou no número do
- * agente B e escrevia com a persona errada. A decisão passou a receber o canal
- * da conversa de cada silencioso (`loadCanalDoSilencioso`, lido na MESMA
- * consulta do silêncio). Canal conhecido sem agente publicado nele NÃO cai no
- * agente do outro número: o contato é pulado (`skipped_sem_agente_no_canal`) —
- * fluxo de IA não tem persona para escrever, e escolher a de outro número é o
- * defeito. Canal desconhecido (adapter sem o método) mantém a decisão por
- * organização, que é o comportamento de sempre.
- *
- * `segments`: única primitiva de segmentação já modelada no schema é
- * `contacts.tags` (GIN index `idx_contacts_tags_gin` já existe) — interpretado
- * como overlap entre `trigger_config.params.segments` e `contacts.tags`.
- * `segments` vazio/ausente = todos os contatos silenciosos da org.
- */
+/** Gatilho de SILÊNCIO (Task 8.1) — TIME-DRIVEN, não event-driven. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { CONVERSATION_TERMINAL_STATUSES } from "@/lib/schemas";
@@ -167,9 +25,7 @@ import { contatosQueORetornoSegura, folgaDepoisDoRetorno } from "./retorno-segur
 import { contatosQueSoResponderamAAutomacao, type CandidatoDoSilencio } from "./resposta-a-automacao";
 /**
  * O predicado do índice único `idx_followup_enrollments_one_live` — a lista e
- * a leitura moram em `./inscricao-viva`, a MESMA fonte da condição "contato tem
- * follow-up vivo" da regra de automação. Cópia local aqui faria a varredura e a
- * regra perguntarem coisas diferentes sobre o mesmo contato.
+ * a leitura moram em `./inscricao-viva`, a MESMA fonte da condição "contato tem …
  */
 import { LOTE_DE_CONTATOS, lerContatosComInscricaoViva, STATUS_VIVOS } from "./inscricao-viva";
 
@@ -204,39 +60,23 @@ export interface SilenceSweepDb {
   loadSilentContactIds(orgId: string, cutoffIso: string, segments: string[], desdeIso?: string): Promise<string[]>;
   /**
    * Abre a janela em que a leitura de conversas do silêncio pode ser
-   * compartilhada entre ponteiros (#4311). `runSilenceSweep` abre antes do laço
-   * e fecha no fim; FORA da janela, `loadSilentContactIds` lê o banco de agora
-   * a cada chamada — duas chamadas diretas têm de enxergar a mudança feita
-   * entre elas (contrato medido por `tests/e2e/encerramento-atendimento`).
-   *
-   * OPCIONAIS pela mesma razão dos demais: os falsos de teste implementam só o
-   * que medem; ausentes = sem cache, que é o comportamento de sempre.
+   * compartilhada entre ponteiros (#4311).
    */
   iniciarVarreduraDaLeitura?(): void;
   encerrarVarreduraDaLeitura?(): void;
   /**
    * Canal (`conversations.channel_session_id`) da conversa que produziu o
-   * silêncio de cada contato — a MESMA que o `insertEnrollment` vai pinar
-   * (`origins`), nunca "a última do contato" (#3852).
-   *
-   * OPCIONAL pela mesma razão dos demais: os falsos de `tests/unit` implementam
-   * só o que medem. A ausência lê como "canal desconhecido" = decisão por
-   * organização, que é o comportamento de sempre — nenhuma instalação de UM
-   * número sente diferença, e o adapter de produção responde do estado que
-   * `loadSilentContactIds` já leu (zero ida a mais ao banco).
+   * silêncio de cada contato — a MESMA que o `insertEnrollment` vai pinar …
    */
   loadCanalDoSilencioso?(orgId: string, contactIds: string[]): Promise<Map<string, string>>;
   /**
    * Contatos que o retorno SEGURA — o agendado vivo e o recém-executado (issue
-   * #2907): quem tem um "te escrevo no dia 30" a caminho, ou acabou de receber a
-   * mensagem dele, não entra no fluxo de silêncio por cima. `folgaMs` é a do
-   * fluxo que pergunta (`folgaDepoisDoRetorno`). Ver `retorno-segura-o-fluxo.ts`.
+   * #2907):
    */
   loadContatosComRetornoVivo(orgId: string, folgaMs: number): Promise<Set<string>>;
   /**
    * Dos `contactIds`, os que têm uma inscrição ENCERRADA (`completed`,
-   * `cancelled`, `dead`) neste fluxo: quando terminou a mais recente e quando o
-   * contato escreveu por último. Só é chamado com pausa configurada.
+   * `cancelled`, `dead`) neste fluxo:
    */
   loadEncerramentosDoFluxo(orgId: string, pointerId: string, contactIds: string[]): Promise<Map<string, FatosDaReentrada>>;
   /**
@@ -247,49 +87,23 @@ export interface SilenceSweepDb {
   /**
    * Dos `contactIds`, os que AINDA NÃO FORAM RESPONDIDOS: na conversa que guarda
    * o inbound mais recente, não há outbound depois dele.
-   *
-   * OPCIONAL pela mesma razão de `loadContactPersonal` em `reactivity.ts` — os
-   * falsos de `tests/unit` e `tests/invariants` implementam só o que medem, e
-   * exigir o método quebraria os treze. A ausência NÃO lê como "todos
-   * respondidos": com o knob ligado e o método ausente, `runSilenceSweep` trata
-   * TODOS como não respondidos e não inscreve ninguém (falha FECHADA). Mandar
-   * contato proativo sem conseguir confirmar que a dívida é do cliente, e não
-   * nossa, é o defeito que este knob existe para fechar.
    */
   loadContatosSemRespostaDaEquipe?(orgId: string, contactIds: string[]): Promise<Set<string>>;
   /**
    * Dos `contactIds`, os que só responderam a uma mensagem AUTOMÁTICA nossa —
-   * aniversário, lembrete, pesquisa, aviso ou campanha (issue #3720). Ver
-   * `resposta-a-automacao.ts` para a régua (a última mensagem que saiu antes da
-   * resposta dele foi `sent_via='automation'`, e há menos de 48 h).
-   *
-   * OPCIONAL pela mesma razão dos dois anteriores — e aqui a ausência do método
-   * lê como "ninguém", que é o comportamento de sempre. Diferente de
-   * `exige_resposta_da_equipe` (que falha FECHADA), esta guarda corta ruído de
-   * um fluxo que já existe, não abre um risco novo de spam: um adapter que não
-   * sabe responder não pode calar o follow-up de toda a organização.
+   * aniversário, lembrete, pesquisa, aviso ou campanha (issue #3720).
    */
   loadContatosQueSoResponderamAAutomacao?(orgId: string, contactIds: string[]): Promise<Set<string>>;
   /**
    * Quantas inscrições deste fluxo cada contato JÁ TEVE (vivas e encerradas) —
    * a conta do teto de repetições. Contato ausente do mapa é zero.
-   *
-   * Opcional pela mesma razão dos demais; e, como o outro, a ausência falha
-   * FECHADA: com teto configurado e sem o método, ninguém é inscrito. Um teto
-   * que o adaptador não sabe contar não pode ser lido como "pode mandar".
    */
   loadContagemDeInscricoes?(orgId: string, pointerId: string, contactIds: string[]): Promise<Map<string, number>>;
   /** Nó `trigger` do grafo pinado + se o fluxo pede agente; `null` se version/nó não existir. */
   loadTriggerNode(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
   /**
    * Dentre `contactIds`, quais têm um enrollment TERMINAL (completed,
-   * cancelled ou dead) deste pointer CONCLUÍDO depois de `cutoffIso` — ainda
-   * em cooldown, não podem ser reinscritos agora. Enrollment VIVO
-   * (active/waiting_reply/paused_handoff/paused_manual) fica de fora de
-   * propósito: esse caso já é barrado pelo índice único
-   * `idx_followup_enrollments_one_live` via `insertEnrollment` → 23505 →
-   * `skipped_existing`; incluí-lo aqui trocaria o que os dois contadores
-   * medem sem mudar nenhum comportamento real.
+   * cancelled ou dead) deste pointer CONCLUÍDO depois de `cutoffIso` — ainda …
    */
   loadContactIdsEmCooldown(
     orgId: string,
@@ -299,15 +113,7 @@ export interface SilenceSweepDb {
   ): Promise<Set<string>>;
   /**
    * Dos `contactIds`, os que JÁ têm um enrollment VIVO (qualquer fluxo da org —
-   * o índice único `idx_followup_enrollments_one_live` é por organização e
-   * contato). Lido ANTES do insert para não tentar à toa: a tentativa que bate
-   * no índice ainda passa pela fronteira de atendimento, pela proteção da agenda
-   * e por um INSERT que o banco recusa — e cada recusa é uma tupla morta, uma
-   * linha de erro no log do Postgres e um 409 no gateway. Medido numa instalação
-   * real (02/10/2026): 86 contatos parados na espera longa de um remarketing,
-   * tentados a cada minuto em dois fluxos → ~124 mil recusas por dia, 100.854
-   * erros no log de 24 h, num banco que já estava sem fôlego de CPU. O 23505
-   * continua tratado no insert: ele cobre a corrida, não o caso comum.
+   * o índice único `idx_followup_enrollments_one_live` é por organização e …
    */
   loadContatosComInscricaoViva(orgId: string, contactIds: string[]): Promise<Set<string>>;
   /** Insere o enrollment nascendo no nó trigger; `inserted:false` = 23505 (já vivo nesse pointer) → skip. */
@@ -343,15 +149,12 @@ export interface SilenceSweepSummary {
   skipped_teto_de_repeticoes: number;
   /**
    * Silenciosos cujo canal (número da conversa) não tem nenhum agente publicado
-   * armando este fluxo (#3852). Antes, eles eram inscritos com o agente do OUTRO
-   * número — a persona errada. Fluxo de texto fixo continua passando (nasce com
-   * `agent_id` nulo, não escreve persona nenhuma).
+   * armando este fluxo (#3852).
    */
   skipped_sem_agente_no_canal: number;
   /**
    * Pointers que FALHARAM nesta varredura (logados e pulados). Um pointer ruim
-   * — de uma empresa só — não pode calar a varredura de todas as outras: antes,
-   * a primeira exceção abortava o laço e nenhum pointer depois dele era varrido.
+   * — de uma empresa só — não pode calar a varredura de todas as outras:
    */
   pointers_failed: number;
 }
@@ -384,9 +187,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
   summary.pointers_scanned = pointers.length;
 
   // Memoiza a decisão do agente por (pointer, CANAL) nesta varredura. A query
-  // do gate é 1 por org; o grafo diz se a ausência de agente é gate-out ou
-  // `agent_id` nulo (texto fixo). O canal entra na chave porque a resposta muda
-  // com ele (#3852): o mesmo fluxo pode ter agente no número A e nenhum no B.
+  // do gate é 1 por org;
   const agentCache = new Map<string, Promise<{ agentId: string | null; barrado: boolean }>>();
   const decidirAgente = (
     orgId: string,
@@ -404,8 +205,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
   };
 
   // #4311: a leitura de conversas do silêncio não depende do ponteiro, só da
-  // organização — dentro DESTA varredura ela sai uma vez por org. O cache morre
-  // no fim do laço: fora dele, cada chamada lê o banco de agora.
+  // organização — dentro DESTA varredura ela sai uma vez por org.
   db.iniciarVarreduraDaLeitura?.();
 
   for (const pointer of pointers) {
@@ -432,9 +232,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
       if (contactIds.length === 0) continue;
 
       // #3852: o número em que cada silencioso conversou. Sem isso, o fluxo do
-      // agente A inscrevia lead do número do agente B e escrevia com a persona
-      // errada. Método ausente no adapter = canal desconhecido (comportamento de
-      // sempre) — o mesmo contrato dos outros métodos opcionais deste arquivo.
+      // agente A inscrevia lead do número do agente B e escrevia com a persona …
       const canalPorContato =
         (await db.loadCanalDoSilencioso?.(pointer.organization_id, contactIds)) ??
         new Map<string, string>();
@@ -460,21 +258,18 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
           ? await db.loadContatosComPessoaNoComando(pointer.organization_id, contactIds)
           : new Set<string>();
       // Falha FECHADA de propósito: sem o método no adapter (falso de teste), o
-      // `??` trata todo mundo como não respondido e ninguém é inscrito. Ver o
-      // contrato de `loadContatosSemRespostaDaEquipe`.
+      // `??` trata todo mundo como não respondido e ninguém é inscrito.
       const semRespostaDaEquipe = pointer.exige_resposta_da_equipe
         ? (await db.loadContatosSemRespostaDaEquipe?.(pointer.organization_id, contactIds)) ??
           new Set<string>(contactIds)
         : new Set<string>();
       // #3720: "a resposta dele foi reação à minha automática" — o fluxo de
-      // silêncio não é a resposta certa para quem só agradeceu o parabéns.
-      // Ausência do método = comportamento de sempre (ver o contrato).
+      // silêncio não é a resposta certa para quem só agradeceu o parabéns. …
       const soResponderamAAutomacao =
         (await db.loadContatosQueSoResponderamAAutomacao?.(pointer.organization_id, contactIds)) ??
         new Set<string>();
       // Teto de repetições: a pausa só ESPAÇA, e quem nunca responde segue
-      // elegível para sempre. Falha FECHADA como a guarda de resposta — mapa
-      // vazio aqui leria como "ninguém repetiu", que é o oposto do seguro.
+      // elegível para sempre.
       const teto = pointer.max_enrollments_por_contato ?? 0;
       const repeticoes =
         teto > 0
@@ -498,9 +293,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
           summary.skipped_sem_resposta_da_equipe++;
           continue;
         }
-        // #3720, e antes do cooldown/teto pela mesma razão do anterior: não é
-        // throttle de tempo, é "este contato nunca devia ter sido considerado".
-        // A mensagem dele existe porque a NOSSA existiu primeiro.
+        // #3720, e antes do cooldown/teto pela mesma razão do anterior:
         if (soResponderamAAutomacao.has(contactId)) {
           summary.skipped_resposta_a_automacao++;
           continue;
@@ -524,9 +317,7 @@ export async function runSilenceSweep(deps: SilenceSweepDeps): Promise<SilenceSw
           continue;
         }
         // #3852: a decisão do agente é do CANAL desta conversa. Sem canal
-        // conhecido, vale a decisão por organização já tomada acima — byte a
-        // byte o comportamento anterior. Com canal, sem agente publicado nele:
-        // barra (fluxo de IA) ou segue com `agent_id` nulo (texto fixo).
+        // conhecido, vale a decisão por organização já tomada acima — byte a …
         const canal = canalPorContato.get(contactId) ?? null;
         const decisao =
           canal === null
@@ -577,8 +368,7 @@ type ContactEmbed =
 
 /**
  * Uma linha da consulta de conversas do silêncio (#4311) — o formato que
- * `consultarConversasDoSilencio` traz do PostgREST, com os embeds que a
- * decisão de silêncio consome.
+ * `consultarConversasDoSilencio` traz do PostgREST, com os embeds que a …
  */
 type LinhaDaConversa = {
   id: string; service_revision: number; current_demanda_id: string | null; demandas: { revision: number; fechada_em: string | null } | null;
@@ -595,9 +385,10 @@ type LinhaDaConversa = {
 
 /** Estados em que a inscrição ACABOU — os que contam para a pausa de reentrada. */
 const STATUS_ENCERRADOS = ["completed", "cancelled", "dead"] as const;
-/* `LOTE_DE_CONTATOS` vem de `./inscricao-viva` — o lote é o mesmo da leitura da
-   inscrição viva, e duas constantes seriam duas respostas para "quantos por
-   consulta". */
+/*
+ * `LOTE_DE_CONTATOS` vem de `./inscricao-viva` — o lote é o mesmo da leitura da
+ * inscrição viva, e duas constantes seriam duas respostas para "quantos por …
+ */
 /** Teto de linhas por resposta do PostgREST (`max-rows`); páginas maiores voltam cortadas em silêncio. */
 const PAGINA_DE_INSCRICOES = 1000;
 
@@ -613,26 +404,6 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
   // MESMA consulta de `loadSilentContactIds`, servido sem ida nova ao banco.
   const canalDoContato = new Map<string, string>();
   // #4311 — as conversas da organização, UMA leitura por VARREDURA.
-  //
-  // Esta é a consulta mais pesada do tick (embeds de `messages`, `contacts`,
-  // `sessao` e `organizations(settings)` — o `settings` da org vem repetido em
-  // CADA linha) e ela NÃO depende do ponteiro: só de `orgId`. O corte de
-  // silêncio, o teto e os segmentos são aplicados em memória, logo abaixo.
-  // Antes, cada um dos ponteiros da mesma org repetia a leitura inteira: 29
-  // ponteiros × ~110 conversas, um tick por minuto → ~1.700 requisições/hora,
-  // e o egress do Supabase estourou (402 por ~14 h).
-  //
-  // O cache vale SÓ dentro da janela aberta por `iniciarVarreduraDaLeitura`
-  // (#4311, correção): a 1ª versão memoizava no adapter e, com isso, duas
-  // chamadas diretas a `loadSilentContactIds` passavam a ver o retrato da
-  // primeira — quebrou `tests/e2e/encerramento-atendimento` ("silêncio consulta
-  // proveniência real": grava a mensagem, chama de novo e recebia o resultado
-  // velho). Fora da janela, cada chamada lê o banco de agora.
-  //
-  // O `catch` desfaz a memoização de uma leitura que FALHOU: cada ponteiro
-  // sempre teve a sua chance de tentar de novo (uma falha transitória do
-  // PostgREST não pode calar os outros ponteiros da mesma org), e o resumo
-  // continua contando `pointers_failed` por ponteiro.
   let varreduraDaLeituraAberta = false;
   let conversasPorOrg = new Map<string, Promise<LinhaDaConversa[]>>();
   const carregarConversas = (orgId: string): Promise<LinhaDaConversa[]> => {
@@ -699,19 +470,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async loadSilentContactIds(orgId, cutoffIso, segments, desdeIso) {
       // last_inbound_at é POR CONVERSA; o enrollment é POR CONTATO — reduz
-      // client-side pro MAIS RECENTE `last_inbound_at` entre as conversas do
-      // contato (um contato com 2+ channel_sessions não pode ser marcado
-      // silencioso por causa da conversa mais antiga se a mais nova respondeu).
-      //
-      // `.not("status", "in", ...)` exclui conversas CLOSED/ARCHIVED — um humano
-      // que encerrou a conversa não deveria ver um follow-up automático chegar
-      // depois. Sem isto, o sweep contava `last_inbound_at` de QUALQUER
-      // conversa, inclusive uma que um humano já fechou de propósito — medido
-      // ao desenhar o primeiro fluxo de silêncio real (num tenant de produção): o gatilho
-      // só faz sentido enquanto "o fluxo da conversa ainda está ativo".
-      //
-      // #4311: a leitura em si mora em `consultarConversasDoSilencio` e sai UMA
-      // vez por organização por varredura; aqui só ficam os cortes por ponteiro.
+      // client-side pro MAIS RECENTE `last_inbound_at` entre as conversas do …
       const data = await carregarConversas(orgId);
       const cutoff = new Date(cutoffIso).getTime();
       const desde = desdeIso ? new Date(desdeIso).getTime() : null;
@@ -753,14 +512,11 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
               aiTestPhoneNumbers: metadata.ai_test_phone_numbers,
               contactPhoneNumber: row.contacts?.phone_number ?? null,
               forceHuman: false,
-              // A marca PERMANENTE (issue 2379) entra na MESMA decisão: este sweep
-              // retoma follow-up de contato em silêncio, e retomar um contato que
-              // pediu para ficar com humano é reabrir o atendimento da IA por relógio.
+              // A marca PERMANENTE (issue 2379) entra na MESMA decisão:
               aiOptOut: row.contacts?.ai_opt_out ?? false,
               assigneeKind: null,
               // O sweep responde por CONTATO (não por conversa) e passa
-              // `assigneeKind: null` de propósito — não há dono a soltar aqui, e
-              // o modo "IA com o dono" (#3967) é inerte nesta régua.
+              // `assigneeKind:
               metadataDaConversa: null,
               botSilencedUntil: null,
               aiAuthorizedAt: row.contacts?.ai_authorized_at ?? null,
@@ -776,11 +532,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
             blocked: row.contacts?.is_blocked ?? false,
             permitidoPeloGate: acesso.permite,
             // Os três vetos que valem sempre no atendimento (`decidirElegibilidade`),
-            // lidos à parte: quem decide se barram o fluxo é a política de handoff dele.
-            // POR CONVERSA, e é a conversa do inbound vencedor: responder em
-            // OUTRA conversa do mesmo contato não quita a última mensagem dele.
-            // `Date.parse` de valor inválido é NaN, e `NaN > at` é falso — data
-            // estragada lê como "não respondido", nunca como respondido.
+            // lidos à parte:
             respondido:
               row.last_outbound_at != null && Date.parse(row.last_outbound_at) > at,
             pessoaNoComando:
@@ -800,8 +552,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       for (const [contactId, v] of latest) {
         if (v.blocked) continue;
         // A mesma regra do atendimento de entrada vale antes de criar o
-        // enrollment: no pré-go-live só testadores avançam; no allowlist comum
-        // continua valendo a autorização temporária da origem.
+        // enrollment: no pré-go-live só testadores avançam;
         if (!v.permitidoPeloGate) continue;
         if (v.at > cutoff) continue; // conversou depois do corte — não é silêncio
         if (desde !== null && v.at < desde) continue; // silêncio antigo demais para este fluxo
@@ -862,8 +613,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async loadContatosQueSoResponderamAAutomacao(orgId, contactIds) {
       // Os dois fatos que a consulta precisa já estão aqui, colhidos na MESMA
-      // leitura que decidiu o silêncio (`loadSilentContactIds`): a conversa do
-      // inbound vencedor (`origins`) e o instante dele (`ultimaMensagem`).
+      // leitura que decidiu o silêncio (`loadSilentContactIds`):
       const candidatos: CandidatoDoSilencio[] = [];
       for (const contactId of contactIds) {
         const boundary = origins.get(`${orgId}:${contactId}`);
@@ -880,13 +630,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async loadContagemDeInscricoes(orgId, pointerId, contactIds) {
       // Conta TODAS as inscrições, de qualquer status: o teto é "quantas vezes
-      // este fluxo já falou com esta pessoa", e uma tentativa cancelada no meio
-      // também gastou a vez. O índice
-      // `(organization_id, pointer_id, contact_id, updated_at)` serve a consulta.
-      //
-      // PAGINADO: o PostgREST corta a resposta em 1000 linhas sem erro. Sem
-      // páginas, 100 contatos com 11+ inscrições cada (quem está em laço há
-      // meses) eram contados pela metade e o teto falhava ABERTO justo para eles.
+      // este fluxo já falou com esta pessoa", e uma tentativa cancelada no meio …
       const contagem = new Map<string, number>();
       for (let i = 0; i < contactIds.length; i += LOTE_DE_CONTATOS) {
         for (let de = 0; ; de += PAGINA_DE_INSCRICOES) {
@@ -947,8 +691,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
     async insertEnrollment(input) {
       // 23505 aqui agora é o índice ORG-WIDE (organization_id, contact_id) —
-      // um contato já vivo em QUALQUER fluxo da org barra este insert (Task
-      // 8.6: 1 follow-up vivo por lead). Vira skip silencioso, nunca erro.
+      // um contato já vivo em QUALQUER fluxo da org barra este insert (Task …
       const boundary = origins.get(`${input.organization_id}:${input.contact_id}`);
       if (!boundary) return { inserted: false };
       try { await assertServiceBoundarySupabase(admin, boundary); } catch (error) {
@@ -969,13 +712,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
 
 /**
  * A leitura de conversas da varredura de silêncio — a MESMA consulta de sempre
- * (filtros, janela e embeds intactos), agora servida uma vez por organização
- * por varredura (`carregarConversas`, #4311).
- *
- * Escopo: SÓ `orgId`. O corte de silêncio (`cutoffIso`), o teto
- * (`desdeIso`) e os `segments` são aplicados em memória por ponteiro, logo
- * depois — por isso a leitura pode ser compartilhada entre ponteiros da mesma
- * org sem mudar o conjunto de conversas considerado.
+ * (filtros, janela e embeds intactos), agora servida uma vez por organização …
  */
 async function consultarConversasDoSilencio(
   admin: SupabaseClient,

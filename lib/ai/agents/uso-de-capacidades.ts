@@ -1,14 +1,4 @@
-/**
- * O que a contagem de uso quer dizer para quem configura o agente.
- *
- * `fn_agent_tool_usage` devolve números crus (total, falhas, em_teste, última
- * vez). Número cru na tela é ruído: o invariante 5 da doutrina exige que todo
- * dado exibido responda "por que estou vendo isto e o que faço a seguir".
- *
- * Aqui cada capacidade vira um SINAL com uma recomendação em português. Puro e
- * sem I/O de propósito — a precedência entre os sinais é a parte que erra
- * sozinha, e é o que o teste prende.
- */
+/** O que a contagem de uso quer dizer para quem configura o agente. */
 import { COBERTA_PELA_NATIVA } from "@/lib/mcp/tools/ferramentas-do-harness";
 import type { ToolRisk } from "@/lib/mcp/tools/pacotes";
 
@@ -51,9 +41,7 @@ export interface CapacidadeComUso extends CapacidadeConhecida {
 
 /**
  * Ordem de gravidade. É a ordem em que os cartões aparecem: o que exige ação
- * primeiro, o que está bem por último. Também é a precedência entre sinais —
- * uma capacidade que só falhou, e só em teste, é um problema de falha, não uma
- * curiosidade sobre teste.
+ * primeiro, o que está bem por último.
  */
 const GRAVIDADE: Record<SinalDeUso, number> = {
   so_falha: 0,
@@ -76,10 +64,7 @@ function classificar(
   const emTeste = uso?.em_teste ?? 0;
 
   // "Nunca usada nos últimos 30 dias, considere desligar" só quer dizer algo se
-  // a capacidade TEVE 30 dias para ser usada. Numa configuração feita agora, a
-  // mesma frase manda o dono desligar o que ele acabou de ligar — foi o que a
-  // prova com IA real mostrou: 7 capacidades "pedindo decisão" dois minutos
-  // depois de criadas.
+  // a capacidade TEVE 30 dias para ser usada.
   if (total === 0) return configuracaoRecente ? "recem_ligada" : "nunca_usada";
   if (falhas === total) return "so_falha";
   if (falhas > 0) return "falhando";
@@ -105,9 +90,7 @@ function recomendar(
       return `${uso.falhas} of ${uso.total} attempts failed. It's worth opening the runs to understand what's stopping it.`;
     case "fora_da_configuracao":
       // Não afirme a causa: quem cai aqui pode ser o pedido de ajuda humana
-      // (que o sistema oferece sozinho) ou uma capacidade desligada DEPOIS de
-      // já ter sido usada. Dizer "é o caso do pedido de ajuda humana" mente na
-      // segunda hipótese, e foi o que a prova em tela pegou.
+      // (que o sistema oferece sozinho) ou uma capacidade desligada DEPOIS de …
       return "The agent used this capability without it being turned on in this configuration. Either it was turned off after already being used, or it's the human-help request — the system offers that one on its own when handoff to a person is enabled.";
     case "nunca_usada":
       return `On and never used in the last ${janelaEmDias} days. It takes up one of the slots and competes with the others when the agent chooses what to do — consider turning it off.`;
@@ -135,13 +118,7 @@ export interface MontarUsoInput {
   agora?: number;
 }
 
-/**
- * Junta configuração (o que está ligado) com realidade (o que foi usado).
- *
- * Entram no resultado as capacidades ligadas E as usadas. Uma capacidade
- * desligada e nunca usada não é informação — é o estado de quase tudo no
- * catálogo, e listá-la afogaria as poucas linhas que pedem decisão.
- */
+/** Junta configuração (o que está ligado) com realidade (o que foi usado). */
 export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[] {
   const { ligadas, catalogo, linhas, janelaEmDias, configuradaEm } = input;
 
@@ -166,9 +143,7 @@ export function montarUsoDeCapacidades(input: MontarUsoInput): CapacidadeComUso[
     const falhas = uso?.falhas ?? 0;
     const emTeste = uso?.em_teste ?? 0;
     // A capacidade que a ferramenta interna cobre sai do atendimento quando a
-    // interna está lá (`COBERTA_PELA_NATIVA`), e o uso da interna não entra nesta
-    // contagem. "Considere desligar por concorrer com as outras" seria falso; a
-    // linha fica (falhar aberto na informação) e diz o que vale nos dois casos.
+    // interna está lá (`COBERTA_PELA_NATIVA`), e o uso da interna não entra nesta …
     const coberta = COBERTA_PELA_NATIVA[name];
     const recomendacao =
       coberta !== undefined && sinal === "nunca_usada"
@@ -220,18 +195,7 @@ export interface TermoSemResultado {
   ultima_vez: string | null;
 }
 
-/**
- * Os termos que NÃO acharam — a lista de compras do dono da loja (#484, caminho 2).
- *
- * `fn_agent_tool_usage` diz "quantas falhas"; isto diz QUAL termo falha, e com
- * que frequência. Só entra termo que falhou alguma vez: um termo que sempre acha
- * é sucesso e não pede ação nenhuma. A ordem é por número de falhas (o que mais
- * dói primeiro); empate desempata pela taxa (o que falha SEMPRE é mais grave que
- * o que falha às vezes) e, por fim, pelo termo, para a lista ser estável.
- *
- * Puro de propósito: a precedência é a parte que erra sozinha, e é o que o teste
- * prende. Não é a tela nem o aviso (caminho 3, fora do recorte) — é o dado.
- */
+/** Os termos que NÃO acharam — a lista de compras do dono da loja (#484, caminho 2). */
 export function termosSemResultado(
   linhas: ReadonlyArray<LinhaDeTermo>,
 ): TermoSemResultado[] {

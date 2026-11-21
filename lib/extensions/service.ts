@@ -118,8 +118,7 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
   if (known && error.message)
     throw new ExtensionServiceError(error.message, known.message, known.status);
   // O código e a mensagem do banco só existem aqui: o erro que sobe é genérico de propósito, porque
-  // a tela não mostra detalhe do banco. Sem este registro, "a tabela não existe" — um deploy cujo
-  // código chegou antes da migration — virava um aviso na tela de todo mundo e nada no log.
+  // a tela não mostra detalhe do banco.
   logger.warn("[extensions] falha do banco sem código conhecido", {
     db_code: error.code ?? null,
     detail: (error.message ?? "").slice(0, 200),
@@ -191,8 +190,7 @@ function operationView(value: unknown): ExtensionOperationView {
 
 /**
  * Leitor tolerante da lista. Um recibo gravado por uma versão MAIS NOVA do sistema (um tipo ou
- * estado que esta não conhece) sai da lista em vez de derrubar a gestão inteira. Precisa estar
- * na imagem para a qual um rollback volta; por isso nasce junto com os tipos novos.
+ * estado que esta não conhece) sai da lista em vez de derrubar a gestão inteira.
  */
 function readableOperations(rows: unknown[]): ExtensionOperationView[] {
   return rows.flatMap((value) => {
@@ -270,9 +268,7 @@ function entradasLegiveis(row: z.infer<typeof catalogRowSchema>): CatalogEntry[]
 
 /**
  * Quem administra a instalação vê e faz as ações de plataforma. Negado e "não deu para conferir"
- * são respostas diferentes: tratar a falha da conferência como negação rebaixava a gestão para a
- * de um membro comum sem erro visível, e a leitura de um recibo de plataforma virava 404, que a
- * tela lê como "recibo inexistente" e apaga.
+ * são respostas diferentes:
  */
 export async function canManageInstallation(user: AuthUser): Promise<boolean> {
   if (!user.is_platform_admin || user.support) return false;
@@ -346,10 +342,7 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   const catalogs = z.array(catalogRowSchema).parse(catalogResult.data ?? []);
   const installations = z.array(installationRowSchema).parse(installationResult.data ?? []);
   // Vínculos desta organização que a remoção desligou e cuja instalação continua removida: dão o
-  // card "Removida". As ativas saem NO BANCO, antes do limite: filtradas depois, as reinstaladas
-  // ocupavam o corte e escondiam removidas mais antigas. O limite de 128 cards fica declarado na
-  // spec. (Até 128 ids ativos cabem na URL do PostgREST.)
-  // O PostgREST não aceita `in` com lista vazia; o UUID nulo não é id de nenhuma instalação.
+  // card "Removida". As ativas saem NO BANCO, antes do limite:
   const activeIds = installations.length
     ? installations.map((item) => item.id)
     : ["00000000-0000-0000-0000-000000000000"];
@@ -415,11 +408,6 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   );
   const catalogEntries = new Map(catalogs.map((row) => [row.id, entradasLegiveis(row)]));
   // Removidas das identidades que os catálogos admitidos listam, e não "as 128 mais recentes":
-  // uma removida fora desse corte aparecia como nunca instalada, a tela pedia a instalação com
-  // revisão nula, e o banco respondia "mudou em outra sessão" para sempre. A consulta é por PARES
-  // exatos (publicador e nome juntos), sem repetir a identidade de cada versão do catálogo: cada
-  // lote traz no máximo uma linha por par, longe do corte de linhas do PostgREST, e nenhuma
-  // removida sai duas vezes.
   const identityBatches = canInstall
     ? [...catalogEntries].flatMap(([catalogId, entries]) => {
         const pairs = [
@@ -578,9 +566,7 @@ export async function loadCrmExtensions(organizationId: string): Promise<Extensi
   dbFailure(result.error);
   const ativos = z.array(z.object({ installation_id: uuid })).parse(result.data ?? []);
   // Sem ordem explícita o banco devolve pela chave (uuid aleatório) e uma trilha "Fase 1..8"
-  // aparece embaralhada. O hub segue a ordem de instalação, que é a ordem do catálogo.
-  // `authenticated` não lê extension_installations; a data vem pelo admin, só para os ids
-  // que o RLS da sessão já liberou.
+  // aparece embaralhada.
   const datas = ativos.length
     ? await createAdminClient()
         .from("extension_installations")
@@ -868,9 +854,7 @@ export async function cancelExtensionInstall(
 
 /**
  * Desfazer a última troca. A compatibilidade da versão de destino é conferida aqui, antes da
- * RPC, sobre a revisão que o pedido traz: a RPC exige a mesma revisão sob a trava, então o
- * anterior conferido é o que será aplicado. Um pedido repetido (mesma chave) vai direto à RPC,
- * que devolve o recibo original.
+ * RPC, sobre a revisão que o pedido traz:
  */
 export async function revertExtension(
   actorId: string,
@@ -940,8 +924,7 @@ export async function revertExtension(
 
 /**
  * Remover da instalação. Além do registro da instância, cada organização desligada recebe a
- * própria linha `extension.deactivated_by_removal`, separada da desativação que a própria organização faz: é por ela que `/app/audit` da organização
- * explica por que o guia sumiu. Nenhuma linha numa repetição idempotente.
+ * própria linha `extension.deactivated_by_removal`, separada da desativação que a própria
  */
 export async function removeExtension(
   actorId: string,

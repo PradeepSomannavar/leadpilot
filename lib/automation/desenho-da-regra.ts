@@ -1,24 +1,4 @@
-/**
- * O DESENHO de uma automação: a mesma regra de sempre, vista como caixas ligadas.
- *
- * É a peça pura do designer de automações (`app/app/webhooks/automacoes/[id]`).
- * O canvas é só OUTRA FORMA de montar o corpo que o editor em gaveta
- * (`app/app/webhooks/_components/RuleEditor.tsx`) já manda para
- * `/api/v1/automation-rules` — gatilho, condições e a lista de ações em ordem.
- * Nada do desenho vai para o banco: a posição das caixas não é gravada, e as
- * ligações viram a ORDEM da lista `actions`. Ao abrir, o designer reorganiza.
- *
- * Por isso há duas direções que precisam fechar, e o teste ao lado prova a
- * volta completa: `desenhoDaRegra` (regra gravada → caixas) e
- * `corpoDoDesenho` (caixas → corpo da API). A validação não tem régua própria:
- * `validarDesenho` passa o corpo pelo MESMO `createAutomationRuleSchema` que a
- * rota usa e só traduz o caminho de cada recusa para a caixa que o causou.
- *
- * O formato tem uma forma só — uma fila: gatilho → (condições) → ações. Cada
- * caixa tem uma entrada e uma saída. O passo `ai_decide` (que hoje só nasce
- * pela API) entra aqui como uma ação opaca: o desenho o mostra, mantém a
- * posição dele na fila e o devolve byte a byte, sem editar.
- */
+/** O DESENHO de uma automação: a mesma regra de sempre, vista como caixas ligadas. */
 import { configAoSalvarDaTela } from "@/lib/automation/config-ao-salvar";
 import { horasDoIntervaloDaTela, horasDoIntervaloNaConfig } from "@/lib/automation/limite-por-contato";
 import {
@@ -51,10 +31,7 @@ import {
 
 /**
  * O vocabulário de operadores é o MESMO do avaliador e da porta da API
- * (`ConditionOp`, #2727). Antes do arremate o desenho mantinha uma cópia
- * paralela (`"eq" | "neq" | "contains"`) que, com os operadores novos do #2727,
- * divergiria em silêncio do que o schema aceita — e é o schema que valida o
- * corpo salvo (`validarDesenho`).
+ * (`ConditionOp`, #2727).
  */
 export type OperadorDaCondicao = ConditionOp;
 
@@ -69,14 +46,7 @@ export type LinhaDeCondicao = {
   avancado?: boolean;
 };
 
-/**
- * As condições no formato que o DESENHO entende: uma fila de linhas. O motor
- * guarda `Conditions` (#2727) — a lista antiga (≡ `all`) ou um grupo `{all|any}`
- * do topo —, mas o designer desenha UMA caixa de condições, e ela só sabe editar
- * a LISTA (que combina por E). Para a lista é a identidade; para um GRUPO, estas
- * linhas são só o que a caixa MOSTRA — o grupo viaja preservado em
- * `grupoPreservado` e é ele que volta ao salvar (ver `corpoDoDesenho`).
- */
+/** As condições no formato que o DESENHO entende: uma fila de linhas. */
 export function linhasDeCondicoes(conditions: Conditions): LinhaDeCondicao[] {
   const achata = (nos: readonly ConditionNode[]): LinhaDeCondicao[] =>
     nos.flatMap((no) =>
@@ -87,44 +57,23 @@ export function linhasDeCondicoes(conditions: Conditions): LinhaDeCondicao[] {
   return achata(Array.isArray(conditions) ? conditions : (conditions.all ?? conditions.any ?? []));
 }
 
-/**
- * O desenho sabe editar as condições desta regra?
- *
- * A caixa de condições é uma fila combinada por E — a lista antiga. Um GRUPO do
- * topo (`{all}` ou `{any}`) muda o combinador, e a caixa não o representa:
- * achatá-lo perderia o "qualquer uma" e uma regra que dispara para alguns
- * passaria a disparar para todos. Quando isto é `false`, o desenho NÃO edita as
- * condições: mostra o grupo, manda para o formulário e grava o grupo como está.
- */
+/** O desenho sabe editar as condições desta regra? */
 export function oDesenhoEditaAsCondicoes(conditions: Conditions): boolean {
   return Array.isArray(conditions) && conditions.every(ehCondicaoDeCampo);
 }
 
 /**
  * O que a tela do gatilho edita além do evento. São três grupos porque o editor
- * de hoje guarda três estados separados (fonte, data do funil, tempo), e só o do
- * evento escolhido vai para o `trigger_config` ao salvar.
+ * de hoje guarda três estados separados (fonte, data do funil, tempo), e só o do …
  */
 export type TelaDoGatilho = {
   /** `null` = qualquer fonte de formulário. */
   fonte: string | null;
-  /**
-   * "No máximo uma vez por contato" (#2974), do gatilho de contato novo.
-   *
-   * Booleano — e a tela GRAVA os dois valores, não só o ligado: se ela omitisse
-   * o `false`, um `true` gravado antes sobreviveria ao `configAoSalvarDaTela`
-   * (que faz merge com a configuração guardada) e o operador não conseguiria
-   * DESLIGAR a opção.
-   */
+  /** "No máximo uma vez por contato" (#2974), do gatilho de contato novo. */
   umaVezPorContato: boolean;
   /**
    * "Não repetir para o mesmo contato por N horas" (#2974, fatia 2), como
    * TEXTO.
-   *
-   * Texto pelo mesmo motivo dos outros N da tela: o campo vazio precisa ser
-   * distinguível de um `0`, e `""` é "sem intervalo" — a chave não é gravada.
-   * Valor guardado que não passe na régua (1..720 inteiro) abre como vazio: a
-   * tela não inventa N que o motor não vai respeitar.
    */
   repetirAposHoras: string;
   data: { pipeline_id: string; campo: string; dias: string };
@@ -141,10 +90,7 @@ export type DadosDasCondicoes = {
   linhas: LinhaDeCondicao[];
   /**
    * O grupo do topo que o desenho NÃO sabe editar, guardado verbatim (#2727).
-   * Presente quando a regra gravada traz `{all}`/`{any}`: as `linhas` são só o
-   * que a caixa mostra, e é ISTO que o `corpoDoDesenho` devolve. Sem este campo,
-   * o salvar do desenho achataria o grupo — `{any:[…]}` virava "todas" e a regra
-   * passava a disparar para todo mundo (defeito medido no CR do #2727).
+   * Presente quando a regra gravada traz `{all}`/`{any}`:
    */
   grupoPreservado?: Conditions;
 } & ComProblemas;
@@ -240,8 +186,7 @@ export const PROBLEMA_DO_CAMPO: Record<string, string> = {
 
 /**
  * O estado da tela do gatilho a partir do que está gravado — pelos MESMOS
- * leitores que a varredura usa (como o editor de hoje faz ao abrir): se eles não
- * reconhecem o que está guardado, a tela não inventa nada e a pessoa reescolhe.
+ * leitores que a varredura usa (como o editor de hoje faz ao abrir):
  */
 export function telaDoGatilho(config: unknown): TelaDoGatilho {
   const data = configDoGatilhoDeData(config);
@@ -256,8 +201,7 @@ export function telaDoGatilho(config: unknown): TelaDoGatilho {
       ? (config as Record<string, unknown>).uma_vez_por_contato
       : undefined;
   // O intervalo é lido pela régua compartilhada (#2974, fatia 2): o mesmo 1..720
-  // inteiro que o motor usa. Fora dela, a tela abre o campo vazio — e gravar
-  // vazio não inventa a chave.
+  // inteiro que o motor usa.
   const intervalo = horasDoIntervaloNaConfig(config);
   return {
     fonte: typeof fonte === "string" ? fonte : null,
@@ -276,10 +220,7 @@ export function telaDoGatilho(config: unknown): TelaDoGatilho {
 
 /**
  * O `trigger_config` que vai para a API — a mesma montagem do `onSubmit` do
- * editor de hoje, inclusive `configAoSalvarDaTela`: o que só a API grava (o
- * `pipeline_id`/`stage_id` de um gatilho de tempo, issue #2483) sobrevive ao
- * salvar. Campo de dias vazio vira `NaN`, que o schema recusa com a mensagem
- * certa em vez de gravar um zero silencioso.
+ * editor de hoje, inclusive `configAoSalvarDaTela`:
  */
 export function triggerConfigDaTela(
   evento: string,
@@ -310,28 +251,13 @@ export function triggerConfigDaTela(
   }
   if (evento === "lead.created") {
     // O intervalo mínimo por contato (#2974, fatia 2). Três cuidados:
-    //
-    //   - campo vazio = SEM intervalo, e isso precisa APAGAR o que está
-    //     gravado: `configAoSalvarDaTela` faz merge com o guardado, então
-    //     omitir a chave a manteria para sempre e o operador não teria como
-    //     desligar a opção (o mesmo defeito que o `false` explícito do
-    //     `uma_vez_por_contato` veio consertar). A chave sai DEPOIS do merge;
-    //   - `uma_vez_por_contato` ligado ⇒ o intervalo não é gravado: a tela não
-    //     configura as duas, e o campo fica desabilitado. Um valor guardado pela
-    //     API que fique por baixo do checkbox não pode sobreviver calado a um
-    //     salvar — o motor resolve pela régua do intervalo, e a tela diria
-    //     "uma vez por contato" enquanto a regra se comporta como "a cada N h";
-    //   - texto que não é inteiro de 1 a 720 não vira `NaN` nem `null` na
-    //     config: sai como ausência, que é a mesma resposta FAIL-OPEN do motor.
     const horas = horasDoIntervaloDaTela(tela.repetirAposHoras, tela.umaVezPorContato);
     const config = configAoSalvarDaTela({
       ...base,
       configDaTela: {
         webhook_source_id: tela.fonte,
         // Sempre gravado, ligado OU desligado (#2974): ver o comentário de
-        // `TelaDoGatilho.umaVezPorContato` — omitir o `false` impediria
-        // desligar a opção, porque `configAoSalvarDaTela` faz merge com o que
-        // está guardado.
+        // `TelaDoGatilho.umaVezPorContato` — omitir o `false` impediria …
         uma_vez_por_contato: tela.umaVezPorContato,
         ...(horas !== null ? { repetir_apos_horas: horas } : {}),
       },
@@ -340,10 +266,7 @@ export function triggerConfigDaTela(
     return config;
   }
   // Gatilho sem configuração própria: nada é inventado aqui, mas o que a tela
-  // NÃO desenha não pode sumir no salvar — `configAoSalvarDaTela` com
-  // `configDaTela` vazio devolve a configuração guardada quando o gatilho é o
-  // mesmo (é assim que um "uma vez por contato" ligado pela API sobrevive) e
-  // `{}` quando o gatilho mudou, que é o comportamento de sempre.
+  // NÃO desenha não pode sumir no salvar — `configAoSalvarDaTela` com …
   return configAoSalvarDaTela({ ...base, configDaTela: {} });
 }
 
@@ -368,8 +291,7 @@ export function desenhoDaRegra(regra: RegraGravada | null): Desenho {
   if (regra) {
     const editavel = oDesenhoEditaAsCondicoes(regra.conditions);
     // A caixa existe se há condição para mostrar. Um grupo que o desenho não
-    // edita entra MESMO vazio (`{any:[]}` é sempre falso): sem a caixa, o salvar
-    // mandaria `[]`, que vale "todas" — o oposto do que a regra faz.
+    // edita entra MESMO vazio (`{any:[]}` é sempre falso):
     if (!editavel || contarCondicoes(regra.conditions) > 0) {
       caixas.push({
         id: ID_DAS_CONDICOES,
@@ -397,11 +319,6 @@ export function desenhoDaRegra(regra: RegraGravada | null): Desenho {
 /**
  * O que a tela pendura nos dados de cada caixa só para desenhá-la. Não é regra:
  * `desenhoDaTela` tira antes de percorrer, validar ou comparar.
- *
- * `eventoDaRegra` NÃO pode se chamar `evento`: a caixa de gatilho já tem um
- * `evento`, e ele É a regra. Com o mesmo nome, tirar o campo de exibição
- * apagava o gatilho — a caixa dizia "escolha o que dispara", a paleta não
- * travava as ações que fecham laço e a gravação saía sem `trigger_event`.
  */
 export type ExtrasDaTela = { etapa?: string; eventoDaRegra?: string };
 export type CaixaNaTela = {
@@ -489,21 +406,7 @@ export function percorrer(desenho: Desenho): Percurso {
 
 /* ───────────────────────── desenho → corpo da API ───────────────────────── */
 
-/**
- * O corpo que o designer manda — o MESMO do editor de hoje: condições
- * incompletas (sem campo, ou sem valor QUANDO o operador pede valor) são
- * descartadas, as ações vão como estão, na ordem da fila.
- *
- * ─── O que NÃO pode acontecer (#2727) ──────────────────────────────────────
- *
- *  1. `is_empty`/`is_not_empty` NÃO pedem valor: o filtro do `value.trim()`
- *     descartava a linha e a regra "está vazio" era salva sem condição nenhuma
- *     — passava a disparar para todo mundo. É `OPERADORES_SEM_VALOR`.
- *  2. Um grupo do TOPO (`{any:[…]}`) não é desenhável na caixa de linhas. Ele
- *     chega em `grupoPreservado` e é ELE que sai, verbatim: achatá-lo trocaria
- *     "qualquer uma" por "todas". Sem esta saída, abrir e salvar uma regra
- *     "qualquer uma" no desenho a destruía.
- */
+/** O corpo que o designer manda — o MESMO do editor de hoje: */
 export function corpoDoDesenho(
   entrada: { nome: string; desenho: Desenho; regraGravada: RegraGravada | null },
   percurso: Percurso = percorrer(entrada.desenho),
@@ -542,9 +445,7 @@ function problemaDaRecusa(recusa: Recusa, percurso: Percurso): ProblemaDoDesenho
   }
   if (raiz === "conditions") {
     // A condição do contato (#3814) tem recusa `custom` escrita em português
-    // pelo próprio schema ("Escolha “sim” ou “não” nesta condição.") — é a
-    // frase que a pessoa precisa ler, e ela aponta o conserto. As demais são
-    // as de tamanho, que já têm frase própria.
+    // pelo próprio schema ("Escolha “sim” ou “não” nesta condição.") — é a …
     if (recusa.code === "custom") {
       return { caixa: percurso.condicoes?.id ?? gatilho, mensagem: recusa.message };
     }
@@ -628,9 +529,7 @@ export function proximoId(ids: string[], prefixo: string): string {
 
 /**
  * Põe a caixa nova na fila logo depois da âncora, já ligada — o gesto do
- * clique na paleta. Sem âncora válida, entra no fim da fila. Condições entram
- * sempre logo depois do gatilho, e uma ação nunca entra entre o gatilho e as
- * condições (elas deixariam de vir antes de qualquer ação).
+ * clique na paleta. Sem âncora válida, entra no fim da fila.
  */
 export function inserirDepois(desenho: Desenho, ancoraId: string | null, nova: CaixaDoDesenho): Desenho {
   const percurso = percorrer(desenho);
@@ -694,11 +593,7 @@ function alcanca(desenho: Desenho, de: string, ate: string): boolean {
   return false;
 }
 
-/**
- * Liga a saída de uma caixa à entrada de outra, mantendo a fila uma fila: cada
- * caixa tem UMA saída e UMA entrada, então ligar troca a anterior — e avisa
- * quando a troca foi da entrada, que a pessoa não estava olhando.
- */
+/** Liga a saída de uma caixa à entrada de outra, mantendo a fila uma fila: */
 export function ligar(
   desenho: Desenho,
   origem: string,
@@ -728,8 +623,7 @@ const COLUNA_SOLTA = -(LARGURA_DA_CAIXA + 120);
 
 /**
  * Uma coluna: a fila de cima para baixo, na ordem em que roda. O que está fora
- * da fila vai para uma coluna à esquerda, para ninguém confundir com a ordem.
- * `alturas` vem do DOM quando o canvas já mediu; sem ela, uma estimativa.
+ * da fila vai para uma coluna à esquerda, para ninguém confundir com a ordem. …
  */
 export function organizar(desenho: Desenho, alturas?: ReadonlyMap<string, number>): Desenho {
   const percurso = percorrer(desenho);

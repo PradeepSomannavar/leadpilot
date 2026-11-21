@@ -1,26 +1,4 @@
-/**
- * Ingestão de mensagem RECEBIDA pelo canal oficial — a metade que faltava.
- *
- * Sem ela o canal é um megafone: o cliente responde e nada chega, nenhum lead se
- * move, o agente não acorda, e a janela de 24h — que deriva de
- * `conversations.last_inbound_at` — nunca abre. O gate da Fase 4 vetaria para sempre
- * e o sistema só saberia falar por template.
- *
- * ─── Reusa as MESMAS operações canônicas do outro canal ─────────────────────
- * `fn_upsert_wa_contact` / `fn_upsert_wa_conversation` / `fn_mark_conversation_message`
- * já resolvem contato e conversa de forma atômica, e são agnósticas de provider. O
- * que muda aqui é só o mapeamento do payload — escrever uma segunda resolução de
- * contato seria criar a divergência que a migration 0027 (wa_identity canônica)
- * eliminou.
- *
- * ─── Duas armadilhas medidas contra a WABA real ─────────────────────────────
- * 1. **O `wa_id` pode vir sem o nono dígito** (`553198966398` para quem recebemos
- *    como `5531998966398`). A resolução do contato passa por `phoneLookupVariants`,
- *    senão a mesma pessoa vira dois cadastros e a conversa parte ao meio.
- * 2. **A Meta re-entrega tudo que não recebe 2xx.** A idempotência por
- *    `unique (organization_id, external_id)` não é higiene, é obrigatória: sem ela a
- *    mesma mensagem aparece N vezes no inbox depois de qualquer instabilidade.
- */
+/** Ingestão de mensagem RECEBIDA pelo canal oficial — a metade que faltava. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -65,8 +43,7 @@ export type IngestOutcome =
       conversationId: string;
       /**
        * A mensagem ENTROU, mas a pausa da IA não foi garantida (#534): o motivo
-       * é nomeado e a falha foi para o audit. Quem lê o desfecho não pode
-       * tratá-lo como "IA pausada".
+       * é nomeado e a falha foi para o audit.
        */
       pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
     }
@@ -97,31 +74,7 @@ export type IngestOutcome =
   | { status: "synced"; contactId: string }
   | { status: "failed"; reason: string };
 
-/**
- * Sessão dona do número que RECEBEU, **dentro da organização do token**.
- *
- * O cabeçalho anterior já dizia "nunca confiamos no corpo para escolher
- * organização" — e a consulta fazia exatamente isso: `phoneNumberId` sai do
- * corpo do webhook e era o ÚNICO filtro. Duas organizações com o mesmo número
- * (configuração legítima: agência, migração entre organizações) faziam
- * `maybeSingle()` casar duas linhas, devolver `data: null` com `PGRST116` — e,
- * com o `error` descartado, a mensagem que acabou de chegar era descartada para
- * as DUAS, com a rota respondendo 200 (issue #236).
- *
- * A organização vem de `dono`, resolvido pela rota a partir do TOKEN DO PATH
- * (`metaSessionByWebhookToken`) — a mesma fonte confiável que já decide onde o
- * status de template e o status de mensagem são gravados nesse handler. O
- * número continua no filtro porque uma organização pode ter mais de um número
- * oficial, e é ele que diz QUAL sessão recebeu.
- *
- * Sessão ARQUIVADA não é dona de nada: o usuário excluiu o canal. Sem este
- * filtro, o desfecho `no_session` (que o chamador loga e devolve no corpo) vira
- * uma mensagem gravada num canal que já não existe para o operador.
- *
- * **LANÇA quando a consulta falha**, para o chamador gravar `failed` com o
- * motivo em vez de `no_session`. "Não achei" e "não consegui perguntar" pedem
- * ações diferentes do operador, e colapsá-los foi metade do defeito.
- */
+/** Sessão dona do número que RECEBEU, **dentro da organização do token**. */
 async function sessionByPhoneNumberId(
   admin: Admin,
   organizationId: string,
@@ -149,13 +102,7 @@ async function sessionByPhoneNumberId(
  * Contato já existente sob QUALQUER variante do número. Só depois de não achar é que
  * deixamos o upsert criar — assim o cadastro nasce uma vez só.
  */
-/**
- * Delega para `encontrarContatoPorTelefone`, que decide QUAL grafia vence.
- *
- * Era uma cópia local com `.in(variantes).limit(1)` — sem `order by`, e sem o
- * filtro de contato fundido. Três funções idênticas viviam assim no repo; a
- * regra agora mora num lugar só.
- */
+/** Delega para `encontrarContatoPorTelefone`, que decide QUAL grafia vence. */
 async function findContactByVariants(
   admin: Admin,
   orgId: string,
@@ -166,10 +113,7 @@ async function findContactByVariants(
 
 /**
  * O corpo que a MESMA mensagem grava — é o que o INSERT destas duas funções
- * escreve em `messages.body`. A prévia lê o mesmo valor, para a igualdade de
- * prévia das rotas de ocultar/apagar (`app/api/v1/messages/[id]/hide/route.ts` e
- * `app/api/v1/messages/[id]/route.ts`, que remontam a prévia com
- * `previaDaMensagem(message.body, message.type)` e comparam com a coluna) fechar.
+ * escreve em `messages.body`.
  */
 function corpoDaPrevia(e: InboundMessageEvent | OutboundEchoEvent): string | null {
   return e.type === "contact" ? (e.sharedContact?.name ?? e.text) : e.text;
@@ -177,15 +121,7 @@ function corpoDaPrevia(e: InboundMessageEvent | OutboundEchoEvent): string | nul
 
 /**
  * Prévia curta para a lista de conversas, pela MESMA régua dos outros canais —
- * `previaDaMensagem` (`lib/messaging/previa-da-mensagem.ts`): texto e legenda até
- * 280, o nome do tipo em português (`ROTULO_DO_TIPO`) para mídia SEM legenda, e
- * o cartão vira `Contato: <nome>`.
- *
- * A régua local que vivia aqui ("📷 Imagem", "🎵 Áudio") fazia a lista misturar
- * vocabulários entre canais e — pior — gravava uma prévia que as rotas de
- * ocultar/apagar não reconheciam: elas reconstroem a prévia com
- * `previaDaMensagem`, então a igualdade nunca fechava — para mídia com ou sem
- * legenda, texto acima de 120 caracteres e cartão de contato.
+ * `previaDaMensagem` (`lib/messaging/previa-da-mensagem.ts`):
  */
 function previewOf(e: InboundMessageEvent): string {
   return previaDaMensagem(corpoDaPrevia(e), e.type);
@@ -197,9 +133,7 @@ export async function ingestMetaInbound(
   dono: ChannelTenantScope & {
     /**
      * A sessão JÁ resolvida pelo token do webhook, por quem chama. É o caminho
-     * do canal parceiro que espelha a Cloud API (Datafy): ele entra pela rota
-     * genérica, e a coluna do número oficial é NULL para ele — buscar por ela
-     * nunca acharia a sessão. Quem passa isto já conferiu que o número é dela.
+     * do canal parceiro que espelha a Cloud API (Datafy):
      */
     channelSessionId?: string;
   },
@@ -222,12 +156,8 @@ export async function ingestMetaInbound(
 
   const orgId = sessao.organization_id;
 
-  // ── O NÚMERO INTERNO DE AVISOS NÃO VIRA ATENDIMENTO ─────────────────────
-  //
   // Antes do upsert do contato, que é o que importa: é o nascimento da conversa
-  // que dispara o pedido de rodízio pelo banco. O identificador aqui chega só em
-  // dígitos (`wa_id`), e o `+` é o que a comparação por variantes do nono dígito
-  // espera — quem casa é a mesma regra dos outros dois ingestores.
+  // que dispara o pedido de rodízio pelo banco.
   if (
     await consumirRespostaDoSuporteNoWhatsApp(admin, {
       organizationId: orgId,
@@ -268,8 +198,7 @@ export async function ingestMetaInbound(
   }
 
   // Clique em anúncio: o `referral` vem na própria mensagem e só nela. Estampar
-  // AQUI, antes de `aplicarEfeitosPosEntrada`, porque é lá que o lead nasce. A
-  // guarda de primeiro toque fica no banco, então a re-entrega não reescreve.
+  // AQUI, antes de `aplicarEfeitosPosEntrada`, porque é lá que o lead nasce.
   const atribuicao = extrairAtribuicaoMeta(e.referral);
   if (atribuicao) await estamparAtribuicaoDoContato(admin, orgId, contactId as string, atribuicao);
 
@@ -298,8 +227,7 @@ export async function ingestMetaInbound(
       body: e.type === "contact" ? (e.sharedContact?.name ?? e.text) : e.text,
       external_id: e.externalId,
       // O webhook oficial entrega o media_id, não um arquivo que o browser
-      // consiga abrir. Mantemos um ponteiro opaco para o adapter resolver pela
-      // Graph API; sem ele a bolha nem é renderizada e o worker pula a mídia.
+      // consiga abrir.
       media_url: e.media ? `meta-media:${e.media.id}` : null,
       media_mime: e.media?.mime ?? null,
       sent_at: e.sentAt.toISOString(),
@@ -307,9 +235,6 @@ export async function ingestMetaInbound(
         ...ancoraCtwaDaMensagem(atribuicao),
         ...(e.media ? { meta_media_id: e.media.id, voice: e.media.voice } : {}),
         // Nome original do anexo (#2613) — o cartão do Inbox lê esta chave.
-        // Só quando há nome (a Cloud API manda `filename` só em `document`):
-        // chave vazia não nasce, e o INSERT é o único caminho que escreve
-        // `metadata` aqui, então nada já gravado é sobrescrito.
         ...(nomeDoArquivo ? { media_filename: nomeDoArquivo } : {}),
         ...(e.sharedContact ? { shared_contact: e.sharedContact } : {}),
         // O anúncio DESTA mensagem, não só o primeiro do contato: é o que mostra
@@ -327,15 +252,7 @@ export async function ingestMetaInbound(
   }
 
   // Carimba a conversa — é ISTO que move `last_message_at`, `last_inbound_at` e
-  // abre a janela de 24h. Falha aqui não derruba a ingestão (a mensagem já
-  // entrou), mas a prévia, a ordenação da Inbox e a janela ficariam paradas.
-  //
-  // ⚠️ O RETORNO ERA IGNORADO, e o comentário que estava aqui afirmava o
-  // contrário — "o erro sobe como `failed` parcial no log do chamador em vez de
-  // sumir". Sumia: era um `await` sem destino para o `{ error }`. O canal
-  // oficial era o pior dos três justamente onde a falha dói mais, porque é ele
-  // que tem janela de 24h — e conversa sem carimbo é janela que ninguém vê
-  // fechar. Quem decide o que fazer com a falha agora é uma função só.
+  // abre a janela de 24h.
   await marcarConversaComMensagem(admin, {
     organizationId: orgId,
     conversationId: conversationId as string,
@@ -385,25 +302,7 @@ function previewOfEcho(e: OutboundEchoEvent): string {
   return previaDaMensagem(corpoDaPrevia(e), e.type);
 }
 
-/**
- * Mensagem que a EMPRESA mandou pelo app WhatsApp Business (coexistência).
- *
- * É o `fromMe` do canal por QR (`handleOutboundFromUserPhone` em
- * `lib/waha/ingest.ts`) no canal oficial, e segue as mesmas decisões:
- *
- * - **Contato = destinatário (`to`).** O nome NÃO vem do eco — o eco não traz o
- *   perfil do cliente, e o `coalesce` do `fn_upsert_wa_contact` congelaria
- *   qualquer nome errado.
- * - **Gravada como saída `external_device`**, para a conversa ficar inteira na
- *   tela e nos relatórios que já separam "respondido por humano fora do CRM".
- * - **A IA para nesta conversa** (`pausarIaPorAtendimentoManual`): uma pessoa
- *   respondeu pelo celular, e o agente não pode responder por cima.
- *
- * Diferente do QR, aqui NÃO existe o eco do nosso próprio envio: a Meta só
- * entrega em `smb_message_echoes` o que saiu PELO APP. Mesmo assim, se o
- * `wamid` já existir (23505), a função sai ANTES de pausar a IA — calar o
- * agente é a decisão estrita, e na dúvida ela não acontece.
- */
+/** Mensagem que a EMPRESA mandou pelo app WhatsApp Business (coexistência). */
 export async function ingestMetaEcho(
   admin: Admin,
   e: OutboundEchoEvent,
@@ -573,32 +472,6 @@ function avisarPausaNaoGravada(falha: FalhaDaPausa): Promise<void> {
 /**
  * Contato que a empresa criou ou renomeou no ENDEREÇO do app WhatsApp Business
  * (coexistência), entregue pela Meta no campo `smb_app_state_sync`.
- *
- * O que FAZ: garante que o contato exista no CRM, pela mesma resolução da
- * recebida e do eco — `findContactByVariants` (variantes do número, senão a
- * mesma pessoa vira dois cadastros) e `fn_upsert_wa_contact` — e guarda **o
- * nome que a equipe usa no celular** em `address_book_name`, o campo que SÓ A
- * EQUIPE vê.
- *
- * O nome NÃO vai mais para `display_name` (era o `p_notify` do upsert): é o
- * rótulo que alguém da empresa escreveu no celular, e `display_name` entra no
- * `{{nome}}` das campanhas — o apelido interno chegaria ao cliente. Mesma regra
- * da varredura `contact-names` (decisão do mantenedor no PR #2439). Aqui o app
- * é a fonte viva da agenda, então o nome novo SOBRESCREVE o anterior: renomear
- * no celular renomeia no CRM.
- *
- * O que NÃO faz, de propósito:
- *
- * - **não cria conversa nem mensagem**: não houve troca de mensagens, então nada
- *   muda na caixa de entrada, em `last_inbound_at`, em `unread_count` nem no
- *   agente. Pausar a IA também não — ninguém respondeu nada.
- * - **não apaga nada quando o app REMOVE o contato do endereço**: `remove` vem
- *   sem nome (a referência da Meta diz que o nome sai junto), não tem o que
- *   gravar, e apagar cadastro do CRM por causa da agenda do celular perderia
- *   histórico sem a #1632 provar que é para isso. É o mesmo recuo deliberado do
- *   `ignored` de cima: sem prova, não escreve.
- *
- * Como não há mensagem, o evento também não traz timestamp — nenhum aqui leria.
  */
 export async function ingestMetaAppContactSync(
   admin: Admin,
@@ -609,9 +482,7 @@ export async function ingestMetaAppContactSync(
   },
   /**
    * Quais telefones DESTE lote já foram respondidos como apagados a pedido, com
-   * UMA consulta pelo lote (`perguntarTitularesApagadosNoLote`, migration 9321).
-   * Quem ingere um webhook inteiro passa isto para não pagar uma pergunta por
-   * contato. Ausente = pergunta sozinho, para este número (ingestão avulsa).
+   * UMA consulta pelo lote (`perguntarTitularesApagadosNoLote`, migration 9321). …
    */
   apagadosNoLote?: ApagadosNoLote,
 ): Promise<IngestOutcome> {
@@ -637,24 +508,12 @@ export async function ingestMetaAppContactSync(
   const telefone = `+${e.phone.replace(/\D/g, "")}`;
 
   // Mesma guarda da recebida e do eco: do número interno de avisos não nasce
-  // contato (a própria `ehNumeroInternoDeAviso` documenta esse desenho). Aqui não
-  // há mensagem a registrar como ignorada — o desfecho `ignored` já diz.
+  // contato (a própria `ehNumeroInternoDeAviso` documenta esse desenho).
   if (await ehNumeroInternoDeAviso(admin, orgId, { kind: "phone", phone: telefone, lid: null })) {
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
-  // Titular apagado a pedido (LGPD) não volta pela agenda do app. A anonimização
-  // ZERA o telefone do cadastro (`phone_number = null`), então
-  // `findContactByVariants` não acha a ficha e `fn_upsert_wa_contact` — que casa
-  // contato só por `phone_number`/`wa_lid` — INSERIRIA uma ficha nova com o
-  // número e o nome da agenda. A pergunta vem antes de qualquer escrita, com a
-  // mesma régua do importador de histórico (`lib/channels/historico/rodada.ts`):
-  // na dúvida (erro ou resposta que não é sim/não) NÃO cria — falha fechada.
-  // O evento da agenda não traz LID, então a pergunta é só pelo telefone.
-  //
-  // Em LOTE a pergunta já foi feita uma vez, pelo chamador, para todos os
-  // contatos do webhook (`perguntarTitularesApagadosNoLote`, migration 9321):
-  // N consultas viram UMA, e nenhuma por contato. Sem o conjunto, pergunta aqui.
+  // Titular apagado a pedido (LGPD) não volta pela agenda do app.
   const telefoneCanonico = canonicalPhoneBR(telefone);
   if (apagadosNoLote) {
     if (apagadosNoLote.has(telefoneCanonico)) {
@@ -675,10 +534,7 @@ export async function ingestMetaAppContactSync(
   }
 
   // A ficha que JÁ está anonimizada também não recebe nada de volta — inclusive
-  // quando a marca da 0750 não existe, porque a anonimização é anterior a ela e
-  // não tem backfill possível (o telefone já tinha sido zerado). Achada por
-  // variante ou por telefone extra, ela é pulada: o `.eq("is_anonymized", false)`
-  // que o update do nome já tinha não impedia o upsert de criar o telefone.
+  // quando a marca da 0750 não existe, porque a anonimização é anterior a ela e …
   const existente = await encontrarContatoPorTelefoneComAnonimizacao(admin, orgId, e.phone);
   if (existente?.is_anonymized) return { status: "ignored", reason: MOTIVO_CONTATO_ANONIMIZADO };
   const phone = existente?.phone_number
@@ -715,26 +571,7 @@ export async function ingestMetaAppContactSync(
   return { status: "synced", contactId: contactId as string };
 }
 
-/**
- * A REAÇÃO recebida pelo canal oficial (#2797, fatias 1 e 2).
- *
- * O evento nasce no normalizador (`parseMetaWebhook`, `kind: "reaction"`) e o
- * que este caminho FAZ é tudo o que a issue pede — e nada além:
- *
- *   - grava linha `type='reaction'` LIGADA ao alvo (`reply_to_message_id` +
- *     `metadata.reaction = { emoji, target_external_id, author }`);
- *   - emoji vazio (o usuário REMOVEU a reação) apaga a anterior do MESMO autor
- *     sobre o MESMO alvo;
- *   - sem alvo no CRM: descartada com log — nunca linha cega;
- *   - NÃO carimba a conversa: não há `marcarConversaComMensagem` aqui, então a
- *     reação não move `last_message_at`, não abre a janela de 24h, não gera
- *     prévia nem contador de não lidas. Ela não é mensagem.
- *
- * O que também NÃO roda, de propósito: `aplicarEfeitosPosEntrada`. Opt-out,
- * nascimento de lead e despacho do agente são efeitos de mensagem QUE CHEGA, e
- * um 👍 não pede resposta — "não acordar a IA por reação" é a fatia seguinte da
- * mesma issue, e o caminho dela já começa aqui sem reescrita.
- */
+/** A REAÇÃO recebida pelo canal oficial (#2797, fatias 1 e 2). */
 export async function ingestMetaReaction(
   admin: Admin,
   e: ReactionEvent,
@@ -781,8 +618,7 @@ export async function ingestMetaReaction(
     sufixoDoAlvo: null,
     emoji: e.emoji,
     // A grafia do autor neste canal é o `wa_id`. Ela só precisa ser estável
-    // DENTRO do canal: o apagão da remoção corre na mesma organização e no
-    // mesmo alvo, que é onde só o autor separa.
+    // DENTRO do canal:
     author: e.from,
     // A Cloud API não entrega reação NOSSA: o gesto que chega é do contato.
     direction: "inbound",
@@ -797,9 +633,7 @@ export async function ingestMetaReaction(
   // desfecho contável que a rota escreve no corpo da resposta.
   if (desfecho.status === "sem_alvo") return { status: "ignored", reason: "reacao_sem_alvo" };
   if (desfecho.status === "duplicada") return { status: "duplicate" };
-  // `gravada` e `removida` são a mesma entrega vista pelos dois lados. A
-  // remoção apagou uma linha, então não há `messageId` a reportar — `""` é o
-  // valor que o chamador já trata como "sem mensagem" nos outros caminhos.
+  // `gravada` e `removida` são a mesma entrega vista pelos dois lados.
   return {
     status: "ingested",
     messageId: desfecho.status === "gravada" ? (desfecho.messageId ?? "") : "",

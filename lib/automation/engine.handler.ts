@@ -10,16 +10,11 @@ export const automationRulesHandler: EventHandler = {
   key: AUTOMATION_CONSUMER_KEY,
   naOrgParada: "pula",
   // Assina EXATAMENTE o que a tela deixa escolher. Enquanto esta lista era
-  // escrita à mão ao lado de `TRIGGER_EVENTS`, um gatilho novo podia existir no
-  // seletor e não chegar aqui — e aí a regra é salva, o evento acontece e nada
-  // roda, sem erro nem log.
+  // escrita à mão ao lado de `TRIGGER_EVENTS`, um gatilho novo podia existir no …
   events: [...TRIGGER_EVENTS],
   async handle(row) {
     const admin = createAdminClient();
-    // Canal DESATIVADO (#2329) — o vazamento DE VERDADE desta issue: uma regra
-    // com gatilho `message.received` disparava um webhook HTTP de SAÍDA para
-    // fora com mensagem de um canal que o operador desligou. A guarda vai ANTES
-    // do motor, porque é lá que a regra casa e o `fetch` sai.
+    // Canal DESATIVADO (#2329) — o vazamento DE VERDADE desta issue:
     if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
       return {
         consumer_key: AUTOMATION_CONSUMER_KEY,

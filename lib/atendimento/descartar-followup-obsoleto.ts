@@ -4,9 +4,9 @@ import type { Logger } from "@/lib/agent-engine/obs/logger";
 import { claimOfJob } from "@/lib/agent-engine/queue/claim";
 import { cancelJob, type JobRow } from "@/lib/agent-engine/queue/queue";
 
-/** Descartar o turno não cancela a inscrição: pause/cancel continuam sendo
- * decisões do fluxo. O rastro permite retomar sem falso worker morto.
- * Só o worker (sem auth.uid de uma sessão) chama esta função.
+/**
+ * Descartar o turno não cancela a inscrição: pause/cancel continuam sendo
+ * decisões do fluxo.
  */
 export async function descartarFollowupObsoleto(
   pool: Pool,

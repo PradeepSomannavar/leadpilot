@@ -1,45 +1,6 @@
 /**
  * AS ÚLTIMAS ENTREGAS DO WHATSAPP CHEGARAM ASSINADAS? — a resposta que a tela
  * de `/admin/sistema` mostra ao lado de "Exigir assinatura nas entregas do canal".
- *
- * ─── Por que isto existe (doc 99 do mantenedor, opção A) ────────────────────
- *
- * O interruptor vem desligado porque ligá-lo com o servidor do canal sem
- * assinar corta a entrada de TODAS as mensagens. Até o PR #2268 o compose
- * entregava o segredo com o nome errado e nenhuma entrega vinha assinada; depois
- * dele, quem atualiza passa a receber entregas assinadas — mas o "ligue quando
- * ele estiver assinando" só existia num comentário de código. Esta leitura
- * transforma isso em algo que o operador vê, e a tela sugere ligar quando a
- * resposta é sim. O padrão NÃO muda (decisão do dono).
- *
- * ─── Por que não há tabela nova ─────────────────────────────────────────────
- *
- * A verdade já é gravada, por entrega: as duas rotas do webhook escrevem
- * `webhook_events_log.valid_signature` com o que `authenticateWahaWebhook`
- * respondeu. Um contador por instalação seria uma SEGUNDA fonte do mesmo fato,
- * com escrita no caminho quente da ingestão. Aqui só se lê, e só quando um
- * administrador da plataforma abre a tela.
- *
- * ─── A regra do "sim" ───────────────────────────────────────────────────────
- *
- * Não basta "a mais recente veio assinada": numa instalação com DOIS números,
- * um assinando (movimentado) e outro sem assinar (pouco movimentado), a mais
- * recente seria quase sempre assinada, a tela sugeriria ligar — e o segundo
- * pararia de receber. Então: **sim = houve entrega assinada na janela, e nenhuma sem
- * assinatura chegou desde a PRIMEIRA assinada**. Entrega sem assinatura de antes
- * da atualização não conta contra (é o passado que o #2268 consertou); entrega
- * sem assinatura de depois conta, porque prova que algum servidor ainda não
- * assina.
- *
- * O LIMITE desta regra: ela só enxerga quem ENTREGOU. Um número que não assina
- * e não entregou nada desde a primeira entrega assinada (ou nada na janela) não
- * aparece na conta — e é indistinguível do "passado de antes do #2268". Com o
- * WAHA do compose isso não acontece (um segredo só, todas as sessões assinam
- * juntas); com dois WAHAs ou um proxy no meio, confira cada número antes de
- * ligar.
- *
- * Mora em `lib/channels/` porque pergunta pelo transporte pelo nome
- * (`provider = 'waha'`) — o interruptor só vale para esse transporte.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -72,8 +33,7 @@ export function responderAssinatura(instantes: {
 
 /**
  * Lê as três datas e responde; `null` quando a leitura falhou, e aí a tela não
- * diz nada (nem sim, nem "sem entregas"). Nunca lança: roda dentro da página, e
- * um throw ali é a tela inteira fora do ar por causa de um aviso.
+ * diz nada (nem sim, nem "sem entregas"). Nunca lança:
  */
 export async function lerAssinaturaDasEntregas(
   admin: SupabaseClient,

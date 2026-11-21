@@ -1,4 +1,5 @@
-/** Controlled provider for the existing INTERNAL_AGENT_RUN_STUB QA switch.
+/**
+ * Controlled provider for the existing INTERNAL_AGENT_RUN_STUB QA switch.
  * Only substitutes the provider seam: tools, retrieval, gates and closing remain real.
  */
 import { randomUUID } from 'node:crypto';
@@ -33,15 +34,6 @@ export function previewFixtureRegistry() {
       }
     } else if (!options.tools?.length) {
       // A CONSULTA INTERNA DO CASO vem ANTES dos ramos de JSON.
-      //
-      // Os ramos abaixo devolvem JSON (memória, compactação, checkpoint) porque
-      // é isso que o turno espera de uma chamada sem tools. O chat do caso
-      // espera PROSA — e sem este ramo o e2e mostraria o JSON de compactação
-      // dentro da bolha da IA, na tela, para quem está avaliando o produto.
-      //
-      // A marca é IMPORTADA do módulo do prompt, nunca um literal duplicado:
-      // literal duplicado é a divergência que este repositório já pagou várias
-      // vezes — o prompt muda de um lado e o dublê segue casando o texto velho.
       const value = text.includes(MARCA_DA_CONSULTA_INTERNA)
         ? "From what's recorded, the customer asked for a discount above the policy. The AI got stuck because the policy allows up to 10%."
         : text.includes('Turno interno de memória')

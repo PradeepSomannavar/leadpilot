@@ -1,32 +1,4 @@
-/**
- * OS AVISOS DA RECUPERAÇÃO DA QUEDA NA CENTRAL (Spec 32, seção 4).
- *
- * Quando o número volta de uma queda, o sistema recupera sozinho as conversas do
- * período fora do ar. Quem opera precisa saber duas coisas, e cada uma vira um
- * aviso na Central de avisos (`agent_inbox_items`):
- *
- *   - o RESUMO da recuperação, por conexão: concluiu (e quanto), parou com erro,
- *     ou nem começou (número mudou, número não confirmado, histórico desligado);
- *   - o CLIENTE que escreveu na queda e ainda não teve resposta, por conversa.
- *
- * ── Regras que este módulo carrega ─────────────────────────────────────────
- *
- * - Um resumo ABERTO por conexão. Uma queda nova com o aviso ainda aberto ATUALIZA
- *   o mesmo aviso, não cria um segundo. Quem garante isso é o índice único parcial
- *   (`agent_inbox_recuperacao_da_queda_aberto_unico`); o `not exists` de
- *   `insertInboxItem` tem corrida e não atualiza, por isso não é usado aqui.
- * - Um aviso de cliente por conversa; a segunda tentativa vira `23505` e é ignorada.
- * - Nenhuma função LANÇA por falha de gravação do aviso. Esta chamada é lateral à
- *   recuperação, que é o que importa: aviso que não entrou é registrado em log e a
- *   recuperação segue.
- * - Toda consulta leva `organization_id`. O cliente é administrador (service role),
- *   que ignora a RLS: o filtro manual é a única barreira entre tenants.
- * - O aviso não leva PII: nem nome, nem número, nem trecho de mensagem. Só o motivo,
- *   o período e a contagem.
- *
- * Os textos moram em `lib/ai/agent-inbox-copy.ts`, por motivo; aqui só se escolhe
- * o motivo e se grava a linha.
- */
+/** OS AVISOS DA RECUPERAÇÃO DA QUEDA NA CENTRAL (Spec 32, seção 4). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -47,8 +19,7 @@ const KIND_CLIENTE = "cliente_sem_resposta_na_queda" as const;
 
 /**
  * Teto de avisos por chamada do fechamento. A chamada é de manutenção, não de
- * requisição do operador: lote limitado mantém a consulta pequena e o tempo
- * previsível, e o resto fica para a próxima passada.
+ * requisição do operador:
  */
 /** O título e o corpo do aviso são gravados em português (como os vizinhos). */
 const IDIOMA_DO_AVISO: Idioma = "en";
@@ -62,8 +33,6 @@ const PAGINAS_MAXIMAS = 5;
  */
 function formatarMomento(iso: string): string {
   // Pela camada de datas (`tagDeIdioma`), como `momentoDaPausa` em canal-pausado.ts:
-  // o texto do aviso nasce em português, e a cerca i18n-a-data-segue-o-idioma
-  // proíbe "pt-BR" fixo fora dela.
   return new Intl.DateTimeFormat(tagDeIdioma(IDIOMA_DO_AVISO), {
     dateStyle: "short",
     timeStyle: "short",
@@ -71,12 +40,7 @@ function formatarMomento(iso: string): string {
   }).format(new Date(iso));
 }
 
-/**
- * Cria o resumo da recuperação da conexão, ou ATUALIZA o aberto dela.
- *
- * `concluida` sem nenhuma mensagem não avisa: o aviso existe para dizer algo que
- * o administrador precisa ver, e "não havia nada para recuperar" não pede ação.
- */
+/** Cria o resumo da recuperação da conexão, ou ATUALIZA o aberto dela. */
 export async function avisarResumoDaRecuperacao(
   admin: SupabaseClient,
   args: {
@@ -114,8 +78,7 @@ export async function avisarResumoDaRecuperacao(
     if (!error) return;
 
     // 23505: o índice único parcial já tem um resumo aberto para esta conexão
-    // (uma queda anterior, ainda não resolvida). A regra é "um aberto por
-    // conexão": o novo texto substitui o antigo, em vez de empilhar um segundo.
+    // (uma queda anterior, ainda não resolvida).
     if (error.code !== "23505") {
       logger.warn("[recuperacao-da-queda] gravação do resumo falhou", {
         detail: error.message,
@@ -213,11 +176,7 @@ export async function avisarClienteSemResposta(
 
 /**
  * Fecha os avisos de cliente sem resposta cuja conversa já recebeu resposta da
- * equipe (ou do aparelho) DEPOIS do aviso. O "depois" é a comparação com o
- * `created_at` do próprio aviso: uma resposta anterior à queda não o resolve, porque
- * já estava lá quando o cliente ficou sem resposta.
- *
- * Devolve quantos avisos fechou. Lê no máximo `LOTE_MAXIMO` por chamada.
+ * equipe (ou do aparelho) DEPOIS do aviso.
  */
 export async function fecharAvisosDeClienteRespondido(
   admin: SupabaseClient,
@@ -225,8 +184,7 @@ export async function fecharAvisosDeClienteRespondido(
 ): Promise<number> {
   try {
     // Páginas de LOTE_MAXIMO, até PAGINAS_MAXIMAS: só com `limit` os mesmos 100
-    // mais antigos (nunca respondidos) voltariam a cada passada, e os mais novos
-    // — mesmo já respondidos — nunca seriam examinados.
+    // mais antigos (nunca respondidos) voltariam a cada passada, e os mais novos …
     const abertos: { id: string; ref_id: string | null; created_at: string }[] = [];
     for (let pagina = 0; pagina < PAGINAS_MAXIMAS; pagina++) {
       const inicio = pagina * LOTE_MAXIMO;
@@ -254,9 +212,7 @@ export async function fecharAvisosDeClienteRespondido(
     const lote = (abertos ?? []) as { id: string; ref_id: string | null; created_at: string }[];
 
     // Uma consulta por aviso, em paralelo, com teto de 100. Cada uma olha só a
-    // existência de uma saída depois do aviso, então `limit 1` basta. O
-    // `organization_id` vai junto: a conversa é de quem o aviso é, e não há
-    // motivo para ler mensagem de outro tenant nem por engano.
+    // existência de uma saída depois do aviso, então `limit 1` basta.
     const respondidos = await Promise.all(
       lote.map(async (aviso) => {
         if (!aviso.ref_id) return false;

@@ -1,36 +1,4 @@
-/**
- * PREPARAR — o recorte vira uma lista de destinatários congelada.
- *
- * ═══ Por que congelar ═══
- *
- * Depois daqui, mexer na etiqueta de um contato não muda mais quem recebe
- * AQUELA execução. Sem isso, a lista muda no meio do envio: o número que o
- * operador conferiu antes de apertar não é o número que sai, e "por que essa
- * pessoa recebeu?" fica sem resposta possível — o recorte de ontem não existe
- * mais em lugar nenhum.
- *
- * ═══ Por que o excluído vira LINHA, e não some ═══
- *
- * Quem foi pulado, e por quê, é a informação que o operador mais precisa: uma
- * lista de 500 que vira 80 envios tem um problema, e o problema tem nome
- * (bloqueado, sem telefone, duplicado). Sumir com eles devolveria "80" sem
- * explicação. A linha excluída nasce `skipped` e nunca entra na fila.
- *
- * ═══ Por que roda na requisição, e não num worker ═══
- *
- * O que a doutrina proíbe no Route Handler é o LOTE DE ENVIO — mandar N
- * mensagens dentro de uma requisição. Preparar é três consultas e um insert em
- * massa, com teto de 5.000 linhas; empurrar isso para um worker acrescentaria um
- * estado intermediário observável ("preparando" que nunca termina) e um caminho
- * de retomada, para economizar segundos. O envio, esse sim, é do cron.
- *
- * ═══ Idempotência ═══
- *
- * A transição `draft → preparing` é compare-and-set: dois cliques simultâneos,
- * e só um entra. Preparar de novo (depois de voltar ao rascunho) apaga a lista
- * anterior e reconstrói — o que só é permitido enquanto NADA saiu, guarda que
- * vive na rota.
- */
+/** PREPARAR — o recorte vira uma lista de destinatários congelada. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { FILTRO_VAZIO, filtroDeAudienciaSchema, type FiltroDeAudiencia } from "./audiencia";
@@ -61,9 +29,7 @@ import type { MotivoDeExclusao } from "./tipos";
 
 /**
  * O modelo aprovado de uma campanha oficial, já conferido
- * (`conferirModeloDaCampanha`). Com ele, quem sai por `variavel_ausente` é
- * decidido pelo MAPA de variáveis, e o texto congelado é o do modelo com os
- * valores de cada contato.
+ * (`conferirModeloDaCampanha`).
  */
 export interface ModeloPreparado {
   definicao: DefinicaoDoModelo;
@@ -81,12 +47,7 @@ export interface ResumoDoSnapshot {
 /** Quantas linhas vão num insert. Acima disso o payload do PostgREST fica grande demais. */
 const LOTE_DE_INSERT = 500;
 
-/**
- * A PRÉVIA: o mesmo recorte, a mesma classificação, sem gravar nada.
- *
- * Usa as MESMAS funções da preparação de propósito — prévia que mede por outro
- * caminho é prévia que mente, e a mentira só aparece depois do envio.
- */
+/** A PRÉVIA: o mesmo recorte, a mesma classificação, sem gravar nada. */
 export async function preverAudiencia(
   admin: SupabaseClient,
   entrada: {
@@ -99,8 +60,7 @@ export async function preverAudiencia(
     modelo?: ModeloPreparado;
     /**
      * Por onde a campanha fala (#3441). Omitido = WhatsApp, que é toda campanha
-     * anterior ao canal de e-mail. Muda o ENDEREÇO exigido e contado, não o
-     * recorte: o filtro de público é exatamente o mesmo.
+     * anterior ao canal de e-mail.
      */
     canal?: CanalDaAudiencia;
   },
@@ -242,8 +202,7 @@ export async function prepararCampanha(
     campaign_id: entrada.campanhaId,
     contact_id: l.candidato.contactId,
     // Endereço só de quem vai receber: o excluído não precisa dele, e guardar
-    // telefone que ninguém vai usar é PII sem finalidade. O endereço é o do
-    // CANAL: telefone no WhatsApp, e-mail normalizado no e-mail (#3441).
+    // telefone que ninguém vai usar é PII sem finalidade.
     recipient_address: l.elegivel
       ? entrada.canal === "email"
         ? normalizarEmail(l.candidato.email)

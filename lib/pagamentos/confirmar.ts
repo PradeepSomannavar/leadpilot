@@ -1,40 +1,4 @@
-/**
- * CONFIRMAR O PAGAMENTO (issue #3509, degrau 1 — item 3).
- *
- * ─── Quem decide que pagou ──────────────────────────────────────────────────
- *
- * O aviso do provedor, depois de o segredo DESTE recebimento conferir (a
- * conferência é da rota, `lib/pagamentos/assinatura.ts`) e de o valor do aviso
- * bater com o registrado (aqui). Aqui é o EFEITO, e ele tem de ser
- * exatamente-uma-vez: o provedor reentrega, o usuário recarrega o painel dele, o
- * retry da fila acontece — e nada disso pode mover o negócio de novo nem
- * escrever uma segunda linha de "pagamento recebido" na timeline.
- *
- * ─── O compare-and-set é a idempotência ─────────────────────────────────────
- *
- * `update ... where id = ? and status = 'pendente'`. Chegar primeiro = 1 linha
- * atualizada = efeito. Chegar depois = 0 linhas = NADA acontece (nem timeline,
- * nem etapa). Um `select` seguido de `update` seria check-then-act
- * e duas entregas SIMULTÂNEAS passariam as duas pela janela — o mesmo defeito
- * que a 0027 matou nos contatos. O índice único da 9312 cobre o outro lado:
- * o MESMO pagamento do provedor não confirma dois recebimentos.
- *
- * ─── Por que a etapa de destino é `is_won` ──────────────────────────────────
- *
- * Porque o produto já decidiu isso, e não é esta entrega decidindo: a migration
- * do funil semeado escreve, com todas as letras, "Pago -> won (is_won)", e
- * `agent_stage_hint = 'won'` é o vocabulário do agente para o mesmo lugar. Um
- * marcador novo ("esta etapa é a de pagamento") seria uma segunda régua para a
- * mesma pergunta. Funil SEM etapa de ganho é estado legítimo — o pagamento é
- * registrado e o card fica onde está, exatamente como `agent-stage-sync.ts`
- * trata `sem_mapeamento`.
- *
- * ─── O que esta função NÃO faz ──────────────────────────────────────────────
- *
- * Não lança no caixa, não concilia extrato, não estorna, não manda mensagem ao
- * cliente. Nada sai daqui para o WhatsApp: aviso automático em nome da empresa é
- * decisão de produto e de anti-banimento, não efeito colateral de webhook.
- */
+/** CONFIRMAR O PAGAMENTO (issue #3509, degrau 1 — item 3). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -74,8 +38,7 @@ export type RecebimentoDoAviso = Recebimento & { aviso_token_hash: string };
 
 /**
  * A linha que o aviso diz ser dele — pelo id que veio NA URL, nunca por um dado
- * que outra empresa consiga escrever. `null` é "não existe", e a rota responde
- * igual a segredo errado (não confirma existência).
+ * que outra empresa consiga escrever.
  */
 export async function lerRecebimentoDoAviso(
   admin: SupabaseClient,
@@ -114,9 +77,7 @@ export async function confirmarPagamento(
   }
 
   // A conferência do valor pega DIVERGÊNCIA entre o link criado no provedor e o
-  // valor registrado aqui (link de outro valor, dígito trocado): o recebimento
-  // não vira pago por um valor que ninguém registrou. Ela não segura quem tem a
-  // URL — o valor não é segredo. Aviso sem valor não marca.
+  // valor registrado aqui (link de outro valor, dígito trocado):
   if (entrada.valorAvisadoCents !== recebimento.valor_cents) {
     logger.warn("[pagamentos.confirmar] valor do aviso diverge do registrado; nada marcado", {
       organization_id: recebimento.organization_id,
@@ -163,18 +124,7 @@ export async function confirmarPagamento(
   return { ok: true, efeito: "pago", recebimento: pago, movido };
 }
 
-/**
- * O GANHO passa pelo MESMO fecho do botão "Marcar como ganho" (`encerraDemanda`):
- * a régua de campos obrigatórios e de motivo de ganho do funil, a etapa `is_won`,
- * a linha "Demanda encerrada" na timeline e a auditoria `lead.won`. O `status` e
- * o evento `lead.won` são do trigger, como em todo ganho. Um segundo caminho de
- * ganho aqui seria a porta de trás da régua — o defeito da #917 com outro nome.
- *
- * Quem pagou um negócio encerrado não reescreve o desfecho que alguém decidiu:
- * negócio fechado na leitura é `negocio_encerrado`, e o fecho vai com
- * `travaOtimista` — se alguém encerrar ou mexer no card antes da escrita, a
- * decisão humana vence (`conflito_humano`).
- */
+/** O GANHO passa pelo MESMO fecho do botão "Marcar como ganho" (`encerraDemanda`): */
 const ATOR_DO_AVISO = { type: "webhook_source", id: "pagamentos" } as const;
 
 async function moverParaGanho(admin: SupabaseClient, recebimento: Recebimento): Promise<VereditoDoMovimento> {
@@ -227,12 +177,7 @@ async function moverParaGanho(admin: SupabaseClient, recebimento: Recebimento): 
   }
 }
 
-/**
- * A linha na timeline do negócio — "Aviso de 'pago'", como a issue pede.
- *
- * ⚠️ Só chega aqui quem venceu o compare-and-set, então a linha nasce UMA vez
- * por pagamento. Evento repetido nem chega nesta função.
- */
+/** A linha na timeline do negócio — "Aviso de 'pago'", como a issue pede. */
 async function registrarNaTimeline(
   admin: SupabaseClient,
   recebimento: Recebimento,

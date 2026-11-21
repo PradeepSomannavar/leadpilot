@@ -1,11 +1,6 @@
 /**
  * O que os ROTEIROS de atendimento coletaram de um contato, para a tela — a
- * ficha do contato e o painel da conversa (achado 1 da prova prática do #1130:
- * o dado ia para o banco e não aparecia em tela nenhuma).
- *
- * O valor vem de `contacts.custom_fields` (onde o roteiro grava, PR 1) e o
- * rótulo e a ordem, do grafo publicado do roteiro. Sem modelo: o resumo é
- * montado dos campos (decisão do titular, 23/09).
+ * ficha do contato e o painel da conversa (achado 1 da prova prática do #1130 …
  */
 import { flowGraphSchema, type DestinoDaResposta } from "./graph-schema";
 import { destinoDaResposta, mapearChecklist, valoresDoChecklist } from "./atendimento";
@@ -22,10 +17,7 @@ export interface CampoDoRoteiro {
   valor: string | null;
   /**
    * Só existe quando a pergunta NÃO grava no contato (#3363): a resposta vale
-   * para o card do negócio, então a ficha não tem valor dele para mostrar — e
-   * mostrar "não respondido" seria mentira sobre uma pergunta já respondida.
-   * A marca é a AUSÊNCIA da chave para o destino de sempre, o mesmo padrão do
-   * grafo (`destino` opcional): nenhuma resposta de contato muda de formato.
+   * para o card do negócio, então a ficha não tem valor dele para mostrar — e …
    */
   onde?: Extract<DestinoDaResposta, "negocio">;
 }
@@ -37,11 +29,7 @@ export interface RoteiroDoContato {
   iniciado_em: string;
   concluido_em: string | null;
   campos: CampoDoRoteiro[];
-  /**
-   * O negócio DESTA execução (#3363), quando o roteiro pergunta ao card. É o que
-   * deixa a tela pedir a escolha quando há 2+ cards abertos — e dizer qual card é
-   * o destino quando já há vínculo. Ausente em roteiro que só grava no contato.
-   */
+  /** O negócio DESTA execução (#3363), quando o roteiro pergunta ao card. */
   negocio?: NegocioNaTela;
 }
 
@@ -96,8 +84,7 @@ export function montarRoteirosDoContato(
                 label: p.node.config.label,
                 valor: valores[p.node.config.key] ?? null,
                 // A MESMA régua do fluxo (`destinoDaResposta`): pergunta de
-                // negócio sem valor no card não é "não respondido" à toa — a
-                // ficha diz onde ele mora.
+                // negócio sem valor no card não é "não respondido" à toa — a …
                 ...(destinoDaResposta(p.node.config) === "negocio"
                   ? { onde: "negocio" as const }
                   : {}),

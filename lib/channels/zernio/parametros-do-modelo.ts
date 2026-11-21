@@ -1,31 +1,4 @@
-/**
- * OS VALORES DE UM MODELO, NO FORMATO QUE O PARCEIRO ACEITA.
- *
- * O envio de modelo pelo parceiro (`POST /v1/inbox/conversations`) não recebe o
- * `components[]` da plataforma: recebe três campos, cada um com uma regra.
- *
- *   - `templateParams` — UMA lista plana, na ordem: variáveis de texto do
- *     cabeçalho, depois as do corpo, depois um valor por botão de link dinâmico
- *     (na ordem dos botões). Vale para `{{1}}` e para `{{nome}}`: nos nomeados,
- *     os valores preenchem os nomes na ordem em que aparecem.
- *   - `headerMedia` — `{type, link}` para trocar a imagem/vídeo/documento do
- *     cabeçalho NESTE envio. Sem ele, o parceiro manda a mídia de exemplo que a
- *     plataforma aprovou.
- *   - `templateButtonParams` — `{index, subType, value}` para botão que leva valor
- *     próprio (cupom de copiar).
- *
- * Fonte: https://docs.zernio.com/messages/create-inbox-conversation (lida em
- * 15/10/2026). Até aqui o adapter mandava só as chaves numéricas do corpo: a
- * variável do cabeçalho, a imagem trocada e o sufixo do link do botão se
- * perdiam sem aviso, e um modelo NOMEADO saía sem nenhum valor.
- *
- * A ordem vem do CONTRATO (a definição aprovada), nunca da ordem das chaves do
- * objeto: com os nomeados não há número para ordenar, e ordem inventada manda o
- * valor certo para o lugar errado. Sem contrato (modelo que não está no
- * espelho), sobra a regra antiga — só as chaves numéricas, em ordem numérica.
- *
- * Puro e sem I/O.
- */
+/** OS VALORES DE UM MODELO, NO FORMATO QUE O PARCEIRO ACEITA. */
 import { slotKey } from "@/lib/channels/meta/build-components";
 import type { ParamSlot, TemplateContract } from "@/lib/channels/meta/template-contract";
 

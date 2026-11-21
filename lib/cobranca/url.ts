@@ -1,8 +1,6 @@
 /**
  * O endereço que o provedor chama (spec §7a). O provedor só entrega aviso em
- * https público; `urlPublicaUsavel` aceita http e por isso o protocolo é
- * conferido aqui. Exceção única: com o dublê de teste ligado (loopback, e o app
- * em loopback — `baseDeTesteDaCobranca`), o endereço de bancada vale.
+ * https público;
  */
 import type { ProvedorDeCobranca } from "@/lib/cobranca/vocabulario";
 import { env } from "@/lib/env";
@@ -21,8 +19,7 @@ export function urlDoWebhookDaCobranca(base: string, provedor: ProvedorDeCobranc
 
 /**
  * Para onde o provedor devolve o cliente (checkout, portal): Plano e cobrança da
- * empresa, PELA PONTE (`app/cobranca/volta`). A volta vem de outro site e o
- * cookie de sessão é Strict: direto na tela, a pessoa cairia no login, logada.
+ * empresa, PELA PONTE (`app/cobranca/volta`).
  */
 export function urlDoPainelDaEmpresa(): string {
   return `${(env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "")}/cobranca/volta?para=painel`;
@@ -30,8 +27,7 @@ export function urlDoPainelDaEmpresa(): string {
 
 /**
  * A volta de quem assina pelo hub da conta suspensa. Voltar a /app/settings/billing
- * não serve: enquanto o pagamento não é lido, o layout de /app redireciona ao hub
- * e o `?voltou=1` se perde — quem acabou de pagar veria "suspensa" sem retorno.
+ * não serve:
  */
 export function urlDoHub(): string {
   return `${(env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "")}/cobranca/volta?para=hub`;

@@ -53,11 +53,7 @@ function ponteSupabase(admin: SupabaseClient): TurnBridgeAdminClient {
 
 /**
  * `run_after` é gravado pelo banco em MICROssegundos (`now()`); o relógio do JS só
- * tem MILIssegundos. `lte(run_after, new Date())` trunca o instante atual e deixa
- * invisível o job vencido há menos de 1 ms — medido: 62–80% de perda num
- * `update ... run_after=now()` seguido do filtro, e é o vermelho intermitente de
- * `agenda-presenca-recuperacao.spec.ts:872`. O instante do JS cobre o
- * milissegundo inteiro, então "vencido" é `run_after` antes do FIM dele.
+ * tem MILIssegundos.
  */
 function fimDoMilissegundoCorrente(): string {
   return new Date(Date.now() + 1).toISOString();
@@ -81,8 +77,7 @@ export async function enviarTextoFixoPendente(
   const workerId=`inline-followup:${randomUUID()}`;
   /**
    * Fecha o job. `adiamento` devolve ele a `pending` apontando `retryAt` (sem
-   * gastar tentativa) — é o desfecho de uma espera LEGÍTIMA, não de falha: a
-   * janela de disparo do canal/da faixa (#2658) e a proteção de agenda.
+   * gastar tentativa) — é o desfecho de uma espera LEGÍTIMA, não de falha:
    */
   async function settle(org:string,id:string,acquiredAt:string,done:boolean,error?:string,adiamento?:{retryAt:string|null;hold:boolean}){
     const {data:held,error:failure}=await admin.rpc("fn_followup_inline_settle",{p_org:org,p_id:id,p_worker:workerId,p_acquired_at:acquiredAt,p_done:done,p_error:error??null,p_retry_at:adiamento?.retryAt??null,p_hold:adiamento?.hold===true});
@@ -130,11 +125,7 @@ export async function enviarTextoFixoPendente(
       const boundary = parseServiceBoundary((job.payload as Record<string, unknown>).service_boundary);
       await assertServiceBoundarySupabase(admin, boundary);
       const conversationId = boundary!.conversation_id;
-      // #2734 — MÍDIA DO PASSO DE MENSAGEM, quando o nó de ação a declara: o
-      // `fixed_body` deixa de ser a mensagem inteira e vira a LEGENDA da mídia
-      // (#2972: imagem, vídeo, áudio ou documento). A classificação é
-      // CONFIGURAÇÃO: o que não é um arquivo identificável não vira envio, e
-      // retry não conserta — o job fecha com o motivo em vez de ficar re-tentando.
+      // #2734 — MÍDIA DO PASSO DE MENSAGEM, quando o nó de ação a declara:
       const mediaUrl =
         typeof payload.fixed_media_url === "string" && payload.fixed_media_url.trim()
           ? payload.fixed_media_url.trim()
@@ -149,9 +140,7 @@ export async function enviarTextoFixoPendente(
             motivo: classificada.motivo,
           });
           // O desfecho VOLTA para o enrollment como `skipped` com o motivo, igual ao
-          // caminho do worker (`runFlowDrivenTurn`): fechar só o job deixava o nó de
-          // ação em recheck até o dead-man matar a inscrição com
-          // `action_turn_never_completed`, um motivo falso no lugar deste.
+          // caminho do worker (`runFlowDrivenTurn`):
           await completeTurnForEnrollment(ponte, job.organization_id, enrollmentId, nodeId, { kind: "skipped", reason: classificada.motivo }, undefined, job.id, jobClaim);
           await settle(job.organization_id, job.id, jobClaim.acquired_at, true, classificada.motivo);
           continue;
@@ -159,11 +148,7 @@ export async function enviarTextoFixoPendente(
         midia = { type: classificada.type, mime: classificada.mime };
       }
       // GATE DE ELEGIBILIDADE — este envio inline BYPASSA `executarTurnoDoAgente`
-      // (é o atalho "sem cron e sem agent-worker"), então precisa da checagem
-      // por conta própria. Mesma regra pura do drain/turno. Canal 'open' → passa.
-      // Bloqueio definitivo → o follow-up NÃO sai e o job vira `done`. Erro de
-      // leitura → job volta pra `pending` (pode ser transitório) — fail-closed:
-      // não envia sem confirmar.
+      // (é o atalho "sem cron e sem agent-worker"), então precisa da checagem …
       const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
         organizationId: job.organization_id as string,
         conversationId,
@@ -172,18 +157,6 @@ export async function enviarTextoFixoPendente(
       });
       if (elegib !== null && !elegib.permite) {
         // #3974 — A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída".
-        //
-        // O dono da conversa aparece aqui como `conversa_de_humano`
-        // (`assignee_kind = 'user'`) ou `conversa_silenciada` (o silêncio
-        // `infinity` que assumir/atribuir grava). Ligada a opção E sendo a posse
-        // o ÚNICO motivo (`liberaEnvioComODonoViaSupabase` confere `force_human`,
-        // `ai_opt_out` e contato interno por conta própria, e NÃO libera o
-        // silêncio sem dono nem a pausa manual), o envio segue.
-        //
-        // As réguas seguintes continuam valendo para este job: restrição
-        // comercial, as duas janelas de horário, o ritmo anti-ban, a agenda e o
-        // `is_blocked` da cadeia. E o veto da IA não muda — este caminho só
-        // envia texto de operador.
         const posse = elegib.motivo === "conversa_de_humano" || elegib.motivo === "conversa_silenciada";
         let liberadoPelaOpcao = false;
         if (posse) {
@@ -219,11 +192,7 @@ export async function enviarTextoFixoPendente(
       }
 
       // #2877 — A RESTRIÇÃO COMERCIAL, TAMBÉM AQUI. O worker (`followup-turn.ts`)
-      // manda este mesmo `fixed_body` pela cadeia, e quem pegar o job primeiro
-      // manda: sem esta régua, o atalho entregava o preço que a cadeia barra. A
-      // regra e a falha fechada são as da cadeia (`restricaoComercialBarra`), e o
-      // desfecho é o do veto lá: passo `skipped` com o mesmo motivo, job `done` —
-      // o texto não muda na próxima tentativa, então não re-agenda.
+      // manda este mesmo `fixed_body` pela cadeia, e quem pegar o job primeiro …
       const organizacao = job.organization_id as string;
       if (await restricaoComercialBarra(body, () => comercialExigeHumanoViaSupabase(admin, organizacao), (m, c) => logger.warn(`[followup] ${m}`, { organization_id: organizacao, ...c }))) {
         logger.info("[followup] texto fixo não enviado — restrição comercial da organização", {
@@ -236,16 +205,6 @@ export async function enviarTextoFixoPendente(
       }
 
       // #2658 — AS DUAS RÉGUAS DE HORÁRIO, TAMBÉM AQUI.
-      //
-      // Este atalho BYPASSA `executarTurnoDoAgente` e, junto com ele, as duas
-      // réguas que o turno aplica antes de falar com o cliente: a janela de
-      // DISPARO do canal (a tela de Proteção de envio) e a faixa PRÓPRIA do
-      // follow-up (`followup.send_window`). O texto fixo saía de madrugada —
-      // medido na issue: 8 envios de um mesmo fluxo entre 01h18 e 05h31 de
-      // Brasília, com a janela em 8h–18h, e nenhum `action_deferred` gravado.
-      // As duas réguas e os códigos de motivo moram em
-      // `lib/followup/janela-de-disparo.ts`; os motivos são os MESMOS do
-      // caminho do worker para o dossiê ter um vocabulário só.
       const adiamento = await decidirAdiamentoPorJanela(admin, {
         organizationId: job.organization_id as string,
         contactId,
@@ -261,10 +220,7 @@ export async function enviarTextoFixoPendente(
           next_run_at: adiamento.until.toISOString(),
         });
         // O adiamento VOLTA para o enrollment, como no caminho do worker
-        // (`followup-turn.ts`): sem o evento `action_deferred` o dead-man lê a
-        // espera como worker morto e marca `dead` uma inscrição cujo envio ainda
-        // vai sair na abertura. E o MESMO job volta pra `pending` apontando a
-        // abertura (hold: sem gastar tentativa) — o envio sai sozinho.
+        // (`followup-turn.ts`):
         await completeTurnForEnrollment(
           ponte,
           job.organization_id,
@@ -283,12 +239,6 @@ export async function enviarTextoFixoPendente(
       }
 
       // #2658-bis — O FREIO ANTI-BAN, TAMBÉM AQUI.
-      //
-      // Depois da janela e antes do efeito: a janela adia por HORAS, o ritmo
-      // por segundos (espaçamento) ou até a meia-noite local (teto). Perguntar
-      // na ordem inversa devolveria "espere 1,2 s" a um envio que só sai amanhã
-      // às 8h. A decisão é a MESMA de `criarPacingDoCanal` — ver
-      // `ritmo-do-texto-fixo.ts` para por que isto ADIA em vez de dormir.
       const sessaoDoRitmo = await canalDaConversa(
         admin,
         job.organization_id as string,
@@ -331,15 +281,13 @@ export async function enviarTextoFixoPendente(
 
       const proactiveContext={organizationId:job.organization_id as string,contactId,enrollmentId,nodeId,jobId:job.id,jobClaim};
       // #3813 — "Quando o contato tiver horário marcado" é escolha do FLUXO,
-      // lida da configuração publicada do follow-up (`ai_agent_versions.followup`,
-      // ao lado de `send_window`). Ausente = `adiar`, o comportamento de sempre.
+      // lida da configuração publicada do follow-up (`ai_agent_versions.followup` …
       const escolhaDaAgenda = await escolhaDoFluxo(admin, job.organization_id as string, enrollmentId);
       try {
         await assertAgendaEffectSupabase(admin, {...proactiveContext, escolhaNoEnvio: escolhaDaAgenda});
       } catch (err) {
         // Escolha `nao_enviar`: o pulo tem MOTIVO e volta para o enrollment como
-        // `skipped` — o mesmo canal dos outros pulos deste arquivo (mídia
-        // recusada), e não como falha que o dead-man leria como worker morto.
+        // `skipped` — o mesmo canal dos outros pulos deste arquivo (mídia …
         if (!(err instanceof AgendaPuladoError)) throw err;
         logger.info("[followup] texto fixo pulado — contato com horário marcado", {
           organization_id: job.organization_id,
@@ -353,10 +301,7 @@ export async function enviarTextoFixoPendente(
         continue;
       }
       // #2734 — CANAL OFICIAL, JANELA FECHADA: a mídia não pode sair (mensagem
-      // livre fora da janela é o 131047), e o texto NÃO sai sozinho no lugar dela —
-      // o cliente receberia uma legenda de imagem nenhuma. Recusa explícita, com o
-      // motivo no job; canal de QR e parceiros sem janela passam direto. Só o
-      // caminho COM mídia passa por esta régua: o texto puro mantém o contrato de antes.
+      // livre fora da janela é o 131047), e o texto NÃO sai sozinho no lugar dela …
       if (midia) {
         const recusa = await recusaDeMidiaForaDaJanela(admin, {
           organizationId: job.organization_id as string,
@@ -386,10 +331,7 @@ export async function enviarTextoFixoPendente(
       ));
       if(resultado.kind!=="sent" && resultado.kind!=="already_sent") throw new Error(`message_${resultado.kind}`);
       // CONTABILIZA. Sem esta linha o envio não entrava no `pacing_ledger` e o
-      // agente seguia achando o número folgado — o teto protegia metade dele.
-      // Falha de gravação é ABERTA por construção: `registrarEnvioNoLedger`
-      // engole o erro e loga (a mensagem JÁ saiu; derrubar aqui produziria
-      // envio em dobro na tentativa seguinte).
+      // agente seguia achando o número folgado — o teto protegia metade dele. …
       if (sessaoDoRitmo !== null) {
         await ritmoDoCanal.registraEnvio(
           job.organization_id as string,

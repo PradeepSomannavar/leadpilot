@@ -1,12 +1,4 @@
-/**
- * Audit log dedicado para tool calls MCP.
- *
- * Spec 11 §6: cada tool call gera 1 entrada em `api_audit_log` com
- * `action='mcp.tool_called'`, `actor_type='ai_agent'` (quando aplicavel),
- * `actor_api_token_id=<token>`, `resource_type='mcp_tool'`, `resource_id=<tool_name>`.
- *
- * Fire-and-forget: falha de write nunca bloqueia retorno da tool.
- */
+/** Audit log dedicado para tool calls MCP. */
 import { audit } from "@/lib/audit";
 import type { McpContext } from "./types";
 
@@ -20,57 +12,19 @@ interface AuditMcpToolCallInput {
   resultSummary?: string;
   /**
    * Tamanho, em bytes, do JSON devolvido ao modelo (`tamanhoDoResultado`). Só o
-   * NÚMERO: é ele que custa token, e o conteúdo pode ter dado pessoal. Ausente =
-   * a chamada não teve resposta a medir (erro, recusa) ou não deu para medir.
+   * NÚMERO: é ele que custa token, e o conteúdo pode ter dado pessoal.
    */
   resultBytes?: number;
-  /**
-   * O DESFECHO da chamada quando não é sucesso puro:
-   *
-   *   - `sem_resultado` — a tool declarou um vazio ("não achei"), e o `motivo`
-   *     diz qual vazio foi;
-   *   - `recusa` — a ferramenta RECUSOU sem efeito (`{ erro, mensagem }`,
-   *     `{ permitido: false, motivo }`, `{ error }`, `{ ok: false }`), e o
-   *     `motivo` é o CÓDIGO da recusa (`sem_destino`). Sem esta marca a trilha
-   *     afirmava uma mutação que não aconteceu (#4342/#4343).
-   *
-   * O painel conta a chamada como falha por `metadata->>'success' = 'false'`
-   * (`fn_agent_tool_usage`, migration 0103) e não precisa saber mais nada para
-   * parar de dizer "nenhuma falha". Estes dois campos são o que separa
-   * "a busca não achou" de "a ferramenta recusou" e de "a busca quebrou" no
-   * dado gravado; separar os três na TELA pede um contador novo naquela
-   * função — migration, trabalho do mantenedor.
-   *
-   * Nas ESCRITAS de servidor MCP externo (#4445) o vocabulário é o que o
-   * atendimento precisa para investigar: `ok` (o terceiro confirmou),
-   * `negado` (recusa NOMEADA — a configuração não libera, ou a própria ponte
-   * recusou antes de sair) e `erro_externo` (o terceiro não respondeu, recusou
-   * ou estourou o tempo). Os três com `conexao` ao lado.
-   */
+  /** O DESFECHO da chamada quando não é sucesso puro: */
   desfecho?: "sem_resultado" | "recusa" | "ok" | "negado" | "erro_externo";
   motivo?: string;
-  /**
-   * A CONEXÃO de servidor MCP externo de onde a chamada saiu (#4445):
-   * `compartilhado` (o servidor da organização) ou o id do servidor do agente.
-   * Só escrito em `metadata.conexao` — nome de ferramenta igual em duas
-   * conexões é chamada diferente, e a trilha tem de deixar isso visível.
-   */
+  /** A CONEXÃO de servidor MCP externo de onde a chamada saiu (#4445): */
   conexao?: string;
-  /**
-   * O TERMO desta chamada, quando a tool declara um (`termoBuscado`). É o que
-   * permite a leitura por termo (`fn_agent_tool_usage_por_termo`) contar "não
-   * achei por termo" em vez de só "falhou por tool" (#484).
-   *
-   * O termo já viaja em `metadata.args` (`redactArgs`, linha 71), mas sob o nome
-   * do argumento de cada tool — o leitor no banco teria de gravar esse nome. Um
-   * campo próprio dá à leitura uma chave única, independente da tool, e sobrevive
-   * a uma tool que redija os próprios args (`redigirParaAuditoria`).
-   */
+  /** O TERMO desta chamada, quando a tool declara um (`termoBuscado`). */
   termo?: string;
   /**
    * A ligação de onde a chamada veio, quando quem chama é o agente de VOZ
-   * (`workers/voice-agent/agenda-da-voz.ts`). Vai em `metadata.voice_call_id`:
-   * é o que separa, na trilha, a marcação feita por telefone da feita por texto.
+   * (`workers/voice-agent/agenda-da-voz.ts`).
    */
   chamadaDeVoz?: string;
 }
@@ -134,9 +88,7 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
   await audit({
     action: "mcp.tool_called",
     // Quem age via MCP é um TOKEN, nunca uma linha de auth.users: para um token
-    // comum, ctx.actor.id é o id do próprio token (lib/mcp/auth.ts), e mandá-lo
-    // como actorUserId estourava a FK api_audit_log_actor_user_id_fkey. O ator
-    // já fica registrado em actorApiTokenId e em metadata.actor_id.
+    // comum, ctx.actor.id é o id do próprio token (lib/mcp/auth.ts), e mandá-lo …
     actorUserId: null,
     // `||`, não `??`: a ligação de voz não tem token e passa `""`, que a coluna
     // uuid recusaria — e o insert do audit morreria calado.
@@ -144,8 +96,7 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
     organizationId: ctx.organizationId,
     resourceType: "mcp_tool",
     // `resource_id` é uuid no banco; o nome da tool ia aqui como texto e o
-    // insert morria com "invalid input syntax for type uuid: crm_create_lead".
-    // O nome já viaja em metadata.tool_name, que é jsonb.
+    // insert morria com "invalid input syntax for type uuid:
     resourceId: null,
     requestId: ctx.requestId,
     metadata,

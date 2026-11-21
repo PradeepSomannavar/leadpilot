@@ -1,8 +1,7 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 /**
  * Node handlers for the follow-up flow engine (Task 4.1) — PURE, no DB access.
- * `engine.ts` owns the tick/DB orchestration; this file only decides "given
- * this node + these facts, what happens next" so it's testable without Postgres.
+ * `engine.ts` owns the tick/DB orchestration;
  */
 import { NO_REPLY_BRANCH_ID, REPEAT_BODY_BRANCH_ID, REPEAT_DONE_BRANCH_ID, nodeBranches } from "./graph-schema";
 import type { FlowEdge, FlowNode, ReplySaveTo } from "./graph-schema";
@@ -48,8 +47,7 @@ export type EnrollmentOutcome = "converted" | "replied" | "exhausted" | "opted_o
 
 /**
  * Snapshot of a `followup_enrollments` row — plain data (not tied to any DB
- * client) so both the pg-backed test adapter and a future supabase-js adapter
- * can produce it. Field names mirror the table (migration 0054) 1:1.
+ * client) so both the pg-backed test adapter and a future supabase-js adapter …
  */
 export interface EnrollmentRow {
   service_boundary?: ServiceBoundary | null;
@@ -77,9 +75,7 @@ export interface EnrollmentRow {
   updated_at: string;
   /**
    * Plano de tempo decidido no acionamento (migration 0144) — `unknown` porque
-   * é `jsonb` e um clone pode ter qualquer coisa lá; quem lê é
-   * `esperaPlanejadaDe` (timing-plan.ts), que degrada em vez de lançar.
-   * Ausente/`null` = enrollment de antes da feature ⇒ comportamento anterior.
+   * é `jsonb` e um clone pode ter qualquer coisa lá;
    */
   timing_plan?: unknown;
 }
@@ -88,24 +84,19 @@ export interface EnrollmentRow {
 export interface LeadFacts {
   /**
    * Fuso da ORGANIZAÇÃO, para a condição por data comparar dia de calendário —
-   * ver `condicao-por-data.ts` — e para a espera com horário (`ate_o_horario`,
-   * `espera-no-horario.ts`). Ausente cai no padrão do produto; o motor só o
-   * resolve quando o grafo tem regra de data ou espera com horário.
+   * ver `condicao-por-data.ts` — e para a espera com horário (`ate_o_horario` …
    */
   fuso?: string | null;
   lead_stage: string | null;
   /**
    * As etiquetas do lead — as DUAS caixas, unidas (`etiquetas-do-lead.ts`, #4586):
-   * `crm_leads.tags` (negócio) e `contacts.tags` (pessoa). A condição `tag`
-   * compara pertinência aqui, então marcar o contato — que é o que a campanha
-   * de prospecção faz com o nicho — vale tanto quanto marcar o card.
+   * `crm_leads.tags` (negócio) e `contacts.tags` (pessoa).
    */
   tags: string[];
   steps_taken: number;
   /**
    * Desfecho do passo anterior — a classe que o último `ai_classify` escolheu,
-   * lida dos eventos da inscrição (`ultimoDesfechoDe`). `null` quando o fluxo
-   * ainda não classificou nada; e `null` NÃO satisfaz `neq` (ver `evaluateCheck`).
+   * lida dos eventos da inscrição (`ultimoDesfechoDe`).
    */
   last_outcome: string | null;
   contact_name?: string | null;
@@ -122,13 +113,7 @@ export interface EnrollmentEventRef {
 
 export type NodeResult =
   // `reason` só aparece quando o avanço NÃO é o avanço comum: hoje, o trigger
-  // desistindo do plano de tempo (o turno nunca voltou). Vira event_type próprio
-  // no engine — seguir sem plano é um fato que o operador precisa poder ler.
-  //
-  // `class` só aparece quando o avanço É uma classificação decidida pelo motor:
-  // o `ai_classify` que sai por "sem resposta" porque a carência venceu. Vai para
-  // o payload do evento e é o que `ultimoDesfechoDe` lê — o desfecho não pode
-  // depender de QUEM tirou o lead do classificar.
+  // desistindo do plano de tempo (o turno nunca voltou).
   | { kind: "advance"; next_node_id: string; next_eval_at: Date; reason?: "plan_timeout"; repeat?: { index: number; total: number }; class?: string }
   // stays on the node. `wake_status` parks `match_reply` in waiting_reply without a job.
   | { kind: "wait"; next_eval_at: Date; wake_status?: "active" | "waiting_reply" | "dormente" }
@@ -159,39 +144,10 @@ export const ACTION_RECHECK_MAX_MS = 60 * 60_000;
 /**
  * Dead-man bound: idle rechecks tolerated on an action node before a turn that never completes
  * (worker down / permanently failing) is markDead — never re-enqueues, never waits forever.
- *
- * ⚠️ ERA 5, E 5 × 5min MATAVA TODO FOLLOW-UP DA NOITE. A espera do envio tem um
- * motivo LEGÍTIMO e longo que este contador não distinguia de "worker morto": a
- * janela anti-ban (7h–22h no padrão). Um toque que caísse às 22h ficava ~25 min
- * em recheck e o enrollment morria com `action_turn_never_completed` — o lead
- * nunca recebia, e o motivo registrado era falso. Medido em produção
- * (2026-08-18): enrollment `dead` no nó de abertura, com o worker vivo e o turno
- * apenas esperando a janela.
- *
- * Com o backoff de `atrasoDoRecheck`, este orçamento cobre ~11h — mais que a
- * maior noite fechada — e ainda custa poucos ticks. O dead-man continua
- * existindo: worker realmente morto termina em `dead`, só que depois de uma
- * espera que não confunde noite com defeito.
- *
- * ⚠️ E SUBIR O NÚMERO NÃO É A DEFESA — a defesa é `EVENTO_ACAO_ADIADA`.
- * Aumentar o teto só compra tempo contra a espera mais longa que alguém
- * configurou, e essa espera não tem teto: as horas e os dias da janela
- * anti-ban são knobs por canal (uma noite de sábado com domingo fechado já dá
- * 33h), e a faixa de envio do agente permite um único dia da semana (159h).
- * Contra um orçamento fixo, esse jogo não se ganha. O que o resolve é o turno
- * DIZER que está estacionado, e o contador medir só a ociosidade depois disso
- * — ver `rechecksOciososDaAcao` logo abaixo.
  */
 export const MAX_ACTION_RECHECKS = 14;
 
-/**
- * Quanto esperar até o próximo recheck da ação: 5min dobrando até 1h.
- *
- * Exponencial e não fixo porque as duas causas de espera têm escalas
- * diferentes: turno em voo volta em segundos (os primeiros rechecks são
- * curtos), janela fechada volta em horas (e aí não faz sentido perguntar de 5
- * em 5 minutos por 9 horas).
- */
+/** Quanto esperar até o próximo recheck da ação: 5min dobrando até 1h. */
 export function destinoJaPreenchido(lead: LeadFacts, saveTo: ReplySaveTo): boolean {
   if (saveTo.kind === "contact_name") return Boolean(lead.contact_name?.trim());
   const v = lead.custom_fields?.[saveTo.key];
@@ -217,34 +173,16 @@ export function atrasoDoRecheck(rechecksJaFeitos: number): number {
 /**
  * O evento que o turno grava quando o envio foi ADIADO para um instante CONHECIDO
  * — janela fechada (anti-ban, ou a faixa do próprio agente), e não defeito.
- *
- * É PROVA DE VIDA, e essa é a razão de ele existir. O dead-man da ação mede
- * "rechecks sem o turno fechar", e essa medida não distingue duas situações
- * opostas: o worker morreu, e o worker está vivo e o envio está estacionado
- * até a janela abrir. Enquanto o adiamento era silencioso, as duas só se
- * pareciam — e o orçamento de ~11h de `MAX_ACTION_RECHECKS` era gasto por
- * espera legítima, matando o enrollment com um motivo falso
- * (`action_turn_never_completed`) enquanto o envio ainda ia acontecer.
  */
 export const EVENTO_ACAO_ADIADA = "action_deferred";
 
 /**
  * O turno de classificar rodou e o cliente ainda não tinha respondido ao envio
- * do fluxo — o nó segue esperando até a carência. Sem esta linha, o dossiê
- * mostrava "Pediu ao agente para interpretar a resposta" e mais nada por até a
- * carência inteira: parecia travado. Não é passo (a chave não é `${nó}:${passo}`),
- * então nenhum guarda de ocupação do motor a conta.
+ * do fluxo — o nó segue esperando até a carência.
  */
 export const EVENTO_CLASSIFICACAO_ESPERANDO = "classify_waiting";
 
-/**
- * Rechecks ociosos da ação NESTA estadia — o número que o dead-man deve medir.
- *
- * Idêntico a `occupancyEventCount` enquanto não houver adiamento (o dead-man
- * continua exatamente tão severo com worker morto quanto antes); a diferença é
- * que ele PARA no último `action_deferred`. Cada adiamento é uma prova de vida
- * nova, e o que se conta é a ociosidade DEPOIS dela.
- */
+/** Rechecks ociosos da ação NESTA estadia — o número que o dead-man deve medir. */
 export function rechecksOciososDaAcao(events: EnrollmentEventRef[], nodeId: string): number {
   let n = 0;
   for (let i = events.length - 1; i >= 0; i--) {
@@ -258,10 +196,7 @@ export function rechecksOciososDaAcao(events: EnrollmentEventRef[], nodeId: stri
 
 /**
  * O turno de envio desta estadia saiu da fila SEM rodar: a organização foi
- * suspensa e `fn_org_parada_descarta_fila` (migration 0501) o falhou, gravando
- * este evento. Não é defeito do worker, então não conta para o dead-man (ver
- * `rechecksOciososDaAcao`), e o motor enfileira um turno novo na reativação —
- * o claim não entrega a inscrição enquanto a org está parada.
+ * suspensa e `fn_org_parada_descarta_fila` (migration 0501) o falhou, gravando …
  */
 export const EVENTO_TURNO_DESCARTADO = "turn_discarded";
 
@@ -278,11 +213,7 @@ export function turnoDaAcaoDescartado(events: EnrollmentEventRef[], nodeId: stri
 
 /**
  * Dead-man do PLANO de tempo: rechecks tolerados no `trigger` esperando o turno
- * de planejamento voltar. Menor que o da ação (3 × 5min ≈ 15min) e com desfecho
- * OPOSTO — aqui o fluxo SEGUE sem plano, nunca morre. Um planejador de tempo
- * indisponível não pode matar o follow-up: sem ele o fluxo ainda funciona
- * inteiro (cai no máximo de cada espera, que é o comportamento anterior);
- * matar o enrollment trocaria uma degradação por uma perda.
+ * de planejamento voltar.
  */
 export const MAX_PLAN_RECHECKS = 3;
 
@@ -295,18 +226,6 @@ export type EdgeMatch =
 /**
  * Qual saída de um nó de classificação leva à classe `classe` — resolvendo os
  * dois dialetos (nó v1 casa por texto, nó migrado casa pelo id estável do ramo).
- *
- * Existe como função porque a MESMA pergunta é feita em dois pontos do caminho
- * de execução: aqui, quando o prazo vence sem resposta, e no `turn-bridge`,
- * quando o modelo classifica. Consertar só um dos dois deixava o fluxo migrado
- * roteando certo para quem responde e errado, em silêncio, para quem não
- * responde — que num follow-up é o caso mais comum. Achado pelo DevVivo na
- * revisão: eu tinha ensinado o `selectEdge` a casar ramo e usado isso só no
- * `condition`.
- *
- * Casa por rótulo E por id de propósito: `no_reply` é reservado (id `no_reply`,
- * rótulo "Sem resposta"), e uma classe do usuário é achada pelo texto que ele
- * escreveu.
  */
 export function classEdgeMatch(
   node: Extract<FlowNode, { type: "ai_classify" | "match_reply" }>,
@@ -350,11 +269,7 @@ export function selectEdge(edges: FlowEdge[], from: string, match: EdgeMatch): F
 
 /**
  * A `wait` node is entered twice: once to start the timer (writes the
- * generic step event), once after `next_eval_at` elapses to advance. Both
- * ticks see the SAME node (current_node_id unchanged) with `steps_taken`
- * incrementing by exactly 1 on every applied step (engine.ts) — so "did we
- * already start this wait" is exactly "does the event for the PRIOR step on
- * this node exist".
+ * generic step event), once after `next_eval_at` elapses to advance.
  */
 export function occupancyEventCount(events: EnrollmentEventRef[], nodeId: string): number {
   let n = 0;
@@ -365,11 +280,7 @@ export function occupancyEventCount(events: EnrollmentEventRef[], nodeId: string
   return n;
 }
 
-/**
- * O turno de envio desta estadia no `action` já fechou (`action_sent`).
- * Se o enrollment ainda aponta pro action, foi corrida com `action_recheck`
- * (ou update perdido no completeTurn) — o motor deve avançar, não rechecar.
- */
+/** O turno de envio desta estadia no `action` já fechou (`action_sent`). */
 export function actionTurnCompleted(events: EnrollmentEventRef[], nodeId: string): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
     if (events[i]!.node_id !== nodeId) break;
@@ -409,11 +320,6 @@ export function resolveWaitPhase(events: EnrollmentEventRef[], nodeId: string, s
 /**
  * Piso do inbound que casa neste `match_reply`: o instante em que a espera
  * começou, não o `updated_at` da inscrição.
- *
- * O `inbound_woke` (e qualquer tick depois) regrava `updated_at`. Usar essa
- * coluna como piso esconde a mensagem que ACORDOU a espera — ela chegou
- * segundos antes do wake. `wait_started.payload.next_eval_at` é park+graça,
- * então park = next_eval_at − grace_timeout_ms.
  */
 export function pisoDoInboundDaEspera(
   node: Extract<FlowNode, { type: "match_reply" }>,
@@ -435,9 +341,7 @@ export function pisoDoInboundDaEspera(
 
 /**
  * Passos é número, mas o formulário gravou por meses o que se DIGITAVA — texto.
- * Com `"3"`, `gte` nunca era verdadeiro e `neq` sempre era: a regra aparecia
- * pronta no card e decidia sozinha. Lê o número que a pessoa escreveu; texto que
- * não é número segue como está (e o publish o recusa).
+ * Com `"3"`, `gte` nunca era verdadeiro e `neq` sempre era:
  */
 function valorDePassos(value: string | number): string | number {
   if (typeof value === "number") return value;
@@ -448,32 +352,13 @@ function valorDePassos(value: string | number): string | number {
 
 /**
  * Os eventos que gravam a classe com que o lead SAIU de um `ai_classify` — a
- * fonte do "Desfecho do passo anterior". São dois escritores e um só campo
- * (`payload.class`):
- *   - `ai_classified`: a ponte, quando o modelo classificou a resposta;
- *   - `node_advanced` com `class`: o motor, quando a carência venceu sem
- *     resposta e o lead saiu por `no_reply` (`case "ai_classify"` abaixo).
- * Até o turno de classificar parar de concluir `no_reply` sozinho, só o
- * primeiro existia; sem o segundo, "Sem resposta" deixava o desfecho `null` (ou
- * o de uma volta anterior) e a condição mudava de ramo em silêncio.
+ * fonte do "Desfecho do passo anterior".
  */
 const EVENTOS_DE_DESFECHO = new Set(["ai_classified", "node_advanced"]);
 
 /**
  * O desfecho do último passo que DECIDIU algo: a classe com que o lead saiu do
- * `ai_classify` mais recente da inscrição — pelo modelo ou pela carência vencida.
- * `null` quando ainda não houve classificação (fluxo que nunca passou por um
- * `ai_classify`, ou classificação que terminou sem classe).
- *
- * ⚠️ Este dado existia como CONTRATO (o rótulo "Desfecho do passo anterior" está
- * em `vocabulario.ts`, o campo está no enum do `graph-schema.ts` e a tela o
- * oferece) e não como dado: o motor montava `LeadFacts.last_outcome` como `null`
- * FIXO em `engine.ts`, então a condição escrita com ele era decorativa — o dono
- * da VPS montava o filtro e o follow-up ignorava. Era pior com `neq`, porque
- * `null !== "x"` é `true` e o fluxo mandava TODO lead pelo ramo da negativa.
- *
- * `events` chega na ordem do banco (`created_at` ascendente) — o ÚLTIMO evento de
- * classificação é o desfecho vigente, não importa quantos passos atrás ele ficou.
+ * `ai_classify` mais recente da inscrição — pelo modelo ou pela carência vencida. …
  */
 export function ultimoDesfechoDe(events: EnrollmentEventRef[]): string | null {
   for (const evento of [...events].reverse()) {
@@ -495,8 +380,7 @@ function evaluateCheck(
   agora: Date,
 ): boolean {
   // A regra de data sai ANTES de tudo: ela não tem valor "atual" comparável
-  // pelos operadores comuns, e `custom_fields` é jsonb — qualquer coisa pode
-  // estar lá. Campo ausente ou ilegível responde `false`, nunca `true`.
+  // pelos operadores comuns, e `custom_fields` é jsonb — qualquer coisa pode …
   if (check.field === "lead_date") {
     if (!ehOpDeData(check.op) || !check.key) return false;
     return avaliarDataRelativa({
@@ -526,17 +410,6 @@ function evaluateCheck(
   }
 
   // ⚠️ Desconhecido não satisfaz NEGAÇÃO.
-  //
-  // Sem esta linha, `neq` comparava `null` com o valor e respondia `true` — ou
-  // seja, "não foi X" valia para TODO lead, inclusive o que nunca foi
-  // classificado. É a segunda metade do defeito do "Desfecho do passo anterior":
-  // com o campo alimentado, o lead cujo `ai_classify` ainda não rodou (ou que
-  // terminou sem classe) passaria por qualquer condição escrita como negação, e
-  // o fluxo seguiria pelo ramo errado em silêncio.
-  //
-  // `eq` e `contains` já eram falsos com `null` — negar não pode ser a única
-  // porta que a ausência de dado abre. Ausência não prova a negativa: um lead
-  // sem classificação não é um lead "que não foi hot".
   if (actual === null) return false;
   const expected = check.field === "steps_taken" ? valorDePassos(check.value) : check.value;
   switch (check.op) {
@@ -555,9 +428,7 @@ function evaluateCheck(
 
 /**
  * Exportada para a revalidação imediatamente antes do envio
- * (`condicao-antes-do-envio.ts`): a mesma função, nunca uma segunda régua —
- * duas avaliações da mesma condição que pudessem divergir seriam pior que
- * nenhuma revalidação.
+ * (`condicao-antes-do-envio.ts`):
  */
 export function evaluateCondition(
   config: Extract<FlowNode, { type: "condition" }>["config"],
@@ -570,16 +441,7 @@ export function evaluateCondition(
 
 /**
  * Pure per-node decision. `waitElapsed` is resolved by the engine (via
- * `resolveWaitPhase` against real events) BEFORE calling this — optional so
- * non-`wait`/`ai_classify` calls don't need to pass it. For `ai_classify` it
- * means "a classify turn was already enqueued for this occupancy of the node"
- * (same prior-step-event check as `wait`) — re-entering with it `true` means
- * EITHER `grace_timeout_ms` elapsed without a completed classification OR
- * reactivity (Task 5.2, `lib/followup/reactivity.ts`) woke the node early
- * because an inbound reply arrived. `wokeEarly` is the signal that
- * disambiguates the two (own marker event, distinct from the
- * `classify_enqueued` event `waitElapsed` checks): `true` re-enqueues a fresh
- * classify turn with the real reply instead of auto-advancing via `no_reply`.
+ * `resolveWaitPhase` against real events) BEFORE calling this — optional so …
  */
 export function processNode(input: {
   node: FlowNode;
@@ -591,10 +453,10 @@ export function processNode(input: {
   wokeEarly?: boolean;
   /** Last inbound `messages.body` for this contact/conversation — engine loads on `match_reply` + wokeEarly. */
   lastInboundBody?: string;
-  /** action occupancy guard: a `turn_enqueued` event for THIS stay on the action node already
-   *  exists (an entry/recheck happened before). Resolved by the engine via `resolveWaitPhase`
-   *  — same prior-step-event check as `wait`. When true, the send turn is in flight: DON'T
-   *  re-enqueue (a second job_id would bypass the send sink's (job_id,seq) dedup → dup message). */
+  /**
+   * action occupancy guard: a `turn_enqueued` event for THIS stay on the action node already
+   * exists (an entry/recheck happened before).
+   */
   actionEnqueued?: boolean;
   /** action dead-man counter: number of events already accumulated on this action node — used to
    *  bound rechecks so a turn that never completes routes to `dead` instead of looping forever. */
@@ -643,12 +505,7 @@ export function processNode(input: {
       if (!edge) return { kind: "fail", error: `trigger node "${node.id}" has no outbound edge` };
 
       // ACIONAMENTO: é aqui que o plano de tempo do fluxo inteiro é decidido, uma
-      // única vez, antes do primeiro passo. Fluxo sem espera adaptativa e
-      // enrollment que já tem plano seguem direto — nenhum custo de modelo, e o
-      // comportamento de antes desta feature fica intacto.
-      // `?? null` de propósito: a coluna chega `null` do banco e `undefined` de
-      // um snapshot montado antes da migration 0144 — os dois querem dizer "sem
-      // plano ainda", e tratar só um deles pularia o planejamento em silêncio.
+      // única vez, antes do primeiro passo.
       const precisaPlanejar = (smartWaits?.length ?? 0) > 0 && (enrollment.timing_plan ?? null) === null;
       if (!precisaPlanejar) {
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -666,9 +523,7 @@ export function processNode(input: {
 
     case "wait": {
       // Resposta do lead corta a espera: o timer é teto (ninguém respondeu),
-      // não um atraso obrigatório depois de cada envio. Vale também com horário
-      // (`ate_o_horario`): ele segura o toque PROATIVO, não a resposta a quem
-      // acabou de escrever.
+      // não um atraso obrigatório depois de cada envio.
       if (wokeEarly) {
         const edge = selectEdge(edges, node.id, { type: "always" });
         if (!edge) return { kind: "fail", error: `wait node "${node.id}" has no outbound edge after elapsing` };
@@ -677,16 +532,7 @@ export function processNode(input: {
       const janelaDoNo =
         node.config.mode === "fixed" ? janelaDaEspera(node.config.ate_o_horario, lead.fuso) : null;
       if (!waitElapsed) {
-        // Adaptativo: o instante vem do plano decidido no acionamento. Sem plano
-        // legível para ESTE nó (enrollment anterior à feature, fluxo v1, jsonb
-        // corrompido), cai no máximo — que era o comportamento único até aqui.
-        //
-        // O clamp é REFEITO aqui, contra o nó, mesmo a ponte já tendo clampado ao
-        // gravar: "quem decide o intervalo é o nó" só é invariante se valer na
-        // LEITURA. `timing_plan` é jsonb num banco que o self-hoster administra —
-        // uma linha editada à mão, ou um bug futuro que grave sem clampar,
-        // prenderia o lead muito além do que o operador configurou na tela, e
-        // ninguém veria. Custa uma comparação por espera.
+        // Adaptativo: o instante vem do plano decidido no acionamento.
         const planejada = node.config.mode === "smart" ? esperaPlanejadaDe(enrollment.timing_plan, node.id) : null;
         const durationMs =
           node.config.mode === "fixed"
@@ -695,13 +541,10 @@ export function processNode(input: {
               ? node.config.max_ms
               : clampEspera(planejada.escolhido_ms, node.config.min_ms, node.config.max_ms).escolhido_ms;
         // Espera imune dorme: o status tira a inscrição do alcance da
-        // reatividade (que decide por status, sem carregar o grafo) e libera o
-        // slot único anti-spam enquanto ela espera. Quem a acorda continua sendo
-        // o `next_eval_at` abaixo, pelo mesmo claim — não há segundo agendador.
+        // reatividade (que decide por status, sem carregar o grafo) e libera o …
         const imune = node.config.mode === "fixed" && node.config.immune_to_reply === true;
         // Horário da espera (`ate_o_horario`): o fim que cai de noite ou num dia
-        // fechado vai para a próxima abertura JÁ AQUI, na entrada — a fila mostra
-        // o instante verdadeiro do próximo passo, não as 24 h cruas.
+        // fechado vai para a próxima abertura JÁ AQUI, na entrada — a fila mostra …
         return {
           kind: "wait",
           next_eval_at: primeiroInstanteNoHorario(new Date(clock().getTime() + durationMs), janelaDoNo),
@@ -709,9 +552,7 @@ export function processNode(input: {
         };
       }
       // E é conferido de novo na SAÍDA. O fim calculado na entrada não é a única
-      // origem do relógio: retomar uma pausa devolve o restante, e adiar grava a
-      // hora que a pessoa escolheu — os dois podem cair fora do horário. Fora
-      // dele, a espera continua até a abertura (custa um tick, como um recheck).
+      // origem do relógio:
       const agora = clock();
       const abertura = primeiroInstanteNoHorario(agora, janelaDoNo);
       if (abertura.getTime() > agora.getTime()) {
@@ -726,13 +567,9 @@ export function processNode(input: {
     case "condition": {
       if (node.config.branching === "per_check") {
         // "Uma saída por regra": a PRIMEIRA regra que passa manda, e a ordem da
-        // lista é a precedência — a mesma ordem que o usuário vê no formulário.
-        // Duas regras verdadeiras não podem sortear caminho; `combinator` não
-        // é consultado aqui, porque nesse modo a regra não vota, ela roteia.
+        // lista é a precedência — a mesma ordem que o usuário vê no formulário. …
         const hitId = node.config.checks.find((c) => c.id !== undefined && evaluateCheck(c, lead, clock()))?.id;
         // Nenhuma regra passou -> o ramo obrigatório 'else', que na aresta é `always`.
-        // `selectEdge` também cai nele quando o usuário deixou um ramo sem ligar:
-        // sair pela saída de escape é ruim, ficar preso no nó é pior.
         const edge =
           hitId === undefined
             ? selectEdge(edges, node.id, { type: "always" })
@@ -754,14 +591,11 @@ export function processNode(input: {
     case "ai_classify": {
       if (!waitElapsed || wokeEarly) {
         // 1ª entrada (waitElapsed=false) OU reactivity acordou cedo com uma
-        // resposta real (wokeEarly=true, mesmo com waitElapsed=true — o marker
-        // de reactivity é o desempate): reenfileira classify. Nunca conta como
-        // 'no_reply' quando existe reply de verdade em voo.
+        // resposta real (wokeEarly=true, mesmo com waitElapsed=true — o marker …
         return { kind: "enqueue_turn", purpose: "classify", wake_status: "waiting_reply" };
       }
       // grace_timeout_ms venceu sem turno de classificação concluído — classifica
-      // como 'no_reply' SEM chamar o LLM (onda 5, critério 2); selectEdge já cai
-      // no fallback 'always' se não houver aresta 'no_reply' explícita.
+      // como 'no_reply' SEM chamar o LLM (onda 5, critério 2);
       const edge = selectEdge(edges, node.id, classEdgeMatch(node, NO_REPLY_BRANCH_ID));
       if (!edge) return { kind: "fail", error: `ai_classify node "${node.id}" has no edge for class "no_reply" (fallback also missing)` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock(), class: NO_REPLY_BRANCH_ID };
@@ -803,8 +637,7 @@ export function processNode(input: {
       if (wokeEarly) {
         const body = (lastInboundBody ?? "").trim().toLowerCase();
         // inbound_woke sem texto desta pergunta (piso excluiu o "." que
-        // enfileirou o menu) NÃO é ALWAYS nem no_reply — senão o fluxo
-        // dispara o cardápio inteiro no mesmo request.
+        // enfileirou o menu) NÃO é ALWAYS nem no_reply — senão o fluxo …
         if (!body) {
           if (!waitElapsed) {
             return {
@@ -883,9 +716,7 @@ export function processNode(input: {
 
     case "collect": {
       // Nó de COLETA do fluxo de atendimento (surface=atendimento). Perguntar e
-      // gravar é responsabilidade do executor in-turn; no relógio do follow-up
-      // ele é passagem (segue pela aresta única). Um fluxo de retomada não
-      // deveria usar este nó — o publish é quem recorta isso.
+      // gravar é responsabilidade do executor in-turn;
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `collect node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -901,12 +732,7 @@ export function processNode(input: {
 
     case "action": {
       // At-most-once send: enqueue the turn EXACTLY ONCE per occupancy. First entry
-      // (no prior occupancy event) enqueues; a recheck fired while the turn is still in
-      // flight — completeTurnForEnrollment (turn-bridge) hasn't advanced the enrollment
-      // yet — must NOT re-enqueue. Mirrors the wait/ai_classify guard (resolveWaitPhase),
-      // which the action node lacked (steps_taken increments every recheck, so the
-      // `${node}:${steps}` idempotency_key was a FRESH key each tick → a 2nd job → a 2nd
-      // real send that the send sink's (job_id,seq) dedup can't catch).
+      // (no prior occupancy event) enqueues;
       if (!actionEnqueued && !actionCompleted) {
         if (
           proximo?.type === "match_reply" &&
@@ -930,8 +756,7 @@ export function processNode(input: {
         return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
       }
       // Dead-man: the turn never completed. Rechecks count THIS occupancy only
-      // (`occupancyEventCount`) so a `repeat` that volta no mesmo nó de ação não
-      // herda o orçamento das voltas anteriores.
+      // (`occupancyEventCount`) so a `repeat` that volta no mesmo nó de ação não …
       if ((actionRecheckCount ?? 0) >= MAX_ACTION_RECHECKS) {
         return { kind: "dead", reason: "action_turn_never_completed" };
       }
@@ -943,11 +768,7 @@ export function processNode(input: {
 
     case "internal_task": {
       // Lembrete interno (#1540): este nó NÃO enfileira turno de envio — é a
-      // diferença inteira da feature. Ele avança, e quem grava a tarefa é o
-      // engine ao aplicar o `advance` (`criarTarefaInterna`), guardado pelo
-      // MESMO idempotency_key do evento do passo: replay do tick não cria a
-      // segunda tarefa, e um fluxo "somente interno" não tem mensagem nenhuma
-      // para sair.
+      // diferença inteira da feature.
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `internal_task node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -955,11 +776,7 @@ export function processNode(input: {
 
     case "move_lead": {
       // #2065 — mover o card de etapa é PASSAGEM no relógio, como o
-      // `internal_task`: o nó avança pela aresta única e quem ESCREVE a etapa é
-      // o motor ao aplicar o `advance` (`db.moverLeadNoFunil`, que chama o
-      // `moveLeadHandler` da casa com o `lost_reason` do bloco, sem padrão
-      // escondido), guardado pelo idempotency_key do evento do
-      // passo — replay do tick não move o card duas vezes.
+      // `internal_task`:
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `move_lead node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };
@@ -967,8 +784,7 @@ export function processNode(input: {
 
     case "edit_lead_tag": {
       // #2065 — mesma passagem do `move_lead`: a tag nasce no motor, depois do
-      // evento do passo, com a MESMA trava. Nenhuma mensagem sai daqui (por isso
-      // este nó não está em `NOS_QUE_ENVIAM`).
+      // evento do passo, com a MESMA trava.
       const edge = selectEdge(edges, node.id, { type: "always" });
       if (!edge) return { kind: "fail", error: `edit_lead_tag node "${node.id}" has no outbound edge` };
       return { kind: "advance", next_node_id: edge.target, next_eval_at: clock() };

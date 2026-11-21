@@ -35,9 +35,7 @@ export function getAdapter(provider: ChannelProvider): ChannelAdapter {
 
 /**
  * Os providers cujo adapter sabe perguntar se um número TEM conta
- * (`numeroTemConta`). Derivado dos adapters, não de uma lista à mão: quem
- * implementar o método entra sozinho. É o que o SQL usa para escolher uma
- * conexão capaz de perguntar, sem nomear provider fora deste diretório.
+ * (`numeroTemConta`). Derivado dos adapters, não de uma lista à
  */
 export function provedoresQueConferemNumero(): ProviderDeMensagem[] {
   return (Object.keys(ADAPTERS) as ProviderDeMensagem[]).filter(

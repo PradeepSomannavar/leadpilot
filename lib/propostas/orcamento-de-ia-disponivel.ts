@@ -15,24 +15,7 @@ export interface OrcamentoDeIaDisponivel {
 
 /**
  * N5 — checagem SÓ DE LEITURA do orçamento de IA (nunca abre aviso na
- * Central; isso só acontece no caminho real de chamada de modelo,
- * `aplicarOrcamento`, lib/agent-engine/edge/llm/run-model-call.ts). Reusa a
- * MESMA regra pura (`decidirOrcamento`) para nunca divergir do que vai
- * acontecer de verdade se a pessoa tentar usar o assistente.
- *
- * Fidelidade à decisão real (não só "teto vs gasto"): o bloqueio exige aviso
- * prévio no mês (condição 7 de `decidirOrcamento`) — por isso `avisadoNesteMes`
- * é consultado de verdade, com o MESMO predicado do gate (`SQL_ORCAMENTO`:
- * `budget_warning` criado no mês). Passar `false` fixo, como seria tentador,
- * tornaria o 'bloquear' inalcançável e a checagem sempre disponível.
- *
- * Falha aberta: erro de leitura nunca bloqueia a tela — degrada para
- * "disponível", igual a `aplicarOrcamento` (toda condição ambígua resolve
- * para não bloqueia).
- *
- * ⚠️ Quem chama passa client com EXECUTE na `fn_gasto_de_ia_do_mes` (só
- * service_role tem — revogado de public/anon/authenticated no baseline).
- * A rota usa `createAdminClient()` com filtro explícito de organization_id.
+ * Central;
  */
 export async function orcamentoDeIaDisponivel(
   db: SupabaseClient,

@@ -1,22 +1,4 @@
-/**
- * A credencial de conversões da organização — lida e decifrada.
- *
- * Mora na fronteira, não no transporte, porque a TABELA é agnóstica: a mesma
- * linha serve qualquer plataforma, mudando só o slug. Fosse dentro de `meta/`, a
- * segunda plataforma copiaria a leitura — e cópia de leitura de credencial é
- * onde nasce o bug de ler a linha da organização errada.
- *
- * ⚠️ SEMPRE COM `organization_id` NO FILTRO. É a lição da #236, que custou caro
- * em `channel_sessions`: identificador de provider não é único por instalação, e
- * uma busca sem a organização casava duas linhas, o `maybeSingle()` devolvia
- * `null` com erro `PGRST116` descartado, e as duas organizações passavam a
- * operar pela conta de outra. Aqui o índice único é `(organization_id, platform)`
- * e o filtro repete a organização — banco e código dizendo a mesma coisa.
- *
- * ⚠️ EXIGE O ADMIN CLIENT. `ad_platform_connections` tem RLS ligada e ZERO
- * policies, com grants revogados de anon/authenticated (migration 0213). Pelo
- * client de sessão isto não devolve nada — nem erro, só vazio.
- */
+/** A credencial de conversões da organização — lida e decifrada. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -26,11 +8,7 @@ import type { CredencialDeConversao, PlataformaDeAnuncio } from "./types";
 
 /**
  * Por que cada ausência tem um nome próprio: elas pedem coisas diferentes de
- * quem lê a tela. "Nunca conectou" é um convite a conectar; "desligou" é
- * lembrete de que a pausa foi decisão de alguém; "cifra indisponível" é problema
- * de INSTALAÇÃO (a chave mestra não está no ambiente) e nenhum clique na tela da
- * organização resolve. Colapsar os três em "não configurado" mandaria o operador
- * refazer um cadastro que já está certo.
+ * quem lê a tela. "Nunca conectou" é um convite a conectar;
  */
 export type MotivoSemCredencial =
   | "leitura_indisponivel"
@@ -48,8 +26,7 @@ export async function lerCredencial(
   plataforma: PlataformaDeAnuncio,
   /**
    * A compra usa `google_conversion_action_id`; um envio de ETAPA leva a ação
-   * da própria regra (0436) e não precisa dela. Sem esta opção, a organização
-   * que só configurou etapas teria todo envio recusado como incompleto.
+   * da própria regra (0436) e não precisa dela.
    */
   opcoes: { exigirAcaoDeVenda?: boolean } = {},
 ): Promise<LeituraDeCredencial> {
@@ -91,11 +68,7 @@ export async function lerCredencial(
   if (!linha.enabled) return { ok: false, motivo: "conexao_desabilitada" };
 
   // O que conta como "completo" varia por plataforma: a Meta guarda token
-  // direto em `dataset_id`/`access_token_encrypted`; o Google guarda refresh
-  // token + os três identificadores nas colunas `google_*` (migration 0307).
-  // Um `if` por linha, não um schema comum, porque forçar as duas formas no
-  // mesmo par de colunas é o que produziria a "correção" errada no dia em que
-  // uma terceira plataforma chegasse com uma forma diferente das duas.
+  // direto em `dataset_id`/`access_token_encrypted`;
   if (plataforma === "google_ads") {
     if (
       !linha.google_refresh_token_encrypted ||
@@ -112,8 +85,7 @@ export async function lerCredencial(
       credencial: {
         datasetId: linha.google_customer_id,
         // Vazio de propósito: o access token do Google expira em ~1h e é
-        // derivado a cada envio pelo PRÓPRIO transporte, a partir do refresh
-        // token em `google` — ver o cabeçalho de `CredencialDeConversao`.
+        // derivado a cada envio pelo PRÓPRIO transporte, a partir do refresh …
         accessToken: "",
         testEventCode: linha.test_event_code,
         google: {
@@ -134,9 +106,7 @@ export async function lerCredencial(
   }
 
   const token = await decryptWebhookSecret(admin, linha.access_token_encrypted);
-  // Decifrar falha quando a GUC da chave mestra não está no ambiente. Devolver
-  // "sem conexão" aqui faria a tela pedir para reconectar — e o novo cadastro
-  // falharia igual, porque o problema é da instalação e não do cadastro.
+  // Decifrar falha quando a GUC da chave mestra não está no ambiente.
   if (!token) return { ok: false, motivo: "cifra_indisponivel" };
 
   return {
@@ -146,9 +116,7 @@ export async function lerCredencial(
       accessToken: token,
       testEventCode: linha.test_event_code,
       // Página / WABA da organização (#2098) — só aqui, no ramo Meta, porque é
-      // a única plataforma que cobra essa identidade em `user_data`. Uma
-      // leitura a mais por envio, e só depois que a conexão existe: quem nunca
-      // conectou não paga a chamada.
+      // a única plataforma que cobra essa identidade em `user_data`.
       meta: await lerIdentidadeDaMeta(admin, organizationId),
     },
   };

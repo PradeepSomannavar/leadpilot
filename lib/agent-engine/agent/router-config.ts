@@ -1,14 +1,6 @@
 /**
  * Loader do Intent Router (Fase 3 do épico harness — spec 2026-07-23,
- * migration 0085). `ai_routers`/`ai_router_members` são tabelas EDITÁVEIS
- * (não versão+ponteiro como ai_agents): mutação vem auditada por trigger.
- *
- * Contrato:
- *   - resolvido no início de CADA turno (zero cache de processo);
- *   - no máximo 1 router ativo por channel_session (índice parcial da 0085);
- *   - sem router ativo para a sessão ⇒ null (fluxo atual, sem router, segue igual);
- *   - leitura DEFENSIVA do `config` jsonb: shape errado cai no default e
- *     nunca derruba o turno.
+ * migration 0085).
  */
 import type pg from 'pg';
 import { CLASSIFIER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from '@/lib/ai/classifier-context';
@@ -28,11 +20,6 @@ export interface RouterMember {
   /**
    * O PÚBLICO que a versão publicada do agente declara no `trigger_config`
    * (#3722, fatia 2). `null`/ausente = atende todo mundo.
-   *
-   * Lido na MESMA consulta dos membros (o join com a versão publicada), e não
-   * numa segunda: quem não declara público não paga consulta extra por turno.
-   * Lista torta vira `null` pela régua de `publico-do-gatilho.ts` — a mesma de
-   * todo o resto.
    */
   publico?: PublicoDoAgente | null;
   /**
@@ -42,8 +29,7 @@ export interface RouterMember {
   flowPointerId?: string | null;
   /**
    * Funil/etapa de DESTINO desta intenção (#2155): quando casa, o card sai do
-   * funil de entrada e vai para o funil do produto (mesma transferência das
-   * automações). `null`/ausente = só roteia o agente, como antes.
+   * funil de entrada e vai para o funil do produto (mesma transferência das …
    */
   destinationPipelineId?: string | null;
   destinationStageId?: string | null;
@@ -54,23 +40,10 @@ export interface LoadedRouter {
   name: string;
   /**
    * `null` = "Automático": o seam decide (painel de provedores, senão o padrão
-   * da organização). NUNCA um id fixo aqui — o seam trata o modelo do call site
-   * como knob de ambiente, que vence o padrão da org, e um `claude-haiku-4-5`
-   * fixo ia para o endpoint da OpenAI numa org só-OpenAI: toda classificação
-   * falhava com "modelo inexistente".
+   * da organização).
    */
   classifierModel: string | null;
-  /**
-   * Provedor do classificador, quando o roteador escolhe um diferente do da org.
-   *
-   * O modelo sozinho não basta: `resolveOrgLlmConfig` decide o provedor por
-   * `organizations.settings.llm.provider`, então gravar só `classifier_model`
-   * com um id de outro provedor manda o modelo para a casa errada. Uma
-   * organização com provedor Anthropic e crédito só na OpenAI ficava sem saída
-   * — o classificador falhava e TODO turno caía no fallback.
-   *
-   * `null` = usa o provedor da organização (o comportamento de antes).
-   */
+  /** Provedor do classificador, quando o roteador escolhe um diferente do da org. */
   classifierProvider: string | null;
   sticky: boolean;
   minConfidence: number;
@@ -78,15 +51,7 @@ export interface LoadedRouter {
   fallbackAgentId: string | null;
   /**
    * A frase que o CLIENTE lê quando o classificador troca quem atende sozinho
-   * (#4363, `ai_routers.passagem_ao_cliente`). `null` = desligada, e o turno
-   * segue como antes: a troca é silenciosa e quem se apresenta é o agente novo.
-   *
-   * Vazio depois do `trim` vale como `null`: um PATCH antigo não pode virar
-   * mensagem em branco no WhatsApp do cliente. O teto é o mesmo CHECK da
-   * coluna (1200), repetido aqui para o dublê que monta o roteador à mão.
-   *
-   * Opcional no TIPO porque os dublês de teste montam o roteador antes desta
-   * coluna existir: ausente lê como desligado, igual a `null`.
+   * (#4363, `ai_routers.passagem_ao_cliente`).
    */
   passagemAoCliente?: string | null;
   /** Regras administrativas por remetente; validadas antes de escolher o agente. */
@@ -108,11 +73,7 @@ export const LIMITE_DA_PASSAGEM_AO_CLIENTE = 1200;
 
 /**
  * A frase da passagem automática, pronta para uso — ou `null` quando não há
- * frase. Três coisas numa função só, porque cada uma já foi um defeito em
- * outro lugar do produto: `''` e espaço em branco são DESLIGADO (nunca uma
- * mensagem vazia no WhatsApp do cliente), texto acima do teto da coluna é
- * cortado em vez de fazer o turno falhar, e o resto vai como o dono escreveu —
- * sem interpretar `{{nome}}` nem nada: o texto é dele, não um template.
+ * frase.
  */
 export function normalizarPassagemAoCliente(texto: string | null | undefined): string | null {
   if (typeof texto !== 'string') return null;

@@ -1,21 +1,4 @@
-/**
- * FAQ markdown ingestion helpers.
- *
- * Supports two section marker styles (case-insensitive):
- *   ## Pergunta: / ## Resposta:
- *   ## P: / ## R:
- *
- * Optional YAML frontmatter (---) applies locale/tags defaults to all items
- * that do not specify their own.
- *
- * Example markdown:
- *   ---
- *   locale: pt-BR
- *   tags: [envio, prazo]
- *   ---
- *   ## Pergunta: Qual o prazo de entrega?
- *   ## Resposta: Entregamos em até 7 dias úteis.
- */
+/** FAQ markdown ingestion helpers. */
 
 export interface FaqItem {
   question: string;
@@ -37,9 +20,8 @@ interface Frontmatter {
 }
 
 /**
- * Extracts YAML-style frontmatter block (---…---).
- * Supports only `locale: <string>` and `tags: [a, b, c]` keys.
- * Returns defaults if frontmatter is absent or unparseable.
+ * Extracts YAML-style frontmatter block (---…---). Supports
+ * only `locale: <string>` and `tags:
  */
 function parseFrontmatter(md: string): { frontmatter: Frontmatter; body: string } {
   const defaultFm: Frontmatter = { locale: DEFAULT_LOCALE, tags: [] };
@@ -132,9 +114,7 @@ export function parseFaqMarkdown(md: string): FaqItem[] {
   return items;
 }
 
-/**
- * Formats a single FAQ item into a text chunk suitable for embedding.
- */
+/** Formats a single FAQ item into a text chunk suitable for embedding. */
 export function formatFaqChunk(item: FaqItem): string {
   const tagsStr = item.tags.length > 0 ? item.tags.join(", ") : "";
   return `Question: ${item.question}\nAnswer: ${item.answer}${tagsStr ? `\nTags: ${tagsStr}` : ""}`;

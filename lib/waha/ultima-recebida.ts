@@ -13,10 +13,6 @@ const SUFIXOS_INDIVIDUAIS = ["@c.us", "@s.whatsapp.net", "@lid"] as const;
 /**
  * Só endereço de conversa individual: `<digitos>@c.us`, `<digitos>@s.whatsapp.net`
  * ou `<digitos>@lid`. Devolve null para grupo, para vazio e para lixo.
- *
- * Checagem por sufixo e por dígitos, sem regex com alternância: o valor vem do
- * `external_id` gravado pelo webhook, e uma regex com retrocesso sobre string
- * hostil travaria o envio (o mesmo caso que `telefoneAlternativoDe` já fecha).
  */
 export function chatIndividualDaMensagem(chat: string | null): string | null {
   if (!chat) return null;
@@ -29,8 +25,6 @@ export function chatIndividualDaMensagem(chat: string | null): string | null {
 /**
  * O chat (já validado por `chatIndividualDaMensagem`) é de um número da ficha? Se não
  * for, o envio segue a regra de sempre, a mesma que `reply-address` mostra na tela.
- *
- * `@lid` não traz número para comparar e segue valendo: é o endereço que o WhatsApp deu.
  */
 export function chatSegueNaFicha(
   chat: string,
@@ -42,19 +36,7 @@ export function chatSegueNaFicha(
 
 /**
  * O chat da última mensagem recebida na conversa — só quando a ficha tem telefone
- * extra. Ficha sem extra devolve null SEM olhar as mensagens: quem não tem telefone
- * extra continua exatamente como antes.
- *
- * Por que a última RECEBIDA e não o principal: a pessoa escreve pelo número que
- * quer usar; a resposta tem de voltar pelo mesmo número, senão cai no principal da
- * ficha, que pode não ser o que ela usa nesta conversa. O endereço já está no
- * `external_id` do recebido (`chatIdFromWaMessageId`); nada novo é gravado.
- *
- * Número que saiu da ficha também devolve null (`chatSegueNaFicha`).
- *
- * Qualquer erro vira `null` com `warn`: o envio não pode cair por causa desta
- * leitura, e a regra de sempre é o recuo seguro. Vale também para a leitura do
- * principal: endereço não conferido não é usado.
+ * extra. Ficha sem extra devolve null SEM olhar as mensagens:
  */
 export async function chatIdDaUltimaRecebida(
   admin: SupabaseClient,

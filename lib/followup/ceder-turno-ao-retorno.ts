@@ -1,25 +1,4 @@
-/**
- * UMA VOZ SÓ quando o cliente volta.
- *
- * O drain do agente (`ai_agent.dispatch_requested` → `inbound_turn`) e o
- * gatilho `inbound_after_silence` acordam no MESMO inbound. Sem este skip,
- * o cliente recebe a mensagem do fluxo E a resposta do LLM.
- *
- * Fail-open: se a consulta falhar ou não der para AFIRMAR que o retorno
- * enrollaria, o turno segue. Calar o agente na dúvida deixa o cliente sem
- * ninguém — pior do que duas vozes pontuais.
- *
- * O predicado do buraco é o mesmo do produtor (`gapQualificaRetorno`). O
- * resto (humano, segmento, gate, slot vivo) também: pular o turno quando o
- * enroll NÃO aconteceria calaria o agente à toa.
- *
- * ⚠️ O gate do agente é `agenteDoGatilhoAutomatico` — a MESMA função que o
- * produtor chama, alimentada pelo MESMO `fluxoPedeAgente` do grafo publicado.
- * Perguntar só "algum agente arma este ponteiro?" é o gate ERRADO: fluxo de
- * texto fixo enrolla sem agente nenhum, e o silenciador que não sabe disso
- * deixa o LLM responder por cima da primeira mensagem do fluxo — as duas
- * vozes no mesmo retorno que este arquivo existe para evitar.
- */
+/** UMA VOZ SÓ quando o cliente volta. */
 import type pg from "pg";
 
 import { agenteDoGatilhoAutomatico, noDeGatilhoDoGrafo } from "./agent-followup-gate";
@@ -48,9 +27,7 @@ function tagsDe(raw: unknown): string[] {
   return raw.filter((t): t is string => typeof t === "string");
 }
 
-/**
- * `true` = não enfileirar `inbound_turn`; o follow-up de retorno fala.
- */
+/** `true` = não enfileirar `inbound_turn`; o follow-up de retorno fala. */
 export async function deveCederTurnoAoRetorno(
   pool: Pick<pg.Pool, "query">,
   pedido: PedidoDeCessao,
@@ -112,13 +89,7 @@ export async function deveCederTurnoAoRetorno(
     if (estado.is_group || estado.is_blocked || humanoNoComando(estado, agora)) return false;
 
     // O produtor costuma rodar ANTES deste drain: `aplicarEfeitosPosEntrada`
-    // drena o gatilho de retorno na própria requisição, logo depois de pedir o
-    // despacho, e o turno ainda espera o debounce. Costuma, não sempre — por
-    // isso a previsão abaixo. Quando rodou, a inscrição que ESTA mensagem
-    // criou já está viva, e a checagem de "vivos" abaixo a confundiria com
-    // outro fluxo ocupando o slot. O
-    // produtor grava o `message_id` no evento de inscrição: se ele existe, o
-    // fluxo já é a voz deste retorno.
+    // drena o gatilho de retorno na própria requisição, logo depois de pedir o …
     const { rows: inscritoPorEsta } = await pool.query(
       `select 1 from followup_enrollments e
          join followup_enrollment_events ev
@@ -131,10 +102,7 @@ export async function deveCederTurnoAoRetorno(
     );
     if (inscritoPorEsta[0]) return true;
 
-    // O produtor grava a inscrição e o evento dela em duas escritas. Um claim
-    // entre as duas não acha o evento acima, mas acha a inscrição viva — e ela
-    // nasceu de um retorno DEPOIS desta mensagem chegar: é a voz deste retorno
-    // (ou de uma mensagem seguinte da mesma rajada), não outro fluxo no slot.
+    // O produtor grava a inscrição e o evento dela em duas escritas.
     const { rows: vivos } = await pool.query<{ pointer_id: string; nasceu_depois: boolean | null }>(
       `select e.pointer_id, e.started_at >= m.created_at as nasceu_depois
          from followup_enrollments e

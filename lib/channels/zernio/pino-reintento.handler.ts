@@ -1,32 +1,4 @@
-/**
- * A BUSCA DAS COORDENADAS DE UM PINO que entrou só com o marcador.
- *
- * Medido em 29/09/2026: a API do canal não respondeu a tempo ("The operation was
- * aborted due to timeout", duas vezes), e o pino de um pedido confirmado ficou
- * como "📍 Location" — sem mapa na conversa e sem link para o entregador. Uma
- * busca feita minutos depois trouxe as coordenadas; este consumidor faz isso
- * sozinho e grava o pino como a ingestão o teria gravado (tipo `location`, corpo
- * com o link e, com a chave de Mapas, o endereço aproximado).
- *
- * Desde 27/10/2026 ele é também a ÚNICA busca pela API: a ingestão lê as
- * coordenadas do próprio webhook (`metadata.location`) e, quando elas não vêm,
- * não pergunta mais à API dentro da requisição — o provedor dá por falhada a
- * entrega que passa de 5 s (`./localizacao.ts`).
- *
- * O ritmo:
- * - espera 5 segundos antes da primeira tentativa. Antes era 1 minuto, porque a
- *   ingestão acabava de bater na API e falhar; agora a ingestão nem chama a API,
- *   e o que importa é chegar ANTES do turno do agente — que espera a rajada do
- *   cliente (`INBOUND_DEBOUNCE_MS`, 8 s por padrão) e confirma a cidade pelo
- *   pino. A espera continua maior que zero para o dreno escopado que roda dentro
- *   da requisição do webhook não pegar este evento ali;
- * - depois, a cada 2 minutos, até 15 minutos da ingestão; então desiste
- *   (`skipped`, nunca `error`: não é incidente — o agente já pede ao cliente que
- *   reenvie quando o pino não tem link). O `retry` do dreno não conta tentativa,
- *   então o limite é pelo relógio do evento.
- *
- * Nunca rebaixa: só grava se a mensagem ainda não for `location`.
- */
+/** A BUSCA DAS COORDENADAS DE UM PINO que entrou só com o marcador. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";

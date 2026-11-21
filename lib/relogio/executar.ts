@@ -40,16 +40,11 @@ async function enfileirarFollowup(job: FollowupJobRequest): Promise<void> {
 
 /**
  * O claim do worker só pega `next_eval_at <= agora`. `match_reply` estaciona
- * com 15 min de graça — o SIM do lead chega ANTES disso e o relógio passava
- * batido. Aqui lemos a última inbound (gêmeos de telefone inclusive) e
- * avançamos quem já respondeu.
+ * com 15 min de graça — o SIM do lead chega ANTES disso e o relógio passava …
  */
 export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: TickDeps): Promise<number> {
   // Org parada não avança fluxo (migration 0501 — o claim do motor também a pula).
-  // O corte é no banco, ANTES do `limit`: o embed `!inner` + o filtro de
-  // status. Filtrar só em memória deixaria as linhas da org parada (suspender não
-  // mexe nelas) ocuparem a janela de 40. Nunca uma lista de ids negada na URL —
-  // ela cortaria em `max_rows` sem aviso e a org parada voltaria a avançar fluxo.
+  // O corte é no banco, ANTES do `limit`:
   const { data, error } = await admin
     .from("followup_enrollments")
     .select("*, organizations:organization_id!inner(status)")
@@ -70,8 +65,7 @@ export async function aplicarRespostasQueChegaram(admin: SupabaseClient, deps: T
   for (const row of linhas) {
     const enrollment = row as EnrollmentRow;
     // Contato pessoal (spec 21, caminho 5 — follow-up morno): a resposta dele
-    // não move enrollment nenhum. Uma leitura por linha, e não um join: são no
-    // máximo 40 por tick, e o filtro já cortou a org parada no banco.
+    // não move enrollment nenhum. Uma leitura por linha, e não um join:
     const { data: contato, error: contatoErr } = await admin
       .from("contacts")
       .select("is_personal")
@@ -141,8 +135,7 @@ export async function executarTickDoRelogio(): Promise<{
     if (acordados > 0) {
       mexeu = true;
       // Sem esta linha o SIM que a ingestão do canal gravou e nenhum tick
-      // processou some do radar — o sintoma é "Aguardando resposta" com
-      // mensagem na inbox.
+      // processou some do radar — o sintoma é "Aguardando resposta" com …
       logger.info("[relogio] follow-up avancou por resposta inbound", { acordados });
     }
     const summary = await runFollowupTick(deps);

@@ -1,20 +1,6 @@
 import { z } from "zod";
 
-/**
- * O COLD CALL: uma fila de ligações sobre um funil comum do CRM.
- *
- * Nada de tabela nova. O funil de cold call é um funil como os outros, marcado em
- * `crm_pipelines.settings.cold_call`, e é lá que mora o roteiro. Cada resultado vira
- * uma mudança de etapa (ou um encerramento) e uma linha na timeline do lead. Assim o
- * quadro, as métricas e a importação de planilha continuam valendo sem nada a mais.
- *
- * A ligação sai pelo canal de voz do CRM quando ele está pareado, e pelo discador do aparelho
- * (`tel:`) quando não está (`caminhoDaLigacao`). Nos DOIS caminhos vale a regra da rota de voz
- * (`app/api/v1/voice/calls/route.ts`): quem pediu para não ser incomodado, o contato pessoal e o
- * anonimizado não recebem ligação (`motivoParaNaoLigar`).
- *
- * É módulo opcional da instalação, desligado por padrão (`cold_call` em `lib/instalacao/modulos.ts`).
- */
+/** O COLD CALL: uma fila de ligações sobre um funil comum do CRM. */
 export const ETAPAS_DO_COLD_CALL = [
   { slug: "na-fila", name: "In queue", is_won: false, is_lost: false },
   { slug: "nao-atendeu", name: "No answer", is_won: false, is_lost: false },
@@ -40,11 +26,7 @@ export const RESULTADOS = {
 
 export type ResultadoDaLigacao = keyof typeof RESULTADOS;
 
-/**
- * O rótulo de cada resultado que encerra o lead é o motivo da perda gravado. O banco só aceita
- * motivo canônico ou listado em `settings.lost_reasons` do funil
- * (`fn_validate_lost_reason_required`), então o funil precisa listar estes.
- */
+/** O rótulo de cada resultado que encerra o lead é o motivo da perda gravado. */
 export const MOTIVOS_DE_PERDA_DO_COLD_CALL: readonly string[] = Object.values(RESULTADOS).flatMap((r) =>
   "perde" in r ? [r.rotulo] : [],
 );
@@ -91,8 +73,7 @@ export function configDoFunil(settings: unknown): { roteiro: string } | null {
 
 /**
  * O roteiro com que o funil nasce. Neutro de propósito: vai para toda instalação, de qualquer
- * nicho, então não vende produto nenhum. As lacunas entre colchetes são preenchidas na ligação
- * (`linhasDoRoteiro`); `[o que você oferece]` fica para quem edita o roteiro.
+ * nicho, então não vende produto nenhum.
  */
 const ROTEIROS_PADRAO: Record<"pt" | "es" | "en", string> = {
   pt: `# Opening
@@ -141,8 +122,7 @@ const ROTEIROS_PADRAO: Record<"pt" | "es" | "en", string> = {
 
 /**
  * O roteiro inicial no idioma de quem cria o funil; o que não for espanhol nem inglês sai em
- * português. `string`, e não `Idioma`: o inglês ainda está em construção e não entra no tipo,
- * mas o roteiro dele já fica pronto para quando entrar.
+ * português. `string`, e não `Idioma`:
  */
 export function roteiroPadrao(idioma: string): string {
   return idioma === "es" ? ROTEIROS_PADRAO.es : idioma === "en" ? ROTEIROS_PADRAO.en : ROTEIROS_PADRAO.pt;
@@ -211,8 +191,7 @@ export type ComoTerminou = "recusada" | "sem_resposta" | "encerrada";
 
 /**
  * Como a ligação terminou, para o som e o aviso. Medido em produção: quando o lead recusa, o
- * WhatsApp avisa `user_ended`, o mesmo motivo de quando se desliga daqui. O que separa os dois
- * é quem encerrou e se chegou a ser atendida.
+ * WhatsApp avisa `user_ended`, o mesmo motivo de quando se desliga daqui.
  */
 export function comoTerminou(fim: { end_reason: string | null; atendida: boolean; porMim: boolean }): ComoTerminou {
   if (fim.porMim || fim.atendida) return "encerrada";
@@ -222,8 +201,7 @@ export function comoTerminou(fim: { end_reason: string | null; atendida: boolean
 
 /**
  * Por onde a ligação sai. O discador do aparelho é só para quando se SABE que não há canal de
- * voz: status que não voltou é `indefinido`, e tratá-lo como "sem voz" abria o discador do
- * computador com o chip conectado.
+ * voz:
  */
 export function caminhoDaLigacao(
   voz: { configured: boolean; paired: boolean } | null | undefined,
@@ -239,8 +217,7 @@ export function caminhoDaLigacao(
 
 /**
  * Por que este contato NÃO recebe ligação — a regra de `app/api/v1/voice/calls/route.ts`
- * (403 para bloqueado e pessoal, 422 para anonimizado), num lugar que a fila, o botão Ligar,
- * o discador `tel:` e a rota de resultado leem igual. `null` = pode ligar.
+ * (403 para bloqueado e pessoal, 422 para anonimizado), num lugar que a fila, o botão Ligar …
  */
 export type MotivoParaNaoLigar = "bloqueado" | "pessoal" | "anonimizado";
 
@@ -255,8 +232,7 @@ export function motivoParaNaoLigar(
 
 /**
  * Resultado de LIGAÇÃO só existe para quem pode receber ligação. A rota de resultado e a tela
- * (seletor, atalhos e Salvar) leem esta mesma resposta. "Tirado da fila" não é resultado de
- * ligação e não passa por aqui.
+ * (seletor, atalhos e Salvar) leem esta mesma resposta.
  */
 export function aceitaResultadoDaLigacao(naoLigar: MotivoParaNaoLigar | null | undefined): boolean {
   return !naoLigar;

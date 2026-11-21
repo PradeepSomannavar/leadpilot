@@ -1,12 +1,4 @@
-/**
- * O REGISTRO DOS ADAPTADORES DE COBRANÇA (spec cobrança do revendedor §6.4).
- *
- * Um só lugar monta o adaptador de produção: a chave lida a CADA uso pela
- * configuração (que só aceita o que a tela de Cobrança gravou) e a base de
- * teste, que só existe em bancada (loopback com o app em loopback). Stripe e
- * Asaas no mesmo contrato; o dublê de bancada atende os dois nos caminhos das
- * APIs reais: /v1 (Stripe) e /v3 (Asaas).
- */
+/** O REGISTRO DOS ADAPTADORES DE COBRANÇA (spec cobrança do revendedor §6.4). */
 import { chaveDoProvedor } from "@/lib/cobranca/configuracao";
 import { env } from "@/lib/env";
 

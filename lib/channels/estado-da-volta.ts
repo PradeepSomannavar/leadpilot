@@ -1,20 +1,4 @@
-/**
- * O ESTADO da conexão por um clique — o que vai ao provedor na ida e volta na URL.
- *
- * A volta da página de cadastro chega por navegação de outro site: o cookie de
- * sessão (Strict) não viaja, e a URL é a única coisa que liga a volta à ida.
- * Por isso a ida assina organização, pessoa e perfil do provedor, e a volta só
- * é concluída quando a assinatura confere, o prazo não venceu e a organização
- * é a da sessão que concluiu.
- *
- * O estado sozinho NÃO prova a conta: quem prova é o provedor, listando a conta
- * no perfil assinado aqui (`contaConectadaNoPerfil`). O estado prova a outra
- * metade — que o perfil é o desta organização, e não um que alguém colou.
- *
- * Mesmo formato de `lib/agenda/google/estado.ts` (carga em base64url + HMAC
- * SHA-256 em hex, comparado em tempo constante), com o perfil na carga. Segredo
- * injetado: quem chama passa `env.INTERNAL_SECRET`.
- */
+/** O ESTADO da conexão por um clique — o que vai ao provedor na ida e volta na URL. */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** A página da Meta pode pedir QR no celular e conferência de dados: meia hora. */

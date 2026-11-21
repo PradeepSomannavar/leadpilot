@@ -1,38 +1,4 @@
-/**
- * O SEAM DO PONTO — onde o System One encosta no resto do sistema.
- *
- * ═══ POR QUE ESTE LADO, E NÃO O `runModelCall` ═══
- *
- * O relatório em `docs/research/2026-09-19-jev-system-one-no-deskcomm.md` desenhou
- * um `runDecisionCall` espelhando `runModelCall`. Ao implementar, o repo corrigiu o
- * desenho: há DUAS pilhas, e o próprio `lib/ai/gateway-binding.ts` já documenta a
- * divisão — o seam do agente fala `pg.Pool`, e os workers do Next falam Supabase.
- *
- * O primeiro ponto a ser ligado (`sentiment_classify`, escolhido por rodar fora do
- * caminho crítico e por já falhar em silêncio por desenho) vive na pilha do Next.
- * Seguir o ponto onde ele está é mais honesto que arrastar o ponto até o desenho:
- * a versão `pg.Pool` nasce quando um ponto do agent-engine for ligado, e as duas
- * compartilham o cliente (`./cliente`), que é onde mora o contrato do fornecedor.
- *
- * ═══ O QUE ELE GARANTE ═══
- *
- *  1. **Sem credencial, nada sai da máquina.** A ausência é configuração, não
- *     incidente: o caminho atual assume no mesmo milissegundo, sem gastar
- *     requisição nem esperar timeout.
- *  2. **O destino passa pela allowlist de egress** (F4-03), com o host vindo da
- *     config — nunca um `fetch` cru. Host fora dela falha FECHADO, como todo
- *     egress do runtime.
- *  3. **Nunca lança.** Egress bloqueado, fornecedor fora do ar, resposta ilegível:
- *     tudo chega a quem chamou como `{ ok: false, motivo }`.
- *
- * ═══ O QUE ELE NÃO FAZ ═══
- *
- * Fora o interruptor e a tarefa desligada (que são consentimento, não estratégia —
- * ver `chaveDasTarefas`), não decide se o fornecedor DEVE ser usado, e não conhece
- * o fallback. Isso é do call site, que é quem sabe o que fazer quando a resposta
- * não vem — e é por isso que o resultado é discriminado em vez de um valor com
- * default.
- */
+/** O SEAM DO PONTO — onde o System One encosta no resto do sistema. */
 import { allowlistedFetch, buildAllowlist } from "@/lib/agent-engine/edge/egress";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { logger } from "@/lib/logger";
@@ -52,12 +18,6 @@ interface EntradaComum {
 /**
  * A chamada declara de quais TAREFAS são as perguntas dela — é sobre elas que a
  * guarda de `chaveDasTarefas` vale:
- *
- *  - com `ponto` (o registro, `lib/ai/pontos/registro.ts`), a tarefa daquele
- *    ponto;
- *  - sem `ponto`, cada pergunta É de uma tarefa, pelo id: a tarefa sem ponto
- *    (`./pedidos.ts`) não tem outro jeito de ser nomeada, e assim nenhuma
- *    pergunta sai sem que a tarefa dela tenha passado pela guarda.
  */
 export type EntradaDoPonto = EntradaComum &
   (
@@ -70,9 +30,7 @@ export interface DependenciasDoPonto {
   buscarChave?: (organizationId: string) => Promise<string | null>;
   /**
    * Como `buscarChave`, mas com a ORIGEM junto (`./origem`). Quem TEM a tarefa em
-   * mãos usa esta (`./campo-do-negocio`, `./urgencia`) e recebe base, modelo e
-   * provedor da credencial certos; `buscarChave` fica para quem só tem a chave e
-   * vale o caminho de sempre. Injetada por teste, nenhuma das duas toca o banco.
+   * mãos usa esta (`./campo-do-negocio`, `./urgencia`) e recebe base, modelo e …
    */
   buscarDestino?: (organizationId: string) => Promise<DestinoDaChave | null>;
   fetchImpl?: typeof fetch;
@@ -88,36 +46,7 @@ export interface DestinoDaChave {
   origem: OrigemDoJev;
 }
 
-/**
- * A chave do Jev DAQUELA organização, e a ORIGEM que a acompanha: a credencial
- * do provedor da origem (`provedorDaCredencial`) ativa e validada mais recente.
- * No caminho de sempre é a credencial `typesafe`; ligado via OpenRouter é a
- * credencial OpenRouter que a empresa já cadastrou. Nunca uma chave de ambiente
- * global — seria o contrário do BYOK, e uma instalação pagaria a conta de outra.
- * A mesma regra, sobre linhas já lidas, é `credencialEmUsoPeloJev`
- * (`./credencial.ts`): mudar uma é mudar a outra.
- *
- * "Validada" é a convenção de todo leitor de chave do repo
- * (`lib/ai/gateway-binding.ts`): chave colada e ainda não conferida não sai
- * para a rede.
- *
- * **Só com TODAS as tarefas da chamada rodando** (`estadoEfetivoDaTarefa`: o
- * interruptor ligado, o aceite do administrador cobrindo o alcance delas, e
- * nenhuma desligada). Cadastrar a chave não é consentir: sem esta guarda, colar
- * a chave em Credenciais já mandava cada mensagem recebida ao fornecedor
- * estrangeiro, sem ninguém ter ligado nada (LGPD). E desligar uma tarefa é
- * parar de mandar o que ELA manda, qualquer que seja o chamador — que filtra as
- * perguntas pelo estado dele antes; aqui a conferência é de novo, e é a que
- * vale. A guarda mora AQUI, e não em cada chamador, porque todo caminho até a
- * rede passa por esta leitura. Chamada sem tarefa do Jev não manda nada. O
- * interruptor é lido primeiro: desligado é o estado de toda instalação, e
- * custa uma consulta só.
- *
- * Nunca lança. Leitura que falha devolve `null` e o chamador segue pelo caminho
- * de sempre — mas deixa rastro, porque sem ele uma decifragem quebrada é
- * indistinguível de "não cadastrou a chave". O log leva só a CLASSE do erro: a
- * mensagem pode carregar material da credencial.
- */
+/** A chave do Jev DAQUELA organização, e a ORIGEM que a acompanha: */
 export async function destinoDasTarefas(
   organizationId: string,
   tarefas: readonly TarefaDoJev[],
@@ -201,12 +130,7 @@ const CHAVE_ATRASADA = Symbol("chave_atrasada");
 
 /**
  * O teto (`tetoMs`, ou `TETO_PADRAO_MS` do cliente) é UM prazo para a busca da
- * chave e a chamada ao fornecedor juntas. Antes ele cobria só a chamada: com o
- * banco lento pelo PostgREST (duas leituras pelo cliente admin), o turno
- * esperava a leitura inteira e só então armava o relógio — e a leitura lenta
- * nunca contava como falha no disjuntor. Agora a leitura que estoura o prazo é
- * o Jev que não respondeu a tempo (`provedor_indisponivel`), e o que sobrar do
- * prazo é o teto da chamada.
+ * chave e a chamada ao fornecedor juntas. Antes ele cobria só a chamada:
  */
 export async function decidirNoPonto(
   entrada: EntradaDoPonto,
@@ -219,14 +143,11 @@ export async function decidirNoPonto(
   const { ponto } = entrada;
   /**
    * A chave DESTA chamada, com a origem junto (base, modelo e provedor da
-   * credencial saem dela). `buscarDestino`/`buscarChave` injetadas vencem — é o
-   * que os testes e as duas tarefas sem ponto usam.
+   * credencial saem dela).
    */
   const destinoDaChamada = (org: string): Promise<DestinoDaChave | null> => {
     // Com ponto, a tarefa dele E toda pergunta cuja chave é id de uma tarefa do
-    // Jev: uma pergunta de outra tarefa posta no pacote do ponto (o que o
-    // pacote do clima nunca pode levar, `./pedidos.ts`) não sai com a tarefa
-    // dela pausada.
+    // Jev:
     if (ponto !== undefined) {
       return destinoDasTarefas(
         org,

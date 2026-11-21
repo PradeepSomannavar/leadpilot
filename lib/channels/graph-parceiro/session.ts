@@ -1,13 +1,6 @@
 /**
  * Persistência da sessão do canal Datafy — do lado de dentro do seam
  * (recorte do #1130, @vgamkt).
- *
- * A rota e a tela não podem nomear o provider nem as colunas dele (invariante 1
- * de `docs/doctrine/restricao-de-canal.md`, vigiado por `lint:channels`); elas
- * falam em "o número", "o token", "o segredo". A leitura e a escrita moram aqui.
- *
- * Toda consulta leva `organization_id` À MÃO: o client é de service role e
- * ignora a RLS.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -52,9 +45,6 @@ function toSessao(row: Record<string, unknown> | null): GraphPartnerSession | nu
 /**
  * A sessão deste canal na organização — a ATIVA primeiro. Reconectar por cima de
  * uma arquivada precisa trazer a linha de volta, não criar outra ao lado dela.
- *
- * LANÇA quando a consulta falha: "não há sessão" e "não consegui perguntar"
- * levam a desfechos diferentes (conectar de novo × tentar depois).
  */
 export async function findGraphPartnerSession(
   admin: SupabaseClient,
@@ -72,16 +62,7 @@ export async function findGraphPartnerSession(
   return toSessao((data as Record<string, unknown>[] | null)?.[0] ?? null);
 }
 
-/**
- * Grava (ou ressuscita) a sessão com o token recém-validado.
- *
- * O segredo de assinatura NÃO é tocado numa reconexão: trocar o token não pode
- * desligar o recebimento que já estava funcionando. Numa sessão nova ele nasce
- * com `segredoProvisorioCifrado` — um valor aleatório que não é `whsec_`, então a
- * entrada recusa tudo até o operador colar o segredo do painel (a coluna é NOT
- * NULL, e deixar o token do provedor nela seria guardar a mesma credencial duas
- * vezes).
- */
+/** Grava (ou ressuscita) a sessão com o token recém-validado. */
 export async function saveGraphPartnerSession(
   admin: SupabaseClient,
   input: {
@@ -160,8 +141,7 @@ export async function saveGraphPartnerSigningSecret(
 
 /**
  * O número e a conta que ESTA sessão atende — para a entrada conferir que o
- * evento é dela. A sessão veio do token do webhook; o número vem do corpo, e o
- * corpo não escolhe nada sozinho.
+ * evento é dela. A sessão veio do token do webhook;
  */
 export async function graphPartnerRefsDaSessao(
   admin: SupabaseClient,

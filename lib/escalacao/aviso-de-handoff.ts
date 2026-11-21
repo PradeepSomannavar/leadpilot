@@ -78,8 +78,7 @@ function resposta(status: HandlerResult['status'], detail: string, retryAt?: Dat
 
 /**
  * Uma tentativa de transporte por episódio, inclusive após crash/retry.
- * A reserva nunca vence para autorizar outro envio: incerteza exige humano.
- * Falhas de configuração e pacing antes da reserva não consomem tentativa.
+ * A reserva nunca vence para autorizar outro envio:
  */
 export async function aplicaAvisoHandoff(deps: AvisoHandoffDeps, row: EventRow): Promise<HandlerResult> {
   if (row.event_type !== EVENTO_AVISO_HANDOFF) return resposta('skipped', 'evento_ignorado');
@@ -189,8 +188,7 @@ export function criarPersistenciaAvisoHandoff(admin: Admin): Pick<AvisoHandoffDe
         .eq('ref_kind', 'conversation').eq('ref_id', row.entity_id).maybeSingle();
       if (error || !data) throw new Error('aviso_handoff_central_indisponivel');
       // Ler o corpo ANTES do estado: se outro consumidor publicar um recibo
-      // positivo depois desta leitura, o CAS do corpo perde e relê os dois.
-      // Assim um resultado incerto atrasado não rebaixa o texto já esclarecido.
+      // positivo depois desta leitura, o CAS do corpo perde e relê os dois. …
       const vigente = lerEstado(await metadataDoEvento(row));
       if (!vigente || vigente.estado === 'reservado') return;
       const corpo = corpoComResultadoHandoff(data.body ?? '', row.id, vigente);

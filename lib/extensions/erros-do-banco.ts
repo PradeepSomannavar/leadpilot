@@ -1,11 +1,6 @@
 /**
  * Os códigos que as funções `fn_extensions_*` levantam (`raise … message='extension_…'`), com a
  * frase e o status HTTP de cada um.
- *
- * Um código que falte aqui não vira erro conhecido: o serviço responde 503 "não foi possível
- * confirmar o resultado", e a tela guarda o pedido como incerto até alguém reconciliar. Por isso
- * `lib/extensions/erros-do-banco.test.ts` lê o bloco da migration 0271 e exige cada código nesta
- * tabela. Módulo puro, sem cliente de banco.
  */
 export const SQL_ERRORS: Readonly<Record<string, { message: string; status: number }>> = {
   extension_forbidden: {

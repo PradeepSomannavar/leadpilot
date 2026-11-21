@@ -1,47 +1,6 @@
 /**
  * QUAIS ferramentas de ESCRITA de um servidor MCP externo podem rodar durante o
  * atendimento (#4445) — lista EXPLÍCITA, por conexão.
- *
- * ── Por que a liberação é uma lista, e não uma chave ────────────────────────
- *
- * O servidor externo é sistema de terceiro: uma ferramenta marcada `escrita`
- * pode cancelar uma reserva, faturar um pedido, apagar um cadastro. "Ligar a
- * escrita" numa chave booleana entregaria ao modelo TODA ferramenta que o ERP
- * anuncia hoje — e toda ferramenta que ele passar a anunciar amanhã, sem
- * ninguém decidir. Por isso quem libera nomeia ferramenta por ferramenta.
- *
- * ── Por que o CURIGA é recusado em vez de expandido ─────────────────────────
- *
- * `*`, `all`, `todos` e qualquer nome com `*` ou `?` parecem atalho de
- * configuração e são, na prática, a chave booleana escrita de outro jeito: o
- * administrador digita uma vez e o conjunto passa a crescer sozinho com o
- * catálogo do terceiro. Aqui eles NÃO são expandidos nem guardados: caem fora
- * da leitura, e a ferramenta que eles pretendiam liberar continua recusada
- * (`escrita_nao_liberada`). O silêncio é de propósito — a alternativa seria
- * guardar um curinga "inválido" que a próxima leitura pudesse interpretar.
- *
- * ── Onde mora (e por que não há migration) ──────────────────────────────────
- *
- * `organizations.settings.mcp_externo_escrita`, o mesmo jsonb que já guarda o
- * endereço do servidor compartilhado:
- *
- *   {
- *     "conexoes": { "<id-do-servidor>": ["agendar"] }
- *   }
- *
- * A conexão do servidor COMPARTILHADO da organização é `compartilhado`
- * (`CONEXAO_COMPARTILHADA`); a de um servidor do agente é o id dele em
- * `ai_agent_mcp_servers` — nomes iguais em conexões diferentes são liberações
- * diferentes, do mesmo jeito que a escolha em `tool_ids` (ver `ids.ts`).
- *
- * Não há nível "da organização inteira" (doc de decisão 347 = A): um nome
- * liberado para o servidor compartilhado não vale num servidor do agente, que
- * pode anunciar uma ferramenta homônima de outro sistema. Uma chave
- * `organizacao` deixada por versão anterior é ignorada na leitura e apagada na
- * próxima gravação.
- *
- * A leitura NUNCA lança: quem chama é o caminho quente do turno, e configuração
- * torta tem de significar "nada liberado", nunca "turno caído".
  */
 
 /** O bolso de `organizations.settings` onde a liberação mora. */
@@ -62,11 +21,7 @@ export interface EscritaLiberada {
 /** A mesma régua do protocolo MCP (`ids.ts`): o nome que o servidor anuncia. */
 const NOME_DE_PROTOCOLO = /^[A-Za-z0-9_-]{1,64}$/;
 
-/**
- * As palavras que significam "tudo" para quem escreve configuração à mão. Elas
- * não são nomes de ferramenta de nenhum servidor sério, e aceitá-las seria
- * abrir a lista inteira por engano de vocabulário.
- */
+/** As palavras que significam "tudo" para quem escreve configuração à mão. */
 const PALAVRAS_DE_TUDO = new Set(["*", "all", "todos", "tudo", "qualquer", "any"]);
 
 /**
@@ -99,8 +54,7 @@ function nomesExplicitos(bruto: unknown): string[] {
 
 /**
  * A liberação registrada em `settings`, já filtrada. Bolso ausente, malformado
- * ou com curinga devolve listas vazias — e lista vazia é "nada liberado", que é
- * o estado em que a instalação nasce.
+ * ou com curinga devolve listas vazias — e lista vazia é "nada liberado", que é …
  */
 export function lerEscritaLiberada(settings: unknown): EscritaLiberada {
   if (typeof settings !== "object" || settings === null) {
@@ -142,12 +96,6 @@ export function escritaLiberada(
 /**
  * A recusa NOMEADA que o modelo recebe (#4445) — ferramenta, conexão e o que
  * fazer em vez de repetir.
- *
- * Ela existe porque a alternativa é o que o produto fazia antes: a escrita caía
- * na recusa genérica de escopo do turno (`escrita_sem_escopo_do_turno`), que
- * não diz que existe uma LISTA, não diz qual conexão, e ensina o modelo a
- * desistir da ação em vez de contornar do jeito certo (concluir o que dá e
- * passar à equipe o que depende de liberação).
  */
 export function recusaDaEscritaNaoLiberada(
   ferramenta: string,
@@ -165,10 +113,6 @@ export function recusaDaEscritaNaoLiberada(
 /**
  * Grava a liberação no jsonb de `settings`, preservando os outros bolsos — o
  * mesmo merge em dois níveis de `mesclarServidorMcpExterno` (`registro.ts`).
- *
- * Lista vazia APAGA o bolso: `{ conexoes: { x: [] } }` seria um
- * registro que a leitura enxerga como presente e não libera nada, e o operador
- * não teria como distinguir "não configurei" de "configurei e não pegou".
  */
 export function mesclarEscritaLiberada(
   settings: unknown,
@@ -194,9 +138,7 @@ export function mesclarEscritaLiberada(
 
 /**
  * O que o operador digitou (uma ferramenta por linha, ou separadas por vírgula)
- * virando a lista crua que `mesclarEscritaLiberada` filtra. Curinga aqui é
- * recusado com código próprio: a tela precisa dizer "não aceito" em vez de
- * salvar uma lista que não libera nada.
+ * virando a lista crua que `mesclarEscritaLiberada` filtra.
  */
 export function separarNomesDigitados(texto: string): { nomes: string[]; curingas: string[] } {
   const nomes: string[] = [];

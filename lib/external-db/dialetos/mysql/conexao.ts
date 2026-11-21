@@ -1,22 +1,4 @@
-/**
- * Pool, consulta SOMENTE LEITURA e teste de conexão do MySQL.
- *
- * Espelha `lib/external-db/conexao.ts` (PostgreSQL): um pool por conexão
- * cadastrada, memoizado por processo e chaveado pela versão do cadastro
- * (editar a credencial derruba o pool antigo); teto de pools; `consultar` por
- * transação `READ ONLY`.
- *
- * AS TRAVAS SÃO APLICADAS A CADA VEZ QUE A CONEXÃO É EMPRESTADA — nunca só na
- * criação do pool. No PostgreSQL o `SET LOCAL` morre no fim da transação; no
- * MySQL o `SET SESSION` FICA PRESO na conexão reutilizada, então ele é refeito a
- * cada empréstimo (e só vale para a sessão que o MySQL devolveu).
- *
- * `execute` (preparado de verdade no servidor) em vez de `query` (que escapa no
- * cliente): o valor nunca vira texto do SQL, como o `$n` do PostgreSQL.
- * `flags: ["-LOCAL_FILES"]`: um servidor hostil não pode pedir arquivo da máquina
- * do cliente (`LOAD DATA LOCAL`). Fatos do driver INFERIDOS (documentação): a
- * Fatia 4a-2b os mede num MySQL de verdade.
- */
+/** Pool, consulta SOMENTE LEITURA e teste de conexão do MySQL. */
 import mysql from "mysql2/promise";
 import type { PoolOptions } from "mysql2/promise";
 
@@ -136,9 +118,7 @@ export interface ResultadoMysql<T> {
 
 /**
  * Roda um SELECT dentro de `START TRANSACTION READ ONLY`, com as travas de tempo
- * refeitas neste empréstimo. A garantia final para tabela MyISAM é NÃO MEDIDA
- * (C1a, Fatia 4a-2b): por isso há outras camadas (só geramos `SELECT`, usuário
- * só-leitura, aviso no teste).
+ * refeitas neste empréstimo.
  */
 export async function consultarMysql<T = Record<string, unknown>>(
   pool: PoolMysql,
@@ -172,8 +152,7 @@ function mensagemSegura(err: unknown): string {
 
 /**
  * Testa a conexão com um cliente descartável (sem poluir o cache de pools) e lê o
- * `SHOW GRANTS` para o aviso de privilégio. Falhar ao ler os privilégios NÃO
- * derruba o teste: a conexão funciona, só não deu para conferir o usuário.
+ * `SHOW GRANTS` para o aviso de privilégio.
  */
 export async function testarConexaoMysql(c: ConexaoExterna): Promise<ResultadoDeTeste> {
   let cliente: Awaited<ReturnType<typeof mysql.createConnection>> | null = null;

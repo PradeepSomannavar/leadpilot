@@ -2,9 +2,9 @@ import { ApiErrorCodes } from "@/lib/api/errors";
 import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
 import type { ActionResultDetail } from "./types";
 
-/** Vocabulário que os executores produzem, não texto devolvido pelo provedor.
- * Código novo entra explicitamente: formato parecido com código não basta
- * (um erro pode carregar telefone, CPF ou nome sem espaços).
+/**
+ * Vocabulário que os executores produzem, não texto devolvido pelo provedor.
+ * Código novo entra explicitamente:
  */
 const CODIGOS_DAS_ACOES = new Set([
   "acao_alvo_desconhecida",
@@ -105,9 +105,10 @@ const CODIGOS_DAS_ACOES = new Set([
   "texto_vazio",
   "titulo_vazio",
   "uma_vez_por_contato",
-  /* #2974, fatia 2 — o motor barra pela JANELA por contato. Sem o código aqui o
-     recibo trocaria a razão por uma frase genérica, e a aba Atividade não
-     conseguiria dizer qual das duas réguas decidiu. */
+  /*
+   * #2974, fatia 2 — o motor barra pela JANELA por contato. Sem o código aqui o
+   * recibo trocaria a razão por uma frase genérica, e a aba Atividade não …
+   */
   "intervalo_por_contato",
   "unknown_action",
   "user_not_in_org",
@@ -178,12 +179,7 @@ export function falhaDeExecucaoParaRecibo(tipo: string, erro: unknown): ActionRe
   };
 }
 
-/**
- * O recibo sobrevive ao contato; mensagem livre de provedor não pode ir junto.
- * Mantém status, motivos conhecidos e metadados consumidos por Atividade e
- * Reenviar (IDs, Delivery/Attempt, horário e posição). Não altera o resultado
- * usado pelo agregador nem o objeto transitório devolvido pelo executor.
- */
+/** O recibo sobrevive ao contato; mensagem livre de provedor não pode ir junto. */
 export function resultadoParaRecibo(resultado: ActionResultDetail): ActionResultDetail {
   const copia = { ...resultado };
   const detalhe = resultado.detail ? { ...resultado.detail } : undefined;

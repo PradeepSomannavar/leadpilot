@@ -67,16 +67,7 @@ function camposFaltandoDe(
 
 /**
  * O ÚNICO lugar que resolve modelo + dados + reescritas + pendências (D1 da
- * spec de 26/09). A rota do documento, a trava de envio, o snapshot e o PDF
- * chamam esta função — antes o cálculo estava copiado em três pontos.
- *
- * É também o único lugar que lê o NEGÓCIO da proposta (#4533): `db` e
- * `organizationId` já estão aqui, e a leitura do card (`crm_leads` +
- * `pipelines.settings.fields`) é de apoio — falhar nela deixa o documento
- * exatamente como era.
- *
- * Não lança para "sem modelo": devolve `null`, e quem chama segue o caminho
- * da proposta sem documento.
+ * spec de 26/09).
  */
 export async function montarDocumentoDaProposta(
   db: SupabaseClient,

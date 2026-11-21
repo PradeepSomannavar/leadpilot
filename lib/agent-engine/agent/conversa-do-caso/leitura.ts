@@ -1,23 +1,4 @@
-/**
- * AS CONSULTAS DA CONVERSA DO CASO — o que a IA lê antes de responder à equipe.
- *
- * Separado de `contexto.ts` (puro) e do emissor: aqui mora tudo que toca banco.
- *
- * ## Duas funções do motor que NÃO podem ser reusadas aqui, e por quê
- *
- * · **`getLeadContext`** recorta pelo atendimento CORRENTE (inbound com
- *   `service_revision = c.service_revision` e `demanda_id is not distinct from
- *   c.current_demanda_id`, outbound com `sent_at >= c.service_started_at`). Um
- *   caso aberto num atendimento que depois foi encerrado e reaberto leria A
- *   CONVERSA ERRADA — e isso é caminho PREVISTO, não canto raro: o produto já
- *   modela "caso obsoleto" e tem tela para ele. A leitura daqui recorta pela
- *   FRONTEIRA DO CASO, congelada na abertura.
- *
- * · **`latestCheckpoint`** devolve, fora de `withServiceBoundary`, o checkpoint
- *   mais recente DO CONTATO em QUALQUER conversa (`currentExecutionBoundary()`
- *   é nulo nesse caminho). A consulta daqui passa `conversation_id` explícito,
- *   que é a pergunta honesta.
- */
+/** AS CONSULTAS DA CONVERSA DO CASO — o que a IA lê antes de responder à equipe. */
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -102,10 +83,6 @@ export async function lerEventosDoCaso(
 /**
  * As mensagens pela FRONTEIRA DO CASO — a janela congelada na abertura, mais o
  * que veio depois, marcado como tal.
- *
- * `$3` é a `service_revision` da fronteira (pode ser nula num caso antigo, e aí
- * o `is not distinct from` faz o braço casar as mensagens sem revisão em vez de
- * casar nada).
  */
 export async function lerConversaDoCaso(
   db: pg.Pool,
@@ -117,8 +94,7 @@ export async function lerConversaDoCaso(
     limite: number;
     /**
      * Quem responde vê as fotos (9108)? A persona do agente do caso segue a
-     * opção dele; a persona padrão da organização vê. `false` = a foto do
-     * cliente vira o aviso de imagem não vista, como no turno.
+     * opção dele; a persona padrão da organização vê.
      */
     verImagens: boolean;
   },
@@ -151,12 +127,7 @@ export async function lerConversaDoCaso(
   };
 }
 
-/**
- * O checkpoint DESTA conversa — `conversation_id` explícito.
- *
- * `latestCheckpoint` devolveria o do contato em qualquer conversa fora de
- * `withServiceBoundary`. Aqui a pergunta é sobre este atendimento.
- */
+/** O checkpoint DESTA conversa — `conversation_id` explícito. */
 export async function lerMemoriaDoAtendimento(
   db: pg.Pool,
   organizationId: string,

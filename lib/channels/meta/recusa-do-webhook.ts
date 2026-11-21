@@ -1,55 +1,4 @@
-/**
- * A RECUSA DO WEBHOOK DA META NÃO PODE PEDIR REENTREGA (issue #290, item 3).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Payload fora do contrato respondia `400 validation_failed`. A Meta reentrega
- * tudo que NÃO recebe 2xx, em backoff — então um corpo que nunca vai melhorar
- * ficava em laço por horas, e reentrega em excesso é caminho para a WABA ser
- * suspensa. O corpo torto não é evento que interessa, mas também não é motivo
- * para pedir de novo: é o fio que mudou, e quem precisa saber disso é quem
- * opera, não o provedor.
- *
- * ─── O desenho (o mesmo do lado WAHA, que já está na main) ──────────────────
- *
- *   - responde 200, com um corpo que diz o que aconteceu (não finge que
- *     processou — `accepted: false`, `arquivo: "error"` / `"ja_arquivado"`);
- *   - arquiva o corpo CRU em `webhook_events_log` com `status = 'error'` e o
- *     motivo no mesmo prefixo do WAHA (`contrato_violado: <campos>`), para que
- *     quem relê distinga pelo prefixo o corpo que nunca vai passar do que só
- *     falhou de forma transitória;
- *   - mantém o log estruturado da rota;
- *   - abre UM aviso na Central (`agent_inbox_items`, kind `other`), que é a
- *     superfície que existe hoje para degradação operacional da instalação.
- *
- * ─── Idempotência sem coluna nova ───────────────────────────────────────────
- *
- * A Meta reentrega a MESMA entrega, com o mesmo corpo. Duas linhas no arquivo
- * seriam dois "eventos" para quem investiga, e dois avisos seriam a Central
- * inundada que ninguém lê. A chave é o CONTEÚDO da entrega: o `id` da linha é
- * um UUID derivado de `organization_id + provider + token + raw_body`, então a
- * reentrega tenta gravar o mesmo `id` e o Postgres responde `23505` — que esta
- * função trata como "já arquivado", não como falha. É a mesma ideia do
- * `uniq_webhook_events_log_cobranca` (0601), sem migration: a chave primária já
- * é a restrição única que se precisa. Dois corpos diferentes são duas entregas
- * e ganham duas linhas, como devem.
- *
- * O aviso é deduplicado pelo índice parcial `agent_inbox_other_por_titulo_aberto_unico`
- * (organização + título, `status = 'open'`): a segunda entrega tenta o INSERT,
- * leva `23505` e não abre nada — por isso a tentativa é repetida mesmo quando a
- * linha do arquivo já existia (se o aviso da primeira tentativa falhou por um
- * soluço do banco, a reentrega ainda tem a chance de abri-lo).
- *
- * ─── O que este módulo NÃO faz ──────────────────────────────────────────────
- *
- * Não confere assinatura: quem chama só chega aqui DEPOIS do HMAC (rota). Um
- * corpo não autenticado continua 401 e não vira linha — assinatura inválida é
- * caso DIFERENTE de contrato, e marcar como `error` no arquivo o tornaria
- * alcançável por qualquer um que conhecesse a URL.
- *
- * Também não lança: perder a linha de arquivo é ruim, derrubar a resposta é
- * pior (e uma resposta 5xx faria a Meta reentregar o corpo que já recusamos).
- */
+/** A RECUSA DO WEBHOOK DA META NÃO PODE PEDIR REENTREGA (issue #290, item 3). */
 import { createHash } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -62,8 +11,7 @@ import type { MetaWebhookSession } from "./session";
 
 /**
  * O prefixo do motivo, o MESMO do lado WAHA (`lib/waha/envelope.ts` +
- * `contrato_violado`): é contrato de leitura para quem for separar, no arquivo,
- * o corpo que nunca vai passar do que apenas falhou agora.
+ * `contrato_violado`):
  */
 export const MOTIVO_DO_CONTRATO_VIOLADO = "contrato_violado";
 
@@ -72,8 +20,7 @@ export const TITULO_DO_AVISO_DE_CONTRATO = "Meta's webhook received a payload ou
 
 /**
  * Corpo FIXO, e de propósito: o motivo técnico (com os nomes dos campos) fica no
- * arquivo e no log. Um corpo variável por entrega deduplicaria por texto — isto
- * é, não deduplicaria — e ainda levaria dado do payload para a Central.
+ * arquivo e no log.
  */
 export const CORPO_DO_AVISO_DE_CONTRATO =
   "The Cloud API delivered a body that doesn't follow the channel's contract. The event was filed as an error and Meta got a 200, so there's no redelivery: if this repeats, the webhook format changed and messages may be failing to come in. Check the events with error status in webhook_events_log and the Meta webhook route's log.";
@@ -86,23 +33,14 @@ export interface RecusaRegistradaDoWebhookMeta {
   logId: string;
   /**
    * O desfecho do arquivo, e são TRÊS de propósito: `ja_existia` é a reentrega
-   * da Meta deduplicada pelo `id`, e `falhou` é o banco tendo recusado a
-   * escrita. Colapsar os dois em "não gravei agora" faria a resposta dizer
-   * "já arquivado" para uma linha que não existe.
+   * da Meta deduplicada pelo `id`, e `falhou` é o banco tendo recusado a …
    */
   arquivo: "novo" | "ja_existia" | "falhou";
   /** `falhou` = a Central não aceitou o aviso agora (fica para a próxima entrega). */
   aviso: "aberto" | "ja_aberto" | "falhou";
 }
 
-/**
- * UUID derivado do conteúdo da entrega.
- *
- * Formato v5 (versão e variante marcadas) para ser um UUID válido de verdade —
- * não um hash fantasiado de UUID. A colisão exigiria achar dois corpos com o
- * mesmo SHA-256, e o mesmo corpo da mesma sessão é, por definição, a MESMA
- * entrega.
- */
+/** UUID derivado do conteúdo da entrega. */
 function idDaEntrega(organizationId: string, token: string, rawBody: string): string {
   const digest = createHash("sha256")
     .update(organizationId)
@@ -131,9 +69,7 @@ function comoObjeto(rawBody: string): Record<string, unknown> | null {
   }
 }
 
-/**
- * Arquiva a recusa e avisa a Central. Nunca lança — ver o cabeçalho.
- */
+/** Arquiva a recusa e avisa a Central. Nunca lança — ver o cabeçalho. */
 export async function registrarRecusaDoWebhookMeta(
   admin: SupabaseClient,
   entrada: {
@@ -205,8 +141,7 @@ export async function registrarRecusaDoWebhookMeta(
 
 /**
  * Uma chamada, dois desfechos possíveis de "já existe": o índice único parcial
- * da Central (`23505`) ou qualquer erro de escrita. Best-effort — a resposta ao
- * provedor não depende do aviso.
+ * da Central (`23505`) ou qualquer erro de escrita.
  */
 async function abrirAvisoDaRecusa(
   admin: SupabaseClient,

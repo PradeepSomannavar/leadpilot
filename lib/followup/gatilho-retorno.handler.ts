@@ -1,10 +1,4 @@
-/**
- * Adapter fino que pluga `aplicaGatilhoDeRetorno` no dispatcher do `event_log`.
- *
- * Registrado DEPOIS da reatividade e ANTES do LLM: o match_reply dos fluxos
- * já vivos lê a mensagem primeiro; este enrolla o retorno; o agente só fala
- * se `ceder-turno-ao-retorno` deixar.
- */
+/** Adapter fino que pluga `aplicaGatilhoDeRetorno` no dispatcher do `event_log`. */
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canalDoEventoDesativado } from "@/lib/channels/desativado";
@@ -26,8 +20,7 @@ export const followupGatilhoRetornoHandler: EventHandler = {
     try {
       const admin = createAdminClient();
       // Canal DESATIVADO (#2329): inscrever o contato no retorno de um canal
-      // que o operador desligou armava um ponteiro para um envio que não sai.
-      // O `message.received` de canal pausado não arma nada.
+      // que o operador desligou armava um ponteiro para um envio que não sai. …
       if (await canalDoEventoDesativado(admin, row.organization_id, row.payload)) {
         return {
           consumer_key: FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,

@@ -1,40 +1,18 @@
 /**
  * O REGISTRO DURÁVEL de cada formulário que chegou — o que a tela "Leads
  * recebidos" lê.
- *
- * Distinto do arquivo forense (`webhook_events_log`), que existe para depurar
- * webhook e é PODADO pelo cron a cada 5 min: corpo em D+7, linha em D+90
- * (migration 0163). Ver o cabeçalho da migration 0174 para o argumento inteiro.
- *
- * Escreve com o admin client (a rota de captação é pública e não tem sessão),
- * então TODA chamada carrega o `organization_id` resolvido da FONTE — nunca do
- * body. Nunca lança: um erro ao gravar histórico não pode derrubar a captação
- * do lead, que é o que o cliente do outro lado está esperando.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
 import { logger } from "@/lib/logger";
 
-/**
- * No que a captação deu.
- *
- * Os QUATRO valores são o vocabulário do CHECK de
- * `webhook_lead_captures.outcome` (migration 0683, que alargou o da 0174), e a
- * tela "Leads recebidos" (`lib/schemas/lead-captures.ts`) espelha a mesma
- * lista: as três listas — coluna, aqui e lá — não podem divergir, e é a
- * `desfecho-da-captacao-um-vocabulario-so` que cobra isso.
- *
- * `atualizado` é o desfecho do card que a integração REESCREVEU (#2316), e ele
- * só existe com a opção `update_existing_lead_on_capture` ligada na fonte.
- */
+/** No que a captação deu. */
 export type DesfechoDaCaptacao = "criado" | "duplicado" | "recusado" | "atualizado";
 
 /**
  * Por que uma captação foi recusada. Vocabulário só do TypeScript — a coluna
- * NÃO tem CHECK de propósito: um motivo novo não pode fazer o `update.sh` de um
- * clone quebrar sobre linhas antigas (doutrina de vocabulário aberto do
- * CLAUDE.md).
+ * NÃO tem CHECK de propósito:
  */
 export type MotivoDaRecusa =
   | "sem_campo_mapeavel"
@@ -77,21 +55,7 @@ export const MOTIVO_DA_RECUSA_LABEL: Record<MotivoDaRecusa, string> = {
     "Meta reported a lead from this source's page, but the source is paused. Reactivate it so the next ones come in.",
 };
 
-/**
- * O motivo CERTO para uma recusa de `createLeadHandler` (#2297, caminho 4).
- *
- * O rótulo de `erro_ao_criar_lead` promete "funil e etapa da fonte", e essa
- * promessa só é verdadeira para os códigos que SÃO sobre funil e etapa. Qualquer
- * outra recusa — a régua de campos obrigatórios na frente, uma falha interna —
- * mostrava a frase errada na tela "Leads recebidos", que é justamente onde quem
- * depura a fonte procura por que nada entrou.
- *
- * A isenção da rota (`exigirCamposDaEtapa: false`, decisão do #2295) continua
- * intacta: isto é vocabulário do rótulo, não da régua. O vocabulário da coluna
- * `reject_reason` é ABERTO por decisão escrita no cabeçalho deste arquivo —
- * nenhum CHECK a validar —, então um código novo cai em `erro_inesperado` até
- * ser nomeado aqui.
- */
+/** O motivo CERTO para uma recusa de `createLeadHandler` (#2297, caminho 4). */
 export function motivoDaRecusaDaCriacao(erro: unknown): MotivoDaRecusa {
   const codigo = erro instanceof ApiError ? erro.code : "";
   if (codigo === "required_fields_missing") return "recusa_da_regra";
@@ -124,13 +88,7 @@ export interface CaptacaoParaRegistrar {
 const MAX_TAMANHO_DE_VALOR = 2000;
 const MAX_CAMPOS = 60;
 
-/**
- * Corta o que veio grande demais em vez de recusar a linha inteira.
- *
- * Recusar faria o histórico perder a captação por causa de um campo — e é
- * exatamente do formulário estranho que quem está depurando precisa do
- * registro. O corte é visível: o valor termina em `…`.
- */
+/** Corta o que veio grande demais em vez de recusar a linha inteira. */
 export function limitarCampos(entrada: Record<string, unknown>): Record<string, unknown> {
   const saida: Record<string, unknown> = {};
   let n = 0;
@@ -142,24 +100,7 @@ export function limitarCampos(entrada: Record<string, unknown>): Record<string, 
   return saida;
 }
 
-/**
- * O teto vale para QUALQUER valor, não só para string.
- *
- * A versão anterior cortava só o ramo `typeof valor === "string"`, e todo o
- * resto caía num `else` que guardava o valor INTEIRO. Um formulário que manda
- * um campo aninhado — um array de itens de carrinho, um objeto de endereço,
- * qualquer JSON — entrava sem limite nenhum, enquanto a prosa deste módulo (e o
- * cálculo de retenção em `retencao-da-captacao.ts:20`, que dimensiona a tabela
- * em "60 campos × 2.000 caracteres") prometia o contrário.
- *
- * Quem manda o corpo é o site do cliente, então o tamanho não é escolha nossa:
- * é a superfície de quem quiser encher a tabela que a tela lê.
- *
- * Valor pequeno passa INTACTO, com o tipo original — o número continua número e
- * o objeto continua objeto. Só quando o JSON dele passa do teto é que vira a
- * string cortada, porque aí guardar "quase o objeto" seria guardar um objeto
- * que não é o que chegou. O `…` no fim é o mesmo sinal visível de sempre.
- */
+/** O teto vale para QUALQUER valor, não só para string. */
 function limitarValor(valor: unknown): unknown {
   if (typeof valor === "string") {
     return valor.length > MAX_TAMANHO_DE_VALOR
@@ -169,8 +110,7 @@ function limitarValor(valor: unknown): unknown {
   if (valor === null || valor === undefined || typeof valor !== "object") return valor;
 
   // `JSON.stringify` devolve `undefined` para valor não serializável e LANÇA em
-  // referência circular. Nos dois casos o certo é registrar que havia algo ali
-  // e seguir — a captação inteira não pode cair por causa de um campo.
+  // referência circular.
   let serializado: string | undefined;
   try {
     serializado = JSON.stringify(valor);
@@ -183,14 +123,7 @@ function limitarValor(valor: unknown): unknown {
     : valor;
 }
 
-/**
- * A página de onde o formulário veio.
- *
- * `Origin` primeiro (é só o esquema+host, e é o que o browser manda em POST
- * cross-origin); `Referer` como plano B, cortado na query string — ela costuma
- * carregar os mesmos utm_* que já vão em coluna própria, e às vezes token de
- * sessão de quem preencheu.
- */
+/** A página de onde o formulário veio. */
 export function origemDaPagina(headers: Headers): string | null {
   const origin = headers.get("origin");
   if (origin && origin !== "null") return origin.slice(0, 500);
@@ -226,9 +159,7 @@ export async function registrarCaptacao(
   if (!error) return;
 
   // Falha ABERTA na ação (o lead entra de qualquer jeito) e ABERTA na
-  // informação: a causa vai para o log nomeada. Um "não gravou o histórico" em
-  // silêncio seria indistinguível de "não chegou nada", que é justamente a
-  // pergunta que esta tabela veio responder.
+  // informação: a causa vai para o log nomeada.
   logger.error("[webhooks.captacao] não foi possível registrar o histórico da captação", {
     organizationId: captacao.organizationId,
     webhookSourceId: captacao.webhookSourceId,

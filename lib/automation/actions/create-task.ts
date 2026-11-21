@@ -1,17 +1,4 @@
-/**
- * Ação `create_task` — o lembrete interno da automação (#1540).
- *
- * Grava `crm_tasks`, audita e avisa o responsável pelo MESMO caminho do
- * `push.handler` (`enviarPushAoUsuario`) — só que dirigido ao dono da tarefa e
- * não ao canal. Nada aqui chega ao cliente: o título é lido por uma pessoa na
- * tela de tarefas.
- *
- * Toda a regra (placeholders, prazo, atribuição, audit, push) mora em
- * `lib/tarefas/criar-tarefa.ts`, que esta ação e o nó `internal_task` dos
- * fluxos compartilham — dois executores da mesma operação escritos à mão
- * divergiriam no primeiro ajuste, e a divergência aqui é invisível: os dois
- * "criam tarefa", só que um esquece o audit.
- */
+/** Ação `create_task` — o lembrete interno da automação (#1540). */
 import { registerAction } from "@/lib/automation/actions";
 import { portaDaAplicacao } from "@/lib/db";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
@@ -48,9 +35,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
   if (!resultado.ok) {
     // `sem_dono`/`titulo_vazio` são recusa de CONFIGURAÇÃO e não falha de
-    // infra: dizer "failed" com mensagem de rede ensinaria o operador a
-    // reenviar uma regra que nunca vai funcionar como está. Já `falha` é o
-    // INSERT que não entrou: isso é infra, e "skipped" esconderia o erro.
+    // infra:
     if (resultado.codigo === "falha") {
       return { type: "create_task", status: "failed", error: resultado.erro ?? "falha" };
     }

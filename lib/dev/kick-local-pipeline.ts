@@ -1,13 +1,4 @@
-/**
- * Relógio do pipeline webhook → automação → follow-up → 1º envio.
- *
- * NÃO depende de agendador externo: onde não há cron de minuto, o dreno de
- * eventos não roda a tempo. Este código corre DENTRO do POST (captação ou
- * inbound).
- *
- * O crontab da VPS continua existindo como rede de segurança; não é requisito
- * desta jornada. Falha aqui nunca vira 5xx do webhook.
- */
+/** Relógio do pipeline webhook → automação → follow-up → 1º envio. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
@@ -60,9 +51,7 @@ function tickDepsDe(admin: SupabaseClient): TickDeps {
 
 /**
  * Arranca só o fluxo DESTE contato, e só nós `active`.
- * `waiting_reply` avança com a mensagem do WhatsApp (`aplicarTextoNosFollowups`),
- * não com um POST de captação — o claim global tratava a espera vencida como
- * timeout no mesmo request do webhook de contato.
+ * `waiting_reply` avança com a mensagem do WhatsApp (`aplicarTextoNosFollowups`) …
  */
 async function tickAtivosDoContato(
   admin: SupabaseClient,
@@ -132,48 +121,26 @@ async function acelerarDesteContato(
 
 /**
  * O worker drena o `event_log` em laço (`runEventLogDrainLoop`, a cada 2 s com
- * trabalho e 10 s ocioso)? Quem declara é o compose que sobe o `worker` ao lado
- * do `app` — `docker-compose.prod.yml` e `docker-compose.local.yml`. Ausente
- * (dev com `npm run dev`, e2e, deploy sem worker) é "não", e o dreno inline
- * continua global como sempre foi.
+ * trabalho e 10 s ocioso)? Quem declara é o compose que sobe o `worker` ao lado …
  */
 function workerDrenaOEventLog(): boolean {
   return /^(1|true|on|yes|sim)$/i.test(env.EVENT_LOG_WORKER_DRAINS.trim());
 }
 
-/**
- * Os handlers que INSCREVEM este contato num fluxo a partir desta mensagem: o
- * retorno depois de silêncio (`message.received`) e o lead que acabou de nascer
- * (`lead.created`). São os únicos cujo efeito o 2º tick deste request alcança —
- * sem eles no request, a primeira mensagem do fluxo espera o cron
- * `followup-flow-worker` (1 min), porque o laço do worker inscreve mas não
- * avança o fluxo de lead novo.
- *
- * Fica de fora o que não precisa do request: sentimento (LLM), push, mídia,
- * RAG, automações e a métrica de campanha seguem para o laço do worker. A
- * reatividade de `message.received` também fica: `acordarFollowupPorInbound`
- * já aplicou a mesma regra acima.
- */
+/** Os handlers que INSCREVEM este contato num fluxo a partir desta mensagem: */
 const HANDLERS_DO_DRENO_DO_REQUEST = [
   FOLLOWUP_GATILHO_RETORNO_HANDLER_KEY,
   FOLLOWUP_GATILHO_LEAD_HANDLER_KEY,
 ] as const;
 
-/**
- * Passo 1 do inbound: o follow-up DESTE contato reage à mensagem.
- *
- * Vem antes do despacho do agente (regra UMA VOZ, `aplicarEfeitosPosEntrada`):
- * o cliente que responde a um fluxo avança o fluxo antes de o turno ser pedido.
- */
+/** Passo 1 do inbound: o follow-up DESTE contato reage à mensagem. */
 export async function acelerarFollowupDoInbound(
   admin: SupabaseClient,
   inbound: SinalDeInbound,
 ): Promise<void> {
   try {
     // Mesma ordem do handler de event_log: acordar a espera QUE JÁ EXISTIA,
-    // depois aplicar o texto. Aplicar primeiro estaciona um wait_started
-    // novo (ALWAYS → menu) e o acordar seguinte acorda essa espera com a
-    // mesma mensagem — o fluxo inteiro dispara de uma vez.
+    // depois aplicar o texto.
     try {
       await acordarFollowupPorInbound(admin, inbound);
     } catch (err) {
@@ -198,15 +165,7 @@ export async function acelerarFollowupDoInbound(
   }
 }
 
-/**
- * Passo 2: drena o `event_log` e dá o 2º tick no contato.
- *
- * Com worker drenando, o dreno é ESCOPADO (esta organização, só
- * `HANDLERS_DO_DRENO_DO_REQUEST`): o dreno global levava até 50 eventos de
- * QUALQUER organização — indexação de PDF, mídia, push — para dentro do tempo
- * do webhook. Sem worker, ele é a única coisa que roda os handlers a tempo, e
- * continua global.
- */
+/** Passo 2: drena o `event_log` e dá o 2º tick no contato. */
 export async function drenarEventosDoInbound(
   admin: SupabaseClient,
   inbound?: SinalDeInbound,
@@ -215,11 +174,7 @@ export async function drenarEventosDoInbound(
     ensureHandlersRegistered();
     try {
       // ⚠️ MARCADO COMO "dentro de requisição". Este dreno roda no meio do
-      // webhook de mensagem, e o webhook do WhatsApp tem timeout e REENTREGA:
-      // um handler que fale com um terceiro pela rede aqui pode transformar uma
-      // mensagem entregue numa mensagem reentregue — e a reentrega dispara o
-      // agente de novo. Quem precisa dessa informação a lê por `origemDoDreno()`
-      // e se adia; quem não precisa não muda uma linha.
+      // webhook de mensagem, e o webhook do WhatsApp tem timeout e REENTREGA …
       const drain =
         inbound && workerDrenaOEventLog()
           ? await comOrigemDeRequest(() =>
@@ -264,9 +219,7 @@ export async function kickLocalPipeline(
   contato?: ContatoDoPipeline,
 ): Promise<void> {
   // acelerarPipelineDeEventos já é fail-soft; o tick do contato NÃO era —
-  // uma query incompleta (mock de teste ou PostgREST momentâneo) derrubava o
-  // 200 da captação depois do lead já gravado. O contrato do cabeçalho vale
-  // para o POST inteiro.
+  // uma query incompleta (mock de teste ou PostgREST momentâneo) derrubava o …
   try {
     await acelerarPipelineDeEventos(admin);
     if (contato) await acelerarDesteContato(admin, contato);

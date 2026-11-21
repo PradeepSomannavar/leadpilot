@@ -1,9 +1,6 @@
 /**
  * Um PostgREST de mentira, em memória, com o pedaço do query builder do
- * `@supabase/supabase-js` que o OAuth por contato usa — para os testes de
- * `oauth-por-contato.test.ts` exercitarem as gravações CONDICIONAIS de verdade
- * (`usado_em is null`, `versao = <lida>`), que é onde mora a segurança do
- * `state` de uso único e da renovação concorrente. Só para teste.
+ * `@supabase/supabase-js` que o OAuth por contato usa — para os testes de …
  */
 import { randomUUID } from "node:crypto";
 

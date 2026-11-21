@@ -1,27 +1,4 @@
-/**
- * UM MODELO APROVADO, FORA DE QUALQUER CONVERSA — o envio de quem avisa a equipe.
- *
- * O caminho de modelo do produto é o do `sendMessageHandler`
- * (`app/api/v1/messages/_handler.ts`): ele confere a definição, escolhe o
- * transporte e grava a linha em `messages`. O aviso à equipe não pode gravar
- * linha nenhuma — ele não é atendimento, e uma conversa com o número da própria
- * equipe é exatamente o que o corte da ingestão existe para impedir
- * (`lib/escalacao/numero-interno-de-aviso.ts`). Por isso este módulo repete só
- * as DUAS primeiras metades daquele caminho, e na mesma ordem:
- *
- *   1. o pré-voo (`conferirDefinicao`): a definição desta conexão, aprovada, com
- *      os valores completos — um parâmetro faltando vira erro nosso com o nome
- *      dele, e não um `400` cru da plataforma;
- *   2. o transporte: o do adapter quando ele sabe falar modelo; senão, o do
- *      número oficial direto (`sendTemplateForSession`), com a credencial DA
- *      SESSÃO.
- *
- * Mora em `lib/channels/` porque escolher o transporte é pergunta sobre
- * provedor, e nenhuma feature pode fazê-la (`pnpm lint:channels`).
- *
- * **Lança** em qualquer desfecho que não seja sucesso — o mesmo contrato do
- * `envia` do transporte do aviso, onde falha é exceção e sucesso é não lançar.
- */
+/** UM MODELO APROVADO, FORA DE QUALQUER CONVERSA — o envio de quem avisa a equipe. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { conferirDefinicao } from "./conferir-definicao";

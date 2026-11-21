@@ -1,43 +1,4 @@
-/**
- * As MÃOS que impedem uma demanda de morrer (IA 360 · wave 2).
- *
- * Seis capacidades sobre o mesmo eixo: marcar o próximo passo (agendar, cancelar
- * e listar retorno), enxergar quem esfriou (radar), propor a retomada e registrar
- * o desfecho. É o pacote `reter` do catálogo — o invariante 4 da doutrina
- * (`docs/doctrine/sistema-vivo.md`) executável pelo agente que o dono configura.
- *
- * ⚠️ FACHADA FINA (Decisão 4 do briefing). Nenhuma regra de negócio nasce aqui:
- *   - o retorno é de `lib/followup/retorno.ts` + `retorno-crm.ts`, a MESMA regra
- *     que o motor do agente executa sobre `pg.Pool`;
- *   - o radar é de `lib/leads/radar-de-risco.ts`, extraído da rota que a tela usa;
- *   - o encerramento é de `lib/leads/encerramento.ts`, extraído das rotas de
- *     ganho/perda;
- *   - a proposta de reativação é de `lib/leads/reactivation.ts`, a mesma que o
- *     observador de risco cria.
- * Reimplementar qualquer uma faria a IA e o humano operarem por regras
- * diferentes, e o sistema mentiria para um dos dois.
- *
- * ⚠️ PAPEL: as leituras e o encerramento pedem `agent`; AGENDAR e CANCELAR
- * retorno pedem `ai_operator`. A distinção não é estética.
- *
- * As rotas equivalentes (`ai/followups/enrollments` POST e `.../[id]/cancel`
- * POST) exigem `manager`: um ATENDENTE humano não mexe na régua de retorno pela
- * tela. Deixar essas duas em `agent` daria à IA um poder que o produto não dá a
- * uma pessoa do mesmo papel — divergência na direção perigosa. Fechá-las em
- * `manager` tiraria do agente o que ele existe para fazer, e o invariante 4 da
- * doutrina (nenhuma demanda sem próximo passo) voltaria a ser incumprível.
- *
- * `ai_operator` resolve os dois: senta entre `agent` e `manager`, existe SÓ no
- * escopo do token efêmero e NUNCA em `user_organizations`. O agente alcança; um
- * atendente humano não; um gerente continua alcançando pela rota. A tenancy
- * segue vindo de `ctx.organizationId`, nunca do input.
- *
- * ⚠️ RECUSA DE NEGÓCIO NÃO É EXCEÇÃO. "Já existe um retorno vivo" e "esta
- * oportunidade não existe" são RESPOSTAS: o modelo precisa aprender e seguir, não
- * receber um erro que o faz tentar de novo igual. Só falha de infraestrutura sobe
- * como exceção (o wrapper do runtime a devolve como `{ error }` e o audit marca
- * a chamada como malsucedida).
- */
+/** As MÃOS que impedem uma demanda de morrer (IA 360 · wave 2). */
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
@@ -79,9 +40,7 @@ const ENSINO_DE_ALVO: Record<string, string> = {
     "provide the opportunity's identifier (lead_id) or the customer's (contact_id) — one of the two is required and must exist in this organization.",
 };
 
-// ---------------------------------------------------------------------------
 // crm_schedule_followup
-// ---------------------------------------------------------------------------
 
 const agendarShape = {
   /** Preferido: o alvo é exato e a timeline nunca cai no negócio errado. */
@@ -89,20 +48,7 @@ const agendarShape = {
   contact_id: z.string().uuid().optional(),
   /** Instante ABSOLUTO (ISO 8601). Use quando você souber a data exata. */
   promised_at: z.string().min(1).max(64).optional(),
-  /**
-   * ⚠️ O CAMINHO QUE NÃO DEPENDE DE O AGENTE SABER QUE DIA É HOJE.
-   *
-   * Medido em turnos com modelo real: pedido "retornar daqui a três dias", um
-   * modelo mandou `2023-10-13` (a data do próprio treino) e outro se RECUSOU a
-   * inventar — "qual data e horário exatos devo usar?" — e o retorno não foi
-   * marcado em nenhum dos dois. O runtime nunca diz ao agente que instante é
-   * agora, e a capacidade exigia justamente isso.
-   *
-   * Com o prazo relativo, a conversão para absoluto acontece AQUI, no instante da
-   * chamada, com o relógio do servidor. A doutrina da data absoluta continua
-   * valendo onde ela importa: o que fica GRAVADO é o instante, não "amanhã" —
-   * a promessa é lida dias depois e "amanhã" não significaria nada.
-   */
+  /** ⚠️ O CAMINHO QUE NÃO DEPENDE DE O AGENTE SABER QUE DIA É HOJE. */
   in_hours: z.number().positive().max(4_320).optional(),
   reason: z.string().min(1).max(500),
   promise: z.string().min(1).max(1_000),
@@ -119,22 +65,11 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
     // ⚠️ UM RELÓGIO SÓ para decidir E para ensinar. O modelo NÃO SABE QUE DIA É
-    // HOJE — medido num turno real: pedido "daqui a três dias", ele mandou
-    // `2023-10-13`, a data do treino dele. A recusa antiga dizia só "já passou",
-    // que é verdade e é inútil: sem saber o agora, ele repetiu a MESMA data e
-    // queimou os passos do turno. Quem recusa tem de devolver o que falta para
-    // corrigir.
+    // HOJE — medido num turno real:
     const agora = new Date();
 
     // ⚠️ `in_hours` GANHA quando os dois vêm — e a primeira versão fazia o
     // contrário, "instante explícito é mais específico que prazo".
-    //
-    // A medição desmentiu: no turno real o modelo mandou os DOIS, com
-    // `in_hours: 72` (a expressão fiel do que foi combinado) e um `promised_at`
-    // fabricado a partir da data de criação do contato — porque ele não sabe que
-    // dia é hoje. Preferir o campo explícito era preferir o palpite ao dado.
-    //
-    // Quem realmente conhece o instante manda só `promised_at`, e aí ele vale.
     const prometidoPara =
       input.in_hours !== undefined
         ? new Date(agora.getTime() + input.in_hours * 3_600_000).toISOString()
@@ -233,9 +168,7 @@ export const crmScheduleFollowup: McpToolDefinition<typeof agendarShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_cancel_followup
-// ---------------------------------------------------------------------------
 
 const cancelarShape = {
   followup_id: z.string().uuid(),
@@ -300,9 +233,7 @@ export const crmCancelFollowup: McpToolDefinition<typeof cancelarShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_list_followups
-// ---------------------------------------------------------------------------
 
 const listarShape = {
   lead_id: z.string().uuid().optional(),
@@ -319,13 +250,7 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // ── OS RETORNOS, DURANTE UM TURNO, SÃO OS DO CONTATO DESTA CONVERSA ─────
-    //
     // Mesma regra de `crm_list_appointments`: sem alvo, o contato do turno;
-    // `contact_id` de outro e `lead_id` cujo dono não é o do turno caem na
-    // MESMA recusa — inclusive o alvo que não existe, que fora do turno tem
-    // ensino próprio e aqui viraria oráculo de existência. Sem contato do
-    // turno, nada muda.
     const doTurno = ctx.contatoDoTurno;
     const leadId = doTurno && input.lead_id === doTurno ? undefined : input.lead_id;
     if (doTurno) {
@@ -376,9 +301,7 @@ export const crmListFollowups: McpToolDefinition<typeof listarShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_list_at_risk_leads
-// ---------------------------------------------------------------------------
 
 const radarShape = {
   limit: z.number().int().min(1).max(200).default(50),
@@ -387,9 +310,7 @@ const radarShape = {
 };
 
 // A descrição declara `sem_proximo_passo` porque o dado chegar não basta: o
-// modelo só usa o que a descrição promete. `carregaRadarDeRisco` já devolvia a
-// lista desde o passo 4 do cap. 5, e sem esta linha ela viajava invisível — o
-// equivalente, para o agente, de um campo que a tela recebe e não pinta.
+// modelo só usa o que a descrição promete.
 export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   name: "crm_list_at_risk_leads",
   description:
@@ -411,9 +332,7 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_close_demand
-// ---------------------------------------------------------------------------
 
 const encerrarShape = {
   lead_id: z.string().uuid(),
@@ -459,9 +378,7 @@ export const crmCloseDemand: McpToolDefinition<typeof encerrarShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_propose_reactivation
-// ---------------------------------------------------------------------------
 
 const reativacaoShape = {
   lead_id: z.string().uuid(),
@@ -507,8 +424,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
     }
 
     // A janela da proposta é a MESMA que definiu o esfriamento (cabeçalho da
-    // 0082): uma proposta que vence antes ou depois do prazo do estágio faria o
-    // negócio sumir do quadro num ritmo que ninguém configurou.
+    // 0082):
     const { data: stage } = await ctx.supabase
       .from("crm_stages")
       .select("expected_duration_hours")
@@ -526,8 +442,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
     });
     if (!proposta) {
       // `propoeReativacao` devolve null quando já existe proposta viva (ou o
-      // negócio perdeu o contato entre a checagem e a criação). Não se inventa
-      // aqui um motivo mais preciso do que a função pode garantir.
+      // negócio perdeu o contato entre a checagem e a criação).
       return {
         proposta_criada: false,
         motivo: "ja_existe_proposta",
@@ -559,9 +474,7 @@ export const crmProposeReactivation: McpToolDefinition<typeof reativacaoShape> =
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_enroll_followup_flow
-// ---------------------------------------------------------------------------
 
 const inscreverShape = {
   contact_id: z.string().uuid(),
@@ -569,21 +482,7 @@ const inscreverShape = {
   flow_id: z.string().uuid(),
 };
 
-/**
- * Inscreve o contato num fluxo de acompanhamento já publicado.
- *
- * ⚠️ POR QUE ELA EXISTE, e por que não é `crm_schedule_followup` com outro nome:
- * aquela agenda UM toque e guarda a promessa em texto — quem decide o que dizer,
- * quantas vezes insistir e quando desistir continua sendo o PROMPT. Esta entrega
- * a cadência inteira ao fluxo, que é editável na tela, visível na fila e medido
- * por desfecho. O agente contribui com o que só ele sabe (que o atendimento
- * terminou sem o próximo horário marcado); o resto é configuração.
- *
- * ⚠️ RECUSA DE NEGÓCIO NÃO É EXCEÇÃO — mesma doutrina do cabeçalho deste arquivo.
- * "Já existe um acompanhamento vivo para este contato" é a resposta mais comum
- * (o índice único permite um por contato na organização inteira) e o modelo
- * precisa aprender e seguir, não receber um erro que o faça tentar de novo igual.
- */
+/** Inscreve o contato num fluxo de acompanhamento já publicado. */
 export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
   name: "crm_enroll_followup_flow",
   description:
@@ -607,8 +506,7 @@ export const crmEnrollFollowupFlow: McpToolDefinition<typeof inscreverShape> = {
 
     if (!r.ok) {
       // Recusa de negócio vira RESPOSTA. Só falha de infraestrutura sobe como
-      // exceção — o wrapper do runtime a devolve como `{ error }` e o audit
-      // marca a chamada como malsucedida.
+      // exceção — o wrapper do runtime a devolve como `{ error }` e o audit …
       if (r.status >= 500) throw new ApiError(r.status, r.code, undefined, ctx.requestId, r.message);
       return {
         inscrito: false,

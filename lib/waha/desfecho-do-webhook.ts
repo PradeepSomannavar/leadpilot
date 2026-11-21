@@ -1,27 +1,4 @@
-/**
- * O DESFECHO DE UM EVENTO WAHA — o mesmo para a rota e para o reprocessamento.
- *
- * `webhook_events_log` tinha `status` (received/processed/error/dead), `attempts`
- * e índice de fila morta, e nenhum código mudava o status: toda linha nascia e
- * morria `received` (17.420 de 17.420 numa VPS de produção em 24/09/2026). Era
- * evento sem consumidor — o arquivo existia e ninguém sabia quais linhas tinham
- * virado mensagem.
- *
- * Aqui cada evento sai com um desfecho gravado:
- *
- *   - `processed` — a ingestão terminou (inclusive quando decidiu ignorar o
- *     evento, como presença ou grupo);
- *   - `error` com `transitoria:` no começo da mensagem — o banco falhou de um
- *     jeito que outra tentativa resolve (ver `falha-transitoria.ts`). A rota
- *     devolve 503 para o WAHA reentregar, e o cron `webhook-replay` reprocessa
- *     a linha se as reentregas do WAHA também não bastarem;
- *   - `error` sem o prefixo — falha que tentar de novo não conserta. A rota
- *     segue devolvendo 200, como antes, e a linha fica contável.
- *
- * Gravar o desfecho é best-effort: se o banco está fora, o UPDATE também falha,
- * e isso não muda a resposta ao WAHA — é justamente o caso em que a reentrega
- * dele é o que salva a mensagem.
- */
+/** O DESFECHO DE UM EVENTO WAHA — o mesmo para a rota e para o reprocessamento. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";

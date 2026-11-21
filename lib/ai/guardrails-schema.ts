@@ -7,9 +7,7 @@ import { z } from "zod";
 import { DEFAULT_SENTIMENT_THRESHOLD } from "@/lib/ai/prompts/sentiment";
 import { TETO_DA_FRASE_DO_AVISO } from "@/lib/escalacao/frase-do-aviso-configurada";
 
-// ---------------------------------------------------------------------------
 // Models permitidos (Vercel AI Gateway)
-// ---------------------------------------------------------------------------
 
 export const AGENT_MODELS = [
   "anthropic/claude-sonnet-4-6",
@@ -20,9 +18,7 @@ export const AGENT_MODELS = [
 export const agentModelSchema = z.enum(AGENT_MODELS);
 export type AgentModel = z.infer<typeof agentModelSchema>;
 
-// ---------------------------------------------------------------------------
 // Guardrails (5 kinds — Spec 05 §8.1)
-// ---------------------------------------------------------------------------
 
 export const guardrailKindEnum = z.enum([
   "regex_output_block",
@@ -80,9 +76,7 @@ export type GuardrailItem = z.infer<typeof guardrailItemSchema>;
 export const guardrailsSchema = z.array(guardrailItemSchema).max(50);
 export type Guardrails = z.infer<typeof guardrailsSchema>;
 
-// ---------------------------------------------------------------------------
 // Agent config (vai dentro de ai_agents.config jsonb)
-// ---------------------------------------------------------------------------
 
 export const AGENT_VOICE_OPTIONS = [
   "marin",
@@ -100,9 +94,7 @@ export const agentVoiceSchema = z.enum(AGENT_VOICE_OPTIONS);
 export type AgentVoice = z.infer<typeof agentVoiceSchema>;
 
 // Modelos Realtime da OpenAI que falam por voz de ponta a ponta (audio in ->
-// audio out) -- não é o mesmo catálogo de AGENT_MODELS (texto, Vercel AI
-// Gateway): a ligação nunca passa por ali. Default "gpt-realtime" == o que
-// já rodava fixo via env OPENAI_REALTIME_MODEL antes deste campo existir.
+// audio out) -- não é o mesmo catálogo de AGENT_MODELS (texto, Vercel AI …
 export const AGENT_VOICE_MODEL_OPTIONS = [
   "gpt-realtime",
   "gpt-realtime-mini",
@@ -121,25 +113,10 @@ export const agentConfigSchema = z.object({
   rag_top_k: z.number().int().min(1).max(20).default(5),
   rag_similarity_threshold: z.number().min(0).max(1).default(0.4),
   // O campo de LIMIAR DE CONFIANÇA saiu daqui (issue #1660): o único leitor
-  // era o bloco G3 de `workers/ai-response-worker.ts`, inalcançável desde que
-  // `elegivelParaWorkerLegado()` passou a devolver `false` (07/09) — a tela
-  // vendia "escala para humano abaixo do limiar" e nada escutava. A chave
-  // continua no jsonb gravado (default da baseline) e o Zod a descarta como
-  // desconhecida.
-  //
-  // `sentiment_threshold` foi o MESMO descarte com o MESMO custo, e saiu de lá
-  // na issue #2209: o worker já lia a chave (`ai-sentiment-worker.ts`), mas o
-  // schema do PATCH a ignorava, então um `PATCH /api/v1/ai/agents/{id}`
-  // respondia 200 sem gravar e nenhuma tela oferecia o campo. Diferente do
-  // limiar de confiança, esta chave TEM leitor vivo — por isso ela fica aqui,
-  // no mesmo `config` jsonb, sem migration: um valor por agente, lido na
-  // hora em que o clima decide se a conversa passa para uma pessoa.
-  // O default é o `DEFAULT_SENTIMENT_THRESHOLD` de `lib/ai/prompts/sentiment`,
-  // importado para não haver dois 0.3 divergentes entre a tela e o worker.
+  // era o bloco G3 de `workers/ai-response-worker.ts`, inalcançável desde que …
   sentiment_threshold: z.number().min(0).max(1).default(DEFAULT_SENTIMENT_THRESHOLD),
   // Só usados por agentes do canal "voice" (audioSocketBridge.ts) — ficam no
-  // mesmo config jsonb dos demais, em vez de uma coluna nova, pelo mesmo
-  // motivo do rag_top_k: um valor por versão publicada, sem tabela extra.
+  // mesmo config jsonb dos demais, em vez de uma coluna nova, pelo mesmo …
   voice: agentVoiceSchema.default("marin"),
   // Faixa aceita pela Realtime API da OpenAI é 0.25–1.5 — fora disso a
   // sessão rejeita a configuração.
@@ -147,61 +124,29 @@ export const agentConfigSchema = z.object({
   voice_model: agentVoiceModelSchema.default("gpt-realtime"),
   /**
    * A voz do AGENTE para a resposta falada por TTS (#4228) — `voice_id` do
-   * ElevenLabs, DIFERENTE de `voice` acima, que é a da Realtime (OpenAI) do
-   * canal de ligação. `null`/ausente = herda a voz da organização
-   * (`organizations.settings.voz.voice_id`), o comportamento de antes.
-   *
-   * Sem `.default()` de propósito: um PATCH de outra chave não pode regravar a
-   * voz de todo agente que nunca escolheu (mesmo motivo de `sentiment_threshold`).
+   * ElevenLabs, DIFERENTE de `voice` acima, que é a da Realtime (OpenAI) do …
    */
   voz_voice_id: z.string().trim().min(1).max(200).nullable().optional(),
   /**
    * O agente de VOZ consulta e marca a agenda durante a ligação (#4221/#4304)?
-   * `false` (default) = a ligação não recebe ferramenta de agenda nenhuma, nem
-   * de consulta. A voz não tem versão nem `tool_ids` (ver `getActiveVoiceAgent`),
-   * então a chave mora aqui, como `mcp_externo_no_atendimento`: quem administra
-   * liga na aba Voz do agente. Marcar ainda exige o "sim" de quem ligou depois
-   * de ouvir dia e hora (`workers/voice-agent/audioSocketBridge.ts`).
+   * `false` (default) = a ligação não recebe ferramenta de agenda nenhuma, nem …
    */
   agenda_na_ligacao: z.boolean().default(false),
   /**
    * Aceita os comandos de controle `#on`/`#off` enviados pelo CELULAR do
-   * operador (C-076)? `false` (default do produto) = o ingest NÃO reconhece os
-   * comandos; qualquer mensagem do celular continua pausando a IA normalmente.
-   *
-   * O default é `false` de propósito: um comando digitado no chat do CLIENTE é
-   * uma decisão de produto com efeito visível (o cliente pode ver a mensagem),
-   * então não se liga por migration — se liga na tela do agente.
+   * operador (C-076)? `false` (default do produto) = o ingest NÃO reconhece os …
    */
   aceita_comandos_celular: z.boolean().default(false),
   /**
    * Carrega o servidor MCP externo da organização (#2147) também em turno de
-   * ATENDIMENTO, com a identidade do contato em cabeçalho que o modelo não
-   * controla (`lib/mcp/servidor-externo/carregar.ts`). `false` (default) = o
-   * turno com contato segue sem servidor externo, como antes da opção existir.
-   * Só quem é admin grava `config` (rota PATCH e RLS de `ai_agents`).
+   * ATENDIMENTO, com a identidade do contato em cabeçalho que o modelo não …
    */
   mcp_externo_no_atendimento: z.boolean().default(false),
-  /**
-   * COMO este agente lê a base de conhecimento (#4133):
-   *
-   *  - `busca` (default) = o caminho de sempre: `search_knowledge` por embedding;
-   *  - `leitura_direta` = índice de documentos no contexto + `ler_documento`,
-   *    sem provedor de embedding nenhum (uma chave só, a do LLM da conversa).
-   *
-   * O default é `busca` de propósito: o modo novo muda o custo por turno (o
-   * índice ocupa contexto), então não se liga por migration — se liga por agente.
-   * Espelhado em `PublishedAgentConfig.knowledgeMode` e resolvido em
-   * `lib/agent-engine/agent/modo-de-conhecimento.ts`.
-   */
+  /** COMO este agente lê a base de conhecimento (#4133): */
   knowledge_mode: z.enum(["busca", "leitura_direta"]).default("busca"),
   /**
    * A frase que o CLIENTE lê quando a IA passa a conversa para uma pessoa
-   * (#3725, tela desde o #3816). `null`/ausente = a frase padrão do produto,
-   * curta e humana (`textoDoAviso`). Lida em runtime por
-   * `lerFraseDoAvisoConfigurada`, que é quem valida tamanho e conteúdo — aqui o
-   * teto é o MESMO `TETO_DA_FRASE_DO_AVISO`, para o PATCH recusar com 400 o que
-   * a leitura recusaria em silêncio.
+   * (#3725, tela desde o #3816).
    */
   aviso_de_handoff: z.string().max(TETO_DA_FRASE_DO_AVISO).nullable().optional(),
 });
@@ -223,16 +168,10 @@ export const AGENT_CONFIG_DEFAULTS: AgentConfig = {
   sentiment_threshold: DEFAULT_SENTIMENT_THRESHOLD,
 };
 
-// ---------------------------------------------------------------------------
 // PATCH / CREATE schemas
-// ---------------------------------------------------------------------------
 
 // Parcial SEM defaults. No Zod 4, `.partial()` mantém o `.default()` de cada
-// campo: `agentConfigSchema.partial().parse({ rag_top_k: 10 })` devolve os DEZ
-// campos, e a junção da rota (`{ ...atual, ...patch.config }`) regravava os
-// ajustes que o cliente nem mandou. O cartão "Comandos pelo celular" manda uma
-// chave só e zerava temperatura/RAG. Todo campo com default entra aqui — o teste
-// `patch-de-config-grava-so-o-que-veio` reprova o que ficar de fora.
+// campo: `agentConfigSchema.partial().parse({ rag_top_k:
 const cfg = agentConfigSchema.shape;
 export const agentConfigPatchSchema = agentConfigSchema
   .extend({
@@ -287,9 +226,7 @@ export const agentCreateSchema = z
   .strict();
 export type AgentCreate = z.infer<typeof agentCreateSchema>;
 
-// ---------------------------------------------------------------------------
 // Placeholders disponíveis no system prompt (helper UI)
-// ---------------------------------------------------------------------------
 
 export const SYSTEM_PROMPT_PLACEHOLDERS: Array<{ token: string; description: string }> = [
   { token: "{{vocabulary.lead}}", description: "Tenant vocabulary for 'lead' (e.g., customer)" },

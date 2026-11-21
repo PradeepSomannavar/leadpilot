@@ -1,14 +1,4 @@
-/**
- * Cadência de e-mail por segmento — o formato que o construtor edita.
- *
- * É o contrato entre a tela e o backend: a tela grava exatamente isto (validado
- * por `schemas.ts`), e o worker da cadência lê exatamente isto. Por isso mora em
- * `lib/` e não dentro do componente.
- *
- * Os passos formam uma ÁRVORE, não um grafo: um ramo se abre em "sim" e "não"
- * e cada lado segue sozinho até o fim, como no construtor da HubSpot. Sem setas
- * soltas para desenhar, não há como montar um fluxo com laço ou nó órfão.
- */
+/** Cadência de e-mail por segmento — o formato que o construtor edita. */
 
 import type { STATUS_DA_CADENCIA } from "./vocabulario";
 

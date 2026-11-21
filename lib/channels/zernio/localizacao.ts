@@ -1,33 +1,4 @@
-/**
- * Localização compartilhada pelo cliente — o pino do WhatsApp neste canal.
- *
- * ─── De onde vêm as coordenadas ─────────────────────────────────────────────
- *
- * Do PRÓPRIO webhook, em `metadata.location` (lido por `parseZernioInbound`).
- * Nem sempre foi assim: medido no payload real em 24/09/2026, o pino chegava só
- * com `text: "📍 Location"` e `attachments: []`, e as coordenadas existiam
- * apenas na API de mensagens da conversa. A ingestão, então, perguntava à API
- * DENTRO da requisição do webhook — até 2 × 4 s mais 0,8 s de espera.
- *
- * ─── Por que a API saiu do caminho da requisição (27/10/2026) ──────────────
- *
- * O provedor dá por FALHADA a entrega que não responde em 5 s, e reentrega. No
- * log de entregas dele (30 dias), 29 das 129 entregas de pino tinham vencido
- * por tempo — e os 50 pinos do período já traziam `metadata.location`, ou seja,
- * a consulta não acrescentava nada e era a parte mais lenta do pino.
- *
- * Hoje: com `metadata.location`, nenhuma chamada ao provedor; só o endereço
- * aproximado do Google (teto próprio de 2,5 s), que o agente usa para confirmar
- * a cidade. Sem `metadata.location`, a mensagem entra com o marcador e a busca
- * pela API vai para `./pino-reintento.handler.ts`, que roda em segundos pelo
- * dreno do worker, sem segurar a resposta ao provedor.
- *
- * ─── Nunca derruba a ingestão ───────────────────────────────────────────────
- *
- * Rede fora, chave recusada, mensagem que ainda não apareceu na listagem: a
- * mensagem entra como entrava antes, com o marcador. Perder o pino é ruim;
- * perder a mensagem (ou fazer o provedor reentregar para sempre) é pior.
- */
+/** Localização compartilhada pelo cliente — o pino do WhatsApp neste canal. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -39,14 +10,7 @@ import type { ZernioInboundMessage } from "./webhook";
 
 /**
  * O texto que o provedor põe no lugar do pino: `📍 Location` para a localização
- * atual, e `📍 <nome do lugar>` quando o cliente escolhe um lugar com nome no
- * mapa — medido em 24/09/2026: "📍 Praça da Matriz" chegou sem coordenadas no
- * webhook e COM elas (mais nome e endereço) na API. Enquanto só a primeira forma
- * era reconhecida, o lugar com nome entrava como texto e o link do mapa sumia.
- *
- * Por isso basta o alfinete no começo. Alguém que DIGITA "📍 minha casa" custa
- * uma consulta à API, que não traz `metadata.location` — e a mensagem segue como
- * texto: quem decide que é pino é a API, não este padrão.
+ * atual, e `📍 <nome do lugar>` quando o cliente escolhe um lugar com nome no …
  */
 const MARCADOR = /^📍/u;
 
@@ -107,10 +71,6 @@ export async function buscarLocalizacaoZernio(
 /**
  * A mensagem com o endereço aproximado, quando ela é um pino que o webhook já
  * trouxe com coordenadas; a mesma mensagem, sem mudança, em qualquer outro caso.
- *
- * NÃO pergunta ao provedor: sem `metadata.location` no evento, quem busca é a
- * nova busca do pino (`pinoFicouSemCoordenadas` → `pedirNovaBuscaDoPino`), fora
- * da requisição. Ver o cabeçalho.
  */
 export async function completarLocalizacao(
   admin: SupabaseClient,
@@ -122,8 +82,7 @@ export async function completarLocalizacao(
   if (!location || location.aproximado) return msg;
   try {
     // Com a chave de Mapas da organização, as coordenadas ganham rua, cidade e
-    // região aproximadas — o agente deixa de perguntar a cidade de quem mandou o
-    // pino. Sem chave, nenhuma rede a mais; e a falha nunca derruba o pino.
+    // região aproximadas — o agente deixa de perguntar a cidade de quem mandou o …
     const aproximado = await enderecoAproximadoDoPino(admin, organizationId, location);
     return aproximado ? { ...msg, location: { ...location, aproximado } } : msg;
   } catch (err) {
@@ -137,13 +96,7 @@ export async function completarLocalizacao(
 
 /**
  * O pino ficou só com o marcador: era pino (o texto é o alfinete), veio pelo
- * WhatsApp e o evento não trouxe `metadata.location`. A busca pela API sai
- * daqui para a nova busca do pino, fora da requisição do webhook.
- *
- * Medido em 29/09/2026, quando a busca ainda era feita dentro da requisição:
- * "The operation was aborted due to timeout" duas vezes seguidas, e o pino de
- * um pedido confirmado ficou sem mapa — o entregador sem a localização. A busca
- * feita minutos depois trouxe as coordenadas.
+ * WhatsApp e o evento não trouxe `metadata.location`.
  */
 export function pinoFicouSemCoordenadas(msg: ZernioInboundMessage): boolean {
   return (
@@ -161,8 +114,7 @@ export const EVENTO_NOVA_BUSCA_DO_PINO = "message.location_retry_requested";
 
 /**
  * Pede uma nova busca das coordenadas, depois da ingestão. Best-effort, como a
- * persistência de mídia: a mensagem já está gravada, e derrubar a ingestão aqui
- * devolveria 500 ao provedor, que reenviaria tudo.
+ * persistência de mídia:
  */
 export async function pedirNovaBuscaDoPino(
   admin: SupabaseClient,

@@ -1,47 +1,6 @@
 /**
  * DE QUEM É A PERMISSÃO DE ABRIR CASO — a pergunta que a tela de Casos precisa
  * responder ANTES de mostrar um vazio.
- *
- * ## O defeito que este arquivo existe para consertar
- *
- * `cases_enabled` nasce **desligada** em toda versão de agente
- * (`AgentForm.tsx` monta `?? false`, e a coluna no banco é `not null default
- * false`). Com ela desligada o motor não monta `open_human_case` nem
- * `provide_case_update` (`inbound-turn.ts`: `if (agentConfig.casesEnabled)`), e
- * NENHUM caso nasce. A tela de Casos, então, mostrava "Nenhum caso aberto /
- * Quando a IA precisar de você, aparece aqui." — a mesma frase de quem ligou a
- * chave e ainda não teve pedido nenhum. Duas situações opostas com a mesma
- * cara, e a única saída era adivinhar que existia uma chave no agente.
- *
- * ## Por que a resposta é da ORGANIZAÇÃO, e não de um agente
- *
- * A lista de casos é por organização: `GET /api/v1/ai/cases` chama
- * `listarChamados(admin, org.orgId)` e não recebe agente em lugar nenhum — o
- * caso guarda `agent_id`, mas quem lê não filtra por ele. Logo a tela não tem
- * "o agente dos casos" para consultar; ela só pode perguntar "existe ALGUM
- * agente desta organização que consiga abrir caso?".
- *
- * A regra, então, é **um basta**: se ao menos um agente tem a chave ligada na
- * versão publicada, a fila pode receber caso e a tela volta ao vazio normal
- * (não se manda ligar o que já está ligado). Só quando NENHUM pode — e aí o
- * vazio é estrutural, não "ainda não aconteceu".
- *
- * ## Publicado, não rascunho
- *
- * O motor resolve a configuração pela **versão publicada**
- * (`loadPublishedAgentConfig`, ponteiro `ai_agents.published_version_id`).
- * Ligar a chave e salvar o rascunho não muda nada em produção — por isso
- * `rascunhoLigado` existe: é a diferença entre "ninguém ligou" e "ligou e
- * esqueceu de publicar", que são conselhos diferentes para quem está olhando a
- * tela vazia.
- *
- * ## Indefinido não vira acusação
- *
- * Erro de leitura NÃO vira `desligada`. Dizer "nenhum agente pode abrir caso"
- * sem ter conseguido perguntar seria inventar um diagnóstico sobre o trabalho
- * de quem instalou — a mesma classe de erro do `catch` mudo que já deixou a
- * tela mostrando "nenhum caso" com o caso aberto no banco. `indefinida` faz a
- * tela ficar como estava.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -84,9 +43,7 @@ interface VersaoRow {
 
 /**
  * Lê a organização inteira e responde se algum agente publicado consegue abrir
- * caso. Duas consultas em vez de um embed: nome de constraint de FK muda, e uma
- * página que passa a devolver zero agentes por causa de um `!fkey` errado é
- * exatamente o vazio mudo que este arquivo veio consertar.
+ * caso. Duas consultas em vez de um embed:
  */
 export async function lerLiberacaoDeCasos(
   client: SupabaseClient,
@@ -165,9 +122,6 @@ export interface PermissoesDoLeitor {
 /**
  * Traduz a leitura em um aviso para a tela — ou em `null`, que é o caso normal
  * (alguém pode abrir caso: o vazio é "ninguém pediu ainda" e não se explica).
- *
- * Função pura de propósito: a decisão "qual motivo, qual link, qual papel" é o
- * que os testes prendem, sem depender de banco nem de render.
  */
 export function avisoDeVazioDeCasos(
   liberacao: LiberacaoDeCasos,
@@ -177,8 +131,7 @@ export function avisoDeVazioDeCasos(
 
   const alvo: "agente" | "lista" = liberacao.agenteUnicoId !== null ? "agente" : "lista";
   // Link só para quem a página do agente deixa entrar. Para o papel `agent`
-  // (que VÊ a tela de Casos mas não a de agente), um link aqui seria um 403
-  // disfarçado de ajuda.
+  // (que VÊ a tela de Casos mas não a de agente), um link aqui seria um 403 …
   const href = permissoes.podeVerAgente
     ? alvo === "agente"
       ? `/app/ai/agents/${liberacao.agenteUnicoId}#cases_enabled`

@@ -1,22 +1,13 @@
 /**
  * VALIDADOR DE CONSULTA DE RECEITA — a SEGUNDA trava, mesmo sendo o template
  * código revisado. Recebe o SQL já montado (placeholder `?`) e garante:
- *
- *  - um comando só, sem `;`
- *  - começa com `SELECT`
- *  - sem `--`, `/*`, `#`
- *  - sem `INTO`, `FOR UPDATE`, `LOCK`, `SLEEP(`, `BENCHMARK(`, `LOAD_FILE`, `OUTFILE`
- *  - toda tabela citada após FROM/JOIN está em `tabelasPermitidas`
- *
- * Qualquer violação lança `LeituraInvalidaError` com motivo legível.
  */
 import { LeituraInvalidaError } from "../montagem";
 
 const PROIBIDOS_TEXTO = ["--", "/*", "#"];
 /**
  * Palavras perigosas, como PALAVRA INTEIRA (limite de palavra): `INTO` não casa dentro de `quinto` nem
- * `LOCK` dentro de `bloco_clock` (o sublinhado conta como letra). Os identificadores entre
- * crases saem do texto ANTES da checagem: nome de coluna não executa nada.
+ * `LOCK` dentro de `bloco_clock` (o sublinhado conta como letra).
  */
 const PROIBIDOS_PALAVRA: ReadonlyArray<{ nome: string; regex: RegExp }> = [
   { nome: "INTO", regex: /\bINTO\b/i },
@@ -28,9 +19,10 @@ const PROIBIDOS_PALAVRA: ReadonlyArray<{ nome: string; regex: RegExp }> = [
   { nome: "OUTFILE", regex: /\bOUTFILE\b/i },
 ];
 
-/** Tabelas que aparecem após FROM ou JOIN, em qualquer nível (incluindo
- * subconsulta no SELECT e EXISTS/WHERE). Aceita ou não crase ao redor do nome;
- * o lookahead (?!\w) evita casar dentro de um nome maior. */
+/**
+ * Tabelas que aparecem após FROM ou JOIN, em qualquer nível (incluindo
+ * subconsulta no SELECT e EXISTS/WHERE).
+ */
 function tabelasDoSql(sql: string): string[] {
   const achadas: string[] = [];
   const re = /\b(?:from|join)\s+([`"']?)([a-zA-Z0-9_]+)\1(?!\w)/gi;

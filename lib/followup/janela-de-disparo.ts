@@ -8,40 +8,6 @@ import { fusoUtilizavel } from "@/lib/tempo/fusos";
 /**
  * As DUAS réguas de horário do follow-up, agora também no atalho INLINE
  * (`enviarTextoFixoPendente` — o "sem cron e sem agent-worker").
- *
- * Esse atalho chama `sendMessageHandler` direto e por isso bypassava
- * `executarTurnoDoAgente` — e junto com ele as duas réguas que o turno aplica
- * antes de falar com o cliente:
- *
- *  1. a janela de DISPARO do canal (`channel_knobs.window_start_hour/end_hour`,
- *     a tela de Proteção de envio). Aqui ela vem de
- *     `lib/automation/janela-do-canal.ts` — a MESMA leitura e a MESMA régua que
- *     `send_whatsapp_message` / `send_ai_message` já usam, no fuso que o
- *     próprio canal declara.
- *  2. a faixa PRÓPRIA do follow-up (`ai_agent_versions.followup.send_window`,
- *     seg–sex 8h–18h no caso medido), de
- *     `lib/agent-engine/agent/janela-de-followup.ts` — a MESMA que
- *     `followup-turn.ts` aplica no turno do agent-worker, no fuso da
- *     ORGANIZAÇÃO (o fuso da faixa não mora na faixa: é o da org, sempre).
- *
- * Sem estas duas, o texto fixo saía de madrugada (medido na issue: 8 envios de
- * um mesmo fluxo entre 01h18 e 05h31 de Brasília, com a janela 8h–18h, nenhum
- * `action_deferred` gravado). Mensagem automática para cliente novo à noite é
- * sinal de robô no número sem API oficial.
- *
- * Os motivos são os MESMOS códigos do caminho do worker — `outside_window`
- * (cadeia anti-ban) e `followup_send_window` (faixa do agente) — para que o
- * dossiê e qualquer medição de produção tenham um vocabulário só.
- *
- * Falha ABERTA na faixa: sem agente/versão publicada no enrollment (dado
- * legado) a regra não existe e o envio segue, como
- * `followupPublicadoDoEnrollment` já faz no worker. Falha FECHADA na leitura
- * da faixa (inscrição, agente, versão, fuso da org): erro de banco SOBE (o job
- * volta pra `pending`) — follow-up é contato proativo, e se não dá para saber
- * se o operador autorizou este horário é mais seguro tentar de novo do que
- * mandar fora da faixa. A exceção é a leitura dos knobs do CANAL, que cai nos
- * padrões do pacing (`knobsDoCanal`, a mesma regra da automação) — e esses
- * padrões ainda seguram a madrugada.
  */
 export interface AdiamentoPorJanela {
   /** Instante da próxima abertura — vira `run_after` do job e `until` do enrollment. */
@@ -59,14 +25,7 @@ export interface EntradaDaJanela {
   agora?: Date;
 }
 
-/**
- * `null` = a conversa não tem canal associado (não há janela do canal a consultar).
- *
- * Exportada porque o freio de ritmo (`ritmo-do-texto-fixo.ts`, aplicado em
- * `enviar-texto-fixo.ts`) precisa do MESMO canal que a janela consulta. Dois
- * leitores com a mesma pergunta divergem no dia em que um deles passa a
- * considerar o canal arquivado e o outro não.
- */
+/** `null` = a conversa não tem canal associado (não há janela do canal a consultar). */
 export async function canalDaConversa(
   admin: SupabaseClient,
   organizationId: string,
@@ -87,13 +46,7 @@ export async function canalDaConversa(
 
 /**
  * A configuração PUBLICADA do follow-up do agente pinado no enrollment — o
- * espelho em Supabase de `followupPublicadoDoEnrollment`
- * (`lib/agent-engine/agent/janela-de-followup.ts`, que fala `pg`): as MESMAS
- * três leituras, com o mesmo desfecho `null` quando agent/version não existe.
- *
- * Exportada porque a escolha de envio com compromisso (#3813) lê a MESMA
- * configuração (`quando_ha_compromisso`, ao lado de `send_window`): duas
- * leituras da mesma pergunta divergem no dia em que só uma for atualizada.
+ * espelho em Supabase de `followupPublicadoDoEnrollment` …
  */
 export async function followupPublicadoSupabase(
   admin: SupabaseClient,
@@ -136,17 +89,6 @@ const MAX_VOLTAS = 8;
 /**
  * `null` = pode enviar AGORA. Caso contrário, o PRIMEIRO instante em que as
  * DUAS réguas estão abertas ao mesmo tempo, e qual delas fechou por último.
- *
- * As réguas são COMPOSTAS, não avaliadas uma de cada vez: devolver só a
- * abertura do canal quando a faixa também está fechada faria o mesmo job ser
- * adiado DUAS vezes (sexta 19h → sábado 8h pelo canal → segunda 8h pela
- * faixa). O segundo adiamento grava o `action_deferred` com a mesma chave do
- * primeiro (`${nó}:${passo}:adiado:${job}`), o 23505 é engolido, a prova de
- * vida não avança e o dead-man mata a inscrição no fim de semana. Então: pula
- * de abertura em abertura até as duas concordarem, e o job reentra uma vez só.
- *
- * O jitter anti-ban do canal entra UMA vez, e só quando a abertura final é a
- * do canal (é a abertura dele que o jitter espalha).
  */
 export async function decidirAdiamentoPorJanela(
   admin: SupabaseClient,
@@ -198,7 +140,6 @@ export async function decidirAdiamentoPorJanela(
     return { until, reason: motivo };
   }
   // As réguas não concordaram em MAX_VOLTAS aberturas (configuração disjunta,
-  // ex.: canal 8h–12h e faixa 14h–18h). Segura até a última abertura
-  // alcançada — nunca envia fora delas — e o próximo turno recomeça a conta.
+  // ex.: canal 8h–12h e faixa 14h–18h).
   return { until: instante, reason: motivo ?? "outside_window" };
 }

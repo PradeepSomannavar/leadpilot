@@ -1,17 +1,4 @@
-/**
- * Quem é o responsável legal por ESTA instalação.
- *
- * O DeskcommCRM é MIT e self-host: quem instala numa VPS opera o próprio
- * sistema, decide o que fazer com os dados dos clientes dele e responde por
- * eles. Os mantenedores do projeto não têm acesso ao banco de ninguém e não são
- * parte de nenhum contrato entre o operador e os clientes dele.
- *
- * Por isso os documentos legais não podem ser um texto fixo se apresentando
- * como "serviço prestado pelo DeskcommCRM": isso seria literalmente falso em
- * toda instalação de terceiro, e criaria obrigação para quem não pode cumpri-la.
- * O documento nomeia o OPERADOR — e, quando ele publicou a política dele, é a
- * dele que vale.
- */
+/** Quem é o responsável legal por ESTA instalação. */
 import { env } from "@/lib/env";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import { marcaDaSaida } from "@/lib/branding/saida";
@@ -38,14 +25,7 @@ export interface Operador {
   cnpj: string | null;
   /** Contato do encarregado de dados (LGPD). */
   dpoEmail: string | null;
-  /**
-   * ISO-3166 alpha-2 da organização ativa, ou `null` (Brasil, o padrão).
-   *
-   * Existe para a política de privacidade (`app/legal/privacy/page.tsx`) falar
-   * a língua legal do país: "controlador"/"CNPJ"/"LGPD" no Brasil, "responsável
-   * pelo tratamento"/"NIPC"/"RGPD" em Portugal (issue #2344). Mesma razão de
-   * `lib/legal/perfil-do-pais.ts` — o vocabulário é do país, não do texto fixo.
-   */
+  /** ISO-3166 alpha-2 da organização ativa, ou `null` (Brasil, o padrão). */
   pais: string | null;
   /** Política própria do operador, já checada — nunca o valor cru do banco. */
   politicaPropria: string | null;
@@ -56,18 +36,7 @@ export interface Operador {
   resolvido: boolean;
 }
 
-/**
- * A guarda de saída da URL de política do operador.
- *
- * O formulário valida esse campo com `z.string().url()`, e `url()` do zod
- * ACEITA `javascript:alert(1)` — é um esquema de URL válido. Como `/legal/*` é
- * rota pública, renderizar o valor cru num `<a href>` (ou passá-lo a
- * `redirect()`) deixaria um admin de tenant alcançar visitantes anônimos.
- *
- * A checagem mora aqui, na saída, e não no schema: o schema é compartilhado com
- * outros campos e já aceitou dados que estão gravados há tempo. Falhar fechado
- * aqui vale para o que já existe no banco, não só para o que for gravado depois.
- */
+/** A guarda de saída da URL de política do operador. */
 export function urlDePoliticaSegura(valor: unknown): string | null {
   if (typeof valor !== "string") return null;
   const texto = valor.trim();
@@ -83,26 +52,12 @@ export function urlDePoliticaSegura(valor: unknown): string | null {
   }
 }
 
-/**
- * O nome do sistema NESTA instalação — pelo resolvedor que LÊ O BANCO.
- *
- * Era `branding().name`, que considera só o `.env` (a semente da instalação), e
- * a marca gravada pela tela (Administração › Marca, `platform_branding`) não
- * chegava aos documentos legais: um revendedor que mudou de nome continuava
- * vendo o nome antigo na política de privacidade e nos termos (#2511).
- *
- * `marcaDaSaida(null)` é o mesmo resolvedor sem DOM que a página pública `/`
- * usa desde o #2510 — banco ACIMA do `.env`, e NUNCA lança. Aqui a recusa não é
- * caminho de erro aceitável: falha fechada fecharia o texto legal inteiro por
- * causa de um nome.
- */
+/** O nome do sistema NESTA instalação — pelo resolvedor que LÊ O BANCO. */
 const sistemaDaInstalacao = async (): Promise<string> => (await marcaDaSaida(null)).nome;
 
 /**
  * Virou `async` porque o contato do encarregado passou a vir do banco (migration
- * 0341), com o arquivo de instalação como piso. As três chamadas vivem dentro de
- * `resolverOperador`, que já era assíncrona — o alcance foi medido antes de
- * mudar a assinatura.
+ * 0341), com o arquivo de instalação como piso.
  */
 const SEM_SESSAO = async (): Promise<Operador> => ({
   sistema: await sistemaDaInstalacao(),
@@ -119,14 +74,7 @@ const SEM_SESSAO = async (): Promise<Operador> => ({
 
 /**
  * Lê os dados do operador com o client de SESSÃO, nunca com o service role: a
- * policy `orgs_select` já restringe a leitura às organizações do usuário. Numa
- * rota pública, um admin client resolveria "alguma" organização e publicaria
- * razão social, CNPJ e e-mail do encarregado de um tenant numa URL sem
- * autenticação — e resolveria a org de fonte não confiável, que é o
- * anti-pattern que a doutrina do projeto proíbe.
- *
- * Sem sessão, devolve o fallback. Não é caminho de erro: é o visitante que
- * colou o link, e ele tem direito a ler o documento inteiro.
+ * policy `orgs_select` já restringe a leitura às organizações do usuário.
  */
 export async function resolverOperador(): Promise<Operador> {
   const user = await loadAuthUser();
@@ -176,71 +124,13 @@ export function nomeDoOperador(op: Operador): string {
   return op.razaoSocial ?? op.nome ?? "the operator of this installation";
 }
 
-// ── TRANSFERÊNCIA INTERNACIONAL — A CLÁUSULA SAI DO CATÁLOGO (#4520) ─────────
-//
 // A cláusula 9 do documento do operador dizia "as conversas vão para provedores
-// fora do Brasil" — uma frase escrita à mão, uma vez, para todo mundo. Quem
-// assina o contrato precisa dizer O QUE sai do país e PARA ONDE, e a frase
-// genérica não consegue cumprir isso; pior, ela continuaria igual numa
-// instalação cujo único provedor é um endpoint próprio, no servidor do próprio
-// operador.
-//
-// O dado que faltava é o país. Ele NÃO EXISTIA em lugar nenhum do repo (medido:
-// `PROVEDOR_POR_ID` não tinha país, e nenhum arquivo de `lib/ai` mapeava
-// provedor → país). Então ele passou a ser REGISTRADO no catálogo
-// (`lib/ai/pontos/provedores.ts`), e esta função só compõe: quem lista provedor
-// é uma fonte, quem escreve o texto é outra, e a data vai junto porque dado sem
-// data parece garantia.
-//
-// ## Sede não é declaração (#4588)
-//
-// O catálogo passou a guardar DUAS coisas, e a cláusula dizia uma só: a SEDE de
-// quem recebe o texto (`sede`, registrada por nós) e, quando o provedor publica,
-// o país que ele DECLARA para a região de processamento (`paisDeclarado`, com
-// `fonteDoPais`). Antes do #4588 o campo `pais` misturava as duas e a frase
-// final atribuía a todos os provedores uma "declaração consultada em data" que
-// só a DeepSeek tinha: de OpenAI, Anthropic, Google, OpenRouter, TypeSafe e a
-// assinatura da OpenAI o catálogo não registra um país declarado com fonte — e
-// a OpenAI declara residência de dados por projeto, não um país único.
-//
-// Por isso a data agora acompanha a LINHA de quem declarou, e não o parágrafo.
-// Continua valendo o que a issue pede (nada de fonte inventada): quem não
-// publica região recebe a frase da sede, que diz o que é e manda conferir a
-// política do provedor.
-//
-// As regras são as da issue, nesta ordem:
-//  1. só entram provedores ATIVOS nesta instalação (`provedoresAtivosDaInstalacao`);
-//  2. provedor que declara a região aparece com o país declarado, a fonte e a
-//     data da consulta;
-//  3. provedor que só tem sede aparece com a sede, dito assim, sem data de
-//     declaração — omitir seria esconder uma transferência que existe;
-//  4. provedor sem sede e sem declaração aparece com a frase que manda consultar
-//     a política dele;
-//  5. endpoint próprio/modelo local aparece como "no servidor do operador".
+// fora do Brasil" — uma frase escrita à mão, uma vez, para todo mundo.
 
-/**
- * Quando as SEDES do catálogo foram conferidas pela última vez.
- *
- * Data, e não "atualizado sempre": a sede de um provedor muda por
- * aquisição/reorganização, e o contrato precisa poder ser reconferido. Quem
- * mudar uma `sede` em `provedores.ts` muda esta data no mesmo commit.
- *
- * Ela NÃO data uma declaração do provedor (#4588): declaração de região tem
- * data própria, a de `fonteDoPais.consultadoEm`, impressa na linha de quem
- * declarou. Esta aqui diz apenas quando ESTE catálogo conferiu as sedes.
- */
+/** Quando as SEDES do catálogo foram conferidas pela última vez. */
 export const CONSULTA_DOS_PAISES_EM = "2026-11-13";
 
-/**
- * Todo provedor com chave que recebe dado da conversa, e não só quem conversa.
- *
- * `PROVEDORES` é a lista de quem ESCREVE a resposta. O Jev (`PROVEDORES_DE_DECISAO`)
- * recebe cada mensagem para decidir, e a ElevenLabs (`PROVEDORES_DE_SERVICO`)
- * recebe o áudio do cliente: os dois tiram dado do servidor, e lendo só
- * `PROVEDORES` a cláusula dizia "nada sai do servidor" com o Jev ligado. Esta
- * leitura lista suboperadores, nunca escolhe modelo de conversa — por isso pode
- * pedir a união (declarado em `tests/unit/provedores-de-decisao-catraca.test.ts`).
- */
+/** Todo provedor com chave que recebe dado da conversa, e não só quem conversa. */
 const CATALOGO_DA_CLAUSULA: readonly {
   id: string;
   rotulo: string;
@@ -253,8 +143,7 @@ const PROVEDOR_DA_CLAUSULA_POR_ID = new Map(CATALOGO_DA_CLAUSULA.map((p) => [p.i
 
 /**
  * Onde o rótulo da tela não nomeia a EMPRESA que recebe o dado. O contrato
- * nomeia quem trata, como a Política de Privacidade faz ("a TypeSafe AI"); o
- * apelido do produto ("Jev") não identifica suboperador nenhum.
+ * nomeia quem trata, como a Política de Privacidade faz ("a TypeSafe AI");
  */
 const NOME_NO_CONTRATO: Readonly<Record<string, string>> = { typesafe: "TypeSafe AI" };
 
@@ -267,8 +156,7 @@ function nomeCurtoDoProvedor(id: string, rotulo: string): string {
 
 /**
  * A sede, com a preposição que o português pede: "sede nos Estados Unidos",
- * "sede na China". Derivar isso de `NOME_DO_PAIS` montaria "sede em Estados
- * Unidos", que é o tipo de erro que faz o contrato parecer descuido.
+ * "sede na China".
  */
 const SEDE_POR_EXTENSO: Record<PaisDaSede, string> = {
   US: "in the United States",
@@ -278,9 +166,7 @@ const SEDE_POR_EXTENSO: Record<PaisDaSede, string> = {
 
 /**
  * O que a linha da SEDE diz sobre a região de processamento — só o que o
- * catálogo registra no comentário de cada provedor (`lib/ai/pontos/provedores.ts`).
- * Quem não está aqui recebe a frase de ausência de REGISTRO, nunca "não declara":
- * o contrato não afirma sobre terceiro o que o sistema não conferiu.
+ * catálogo registra no comentário de cada provedor (`lib/ai/pontos/provedores.ts`). …
  */
 const REGIAO_NA_LINHA_DA_SEDE: Readonly<Record<string, string>> = {
   openai: "declares data residency per project, and the region depends on the operator's account",
@@ -296,9 +182,7 @@ function linhaDoProvedor(id: string): string | null {
   const nome = nomeCurtoDoProvedor(provedor.id, provedor.rotulo);
 
   // A ordem é a da força da afirmação: a declaração do provedor (com a data
-  // dela), depois a sede registrada por nós, e só então o que não se sabe.
-  // `paisDeclarado` sem fonte é impossível pelo tipo/teste, mas a linha não
-  // inventa data se isso acontecer.
+  // dela), depois a sede registrada por nós, e só então o que não se sabe. …
   if (provedor.paisDeclarado !== null) {
     const pais = NOME_DO_PAIS[provedor.paisDeclarado];
     const fonte = provedor.fonteDoPais;
@@ -317,18 +201,7 @@ function linhaDoProvedor(id: string): string | null {
   return `${nome} (doesn't declare the country; see the provider's policy)`;
 }
 
-/**
- * A cláusula 9, composta a partir dos provedores ATIVOS.
- *
- * `null` — e não lista vazia — é a leitura que FALHOU: dizer "não há
- * transferência" porque o banco não respondeu seria a única frase desta
- * cláusula capaz de criar obrigação falsa. Lista vazia é medição: a instalação
- * não tem IA ligada, e aí a cláusula diz isso.
- *
- * A ordem é a do catálogo (`CATALOGO_DA_CLAUSULA`), não a de chegada: dois documentos
- * gerados da mesma instalação saem iguais, e o diff de um contrato não muda de
- * ordem porque o Postgres devolveu as linhas noutra.
- */
+/** A cláusula 9, composta a partir dos provedores ATIVOS. */
 export function clausulaDeTransferenciaInternacional(
   idsAtivos: readonly string[] | null,
 ): string {
@@ -346,17 +219,13 @@ export function clausulaDeTransferenciaInternacional(
 
   if (linhas.length === 0) {
     return (
-      // "provedor de inteligência artificial", e não "nada sai do servidor": a
-      // chave de Mapas manda coordenadas ao Google sem IA nenhuma ligada, e a
-      // Política de Privacidade declara isso.
+      // "provedor de inteligência artificial", e não "nada sai do servidor":
       "With the AI turned off, no conversation data is sent to an AI provider. The CRM and the database are on the operator's server, in Brazil. If the AI is turned on, this clause will list the providers used and their countries."
     );
   }
 
   // A data da conferência do CATÁLOGO só interessa quando alguma linha fala de
-  // sede; numa lista só de declarações, ela seria uma segunda data sem função —
-  // e duas datas no mesmo parágrafo convidam a ler a errada como se fosse do
-  // provedor (#4588).
+  // sede;
   const temSede = daClausula.some((p) => p.paisDeclarado === null && p.sede !== null);
 
   return (
@@ -371,22 +240,7 @@ function dataDaConsulta(iso: string): string {
   return `${dia}/${mes}/${ano}`;
 }
 
-/**
- * Quais provedores de IA estão ATIVOS nesta instalação — a fonte da cláusula 9.
- *
- * Duas portas, porque o produto tem duas: a credencial cadastrada pela tela
- * (`ai_provider_credentials`, ativa E já validada — a que o turno consegue usar)
- * e a chave de plataforma do `.env` (`lerAmbiente`). Provedor só oferecido, sem
- * chave, NÃO entra: listar o que não é usado assusta sem informar.
- *
- * `null` é falha de leitura, e não "nenhum" — quem chama decide como escrever
- * isso (`clausulaDeTransferenciaInternacional` tem a frase própria).
- *
- * O `db` precisa ser o cliente de serviço: `ai_provider_credentials` é cifrada e
- * a policy não a entrega a `authenticated`; com o cliente de sessão esta leitura
- * volta vazia e a cláusula diria "nenhuma transferência" para uma instalação com
- * IA ligada.
- */
+/** Quais provedores de IA estão ATIVOS nesta instalação — a fonte da cláusula 9. */
 export async function provedoresAtivosDaInstalacao(
   db: SupabaseClient,
   ambiente: FonteDeAmbiente = process.env,

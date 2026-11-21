@@ -1,7 +1,6 @@
 /**
  * Os sons da ligação no Cold Call: discando, atendeu, recusou e encerrou. Sintetizados na hora, sem
- * arquivo para baixar. O navegador só libera som depois de um clique, por isso o botão de
- * ligar chama `liberarSons` antes de qualquer coisa tocar.
+ * arquivo para baixar.
  */
 
 /** O toque de chamada no Brasil: 425 Hz, 1 s ligado e 4 s em silêncio. */

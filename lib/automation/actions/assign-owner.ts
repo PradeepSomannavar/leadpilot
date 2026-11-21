@@ -1,62 +1,6 @@
 /**
  * Ação `assign_owner` — valida membership ativa na org (tabela
- * `user_organizations`, `revoked_at is null`, role acima de viewer — doutrina
- * G3-04: responsável tem que ser atendente ativo) e seta owner_user_id +
- * assigned_at do lead do contexto.
- *
- * A consulta de membro tem três respostas, não duas: é membro; não é membro
- * (`user_not_in_org`); e não deu para saber — a consulta falhou por rede/banco
- * (`membro_indeterminado`, falha transitória, com a mensagem da consulta em
- * `detail.erro` para o suporte). As duas últimas não se confundem: dizer
- * `user_not_in_org` quando a infraestrutura caiu manda o operador mexer no que
- * está certo.
- *
- * Modo rodízio (`{ modo: "rodizio", fila }`, #2041): ver `executarRodizio`.
- *
- * ─── A passagem SDR → Closer (#3514) ────────────────────────────────────────
- *
- * Trocar o dono do NEGÓCIO não é trocar o dono do CLIENTE: `contacts.carteira_user_id`
- * e `conversations.assigned_to_user_id` continuavam com quem atendeu antes. Com
- * o negócio no nome do Closer e a carteira no nome do SDR, os avisos de "cliente
- * da sua carteira falou" iam para quem já não atende, o negócio seguinte daquele
- * cliente nascia com o SDR e a conversa seguia com ele.
- *
- * As duas opções (`contato`, `conversas`) são OPT-IN e nascem desligadas: uma
- * automação que hoje só move o negócio não pode começar a mover conversa porque
- * alguém acrescentou uma chave ao schema. Desligadas, o desfecho desta ação é
- * EXATAMENTE o de antes — `{ user_id }`, sem chave nova.
- *
- * As duas passagens usam as portas que já existem, e não um UPDATE direto:
- * `fn_definir_carteira_do_cliente` (a única que grava carteira, agora também com
- * a origem `automacao`) e `fn_conversation_assign` (a mesma do botão Transferir,
- * que grava o evento na mesma transação e revalida o destino como membro
- * ativo), chamada por `fn_passar_conversas_do_contato`. Inventar uma terceira
- * régua de dono é o defeito que a #3479 mediu.
- *
- * As duas opções se sobrepõem, e é de propósito: desde a #3642, passar a
- * CARTEIRA já leva as conversas abertas do dono anterior e as sem dono que a IA
- * não atende. `conversas` acrescenta as que estão com uma TERCEIRA pessoa. As
- * duas ligadas = toda conversa aberta com gente vai para o novo dono.
- *
- * ─── O destino dinâmico (#3804) ────────────────────────────────────────────
- *
- * `{ modo: "destino", destinos, fallback }` entrega o negócio ao RESPONSÁVEL DO
- * NEGÓCIO e/ou ao DONO DA CARTEIRA DO CONTATO — quem recebe depende do negócio
- * que disparou a regra, e não de uma pessoa escrita nela. É o pós-venda de quem
- * vendeu: uma regra só para toda a equipe, sem uma automação por vendedor.
- *
- * QUEM decide é `resolverDestinoDoAtribuir` (`lib/automation/destino-do-atribuir`),
- * função pura, e este arquivo NÃO repete a cadeia: ele confere o vínculo de quem
- * a função devolveu (a MESMA régua do modo fixo — membro ativo, não `viewer`)
- * e, se a pessoa não puder receber, devolve o id em `recusados` e pede a
- * resolução de novo. Quem serve segue pelo caminho de sempre: UPDATE do negócio
- * + as passagens da #3514.
- *
- * Sem ninguém qualificado, decide o `fallback` — pessoa fixa (mesmo caminho) ou
- * rodízio (a MESMA função do banco do #2041; as passagens rodam depois, porque a
- * resposta da RPC já diz quem foi o escolhido). O `detail` leva SEMPRE `destino`
- * (o elo que decidiu) e, quando houve, `descartes`: é o que a Atividade mostra,
- * para a regra não virar caixa-preta.
+ * `user_organizations`, `revoked_at is null`, role acima de viewer — doutrina …
  */
 import { registerAction } from "@/lib/automation/actions";
 import { escritaComMarca, marcaHerdadaDoEvento } from "@/lib/automation/parada-no-assistido";
@@ -82,8 +26,7 @@ type NegocioDoContexto = { id: string; contact_id?: string | null };
 
 /**
  * O rótulo de quem recebeu, para a frase da Atividade. Falhar aqui NÃO falha a
- * ação: o dono já foi gravado, e a frase é informação — esconder uma atribuição
- * que aconteceu é pior do que não saber o nome dela (#3023).
+ * ação:
  */
 async function nomeDaPessoa(ctx: ActionCtx, userId: string): Promise<string> {
   const { data } = await ctx.admin.auth.admin.getUserById(userId);
@@ -95,9 +38,7 @@ async function nomeDaPessoa(ctx: ActionCtx, userId: string): Promise<string> {
 
 /**
  * O ator desta regra, com a marca do assistido HERDADA do evento que a disparou
- * (doc 301 = B, #4319). Trocar o dono vira `lead.assigned` pelo gatilho do
- * banco, que só vê a marca pelo cabeçalho: sem ela, a regra B escolhida em
- * `lead.assigned` mandava WhatsApp sem aprovação depois de a IA mover o card.
+ * (doc 301 = B, #4319).
  */
 function atorDaRegra(ctx: ActionCtx): Actor {
   return { type: "webhook_source", id: ctx.ruleId, ...marcaHerdadaDoEvento(ctx.event) };
@@ -105,10 +46,7 @@ function atorDaRegra(ctx: ActionCtx): Actor {
 
 /**
  * Modo rodízio (#2041). A escolha, o registro da vez e a gravação do dono
- * acontecem na função SQL, numa transação só, com trava por regra: se o
- * registro ficasse aqui, depois da RPC, dois leads simultâneos leriam o mesmo
- * "último" e iriam para a mesma pessoa. A fila também é lida lá, da regra
- * gravada — esta ação só passa QUAL regra e QUAL lead, e traduz o desfecho.
+ * acontecem na função SQL, numa transação só, com trava por regra:
  */
 async function executarRodizio(ctx: ActionCtx, leadId: string): Promise<ActionResultDetail> {
   // Doc 301 = B: a função grava o dono e o GATILHO emite `lead.assigned`; a marca
@@ -159,10 +97,7 @@ function opcoesDePassagem(config: Record<string, unknown>): { contato: boolean; 
 
 /**
  * O contato do negócio. O `buildContext` do motor hidrata `context.contact` e
- * `context.lead` da linha do banco, então quase sempre a resposta já está na
- * mão; a consulta é o fallback de quem monta o contexto à mão (teste, Reenviar
- * de evento antigo). `contact_id` presente e NULO é resposta — o negócio não tem
- * contato, e não há o que passar.
+ * `context.lead` da linha do banco, então quase sempre a resposta já está na …
  */
 async function contatoDoNegocio(ctx: ActionCtx, lead: NegocioDoContexto): Promise<string | null> {
   const doContexto = (ctx.context.contact as { id?: string } | undefined)?.id;
@@ -177,14 +112,7 @@ async function contatoDoNegocio(ctx: ActionCtx, lead: NegocioDoContexto): Promis
   return (data as { contact_id?: string | null } | null)?.contact_id ?? null;
 }
 
-/**
- * A carteira do contato (#2591) passa para o novo dono pela porta única.
- *
- * Sem ator humano: a automação não tem sessão. A função aceita `p_actor` nulo
- * SÓ com a origem `automacao` (migration 9057) — é o que separa "o sistema fez,
- * a pedido desta regra" de "uma pessoa fez, com o papel dela". O caminho do
- * humano continua exigindo manager+ e recusando origem `automacao`.
- */
+/** A carteira do contato (#2591) passa para o novo dono pela porta única. */
 async function passarACarteira(ctx: ActionCtx, contatoId: string, userId: string): Promise<string | null> {
   const { error } = await ctx.admin.rpc("fn_definir_carteira_do_cliente", {
     p_org: ctx.organizationId,
@@ -198,14 +126,7 @@ async function passarACarteira(ctx: ActionCtx, contatoId: string, userId: string
 
 /**
  * As conversas ABERTAS do contato que estão com OUTRA pessoa passam para o novo
- * dono, numa chamada só (migration 9057). A função trava as linhas pelo filtro
- * de "aberta" e chama `fn_conversation_assign` (`reason = 'transfer'`, o botão
- * Transferir) para cada uma — conversa encerrada no meio do caminho não é
- * reaberta — e devolve quantas a atribuição de fato gravou. É tudo ou nada.
- *
- * Conversa SEM dono fica onde está: é fila ou IA atendendo, e `transfer`
- * silencia o bot. (Com `contato` ligado, a carteira já levou as sem dono que a
- * IA não atende — #3642.)
+ * dono, numa chamada só (migration 9057).
  */
 async function passarAsConversas(
   ctx: ActionCtx,
@@ -223,8 +144,7 @@ async function passarAsConversas(
 
 /**
  * O vínculo de quem vai receber. A régua é a mesma nos dois modos que escolhem
- * pessoa fora da regra: no destino dinâmico ela é conferida a cada candidato, e
- * o recusado volta para a resolução continuar a cadeia.
+ * pessoa fora da regra:
  */
 type Elegibilidade =
   | { ok: true }
@@ -241,9 +161,7 @@ async function conferirElegibilidade(ctx: ActionCtx, userId: string): Promise<El
     .maybeSingle();
   if (erroDaConsulta) {
     // A consulta de membro também pode NÃO VOLTAR (rede, banco fora). Isso não é
-    // "não é membro": culpar a configuração do operador por uma queda de
-    // infraestrutura manda ele mexer no que está certo. Falha fechada na ação,
-    // aberta na informação — código transitório e a mensagem do erro.
+    // "não é membro":
     return { ok: false, indeterminado: erroDaConsulta.message };
   }
   if (!member) return { ok: false, motivo: "user_not_in_org" };
@@ -266,8 +184,7 @@ async function aplicarPassagem(
 ): Promise<ActionResultDetail> {
   const opcoes = opcoesDePassagem(config);
   // Contrato de quem não marcou nada: o desfecho é o de antes da #3514, sem
-  // chave nova. "Byte a byte" aqui não é enfeite — é o que permite comparar o
-  // comportamento antigo com o novo sem inventar diferença.
+  // chave nova.
   if (!opcoes.contato && !opcoes.conversas) {
     return { type: "assign_owner", status: "success", detail: { user_id: userId } };
   }
@@ -308,8 +225,7 @@ async function aplicarPassagem(
   }
 
   // A falha de uma opção não desfaz a outra e não desfaz o negócio — mas também
-  // não pode sair daqui como sucesso: quem lê a Atividade precisa saber que a
-  // passagem combinada não aconteceu inteira.
+  // não pode sair daqui como sucesso:
   if (falhouCarteira) {
     return { type: "assign_owner", status: "failed", error: "carteira_nao_passou", detail: detalhe };
   }
@@ -319,13 +235,7 @@ async function aplicarPassagem(
   return { type: "assign_owner", status: "success", detail: detalhe };
 }
 
-/**
- * Grava o dono do negócio e, se a regra pediu, passa carteira/conversas. É o
- * corpo do modo fixo, extraído para o destino dinâmico usar o MESMO caminho —
- * duas cópias divergiriam no primeiro ajuste de passagem. Quem chama confere a
- * elegibilidade ANTES (`conferirElegibilidade`): no destino dinâmico é ela que
- * decide se o elo serve ou se a cadeia continua.
- */
+/** Grava o dono do negócio e, se a regra pediu, passa carteira/conversas. */
 async function atribuirAPessoa(
   ctx: ActionCtx,
   lead: NegocioDoContexto,
@@ -369,8 +279,7 @@ function comDestino(resultado: ActionResultDetail, destino: DestinoResolvido): A
 
 /**
  * A frase da Atividade quando o destino dinâmico decide (#3804). O `motivo` diz
- * QUAL elo decidiu; sem a frase, o recibo guardaria um código e quem opera a
- * automação não saberia por que o negócio foi para aquela pessoa.
+ * QUAL elo decidiu;
  */
 function explicacaoDoDestino(motivo: DestinoResolvido["motivo"], nome: string): string {
   switch (motivo) {
@@ -390,9 +299,7 @@ const LIMITE_DA_CADEIA = 4;
 
 /**
  * O modo `destino` (#3804): resolve, confere o vínculo de quem a resolução
- * devolveu e — se a pessoa não puder receber — recusa e resolve de novo, até a
- * cadeia acabar no fallback. A decisão do destino é da função pura; aqui ficam
- * só o vínculo e a escrita.
+ * devolveu e — se a pessoa não puder receber — recusa e resolve de novo, até a …
  */
 async function executarDestinoDinamico(
   ctx: ActionCtx,
@@ -466,14 +373,7 @@ async function executarDestinoDinamico(
 
 /**
  * O fallback em RODÍZIO: a vez é decidida por `fn_automation_rodizio_atribuir`
- * (#2041) — trava por regra, histórico e UPDATE do dono na mesma transação. A
- * fila vem do `fallback.fila` da configuração gravada; a função procura as duas
- * formas (migration 9063).
- *
- * A resposta já diz QUEM foi o escolhido, então as passagens da #3514 rodam
- * DEPOIS, pelo mesmo caminho do modo fixo. No modo `rodizio` puro elas continuam
- * não existindo (o schema não as aceita lá): ali o operador não marcou nada
- * além da fila.
+ * (#2041) — trava por regra, histórico e UPDATE do dono na mesma transação.
  */
 async function pelaFilaDoRodizio(
   ctx: ActionCtx,

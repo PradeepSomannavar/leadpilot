@@ -1,11 +1,6 @@
 /**
  * O que a API de cadências aceita de fora. Zod em todo input externo, como
- * manda a doutrina — e espelha exatamente `lib/cadencias/tipos.ts`, que é o
- * contrato que a tela e (mais adiante) o worker leem. `organization_id` nunca
- * entra aqui: vem do `requireRole()` na rota, nunca do corpo.
- *
- * Os passos formam uma ÁRVORE (ver `arvore.ts`): um ramo lê `sim`/`nao` como
- * `Passo[]`, daí a definição recursiva com `z.lazy`.
+ * manda a doutrina — e espelha exatamente `lib/cadencias/tipos.ts`, que é o …
  */
 import { z } from "zod";
 
@@ -70,9 +65,7 @@ const passoRamoSchema: z.ZodType<Extract<PassoEntrada, { tipo: "ramo" }>> = z.la
 );
 
 // `z.union`, não `z.discriminatedUnion`: com um membro recursivo (`passoRamoSchema`,
-// envolto em `z.lazy`), o tipo interno de zod 4 não reconhece o membro como
-// discriminável em tempo de compilação — a validação em runtime distingue pelo
-// `tipo` de qualquer forma, cada branch com seu próprio `z.literal`.
+// envolto em `z.lazy`), o tipo interno de zod 4 não reconhece o membro como …
 export const passoSchema: z.ZodType<PassoEntrada> = z.lazy(() =>
   z.union([passoEmailSchema, passoEsperaSchema, passoRamoSchema, passoWhatsappSchema, passoTarefaSchema]),
 );

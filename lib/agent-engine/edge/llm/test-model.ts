@@ -1,9 +1,6 @@
 /**
  * Teste de conexão BYOK (F2-23 acceptance 3): resolve a config da org e faz UMA
- * chamada mínima ao provider configurado, pelo MESMO seam de produção
- * (runModelCall) — valida chave decifrável, provider registrado, modelo aceito e
- * budget, e deixa o rastro honesto em llm_calls (purpose='connection_test').
- * CLI de operador: scripts/ops-test-model.ts (`pnpm ops:test-model --org <id>`).
+ * chamada mínima ao provider configurado, pelo MESMO seam de produção …
  */
 import type pg from 'pg';
 

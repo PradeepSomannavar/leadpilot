@@ -1,32 +1,4 @@
-/**
- * O TETO DE ORÇAMENTO QUE VINCULA — a decisão, sem I/O.
- *
- * ═══ POR QUE ESTE ARQUIVO EXISTE ═══
- *
- * A tela editava `ai_budgets.monthly_limit_cents` e o enforcement lia
- * `organizations.settings.llm.monthly_budget_cents`. Dois campos, duas fontes,
- * nenhuma ligação: quem preenchia a tela acreditava estar protegido e não
- * estava. Ligar um no outro, sozinho, estrangularia todo mundo — a coluna nasce
- * com `DEFAULT 5000` (`supabase/baseline.sql:1053`), o que torna "escolhi US$ 50"
- * indistinguível de "nunca abri a tela".
- *
- * A saída não é adivinhar a intenção a partir do valor herdado: é tornar o valor
- * INERTE até um admin declarar a intenção, num campo que só existe para isso
- * (`ai_budgets.enforcement_mode`, cujo default é `'off'`).
- *
- * ═══ A DECISÃO MORA AQUI, PURA ═══
- *
- * `decidirOrcamento` recebe o estado e devolve o veredito. Zero banco, zero
- * rede, zero relógio implícito (`agora` é argumento). É o único lugar onde a
- * pergunta "esta chamada de LLM pode sair?" é respondida — o chamador
- * (`run-model-call.ts`) executa o veredito, não o recalcula.
- *
- * ⚠️ TODA CONDIÇÃO AMBÍGUA RESOLVE PARA "NÃO BLOQUEIA". Errar frouxo custa
- * dinheiro de provedor, é visível na tela de Uso e é recuperável; errar duro
- * mata o WhatsApp de um negócio numa VPS onde não há para quem ligar, e a
- * descoberta vem pelo cliente dele. Os custos não são simétricos, e a ordem das
- * recusas abaixo é essa assimetria escrita.
- */
+/** O TETO DE ORÇAMENTO QUE VINCULA — a decisão, sem I/O. */
 
 import type pg from 'pg';
 
@@ -43,15 +15,6 @@ export const PISO_DE_TETO_CENTS = 100;
 /**
  * Chamadas que o teto NUNCA bloqueia — o custo delas continua somando no gasto
  * (excluí-las da soma faria o número mentir), mas a recusa não as alcança:
- *
- * - `connection_test` (`lib/agent-engine/edge/llm/test-model.ts:31`) é o único
- *   diagnóstico de quem está no escuro; bloqueá-lo tira a lanterna de quem está
- *   justamente tentando entender por que a IA parou.
- * - `jailbreak_detect` (`lib/agent-engine/guardrails/jailbreak/classifier.ts:114`)
- *   e `promise_semantic` (`lib/agent-engine/guardrails/promise/semantic.ts:113`)
- *   são guardrails. Estouro de orçamento não pode virar desligamento de
- *   proteção. (NÃO MEDIDO se algum chamador desses dois trata a exceção como
- *   "sem veto" — a isenção mata a pergunta em vez de deixá-la aberta.)
  */
 export const PURPOSES_ISENTOS = [
   'connection_test',
@@ -64,13 +27,7 @@ export type ModoDeOrcamento = 'off' | 'avisar' | 'bloquear';
 
 /**
  * A CÓPIA DOS DOIS ITENS DA CENTRAL mora aqui, e não no emissor, porque há DOIS
- * emissores: o statement do engine (`SQL_ORCAMENTO`, que recebe título e corpo
- * do aviso por parâmetro) e o guard do caminho legado
- * (`workers/ai-response-worker.ts`). Duas cópias do mesmo texto viram dois
- * textos, e o usuário lê os dois na mesma tela sem saber que são a mesma coisa.
- *
- * `warn` vs `critical` é deliberado: o aviso diz que o gasto passou do ponto que
- * a pessoa escolheu e a IA CONTINUA respondendo; a parada diz que algo parou.
+ * emissores:
  */
 export const AVISO_TITULO = 'AI spending went over the alert threshold you set';
 export const AVISO_CORPO =
@@ -79,15 +36,7 @@ export const BLOQUEIO_TITULO = 'The AI spending limit was reached';
 
 /**
  * Razão gravada em `conversations.last_handoff_reason` quando o teto de gasto
- * interrompe o atendimento. Constante exportada porque quem for procurar "por
- * que esta conversa foi parar na fila humana" busca por este valor no banco.
- *
- * ⚠️ MORA AQUI, e não no emissor, pela MESMA razão dos textos acima: há DOIS
- * caminhos que devolvem a conversa ao humano por orçamento — a escolta do engine
- * (`lib/agent-engine/agent/inbound-turn.ts`) e o guard do caminho legado
- * (`workers/ai-response-worker.ts`, que não pode importar o engine sem arrastar
- * `pg` e o SDK para o bundle do Next). Dois literais seriam duas razões no banco
- * para o mesmo fato, e quem filtrasse por uma acharia metade das conversas.
+ * interrompe o atendimento.
  */
 export const HANDOFF_REASON_ORCAMENTO = 'orcamento_de_ia';
 
@@ -98,14 +47,7 @@ function emDolares(cents: number): string {
 
 /**
  * ⚠️ ESTE TEXTO JÁ MENTIU UMA VEZ, e a mentira era exatamente do tipo que este
- * trabalho existe para matar. Ele dizia "as respostas automáticas estão
- * suspensas até você aumentar o limite, desligar a parada, ou o mês virar" —
- * descrevendo uma recuperação AUTOMÁTICA que não acontece. Quem para o turno
- * chama `performHumanHandoff` (engine) ou `triggerHandoff` (caminho legado), e
- * os dois gravam `contacts.force_human = true` + `conversations.bot_silenced_until
- * = 'infinity'`. O ÚNICO escritor de `force_human = false` em todo o repositório
- * é `lib/escalacao/retomada.ts`, acionado por um botão POR CONVERSA. Subir o
- * teto evita paradas NOVAS; ele não devolve a IA a nenhuma conversa já parada.
+ * trabalho existe para matar.
  */
 export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
   const pct = tetoCents > 0 ? Math.round((gastoCents / tetoCents) * 100) : 0;
@@ -116,17 +58,13 @@ export function corpoDoBloqueio(gastoCents: number, tetoCents: number): string {
 
 /**
  * Fallback do `alarm_threshold_pct` quando a coluna volta nula — o que só
- * acontece se a organização não tem linha em `ai_budgets`, porque a coluna é
- * `not null default 80` (`supabase/baseline.sql:1055`). Existe como constante
- * nomeada, e não como `?? 80` solto, para que o dia em que o DEFAULT do banco
- * mudar haja UM lugar a conferir.
+ * acontece se a organização não tem linha em `ai_budgets`, porque a coluna é …
  */
 export const LIMIAR_PADRAO_PCT = 80;
 
 /**
  * Valor efetivo de `AI_BUDGET_ENFORCEMENT`, já normalizado. A chave só sabe
- * AFROUXAR: `'off'` cala tudo, `'avisar'` rebaixa qualquer `bloquear`, `'on'`
- * apenas respeita o que cada organização escolheu — `on` não liga nada.
+ * AFROUXAR:
  */
 export type ChaveDeOrcamento = 'on' | 'avisar' | 'off';
 
@@ -167,8 +105,7 @@ export interface EntradaDeOrcamento {
   limiarPct: number;
   /**
    * Já houve `agent_inbox_items` kind `budget_warning` NESTE MÊS. É `created_at`
-   * no mês, não `status = 'open'`: fechar o aviso à mão não pode virar bypass
-   * permanente do bloqueio.
+   * no mês, não `status = 'open'`:
    */
   avisadoNesteMes: boolean;
 }
@@ -185,27 +122,6 @@ function ehPurposeIsento(purpose: string): boolean {
 /**
  * As SEIS condições conjuntivas do bloqueio — todas precisam valer, e qualquer
  * uma sozinha basta para a chamada seguir:
- *
- *   1. `modo === 'bloquear'`
- *   2. `efetivoEm !== null && efetivoEm <= agora`   (a carência venceu)
- *   3. `tetoCents >= PISO_DE_TETO_CENTS`
- *   4. a chave de emergência não afrouxa
- *   5. `purpose` fora de `PURPOSES_ISENTOS`
- *   6. já houve aviso neste mês
- *
- * ...e só então o gatilho: `gastoCents >= tetoCents`.
- *
- * ⚠️ A CONDIÇÃO 6 É O QUE IMPEDE "CALOU SEM NUNCA TER AVISADO" — mesmo no salto
- * de 79% para 101% entre duas chamadas, a primeira que cruza o teto avisa e
- * segue. Custo máximo: uma chamada além do teto.
- *
- * ⚠️ TETO 0 SEGUE, SEMPRE. Hoje `0` significa "sem limite" na tela
- * (`components/ai/BudgetCard.tsx:192`, verbatim: "0 desativa o orçamento (sem
- * limite, sem alertas)") e "bloqueia tudo" no enforcement — o teste vivo é
- * `spent < budgetCents` (`lib/agent-engine/edge/llm/run-model-call.ts:127`), e
- * com teto 0 ele é falso já com gasto zero. É assim que `scripts/smoke-llm.ts:168`
- * prova o bloqueio: gravando `'0'`. A inversão perfeita — quem recusou o
- * orçamento de propósito levando o corte mais duro — morre aqui por construção.
  */
 export function decidirOrcamento(entrada: EntradaDeOrcamento): Veredito {
   // (1) Retorno mais cedo de todos. Para 100% das organizações no dia 1 o modo é
@@ -242,8 +158,7 @@ export function decidirOrcamento(entrada: EntradaDeOrcamento): Veredito {
   }
 
   // Daqui para baixo o gasto JÁ atingiu o teto. Cada recusa restante troca o
-  // bloqueio por aviso — nenhuma delas volta a 'seguir', porque a partir do teto
-  // o silêncio é que seria a resposta errada.
+  // bloqueio por aviso — nenhuma delas volta a 'seguir', porque a partir do teto …
 
   // Modo 'avisar' é o degrau do meio da escada: acompanha e avisa, nunca para.
   if (entrada.modo !== 'bloquear') {
@@ -286,16 +201,6 @@ const GRAFIAS_DE_DESLIGADO = new Set([
 /**
  * `AI_BUDGET_ENFORCEMENT` cru → valor efetivo. QUALQUER outra coisa, inclusive
  * vazio e lixo, vira `'on'`.
- *
- * ⚠️ POR QUE A NORMALIZAÇÃO MORA AQUI E NÃO NUM `z.enum` DO `lib/env.ts`: aquele
- * arquivo faz `safeParse` (`:204`) e LANÇA quando o schema recusa (`:223`). Um
- * `z.enum` para o kill switch transformaria a alavanca de emergência num
- * derrubador do app inteiro no dia em que o operador escrevesse `false` — o
- * idioma do vizinho `AGENT_DISPATCH_CONSUMER`. (O outro exemplo citado aqui era
- * `EVENT_LOG_WORKER_ENABLED`, removido em 2026-08-25 por nunca ter tido
- * leitor.) O precedente correto no mesmo arquivo é
- * `APP_ACCENT_HEX: z.string().optional().default("")` (`:201`): string crua no
- * env, normalização no código.
  */
 export function normalizarChaveDeOrcamento(v: string | undefined): ChaveDeOrcamento {
   const bruto = (v ?? '').trim().toLowerCase();
@@ -304,19 +209,7 @@ export function normalizarChaveDeOrcamento(v: string | undefined): ChaveDeOrcame
   return 'on';
 }
 
-/**
- * `ai_budgets.enforcement_mode` cru (vindo do banco) → o tipo do domínio.
- * QUALQUER coisa fora dos três valores — inclusive `null`, que é o que o
- * `left join` devolve para organização SEM linha em `ai_budgets` — vira `'off'`.
- *
- * ⚠️ É a irmã de `normalizarChaveDeOrcamento`, e as duas moram juntas de
- * propósito: são os dois pontos por onde um valor de fora entra na decisão, e
- * as duas resolvem o desconhecido para o lado que NÃO bloqueia. O CHECK
- * `ai_budgets_enforcement_mode_check` (migration 0159) já barra lixo na
- * escrita; isto é a segunda camada, para o caso do clone cujo `update.sh`
- * engoliu o erro do CHECK e deixou a coluna sem validação — o `update.sh` roda
- * **sem** `ON_ERROR_STOP`, então esse caso não é hipotético.
- */
+/** `ai_budgets.enforcement_mode` cru (vindo do banco) → o tipo do domínio. */
 export function normalizarModoDeOrcamento(v: string | null | undefined): ModoDeOrcamento {
   if (v === 'avisar' || v === 'bloquear') return v;
   return 'off';
@@ -325,15 +218,6 @@ export function normalizarModoDeOrcamento(v: string | null | undefined): ModoDeO
 /**
  * O statement ÚNICO do gate: lê o estado, retrata alerta obsoleto e abre o aviso
  * do limiar — uma ida ao banco.
- *
- * É constante exportada, e não SQL inline, porque o invariante de banco precisa
- * executar ESTE texto contra um Postgres real. Reimplementá-lo no teste mediria
- * a cópia, e a cópia continuaria certa com o original sabotado.
- *
- * Parâmetros: `$1` organization_id, `$2` título do aviso, `$3` corpo do aviso.
- *
- * Sem linha em `ai_budgets` a CTE `orc` é vazia, `modo` volta `null`, e o
- * chamador resolve para `'off'`. Nulo é sempre a resposta mais frouxa.
  */
 export const SQL_ORCAMENTO = `
 with orc as (
@@ -421,16 +305,6 @@ select (select teto from orc)         as teto,
 `;
 
 // ═══ O TETO DE IA DO PLANO (spec da cobrança do revendedor §5) ═══
-//
-// Separado de `ai_budgets`: aquele é o orçamento que a ORGANIZAÇÃO escolhe; este
-// é o bolso do DONO da instalação, que vende o plano. Por isso o `modo 'off'` da
-// organização não o desliga, e só a chave da instalação o consulta (decisão D-9:
-// conta o mês inteiro, inclusive BYOK, mas só BLOQUEIA a chave da instalação).
-//
-// ⚠️ `lerTetoDoPlano` é o único I/O deste arquivo — mora aqui, ao lado de
-// `SQL_ORCAMENTO`, porque o invariante de banco precisa executar ESTE texto, e o
-// caminho legado (`workers/ai-response-worker.ts`) importa a decisão e os
-// textos sem poder arrastar o engine.
 
 export const TITULO_TETO_DO_PLANO = 'The plan\'s AI usage has run out';
 export const CORPO_TETO_DO_PLANO =
@@ -448,8 +322,7 @@ export type VereditoDoPlano =
 
 /**
  * A decisão do teto do plano, pura. Só `chave === 'off'` afrouxa: é o
- * interruptor único do dono (D-9). `'avisar'` rebaixa o orçamento da org, e o
- * teto do plano não é da org.
+ * interruptor único do dono (D-9).
  */
 export function decidirTetoDoPlano(e: {
   tetoUsdCents: number | null;
@@ -468,24 +341,7 @@ export function decidirTetoDoPlano(e: {
 
 const RECURSO_TETO_DE_IA: RecursoDoPlano = 'ia_usd_cents';
 
-/**
- * Lê o teto e o gasto numa ida, e fecha o item do plano que perdeu a razão.
- *
- * Parâmetros: `$1` organization_id, `$2` o recurso (`'ia_usd_cents'`).
- *
- * Sem teto — a instalação de empresa única, com a cobrança desligada —, o gasto
- * NÃO é somado: essa instalação não paga uma soma de `llm_calls` por chamada por
- * uma capacidade que não usa.
- *
- * LAÇO DE RETORNO: o `budget_exceeded` do PLANO aberto é resolvido quando o gate
- * perdeu a razão de bloquear — gasto abaixo do teto (virou o mês, ou o plano
- * subiu) OU teto nenhum (a empresa ficou isenta, ou o plano perdeu o teto). A
- * mesma régua de `SQL_ORCAMENTO`: sem o caso do teto nulo, o aviso "as conversas
- * foram para a equipe" ficaria aceso para sempre, porque não há outro resolvedor.
- * A cobrança DESLIGADA não chega aqui, salvo a janela do memo (o gate nem roda o
- * statement); quem fecha esse caso é `fn_cobranca_liberar_suspensoes`, no ato de
- * desligar.
- */
+/** Lê o teto e o gasto numa ida, e fecha o item do plano que perdeu a razão. */
 export const SQL_TETO_DO_PLANO = `
 with plano as (
   select public.fn_limite_do_plano($1, $2) as teto
@@ -511,11 +367,7 @@ export type LeituraDoTetoDoPlano =
   | { tetoUsdCents: number | null; gastoUsdCents: number }
   | { indisponivel: string };
 
-/**
- * Nunca lança. Erro → `indisponivel` com o SQLSTATE, e quem chama SEGUE: o teto
- * do plano falhando não pode levar junto o orçamento da org, que é consultado
- * depois, por outro statement.
- */
+/** Nunca lança. Erro → `indisponivel` com o SQLSTATE, e quem chama SEGUE: */
 export async function lerTetoDoPlano(
   db: Pick<pg.Pool, 'query'>,
   organizationId: string,

@@ -1,15 +1,4 @@
-/**
- * Medição REAL do prefixo estável (F2-17 acceptance 4; stack.md §2 smoke item 6):
- * chama o endpoint count-tokens do provider Anthropic com a MESMA visão do request
- * do agente — tools (JSON Schema, ordem determinística) + system — e devolve o
- * total em tokens do MODELO real. Lacuna declarada do blueprint: tokenizer novo
- * pode divergir ~+30% da heurística local; por isso o orçamento só é fixado após
- * ESTA medição, nunca pela estimativa chars/3,5.
- *
- * Egress mora em edge/ (regra dura nº 5). A chave só entra no header — nunca em
- * erro/log. Duas chamadas (com e sem o prefixo) e subtração: o resultado é o
- * custo do prefixo em si, sem o overhead da mensagem mínima.
- */
+/** Medição REAL do prefixo estável (F2-17 acceptance 4; stack.md §2 smoke item 6): */
 import type { ToolSet } from 'ai';
 
 import { allowlistedFetch, buildAllowlist } from '../egress';

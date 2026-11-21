@@ -1,24 +1,6 @@
 /**
  * Observabilidade v1 (F2-16; blueprint 8.3) — métricas de 1ª classe persistidas
  * na tabela `metrics` (0009) + snapshot agregado servido em GET /metrics (main.ts).
- *
- * Desenho:
- *   - coleta por RUN no fechamento do job (main.ts, após completeJob): agrega as
- *     linhas que `llm_calls` (F2-23) JÁ grava por chamada — tokens, cache_read,
- *     custo, latência — em métricas `run_*` com labels só de ids (job_id = run id,
- *     lead_id, kind). "Por conversa" = agregação por labels->>'lead_id' (consulta,
- *     não escrita). PII NUNCA entra em name/labels;
- *   - cache_read_ratio = cache_read_tokens / input_tokens do run, contando SÓ as
- *     chamadas cacheáveis (entrada ≥ 1.024 tokens) — a métrica de 1ª classe do
- *     caching (CLAUDE.md regra 15). Alerta: quando a razão PONDERADA da janela
- *     recente fica abaixo do alvo com um mínimo de runs (nunca 1 item por run —
- *     antes da F2-17 o ratio é ~0 em todo run; os knobs controlam o disparo),
- *     insere inbox_items 1× por EPISÓDIO (dedup enquanto houver item aberto —
- *     mesmo padrão do budget_exceeded em run-model-call.ts). O texto do aviso traz
- *     o recorte por finalidade e provedor: a causa se mede, não se afirma;
- *   - /metrics expõe também profundidade da fila (job_queue), envios por status do
- *     ledger (F2-06 — 'vetoed' é o slot dos envios vetados; a cadeia de gates da
- *     F2-13 somará vetos aqui) e saúde de sessão (channel_session_health, F2-14).
  */
 import type pg from 'pg';
 
@@ -31,13 +13,7 @@ export const CACHE_RATIO_METRIC = 'run_cache_read_ratio';
 
 /**
  * Menor entrada que o provedor guarda em cache. Abaixo disto a chamada NUNCA
- * cacheia (é o caso dos classificadores), então ela não pode entrar nem no
- * numerador nem no denominador da razão — somá-la afunda o número e faz o aviso
- * disparar sem que exista defeito de prefixo (#4362).
- *
- * O número vem de `lib/ai/cache-de-prompt.ts`, a régua única: a tela Uso de IA
- * corta pelo mesmo valor (`fn_uso_de_ia`). O nome antigo fica porque é o que os
- * testes e o invariante do Postgres importam.
+ * cacheia (é o caso dos classificadores), então ela não pode entrar nem no …
  */
 export const CACHEABLE_INPUT_TOKENS_MIN = MIN_TOKENS_DE_ENTRADA_PARA_CACHE;
 
@@ -62,18 +38,7 @@ export interface CacheAlertKnobs {
 
 /**
  * Agrega as llm_calls do run recém-fechado em métricas `run_*` e grava os dois
- * tempos do job. Devolve quantas chamadas de modelo o run teve (0 = o alerta de
- * cache não tem o que avaliar). `job` é a ROW da fila (fonte confiável de
- * tenant/lead — regra dura nº 1), nunca payload.
- *
- * Os tempos vêm do claim, e não de `job_queue.locked_at`: o done zera essa
- * coluna (queue.ts, completeJob), então depois do job ela não mede nada.
- *   - `run_queue_wait_ms` = claim − created_at. INCLUI o debounce (run_after
- *     nasce no futuro) e qualquer adiamento: é espera, não lentidão do worker;
- *     o runbook `docs/runbooks/medir-custo-e-latencia-da-ia.md` separa as parcelas.
- *   - `run_wall_ms` = agora − claim, no relógio do BANCO (o claim também é
- *     `now()` do banco): o relógio do worker não entra na subtração. Inclui o
- *     atraso humano deliberado antes da 1ª bolha.
+ * tempos do job.
  */
 export async function recordRunMetrics(
   db: pg.Pool,
@@ -91,10 +56,7 @@ export async function recordRunMetrics(
     llm_latency_ms: number;
   }>(
     // Os totais (custo, tokens, latência) são de TODAS as chamadas — é o que o run
-    // gastou. A razão de cache, porém, só faz sentido sobre as chamadas cacheáveis:
-    // o provedor não guarda prefixo abaixo de CACHEABLE_INPUT_TOKENS_MIN tokens de
-    // entrada, então o classificador entraria no denominador sem chance de entrar
-    // no numerador e afundaria a métrica sem defeito nenhum (#4362).
+    // gastou.
     `select count(*)::int as calls,
             coalesce(sum(input_tokens), 0)::float8 as input_tokens,
             coalesce(sum(output_tokens), 0)::float8 as output_tokens,
@@ -126,8 +88,7 @@ export async function recordRunMetrics(
     push('run_output_tokens', agg.output_tokens);
     push('run_cache_read_tokens', agg.cache_read_tokens);
     // Sem chamada cacheável não há razão a gravar: 0 mentiria "cache péssimo" para
-    // um run que só fez classificação. O alerta e o /metrics média só enxergam runs
-    // com alguma chamada cacheável.
+    // um run que só fez classificação.
     if (agg.cacheable_calls > 0) {
       push(
         CACHE_RATIO_METRIC,
@@ -148,10 +109,7 @@ export async function recordRunMetrics(
   }
 
   // labels SÓ ids/atribuição (job_id É o run id) — PII jamais.
-  // `$1::uuid` explícito: dentro de um UNION o Postgres resolve o parâmetro sem
-  // tipo como `text` antes de olhar a coluna de destino, e o INSERT inteiro cai
-  // (`organization_id is of type uuid but expression is of type text`). Provado
-  // no banco real em `tests/invariants/metricas-do-run-gravam.test.ts`.
+  // `$1::uuid` explícito:
   const labels = { job_id: job.id, contact_id: job.contact_id, kind: job.kind };
   await db.query(
     `insert into metrics (organization_id, name, labels, value)
@@ -221,16 +179,7 @@ function descreveRecorte(recorte: RecorteAgregado[]): string {
 
 /**
  * Avalia o alerta de cache hit por JANELA (não por run) e dispara
- * inbox_items(kind='other', ref_kind='cache_hit_ratio') exatamente 1× por episódio
- * (enquanto houver item aberto, avaliações novas não duplicam — humano resolve
- * fecha o episódio).
- *
- * A razão NÃO é a média simples das razões por run: ela é ponderada por tokens de
- * entrada e só considera as chamadas CACHEÁVEIS (entrada ≥ CACHEABLE_INPUT_TOKENS_MIN).
- * Antes (#4362) o denominador somava as `llm_calls` de qualquer tamanho — os
- * classificadores, que o provedor nunca guarda em cache, afundavam a razão e o
- * aviso reabria sozinho. O texto do aviso mostra o recorte por finalidade e por
- * provedor para que a causa seja medida, não afirmada.
+ * inbox_items(kind='other', ref_kind='cache_hit_ratio') exatamente 1× por episódio …
  */
 export async function evaluateCacheHitAlert(
   db: pg.Pool,
@@ -318,9 +267,7 @@ export interface MetricsSnapshot {
 
 /**
  * Fila viva para o `/healthz`, que o docker consulta a cada 30s. Cada subselect desce
- * pelo índice parcial do seu status (`idx_job_queue_claim`, `idx_job_queue_running`);
- * agrupar por status varria a fila inteira, 90 dias de jobs terminais, para devolver
- * duas contagens. `dead` não tem índice parcial e fica no snapshot do `/metrics`.
+ * pelo índice parcial do seu status (`idx_job_queue_claim`, `idx_job_queue_running`) …
  */
 export async function profundidadeDaFilaViva(
   db: Queryable,

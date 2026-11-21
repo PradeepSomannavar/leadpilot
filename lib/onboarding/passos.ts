@@ -1,21 +1,4 @@
-/**
- * OS PASSOS DO WIZARD — uma definição só.
- *
- * Eram três listas que discordavam entre si: a ORDEM vivia numa cascata de
- * `if`s no roteador, os RÓTULOS numa lista fixa no indicador de progresso, e o
- * RESUMO final numa terceira lista. O resultado, em 100% das instalações pelo
- * kit (onde a integração de loja vem desligada):
- *
- *  - o indicador mostrava um passo "Loja" que não existia naquela instalação;
- *  - ele aparecia CONCLUÍDO enquanto a pessoa estava no passo seguinte, porque
- *    "feito" era só "índice menor que o atual";
- *  - e a tela final listava "Loja Nuvemshop (pulado)" — o wizard acusando o
- *    usuário de ter deixado de fazer uma tela que nunca lhe foi oferecida.
- *
- * Aqui, quem decide se um passo EXISTE é o próprio passo, e a mesma resposta
- * alimenta o roteador, o indicador e o resumo. Um passo que não se aplica não
- * aparece em lugar nenhum — nem como pendência, nem como culpa.
- */
+/** OS PASSOS DO WIZARD — uma definição só. */
 import type { OnboardingState } from "@/lib/schemas/onboarding";
 
 export interface PassoDoOnboarding {
@@ -82,8 +65,7 @@ export const PASSOS: readonly PassoDoOnboarding[] = [
   {
     segmento: "funil",
     // O quadro vem DEPOIS de treinar de propósito: a sugestão sai da chave que a
-    // pessoa acabou de confirmar funcionando, e é o mesmo cérebro que vai
-    // atender. Pedir o quadro antes obrigaria a montá-lo no escuro.
+    // pessoa acabou de confirmar funcionando, e é o mesmo cérebro que vai …
     rotulo: "Where it organizes",
     existe: () => true,
     cumprido: (s) => marcado(s.funil),
@@ -91,10 +73,7 @@ export const PASSOS: readonly PassoDoOnboarding[] = [
   },
   {
     segmento: "testar",
-    // O wizard terminava entregando a pessoa num inbox vazio. Ver o
-    // funcionário responder ANTES de acabar é o que transforma "configurei um
-    // sistema" em "contratei alguém" — e é onde o erro aparece antes do
-    // primeiro cliente real, não depois.
+    // O wizard terminava entregando a pessoa num inbox vazio.
     rotulo: "Watch it work",
     existe: () => true,
     cumprido: (s) => marcado(s.teste),
@@ -134,8 +113,7 @@ export interface ItemDoResumo {
 
 /**
  * O resumo final. Só lista o que a pessoa realmente encontrou pela frente —
- * um passo que não existe nesta instalação não vira linha, muito menos linha
- * marcada como pulada.
+ * um passo que não existe nesta instalação não vira linha, muito menos linha …
  */
 export function resumoDoOnboarding(
   state: OnboardingState,

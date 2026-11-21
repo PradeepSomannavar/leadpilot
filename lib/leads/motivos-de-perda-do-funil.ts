@@ -1,22 +1,4 @@
-/**
- * OS MOTIVOS DE PERDA QUE O FUNIL OFERECE — não os que o produto tem.
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * `settings.lost_reasons` é a lista que o operador cadastra em Configurações ›
- * Funis, e o servidor JÁ a respeita: o trigger `fn_validate_lost_reason_required`
- * aceita canônico ∪ cadastrado, e `pipelineConfigPatchSchema` guarda os dois
- * lados dessa mesma regra. A janela de perder, sozinha, renderizava sempre
- * `CANONICAL_LOST_REASONS`: quem cadastrou "Sem orçamento" não via o próprio
- * motivo na tela, digitava à mão dentro de "Outro" e descobria só no clique se
- * o funil daquele card aceitava o que ele escreveu.
- *
- * ─── O que este arquivo NÃO decide ─────────────────────────────────────────
- *
- * Não escreve no banco nem afrouxa o que o trigger aceita — ele é a régua. Aqui
- * só se LÊ o que está cadastrado e se respondem as duas perguntas que a tela faz
- * antes de gravar: "o que eu ofereço?" e "este valor passa?".
- */
+/** OS MOTIVOS DE PERDA QUE O FUNIL OFERECE — não os que o produto tem. */
 
 import {
   CANONICAL_LOST_REASONS,
@@ -36,16 +18,7 @@ const CANONICOS: readonly string[] = CANONICAL_LOST_REASONS;
 /** O mesmo teto do PATCH (`.max(50)`): acima disso a tela não é lista, é rolagem. */
 const MAX_MOTIVOS = 50;
 
-/**
- * Os motivos cadastrados neste funil, limpos e sem repetição.
- *
- * Cada item é validado pela MESMA régua da gravação
- * (`pipelineConfigPatchSchema.shape.lost_reasons`): ler com uma régua mais
- * frouxa deixaria entrar na tela um valor que o PATCH recusa depois. Mas a
- * régua é aplicada POR ITEM, de propósito — um cadastro sujo (um vazio numa
- * lista de seis, por exemplo) não pode derrubar os cinco motivos bons e jogar
- * o funil inteiro de volta no padrão do produto.
- */
+/** Os motivos cadastrados neste funil, limpos e sem repetição. */
 export interface MotivoDePerdaCadastrado {
   /** O que vai para `lost_reason`: o rótulo COMO ESTÁ NO BANCO (ver abaixo). */
   valor: string;
@@ -53,13 +26,7 @@ export interface MotivoDePerdaCadastrado {
   categoria?: string;
 }
 
-/**
- * Os motivos do funil COM a categoria (issue #1537).
- *
- * Aceita os DOIS formatos que `settings.lost_reasons` pode ter — `"Preço"` e
- * `{ label: "Preço", categoria: "Cliente" }` — porque o texto puro é o que já
- * existe em todo funil instalado e não pode ser migrado por capricho.
- */
+/** Os motivos do funil COM a categoria (issue #1537). */
 export function motivosComCategoriaDoFunil(settings: unknown): MotivoDePerdaCadastrado[] {
   const bruto = (settings as { lost_reasons?: unknown } | null | undefined)?.lost_reasons;
   if (!Array.isArray(bruto)) return [];
@@ -82,8 +49,7 @@ export function motivosComCategoriaDoFunil(settings: unknown): MotivoDePerdaCada
       typeof categoriaBruta === "string" && categoriaBruta.trim() ? categoriaBruta.trim() : null;
 
     // A régua do PATCH aplicada POR ITEM, de sempre. A categoria só entra se
-    // ELA passar na régua: um `categoria` vazio ou longo demais derruba o
-    // motivo? Não — derruba só a categoria. Cadastro sujo não apaga motivo bom.
+    // ELA passar na régua:
     const rotuloOk = regra.safeParse([typeof item === "string" ? texto : { label: texto }]);
     if (!rotuloOk.success) continue;
     const categoriaOk = categoria
@@ -91,12 +57,7 @@ export function motivosComCategoriaDoFunil(settings: unknown): MotivoDePerdaCada
       : false;
     vistos.add(texto);
     // O texto COMO ESTÁ NO BANCO, não o aparado. O trigger compara por
-    // IGUALDADE EXATA (`new.lost_reason = any(...)`, com o `label` extraído dos
-    // objetos), então oferecer a versão aparada de um `lost_reasons` com espaço
-    // nas pontas — gravado por script, seed ou API, nunca pela tela de Funis,
-    // que apara — faria a janela mostrar um rótulo que o banco recusa com 22023
-    // no clique. É a classe de defeito que este arquivo existe para fechar. O
-    // HTML colapsa espaço nas pontas, então o rótulo na tela continua o mesmo.
+    // IGUALDADE EXATA (`new.lost_reason = any(...)`, com o `label` extraído dos …
     limpos.push(
       categoria && categoriaOk ? { valor: rotuloBruto, categoria } : { valor: rotuloBruto },
     );
@@ -110,29 +71,12 @@ export function motivosDoFunil(settings: unknown): string[] {
   return motivosComCategoriaDoFunil(settings).map((m) => m.valor);
 }
 
-/**
- * O rótulo do que NÃO tem categoria (#4437).
- *
- * Motivo sem categoria não pode virar linha EM BRANCO no relatório "Perdas":
- * um buraco não diz a quem lê se o dado falta, se a categoria foi apagada ou se
- * aquele motivo nunca foi categorizado. O texto é do produto (traduzível) e é o
- * mesmo que o relatório, o filtro do quadro e a tela de Funis usam — uma cópia
- * em cada arquivo divergiria no primeiro ajuste.
- */
+/** O rótulo do que NÃO tem categoria (#4437). */
 export const SEM_CATEGORIA = "No category";
 
 /**
  * As categorias que o FUNIL DECLAROU (`settings.lost_reason_categories`, #4437),
  * na ordem da tela — ou `null` quando ele nunca declarou nada.
- *
- * `null` e `[]` são estados DIFERENTES, e é a diferença que faz a doutrina da
- * chave funcionar: `null` é "nunca mexeu" (vale a lista de fábrica) e `[]` é
- * "escondeu todas" (decisão da organização, que a fábrica não pode desfazer).
- * Por isso a leitura não usa `?? []`.
- *
- * A régua é aplicada ITEM a ITEM, como em `motivosComCategoriaDoFunil`: um
- * registro sujo gravado à mão (string vazia, texto de 200 caracteres) não pode
- * derrubar a lista inteira e devolver o funil ao padrão do produto.
  */
 export function categoriasDeclaradasDoFunil(settings: unknown): string[] | null {
   const bruto = (settings as { lost_reason_categories?: unknown } | null | undefined)
@@ -156,11 +100,6 @@ export function categoriasDeclaradasDoFunil(settings: unknown): string[] | null 
 /**
  * As categorias que os motivos JÁ USAM — o vínculo gravado em
  * `lost_reasons[].categoria`.
- *
- * É esta lista que faz o contrário do que a issue relata: em vez de a categoria
- * sumir quando o motivo é renomeado, ela sobrevive enquanto houver motivo
- * apontando para ela. Inclui o "Risco" gravado à mão no "Possível fraude" antes
- * de a tela existir — sem migration nenhuma.
  */
 export function categoriasUsadasPelosMotivos(settings: unknown): string[] {
   const vistos = new Set<string>();
@@ -172,20 +111,7 @@ export function categoriasUsadasPelosMotivos(settings: unknown): string[] {
 
 /**
  * O catálogo EFETIVO de categorias do funil (#4437): o que a tela oferece no
- * menu de cada motivo, o que o filtro do quadro lista e o que o relatório
- * agrupa.
- *
- * Composição, nesta ordem: a lista DECLARADA (ou a de fábrica, para quem nunca
- * declarou) e, depois, as categorias em USO. As duas partes existem por um
- * motivo cada:
- *
- *   - a declarada é a decisão da organização — inclusive a categoria nova que
- *     ninguém usou ainda precisa aparecer para ser escolhida;
- *   - a em uso é o que impede a mentira contrária: esconder "Mérito" da lista
- *     não pode apagar o agrupamento dos motivos que já são "Mérito", nem fazer o
- *     menu do motivo mostrar um valor que não está entre as opções.
- *
- * Deduplicado e sem vazios, na ordem em que apareceram.
+ * menu de cada motivo, o que o filtro do quadro lista e o que o relatório …
  */
 export function categoriasDoFunil(settings: unknown): string[] {
   const declaradas = categoriasDeclaradasDoFunil(settings) ?? [...CATEGORIAS_DE_PERDA];
@@ -202,13 +128,6 @@ export function categoriasDoFunil(settings: unknown): string[] {
 /**
  * A lista que a TELA de Funis edita (#4437): a declarada, ou — para o funil que
  * nunca declarou — o catálogo efetivo (fábrica + em uso).
- *
- * A diferença para `categoriasDoFunil` é de propósito: a tela mostra só o que a
- * organização declarou, senão uma categoria ESCONDIDA voltaria à lista na
- * próxima abertura (ela continua "em uso") e esconder não esconderia nada. Na
- * primeira abertura de um funil que nunca declarou, o catálogo efetivo é o que
- * a tela oferece — e é ele que o primeiro "salvar" grava, o que migra o "Risco"
- * do banco para a lista do funil sem tocar em motivo nenhum.
  */
 export function categoriasEditaveisDoFunil(settings: unknown): string[] {
   return categoriasDeclaradasDoFunil(settings) ?? categoriasDoFunil(settings);
@@ -222,52 +141,11 @@ export function rotulosDaCaixaDeMotivos(texto: string): string[] {
     .filter((s) => s.length > 0);
 }
 
-/**
- * CARREGA A CATEGORIA DE UM MOTIVO QUANDO O TEXTO DELE MUDA (#4437).
- *
- * ─── O defeito que isto fecha ──────────────────────────────────────────────
- *
- * A tela guarda a categoria num mapa indexado pelo TEXTO do motivo
- * (`{ "Possível fraude": "Risco" }`), porque é assim que o banco guarda
- * (`lost_reasons: [{ label, categoria }]` — o trigger compara o rótulo por
- * igualdade exata, então o vínculo persistido É textual). Quem renomeava o
- * motivo na caixa de texto perdia a categoria: o mapa continuava com a chave
- * antiga, a nova não casava e o motivo voltava sem categoria no save.
- *
- * ─── A chave estável ───────────────────────────────────────────────────────
- *
- * O identificador do motivo é a POSIÇÃO dele na lista, não o texto: a edição da
- * caixa é um diff entre a lista de antes e a de depois, e o que sobrou no mesmo
- * lugar é o MESMO motivo com outro nome. Assim "Possível fraude" → "Fraude
- * confirmada" mantém o "Risco", que é o que a issue pede.
- *
- * Regras, e o porquê de cada uma:
- *
- *   - rótulo IGUAL (aparado) casa direto, mesmo que tenha mudado de posição —
- *     reordenar a caixa não é renomear;
- *   - num trecho onde saiu K rótulos e entraram K, o i-ésimo novo herda a
- *     categoria do i-ésimo que saiu: é a definição de renomear dentro de uma
- *     caixa de texto, onde o que existe é substituição;
- *   - num trecho de contagens diferentes (colar a lista inteira, apagando um
- *     motivo e renomeando outro no mesmo evento) o par sai da SEMELHANÇA do
- *     texto, com piso: "Possível fraude" → "Fraude confirmada" herda, dois
- *     rótulos sem trecho comum nenhum não herdam. O piso existe porque vínculo
- *     errado é pior que vínculo perdido — o relatório não denuncia o primeiro;
- *   - sobra sem par é criação (nasce sem categoria) ou remoção (a categoria vai
- *     embora com o motivo).
- *
- * A comparação é pelo texto aparado porque é o que o save grava (a caixa apara
- * cada item), e o mapa de entrada é lido só nas chaves que ainda existem — o
- * que ficou para trás é descartado junto com o motivo que sumiu.
- */
+/** CARREGA A CATEGORIA DE UM MOTIVO QUANDO O TEXTO DELE MUDA (#4437). */
 
 /**
  * O trecho comum mínimo, em caracteres, para dois rótulos serem "o mesmo motivo
  * com outro nome" quando as contagens do trecho não batem.
- *
- * 3 é o menor valor que ainda distingue um rename de verdade ("fraude" em comum)
- * de coincidência de duas letras ("or", "de") que qualquer frase em português
- * tem. Abaixo disso, não herda.
  */
 const TRECHO_COMUM_MINIMO = 3;
 
@@ -368,12 +246,7 @@ export function categoriasQueSobrevivemAoTexto(
     }
 
     // CONTAGEM DIFERENTE: apagar um motivo e renomear outro no MESMO evento
-    // (colar a lista inteira na caixa) cai aqui, e parear por posição erraria o
-    // alvo. O par é escolhido pela SEMELHANÇA do texto — "Possível fraude" →
-    // "Fraude confirmada" compartilha "fraude" —, e o que não tem par de
-    // verdade (semelhança abaixo de um trecho comum mínimo) nasce sem categoria.
-    // Sem esse piso, dois motivos quaisquer herdariam vínculo por acidente, que
-    // é pior do que perder o vínculo: vínculo errado o relatório não denuncia.
+    // (colar a lista inteira na caixa) cai aqui, e parear por posição erraria o …
     const candidatos: Array<{ antigo: number; novo: number; nota: number }> = [];
     for (const antigo of trecho.saida) {
       for (const novo of trecho.entrada) {
@@ -403,9 +276,7 @@ export function categoriasQueSobrevivemAoTexto(
   }
 
   // RÓTULO IGUAL mantém o vínculo, mesmo tendo mudado de posição — reordenar a
-  // caixa não é renomear. Entra DEPOIS dos trechos porque o texto é a prova
-  // mais forte: um rótulo que continua escrito igual é o mesmo motivo, e a
-  // categoria dele não depende de o alinhamento por posição ter casado.
+  // caixa não é renomear.
   for (const rotulo of novos) {
     const herdada = categoriaDe(rotulo);
     if (herdada) saida[rotulo] = herdada;
@@ -417,23 +288,8 @@ export function categoriasQueSobrevivemAoTexto(
 /**
  * A categoria DESTE motivo para ESTE funil (issue #1537) — a pergunta que o
  * filtro do quadro e o relatório "Perdas" fazem antes de agrupar.
- *
- * Ordem: primeiro o que o operador gravou em `{ label, categoria }`; não
- * achando, a categoria padrão do motivo canônico (`other` fica sem). Um motivo
- * cadastrado como TEXTO PURO herda o padrão — é assim que um funil antigo
- * aparece agrupado sem ninguém migrar nada.
  */
-/**
- * Os motivos que ESTA categoria alcança, dados os `settings` dos funis (issue #1537).
- *
- * É a mesma régua de `categoriaDoMotivo`, aplicada ao contrário: para filtrar,
- * a pergunta é "qual rótulo devo procurar em `lost_reason`". O padrão canônico
- * entra mesmo sem funil nenhum cadastrá-lo, porque `price` é categoria "Nós"
- * no funil que nunca tocou em `lost_reasons` também.
- *
- * Sem funis (`funis` vazio), só o padrão do produto — e `other`, sem categoria,
- * nunca é retorno de nada.
- */
+/** Os motivos que ESTA categoria alcança, dados os `settings` dos funis (issue #1537). */
 export function motivosDaCategoria(funis: readonly { settings: unknown }[], categoria: string): string[] {
   const alvo = categoria.trim();
   if (!alvo) return [];
@@ -471,24 +327,7 @@ export interface OpcaoDeMotivo {
   doFunil: boolean;
 }
 
-/**
- * As opções que a janela de perder mostra.
- *
- * Funil com motivos cadastrados manda: a lista configurada substitui o padrão,
- * porque foi ela que o operador escreveu para o negócio dele — e é ela que ele
- * espera ver no relatório de perdas. Sem nada cadastrado, o padrão do produto
- * continua sendo o padrão. "Outro" entra sempre, nas duas situações.
- *
- * ⚠️ O MOTIVO DE SISTEMA NÃO SE OFERECE — em nenhuma das duas situações.
- * `moved_to_another_pipeline` é o motivo com que a troca de funil encerra a
- * origem, e ele é canônico (o trigger o aceita). Só que a migration 0266 o
- * EXCLUI de `fn_attendant_metrics` e `fn_atrito_metrics`: ele existe justamente
- * para a transferência não engordar o número de perdas de ninguém. Oferecido na
- * janela, ele vira o caminho de UM clique para tirar uma perda comercial real da
- * métrica — sem rastro para quem audita, porque o motivo gravado parece legítimo.
- * Quem transfere continua podendo gravá-lo; quem está perdendo o negócio, não o
- * escolhe na lista.
- */
+/** As opções que a janela de perder mostra. */
 export function opcoesDeMotivoDePerda(motivosCadastrados: readonly string[]): OpcaoDeMotivo[] {
   const doFunil = motivosCadastrados.length > 0;
   const base: string[] = (doFunil ? [...motivosCadastrados] : [...CANONICOS]).filter(
@@ -499,14 +338,7 @@ export function opcoesDeMotivoDePerda(motivosCadastrados: readonly string[]): Op
   return opcoes;
 }
 
-/**
- * Este valor passa pelo trigger?
- *
- * `fn_validate_lost_reason_required` aceita canônico ∪ cadastrado no funil do
- * card. Repetir a regra aqui é o que evita o texto livre virar erro 22023
- * (`lost_reason_invalid`) DEPOIS do clique: a tela recusa antes, dizendo o que
- * fazer — que é o que a issue #918 pede por "validar os motivos do funil".
- */
+/** Este valor passa pelo trigger? */
 export function motivoDePerdaAceito(valor: string, motivosCadastrados: readonly string[]): boolean {
   const texto = valor.trim();
   if (!texto) return false;

@@ -1,11 +1,4 @@
-/**
- * O estado da chave da base de conhecimento, como a tela o recebe.
- *
- * Um só construtor para a página (render de servidor) e para
- * `GET /api/v1/ai/knowledge/chave` (o polling do hook): eram dois blocos iguais,
- * e um campo novo em só um deles faria a tela mudar de resposta no primeiro
- * refetch.
- */
+/** O estado da chave da base de conhecimento, como a tela o recebe. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -25,11 +18,7 @@ export interface EstadoDaChave {
   avisos: string[];
   /** Quem prepara a base: a família gravada ou indexada; sem ela, a da chave. `null` sem nenhuma. */
   provedor: ProvedorDaBase | null;
-  /**
-   * A base tem família e a chave dela sumiu (removida, desativada, inválida).
-   * Outra família com chave NÃO assume sozinha — a tela diz isto e oferece a
-   * troca explícita, que refaz a base.
-   */
+  /** A base tem família e a chave dela sumiu (removida, desativada, inválida). */
   familia_sem_chave: ProvedorDaBase | null;
   /** Para onde dá para trocar AGORA (há chave utilizável do outro lado); `null` = nenhum. */
   pode_trocar_para: ProvedorDaBase | null;

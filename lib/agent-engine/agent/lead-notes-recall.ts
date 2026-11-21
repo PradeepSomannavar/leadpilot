@@ -1,34 +1,9 @@
-/**
- * Recall híbrido das notas do lead (F3-06; blueprint 1.6 / órgão 2). Combina, POR
- * NOTA do lead:
- *   - BM25: FTS nativo do Postgres (to_tsvector/ts_rank, config 'simple' — preserva
- *     tokens exatos como códigos de pedido/valores, que a stemming em inglês mutilaria).
- *     Zero chamada externa, determinístico. É o que recupera "PED-12345" por token
- *     exato mesmo sem similaridade semântica.
- *   - vetorial: cosseno entre o embedding da query e o da nota (paráfrase). O embedding
- *     é uma DEPENDÊNCIA INJETADA (EmbedFn): os testes usam vetores-fixture
- *     determinísticos; produção roteia por edge/llm (provider-agnóstico, BYOK). O vetor
- *     por nota é persistido em lead_notes.embedding (migration 0016), populado
- *     preguiçosamente aqui — embed roda 1× por nota, não a cada recall.
- *   - decay temporal: meia-vida configurável (default 30d) — peso = 0.5^(idade/meia-vida).
- *     Sinal recente do lead vence sinal velho de score-base igual.
- *   - MMR: reranking por relevância × diversidade (λ configurável) contra os já escolhidos.
- *
- * Isolamento (regra dura nº 1 + blueprint 6.7): TODA query é escopada por
- * (tenant_id, lead_id) de FONTE CONFIÁVEL (o runtime, nunca o payload). O filtro é
- * determinístico na camada de query — jamais delegado ao LLM. Nota de um lead nunca
- * entra no recall de outro lead/tenant.
- *
- * Knobs, nunca constantes: meia-vida, λ do MMR, top-K e os pesos BM25×vetorial vêm de
- * config (env → recallConfigFromEnv). PII: headline/body são o conteúdo recuperado (é
- * o ponto), mas nunca vão a log estruturado aqui.
- */
+/** Recall híbrido das notas do lead (F3-06; blueprint 1.6 / órgão 2). */
 import type { Queryable } from '../queue/queue';
 
 /**
  * Embedding em LOTE: recebe [query, ...textos de nota] e devolve os vetores na MESMA
- * ordem e comprimento. Injetada — o seam provider-agnóstico (edge/llm) em produção,
- * fixture nos testes. Uma única chamada por recall.
+ * ordem e comprimento.
  */
 export type EmbedFn = (texts: string[]) => Promise<number[][]>;
 
@@ -189,8 +164,7 @@ export async function recallLeadNotes(
 
 /**
  * Maximal Marginal Relevance: escolhe iterativamente a nota que maximiza
- * λ·score − (1−λ)·max(cosseno com as já escolhidas). Determinístico: empate de MMR
- * desempata por score, depois nota mais recente, depois id.
+ * λ·score − (1−λ)·max(cosseno com as já escolhidas). Determinístico:
  */
 function mmrSelect(items: Scored[], cfg: RecallConfig): Scored[] {
   const remaining = [...items];

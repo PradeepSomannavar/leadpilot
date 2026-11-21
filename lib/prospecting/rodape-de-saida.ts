@@ -1,41 +1,6 @@
 import { PALAVRAS_DE_OPT_OUT, normalizarTexto } from "@/lib/opt-out/deteccao";
 
-/**
- * A SAÍDA, escrita na primeira mensagem fria.
- *
- * ## Por que isto existe
- *
- * A abordagem de prospecção chega a quem nunca falou com a empresa. Sem uma
- * saída oferecida, a saída que a pessoa usa é **Denunciar spam** — e essa é
- * invisível ao sistema: não gera mensagem de volta, `is_blocked` nunca é
- * gravado, o candidato fica `sent`, e o número queimado é o do CLIENTE que
- * instalou, não o nosso. A doutrina anti-banimento inteira do produto existe
- * para evitar exatamente esse desfecho.
- *
- * Havia uma ironia no código antes disto: `agent-setup.ts` manda o agente
- * RESPEITAR quem pedir para parar. Ninguém pede uma saída que nunca lhe foi
- * oferecida.
- *
- * ## Por que determinístico, e não escrito pelo modelo
- *
- * Duas razões, e as duas são de produção:
- *
- *   1. O texto do modelo varia com temperatura. Uma promessa legal que muda de
- *      redação a cada envio não é auditável — e é a mesma família do erro de
- *      pedir ao modelo que produza um identificador estável.
- *   2. A regra de opt-out deste produto é **ISOLADA**: ela só bloqueia palavra
- *      sozinha (a mensagem inteira é a palavra) ou verbo com objeto de
- *      comunicação. Um rodapé que dissesse "é só me avisar" não seria
- *      reconhecido por `lib/opt-out/deteccao.ts`, e a pessoa teria pedido para
- *      sair sem sair. O rodapé instrui **a resposta exata que o detector
- *      reconhece**.
- *
- * ## O laço fechado
- *
- * A palavra usada aqui é verificada contra `PALAVRAS_DE_OPT_OUT` em tempo de
- * execução, não por convenção: se alguém remover `parar` do detector, este
- * módulo deixa de prometer uma saída que não funciona mais.
- */
+/** A SAÍDA, escrita na primeira mensagem fria. */
 
 /** A palavra que a pessoa responde, por idioma. */
 const PALAVRA_POR_IDIOMA: Record<string, string> = {
@@ -59,13 +24,7 @@ function raiz(locale: string | null | undefined): string {
   return r in TEXTO_POR_IDIOMA ? r : "pt";
 }
 
-/**
- * A palavra de saída para este idioma, garantida como reconhecível.
- *
- * Se o detector deixar de reconhecê-la, isto LANÇA em vez de mandar uma
- * promessa falsa: prometer uma saída que não funciona é pior que não prometer,
- * porque a pessoa responde, nada acontece, e ela conclui que foi ignorada.
- */
+/** A palavra de saída para este idioma, garantida como reconhecível. */
 export function palavraDeSaida(locale?: string | null): string {
   const idioma = raiz(locale);
   const palavra = PALAVRA_POR_IDIOMA[idioma] ?? "PARAR";
@@ -85,30 +44,13 @@ export function rodapeDeSaida(locale?: string | null): string {
 }
 
 /**
- * ─── O TEXTO PRÓPRIO DA CAMPANHA (#4370) ─────────────────────────────────────
- *
  * O dono da campanha pode escrever a saída dele em `config.texto_da_saida`. O
  * que NÃO muda, e é a razão de este módulo existir:
- *
- *   - o texto continua vindo da CONFIGURAÇÃO, nunca do modelo: mesma redação em
- *     todos os envios, auditável (ver o cabeçalho, item 1);
- *   - ele continua tendo de conter a palavra que `lib/opt-out/deteccao.ts`
- *     reconhece SOZINHA, no idioma da instalação — "é só me avisar" é simpático e
- *     não é detectado; a pessoa pediria para sair e seguiria recebendo;
- *   - vazio = a frase padrão de sempre, byte por byte: quem não mexer não vê
- *     diferença.
- *
- * As funções abaixo separam "este texto serve?" (validação) de "qual texto sai?"
- * (envio). A segunda NUNCA devolve um texto que a primeira recusaria: se a
- * configuração chegar inválida (gravada por fora, idioma da organização mudou
- * depois), o envio cai na frase padrão em vez de prometer uma saída que não
- * funciona. Oferecer saída quebrada é pior que oferecer a de sempre.
  */
 
 /**
  * Teto do texto próprio. 160 é o número do pedido: a saída é um parágrafo curto
- * no fim de uma abordagem fria, não um segundo argumento de venda — e ela entra
- * numa bolha que já foi fatiada.
+ * no fim de uma abordagem fria, não um segundo argumento de venda — e ela entra …
  */
 export const TAMANHO_MAXIMO_DO_TEXTO_DA_SAIDA = 160;
 
@@ -117,8 +59,7 @@ export type ProblemaDoTextoDaSaida = "longo" | "link" | "sem_palavra";
 
 /**
  * Link dentro da saída não passa. A saída existe para a pessoa ter como SAIR, não
- * para levar tráfego; num texto que já nasce com cara de disparo, um endereço é o
- * que mais parece spam — e o número queimado é o do cliente que instalou.
+ * para levar tráfego;
  */
 const LINK_NO_TEXTO = /(?:https?:\/\/|www\.|\b[\w-]+\.(?:com|com\.br|net|org|io|app|link)\b)/iu;
 
@@ -146,10 +87,7 @@ function problemaNoTexto(texto: string, temPalavra: boolean): ProblemaDoTextoDaS
 
 /**
  * O problema do texto do dono SEM olhar o idioma — a régua do schema, que valida
- * a configuração antes de saber de qual organização ela é (o locale mora em
- * `organizations`, não no `config` da campanha).
- *
- * Vazio é válido em todas as réguas: significa "usa a frase padrão".
+ * a configuração antes de saber de qual organização ela é (o locale mora em …
  */
 export function problemaNoTextoDaSaida(
   texto: string | null | undefined,
@@ -161,8 +99,7 @@ export function problemaNoTextoDaSaida(
 
 /**
  * O problema do texto do dono NO IDIOMA da instalação. É esta a régua que a tela
- * e o servidor aplicam: um texto com PARAR numa instalação em espanhol passaria
- * na régua genérica e ofereceria uma palavra que ninguém ali responde.
+ * e o servidor aplicam:
  */
 export function problemaNoTextoDaSaidaNoIdioma(
   texto: string | null | undefined,
@@ -175,8 +112,7 @@ export function problemaNoTextoDaSaidaNoIdioma(
 
 /**
  * O texto que ESTE envio leva: o do dono quando ele serve para este idioma, a
- * frase padrão em qualquer outro caso. Determinístico de ponta a ponta — não há
- * chamada de modelo nem sorteio aqui.
+ * frase padrão em qualquer outro caso.
  */
 export function textoDaSaidaEfetivo(
   configurado?: string | null,
@@ -189,18 +125,7 @@ export function textoDaSaidaEfetivo(
   return proprio;
 }
 
-/**
- * O corpo final da abordagem: o texto do modelo + a saída.
- *
- * `textoDaCampanha` é o `config.texto_da_saida` da campanha (opcional). Sem ele,
- * o comportamento é EXATAMENTE o de antes — a assinatura antiga segue valendo.
- *
- * Idempotente de propósito — se o texto do modelo já terminar com a saída (por
- * exemplo porque alguém pôs a instrução no prompt também), não duplica. Repetir
- * a mesma frase duas vezes na primeira mensagem parece defeito e custa a
- * primeira impressão. O critério é o texto EFETIVO: com texto do dono, é ele que
- * não pode sair duas vezes.
- */
+/** O corpo final da abordagem: o texto do modelo + a saída. */
 export function comSaida(
   texto: string,
   locale?: string | null,

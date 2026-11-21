@@ -2,29 +2,7 @@ import { z } from "zod";
 
 import { AGENT_OWNER_PREFIX, type LeadFilters, marcadoresDoFiltro } from "@/lib/kanban/filters";
 
-/**
- * OS FILTROS QUE A ABA LISTA APLICA NA CONSULTA (#3172, fatia 2 — primeira parte).
- *
- * ─── Por que a Lista não reaproveita o `applyFilters` do quadro ─────────────
- *
- * O quadro lê o funil inteiro e filtra em memória. A Lista lê UMA página do
- * banco (`GET …/pipelines/[id]/leads`), e filtrar a página depois que ela chega
- * mente: com `Responsável: Ana` e 50 negócios na página 1, sobram os 3 da Ana que
- * caíram nela — e os outros 40 dela, nas páginas seguintes, somem. O filtro
- * tem de ir para a CONSULTA, antes do `range`.
- *
- * Esta parte leva os dois filtros que são uma coluna só no banco:
- *
- *   * `owner` — o MESMO valor da barra e da URL: uuid de pessoa, `agent:<uuid>`
- *     de agente, ou `unassigned` (sem dono NENHUM — negócio com agente tem dono,
- *     como no quadro);
- *   * `status` — `open`, `won` ou `lost`.
- *
- * Busca, etiqueta (três caixas e E/OU), atrasados (o "hoje" de quem olha),
- * motivo e categoria da perda ficam para a próxima parte. Enquanto isso, a tela
- * DIZ que eles não valem na Lista (`filtrosForaDaLista`) — uma lista que parece
- * filtrada e não está é a resposta em que o operador acredita.
- */
+/** OS FILTROS QUE A ABA LISTA APLICA NA CONSULTA (#3172, fatia 2 — primeira parte). */
 
 export interface FiltrosDaLista {
   /** uuid de pessoa | `agent:<uuid>` | `unassigned`. Ausente = de todos. */
@@ -41,12 +19,7 @@ export function filtrosDaLista(f: LeadFilters): FiltrosDaLista {
   return out;
 }
 
-/**
- * A query string dos filtros, em ORDEM FIXA (`owner`, depois `status`).
- *
- * É também a identidade do filtro na chave de cache da página: a mesma escolha
- * tem de dar a mesma string, senão o cache guardaria a mesma página duas vezes.
- */
+/** A query string dos filtros, em ORDEM FIXA (`owner`, depois `status`). */
 export function paramsDosFiltrosDaLista(f: FiltrosDaLista): string {
   const p = new URLSearchParams();
   if (f.owner) p.set("owner", f.owner);
@@ -71,11 +44,7 @@ export function filtrosForaDaLista(f: LeadFilters): FiltroForaDaLista[] {
   return fora;
 }
 
-/**
- * De QUEM é, em coluna do banco. Mesma regra do `applyFilters` do quadro:
- * pessoa casa `owner_user_id`, agente casa `owner_agent_id`, e "sem responsável"
- * é as DUAS nulas.
- */
+/** De QUEM é, em coluna do banco. Mesma regra do `applyFilters` do quadro: */
 export type DonoDoFiltro =
   | { coluna: "owner_user_id" | "owner_agent_id"; id: string }
   | "ninguem";
@@ -90,13 +59,7 @@ export function donoDoFiltro(owner: string): DonoDoFiltro {
 
 const uuid = z.string().uuid();
 
-/**
- * O lado da ROTA: lê `owner` e `status` da URL.
- *
- * Valor desconhecido é ERRO (422), e não "sem filtro": responder o funil inteiro
- * a um `owner=` que não se entendeu é a lista parecer filtrada sem estar. `any` e
- * `all` são o "todos" que a barra já escreve, e valem ausência.
- */
+/** O lado da ROTA: lê `owner` e `status` da URL. */
 export function lerFiltrosDaLista(
   sp: URLSearchParams,
 ): { ok: true; filtros: FiltrosDaLista } | { ok: false; campo: "owner" | "status" } {

@@ -1,43 +1,4 @@
-/**
- * OS EFEITOS QUE TRANSFORMAM UMA MENSAGEM EM TRABALHO.
- *
- * ─── Por que este arquivo existe ────────────────────────────────────────────
- *
- * Gravar a mensagem é só metade da ingestão. A outra metade é o que o CRM FAZ
- * com ela: respeitar quem pediu para sair, abrir a demanda no funil e acordar o
- * agente. Esses três efeitos moravam dentro de `lib/waha/ingest.ts`, e por isso
- * só aconteciam no canal por QR — medido em produção:
- *
- *   ai_agent.dispatch_requested   QR 806   oficial 0
- *   leads a partir da conversa    QR  19   oficial 1  (em 28 conversas)
- *   contatos bloqueados por STOP           0 em 101
- *
- * A pessoa que escrevia para o número oficial entrava no CRM e parava ali. Sem
- * erro, sem log, sem aviso — que é o pior modo de falhar, porque ninguém
- * procura o que não reclama.
- *
- * ─── A ORDEM é a regra, não um detalhe de implementação ─────────────────────
- *
- * Os três rodam em sequência e a sequência carrega significado:
- *
- *   1. opt-out  — grava `is_blocked` ANTES do lead;
- *   2. lead     — `garantirLeadDaConversa` RELÊ o contato e recusa criar card
- *                 para bloqueado. Inverter 1 e 2 faz quem acabou de pedir para
- *                 sair virar oportunidade nova no funil;
- *   3. despacho — o turno do agente resolve o lead ativo do contato. Emitir
- *                 antes do passo 2 faria o primeiro turno rodar sem lead.
- *
- * Trocar a ordem não quebra teste de tipo nem derruba nada em runtime: quebra
- * em silêncio, semanas depois, num card que não devia existir. Por isso está
- * escrito aqui e vigiado por `tests/unit/pos-entrada-*.test.ts`.
- *
- * ─── Nada aqui pode derrubar a ingestão ─────────────────────────────────────
- *
- * A mensagem do cliente JÁ está gravada quando esta função roda. Uma exceção
- * que suba daqui viraria 500 para o provider, e ele reenviaria tudo — trocaria
- * um efeito faltando por uma tempestade de reentregas. Cada passo falha para
- * dentro, com log, e o seguinte roda mesmo assim.
- */
+/** OS EFEITOS QUE TRANSFORMAM UMA MENSAGEM EM TRABALHO. */
 import { audit } from "@/lib/audit";
 import { idsDosCanaisDesativados } from "@/lib/channels/desativado";
 import { encerraDemanda } from "@/lib/leads/encerramento";
@@ -82,45 +43,13 @@ import { capturarRespostaDeSatisfacao } from "@/lib/atendimento/satisfacao";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/**
- * Quem pediu para sair, sai — mas quem só usou a palavra, não.
- *
- * A regra mora em `lib/opt-out/deteccao.ts`, e não aqui, porque o vocabulário do
- * opt-out é regra de negócio (e de LGPD) do produto inteiro — não característica
- * de um transporte. Uma cópia por canal diverge na primeira vez que alguém
- * acrescentar um termo, e foi exatamente o que aconteceu: o runtime tinha um
- * detector calibrado enquanto ESTE caminho, o que grava o bloqueio, usava uma
- * regex de palavra solta.
- *
- * ─── A história deste ponto, em duas correções ──────────────────────────────
- *
- * A primeira versão usava `\b`, que em JavaScript é ASCII: "amanhã ele sairá" e
- * "pararão as obras" bloqueavam o contato, porque a letra acentuada vira
- * fronteira. Trocou-se por lookarounds Unicode e a colagem parou de casar.
- *
- * Mas o falso positivo continuou, porque o alvo estava errado: a regex caçava a
- * PALAVRA em qualquer posição da frase. Medido numa clínica em produção,
- * "tem como parar a dor?" e "posso sair antes das 15h?" bloqueavam o paciente na
- * ingestão — e todo envio seguinte voltava `contato_bloqueado`. Ele sumia sem
- * ninguém saber. O mesmo erro escondia o outro lado: "não quero mais receber",
- * que é opt-out inequívoco, passava batido.
- *
- * O que vale agora é a INTENÇÃO — verbo de cessação com objeto de comunicação,
- * ou a palavra sozinha. O falso positivo continua sendo o pior dos dois erros
- * possíveis aqui: quem pede para sair e não é atendido reclama de novo; quem é
- * bloqueado sem pedir simplesmente some.
- */
+/** Quem pediu para sair, sai — mas quem só usou a palavra, não. */
 
 export interface EntradaDeMensagem {
   organizationId: string;
   contactId: string;
   conversationId: string;
-  /**
-   * `null` quando a linha não nasceu agora (reentrega).
-   *
-   * Sem id não há o que despachar: o agente precisa da mensagem que disparou o
-   * turno, e inventar um id faria o worker buscar uma linha inexistente.
-   */
+  /** `null` quando a linha não nasceu agora (reentrega). */
   messageId: string | null;
   channelSessionId: string;
   /** O texto que o cliente escreveu — é onde se procura o pedido de saída. */
@@ -129,45 +58,22 @@ export interface EntradaDeMensagem {
   nomeDoContato: string | null;
   /** Correlaciona a linha de auditoria com a request que a originou. */
   requestId?: string;
-  /**
-   * Rótulo da origem, só para `metadata` e log.
-   *
-   * Não é decisão: nenhum passo abaixo ramifica por este valor. Serve para que,
-   * lendo o `event_log` meses depois, se saiba por onde a mensagem entrou.
-   */
+  /** Rótulo da origem, só para `metadata` e log. */
   origem: string;
   /**
    * O valor de `conversations.channel` desta conversa (`instagram`,
    * `facebook`…). Ausente quer dizer WhatsApp.
-   *
-   * Este sim decide: é dele que sai a origem do negócio que nasce
-   * (`origemDoNegocioPeloCanal`). Sem ele, o negócio do direct do Instagram
-   * nascia com `source = 'whatsapp'`.
    */
   canal?: string;
 }
 
-/**
- * Roda os três efeitos, em ordem, para uma mensagem de ENTRADA recém-gravada.
- *
- * Só para `inbound`: um envio nosso (ou feito do celular do operador) não pede
- * para sair, não abre demanda e não acorda o agente.
- */
+/** Roda os três efeitos, em ordem, para uma mensagem de ENTRADA recém-gravada. */
 export async function aplicarEfeitosPosEntrada(
   admin: Admin,
   entrada: EntradaDeMensagem,
 ): Promise<void> {
-  // ── CINTO DE SEGURANÇA, nunca a defesa principal ────────────────────────
-  //
   // Os ingestores cortam o número interno de avisos ANTES de `upsertContact`,
-  // que é o que importa (é o INSERT da conversa que dispara o rodízio). Este
-  // aqui existe para o caminho que alguém venha a esquecer — um ingestor novo,
-  // um provedor novo, uma reentrega por outro caminho. Chegando até aqui, o
-  // contato e a conversa já nasceram; o que ainda dá para impedir é o resto:
-  // opt-out, demanda, campanha, follow-up e o despacho do agente.
-  //
-  // Custo zero para quem nunca ligou o aviso: a leitura vem do memo de 30 s e
-  // sai sem tocar o banco quando não há número interno configurado.
+  // que é o que importa (é o INSERT da conversa que dispara o rodízio).
   if (await ehContatoDoNumeroInterno(admin, entrada.organizationId, entrada.contactId)) {
     logger.info("[pos-entrada] efeitos pulados: mensagem do número interno de avisos", {
       organizationId: entrada.organizationId,
@@ -178,18 +84,11 @@ export async function aplicarEfeitosPosEntrada(
 
   await aplicarOptOut(admin, entrada);
   // "Não tenho interesse" na conversa de PROSPECÇÃO vira recusa de marketing (D3).
-  // Depois do PARAR (que, quando casa, já cobre tudo) e ANTES do lead: o passo 2
-  // recusa recriar o card da prospecção que este passo acabou de encerrar.
+  // Depois do PARAR (que, quando casa, já cobre tudo) e ANTES do lead:
   await aplicarSemInteresseDaProspeccao(admin, entrada);
 
-  // ── #4023: A RESPOSTA DA PESQUISA DE SATISFAÇÃO ────────────────────────
-  //
   // A resposta do cliente à pergunta de 1 a 5 chega por AQUI, pelo caminho
-  // normal do WhatsApp — não existe segundo webhook nem número dedicado. Ela
-  // vira a nota do pedido aberto e a mensagem NÃO pede resposta: um "5" que
-  // acordasse o agente faria a IA responder a uma nota, e o cliente já tinha
-  // encerrado o atendimento. Só o dígito sozinho é capturado; "vcs demoraram"
-  // segue o fluxo de sempre, porque é conversa, não nota.
+  // normal do WhatsApp — não existe segundo webhook nem número dedicado.
   const notaDaPesquisa = await capturarRespostaDeSatisfacao(admin, {
     organizationId: entrada.organizationId,
     conversationId: entrada.conversationId,
@@ -223,10 +122,7 @@ export async function aplicarEfeitosPosEntrada(
   }
 
   // Contato pessoal (spec 21, etapa 6): a mensagem já está gravada, com o
-  // carimbo de não-lida que o ingest gravou — mas NADA nasce dela: sem negócio,
-  // sem campanha, sem follow-up, sem IA (fila e resposta). O STOP continua na
-  // frente: `aplicarOptOut` rodou acima de propósito, então um STOP de pessoal
-  // ainda bloqueia (a ordem 1-2-3 do cabeçalho não muda).
+  // carimbo de não-lida que o ingest gravou — mas NADA nasce dela:
   if (await ehContatoPessoal(admin, entrada)) {
     logger.info("[pos-entrada] efeitos pulados: contato pessoal", {
       organizationId: entrada.organizationId,
@@ -234,8 +130,6 @@ export async function aplicarEfeitosPosEntrada(
     });
     return;
   }
-  // ── MÓDULO OPCIONAL que assume a mensagem · ANTES de virar demanda ───────
-  //
   // É o último instante em que dá para não criar o card. Módulo desligado (ou
   // mensagem que não é dele) devolve `null`, e tudo abaixo roda como sempre.
   if (await desviadaPorModulo(admin, entrada)) return;
@@ -254,47 +148,11 @@ export async function aplicarEfeitosPosEntrada(
   await acelerarFollowupDoInbound(admin, sinal);
   await pedirDespachoDoAgente(admin, entrada);
   // O dreno do event_log vem DEPOIS do despacho: nenhum handler dele decide se
-  // o agente fala (o "cliente voltou" é previsto por `deveCederTurnoAoRetorno`
-  // nas duas ordens), e cada evento drenado aqui atrasava o pedido do turno.
+  // o agente fala (o "cliente voltou" é previsto por `deveCederTurnoAoRetorno` …
   await drenarEventosDoInbound(admin, sinal);
 }
 
-/**
- * #4023 · A NOTA NÃO REABRE O ATENDIMENTO.
- *
- * A mensagem do cliente reabre a conversa encerrada ANTES de chegar aqui: o
- * INSERT em `messages` roda `fn_service_inbound` (gatilho
- * `trg_demanda_abre_no_inbound`), que põe a conversa em `open` (ou `claimed`,
- * com "a conversa fica com quem atendeu"), sobe `service_revision`, carimba
- * `service_started_at`, solta dono/agente ativo e abre uma DEMANDA nova
- * ("Responder à nova mensagem do cliente") como `current_demanda_id`. Quando
- * essa mensagem era só a nota da pesquisa, a equipe via uma conversa aberta
- * com uma nota dentro.
- *
- * O desfazer passa pelas MESMAS portas de produção, e nada de SQL novo:
- *   - `fn_service_status(…, 'closed', revisão lida)` encerra de novo, como o
- *     botão "Encerrar" — o CAS da revisão recusa se alguém mexeu na conversa
- *     entre a reabertura e aqui (aí ela fica aberta, e a pessoa decide);
- *   - `fn_demanda_encerrar(…, 'nao_procede')` fecha a demanda que a nota abriu,
- *     como o botão "encerrar" da demanda (timeline e revisão do banco).
- *
- * Só quando foi ESTA mensagem quem reabriu: a conversa não está encerrada e o
- * episódio corrente (`service_revision`) tem esta mensagem e mais nenhuma. Se
- * outra mensagem entrou no episódio (o cliente escreveu antes, a IA ou a
- * equipe responderam), o atendimento é de verdade e não se mexe.
- *
- * O que NÃO se desfaz, porque não tem porta para isso: a revisão e
- * `service_closed_at` andam para a frente (o reencerramento é um fechamento
- * novo, e emite outro `conversation.closed`, que não tem consumidor); o dono
- * humano que a reabertura soltou não volta (com "a conversa fica com quem
- * atendeu" ele nunca saiu). O `message.received` desta mensagem já está no
- * `event_log` desde o INSERT, e os consumidores dele rodam no dreno do cron;
- * os que conferem a fronteira do atendimento (o worker de resposta da IA)
- * pulam a conversa encerrada.
- *
- * NUNCA lança: a nota já foi gravada; falhar aqui deixa a conversa aberta, que
- * é o comportamento de antes.
- */
+/** #4023 · A NOTA NÃO REABRE O ATENDIMENTO. */
 async function devolverAoEncerramentoDepoisDaNota(
   admin: Admin,
   entrada: EntradaDeMensagem,
@@ -397,13 +255,7 @@ async function encerrarDemandaAbertaPelaNota(
   });
 }
 
-/**
- * 2a · Algum módulo opcional assume esta mensagem? (`lib/modulos/desvios-da-entrada.ts`)
- *
- * NUNCA lança: a mensagem já está gravada. Falha aqui segue o caminho de sempre —
- * sem saber se a mensagem é de um módulo, parar a ingestão inteira seria pior do
- * que o card.
- */
+/** 2a · Algum módulo opcional assume esta mensagem? (`lib/modulos/desvios-da-entrada.ts`) */
 async function desviadaPorModulo(admin: Admin, entrada: EntradaDeMensagem): Promise<boolean> {
   try {
     const desvio = await moduloQueAssumeAEntrada(admin, {
@@ -437,9 +289,7 @@ async function desviadaPorModulo(admin: Admin, entrada: EntradaDeMensagem): Prom
 
 /**
  * A mensagem recuperada de uma queda (Spec 32 §3): a entrada de `EntradaDeMensagem`
- * com o que o efeito de "o cliente respondeu" precisa de mais. A hora é a REAL da
- * mensagem, nunca `now()`: a recuperação chega dias depois, e a campanha e a reatividade
- * comparam essa hora com a janela e com o último turno do follow-up.
+ * com o que o efeito de "o cliente respondeu" precisa de mais.
  */
 export type EntradaDaRecuperacao = EntradaDeMensagem & {
   /** ISO da hora em que o cliente mandou a mensagem (vinda do acervo). */
@@ -450,21 +300,7 @@ export type EntradaDaRecuperacao = EntradaDeMensagem & {
   optOutJaTratado?: boolean;
 };
 
-/**
- * Só os efeitos de "o cliente respondeu" da mensagem recuperada (Spec 32 §3).
- *
- * NUNCA chama despacho do agente, demanda nova, guarda de origem de página nem
- * drenagem de eventos: a mensagem é do passado, e acordar a IA ou abrir card por
- * ela responderia a alguém que já foi atendido. Também não emite `message.received`:
- * o efeito de follow-up roda com uma linha EM MEMÓRIA, que não entra no `event_log`.
- *
- * Guardas da ingestão, na mesma ordem: número interno de avisos e canal pausado
- * não recebem nada; o pedido de PARE vale mesmo para contato pessoal (é regra de
- * LGPD, a mesma da ingestão), e o restante é que é pulado para contato pessoal.
- *
- * Cada efeito falha para dentro, com log: um que falha não impede os outros nem
- * para a rodada.
- */
+/** Só os efeitos de "o cliente respondeu" da mensagem recuperada (Spec 32 §3). */
 export async function aplicarEfeitosDaRecuperacao(
   admin: Admin,
   entrada: EntradaDaRecuperacao,
@@ -525,8 +361,7 @@ export async function aplicarEfeitosDaRecuperacao(
           created_at: entrada.enviadaEm,
         };
         // A mensagem é de antes da volta: ela pode PARAR o fluxo que pede cancelamento na resposta,
-        // mas nunca acordar a espera nem aplicar o texto como resposta (isso manda o próximo passo
-        // agora, a quem pode já ter sido atendido pelo celular).
+        // mas nunca acordar a espera nem aplicar o texto como resposta (isso manda o próximo passo …
         await applyReactivityEvent(
           createSupabaseReactivityClient(admin as unknown as SupabaseClient),
           () => new Date(),
@@ -550,9 +385,7 @@ export async function aplicarEfeitosDaRecuperacao(
       "conversa",
       async () => {
         // O carimbo da conversa só anda para a FRENTE: o que chegou ao vivo depois da volta já
-        // marcou uma hora mais nova, e a RPC grava o que recebe, sem `greatest`. Sem esta
-        // leitura a conversa voltava para a hora da mensagem velha, e a prévia mostrava o texto
-        // antigo no lugar do mais recente.
+        // marcou uma hora mais nova, e a RPC grava o que recebe, sem `greatest`.
         const { data } = await admin
           .from("conversations")
           .select("last_message_at")
@@ -598,20 +431,7 @@ async function passoDaRecuperacao(
   }
 }
 
-/**
- * 2b · A mensagem casa uma campanha registrada? (caso 2 da elegibilidade)
- *
- * Campanhas de Meta/Google que levam direto para o WhatsApp: o lead chega com
- * uma mensagem identificadora ("Quero saber mais sobre X"). Se ela casar uma
- * campanha em `organizations.settings.campanhas_whatsapp`, o contato fica
- * elegível para a IA. Só faz sentido consultar quando o canal tem o gate
- * `allowlist` ligado — no gate 'open' a IA já responde todo mundo. Roda ANTES do
- * despacho: o evento `ai_agent.dispatch_requested` desta mesma mensagem precisa
- * já encontrar o contato autorizado.
- *
- * Best-effort: qualquer falha aqui vira log e o despacho segue (e cai no
- * atendimento humano, o lado seguro).
- */
+/** 2b · A mensagem casa uma campanha registrada? (caso 2 da elegibilidade) */
 async function avaliarCampanha(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
   if (!entrada.texto || entrada.texto.trim() === "") return;
   try {
@@ -661,21 +481,7 @@ async function avaliarCampanha(admin: Admin, entrada: EntradaDeMensagem): Promis
   }
 }
 
-/**
- * Contato marcado como pessoal (`contacts.is_personal`, spec 21).
- *
- * Fail-open de propósito, como o resto do arquivo: a mensagem JÁ está gravada;
- * se a leitura falhar, o seguinte roda mesmo assim — e a segunda defesa (a
- * recusa em `garantirLeadDaConversa`, `contato_pessoal`) continua valendo para
- * o negócio. Uma exceção aqui viraria 500 para o provider e tempestade de
- * reentregas.
- *
- * A CONSULTA não mora aqui: ela é `lib/contacts/contato-pessoal.ts`, a régua
- * única da marca. Este arquivo só decide a POLÍTICA da dúvida (seguir), porque
- * essa decisão é da entrada de mensagem — a derivação de mídia usa a mesma
- * régua e decide o contrário (#3592: sem saber de quem é o arquivo, não gasta
- * token).
- */
+/** Contato marcado como pessoal (`contacts.is_personal`, spec 21). */
 async function ehContatoPessoal(admin: Admin, entrada: EntradaDeMensagem): Promise<boolean> {
   try {
     const { pessoal, erro } = await lerPessoalDoContato(admin, {
@@ -700,32 +506,7 @@ async function ehContatoPessoal(admin: Admin, entrada: EntradaDeMensagem): Promi
   }
 }
 
-/**
- * 1b · "Não tenho interesse" numa conversa de PROSPECÇÃO (decisão D3).
- *
- * Grava a recusa de marketing (`lib/lgpd/registrar-sem-interesse.ts`) e encerra o
- * negócio da prospecção. Só na conversa que a prospecção abriu
- * (`conversations.metadata.prospecting_campaign_id`, gravado em
- * `lib/prospecting/store.ts`): num atendimento comum a mesma frase é cliente
- * escolhendo entre ofertas, e nada é gravado.
- *
- * E só DENTRO DA JANELA (doc 360 · 1A, `lib/prospecting/resposta-da-prospeccao.ts`):
- * negócio da prospecção aberto, ou última abordagem há no máximo 30 dias. A marca da
- * conversa nunca sai, e sem a janela o cliente antigo que diz "não tenho interesse"
- * sobre outra coisa ganhava recusa permanente.
- *
- * O ADIAMENTO ("não tenho interesse agora, me chama mês que vem", doc 360 · 2A) não é
- * recusa: nada vai para Perdido, o contato segue nas campanhas, e o vendedor ganha uma
- * tarefa para retomar. O follow-up AUTOMÁTICO da prospecção morre pelo mesmo caminho da
- * recusa (`encerrarFollowupsDaProspeccao`): quem pediu "me chama mês que vem" não recebe
- * mais toques, e a retomada é do vendedor. O follow-up de atendimento fica.
- *
- * Não é o PARAR e não mexe em `is_blocked`: quem casa o PARAR já foi tratado no
- * passo 1, e aqui sai sem fazer nada. A consulta da conversa só roda quando a frase
- * casa — a mensagem comum não paga leitura a mais.
- *
- * NUNCA lança: a mensagem já está gravada.
- */
+/** 1b · "Não tenho interesse" numa conversa de PROSPECÇÃO (decisão D3). */
 async function aplicarSemInteresseDaProspeccao(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
   if (ehPedidoDeOptOut(entrada.texto)) return;
   const resposta = classificarSemInteresse(entrada.texto);
@@ -829,16 +610,7 @@ type PedidoDeSaida = Pick<EntradaDeMensagem, "organizationId" | "contactId" | "t
   conversationId: string | null;
 };
 
-/**
- * O pedido de sair de uma entrada que a ingestão não vai terminar.
- *
- * Diferente de `aplicarOptOut`, a mesma mensagem pode passar aqui mais de uma vez
- * (o fechamento da linha falhou e a rodada seguinte a relê), e por isso quem já está
- * bloqueado não recebe outra auditoria. Canal desativado não pula: como na ingestão,
- * o pedido vale nele.
- *
- * Lança se a gravação não aconteceu, para quem chama não dar a linha por encerrada.
- */
+/** O pedido de sair de uma entrada que a ingestão não vai terminar. */
 export async function aplicarOptOutPendente(admin: Admin, pedido: PedidoDeSaida): Promise<void> {
   if (!ehPedidoDeOptOut(pedido.texto)) return;
   if (await ehContatoDoNumeroInterno(admin, pedido.organizationId, pedido.contactId)) return;
@@ -853,15 +625,7 @@ export async function aplicarOptOutPendente(admin: Admin, pedido: PedidoDeSaida)
   if (!(await aplicarOptOut(admin, pedido))) throw new Error("opt-out not saved");
 }
 
-/**
- * 1 · Quem pediu para sair, sai.
- *
- * O update é incondicional (não filtra por `is_blocked` atual) de propósito:
- * regravar `true` sobre `true` é barato, e a linha de auditoria de cada pedido
- * é justamente o que prova, depois, que o pedido chegou e foi respeitado.
- *
- * `false` = o pedido existe e o bloqueio não foi gravado.
- */
+/** 1 · Quem pediu para sair, sai. */
 async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<boolean> {
   if (!ehPedidoDeOptOut(entrada.texto)) return true;
 
@@ -875,8 +639,6 @@ async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<bool
 
     if (error) {
       // Falhar em silêncio aqui é o pior desfecho possível do arquivo inteiro:
-      // o cliente pediu para sair, o sistema não gravou, e a campanha segue
-      // escrevendo. Por isso é `error` e não `warn`.
       logger.error("pos-entrada: opt-out NAO gravado — o contato segue recebendo", {
         organization_id: entrada.organizationId,
         contact_id: entrada.contactId,
@@ -901,8 +663,7 @@ async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<bool
       detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
     });
     // Sem o bloqueio gravado não há o que fechar: o contato segue recebendo, e
-    // fechar o negócio de quem o sistema não conseguiu proteger esconderia o
-    // problema no funil em vez de deixá-lo no log.
+    // fechar o negócio de quem o sistema não conseguiu proteger esconderia o …
     return false;
   }
 
@@ -913,47 +674,22 @@ async function aplicarOptOut(admin: Admin, entrada: PedidoDeSaida): Promise<bool
 
 /**
  * Motivo canônico de perda (`CANONICAL_LOST_REASONS`, migration 0513): "Pediu
- * para não receber mensagens". Não é `requested_by_customer` ("Cliente solicitou
- * cancelamento") — pedir silêncio não é cancelar (decisão do dono, doc 85).
+ * para não receber mensagens".
  */
 const MOTIVO_DA_PERDA_POR_OPT_OUT = "opted_out_of_messages" satisfies CanonicalLostReason;
 
-/**
- * O DESFECHO do opt-out nas DEMANDAS (issue #3288): `encerrada_pelo_cliente`.
- *
- * Já é vocabulário fechado do banco (`demandas.desfecho`, migration 0222), ao
- * lado de `perdida` e `expirada_sem_resposta` — não pede schema novo. Antes
- * disto o opt-out fechava os CARDS (`opted_out_of_messages`), mas a demanda
- * aberta do contato seguia no Radar acumulando: em 21/10 a prospecção abriu 26
- * demandas num dia, as "derivada" sem card que ninguém vai tratar.
- */
+/** O DESFECHO do opt-out nas DEMANDAS (issue #3288): `encerrada_pelo_cliente`. */
 const DESFECHO_DA_DEMANDA_POR_OPT_OUT = "encerrada_pelo_cliente" as const;
 
 /**
  * O ATOR de todo o caminho de opt-out: a mensagem chegou pelo canal e o produto
- * agiu — não foi uma pessoa. Nomeado para que o fechamento do CARD e o da
- * DEMANDA usem a MESMA origem: duas cópias divergem na primeira vez que alguém
- * trocar o id de um lado só.
+ * agiu — não foi uma pessoa.
  */
 const ATOR_DO_OPT_OUT = { type: "webhook_source", id: "canal-inbound" } as const;
 
 /**
  * Quem pediu para parar não é mais uma oportunidade: o negócio aberto dele vira
- * "Perdido — Pediu para não receber mensagens". Inclusive pedido já pago — o
- * dono escolheu fechar TODO negócio aberto (opção B, não B').
- *
- * Medido em produção: os dois opt-outs de um dia bloquearam o contato um segundo
- * depois do "parar" (`contact.blocked`, sem usuário), mas o negócio ficou aberto
- * na etapa de origem até um operador arrastá-lo à mão minutos depois. Enquanto
- * isso o card seguia contando como demanda viva e sujando o radar de risco.
- *
- * Roda DEPOIS do bloqueio gravado e ANTES do nascimento do lead (o passo 2 já
- * recusa contato bloqueado, então não nasce card novo para quem acabou de sair).
- * Usa `encerraDemanda` — a mesma regra do botão "perdido" e da IA —, que é
- * idempotente, filtra `organization_id`, grava a timeline e a auditoria.
- *
- * NUNCA lança: a mensagem já entrou e o bloqueio já foi gravado; uma falha aqui
- * (funil sem etapa de perdido, por exemplo) fica no log e não derruba a ingestão.
+ * "Perdido — Pediu para não receber mensagens".
  */
 async function fecharNegociosAbertosDeQuemPediuParar(
   admin: Admin,
@@ -981,8 +717,7 @@ async function fecharNegociosAbertosDeQuemPediuParar(
           {
             organization_id: entrada.organizationId,
             // `webhook_source`, como o nascimento do lead: a mensagem chegou pelo
-            // canal e o produto agiu — não foi uma pessoa. A timeline traduz para
-            // "sistema".
+            // canal e o produto agiu — não foi uma pessoa.
             actor: ATOR_DO_OPT_OUT,
             requestId: entrada.requestId ?? `opt-out:${entrada.conversationId}`,
           },
@@ -1012,33 +747,7 @@ async function fecharNegociosAbertosDeQuemPediuParar(
   }
 }
 
-/**
- * O opt-out TAMBÉM encerra as DEMANDAS ABERTAS do contato (issue #3288).
- *
- * Fechar a conversa ou o caso só preenche o próximo passo; a demanda continuava
- * aberta. É o outro lado do mesmo buraco que o fechamento dos cards acima fecha:
- * quem pediu para parar sai do funil, mas seguia contando como demanda viva no
- * Radar e empurrando o operador a resgatar o que já acabou.
- *
- * O desfecho é `encerrada_pelo_cliente` — pedir silêncio diz que AQUELE
- * atendimento não anda mais. Passa pela MESMA porta do botão "encerrar" da tela
- * (`fn_demanda_encerrar`, `app/api/v1/demandas/[id]/route.ts:89`): o CAS de
- * revisão, a timeline e o `encerrada_por` são do banco — não se escreve
- * `fechada_em` à mão aqui, senão passa a haver duas verdades sobre o que
- * "encerrada" significa.
- *
- * Só as ABERTAS (`fechada_em is null`): demanda já encerrada não é tocada nem
- * recebe rpc — encerrar de novo pela porta dos fundos seria efeito que ninguém
- * pediu.
- *
- * `p_actor` vai `null`: a coluna referencia `auth.users` e o ator daqui é o
- * SISTEMA, não uma pessoa. A origem do encerramento fica registrada na auditoria
- * (`demanda.encerrada`, com o MESMO `ATOR_DO_OPT_OUT` do fechamento do card).
- *
- * NUNCA lança: a mensagem já entrou e o bloqueio já foi gravado; uma falha aqui
- * (demanda que mudou de revisão entre a leitura e o rpc, por exemplo) fica no
- * log e não derruba a ingestão.
- */
+/** O opt-out TAMBÉM encerra as DEMANDAS ABERTAS do contato (issue #3288). */
 async function encerrarDemandasAbertasDeQuemPediuParar(
   admin: Admin,
   entrada: PedidoDeSaida,
@@ -1109,12 +818,7 @@ async function encerrarDemandasAbertasDeQuemPediuParar(
   }
 }
 
-/**
- * 2 · A conversa vira demanda no funil.
- *
- * `garantirLeadDaConversa` é idempotente por contato e já recusa contato
- * bloqueado — por isso o passo 1 vem antes.
- */
+/** 2 · A conversa vira demanda no funil. */
 async function abrirDemanda(
   admin: Admin,
   entrada: EntradaDeMensagem,
@@ -1134,8 +838,7 @@ async function abrirDemanda(
     });
 
     // Os DOIS desfechos viram log. Sem a linha do "não criou", o silêncio de
-    // "já existia" e o de "a organização não tem funil configurado" têm a mesma
-    // cara — e o segundo é falha de configuração que alguém precisa ver.
+    // "já existia" e o de "a organização não tem funil configurado" têm a mesma …
     logger.info(nascimento.criado ? "pos-entrada: lead criado" : "pos-entrada: lead nao criado", {
       organization_id: entrada.organizationId,
       conversation_id: entrada.conversationId,
@@ -1152,27 +855,12 @@ async function abrirDemanda(
   }
 }
 
-/**
- * 3 · Acorda o agente.
- *
- * Emitir o evento NÃO faz o assistente responder: o consumidor só abre turno se
- * a organização tiver versão publicada apontando para esta sessão. Sem versão
- * publicada, o evento é gravado e nada acontece — que é o estado de quem atende
- * à mão. O que este passo conserta é a cañería, não a decisão de ligar o robô.
- *
- * O payload é o MESMO dos dois canais, campo a campo. Um payload por canal
- * faria o consumidor adivinhar de quem veio — e o consumidor é um só
- * (`lib/agent-engine/edge/crm/drain.ts`).
- */
+/** 3 · Acorda o agente. */
 async function pedirDespachoDoAgente(admin: Admin, entrada: EntradaDeMensagem): Promise<void> {
   if (!entrada.messageId) return;
 
   // Canal desativado pelo operador nunca acorda o agente: a entrega foi gravada
-  // (quarentena), mas não gera turno, fila nem gasto. Uma ida curta, antes do
-  // `emit_event` — o ponto mais barato da cadeia, comum aos canais.
-  // Falha para dentro de propósito: se a leitura falhar, despacha — as
-  // barreiras de baixo (drain, elegibilidade, turno) também leem o flag, e a
-  // ingestão nunca pode virar 500 por causa de um passo de efeito.
+  // (quarentena), mas não gera turno, fila nem gasto.
   try {
     const idsOff = await idsDosCanaisDesativados(admin, entrada.organizationId);
     if (idsOff.includes(entrada.channelSessionId)) {
@@ -1215,43 +903,13 @@ async function pedirDespachoDoAgente(admin: Admin, entrada: EntradaDeMensagem): 
   }
 }
 
-/**
- * 4 · A origem de site/landing page veio junto com o texto? (#924)
- *
- * Roda ANTES de `abrirDemanda`: o card COPIA a origem do contato quando nasce
- * (ver `ROTULO_DE_ANUNCIO` em `lib/leads/nascimento-do-lead.ts`). Estampar
- * depois deixaria o card com a origem de sempre e o dado só no contato — que é
- * exatamente onde ninguém olha.
- *
- * Duas condições da decisão da #924 estão aqui, e nenhuma delas é re-medida:
- * (a) a origem vale SÓ na PRIMEIRA mensagem do contato — um link encaminhado
- * adiante não vira atribuição de quem o recebeu (o filtro roda no banco, em
- * `ehAPrimeiraMensagemDoContato`); (b) o PRIMEIRO TOQUE nunca é sobrescrito, e
- * isso continua sendo da `fn_estampar_atribuicao_de_anuncio`, não deste arquivo.
- *
- * Falha aqui é LOG, nunca exceção: a mensagem do cliente JÁ está gravada, e
- * devolver erro ao provider faria ele reenviar a mensagem. Trocar um rótulo de
- * origem faltando por uma tempestade de reentregas é um péssimo negócio.
- *
- * ─── Dois transportes para a MESMA origem ──────────────────────────────────
- *
- * `[dk1:<base64url>]` carrega as UTMs dentro do próprio texto, e `[ref:XXXXXX]`
- * carrega só um ref de seis caracteres, cujas UTMs ficaram no servidor quando a
- * rota de captura recebeu o clique. O resto — primeira mensagem, primeiro
- * toque, formato do que é gravado — é idêntico nos dois, e é por isso que eles
- * compartilham este bloco em vez de ganharem um caminho cada.
- *
- * O `[dk1:]` é tentado PRIMEIRO porque é o que não custa consulta nenhuma: ele
- * se resolve no texto. O ref só vai ao banco quando o texto não trouxe UTM.
- */
+/** 4 · A origem de site/landing page veio junto com o texto? (#924) */
 async function guardarOrigemDaPagina(
   admin: Admin,
   entrada: EntradaDeMensagem,
 ): Promise<AtribuicaoDeAnuncio | void> {
   // O Google também usa [ref:] e precisa atravessar TODOS os canais antes do
-  // nascimento do card. Preserva a regra já existente: contato importado ou
-  // antigo ainda sem atribuição pode reivindicar o clique; a RPC continua
-  // protegendo o primeiro toque e o recibo continua de consumo único.
+  // nascimento do card. Preserva a regra já existente:
   if ((!entrada.canal || entrada.canal === "whatsapp") && PADRAO_DO_REF.test(entrada.texto ?? "")) {
     try {
       const atribuicao = await extrairEEstamparAtribuicaoGoogle(
@@ -1269,10 +927,7 @@ async function guardarOrigemDaPagina(
   // O ref não é lido no banco aqui: a leitura CONSOME o clique, e consumir um
   // clique fora da primeira mensagem o queimaria sem estampar ninguém.
   const ref = achada ? null : (PADRAO_DO_REF.exec(entrada.texto ?? "")?.[1] ?? null);
-  // O caso comum: quase nenhuma mensagem traz código de página nem ref. Sem
-  // código, ainda pode ser quem clicou num link rastreável e APAGOU o código ao
-  // editar a mensagem — a origem sai do horário do clique, e o caso sem clique
-  // pendente custa uma consulta (ver `lib/leads/origem-por-horario.ts`).
+  // O caso comum: quase nenhuma mensagem traz código de página nem ref.
   if (!achada && !ref) {
     await casarOrigemPorHorario(admin, entrada);
     return;
@@ -1280,8 +935,7 @@ async function guardarOrigemDaPagina(
 
   try {
     // A consulta vem ANTES de qualquer escrita, e DENTRO do try: falha de
-    // leitura não pode virar estampa. O `estampar` só roda depois de a
-    // primeira mensagem estar confirmada.
+    // leitura não pode virar estampa.
     if (
       !(await ehAPrimeiraMensagemDoContato(
         admin,
@@ -1304,9 +958,7 @@ async function guardarOrigemDaPagina(
         : undefined;
     if (!utm) {
       // Ref que não casa é sinal NOSSO que não fechou: já consumido, de outra
-      // organização, ou de um clique que nunca foi gravado. Não é tráfego
-      // orgânico, então vale um aviso — ao contrário da mensagem sem marcador
-      // nenhum, que nem chega aqui.
+      // organização, ou de um clique que nunca foi gravado.
       logger.warn("pos-entrada: ref da página não casou (a mensagem entra assim mesmo)", {
         contactId: entrada.contactId,
       });

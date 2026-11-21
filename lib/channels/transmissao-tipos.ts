@@ -1,7 +1,6 @@
 /**
  * O contrato da transmissão do provedor — tipos e erro, sem I/O. A explicação
- * inteira está em `./transmissao.ts`; este arquivo existe para a implementação
- * de cada provedor importar o contrato sem importar quem a escolhe.
+ * inteira está em `./transmissao.ts`;
  */
 import type { MetaSendComponent } from "./meta/build-components";
 
@@ -60,8 +59,7 @@ export interface OpsDeTransmissao {
   cancelar(id: string): Promise<void>;
   /**
    * Apaga um rascunho e os telefones dele — é a única forma de tirar alguém: o
-   * provedor só acrescenta destinatário. `false` = já não é rascunho, nada foi
-   * apagado; quem chama relê o estado.
+   * provedor só acrescenta destinatário.
    */
   descartar(id: string): Promise<boolean>;
 }

@@ -1,16 +1,6 @@
 /**
  * Capacidades de GOVERNANCA — fila, direcionamento, marcadores e a passagem
  * do atendimento automatico para uma pessoa.
- *
- * ESTE ARQUIVO FALA COM O HUMANO que configura o agente — `rotulo`,
- * `explicacao` e `oQueToca`. O texto que vai ao MODELO é a `description` do
- * HANDLER (`lib/mcp/tools/<dominio>.ts`), e ela NÃO tem cópia aqui: até
- * 2026-08-07 tinha, ninguém lia essa cópia, e 48 das 51 divergiam do que o
- * modelo realmente recebia. O campo foi removido em vez de sincronizado —
- * duplicata que ninguém lê não é documentação, é armadilha: um script de
- * medição de vazamento chegou a montar o prompt com o texto errado, sob um
- * comentário dizendo "a ferramenta como o modelo a vê".
- * Ver `docs/handoffs/BRIEFING-ia-360.md` §4.
  */
 import { declararTools } from "./tipos";
 
@@ -63,12 +53,7 @@ export const TOOLS_GOVERNANCA = declararTools([
     category: "handoff",
     rotulo: "Call a human agent",
     // A promessa "entregando um resumo do que já aconteceu" foi FALSA por meses:
-    // a tool fixava `reason: "requested_human"` e descartava todo o resto. O
-    // texto se mantém porque agora ela é verdade — quem a torna verdade é
-    // `lib/mcp/tools/handoff.ts` (os campos `o_que_tentei`/`cliente_quer`) mais
-    // o briefing que `triggerHandoff` monta do checkpoint durável. Para conferir
-    // sem acreditar neste comentário:
-    //   grep -n "declarado" lib/mcp/tools/handoff.ts lib/ai/handoff/orchestrator.ts
+    // a tool fixava `reason: "requested_human"` e descartava todo o resto.
     explicacao:
       "Interrupts automatic support and calls a person, handing over a summary of what's already happened in the conversation.",
     oQueToca: "Support",

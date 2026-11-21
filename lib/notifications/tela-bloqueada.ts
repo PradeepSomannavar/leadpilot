@@ -1,11 +1,6 @@
 /**
  * O que um aviso mostra com a tela do celular bloqueada, pela opção da empresa
- * (`organizations.settings.notificacoes.conteudo_na_tela_bloqueada`, schema em
- * `lib/schemas/settings.ts`).
- *
- * Puro e sem import de servidor: a mesma redação serve ao funil do push
- * (`./web_push.ts`) e à notificação local do app aberto
- * (`./deliver.ts`, por onde passa todo aviso local).
+ * (`organizations.settings.notificacoes.conteudo_na_tela_bloqueada`, schema em …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -21,9 +16,7 @@ export type AvisoNaTela = { title: string; body: string; tag?: string; href?: st
 
 /**
  * Montado campo a campo, nunca por spread do payload: é isso que impede um
- * campo do produtor (o próprio `corpoSemPrevia`, ou um que alguém acrescente
- * amanhã) de chegar à tela. Qualquer modo fora dos dois que mostram algo cai
- * no oculto.
+ * campo do produtor (o próprio `corpoSemPrevia`, ou um que alguém acrescente …
  */
 export function redigirParaATelaBloqueada(
   p: PushPayload,
@@ -44,8 +37,7 @@ export function redigirParaATelaBloqueada(
 
 /**
  * A opção e o idioma da organização numa leitura só. Falha de leitura ou
- * organização inexistente escondem o conteúdo (`oculto`) em vez de calar o
- * aviso: ele sai, só que sem dizer quem nem o quê.
+ * organização inexistente escondem o conteúdo (`oculto`) em vez de calar o …
  */
 export async function lerTelaBloqueada(
   db: Pick<SupabaseClient, "from">,

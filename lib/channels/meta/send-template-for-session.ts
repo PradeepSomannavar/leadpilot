@@ -1,17 +1,6 @@
 /**
  * Cola entre o handler de mensagens e `sendTemplate`: resolve a linha do espelho e
  * traduz o desfecho em algo que o handler saiba gravar.
- *
- * Fica em `lib/channels/` por causa do invariante 1 da doutrina — carrega nome de
- * provider e a catraca proíbe isso fora daqui. Mas a razão de existir é outra: sem
- * ela, o handler precisaria conhecer `meta_templates`, `bindingState` e o formato do
- * contrato, e viraria o lugar que sabe demais sobre um canal específico.
- *
- * **O bind é reconstruído do próprio espelho.** O chamador manda nome, idioma e
- * valores; o `contract_hash` vem do banco, dos dois lados da comparação. Isso torna a
- * trava por hash um no-op AQUI de propósito: quem precisa dela é a configuração
- * salva (a Fase 4b, quando o follow-up guardar um bind), não um envio pedido agora,
- * com o contrato lido no mesmo instante.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -28,13 +17,7 @@ export interface SendTemplateForSessionInput {
   organizationId: string;
   /**
    * `channel_sessions.meta_phone_number_id` DESTA conexão — o `sessionRef` do canal
-   * oficial. É a segunda metade da chave por que a credencial é resolvida (a primeira
-   * é a organização) e o número por que a mensagem sai.
-   *
-   * Vem do chamador em vez de ser buscado aqui porque é ele quem tem a linha da
-   * sessão na mão — e pedir a credencial "da sessão" com o número de OUTRA conexão
-   * não casaria linha nenhuma, devolvendo o envio ao ambiente: o defeito que esta
-   * fatia fecha, de volta pela porta dos fundos.
+   * oficial.
    */
   sessionRef: string;
   /** Destinatário em dígitos E.164, já resolvido pelo adapter. */
@@ -44,8 +27,7 @@ export interface SendTemplateForSessionInput {
   values: Record<string, string>;
   /**
    * Transporte explícito. Ausente = credencial da Meta (sessão, com o ambiente
-   * de reserva). Presente = canal Graph-compatível (parceiro), com host e token
-   * próprios. Sem isto o modelo do parceiro sairia pelo número da Meta.
+   * de reserva).
    */
   transport?: {
     phoneNumberId: string;
@@ -61,11 +43,7 @@ export interface SendTemplateForSessionInput {
 
 /**
  * Devolve o `external_id` do envio. **Lança** em qualquer desfecho que não seja
- * sucesso — o handler já tem `catch` que grava `failed` com o motivo, e inventar um
- * segundo caminho de erro aqui duplicaria a tradução.
- *
- * As mensagens carregam o motivo real (contrato obsoleto, valor faltando, recusa da
- * plataforma) porque é isso que o operador lê em `error_message`.
+ * sucesso — o handler já tem `catch` que grava `failed` com o motivo, e inventar um …
  */
 export async function sendTemplateForSession(
   db: SupabaseClient,
@@ -76,19 +54,7 @@ export async function sendTemplateForSession(
   }
 
   // A credencial vem da SESSÃO (o que o operador salvou na tela de conexão) e o
-  // ambiente fica só como RESERVA — a mesma porta que `send`, `checkHealth` e
-  // `fetchInboundMedia` já usam. Antes disto este caminho lia
-  // `META_PHONE_NUMBER_ID`/`META_SYSTEM_USER_TOKEN` do ambiente e mais nada: numa
-  // instalação que conectou o número pela TELA (credencial cifrada no banco, `.env`
-  // sem chave) o modelo não sincronizava nem saía, e a recusa não dizia por quê —
-  // logo o modelo, que é justamente o que a janela fechada exige.
-  //
-  // A GUARDA continua ANTES da consulta ao espelho, e a ordem dos desfechos é
-  // comportamento neste repo: "canal não conectado" é desfecho da classe `queued`
-  // (recuperável). Sem ela, uma instalação sem credencial nenhuma tentaria a Graph
-  // com `Bearer` vazio e viraria `failed` com um erro que não nomeia o motivo real —
-  // e a mudança de elegibilidade da #674 transformaria uma fila recuperável em
-  // falha. Com ela, o desfecho é `queued` com `meta_not_configured`.
+  // ambiente fica só como RESERVA — a mesma porta que `send`, `checkHealth` e …
   const creds = input.transport
     ? {
         phoneNumberId: input.transport.phoneNumberId,
@@ -114,8 +80,7 @@ export async function sendTemplateForSession(
     contract_hash: string;
     components: unknown;
     // #2659: sem este campo o contrato era derivado como POSITIONAL e um
-    // template NAMED saía sem `parameter_name` — a Meta respondia
-    // `meta_100: Parameter name is missing or empty` no Inbox e na API.
+    // template NAMED saía sem `parameter_name` — a Meta respondia …
     parameter_format: string;
   }>(db, "name, language, status, contract_hash, components, parameter_format", {
     organizationId: input.organizationId,

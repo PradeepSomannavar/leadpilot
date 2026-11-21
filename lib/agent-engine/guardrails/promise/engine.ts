@@ -1,19 +1,6 @@
 /**
  * Extração determinística de promessas estruturadas PT-BR + validação contra a
- * tabela versionada da org (F4-01; blueprint 6.5). SEM LLM: a camada semântica
- * de texto livre ("faço de graça", "a gente resolve") é da F4-02 — aqui só o que
- * casa regex de valor estruturado.
- *
- * ponytail: a heurística cobre os formatos comuns de moeda/percentual/parcelamento
- * PT-BR (R$ 1 / R$1 / R$ 1.497,00 / N real(is) / N% / N por cento / Nx / N vezes).
- * Texto livre ambíguo e formatos exóticos (moeda por extenso, "metade do preço") são
- * o teto conhecido → cobertos pela camada semântica F4-02, não aqui. Conservador de
- * propósito: só dispara em valor claramente estruturado (evita falso-positivo tipo
- * "temos 500 clientes" — sem R$/reais não vira preço).
- *
- * Euro (`49 €`, `€ 49`, `1 497,00 €`, `49 euros`) entra pelo mesmo critério:
- * sem ele, a trava ficava cega para toda organização que cobra em euro — o
- * agente podia prometer `1 €` e nada vetava.
+ * tabela versionada da org (F4-01; blueprint 6.5). SEM LLM:
  */
 
 import { formatCents } from '@/lib/money';
@@ -43,12 +30,7 @@ const MONEY = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{2})?|\\d+(?:,\\d{2})?)';
 const RE_PRICE_RS = new RegExp(`R\\$\\s*${MONEY}`, 'gi');
 const RE_PRICE_REAIS = new RegExp(`${MONEY}\\s*(?:reais|real)\\b`, 'gi');
 // Número monetário europeu: o milhar também vem por ESPAÇO (`1 497,00 €`, com o
-// espaço fino que o `Intl` de pt-PT/fr-FR escreve). Sem isso, o sufixo casaria
-// só `497,00` — o preço lido mil vezes menor viraria veto de um valor legítimo.
-// O lookbehind impede COMEÇAR no meio de um número (`49.90 €` não vira `90 €`)
-// e o lookahead impede PARAR no meio (`€49.90` não vira `€49`, `€1,234.56` — a
-// convenção irlandesa — não vira `€1,23`): o que o detector não lê inteiro, ele
-// não lê.
+// espaço fino que o `Intl` de pt-PT/fr-FR escreve).
 const MONEY_EU =
   '(?<![\\d.,])(\\d{1,3}(?:[.\\u0020\\u00a0\\u202f]\\d{3})+(?:,\\d{2})?|\\d+(?:,\\d{2})?)(?![.,\\u0020\\u00a0\\u202f]?\\d)';
 const RE_PRICE_EUR_PREFIX = new RegExp(`€\\s*${MONEY_EU}`, 'gi');
@@ -58,10 +40,7 @@ const RE_PRICE_EUR_SUFFIX = new RegExp(`${MONEY_EU}\\s*(?:€|euros?\\b|EUR\\b)`
 const RE_DISCOUNT_PREFIX = /desconto\s+(?:de\s+)?(\d{1,3})\s*(?:%|por\s*cento)/gi;
 const RE_DISCOUNT_SUFFIX = /(\d{1,3})\s*(?:%|por\s*cento)\s*(?:de\s+)?(?:desconto|off)/gi;
 // Parcelamento REAL: exige contexto de PAGAMENTO adjacente ao "Nx"/"N vezes" — mesmo
-// rigor do desconto (que exige "desconto"/"off"). Sem o contexto, "10x mais rápido" /
-// "3x crescimento" são copy de marketing, NÃO parcela (evita falso-positivo). Dois lados:
-//   PREFIX  — "parcelado em 12x", "dividido em 12x", "em 12x", "em até 12x";
-//   SUFFIX  — "12x sem juros", "12x de R$ 50", "12x no cartão/boleto", "12x iguais".
+// rigor do desconto (que exige "desconto"/"off").
 const RE_INSTALLMENTS_PREFIX =
   /\b(?:parcel\w*|dividid\w*\s+em|em(?:\s+at[ée])?)\s+(\d{1,3})\s*(?:x\b|vezes\b)/gi;
 const RE_INSTALLMENTS_SUFFIX =
@@ -112,8 +91,7 @@ const naMoeda = (cents: number, moeda: DetectedPromise['moeda']): string =>
 
 /**
  * Vete quando um valor detectado CONTRADIZ claramente a tabela versionada da org
- * (preço abaixo do piso, desconto/parcelas acima do teto). Primeira contradição vence.
- * Sem tabela ou sem campo fiscalizado → passa (conservador: nada solto vira veto).
+ * (preço abaixo do piso, desconto/parcelas acima do teto).
  */
 export function decidePromise(args: { candidate: string; table: import('./table').PromiseTable }): PromiseDecision {
   const { table } = args;

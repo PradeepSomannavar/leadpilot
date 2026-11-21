@@ -6,18 +6,6 @@ import { registraFalhaDeAtividade } from "@/lib/leads/activity-write-failure";
 /**
  * A PROPOSTA DE REATIVAÇÃO: nasce quando o negócio esfria, vence sozinha, e o
  * vencimento tem destino.
- *
- * ⚠️ O PRAZO É O CORAÇÃO DISTO, e a forma vale além daqui: promessa cujo fim
- * depende de outra pessoa agir NÃO É PRAZO — é condição. Sem um fallback
- * declarado, ela não é quebrada por decisão: **expira sozinha e ninguém percebe
- * que decidiu**. Aqui o fallback é o item de caixa, e ele existe justamente
- * para o vencimento não ser silêncio.
- *
- * ⚠️ E O VENCIMENTO NÃO MEXE NO BUCKET DE RISCO. O bucket mede SILÊNCIO DO
- * CLIENTE; ninguém falou com ele, então nada mudou do lado dele. A inação foi do
- * TIME, e misturar as duas coisas corromperia o significado do bucket — um
- * negócio pareceria mais frio porque a gente demorou a decidir, não porque o
- * cliente sumiu mais.
  */
 
 /** Nasce sem rascunho de propósito — ver `propoeReativacao`. */
@@ -27,18 +15,7 @@ export interface PropostaCriada {
   expiresAt: Date;
 }
 
-/**
- * Propõe a reativação de um negócio que acabou de esfriar.
- *
- * ⚠️ O RASCUNHO NASCE VAZIO e o agente preenche depois. Se a proposta só
- * existisse com texto de LLM, uma indisponibilidade do provedor viraria
- * SILÊNCIO — e silêncio é exatamente a doença que esta wave existe para curar.
- * "Sem rascunho ainda" é um estado honesto que a tela sabe mostrar; "proposta
- * que não nasceu" não é estado nenhum, é ausência.
- *
- * Devolve `null` quando já existe proposta viva — o índice único parcial
- * garante no banco, e aqui a gente evita o erro em vez de tratá-lo.
- */
+/** Propõe a reativação de um negócio que acabou de esfriar. */
 export async function propoeReativacao(
   admin: SupabaseClient,
   input: {
@@ -52,16 +29,7 @@ export async function propoeReativacao(
   const now = input.now ?? new Date();
   const expiresAt = new Date(now.getTime() + input.coldHours * 3_600_000);
 
-  // ⚠️ NEGÓCIO SEM CONTATO NÃO RECEBE PROPOSTA, e isso não é detalhe: a
-  // proposta é "retomar CONTATO", e o envio viaja por `cron_jobs`, que é
-  // indexado por `contact_id`. Sem contato não há para quem enviar — a proposta
-  // nasceria com um botão que não pode funcionar, e clicar nele produziria uma
-  // decisão registrada sem consequência nenhuma. É a simulação de atenção pela
-  // porta dos fundos.
-  //
-  // E não é caso de canto: 25% dos negócios não têm contato (medido na wave 6,
-  // quando isso deixou o dossiê mudo). Eles continuam esfriando e aparecendo no
-  // radar — o que muda é que a saída deles é humana, não automática.
+  // ⚠️ NEGÓCIO SEM CONTATO NÃO RECEBE PROPOSTA, e isso não é detalhe:
   const { data: alvo } = await admin
     .from("crm_leads")
     .select("contact_id")
@@ -91,9 +59,7 @@ export async function propoeReativacao(
   if (error || !data) return null;
 
   // NÃO emite atividade ao nascer: o esfriamento já emitiu `lead_cooled` no
-  // mesmo instante, e duas linhas para um acontecimento só fariam a timeline
-  // parecer que o sistema fala sozinho. A proposta aparece no CARD; o que vira
-  // linha é a DECISÃO sobre ela — ou a falta dela, no vencimento.
+  // mesmo instante, e duas linhas para um acontecimento só fariam a timeline …
   return { id: (data as { id: string }).id, leadId: input.leadId, expiresAt };
 }
 
@@ -114,15 +80,6 @@ interface PropostaVencida {
 /**
  * Vence as propostas cujo prazo passou — o FALLBACK que impede a demanda de
  * morrer por silêncio.
- *
- * Três coisas acontecem juntas e nenhuma sozinha basta:
- *  1. a proposta sai de `pending` (some do card: acaba a simulação de atenção);
- *  2. entra uma linha na timeline (o negócio registra que ninguém decidiu —
- *     isso é acontecimento, não telemetria);
- *  3. nasce UM item de caixa com ação nomeada (a demanda ganha dono e endereço).
- *
- * Sem a 3, "some do card" recria o problema anterior: negócio parado sem
- * ninguém sabendo. Sem a 2, o dossiê não sabe explicar por que o botão sumiu.
  */
 export async function venceReativacoes(
   admin: SupabaseClient,
@@ -143,8 +100,7 @@ export async function venceReativacoes(
 
   for (const p of vencidas) {
     // `decided_at` preenchido porque o CHECK exige: status não-pendente sem
-    // data seria registro que não sabe dizer quando aconteceu. Vencer É uma
-    // decisão — a do relógio, na ausência da humana.
+    // data seria registro que não sabe dizer quando aconteceu.
     const { error: upErr } = await admin
       .from("crm_lead_reactivations")
       .update({ status: "expired", decided_at: now.toISOString() })
@@ -180,8 +136,7 @@ export async function venceReativacoes(
 
   if (r.vencidas > 0) {
     // UM item para o lote, não um por proposta: cinquenta avisos idênticos são
-    // o mesmo ruído de cinquenta itens do acervo. E reusa o item aberto se já
-    // houver — item que se duplica ao reprocessar é a praga que ele evita.
+    // o mesmo ruído de cinquenta itens do acervo.
     const { data: jaAberto } = await admin
       .from("agent_inbox_items")
       .select("id")

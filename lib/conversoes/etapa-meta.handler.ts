@@ -1,22 +1,4 @@
-/**
- * O consumidor das conversões de ETAPA da Meta (migration 0524).
- *
- * O par de `qualificacao.handler.ts`, que faz o mesmo para o Google: quando um
- * negócio entra numa etapa com regra da Meta ligada, o evento padrão escolhido
- * (`InitiateCheckout`, `LeadSubmitted`…) vai ao conjunto de dados da Meta — só
- * para quem veio de anúncio da Meta, pelo clique-para-WhatsApp ou pela página
- * com UTM da Meta (`leitura-da-atribuicao.ts`).
- *
- * As travas são as mesmas do Google, e na mesma ordem:
- *  - o que já foi enviado não sai de novo (sair e voltar à etapa não duplica);
- *  - movimento anterior à regra não envia (`configured_at`: ligar uma regra
- *    não despeja o histórico do funil na Meta);
- *  - a etapa precisa ser desta organização e estar aberta (ganho é a compra, e
- *    é do consumidor de venda; perda não é conversão).
- *
- * O reenvio (`ad_conversion.retry_requested`) usa o RETRATO gravado no primeiro
- * envio — quando aconteceu e qual evento —, nunca a regra de agora.
- */
+/** O consumidor das conversões de ETAPA da Meta (migration 0524). */
 import { z } from "zod";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";

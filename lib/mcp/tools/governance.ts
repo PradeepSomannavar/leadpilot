@@ -1,15 +1,4 @@
-/**
- * MCP tools de governança de atendimento (G6-01, spec 13 §6).
- *
- * Superfície para agentes externos (Vendaval):
- *   - crm_assign_conversation — atribui/transfere/libera (reuso de fn_conversation_assign)
- *   - crm_manage_tags         — add/remove tags em conversation|contact|lead (validação G3-05)
- *   - crm_get_queue_status    — snapshot da fila da org (read-only)
- *
- * org SEMPRE do ctx (fonte confiável), NUNCA do input. Escrita → audit dedicado
- * (além do mcp.tool_called que o server core já emite). Cross-org negado: fn
- * guard INB-06a (assign) e filtro organization_id explícito (tags).
- */
+/** MCP tools de governança de atendimento (G6-01, spec 13 §6). */
 import { z } from "zod";
 
 import { observeServiceOrigin } from "@/lib/atendimento/origem";
@@ -41,9 +30,7 @@ function actorAudit(ctx: McpContext): {
   };
 }
 
-// ---------------------------------------------------------------------------
 // crm_assign_conversation
-// ---------------------------------------------------------------------------
 
 const assignInputShape = {
   conversation_id: z.string().uuid(),
@@ -83,8 +70,7 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
     const currentOwner = conv.assigned_to_user_id ?? null;
 
     // Idempotência por (conversation_id, to, reason) — REPLAY (comando repetido
-    // após o 1º já ter aplicado): a conversa JÁ está no dono alvo ⇒ nada a mudar,
-    // retorna sucesso sem novo assignment event.
+    // após o 1º já ter aplicado):
     if (currentOwner === parsed.to_user_id) {
       return {
         assigned: true,
@@ -96,18 +82,7 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
     }
 
     // fn_conversation_assign: UPDATE + assignment event na MESMA transação; RAISE
-    // (guard INB-06a) se destino não é membro ativo da org. p_enforce_expected=
-    // true com o dono que ACABAMOS de ler ⇒ optimistic lock: sob CORRIDA (dois
-    // assigns idênticos leem o mesmo dono antigo), o 1º vence (1 evento) e o 2º
-    // vê o dono já mudado (v_from ≠ expected) ⇒ 0 rows, SEM evento duplicado.
-    //
-    // `p_source_job_id` (#3926): o turno DIZ que foi ele quem atribuiu, e o
-    // gatilho de assumir poupa esse job em vez de revogá-lo. Vem de
-    // `ctx.sourceJobId` — campo que o runtime injeta e o modelo NÃO escreve —,
-    // então é nulo em toda chamada de fora do turno (rota MCP, Inbox, automação)
-    // e o comportamento delas não muda. Sem isso, o próprio turno era marcado
-    // `failed`/`conversation_command_taken` e a passagem e a mudança de etapa
-    // que vinham depois morriam na guarda de fronteira.
+    // (guard INB-06a) se destino não é membro ativo da org.
     const { data: rows, error: assignErr } = await ctx.supabase.rpc("fn_conversation_assign", {
       p_organization_id: ctx.organizationId,
       p_conversation_id: parsed.conversation_id,
@@ -120,8 +95,7 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
     if (assignErr) throw new Error(assignErr.message);
     if (!Array.isArray(rows) || rows.length === 0) {
       // 0 rows = perdeu o optimistic lock. Re-lê: se o dono já é o alvo, foi a
-      // corrida idêntica (sibling aplicou) ⇒ idempotente. Senão, outro assign
-      // concorrente venceu com destino diferente ⇒ conflito.
+      // corrida idêntica (sibling aplicou) ⇒ idempotente.
       const { data: recheck } = await ctx.supabase
         .from("conversations")
         .select("assigned_to_user_id")
@@ -162,9 +136,7 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_manage_tags
-// ---------------------------------------------------------------------------
 
 const TAG_TARGET_TABLE = {
   conversation: "conversations",
@@ -180,11 +152,7 @@ const TAG_AUDIT_ACTION = {
 
 /**
  * O evento "ganhou tag" de cada alvo — o MESMO que a tela emite (PATCH de
- * contato em `app/api/v1/contacts/_handler.ts`, PATCH de negócio em
- * `app/api/v1/leads/_handler.ts`). Sem ele, a regra "Quando um contato ganhar
- * uma tag" disparava quando a pessoa punha a tag na tela e ficava muda quando
- * um sistema de fora (n8n) punha a mesma tag pela MCP — a mesma ação, dois
- * desfechos. Conversa não tem esse gatilho: fica de fora.
+ * contato em `app/api/v1/contacts/_handler.ts`, PATCH de negócio em …
  */
 const TAG_ADDED_EVENT = {
   contact: { eventType: "contact.tag_added", entityKind: "contact" },
@@ -228,8 +196,7 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     const row = data as unknown as { tags: string[] | null; contact_id?: string | null };
 
     // O que já está gravado pode vir em caixa mista (dado anterior à #1224):
-    // sem normalizar aqui, `remove: ["vip"]` não alcançaria o "VIP" do banco e
-    // o marcador ficaria impossível de tirar pela MCP.
+    // sem normalizar aqui, `remove:
     const current = normalizarTags(row.tags ?? []);
     const merged = [...current, ...addTags].filter((t) => !removeTags.has(t));
     // Dedup + teto de 20 (rejeita se estourar) — mesma validação da G3-05.
@@ -291,31 +258,25 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_set_conversation_sector (#3881)
-// ---------------------------------------------------------------------------
 
 const setSectorInputShape = {
   conversation_id: z.string().uuid(),
   /**
    * A fila de destino. UUID obrigatório de propósito: `null` limparia a
-   * classificação, e limpar é gesto de gente na tela (a rota humana). Um modelo
-   * que devolvesse nulo por erro de preenchimento apagaria a classificação da
-   * conversa em silêncio.
+   * classificação, e limpar é gesto de gente na tela (a rota humana).
    */
   sector_id: z.string().uuid().describe("id of a support department of this organization"),
   /**
    * Opt-in explícito para reclassificar a conversa que uma PESSOA já classificou.
-   * Desligado por padrão: a escolha manual vence a IA (regra de precedência da
-   * `lib/atendimento/setor-da-conversa`).
+   * Desligado por padrão:
    */
   sobrescrever_setor_manual: z.boolean().optional(),
 };
 
 /**
  * O motivo da recusa vira CÓDIGO na borda da ferramenta: o modelo lê o código e
- * o runtime o registra. O que NUNCA acontece é sucesso mudo — a ferramenta ou
- * grava, ou lança com o motivo.
+ * o runtime o registra.
  */
 const RECUSA_DO_SETOR_MCP: Record<RecusaDoSetor, string> = {
   conversa_nao_encontrada: "conversation_not_found",
@@ -339,8 +300,7 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
     const a = actorAudit(ctx);
     const resultado = await definirSetorDaConversa({
       // Service role: a IA não tem sessão. As três cercas viraram explícitas na
-      // régua compartilhada (organização da fonte confiável, conversa conferida,
-      // setor conferido dentro da organização) e a auditoria mora lá.
+      // régua compartilhada (organização da fonte confiável, conversa conferida …
       db: ctx.supabase,
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,
@@ -367,9 +327,7 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
   },
 };
 
-// ---------------------------------------------------------------------------
 // crm_get_queue_status
-// ---------------------------------------------------------------------------
 
 const queueInputShape = {};
 

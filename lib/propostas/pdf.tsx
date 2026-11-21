@@ -29,8 +29,7 @@ export interface PropostaPdfInput {
   itens: ItemPdf[]; totalCents: number; moeda: string;
   /**
    * D6 — SÓ a organização (nunca instalação/revendedor). `logoUrl` já é uma
-   * URL pronta para <Image> (data: ou http(s):) — quem monta este input
-   * (send/route.ts, via `marcaDaOrganizacaoParaPdf`) resolve isso antes.
+   * URL pronta para <Image> (data:
    */
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
   destinatario: { nome: string; email: string | null; telefone: string | null };

@@ -1,22 +1,4 @@
-/**
- * O CONTEÚDO DA CAMPANHA SEGUE O QUE O CANAL ACEITA (migrations 0710 e 9334).
- *
- * Número por QR manda texto livre; número oficial manda modelo aprovado; e-mail
- * manda assunto + corpo — a pergunta é da capability do canal
- * (`modoDeCampanhaDoCanal`), nunca uma escolha solta do corpo da requisição.
- * Criar e editar passam por aqui, e a conferência do modelo é a MESMA de preparar
- * e de testar (`conferirModeloDaCampanha`): a tela nunca aceita o que o despacho
- * vai recusar.
- *
- * ─── A régua da CONTA DE ENVIO do e-mail ────────────────────────────────────
- *
- * Formato e conta são duas perguntas diferentes. `modoDeCampanhaDoCanal` diz que
- * o canal aceita assunto + corpo; quem diz que a organização PODE mandar é a
- * conta Resend dela (`organization_resend_accounts`, entregue pelo #3560).
- * Sem conta conectada não existe remetente — e aceitar o conteúdo assim mesmo
- * seria prometer um envio que não sai. A recusa tem motivo próprio
- * (`campanha_email_sem_conta`), nunca "texto livre".
- */
+/** O CONTEÚDO DA CAMPANHA SEGUE O QUE O CANAL ACEITA (migrations 0710 e 9334). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ApiErrorCode } from "@/lib/api/errors";
@@ -59,8 +41,7 @@ export type DecisaoDoConteudo =
       modo: ModoDaMensagem;
       /**
        * O texto do e-mail já conferido e aparado. Vai junto porque `message_body`
-       * não é coluna de `ColunasDoConteudo` (o texto do WhatsApp é escrito pela
-       * rota, e o do e-mail precisa do MESMO `trim` que a validação fez).
+       * não é coluna de `ColunasDoConteudo` (o texto do WhatsApp é escrito pela …
        */
       conteudoDeEmail?: { assunto: string; corpo: string };
     }
@@ -68,9 +49,7 @@ export type DecisaoDoConteudo =
 
 /**
  * O modo que o canal aceita, lido do banco. `null` = conexão inexistente nesta
- * organização. `channelSessionId` nulo é o canal de E-MAIL: ele não é um
- * `channel_sessions`, e por isso não há linha a procurar — quem responde o
- * formato continua sendo a capability, com o canal de e-mail.
+ * organização. `channelSessionId` nulo é o canal de E-MAIL:
  */
 export async function lerModoDoCanal(
   db: SupabaseClient,
@@ -95,14 +74,7 @@ export async function lerModoDoCanal(
   return { existe: true, modo: modoDeCampanhaDoCanal(provider), transmissao: canalTemTransmissao(provider) };
 }
 
-/**
- * Decide as colunas de conteúdo de uma campanha para o número dado.
- *
- * `pedido` é o que chegou (criar: tudo; editar: só o que mudou, já mesclado com
- * o que a campanha tinha). Um modelo escolhido é conferido inteiro — existe no
- * número, está aprovado, toda variável tem origem que serve. Sem modelo ainda,
- * passa: é rascunho, e quem cobra o conteúdo é a preparação (`faltaParaEnviar`).
- */
+/** Decide as colunas de conteúdo de uma campanha para o número dado. */
 export async function decidirConteudo(
   db: SupabaseClient,
   entrada: {
@@ -124,9 +96,7 @@ export async function decidirConteudo(
     };
   }
   // Doc 305 (A): a campanha por e-mail é o módulo `campanha_por_email`, desligado
-  // de fábrica enquanto não existir o envio com descadastro. Desligado, criar ou
-  // editar uma responde 404 antes de qualquer outra conferência — esconder o
-  // rádio na tela sem recusar aqui deixaria a chave só cosmética.
+  // de fábrica enquanto não existir o envio com descadastro.
   if (modo === "email" && !(await moduloLigado(db, "campanha_por_email"))) {
     return {
       ok: false,
@@ -149,7 +119,6 @@ export async function decidirConteudo(
     };
   }
 
-  // ─── E-mail: assunto + corpo, e a conta de envio da organização ───
   // Vem antes dos ramos do WhatsApp porque o modo é OUTRO canal: nenhuma das
   // regras abaixo (modelo, rodízio de números, velocidade) se aplica.
   if (modo === "email") {
@@ -176,9 +145,7 @@ export async function decidirConteudo(
       };
     }
 
-    // A régua da conta: ausência de linha recusa com motivo próprio; falha de
-    // leitura NÃO é ausência (recusar como "sem conta" faria a pessoa conectar
-    // de novo uma conta que já existe).
+    // A régua da conta: ausência de linha recusa com motivo próprio;
     let conta: Awaited<ReturnType<typeof estadoDaContaResend>>;
     try {
       conta = await estadoDaContaResend(db, entrada.organizationId);
@@ -316,9 +283,7 @@ export type DecisaoDaVelocidade =
 
 /**
  * As colunas que a GRAVAÇÃO recebe, a partir da decisão — a segunda metade da
- * porta única: a mesma decisão que valida vira a linha do banco, e a rota não
- * reescreve `message_body` por conta própria (foi assim que o corpo do e-mail
- * chegaria com espaço sobrando enquanto a tela mostrava o texto aparado).
+ * porta única:
  */
 export function camposDeGravacao(
   decisao: Extract<DecisaoDoConteudo, { ok: true }>,
@@ -346,8 +311,7 @@ export function fraseDaRecusa(
 
 /**
  * As variáveis que mudam de pessoa para pessoa (nome, campo do negócio) — as que
- * a transmissão não sabe mandar: o provedor recebe UM valor por variável, o
- * mesmo para toda a lista. Texto fixo serve.
+ * a transmissão não sabe mandar:
  */
 export function variaveisPorPessoa(variaveis: VariaveisDaCampanha): string[] {
   return Object.entries(variaveis)
@@ -358,15 +322,7 @@ export function variaveisPorPessoa(variaveis: VariaveisDaCampanha): string[] {
 
 /**
  * A VELOCIDADE SEGUE O CONTEÚDO (migrations 0711 e 0712): rápida e transmissão
- * só com modelo aprovado, que é o número oficial. Pedir qualquer uma num número
- * por QR é recusado com a frase; trocar a campanha para um número por QR a
- * devolve a gradual — a única que ali existe —, em vez de travar a edição no
- * CHECK.
- *
- * A transmissão pede mais duas coisas: que o provedor do número a faça
- * (capability `transmissao`) e que toda variável seja texto fixo. Uma campanha
- * que estava em transmissão e trocou para um número sem ela vira rápida — o
- * envio de uma vez mais próximo do que a pessoa escolheu.
+ * só com modelo aprovado, que é o número oficial.
  */
 export function decidirVelocidade(entrada: {
   pedida: VelocidadeDaCampanha | undefined;

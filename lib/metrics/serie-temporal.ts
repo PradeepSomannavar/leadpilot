@@ -1,41 +1,4 @@
-/**
- * A SÉRIE TEMPORAL DE GANHOS (issue #3024, fatia 1) — a conta, sem banco.
- *
- * A tela `/app/metrics` mostrava só número e tabela: dava para saber QUANTO, não
- * PARA ONDE ESTÁ INDO. Este módulo responde à segunda pergunta recortando os
- * ganhos já lidos em baldes de tempo — dia, semana ou mês.
- *
- * ## O que mora aqui, e o que fica na rota
- *
- * A rota (`app/api/v1/metrics/serie/route.ts`) lê os negócios ganhos da janela
- * com o client de sessão e entrega só o `closed_at` de cada um; a agregação por
- * balde é PURA e mora aqui. Nenhuma tabela nova, nenhuma migration, nenhuma
- * RPC: é a mesma doutrina de `funil/route.ts` e `lost/route.ts` — a série sai de
- * dados que já existem, não de um segundo lugar onde a verdade possa divergir.
- *
- * ## As três regras que a tela não pode furar
- *
- * 1. **A soma dos baldes é o total da janela.** A tendência é um RECORTE do
- *    mesmo conjunto, não um conjunto à parte: somar de novo em outro lugar é
- *    como a tela passa a ter duas versões da verdade.
- * 2. **Balde sem ganho aparece com ZERO, nunca some.** Um gráfico de linha que
- *    pula o dia parado liga dois pontos e inventa continuidade — o vale
- *    desaparece e a tendência fica mais bonita do que foi. Por isso a série
- *    nasce dos baldes da JANELA, e não dos dias em que houve ganho.
- * 3. **A ordem é a do tempo.** Linha de tempo fora de ordem não é linha de
- *    tempo.
- *
- * A janela é SEMIABERTA (`from <= closed_at < to`), a mesma régua das rotas
- * irmãs: balde é intervalo, e um ponto exatamente em `to` pertence à janela
- * seguinte.
- *
- * ## O balde é do calendário da ORGANIZAÇÃO, não do UTC
- *
- * O dia, a semana e o mês viram no fuso de `organizations.timezone`. Em UTC, o
- * ganho das 23h30 de São Paulo (02h30 UTC) cairia no dia SEGUINTE — quem fecha
- * negócio à noite veria a venda no dia errado. Por isso todo instante passa
- * primeiro por `partesNoFuso` e a conta segue sobre a data de parede.
- */
+/** A SÉRIE TEMPORAL DE GANHOS (issue #3024, fatia 1) — a conta, sem banco. */
 import { partesNoFuso } from "@/lib/agenda/fuso";
 
 
@@ -70,9 +33,7 @@ export interface BaldeDeGanhos {
 
 /**
  * Valida o que veio da query (`?granularidade=`), do tipo `unknown`, sem
- * confiar no `as`. Granularidade fora da lista é RECUSADA pela rota (422) —
- * tratar "trimestre" como "dia" em silêncio publicaria um número que ninguém
- * pediu.
+ * confiar no `as`.
  */
 export function granularidadeValida(valor: unknown): valor is Granularidade {
   return valor === "dia" || valor === "semana" || valor === "mes";
@@ -80,8 +41,7 @@ export function granularidadeValida(valor: unknown): valor is Granularidade {
 
 /**
  * A data de parede do instante no fuso, como meia-noite UTC daquele dia do
- * calendário local. Daqui em diante a conta é só de calendário: os campos UTC
- * desta data SÃO o dia, o mês e o ano locais.
+ * calendário local. Daqui em diante a conta é só de calendário:
  */
 function diaDoCalendario(instante: Date, fuso: string): Date {
   const p = partesNoFuso(instante, fuso);
@@ -116,19 +76,7 @@ function chaveDoBalde(inicio: Date, granularidade: Granularidade): string {
   return granularidade === "mes" ? iso.slice(0, 7) : iso;
 }
 
-/**
- * A série: TODOS os baldes que a janela cobre, com a contagem de cada um.
- *
- * Nasce dos baldes da janela (regra 2) e não dos dias com ganho; soma 1 por
- * negócio que caia em `from <= closed_at < to` (regra 1); devolve em ordem de
- * data (regra 3). Data ilegível é descartada — nunca vira balde inventado.
- *
- * Os baldes viram no calendário de `fuso` (IANA). Quem chama passa um fuso já
- * validado — a rota usa `fusoUtilizavel`; fuso que o `Intl` recusa LANÇA.
- *
- * Lança se a granularidade não estiver em `GRANULARIDADES`: o silêncio é o que
- * publicaria o número errado.
- */
+/** A série: TODOS os baldes que a janela cobre, com a contagem de cada um. */
 export function agregarGanhos(
   ganhos: readonly FechamentoDeGanho[] | null | undefined,
   janela: Janela,
@@ -175,13 +123,7 @@ export function agregarGanhos(
   return baldes;
 }
 
-/**
- * O total da janela: a SOMA dos baldes, e só.
- *
- * NÃO é o número da tabela por atendente: aquela (`fn_attendant_metrics`) conta
- * só negócio COM responsável e segue o filtro de atendente da tela; esta série
- * conta todo ganho que a RLS deixa ver, com ou sem dono.
- */
+/** O total da janela: a SOMA dos baldes, e só. */
 export function totalDeGanhos(baldes: readonly BaldeDeGanhos[]): number {
   return baldes.reduce((acc, b) => acc + b.ganhos, 0);
 }

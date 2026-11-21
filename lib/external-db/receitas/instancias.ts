@@ -1,11 +1,6 @@
 /**
  * INSTÂNCIA DE RECEITA: receita escolhida + parâmetros preenchidos na tela,
  * gravada na coluna `receitas` de `external_db_connections` (jsonb).
- *
- * Espelha o padrão de `lib/external-db/fontes.ts` (lerFontesDoBanco): o que
- * vem do banco é validado aqui; bruto inválido → falha fechada, nunca lista
- * parcial. O `fixos` é validado pelo `parametrosFixos` da receita escolhida
- * pela rota de gravação (`validarFixosDaReceita`).
  */
 import { z } from "zod";
 
@@ -14,11 +9,7 @@ import type { InstanciaDeReceita } from "./tipos";
 
 const MAX_INSTANCIAS = 20;
 
-/**
- * Schema de uma instância de receita. O `fixos` é `unknown` aqui: a validação
- * cruzada `fixos` × `parametrosFixos da receita` é feita pela rota antes de
- * gravar, em `validarFixosDaReceita`.
- */
+/** Schema de uma instância de receita. O `fixos` é `unknown` aqui: */
 export const instanciaDeReceitaSchemaItem = z
   .object({
     id: z.string().uuid(),
@@ -30,18 +21,7 @@ export const instanciaDeReceitaSchemaItem = z
   })
   .strict();
 
-/**
- * Erro de "fixos" inválidos.
- *
- * Carrega os motivos pelo CAMINHO do campo (`fieldErrors`), para a tela mostrar
- * a mensagem do Zod em português — legível por quem opera — em vez de um
- * "Campos inválidos." genérico. A mensagem continua no `message` (com o
- * prefixo `fixos_invalidos:`) para o log e para quem lê o erro cru.
- *
- * O caminho é o INTEIRO ("taxonomias.bairro.taxonomia", "situacao.campo"), não
- * o último pedaço: com o pedaço, "taxonomia" e "campo" viravam o mesmo rótulo
- * na tela, e ninguém sabia o que corrigir.
- */
+/** Erro de "fixos" inválidos. */
 export class ErroDeFixosInvalidos extends Error {
   /** Os motivos pelo caminho do campo (o mesmo formato que a rota devolve no 422). */
   readonly fieldErrors: Record<string, string[]>;
@@ -69,8 +49,7 @@ export function validarFixosDaReceita(receitaId: string, fixos: unknown): void {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parseado.error.issues) {
       // O CAMINHO inteiro, com ponto: "categorias.0.taxonomia" diz ONDE
-      // falhou; "taxonomia" não diz nada. O ÍNDICE da lista entra também:
-      // sem ele, dois campos da mesma lista caíam no mesmo rótulo.
+      // falhou; "taxonomia" não diz nada.
       const chave = issue.path.map((p) => String(p)).join(".");
       (fieldErrors[chave || "fixos"] ??= []).push(issue.message);
     }

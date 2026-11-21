@@ -49,9 +49,7 @@ export interface EstadoDaProposta {
 
 /**
  * Aplica uma lista de mudanças JÁ REVISADAS pela pessoa (vindas do POST
- * .../assistant, nunca geradas de novo aqui). Item referenciado que não
- * existe mais é IGNORADO — silencioso de propósito (rascunho pode ter mudado
- * entre gerar e aplicar; a revision otimista da Tarefa 10 cobre o resto).
+ * .../assistant, nunca geradas de novo aqui).
  */
 export function aplicarMudancas(estado: EstadoDaProposta, mudancas: readonly Mudanca[]): EstadoDaProposta {
   let novo: EstadoDaProposta = { ...estado, itens: estado.itens.map((it) => ({ ...it })) };
@@ -122,8 +120,7 @@ ALWAYS call the propor_mudancas tool, even if the instruction doesn't describe a
   });
 
   // Single-step (sem maxSteps — default do SDK é 1 step): result.toolCalls do
-  // topo é seguro aqui, ao contrário do caso multi-step do turno do agente
-  // (ver aviso em lib/agent-engine/agent/operator-turn.ts:154).
+  // topo é seguro aqui, ao contrário do caso multi-step do turno do agente …
   const chamada = result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
   if (!chamada) {
     return { mudancas: [], nao_entendido: "The assistant couldn't interpret this instruction." };

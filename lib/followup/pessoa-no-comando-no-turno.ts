@@ -1,28 +1,6 @@
 /**
  * Pessoa no comando na hora do TURNO do fluxo — a política de handoff aplicada
  * também quando ninguém emitiu `ai.handoff_triggered`.
- *
- * A política do fluxo (`followup_flow_pointers.handoff_policy`) pausa ou cancela
- * a inscrição quando o handoff ABRE, mas reage ao EVENTO (`reactivity.ts`). Uma
- * conversa assumida à mão ("Assumir" na tela, o claim de um caso) não emite
- * esse evento, e o passo do fluxo chegava ao envio com uma pessoa no comando.
- *
- * "Pessoa no comando" é a MESMA régua que barra o envio: `isLeadInHandoff`
- * (contato em `force_human` ou IA silenciada agora). Assumir, atribuir e
- * transferir gravam silêncio `infinity`; a atribuição pelo rodízio
- * (`p_reason = 'routing'`) não cala a IA e por isso não conta aqui.
- *
- * `pause` ADIA o passo, e não grava `paused_handoff`. Esta checagem é uma
- * fotografia, e `paused_handoff` só sai por `ai.handoff_resolved`, que só o
- * "Devolver ao automático", a tool e o cron de devolução emitem. Liberar a
- * conversa, o silêncio de 5 min da resposta pela tela vencendo sozinho e o fim
- * de uma pausa de chamada devolvem o comando à IA sem esse evento: a inscrição
- * ficaria pausada para sempre, segurando `idx_followup_enrollments_one_live`.
- * Adiar é o `deferred` que a janela de envio já usa: o turno volta quando o
- * silêncio vence, ou em `ACTION_RECHECK_MAX_MS` quando a trava não tem fim, e
- * confere de novo. Cada adiamento é prova de vida para o dead-man.
- *
- * `cancel` termina a inscrição: estado final, não precisa de quem o retome.
  */
 import type pg from 'pg';
 
@@ -41,9 +19,7 @@ export async function aplicarPessoaNoComandoAoTurno(
     contactId: string;
     /**
      * O passo manda texto pronto (`fixed_body` ou modelo). Só ele aproveita a
-     * opção `send_when_assigned`: o passo de IA seguiria para um turno que o
-     * próprio silêncio veta, e o fluxo concluiria como `skipped` e avançaria em
-     * vez de esperar.
+     * opção `send_when_assigned`:
      */
     passoDeTexto: boolean;
   },
@@ -77,18 +53,6 @@ export async function aplicarPessoaNoComandoAoTurno(
   if (politica === 'allow') return null;
 
   // #3974 — A OPÇÃO POR FLUXO VENCE A POSSE, NÃO O HANDOFF.
-  //
-  // O caso medido na issue: o vendedor é o dono da conversa (assumir/atribuir
-  // grava `bot_silenced_until = 'infinity'`), e o follow-up de etapa morria aqui
-  // em 7 de 28 inscrições. Ligada a opção, o passo SEGUE quando o único motivo
-  // do `isLeadInHandoff` é a posse; `force_human`, `ai_opt_out` e contato
-  // interno continuam sujeitos à política, e o veto do turno da IA
-  // (`inbound-turn.ts`) nem é lido por esta função.
-  //
-  // O silêncio de 5 min da resposta pela tela e a pausa manual também não são
-  // posse: `lerEstadoDoComando` exige conversa aberta COM dono (a régua de
-  // `comando_da_conversa`) e nenhuma conversa calada SEM dono, então esses dois
-  // casos continuam adiando/cancelando como hoje.
   if (linha.send_when_assigned === true && alvo.passoDeTexto) {
     const estado = await lerEstadoDoComando(pool, alvo);
     if (opcaoLiberaEnvio(true, estado)) return null;

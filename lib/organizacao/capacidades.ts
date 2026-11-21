@@ -1,16 +1,4 @@
-/**
- * AS CAPACIDADES DA ORGANIZAÇÃO — o que ESTA empresa ligou para si.
- *
- * Irmã de `lib/instalacao/modulos.ts`, em outro nível: módulo opcional é
- * decisão da INSTALAÇÃO (o dono do servidor); capacidade é decisão da
- * ORGANIZAÇÃO (o administrador da empresa). A doutrina de extensões diz a
- * mesma coisa: "a instância decide o pacote; a organização decide o uso".
- *
- * Só o booleano `true` liga. Ausente, malformado, string ou erro de banco =
- * desligado: falha fechada, como `modulosLigados()`. Nunca lança — roda no
- * layout de `/app` e no turno do agente, e um throw ali derruba a tela ou o
- * atendimento.
- */
+/** AS CAPACIDADES DA ORGANIZAÇÃO — o que ESTA empresa ligou para si. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
@@ -19,20 +7,7 @@ import { telefoniaEmUso } from "@/lib/telefonia/em-uso";
 
 /**
  * `telefonia` entrou pela issue #1290: a tela Chamadas (`/app/calls`) aparecia no
- * menu de todo mundo e levava a uma tela vazia para quem nunca ligou o módulo.
- * Ela é uma capacidade da ORGANIZAÇÃO, com o mesmo desenho de `propostas` — não
- * uma segunda régua: o menu lê `capacidades_ligadas` e mais nada.
- *
- * `apresentacao_do_catalogo` (#3525): a sequência de texto, áudio e fotos que o
- * agente envia por produto. A seção da edição, as rotas e a ferramenta do agente
- * perguntam aqui. Desligar não apaga o que foi guardado, e o job que já gravou o
- * snapshot termina. A chave mora em `settings.catalogo.apresentacao`.
- *
- * `capacidade_do_produto` (#3472) é o campo opcional do catálogo: a capacidade
- * que uma loja de celulares cadastra não faz sentido para uma clínica, então a
- * tela, a API, a planilha e a busca do agente perguntam aqui antes de mostrá-lo.
- * Desligar não apaga o que foi guardado. A chave mora em
- * `settings.catalogo.capacidade`.
+ * menu de todo mundo e levava a uma tela vazia para quem nunca ligou o módulo. …
  */
 export const CAPACIDADES_DA_ORGANIZACAO = [
   "propostas",
@@ -45,14 +20,7 @@ export type CapacidadeDaOrganizacao = (typeof CAPACIDADES_DA_ORGANIZACAO)[number
 
 /**
  * O módulo da INSTALAÇÃO que cada capacidade exige (doc 79). A empresa liga a
- * dela; com o módulo desligado no servidor, a chave da empresa não liga nada —
- * e é aqui, e não em cada consumidor, que as duas se somam: tela, menu, rota,
- * ferramenta do agente e cron leem a mesma resposta.
- *
- * `null` quando NÃO existe chave de instalação que o app possa ler: a telefonia
- * entra pelo profile `telefonia` do `COMPOSE_PROFILES`, que só o Docker lê. Nesse
- * caso a capacidade se resolve pelo sinal da própria organização, e o `null` está
- * escrito para que ninguém procure uma chave que não existe em `platform_config`.
+ * dela;
  */
 const MODULO_DA_CAPACIDADE: Record<CapacidadeDaOrganizacao, ModuloOpcional | null> = {
   propostas: "propostas",
@@ -69,13 +37,6 @@ function objeto(v: unknown): Record<string, unknown> | null {
 /**
  * `organizations.settings` + os módulos ligados na instalação + o sinal de
  * telefonia da organização → as capacidades ligadas. Pura; nunca lança.
- *
- * `telefoniaEmUsoDaOrganizacao` entra como PARÂMETRO, e não de dentro do
- * `settings`, porque o sinal não mora lá: mora na linha de `voip_trunk_settings`
- * que o cliente salvou (ver `lib/telefonia/em-uso.ts`). Quem já tem o dado em
- * mãos não paga uma consulta; quem não tem usa `capacidadesDaOrganizacao()`.
- * O padrão `false` mantém intacto todo chamador que só pergunta por propostas
- * (os crons do doc 79).
  */
 export function capacidadesLigadas(
   settings: unknown,
@@ -89,9 +50,7 @@ export function capacidadesLigadas(
     daEmpresa.push("propostas");
   }
   // Sem módulo de instalação (`null`): a decisão é só da organização, e o sinal
-  // é o tronco salvo. Com o profile `telefonia` desligado no servidor a tela
-  // também não funciona — mas esse estado o app não enxerga, e fingir que
-  // enxerga seria pior que o defeito.
+  // é o tronco salvo.
   if (telefoniaEmUsoDaOrganizacao) daEmpresa.push("telefonia");
   const cadencias = objeto(objeto(settings)?.cadencias);
   const moduloDeCadencias = MODULO_DA_CAPACIDADE.cadencias;

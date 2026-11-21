@@ -1,26 +1,4 @@
-/**
- * Stage-classifier por turno (F3-11; padrão SalesGPT — blueprint 7.1/7.6). Um
- * classificador BARATO roda por turno (via o seam agnóstico F2-23 — modelo auxiliar,
- * budget checado ANTES da chamada dentro de runModelCall; NÃO é roteamento do modelo do
- * agente) e SUGERE em que estágio do funil a conversa está agora. A sugestão entra como
- * HINT no sufixo por-lead do prompt (volátil — regra de cache 15/F2-17, nunca no prefixo
- * estável); o MODELO do agente decide e, se concordar, confirma o avanço via
- * update_lead_state (a máquina de estados F2-10 continua a ÚNICA porta do lead_state).
- *
- * Este módulo NÃO tem caminho de escrita no estado do funil: não importa nem chama o
- * aplicador da máquina de estados (F2-10), não roda SQL de escrita na tabela do estado —
- * só LÊ o enum LEAD_STAGES para validar a sugestão. Prova em
- * daemon/test/stage-classifier.test.ts (whitelist do fonte). O classificador SUGERE; quem
- * grava é a F2-10.
- *
- * Divergência classificador×modelo (o classifier sugeriu X, o modelo confirmou Y≠X via
- * update_lead_state) vira candidato ao golden set — LINHA em `golden_candidates`
- * (migration 0428, issue #1695), mesmo destino da F3-09. A linha leva SÓ os dois estágios
- * e os ponteiros (lead_id, job_id): o sinal do turno (texto do lead — PII) não vai nem a
- * disco nem ao banco aqui, e log só leva os NOMES dos estágios (regra dura 8).
- *
- * tenant_id/lead_id vêm da ROW do job (closure do run), nunca do payload (regra dura 1).
- */
+/** Stage-classifier por turno (F3-11; padrão SalesGPT — blueprint 7.1/7.6). */
 import type pg from 'pg';
 
 import type { Logger } from '../obs/logger';
@@ -35,8 +13,7 @@ import { LEAD_STAGES, type LeadStage } from './lead-state';
 export interface StageClassifierKnobs {
   /**
    * modelo auxiliar BARATO do classificador (STAGE_CLASSIFIER_MODEL). Resolvido pela camada
-   * agnóstica (override de `model` no seam F2-23) — NUNCA um id hardcoded; sujeito a
-   * enabled_models da org quando a lista não é vazia. Ausente = usa o defaultModel da org.
+   * agnóstica (override de `model` no seam F2-23) — NUNCA um id hardcoded;
    */
   model?: string;
 }
@@ -61,12 +38,6 @@ const CARACTERES_POR_MENSAGEM = 600;
 /**
  * O que o classificador LÊ: o estágio, o resumo do que veio antes, o desfecho
  * da última proposta e as últimas mensagens em texto corrido.
- *
- * Até aqui ia `JSON.stringify(context)` inteiro: telefone e e-mail do contato
- * (PII que nenhum estágio precisa), chaves repetidas por mensagem, carimbos de
- * hora e caminhos de mídia — tokens pagos em TODO turno para devolver uma
- * palavra. O resumo do checkpoint cobre o que saiu da janela, e a proposta é o
- * sinal que separa `negotiating`/`won`/`lost` sem precisar da conversa inteira.
  */
 export function buildClassifierMessage(
   context: LeadContext,
@@ -105,8 +76,7 @@ export function buildClassifierMessage(
 
 /**
  * Extrai o estágio sugerido do texto do modelo (tolerante a prosa/pontuação em volta):
- * o PRIMEIRO estágio de LEAD_STAGES que aparece como palavra. Sem estágio reconhecível →
- * null (sem sugestão neste turno) — SEM ecoar o texto do modelo (pode carregar PII).
+ * o PRIMEIRO estágio de LEAD_STAGES que aparece como palavra.
  */
 export function parseStageSuggestion(text: string): LeadStage | null {
   const norm = text.toLowerCase();
@@ -120,28 +90,7 @@ export function parseStageSuggestion(text: string): LeadStage | null {
 
 /**
  * Roda o classificador auxiliar pelo seam agnóstico (purpose 'stage_classifier'; budget
- * da org checado ANTES da chamada dentro de runModelCall). Devolve o estágio SUGERIDO ou
- * null (saída sem estágio reconhecível → degrada sem sugestão; o turno segue normal).
- *
- * ═══ FALHA DO FORNECEDOR TAMBÉM DEGRADA PARA `null` ═══
- *
- * A sugestão é uma DICA para o conversador, não uma condição para atender o
- * cliente. Enquanto a exceção de `runModelCall` subia daqui, o turno inteiro
- * morria por causa do auxiliar: provedor fora do ar, modelo do ponto
- * `stage_classifier` apagado do painel, chave da empresa revogada — qualquer um
- * desses fazia o agente PARAR DE RESPONDER, embora o modelo do agente estivesse
- * de pé. O caminho dominante é o do ponto mal configurado, porque o classificador
- * roda em TODO turno (`main.ts` monta `stageClassifier` como literal, sempre
- * definido) e costuma apontar para um modelo barato diferente do modelo do agente.
- *
- * Degradar aqui não esconde a falha: `runModelCall` grava a chamada falha em
- * `llm_calls` (purpose `stage_classifier`) ANTES de relançar, e o warn abaixo
- * carimba o run. O que some é só a dica do turno.
- *
- * A EXCEÇÃO É O ORÇAMENTO. `LlmBudgetExceededError` continua subindo, porque quem
- * a espera é a escolta `comHandoffSeOrcamentoAcabar` (`inbound-turn.ts`), que passa
- * a conversa para uma pessoa em vez de deixar o lead no vácuo. Engoli-la aqui
- * trocaria o handoff por um turno que segue gastando até estourar mais adiante.
+ * da org checado ANTES da chamada dentro de runModelCall).
  */
 export async function classifyStage(
   db: pg.Pool,
@@ -168,12 +117,7 @@ export async function classifyStage(
         ...(ids.jobId !== undefined ? { jobId: ids.jobId } : {}),
         purpose: 'stage_classifier',
         // Uma palavra não precisa de raciocínio, e o cliente espera por ele: este
-        // classificador roda ANTES da resposta. Medido em 60 turnos reais
-        // (14/10/2026), espera p50/p90 no modelo econômico de cada provedor:
-        // gpt-6-luna 1,7 s/3,5 s → 0,9 s/1,3 s; claude-haiku-5-5 2,0 s/3,7 s →
-        // 0,9 s/1,0 s (pensava ~240 tokens antes da palavra). Acerto contra o
-        // estágio que o agente confirmou depois: luna 15 → 20 de 60, haiku 5.5
-        // 24 → 18 — os dois acima do claude-haiku-4-5, que não pensa (13).
+        // classificador roda ANTES da resposta.
         reasoning: 'none',
         ...(args.model !== undefined ? { model: args.model } : {}),
         ...(args.llmOverride !== undefined ? { llmOverride: args.llmOverride } : {}),
@@ -205,8 +149,7 @@ export async function classifyStage(
 
 /**
  * Bloco de HINT do classificador para o SUFIXO por-lead do prompt (situacional, volátil —
- * depois do prefixo cacheável F2-17). É explicitamente uma DICA: o modelo decide e confirma
- * via update_lead_state (a máquina F2-10). Nunca instrui a gravar direto.
+ * depois do prefixo cacheável F2-17). É explicitamente uma DICA:
  */
 export function renderStageHint(suggestion: LeadStage, currentStage: LeadStage): string {
   return [
@@ -224,15 +167,7 @@ export interface StageDivergence {
 
 /**
  * Grava a divergência classificador×modelo como candidato ao golden set
- * (SalesGPT/blueprint 7.6) — LINHA em `golden_candidates` (migration 0428, issue
- * #1695), não arquivo no disco do contêiner: o JSON era lido por nenhuma tela,
- * morria a cada atualização da imagem e ficava fora da cascata de anonimização.
- *
- * A linha é para CURADORIA HUMANA e guarda os dois ESTÁGIOS mais os ponteiros —
- * quem quiser ler o sinal do turno abre a conversa pela ficha, que já está no
- * alcance da cascata. Nunca é logado o sinal (regra dura 8): só os nomes dos
- * estágios. Um registro por job (`on conflict do nothing` no índice parcial):
- * retry regravou, não duplica. Falha de banco não derruba o turno.
+ * (SalesGPT/blueprint 7.6) — LINHA em `golden_candidates` (migration 0428, issue …
  */
 export async function recordStageDivergenceCandidate(
   db: Queryable,

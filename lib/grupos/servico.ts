@@ -1,15 +1,6 @@
 /**
  * Grupos de WhatsApp na inbox: qual grupo de cada número entra no CRM.
  * Spec: docs/superpowers/specs/2026-09-23-grupos-na-inbox-design.md
- *
- * O filtro do WhatsApp é tudo ou nada por número: com pelo menos um grupo ligado ele recebe
- * todos (e a entrada descarta os não escolhidos); desligar o ÚLTIMO volta a ignorar. A troca
- * do filtro precisa ser CONFIRMADA antes de gravar "ligado": nunca fica ligado sem estar.
- *
- * O filtro se AUTOCORRIGE: todo "ligar" confere o filtro (não só o primeiro), e a conexão e a
- * reconexão do número o ressincronizam a partir de `channel_session_groups`
- * (`sincronizarRecebimentoDeGrupos`, em `sincronizar-filtro.ts`). A conferência é barata porque o transporte lê antes
- * e só escreve quando o valor difere — sem escrita e sem reinício de sessão quando já está certo.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -31,8 +22,7 @@ export class GrupoError extends Error {
 }
 
 // Aceita o formato atual (`<digitos>@g.us`) e o legado medido no servidor real
-// (`<digitos>-<digitos>@g.us`) — a régua não é a forma nova, é a que o WhatsApp
-// de verdade envia hoje.
+// (`<digitos>-<digitos>@g.us`) — a régua não é a forma nova, é a que o WhatsApp …
 const chatIdDeGrupo = z.string().regex(/^[\d-]+@g\.us$/);
 
 export interface GrupoDoNumero {
@@ -42,21 +32,10 @@ export interface GrupoDoNumero {
   enabledAt: string | null;
   /**
    * O WhatsApp devolveu este grupo agora? `false` = ligado no banco mas o
-   * número já saiu dele (ou o grupo sumiu) — um ÓRFÃO. Sem carregar isto na
-   * lista, o grupo desaparece da tela assim que `listGroups` para de
-   * devolvê-lo, e o botão "desligar" só existe para quem a tela mostra: o
-   * grupo fica preso ligado para sempre.
+   * número já saiu dele (ou o grupo sumiu) — um ÓRFÃO.
    */
   presente: boolean;
-  /**
-   * #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo".
-   *
-   * Ela só existe dentro de um grupo já LIGADO (a rota recusa `grupo_desligado`
-   * para o resto) porque é a segunda de DUAS decisões: entrar na inbox é o que
-   * `enabled` faz, e mexe no filtro do WhatsApp; responder é o que esta faz, e
-   * é local. O padrão é `false` — o estado de quem nunca tocou em nada continua
-   * sendo a IA calada em grupo.
-   */
+  /** #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo". */
   iaResponde: boolean;
 }
 
@@ -71,9 +50,7 @@ interface LinhaDeGrupo {
 
 /**
  * O que a tela da fila grava: a chave da IA NÃO entra aqui. Ela nasce no
- * default da coluna (desligada) e só muda pela `definirIa` — ligar um grupo
- * não pode ligar a IA junto, e desligar não pode desligar (senão re-ligar o
- * grupo silenciosamente apagaria a escolha do operador).
+ * default da coluna (desligada) e só muda pela `definirIa` — ligar um grupo …
  */
 type LinhaDeGravacao = Omit<LinhaDeGrupo, "ia_responde"> & { enabled_by_user_id: string | null };
 
@@ -87,8 +64,7 @@ export interface GruposDb {
   gravarLinha(org: string, sessionId: string, row: LinhaDeGravacao): Promise<{ id: string }>;
   /**
    * #2729 — grava a chave por grupo SEM passar pelo transporte: atualiza só
-   * linha LIGADA (um `update ... where enabled = true`). `null` = o grupo não
-   * está na fila, e quem chama recusa com `grupo_desligado`.
+   * linha LIGADA (um `update ... where enabled = true`).
    */
   definirIa(org: string, sessionId: string, groupChatId: string, valor: boolean): Promise<{ id: string } | null>;
 }
@@ -98,9 +74,7 @@ export interface DepsDeGrupos {
   listGroups(provider: ChannelProvider, sessionRef: string): Promise<ChannelGroup[]>;
   /**
    * PODE LANÇAR (timeout/rede) mesmo declarando `Promise<boolean>` — o contrato
-   * é "eu tento" e a exceção é um resultado, não um bug de tipo. Quem chama
-   * (`alternarGrupo`) trata a exceção exatamente como `false`: nada fica ligado
-   * sem estar confirmado.
+   * é "eu tento" e a exceção é um resultado, não um bug de tipo.
    */
   setGroupIntake(provider: ChannelProvider, sessionRef: string, receive: boolean): Promise<boolean>;
   audit(entry: {
@@ -146,9 +120,7 @@ export async function listarGruposDoNumero(
     };
   });
   // Órfãos: LIGADOS no banco, mas o WhatsApp não devolveu mais (o número saiu
-  // do grupo, ou o grupo deixou de existir). Uma linha desligada que sumiu não
-  // precisa aparecer — não há nada para desligar; uma linha LIGADA que sumiu
-  // precisa, senão ela nunca mais pode ser desligada pela tela.
+  // do grupo, ou o grupo deixou de existir).
   const orfaos = [...porId.values()]
     .filter((l) => l.enabled)
     .map((l) => ({
@@ -166,10 +138,7 @@ export async function listarGruposDoNumero(
 
 /**
  * Concorrência: dois gestores trocando o MESMO número ao mesmo tempo não têm
- * trava (não há transação através do PostgREST). Não precisa: todo LIGAR
- * reconfere o filtro (idempotente no transporte — lê antes, escreve só se
- * difere), e o DESLIGAR decide pelo que já está gravado. Um intercalamento
- * ruim é corrigido pelo próximo ligar ou pela próxima (re)conexão do número.
+ * trava (não há transação através do PostgREST). Não precisa:
  */
 export async function alternarGrupo(
   deps: DepsDeGrupos,
@@ -203,13 +172,6 @@ interface AlternarInput {
 /**
  * LIGAR: confirma o filtro ANTES de gravar — nunca fica "ligado" no banco sem
  * estar ligado de verdade no WhatsApp (invariante do serviço).
- *
- * O filtro é conferido em TODO ligar, não só no primeiro. Antes, com outro
- * grupo já ligado o filtro não era tocado — e um filtro que derivou (sessão
- * recriada depois de arquivar, volume do provedor perdido) nunca mais se curava:
- * o banco dizia "ligado" e nenhuma mensagem de grupo chegava. A conferência
- * não custa reinício de sessão: o transporte só escreve quando o valor
- * atual difere.
  */
 async function ligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInput): Promise<{ enabled: boolean }> {
   // `setGroupIntake` pode LANÇAR (timeout, rede) em vez de resolver `false` —
@@ -243,23 +205,6 @@ async function ligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInp
 /**
  * DESLIGAR: grava a linha PRIMEIRO, e só DEPOIS decide o filtro pela
  * contagem já gravada (I1). Duas razões, uma escrita:
- *
- *  - Escrita antes: se `gravarLinha` falhar, o erro sobe puro e o WhatsApp
- *    nunca foi tocado — não existe mais o caminho em que o filtro desliga e a
- *    linha fica presa "ligada" porque a escrita quebrou depois.
- *  - Recontar DEPOIS da escrita (em vez de excluir o alvo da contagem ANTES)
- *    resolve o bug de C1 de graça: desligar um grupo que já estava desligado
- *    é idempotente na escrita, e a recontagem seguinte reflete o estado REAL
- *    (outro grupo ainda ligado não some da conta) — sem precisar perguntar
- *    "o alvo já estava ligado?" à parte.
- *
- * Se a recontagem apontar zero ligados, tenta desligar o filtro. Uma falha
- * AQUI (recusa ou exceção) NÃO sobe para quem chamou: a linha já está
- * correta (o grupo está desligado no banco), e deixar o filtro ligado é a
- * direção segura — o ingest descarta mensagem de grupo não escolhido de
- * qualquer forma, então o pior efeito é barulho a mais, nunca vazamento. A
- * falha vira log estruturado e entra no metadata da auditoria, para dar para
- * achar depois.
  */
 async function desligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: AlternarInput): Promise<{ enabled: boolean }> {
   const row = await deps.db.gravarLinha(e.organizationId, e.channelSessionId, {
@@ -307,26 +252,7 @@ async function desligarGrupo(deps: DepsDeGrupos, s: SessaoComGrupos, e: Alternar
   return { enabled: false };
 }
 
-/**
- * #2729 — a segunda chave, POR GRUPO: "Permitir que a IA responda neste grupo".
- *
- * Ela é o oposto de `alternarGrupo` em tudo o que importa:
- *
- *  - NÃO mexe no transporte. Não há filtro a confirmar, não há sessão a
- *    reiniciar, não há contagem a recontar: é uma preferência nossa, não do
- *    WhatsApp. Por isso não há confirmação de volume na tela — ligar um grupo
- *    muda o que o número RECEBE; ligar a IA muda quem RESPONDE, só nos
- *    grupos já recebidos.
- *  - só existe para grupo LIGADO. Sem linha na fila não há mensagem nossa na
- *    inbox, logo não há nada para a IA responder — liberar seria uma chave que
- *    não liga nada, e uma chave que não liga nada é mentira na tela.
- *  - não zera nem renasce com ligar/desligar o grupo (`LinhaDeGravacao`): a
- *    escolha do operador sobrevive a uma reconexão do número.
- *
- * As proteções de envio (janela de 24h, ritmo, teto diário, silêncio
- * pós-handoff, elegibilidade) continuam valendo: elas moram no turno, depois
- * desta decisão, e nada aqui as contorna.
- */
+/** #2729 — a segunda chave, POR GRUPO: "Permitir que a IA responda neste grupo". */
 export async function definirIaDoGrupo(
   deps: DepsDeGrupos,
   e: {
@@ -401,10 +327,7 @@ export function criarDepsDeGrupos(admin: SupabaseClient): DepsDeGrupos {
       },
       async definirIa(org, sessionId, groupChatId, valor) {
         // O `enabled = true` no WHERE é o que faz a atualização devolver
-        // `null` para grupo FORA da fila (sem linha, ou linha desligada) — é a
-        // régua do banco por trás do `grupo_desligado` (#2729). A coluna não
-        // nasce no upsert da tela (`LinhaDeGravacao`): ligar o grupo não liga
-        // a IA junto, e desligar não a apaga.
+        // `null` para grupo FORA da fila (sem linha, ou linha desligada) — é a …
         const { data, error } = await admin
           .from("channel_session_groups")
           .update({ ia_responde: valor })

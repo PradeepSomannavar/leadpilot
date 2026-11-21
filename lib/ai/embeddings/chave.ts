@@ -1,92 +1,4 @@
-/**
- * DE ONDE VEM A CHAVE QUE INDEXA E CONSULTA O SEU MATERIAL.
- *
- * ## O defeito que este arquivo existe para acabar
- *
- * `lib/ai/embed.ts` lia `AI_GATEWAY_API_KEY`/`OPENAI_API_KEY` do `process.env` e
- * mais nada. Ou seja: **cadastrar a chave da OpenAI pela tela não habilitava a
- * base de conhecimento.** Só editar o `.env` da instalação habilitava.
- *
- * Isso é pior do que parece, porque o produto PROMETE o contrário em dois
- * lugares que a pessoa lê antes de tentar:
- *
- *  - `lib/ai/pontos/provedores.ts` descreve a OpenAI como *"necessário para
- *    transcrever áudio e **para indexar o seu material**"*;
- *  - o painel `/app/ai/providers` lista `embedding_indexar` e
- *    `embedding_consultar` entre os pontos de IA da organização.
- *
- * Tela que oferece e motor que ignora é o anti-pattern que este repo mais
- * persegue. E o desfecho era mudo: sem chave o worker devolvia
- * `skipped: openai_key_missing`, o drain tratava `skipped` como sucesso, e a
- * linha da fonte continuava dizendo `status='ready'` para sempre.
- *
- * ## A escada, do mais específico ao mais genérico
- *
- *  1. **Binding do ponto** (`ai_purpose_bindings`) — a escolha explícita feita
- *     no painel de provedores. É a superfície que o operador enxerga, então ela
- *     vence.
- *  2. **Credencial OpenAI da organização** (`ai_provider_credentials`, ativa e
- *     validada). É o degrau que faz "cadastrei a chave na tela e funcionou"
- *     virar verdade sem exigir que ninguém entenda o que é um binding.
- *  3. **Gateway da Vercel** (`AI_GATEWAY_API_KEY`) — quando a instalação roteia
- *     tudo por ele.
- *  4. **Chave OpenAI da instalação** (`OPENAI_API_KEY`).
- *  5. **Credencial OpenRouter da organização.** Vem DEPOIS da OpenAI e do
- *     gateway de propósito: a chave OpenRouter costuma estar cadastrada para a
- *     CONVERSA, e subi-la acima da OpenAI trocaria em silêncio o fornecedor (e
- *     a conta que paga) de quem já indexava com a OpenAI na atualização.
- *  6. **Chave OpenRouter da instalação** (`OPENROUTER_API_KEY`).
- *  7. **Credencial Google da organização** — por último, pelo mesmo motivo da
- *     OpenRouter: quem só tem a chave do Google passa a ter base, e quem já
- *     indexava com a OpenAI não troca de fornecedor numa atualização.
- *  8. Nada. E "nada" é uma resposta legítima que o chamador precisa saber
- *     mostrar, não um erro para engolir.
- *
- * ## A escada só percorre os degraus da FAMÍLIA da base
- *
- * A família (OpenAI ou Google) decide o modelo, e o modelo decide se a busca
- * acha alguma coisa. Por isso ela NÃO pode sair da credencial que aparece
- * primeiro: uma organização só com a chave do Google indexava pelo degrau 7, e
- * no dia em que alguém cadastrava uma chave da OpenAI o degrau 2 passava a
- * valer — a pergunta saía com o outro modelo, a busca filtrava por ele e
- * devolvia zero trechos, sem erro e sem nada na fila (revisão do #1864).
- *
- * A família é, nesta ordem (`familiaDaBase`):
- *  1. **A escolha gravada** em `organizations.settings.base_de_conhecimento.familia`
- *     — só a troca explícita da tela (`PUT /api/v1/ai/knowledge/provedor`) a
- *     escreve, e essa troca refaz a base;
- *  2. **o modelo com que a base FOI indexada** (`embedding_model` da versão
- *     ativa mais recente) — o que a organização já tem gravado sem ter escolhido;
- *  3. nenhuma: as duas leituras DERAM CERTO e não há escolha nem base — só
- *     então a escada inteira vale. A primeira indexação fixa a família pelo item 2.
- *
- * Leitura que FALHA não é "nenhuma": `familiaDaBase` lança
- * `FamiliaDaBaseIlegivelError`. Tratar o erro como "sem família" recriava o
- * defeito pela porta dos fundos: uma passada do indexador com o banco
- * soluçando descia a escada, ativava uma versão com o modelo da OUTRA família,
- * e essa versão — a mais recente — passava a decidir a família dali em diante.
- *
- * Com a família fixada, cadastrar ou remover credencial não a troca. Se a chave
- * dela sumir, a resposta é `null` — a tela diz qual família ficou sem chave
- * (`lib/ai/embeddings/estado.ts`), e nunca se cai na outra calado.
- *
- * A decisão devolve a ORIGEM junto com a chave. Não é enfeite: é o que permite
- * a tela responder *"está usando a chave X **porque**…"* em vez de deixar o dono
- * do negócio adivinhando por que a indexação não anda.
- *
- * ## O modelo NÃO é escolha solta — é consequência do provedor
- *
- * OpenAI (direta, gateway ou OpenRouter) indexa com `text-embedding-3-small`;
- * Google indexa com `gemini-embedding-001`. Os dois em 1536 dimensões — o Google
- * a pedido (`outputDimensionality`, `lib/ai/embed.ts`) —, então a coluna
- * `ai_chunks.embedding vector(1536)` serve aos dois sem migration.
- *
- * Indexação e busca são coordenadas de um mesmo mapa: trocar só um lado não dá
- * erro nenhum — o agente simplesmente para de achar o seu conteúdo. Por isso a
- * versão de índice grava com que modelo foi calculada
- * (`ai_knowledge_versions.embedding_model`), a busca filtra por ele, e trocar de
- * provedor (`PUT /api/v1/ai/knowledge/provedor`) refaz a base inteira.
- */
+/** DE ONDE VEM A CHAVE QUE INDEXA E CONSULTA O SEU MATERIAL. */
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { OPENROUTER_BASE_URL } from "@/lib/ai/gateway";
 import { env } from "@/lib/env";
@@ -136,9 +48,7 @@ export class FamiliaDaBaseIlegivelError extends Error {
 
 /**
  * A família com que a base desta organização é preparada, ou `null` quando as
- * leituras deram certo e ainda não há base nem escolha (ver o cabeçalho). Lança
- * `FamiliaDaBaseIlegivelError` quando uma leitura falha. Admin client com
- * filtro de organização programático.
+ * leituras deram certo e ainda não há base nem escolha (ver o cabeçalho).
  */
 export async function familiaDaBase(organizationId: string): Promise<FamiliaDaBase | null> {
   const admin = createAdminClient();
@@ -200,20 +110,7 @@ export interface ChaveDeEmbedding {
   avisos: string[];
 }
 
-/**
- * Resolve a chave de embedding da organização, ou `null` quando não há nenhuma.
- *
- * `organizationId` é obrigatório: um resolvedor que aceitasse organização
- * opcional acabaria chamado sem ela justamente no caminho que mais importa,
- * aplicando a configuração de ninguém.
- *
- * `familia` restringe a escada a uma família: omitida, vale a da base
- * (`familiaDaBase`); `null`, nenhuma restrição. A tela e a troca a passam para
- * perguntar "a OUTRA família teria chave?" antes de oferecer o botão.
- *
- * Com `familia` omitida, propaga `FamiliaDaBaseIlegivelError`: é ação, e ação
- * sem família não escolhe chave.
- */
+/** Resolve a chave de embedding da organização, ou `null` quando não há nenhuma. */
 export async function resolverChaveDeEmbedding(
   organizationId: string,
   ponto: PontoDeEmbedding = "embedding_indexar",
@@ -339,21 +236,14 @@ export async function resolverChaveDeEmbedding(
   return null;
 }
 
-/**
- * Existe chave utilizável para esta organização?
- *
- * Substitui `isEmbeddingProviderConfigured()`, cuja assinatura SEM organização
- * é a raiz do defeito: ela respondia "não" para toda organização que tivesse
- * cadastrado a chave pela tela.
- */
+/** Existe chave utilizável para esta organização? */
 export async function temChaveDeEmbedding(organizationId: string): Promise<boolean> {
   try {
     return (await resolverChaveDeEmbedding(organizationId)) !== null;
   } catch (err) {
     if (!(err instanceof FamiliaDaBaseIlegivelError)) throw err;
     // Isto é INFORMAÇÃO (a resposta de quem acabou de cadastrar material), não
-    // ação: falha aberta, "há alguma chave?". Quem indexa é o worker, que falha
-    // fechado e tenta de novo.
+    // ação: falha aberta, "há alguma chave?".
     return (
       (await resolverChaveDeEmbedding(organizationId, "embedding_indexar", { familia: null })) !==
       null
@@ -368,10 +258,8 @@ function ehProvedorDeCredencial(p: unknown): p is ProvedorDeCredencial {
   return p === "openai" || p === "openrouter" || p === "google";
 }
 
-// ---------------------------------------------------------------------------
 // Leitura do banco — admin client, filtro de organização SEMPRE programático
 // (o service role bypassa RLS; CLAUDE.md, anti-pattern 10).
-// ---------------------------------------------------------------------------
 
 interface LinhaDeBinding {
   credential_id: string | null;
@@ -436,14 +324,7 @@ async function decifrarCredencial(
   }
 }
 
-/**
- * A credencial ativa e validada da organização, OpenAI, OpenRouter ou Google.
- *
- * Desempate DETERMINÍSTICO pela mais antiga: com duas chaves e nenhuma escolha,
- * "a mais recente" faria o comportamento mudar sozinho no dia em que alguém
- * cadastrasse outra. A tela de Credenciais deixa desativar as excedentes; aqui o que
- * importa é não variar.
- */
+/** A credencial ativa e validada da organização, OpenAI, OpenRouter ou Google. */
 async function credencialDaOrganizacao(
   organizationId: string,
   provedor: ProvedorDeCredencial,

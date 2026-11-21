@@ -1,13 +1,4 @@
-/**
- * O percentual de comissão que vale AGORA para um item que vai entrar numa comanda.
- *
- * Toda porta que grava `sale_items` resolve por aqui. `fn_finalizar_comanda` não
- * consulta `commission_rules` (o percentual é congelado na inclusão), então uma
- * porta que esquece este passo grava 0% e ninguém vê.
- *
- * Só regra em vigor (`is_active`): a inativa fica na tabela para explicar comanda
- * antiga e não pode participar da conta de hoje.
- */
+/** O percentual de comissão que vale AGORA para um item que vai entrar numa comanda. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { percentualDaComissao } from "./comanda";

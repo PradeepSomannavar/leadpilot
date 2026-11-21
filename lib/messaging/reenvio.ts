@@ -1,21 +1,4 @@
-/**
- * QUAIS MENSAGENS PODEM SER ENVIADAS DE NOVO, e se pedem confirmação antes.
- *
- * Uma regra só, lida em dois lugares: a rota `POST /api/v1/messages/{id}/retry`
- * a usa como autoridade e a bolha a usa para decidir se desenha o botão. Se as
- * duas tivessem regra própria, a tela ofereceria um toque que o servidor recusa.
- *
- * - `seguro`: nada saiu. Reenviar não duplica.
- * - `confirmar`: pode ter saído (o canal não respondeu, ou respondeu algo que
- *   não sabemos ler). Quem reenvia confere antes no WhatsApp do cliente. O
- *   desconhecido cai AQUI de propósito: perguntar custa um toque, duplicar
- *   custa a confiança do cliente.
- * - `nenhum`: está em voo, já saiu, ou reenviar não resolve.
- *
- * Fica de fora o que não foi uma pessoa que escreveu: IA, automação e
- * integração já têm quem tente de novo (o motor do agente tem o próprio
- * ledger), e um reenvio humano por cima sairia em dobro.
- */
+/** QUAIS MENSAGENS PODEM SER ENVIADAS DE NOVO, e se pedem confirmação antes. */
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 
@@ -59,11 +42,7 @@ const FALHA_SEM_REENVIO = new Set([
   "channel_archived",
   "missing_phone_number",
   // #3848 — o fluxo escolheu NÃO enviar porque o contato tem compromisso na
-  // agenda. Insistir por aqui furaria a proteção que o operador configurou: a
-  // rota de reenvio não reavalia a agenda (não leva `proactiveContext`), então
-  // o toque sairia mesmo — em silêncio, contra a decisão da regra. A ação
-  // honesta na Inbox é abrir o compromisso; mandar assim mesmo é mudar a
-  // escolha do fluxo ou escrever pelo campo de resposta.
+  // agenda. Insistir por aqui furaria a proteção que o operador configurou:
   MOTIVO_DO_PULO,
   // Número sem WhatsApp.
   "131026",
@@ -88,8 +67,7 @@ export function reenvioDaMensagem(
       ? Boolean(msg.body)
       : TIPOS_DE_MIDIA.has(msg.type) &&
         // O envio só aceita arquivo da pasta desta conversa (`isMediaPathOwnedBy`
-        // no handler). Mídia de outro lugar — o PDF de uma proposta, por exemplo —
-        // seria um botão que sempre recusa.
+        // no handler).
         Boolean(msg.media_storage_path) &&
         isMediaPathOwnedBy(msg.media_storage_path ?? "", msg.organization_id, msg.conversation_id) &&
         meta.media_status !== "expired";

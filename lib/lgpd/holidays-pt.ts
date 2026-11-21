@@ -1,28 +1,6 @@
 /**
  * Feriados nacionais de Portugal — CALCULADOS, não listados à mão.
  * Usados pelo cálculo do prazo do RGPD para saltar dias não úteis.
- *
- * São os feriados obrigatórios do Código do Trabalho (art. 234.º). Quatro deles
- * — Corpo de Deus, 5 de Outubro, 1 de Novembro e 1 de Dezembro — foram
- * suspensos pela Lei n.º 23/2012 a partir de 2013 e repostos pela Lei n.º
- * 8/2016. Aqui moram os dez fixos e os dois móveis que podem cair em dia útil
- * (Sexta-feira Santa e Corpo de Deus); o Domingo de Páscoa também é
- * obrigatório, mas cai sempre a domingo, que o prazo já salta.
- *
- * A Terça-feira de Carnaval NÃO entra: é feriado facultativo (art. 235.º),
- * decidido ano a ano. Listá-la faria o prazo pular um dia útil a mais.
- *
- * ─── Por que o cálculo substituiu a tabela (#2346) ───────────────────────────
- *
- * Os móveis saíam de uma lista à mão para 2026–2030: depois de 2030 o prazo
- * seria contado SEM os feriados portugueses, e ninguém seria avisado. A Páscoa
- * e os móveis que dependem dela agora são calculados (Meeus/Jones/Butcher), e a
- * cobertura é uma CONSTANTE vigiada por teste: `ULTIMO_ANO_COBERTO` tem de
- * alcançar o ano atual + 2, senão o teste de cobertura reprova.
- *
- * O conjunto é o MESMO da tabela antiga — dez fixos + Sexta-feira Santa
- * (Páscoa − 2) e Corpo de Deus (Páscoa + 60) —, e o teste reproduz os cinco
- * anos que estavam listados, para o cálculo não trocar a régua em silêncio.
  */
 
 import { diaEmTornoDaPascoa } from "./pascoa";
@@ -52,13 +30,7 @@ const FIXED_DATES = [
 
 /**
  * Os doze feriados obrigatórios de um ano: os dez fixos, a Sexta-feira Santa
- * (Páscoa − 2) e o Corpo de Deus (Páscoa + 60). A Páscoa vem do módulo comum
- * (`./pascoa`), o mesmo que o Brasil usa.
- *
- * ⚠️ A lista pode repetir uma data: quando o Corpo de Deus cai em 10 de junho
- * (Dia de Portugal), os dois feriados são o MESMO dia — 2004, 2066, 2077 e
- * 2088, por exemplo. Quem consome usa `Set`, então a repetição não muda a
- * contagem de dias úteis.
+ * (Páscoa − 2) e o Corpo de Deus (Páscoa + 60).
  */
 export function feriadosDePortugalDoAno(ano: number): string[] {
   return [

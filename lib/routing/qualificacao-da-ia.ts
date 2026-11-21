@@ -1,51 +1,6 @@
 /**
  * "A IA AINDA ESTÁ QUALIFICANDO ESTA CONVERSA?" (issue #3966) — uma pergunta, um
  * lugar.
- *
- * ## O defeito que isto fecha
- *
- * Com **rodízio** ou **carga** ligados, a conversa é distribuída NO NASCIMENTO:
- * `trg_conversation_routing_requested` (AFTER INSERT em `conversations`) emite
- * `conversation.routing_requested` e o `routing-worker` entrega — em menos de um
- * minuto, antes de a IA terminar de qualificar. A atribuição grava
- * `assignee_kind = 'user'` (`fn_conversation_assign`, migration 9208) e o gate da
- * IA cala o agente com o motivo `conversa_de_humano`: a própria fila desligava a
- * IA que deveria qualificar, e o lead ficava esperando uma pessoa.
- *
- * ## A régua
- *
- * É OPÇÃO DO NÚMERO, desligada de fábrica, e tem PRAZO (decisão do dono no doc
- * 311): `channel_routing_policies.ai_wait_minutes`. Nulo = desligada, e o worker
- * nem chama este arquivo — o comportamento é o de sempre. Preenchido = espera
- * no máximo aquele tanto de minutos; passou disso sem a IA passar a conversa,
- * ela entra na distribuição e a Central avisa (`prazoDaEspera`, mais abaixo).
- *
- * Só há o que adiar quando as QUATRO coisas valem:
- *
- *   · existe agente de IA publicado e no ar que atende ESTE número — quem
- *     responde é `resolverAgenteDaConversa`, a mesma régua do motor (stickiness
- *     da conversa → versão publicada na sessão → agente único da organização);
- *   · a conversa ainda NÃO passou por um handoff: `last_handoff_at` nulo. Ele é o
- *     marcador durável de "a qualificação terminou" — quem o grava é
- *     `performHumanHandoff` (motor nativo) e quem o limpa é o `reactivate-bot`,
- *     quando a IA volta a atender. A passagem emite o pedido de roteamento UMA
- *     vez (gatilho `trg_routing_assignment_changed`, migration 9333);
- *   · o agente não está CALADO (`bot_silenced_until` no futuro): pausa manual da
- *     IA não é qualificação em curso — é justamente o contrário;
- *   · não há um humano com a conversa (o worker já corta `alreadyAssigned`
- *     antes; a leitura fica registrada aqui para o motivo não depender de ordem).
- *
- * Qualquer uma que falte ⇒ **distribui**. Sem IA ligada, ou com a opção do número
- * desligada, a conversa continua sendo entregue no nascimento como antes: é o
- * que impede a mudança de virar atraso geral em quem nunca pediu a espera.
- *
- * ## Falha de leitura distribui (falha ABERTA)
- *
- * Se a leitura do agente estourar, a resposta é `false` e a conversa segue para a
- * fila. É a mesma escolha de `motivoDoCasoParaRoteamento` (`worker.ts`): não saber
- * não pode virar fila parada para todo mundo. O que se perde no caso raro é o
- * comportamento ANTIGO (entrega durante a qualificação) — que o handoff seguinte
- * conserta, porque reemite o pedido uma vez.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -78,8 +33,7 @@ export function qualificacaoEmCurso(f: FatosDaQualificacao): boolean {
 
 /**
  * O que o worker guarda em `event_log.metadata.espera_pela_ia` enquanto o pedido
- * espera a IA. `desde` é o instante em que a espera começou; `avisada` impede
- * que o aviso da Central se repita a cada nova tentativa depois do prazo.
+ * espera a IA. `desde` é o instante em que a espera começou;
  */
 export interface EsperaPelaIA {
   desde: string;
@@ -97,11 +51,7 @@ export function lerEsperaPelaIA(metadata: Record<string, unknown> | null): Esper
 
 /**
  * O PRAZO MÁXIMO da espera. Conta do instante em que a espera começou (a
- * primeira vez que o worker adiou ESTE pedido), e não de cada mensagem: reiniciar
- * a cada fala deixaria o cliente que conversa muito e nunca é passado sem
- * nenhuma pessoa para sempre. `vencida` ⇒ a conversa entra na distribuição.
- *
- * Pura: sem banco e sem relógio implícito.
+ * primeira vez que o worker adiou ESTE pedido), e não de cada mensagem:
  */
 export function prazoDaEspera(
   espera: EsperaPelaIA | null,
@@ -137,9 +87,7 @@ export interface ConversaParaQualificar {
 
 /**
  * Lê o que falta e aplica a regra. As três leituras são as MESMAS de
- * `lib/escalacao/comando-de-canal.ts` — stickiness, versões publicadas no número
- * e candidatos da organização —, pela mesma função de resolução; nenhuma regra
- * nova de "quem atende este número" nasce aqui.
+ * `lib/escalacao/comando-de-canal.ts` — stickiness, versões publicadas no número …
  */
 export async function lerQualificacaoDaIA(
   supabase: Pick<SupabaseClient, "from">,
@@ -183,8 +131,7 @@ export async function lerQualificacaoDaIA(
     });
   } catch (err) {
     // Falha ABERTA, com rastro: não saber se há agente não pode parar a fila de
-    // quem não tem IA. O detalhe vai para o log porque `false` silencioso é
-    // indistinguível de "não há agente" — e é justamente o que se investigaria.
+    // quem não tem IA.
     logger.warn("[routing] não consegui ler o agente da conversa — distribuindo como antes", {
       organization_id: organizationId,
       channel_session_id: conversa.channel_session_id,

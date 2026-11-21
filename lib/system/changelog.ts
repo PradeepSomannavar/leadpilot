@@ -1,10 +1,4 @@
-/**
- * Extrai a seção de UMA versão do CHANGELOG.md (Keep a Changelog, pt-BR).
- *
- * Mora no app, e não em `awk` dentro do agente do host, por um motivo só:
- * aqui é função pura e testável. O agente manda o arquivo cru; quem interpreta
- * é quem exibe.
- */
+/** Extrai a seção de UMA versão do CHANGELOG.md (Keep a Changelog, pt-BR). */
 
 export interface ChangelogSection {
   version: string;
@@ -59,10 +53,7 @@ function montarSecao(
   const attention = findAttentionRange(bodyLines);
 
   // `body` é a seção MENOS o bloco de atenção (heading + texto). Sem isto, o
-  // mesmo aviso aparece duas vezes na tela: uma na caixa destacada (que é o
-  // ponto do bloco separado) e outra dentro de "O que muda" — pior ainda,
-  // pra quem precisa agir à mão, porque some a diferença entre "aviso" e
-  // "changelog geral".
+  // mesmo aviso aparece duas vezes na tela:
   const bodyWithoutAttention = attention
     ? [...bodyLines.slice(0, attention.start), ...bodyLines.slice(attention.end)]
     : bodyLines;
@@ -78,30 +69,11 @@ function montarSecao(
 export interface ChangelogRange {
   /** Da mais NOVA para a mais antiga, como o arquivo. */
   secoes: ChangelogSection[];
-  /**
-   * Achei o cabeçalho da versão instalada no texto recebido?
-   *
-   * `false` significa "este histórico pode não alcançar a sua versão" — e a tela
-   * precisa DIZER isso. O agente da VPS manda o CHANGELOG cortado em bytes, e um
-   * corpo truncado no meio da frase é indistinguível de um corpo inteiro: sem
-   * este sinal, a tela afirmaria completude que não tem.
-   */
+  /** Achei o cabeçalho da versão instalada no texto recebido? */
   completa: boolean;
 }
 
-/**
- * Todas as seções entre a versão-alvo e a instalada.
- *
- * Existe porque mostrar só a seção-alvo perde aviso: quem pula da 1.4.0 para a
- * 1.6.0 nunca lia a 1.4.1 nem a 1.5.0 — e a 1.4.1 existia justamente para
- * corrigir uma instrução invertida que mandava o operador apagar a conexão que
- * estava funcionando. O contorno da época foi carregar o aviso órfão para a
- * versão seguinte, à mão (commit ac9472c5); isto o aposenta.
- *
- * A seleção é POSICIONAL, não semver: o arquivo já vem do mais novo para o mais
- * antigo, e comparar número exigiria um comparador que não existe no projeto —
- * que tropeçaria em `v1.1.1-jmpo.1`, tag de fork que este repo carrega.
- */
+/** Todas as seções entre a versão-alvo e a instalada. */
 export function extractChangelogRange(
   raw: string,
   alvo: string,
@@ -123,8 +95,7 @@ export function extractChangelogRange(
   const iInst = cabs.findIndex((c) => c.rotulo === normalize(instalada));
 
   // Os quatro casos são escritos um a um de propósito. Um `slice(iAlvo, iInst)`
-  // ingênuo devolve lista VAZIA quando `iInst < iAlvo`, e ainda assim diria
-  // `completa: true` — a tela ficaria sem corpo nenhum afirmando estar inteira.
+  // ingênuo devolve lista VAZIA quando `iInst < iAlvo`, e ainda assim diria …
   let fim: number;
   let completa: boolean;
   if (iInst === -1) {
@@ -172,13 +143,7 @@ function cleanBody(body: string): string {
 
 /**
  * `body`/`requiresAttention` chegam à tela como Markdown cru (o CHANGELOG.md
- * real usa heading, negrito, itálico, crase e lista em quase toda linha).
- * Sem renderizador de Markdown instalado no projeto (checado: sem
- * `react-markdown`/`marked`/`remark`/`markdown-to-jsx` no `package.json` nem
- * em uso em nenhuma tela) — instalar um pra meia dúzia de linhas de
- * changelog seria dependência nova pra pouco ganho. Isto vira texto legível
- * (não JSX rico): heading e ênfase somem mantendo o conteúdo, lista vira
- * bullet visível.
+ * real usa heading, negrito, itálico, crase e lista em quase toda linha). …
  */
 export function markdownParaTextoSimples(texto: string): string {
   return texto
@@ -190,10 +155,7 @@ export function markdownParaTextoSimples(texto: string): string {
       l = l.replace(/__([^_]+)__/g, "$1");
       l = l.replace(/`([^`]+)`/g, "$1");
       // Ênfase de asterisco/underscore só conta fora de palavra — do
-      // contrário identificadores como `fn_user_org_ids()` (comum no
-      // CHANGELOG real, que cita nomes de função) perdem os `_` internos
-      // pra virar "fnuserorg_ids()". Mesma regra do CommonMark: delimitador
-      // não pode colar em letra/dígito por fora.
+      // contrário identificadores como `fn_user_org_ids()` (comum no …
       l = l.replace(/(?<!\*)(?<!\w)\*([^*\n]+)\*(?!\*)(?!\w)/g, "$1");
       l = l.replace(/(?<!_)(?<!\w)_([^_\n]+)_(?!_)(?!\w)/g, "$1");
       return l;
@@ -203,9 +165,7 @@ export function markdownParaTextoSimples(texto: string): string {
 
 /**
  * Acha onde o bloco de atenção começa (a linha do heading/negrito) e termina
- * (o próximo heading de verdade, não negrito aleatório no meio do aviso) —
- * em índices de `bodyLines`, pra quem chama poder tanto extrair o texto
- * quanto EXCLUIR o intervalo do corpo geral.
+ * (o próximo heading de verdade, não negrito aleatório no meio do aviso) …
  */
 function findAttentionRange(bodyLines: string[]): { start: number; end: number } | null {
   const start = bodyLines.findIndex((line) => ATTENTION_HEADING.test(line.trim()));

@@ -1,21 +1,6 @@
 /**
  * O fragmento que cada PR traz em `.changes/` — leitura, validação e o cálculo
  * do número que eles produzem juntos.
- *
- * A lei está em `docs/doctrine/versionamento.md`. O que este módulo carrega e a
- * prosa não consegue carregar é a RECUSA: um fragmento malformado reprova o
- * `verify` em vez de virar defeito visível na tela do dono da VPS, que é onde a
- * seção montada termina (`lib/system/changelog.ts` a extrai e a rota de sistema
- * a entrega).
- *
- * Por que o autor declara o EFEITO e não o número: a régua anterior — "mudança
- * de comportamento visível = minor" — transformava todo conserto em minor,
- * porque conserto muda comportamento visível por definição. Medido: seis minors
- * e duas patches em trinta dias. Pedir `impacto: minor` convidaria o mesmo erro
- * de volta; pedir "o operador precisa fazer alguma coisa?" não tem como ser
- * respondido errado por quem sabe o que fez.
- *
- * Módulo PURO: recebe texto, devolve dado. Quem toca disco é o CLI.
  */
 import { z } from "zod";
 
@@ -34,16 +19,13 @@ export type Bump = "patch" | "minor" | "major";
 
 /**
  * Fonte ÚNICA da tradução efeito → número. `calcularBump` deriva daqui em vez
- * de repetir as strings: uma segunda lista com um nome digitado errado devolve
- * `patch` em silêncio para uma mudança que exigia ação do operador, e o
- * typecheck não pega string literal comparada com string literal.
+ * de repetir as strings:
  */
 export const BUMP_DO_IMPACTO = {
   nada_mudou: "patch",
   capacidade_nova: "minor",
   // Não é major. Decisão do dono (07/10): "Major update é somente quando eu
-  // pedir. IA nem nenhum workflow decide isso!" O aviso de ação continua em
-  // destaque — ele vem de `atencao`, não do número (`montar-secao.ts`).
+  // pedir.
   exige_acao: "minor",
 } as const satisfies Record<Impacto, Bump>;
 
@@ -71,14 +53,6 @@ const Frontmatter = z.object({
 /**
  * Cada regra abaixo é um comportamento MEDIDO do parser da tela
  * (`lib/system/changelog.ts`), não gosto:
- *
- * - `^#` — `VERSION_HEADING` corta a seção inteira em `^##\s+\[`, e
- *   `findAttentionRange` encerra o bloco de atenção no primeiro `^#{2,4}\s`.
- *   Um heading no corpo do fragmento decapita a seção de alguém.
- * - `⚠` — quem emite o heading de atenção é o gerador, uma vez só. Um segundo
- *   no corpo faz `findAttentionRange` casar na linha errada.
- * - referência de link — `cleanBody` só a remove no FIM do corpo; no meio, ela
- *   aparece crua na tela.
  */
 const PROIBIDO: ReadonlyArray<{ re: RegExp; porque: string }> = [
   { re: /^#/, porque: "heading no corpo corta a seção na tela (VERSION_HEADING / findAttentionRange)" },
@@ -112,21 +86,11 @@ function separarFrontmatter(texto: string): { campos: Record<string, string>; co
     if (sep === -1) throw new FragmentoInvalido(`linha de frontmatter sem \`:\` → ${linha.trim()}`);
     const chave = linha.slice(0, sep).trim();
     // Comentário à direita só existe em campo de vocabulário FECHADO. Em
-    // `titulo`, que é texto livre, ` #` é conteúdo: metade dos títulos deste
-    // repo cita uma issue (`conserta o #351`), e comer isso silenciosamente
-    // entregaria à tela do dono da VPS um título cortado no meio.
+    // `titulo`, que é texto livre, ` #` é conteúdo:
     const cru = linha.slice(sep + 1);
     const valor = (VOCABULARIO_FECHADO.has(chave) ? cru.replace(/\s+#.*$/, "") : cru).trim();
     // ⚠️ SÓ TIRA ASPA COM PAR. O `replace(/^["']|["']$/g, "")` que morava aqui
     // tirava cada ponta INDEPENDENTE, e um título com aspa no meio saía torto:
-    //
-    //     titulo: "Quero 2 iPhone 15" volta a encontrar o iPhone 15
-    //          →  Quero 2 iPhone 15" volta a encontrar o iPhone 15
-    //
-    // A aspa de abertura some, a do meio fica órfã, e é ISSO que chega ao
-    // CHANGELOG que o dono da VPS lê antes de atualizar. Aspa citando o que o
-    // cliente digita é o caso natural num produto de atendimento — o título
-    // acima é real, e passou pelo gate.
     const aspas = /^(["'])([\s\S]*)\1$/.exec(valor);
     campos[chave] = aspas ? aspas[2]! : valor;
   }
@@ -171,8 +135,7 @@ export function parseFragmento(arquivo: string, texto: string): Fragmento {
   const atencao = linhasAtencao.join("\n").trim() || null;
 
   // As duas direções do cruzamento, porque cada uma é um defeito distinto:
-  // aviso sem `exige_acao` some da caixa destacada; `exige_acao` sem aviso põe
-  // o operador para agir sem dizer o quê.
+  // aviso sem `exige_acao` some da caixa destacada;
   if (parsed.data.impacto === "exige_acao" && !atencao) {
     throw new FragmentoInvalido(
       "`impacto: exige_acao` sem bloco `## Requer atenção`: o operador precisa saber o que fazer",
@@ -190,9 +153,6 @@ export function parseFragmento(arquivo: string, texto: string): Fragmento {
 /**
  * O número que o conjunto produz. Sem fragmento não há resposta — e devolver
  * `patch` no vazio seria inventar uma release que ninguém descreveu.
- *
- * `major` só sai com `pedidoMajor` — o pedido explícito de quem corta
- * (`--major` no script, input `major` no workflow). Nenhum fragmento o produz.
  */
 export function calcularBump(impactos: readonly Impacto[], pedidoMajor = false): Bump {
   if (impactos.length === 0) {

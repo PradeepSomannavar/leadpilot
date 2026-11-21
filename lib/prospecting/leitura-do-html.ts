@@ -1,14 +1,6 @@
 /**
  * Leitura do HTML baixado do site do lead com custo proporcional ao tamanho da
  * página (até `MAX_BODY_BYTES`).
- *
- * Cada função devolve EXATAMENTE o que devolvia a expressão regular citada no
- * seu comentário — a equivalência é provada em
- * `tests/unit/prospecting-leitura-do-html.test.ts` contra cópias das expressões
- * antigas. As antigas tinham custo que crescia mais que o tamanho da página em
- * HTML malformado (abertura sem fechamento, tag sem `>`): segundos, ou minutos,
- * para 200 KB. Aqui cada busca anda só para a frente, ou é uma busca binária
- * sobre posições achadas numa passada só.
  */
 
 /** Posições de todas as ocorrências de `padrao` (global; nenhum padrão daqui se sobrepõe a si mesmo). */
@@ -113,9 +105,7 @@ export function conteudosDeH1H2(html: string): string[] {
 
 /**
  * Regiões `[inicio, fim)` de cada `<nome[^>]+`: do início da abertura até o
- * primeiro `>` (ou o fim do texto). Uma abertura DENTRO da região de outra
- * divide o mesmo `>` e enxerga só uma parte do que a primeira enxerga — nunca
- * casa onde a primeira não casou —, então fica de fora.
+ * primeiro `>` (ou o fim do texto).
  */
 function regioes(html: string, abertura: RegExp, gts: number[]): Array<[number, number]> {
   const saida: Array<[number, number]> = [];
@@ -155,22 +145,14 @@ function lerMeta(html: string): Meta {
   };
 }
 
-/**
- * Os `content=` válidos de uma região quando `name="description"` vem ANTES:
- * depois do primeiro nome da região e com ao menos 1 caractere entre os dois.
- * Devolve o intervalo de índices em `meta.conteudos`.
- */
+/** Os `content=` válidos de uma região quando `name="description"` vem ANTES: */
 function conteudosDepoisDoNome(meta: Meta, inicio: number, fim: number): [number, number] | null {
   const nome = primeiroDesde(meta.nomes, inicio + DEPOIS_DA_ABERTURA);
   if (nome === -1 || nome >= fim) return null;
   return [indiceDesde(meta.conteudos, nome + TAM_NOME + 1), indiceDesde(meta.conteudos, fim)];
 }
 
-/**
- * Igual a `/<meta[^>]+name=["']description["'][^>]+content=["'](.*?)["']/is.exec(html)?.[1]`.
- * A captura acaba na primeira aspa depois do `content=`, e o maior `content=`
- * válido da região é o que a expressão escolhia.
- */
+/** Igual a `/<meta[^>]+name=["']description["'][^>]+content=["'](.*?)["']/is.exec(html)?.[1]`. */
 export function descricaoComNomeAntes(html: string): string | null {
   const meta = lerMeta(html);
   const ultimaAspa = meta.aspas.length > 0 ? meta.aspas[meta.aspas.length - 1]! : -1;
@@ -186,12 +168,7 @@ export function descricaoComNomeAntes(html: string): string | null {
   return null;
 }
 
-/**
- * Igual a `/<meta[^>]+content=["'](.*?)["'][^>]+name=["']description["']/is.exec(html)?.[1]`.
- * A captura acaba na primeira aspa depois da qual vem um `name="description"`
- * sem `>` no meio — essa condição só depende da aspa, então é calculada uma
- * vez por aspa.
- */
+/** Igual a `/<meta[^>]+content=["'](.*?)["'][^>]+name=["']description["']/is.exec(html)?.[1]`. */
 export function descricaoComConteudoAntes(html: string): string | null {
   const meta = lerMeta(html);
   let aspasQueFecham: number[] | null = null;

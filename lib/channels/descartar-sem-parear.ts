@@ -4,52 +4,7 @@ import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pa
 import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
 import { logger } from "@/lib/logger";
 
-/**
- * ARQUIVAR a sessão que nasceu só de um QR que ninguém leu (#3416).
- *
- * ─── O defeito, medido ──────────────────────────────────────────────────────
- *
- * No assistente do primeiro acesso (ou em Conexões › Conectar novo WhatsApp) a
- * pessoa abre o QR e não lê. O WAHA derruba a sessão em `FAILED` quando o
- * código expira, e a linha fica de pé: ela ocupa o "Máximo de números conectados"
- * do plano (tanto o gatilho `trg_trava_canais_do_plano` quanto `lerUsoDaOrganizacao`
- * contam linha com `archived_at is null`), a faixa vermelha anuncia "WhatsApp sem
- * nome está desconectado" e a Central recebe os críticos — um quando o QR foi
- * pedido, outro quando expirou. Para quem está só testando o produto, parece que
- * algo quebrou — e o contorno é achar Reconectar › Gerar novo QR.
- *
- * ─── Por que ARQUIVAR é o desfecho certo ────────────────────────────────────
- *
- * Arquivar é o que o produto inteiro já sabe fazer com canal que não existe
- * mais ("o caminho de volta"): some da tela, some do contador, some da faixa,
- * e NADA do que está pendurado nele some junto — conversas, mensagens, histórico
- * de ligações, roteador, knobs de ritmo ficam. Apagar seria destruir por nada:
- * a linha nunca teve número nem conversa que justifique risco.
- *
- * E o caminho de volta JÁ existe e está testado: `lib/channels/connect.ts`
- * escreve `archived_at: null` quando reconecta, e
- * `tests/unit/canal-arquivado-caminho-de-volta.test.ts` ("retomar o pareamento
- * ressuscita") prova que a linha arquivada do onboarding volta ATIVA com o mesmo
- * nome de sessão — é exatamente o cenário C da #3416: reabrir o assistente e
- * conectar de novo.
- *
- * ─── As três cercas ─────────────────────────────────────────────────────────
- *
- *  1. Sessão COM número nunca entra aqui — a guarda é o primeiro `return`, não
- *     um detalhe do chamador: nenhuma linha pareada pode ser arquivada por este
- *     caminho.
- *  2. Reserva em execução também não: uma conexão que está sendo preparada
- *     agora (lease vivo) tem o WAHA no meio da chamada; arquivar a linha embaixo
- *     dela derruba o fluxo que a pessoa acabou de pedir. É a mesma pergunta de
- *     `assertWahaConnectionIdle`.
- *  3. O aviso aberto sai junto (mesma função da rota DELETE) — a linha some da
- *     tela, e um crítico apontando para ela viraria o "Este contexto não está
- *     disponível para você" da issue #1023.
- *
- * E a regra de quem chama: este módulo NUNCA lança. Um webhook não pode virar
- * 500 porque a limpeza automática falhou; erro vira log e `preservada`, e o
- * evento segue o caminho de sempre.
- */
+/** ARQUIVAR a sessão que nasceu só de um QR que ninguém leu (#3416). */
 
 /** O que o descarte decidiu — é o que a logagem e o teste observam. */
 export type DescarteDeSessaoSemNumero =
@@ -75,8 +30,7 @@ export async function descartarSessaoQueNuncaPareou(
     if ((sessao.phone_number ?? "").trim() !== "") return "preservada";
 
     // (2) Reserva viva = conexão em voo. Mesma leitura de
-    // `assertWahaConnectionIdle`; erro de leitura vira "não decidi", que é o
-    // lado seguro: uma linha preservada é esperada de novo no próximo evento.
+    // `assertWahaConnectionIdle`;
     const { data: reserva, error: erroReserva } = await admin
       .from("channel_connection_requests")
       .select("id, lease_until")
@@ -98,9 +52,7 @@ export async function descartarSessaoQueNuncaPareou(
     if (Number.isFinite(lease) && lease > Date.now()) return "em_execucao";
 
     // (a) Fora da UI e da conta — é isto, e só isto, que liberta a vaga do
-    // plano: as duas réguas (a do gatilho e a da tela de assinatura) filtram
-    // `archived_at is null`. `STOPPED` (e não `FAILED`) porque o que aconteceu
-    // foi o fim do QR, não a queda de um número.
+    // plano:
     const agora = new Date().toISOString();
     let arquivar = admin
       .from("channel_sessions")
@@ -127,8 +79,7 @@ export async function descartarSessaoQueNuncaPareou(
     if (!arquivadas || arquivadas.length !== 1 || arquivadas[0]?.id !== sessao.id) return "preservada";
 
     // (b) O aviso não fica órfão — as MESMAS duas chamadas e o mesmo
-    // best-effort da rota DELETE: saúde e pausa. Uma falha aqui não desfaz o
-    // arquivamento, só vai para o log.
+    // best-effort da rota DELETE: saúde e pausa.
     try {
       await resolverSaudeDaConexaoRemovida(admin, sessao);
     } catch (err) {
@@ -140,10 +91,7 @@ export async function descartarSessaoQueNuncaPareou(
     }
     try {
       // A pausa é o aviso que a cerca `arquivar-canal-fecha-aviso-de-pausa`
-      // cobra de todo caminho que grava `archived_at` (#2389): um canal pausado
-      // que some da tela deixaria o item pedindo "retomar" um canal que a tela
-      // já não carrega — o "Este contexto não está disponível para você" do
-      // #1023. Com a linha já arquivada a regra só resolve (`canal_arquivado`).
+      // cobra de todo caminho que grava `archived_at` (#2389):
       await fecharAvisoDePausaDoCanalArquivado(admin, {
         id: sessao.id,
         organization_id: sessao.organization_id,

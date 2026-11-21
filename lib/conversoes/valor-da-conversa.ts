@@ -1,33 +1,6 @@
 /**
  * O valor da venda lido da CONVERSA — para a compra vinda de anúncio da Meta
  * não parar em `sem_valor` só porque ninguém preencheu o valor do negócio.
- *
- * ─── Por que é automático, e por que é estreito ─────────────────────────────
- *
- * Quem opera pediu que a venda saísse para a Meta sem passo humano. O preço de
- * errar, porém, é alto e irreversível: evento enviado não se apaga, e um valor
- * dez vezes maior ensina ao otimizador a perseguir o público errado. Por isso a
- * leitura só vale quando o valor está DITO na conversa, e três guardas cercam o
- * modelo em vez de confiar nele:
- *
- *  1. o modelo devolve o TRECHO de onde tirou o valor, copiado da conversa;
- *  2. o trecho precisa existir literalmente na transcrição (alucinação cai aqui);
- *  3. o trecho precisa dizer o valor como quantia ("R$ 1.497,00" é 1497, e
- *     nunca 14970 — comparar só os dígitos deixaria passar o décuplo).
- *
- * Qualquer guarda que falhe devolve `ok: false` com o motivo, e a venda segue
- * como pendência `sem_valor` na tela de Conversões — visível, nunca chutada.
- *
- * ─── Nunca lança ────────────────────────────────────────────────────────────
- *
- * Roda dentro do handler de conversão, no dreno de eventos. Orçamento de IA
- * esgotado, provedor fora ou chave ausente não podem derrubar o handler: viram
- * o motivo da pendência, que é onde quem opera vai procurar.
- *
- * O texto da conversa NUNCA sai daqui para a plataforma de anúncio: só o valor
- * e a moeda seguem adiante. O nome do produto, texto livre do modelo, fica no
- * Histórico — numa clínica ele é dado de saúde, e não vai à Meta ao lado do
- * telefone em hash.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -79,15 +52,7 @@ function normaliza(texto: string): string {
   return texto.replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-/**
- * Os valores em dinheiro que um trecho pode estar dizendo.
- *
- * Comparar DÍGITOS não basta: "R$ 1.497,00" tem os dígitos 149700, que contêm
- * 14970 — um valor dez vezes maior passaria. Cada número é lido como quantia:
- * o último separador seguido de 1 ou 2 dígitos é decimal ("497,90", "1,497.00");
- * seguido de exatamente 3 é ambíguo ("1.497" é mil e quatrocentos ou 1,497) e
- * vale pelas duas leituras.
- */
+/** Os valores em dinheiro que um trecho pode estar dizendo. */
 function valoresDoTrecho(trecho: string): number[] {
   const valores: number[] = [];
   for (const numero of trecho.match(/\d[\d.,]*\d|\d/g) ?? []) {

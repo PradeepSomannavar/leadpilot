@@ -1,39 +1,4 @@
-/**
- * A JANELA DE MANUTENÇÃO — a régua pura da pausa agendada (issue #2388).
- *
- * ─── O defeito que este módulo fecha ────────────────────────────────────────
- *
- * A pausa existe só como ação manual imediata (`metadata.disabled`, escrita pela
- * RPC `fn_definir_canal_desativado` da 0545). Nada volta para retomar: a janela
- * de manutenção vira "alguém acorda às 3h para clicar" ou "o número fica
- * pausado até segunda ordem", e enquanto isso a entrega é gravada e some da
- * inbox em silêncio.
- *
- * ─── Por que a ORIGEM da pausa é a régua, e não detalhe ──────────────────────
- *
- * `disabled: true` sozinho não diz quem pausou. Se a agenda retomasse tudo que
- * estiver desligado, ela sobrescreveria a pausa MANUAL que o operador fez
- * DURANTE a janela (critério 3 da issue) e assumiria a posse de uma pausa manual
- * já existente antes dela. Daí `disabled_by` (`manual` × `schedule`) e
- * `disabled_schedule_id` (QUAL janela) — gravados pela mesma escrita atômica da
- * 0545. Ausente ou nulo = pausa manual ou chave de banco anterior: sem origem
- * ninguém retoma às cegas.
- *
- * ─── Relógio INJETADO ───────────────────────────────────────────────────────
- *
- * `acaoDaAgenda` não lê `Date.now()`: quem chama passa o instante. É o que
- * permite provar a borda do fim de janela com um teste determinístico (o cron
- * chama com `new Date()`), e é o critério 2 da issue — teste com relógio
- * injetado, nunca `sleep`.
- *
- * ─── Relógio de PAREDE × instante ────────────────────────────────────────────
- *
- * O `starts_at`/`ends_at` do banco é timestamptz: instante absoluto. A tela é
- * que monta o instante a partir da hora de parede no fuso DA ORGANIZAÇÃO
- * (`instanteDe`, lib/agenda/fuso) — assim a janela atravessa a virada de
- * horário de verão sem "um a mais" nem "um a menos" (critério 7). Aqui dentro só
- * há comparação de instantes, e trocar os dois nunca dá nada.
- */
+/** A JANELA DE MANUTENÇÃO — a régua pura da pausa agendada (issue #2388). */
 import { canalDesativado } from "@/lib/channels/desativado";
 
 export type StatusDaAgenda = "scheduled" | "running" | "done" | "cancelled";
@@ -60,13 +25,7 @@ export type AcaoDaAgenda =
 const instanteDe = (valor: string | Date): number =>
   valor instanceof Date ? valor.getTime() : new Date(valor).getTime();
 
-/**
- * A régua da janela, em instantes absolutos.
- *
- * Ordem que importa: o ESTADO manda antes do relógio (cancelada e encerrada não
- * se mexem), e uma agenda que nunca chegou a rodar e cuja janela já passou é
- * `expirada` — pausar às 6h uma janela das 3h às 5h seria pior que não pausar.
- */
+/** A régua da janela, em instantes absolutos. */
 export function acaoDaAgenda(agenda: AgendaDePausa, agora: Date): AcaoDaAgenda {
   const inicio = instanteDe(agenda.starts_at);
   const fim = instanteDe(agenda.ends_at);
@@ -89,12 +48,7 @@ export function canalElegivelParaPausa(metadata: unknown): boolean {
   return !canalDesativado(metadata);
 }
 
-/**
- * Quem a agenda pode retomar: pausado POR ESTA janela.
- *
- * A ausência de origem (chave de banco anterior à 0626) não elegibiliza: o
- * desconhecido não é retomado às cegas.
- */
+/** Quem a agenda pode retomar: pausado POR ESTA janela. */
 export function canalElegivelParaRetomada(metadata: unknown, agendaId: string): boolean {
   if (!canalDesativado(metadata)) return false;
   const m = (metadata ?? {}) as Record<string, unknown>;
@@ -105,15 +59,6 @@ export function canalElegivelParaRetomada(metadata: unknown, agendaId: string): 
 /**
  * A OUTRA janela aberta agora que também cobre o canal — quem herda a pausa
  * quando esta termina.
- *
- * Sem isto, duas janelas sobrepostas religavam o canal no meio da segunda: a
- * que começa com o canal já pausado não toma posse dele (`canalElegivelParaPausa`
- * pula), e o fim da primeira o devolvia ao ar. Com isto, o fim da primeira passa
- * a posse para a que continua aberta, e é o fim DELA que retoma.
- *
- * "Aberta" é viva (`scheduled`/`running`) com `starts_at <= agora < ends_at`:
- * a agendada que abre no mesmo minuto em que a outra fecha também conta, seja
- * qual for a ordem em que a batida as lê.
  */
 export function janelaQueHerdaAPausa<
   T extends AgendaDePausa & { id: string; organization_id: string; channel_session_id: string | null },

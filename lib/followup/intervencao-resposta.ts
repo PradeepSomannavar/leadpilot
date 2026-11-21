@@ -1,10 +1,4 @@
-/**
- * De falha de intervenção para resposta HTTP — um mapa só, quatro rotas.
- *
- * Vive separado de `intervencao.ts` porque aquele arquivo não conhece Next: ele
- * é a regra, e a regra é testada sem servidor. Aqui mora o que só existe na
- * borda — o código canônico e o status.
- */
+/** De falha de intervenção para resposta HTTP — um mapa só, quatro rotas. */
 import { fail } from "@/lib/api/wrappers";
 import type { FalhaDaIntervencao } from "./intervencao";
 
@@ -19,9 +13,7 @@ export function respostaDaFalha(
     case "estado_incompativel":
     case "motor_ocupado":
       // 409, e a MENSAGEM carrega a diferença: "mudou de estado" e "o automático
-      // está executando agora" pedem coisas diferentes de quem clicou (recarregar
-      // vs. tentar de novo em instantes). O `details.motivo` deixa isso legível
-      // por máquina sem inventar um código de erro por caso.
+      // está executando agora" pedem coisas diferentes de quem clicou (recarregar …
       return fail("state_conflict", t(falha.mensagem), 409, {
         requestId,
         details: { motivo: falha.codigo },

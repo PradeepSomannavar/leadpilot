@@ -1,42 +1,6 @@
 /**
  * A CONFERÊNCIA DE CAMPO PERSONALIZADO DO NEGÓCIO (#2234) — a IA só grava o
  * que o CLIENTE disse.
- *
- * `crm_update_lead` grava `custom_fields` direto desde a #421, sem nenhuma
- * conferência entre o valor e a conversa: "procuro algo pequeno pra mim e meu
- * cachorro" virava `quartos: 1`, e "moro na Asa Norte mas quero sair daqui"
- * virava `bairro: "Asa Norte"`. Os campos de CONTATO já passam por proposta com
- * confirmação humana (#1650); os do negócio não, e confirmar cada valor com uma
- * pessoa seria pesada demais no volume de um funil ativo.
- *
- * ═══ DOIS DEGRAUS ═══
- *
- *  1. **Código, sem rede** (`degrauUmCobre` + `valorDitoLiteralmente`): número,
- *     data, e-mail e valor monetário são normalizados — "2 mil", "2.000" e
- *     `2000` são o MESMO número — e comparados com o que o cliente escreveu.
- *     Dito literalmente, grava sem perguntar a ninguém. É o degrau que cobre a
- *     maioria dos casos e não gasta chamada nenhuma.
- *  2. **O Jev** (`./tarefas.ts`, `campo_do_negocio`), só no que sobrou: UMA
- *     chamada com as perguntas de TODOS os campos da chamada — `dito_<campo>` e
- *     `contrario_<campo>` por campo. `dito > 0,7` e `contrario < 0,3` gravam;
- *     o resto não grava e devolve ao modelo um ERRO DE ENSINO ("o cliente não
- *     disse quartos; se precisar, pergunte"), com os outros campos da mesma
- *     chamada seguindo gravando.
- *
- * ═══ NASCE DESLIGADA, E FALHA ABERTO ═══
- *
- * A tarefa tem alcance "conversa": sem o aceite da conversa e sem alguém
- * escolher um estado para ela, nasce DESLIGADA (`estadoEfetivoDaTarefa`), e a
- * ficha grava como antes. Observando (ou com a tarefa desligada, sem credencial
- * ou com o fornecedor fora) o campo é GRAVADO, como hoje — é ficha, não envio ao cliente, e perder
- * dado é pior que gravar dedução; o que a observação registra é o par
- * `rotulo_jev` × `rotulo_atual` em `jev_observacoes`, SÓ com rótulos: nem o
- * valor do campo nem o texto do cliente saem daqui (o texto que vai para o Jev
- * passa antes pelo `scrubMessage`, e a linha gravada nem o texto nem o valor
- * carregam). Toda chamada vira linha em `llm_calls` — a que deu certo com o
- * custo, para aparecer em Uso de IA; a que falhou com `error_code` (`jev_*`).
- *
- * Nunca lança: quem chama recebe `{ gravaveis, recusados }` e decide.
  */
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import { logger } from "@/lib/logger";
@@ -98,9 +62,7 @@ const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Números do texto, na régua do cliente: "2 mil" = 2000, "2.000,50" = 2000.5,
- * "2 quartos" = 2. Dois formatos de milhar convivem no Brasil — o ponto de
- * milhar (`R$ 2.000,00`) sai ANTES de procurar o decimal com vírgula, senão o
- * "2.000,50" viraria os dois números `2000` e `50`.
+ * "2 quartos" = 2.
  */
 export function extrairNumeros(texto: string): number[] {
   const saida: number[] = [];
@@ -131,8 +93,7 @@ export function numeroDoValor(valor: unknown): number | null {
 
 /**
  * O degrau 1 cobre ESTE valor? Só número, data, e-mail e valor monetário, como
- * manda a proposta da issue — texto livre (`bairro`, `tipo_imovel`) não tem
- * normalização segura e vai para o degrau 2.
+ * manda a proposta da issue — texto livre (`bairro`, `tipo_imovel`) não tem …
  */
 export function degrauUmCobre(valor: unknown): boolean {
   if (typeof valor === "number") return true;
@@ -295,11 +256,6 @@ export async function conferirCamposDoNegocio(
     {
       ...deps,
       // A chave desta tarefa (e não a de um ponto — não há ponto no registro).
-      // `decidirNoPonto` sem `ponto` só resolveria a chave se cada PERGUNTA
-      // fosse id de tarefa, e aqui as perguntas são por campo. A ORIGEM vem
-      // junto com a chave: ela escolhe a base, o nome do modelo e o provedor da
-      // credencial, e sem ela o Jev via OpenRouter mandaria o nome errado.
-      // Chave injetada por teste continua vencendo, pelo caminho de sempre.
       ...(deps.buscarDestino || deps.buscarChave
         ? {}
         : { buscarDestino: (org: string) => destinoDasTarefas(org, [tarefa]) }),

@@ -10,12 +10,7 @@ import { capabilitiesOf, transportaMensagem, type ChannelProvider } from '../cha
 import { CUSTO_NO_MOTOR, TETO_DE_PASSOS_DO_MOTOR } from './custo-no-motor';
 import { horarioDaEsperaValido } from './espera-no-horario';
 
-/**
- * Structural publish validator for follow-up flow graphs.
- * Checks are purely structural (reachability, coverage, cycles) — no DB access.
- * What only the database knows (which stages exist) arrives injected through
- * `ContextoDoPublish`, so this stays a pure function.
- */
+/** Structural publish validator for follow-up flow graphs. */
 
 export const PUBLISH_ERROR_CODES = [
   'no_trigger',
@@ -56,8 +51,7 @@ export const PUBLISH_ERROR_CODES = [
   // e responderia `false` para sempre, sem dizer por quê.
   'campo_de_data_ausente',
   // Espera com horário (`ate_o_horario`): início depois do fim, nenhum dia ou
-  // hora torta — o motor não teria como obedecer e terminaria a espera na
-  // duração crua, calado (`espera-no-horario.ts` falha aberta).
+  // hora torta — o motor não teria como obedecer e terminaria a espera na …
   'horario_da_espera_invalido',
 ] as const;
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
@@ -73,12 +67,6 @@ export type PublishValidationError = {
 /**
  * AVISOS DE SEGURANÇA DA PUBLICAÇÃO — o que não reprova, mas quem publica
  * precisa ler antes de clicar.
- *
- * Por que aviso e não erro: estes três são decisões legítimas em algum fluxo
- * (um toque único de "10 minutos depois" não quer teto de silêncio), e virar
- * erro duro REPROVARIA o re-publish de fluxos de silêncio que já existem em
- * outras instalações. Reprovar o que já está publicado e funcionando é quebrar
- * dado alheio para dar uma lição.
  */
 export const PUBLISH_WARNING_CODES = [
   /** Fluxo de silêncio sem teto: alcança todo contato calado além do mínimo, de uma vez, ao ser ligado. */
@@ -97,9 +85,7 @@ export type PublishValidationWarning = {
 
 /**
  * `warnings` é OPCIONAL nos dois braços de propósito: todo consumidor atual lê
- * `ok` e, no `false`, `errors`. Acrescentar campo opcional não quebra nenhum —
- * e o braço `ok: true` passa a poder carregar recado, que antes não tinha onde
- * caber.
+ * `ok` e, no `false`, `errors`.
  */
 export type PublishValidationResult =
   | { ok: true; warnings?: PublishValidationWarning[] }
@@ -116,22 +102,12 @@ export interface ContextoDoPublish {
   surface?: FollowupFlowSurface;
   /**
    * Roteiro: o id do que está sendo publicado e, dos OUTROS roteiros ativos da
-   * empresa, para onde o "ao concluir" de cada um encadeia (versão publicada).
-   * Com os dois, a publicação que FECHARIA um ciclo A → B → A é recusada — é
-   * sempre a última publicação do ciclo que o fecha, então conferir só nela basta.
+   * empresa, para onde o "ao concluir" de cada um encadeia (versão publicada). …
    */
   roteiro?: RoteiroDoPublish;
   /**
    * Alguma conexão da organização EXIGE modelo aprovado com a janela de 24 h
-   * fechada — canal que tem a regra da janela E tem catálogo de definições
-   * aprovadas a oferecer (`algumCanalExigeModeloForaDaJanela`, #3109)? Só aí o
-   * plano B (`fallback_template_id`) de uma mensagem por IA depois de 24 h de
-   * espera tem o que fazer — em runtime ele só sai com a janela fechada
-   * (`janelaFechada` em followup-turn.ts). Num canal sem janela, ou num canal
-   * que fecha a janela mas não tem modelo aprovado nenhum (o canal social de
-   * Instagram/Facebook), exigi-lo travaria o publish sem oferecer saída: o
-   * seletor do plano B só oferece modelos aprovados. Ausente = exige (o
-   * comportamento de antes).
+   * fechada — canal que tem a regra da janela E tem catálogo de definições …
    */
   exigeModeloForaDaJanela?: boolean;
   /**
@@ -185,29 +161,7 @@ export function avisosDoGatilho(trigger: TriggerConfig | undefined): PublishVali
 
 /**
  * `true` quando alguma conexão da organização EXIGE modelo aprovado fora da
- * janela de 24 h — a única situação em que o plano B (`fallback_template_id`) de
- * uma mensagem por IA depois de 24 h tem o que fazer.
- *
- * ─── Não basta o canal ter janela (#3109) ─────────────────────────────────
- *
- * A versão anterior perguntava só `!freeformOutsideWindow`. O canal social de
- * Instagram/Facebook fecha a janela (`freeformOutsideWindow: false`, MEDIDO: a
- * Meta recusa a ENTREGA com 131047) e mesmo assim NÃO tem catálogo de definições
- * aprovadas (`requiresTemplates: false` — não há WABA por trás dele). Nessa conta
- * o seletor do plano B nasce vazio: não existe modelo aprovado a escolher, e a
- * exigência fica impossível de cumprir. Como a conta era da ORGANIZAÇÃO INTEIRA,
- * uma conexão social reprovava o publish de um fluxo que só roda no WhatsApp por
- * QR (canal sem janela) — e nem com plano B nem sem ele havia configuração
- * válida para publicar.
- *
- * Então as duas perguntas entram juntas, e a segunda é a que faltava: o canal tem
- * a REGRA da janela E tem DEFINIÇÕES aprovadas para oferecer? Sem catálogo, o
- * plano B não é exigência — é impossibilidade, e recusar a publicação não
- * destrava nenhuma configuração: quem trata o que acontece com a mensagem livre
- * fora da janela num contato de canal social é o envio, não o publish.
- *
- * Provider que esta imagem não conhece (ou que não manda mensagem) não conta: por
- * ele não sai follow-up nenhum.
+ * janela de 24 h — a única situação em que o plano B (`fallback_template_id`) de …
  */
 export function algumCanalExigeModeloForaDaJanela(providers: readonly (string | null)[]): boolean {
   return providers.some((p) => {
@@ -237,8 +191,7 @@ export function proximosDoGrafo(graph: unknown): string[] {
 
 /**
  * Caminho do encadeamento que volta ao próprio roteiro (nomes, para a
- * mensagem), ou `null`. Sem isto dois roteiros que se apontam recomeçam um ao
- * outro a cada conclusão, e o cliente responde as mesmas perguntas sem fim.
+ * mensagem), ou `null`.
  */
 function cicloDoEncadeamento(
   graph: FlowGraph,
@@ -267,13 +220,6 @@ function cicloDoEncadeamento(
 /**
  * Os tipos de nó que cada superfície EXECUTA. É a mesma lista que a paleta do
  * editor oferece: o que um motor não sabe rodar, a tela não deixa pôr.
- *
- * O roteiro de atendimento (`lib/followup/atendimento.ts`) percorre só
- * início → pergunta/skill → fim, em linha. O relógio do follow-up nunca vê
- * `collect`/`skill` — no motor dele, os dois são passagem (`node-handlers.ts`),
- * e publicar um fluxo de retomada com pergunta seria fluxo com passo mudo.
- * Na prova prática do #1130 a paleta do roteiro oferecia seis caixas que o motor
- * recusava em silêncio; a recusa aqui é o erro que a pessoa lê no editor.
  */
 export const NOS_DA_SUPERFICIE: Record<FollowupFlowSurface, readonly NodeType[]> = {
   followup: ['trigger', 'wait', 'condition', 'ai_classify', 'match_reply', 'repeat', 'action', 'internal_task', 'move_lead', 'edit_lead_tag', 'end'],
@@ -281,20 +227,12 @@ export const NOS_DA_SUPERFICIE: Record<FollowupFlowSurface, readonly NodeType[]>
   atendimento: ['trigger', 'collect', 'skill', 'end'],
 };
 
-/**
- * Os nós que ENVIAM mensagem ao cliente num follow-up (#1540).
- *
- * `action` é o envio (texto, IA ou template); `collect`/`skill` são de roteiro
- * de atendimento — superfícies que não têm a marca "somente interno" e, num
- * fluxo interno, já teriam sido recusadas por `no_fora_da_superficie`.
- */
+/** Os nós que ENVIAM mensagem ao cliente num follow-up (#1540). */
 const NOS_QUE_ENVIAM: readonly NodeType[] = ['action'];
 
 /**
  * SOMENTE INTERNO (#1540): o fluxo marcou que não fala com o cliente, e tem nó
- * de envio. Recusar na publicação é o único desfecho honesto — aceitar calado
- * daria ao operador a tela dizendo "publicado" enquanto uma mensagem sairia
- * para o cliente num fluxo que ele achava interno.
+ * de envio.
  */
 function validarSomenteInterno(
   graph: FlowGraph,
@@ -389,29 +327,6 @@ const MAX_PATH_STEPS = 30;
 /**
  * O QUE o teto de passos conta (#2896): o que o CLIENTE sente, não o que a tela
  * desenha.
- *
- * O teto existe para limitar o tamanho da cadência — quantas vezes o cliente é
- * tocado e quanto ele espera entre os toques. Contar TODO nó do caminho com o
- * mesmo peso fazia a medida mentir: o fluxo de retomada do reporter (gatilho,
- * filtro de entrada, 7 × mensagem + condição + tag, 7 esperas, mover para
- * Perdido e fim) soma 32 nós e era recusado, embora só 14 deles — 7 mensagens e
- * 7 esperas — cheguem ao cliente. Os outros 18 (gatilho, condição, tag, mover,
- * fim) são trabalho interno e não somam toque nenhum; do jeito antigo QUALQUER
- * cadência que registrasse algo por toque estourava com 6 ou 7 toques, e a
- * única saída era cortar toque.
- *
- * Então conta quem produz algo que o cliente lê (mensagem, pergunta, o turno em
- * que a skill entra no contexto do agente) ou quem o faz esperar (`wait`, e as
- * caixas que ficam esperando a resposta com prazo — `ai_classify` e
- * `match_reply`, que `isSufficientWaitNode` já trata como espera). Roteamento
- * (`condition`, `repeat`) e ação interna (`internal_task`, `move_lead`,
- * `edit_lead_tag`) não contam: não mudam nada do que o cliente sente, que é a
- * única coisa que o teto prometeu medir.
- *
- * O `Record` é exaustivo DE PROPÓSITO: um tipo de nó novo quebra o typecheck
- * até alguém dizer se ele conta. Com um `Set` de contados, o tipo novo cairia
- * fora da conta sem ninguém notar — que é exatamente como o teto passou a
- * mentir.
  */
 export const CONTA_NO_TETO: Record<NodeType, boolean> = {
   // Fala com o cliente.
@@ -472,10 +387,7 @@ function bfsReachable(startIds: string[], outEdges: Map<string, FlowEdge[]>): Se
 
 /**
  * Tarjan strongly-connected-components. Returned components are in the
- * algorithm's natural finishing order, which is the REVERSE of a topological
- * order of the condensation DAG (a component finishes only after every
- * component reachable from it has already finished). Callers that need a
- * source-to-sink sweep should iterate the result back-to-front.
+ * algorithm's natural finishing order, which is the REVERSE of a topological …
  */
 function stronglyConnectedComponents(
   nodeIds: string[],
@@ -525,8 +437,7 @@ function stronglyConnectedComponents(
 
 /**
  * Whether a component (as returned by stronglyConnectedComponents) is an
- * actual cycle in `outEdges`: more than one node, or a single node with a
- * self-loop.
+ * actual cycle in `outEdges`:
  */
 function isCycleComponent(component: string[], outEdges: Map<string, FlowEdge[]>): boolean {
   if (component.length > 1) return true;
@@ -536,20 +447,7 @@ function isCycleComponent(component: string[], outEdges: Map<string, FlowEdge[]>
 
 /**
  * SCC condensation + topological forward sweep from the trigger, computing —
- * per component reachable from it — the MAX accumulated wait (fixed ->
- * duration_ms, smart -> max_ms) and MAX accumulated step count over any path
- * from the trigger. A component's own internal wait/step total is counted
- * once no matter how many original-graph cycles loop inside it (implements
- * "cycles count 1 iteration"). Polynomial (O(V+E)): no per-path enumeration,
- * so branching/reconverging DAGs can't blow it up.
- *
- * O passo contado é o que o CLIENTE sente (`CONTA_NO_TETO`, #2896) — mensagem,
- * pergunta, espera — e nunca o nó interno que só registra estado.
- *
- * ponytail: dentro de um SCC multi-ramo o total soma TODOS os waits/nós do
- * componente — upper bound conservador (nunca aceita grafo ruim; pode gerar
- * 422 a mais num SCC com sub-loops independentes). Máximo exato por caminho
- * simples é NP-difícil; upgrade só se 422 falso-positivo aparecer na prática.
+ * per component reachable from it — the MAX accumulated wait (fixed -> …
  */
 function analyzeCondensedPaths(
   startId: string,
@@ -638,12 +536,7 @@ function byId(a: { id: string }, b: { id: string }): number {
   return a.id.localeCompare(b.id);
 }
 
-/**
- * Trava da multiplicação das voltas de um ciclo com `repeat` (#2977). O número
- * EXATO não muda veredito nenhum — qualquer coisa acima do teto do motor já
- * recusa — e sem a trava um desenho patológico (muitos `repeat` dentro do MESMO
- * ciclo) poria `Infinity` na mensagem do 422 em vez de um número que a pessoa lê.
- */
+/** Trava da multiplicação das voltas de um ciclo com `repeat` (#2977). */
 const TETO_DAS_VOLTAS = 1_000_000;
 
 export interface CustoNoMotorDoFluxo {
@@ -656,28 +549,6 @@ export interface CustoNoMotorDoFluxo {
 /**
  * O custo, em ticks do MOTOR (ver `custo-no-motor.ts`), do caminho mais caro a
  * partir do gatilho — o que o `steps_taken` gasta até o fim do fluxo (#2965).
- *
- * O ciclo entra nesta soma, e entra de duas formas (#2977):
- *
- * - cada componente de ciclo vale no MÍNIMO uma volta completa (o piso: uma
- *   volta que o lead faz) e a soma SEGUE pelos sucessores do ciclo. Antes, a
- *   aresta que entrava num ciclo era descartada e tudo o que só se alcançava
- *   DEPOIS dele nunca era somado — o mantenedor mediu isso na issue: `repeat` +
- *   cauda linear de 86 ticks publicava, porque o custo linear dava 1;
- * - o ciclo que tem `repeat` vale as voltas que ele permite. O motor lê o número
- *   de voltas da resposta do lead (`node-handlers.ts`, caso `repeat`), limitado
- *   por `max_count`, e o teto do motor tem de aguentar o PIOR caso: `max_count`
- *   voltas vezes o peso do ciclo, mais UMA passada pelo próprio `repeat` — a que
- *   acha `taken >= total` e sai pela saída `done`. Dois `repeat` no mesmo ciclo
- *   (aninhados) MULTIPLICAM as voltas entre si; nunca somam.
- *
- * O peso de uma volta é a soma dos nós do componente — upper bound, a mesma
- * doutrina conservadora do `ponytail` de `analyzeCondensedPaths`: nunca aceita um
- * grafo que morre; pode recusar um a mais.
- *
- * Ciclo SEM `repeat` continua valendo só o piso: quantas voltas ele dá não está
- * declarado em lugar nenhum (depende da resposta), e o teto prefere não inventar
- * número.
  */
 export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
   const semCiclo: CustoNoMotorDoFluxo = { total: 0, cicloDeRepeat: null };
@@ -794,10 +665,7 @@ export function custoNoMotorDoFluxo(graph: FlowGraph): CustoNoMotorDoFluxo {
 
 /**
  * Toda saída declarada do nó precisa levar a algum lugar, e a mensagem nomeia
- * QUAL ficou solta. Serve tanto ao `condition` por regra quanto ao
- * `ai_classify` migrado: a pergunta é a mesma — "existe aresta para este
- * ramo?" — e escrevê-la duas vezes é como a cobertura de classes ficou para
- * trás quando os ramos nasceram.
+ * QUAL ficou solta.
  */
 function cobrirRamos(
   node: FlowNode,
@@ -827,15 +695,7 @@ function cobrirRamos(
 
 /**
  * #2065 — nó `move_lead` sem etapa de destino, ou com uma etapa que não existe
- * mais / está arquivada. Mesma régua da `conferirRegras` logo abaixo (e o mesmo
- * `ContextoDoPublish.etapas`, lido por quem publica): o que só o banco sabe chega
- * injetado, nunca adivinhado. Sem `contexto.etapas` a conferência não roda — ela
- * recusa o que é visível, não o que é incerto.
- *
- * Etapa de perda exige motivo da perda no próprio bloco: sem ele o motor seria
- * recusado com 422 (`lost_reason_required`) e o fluxo seguiria como se o card
- * tivesse andado. Etapa que NÃO é de perda publica sem motivo — e aceita o
- * motivo mesmo assim, para não reprovar rascunho que trocou de destino.
+ * mais / está arquivada.
  */
 function conferirEtapaDestino(
   node: Extract<FlowNode, { type: 'move_lead' }>,
@@ -894,8 +754,7 @@ function conferirEtapaDestino(
 
 /**
  * #2065 — nó `edit_lead_tag` sem tag (lista vazia ou com tag em branco). O
- * schema aceita, porque o rascunho tem de salvar trabalho pela metade; publicado,
- * um nó que não grava nada é mentira de interface.
+ * schema aceita, porque o rascunho tem de salvar trabalho pela metade;
  */
 function conferirTags(
   node: Extract<FlowNode, { type: 'edit_lead_tag' }>,
@@ -913,15 +772,7 @@ function conferirTags(
 
 /**
  * Uma regra de condição que não pode decidir nada. O rascunho aceita todas estas
- * formas — trabalho pela metade precisa salvar —, mas publicada cada uma é uma
- * saída que nunca é tomada ou que é tomada sempre, com cara de regra pronta:
- * - valor vazio: `eq` nunca casa e `neq` sempre casa;
- * - passos que não é número: maior/menor nunca é verdadeiro;
- * - etapa que não é `stage_id` de etapa ativa: o motor compara o id, então o
- *   nome digitado ("PAGO", fluxo anterior ao seletor) nunca casa, e etapa
- *   arquivada não tem negócio nenhum dentro.
- * Vale nos DOIS modos do nó: nenhuma destas formas funciona em fluxo antigo
- * também, então recusá-las não reprova nada que esteja decidindo de verdade.
+ * formas — trabalho pela metade precisa salvar —, mas publicada cada uma é uma …
  */
 function conferirRegras(
   node: Extract<FlowNode, { type: 'condition' }>,
@@ -937,8 +788,7 @@ function conferirRegras(
     const valor = String(check.value).trim();
 
     // A regra de DATA é conferida antes: o "valor" dela é um prazo em dias, e
-    // `0` — o caso mais comum, "hoje ou já passou" — não pode cair no
-    // `empty_check_value` nem no `check_value_not_number`.
+    // `0` — o caso mais comum, "hoje ou já passou" — não pode cair no …
     if (check.field === 'lead_date') {
       const chave = (check.key ?? '').trim();
       if (chave === '') {
@@ -966,9 +816,7 @@ function conferirRegras(
       errors.push({ ...ancora, code: 'empty_check_value', message: `${regra} without a value: fill it in or remove the rule.` });
       return;
     }
-    // A pergunta é "o motor consegue comparar isto?", não "é inteiro?": ele
-    // compara passos como número, e um valor que vira número (inclusive escrito
-    // como texto) decide de verdade. Recusar 2.5 seria recusar o que funciona.
+    // A pergunta é "o motor consegue comparar isto?", não "é inteiro?":
     if (check.field === 'steps_taken' && !Number.isFinite(Number(valor))) {
       errors.push({
         ...ancora,
@@ -1087,26 +935,12 @@ export function validateFlowForPublish(
     }
 
     // A SEGUNDA ponta do teto (#2965): o do MOTOR. O caminho LINEAR que custa mais
-    // ticks do que o relógio consegue dar publicava e morria no meio — a inscrição
-    // fechava com `cancel_reason = 'max_steps'` sem gravar as últimas caixas nem
-    // chegar ao fim (medido pelo mantenedor: 14 toques × mensagem+tag+tag+espera
-    // somam 86 ticks e o teto do motor é 80).
-    //
-    // A #2977 fechou a fronteira que este PR tinha deixado: o custo de um ciclo
-    // de `repeat` não é "depende das voltas do lead" — é `max_count` vezes o peso
-    // do ciclo, e o teto do motor tem de aguentar o pior caso (o número de voltas
-    // sai da resposta do lead, `node-handlers.ts`, e o publish não manda nele).
-    // A soma também SEGUE pelos sucessores do ciclo, então a cauda que só se
-    // alcança depois do `repeat` volta a contar.
-    // O roteiro de atendimento continua fora: quem o conduz é o motor do TURNO
-    // (`atendimento.ts`, com o teto próprio), não o relógio.
+    // ticks do que o relógio consegue dar publicava e morria no meio — a inscrição …
     if (surface !== 'atendimento') {
       const { total: custoNoMotor, cicloDeRepeat } = custoNoMotorDoFluxo(graph);
       if (custoNoMotor > TETO_DE_PASSOS_DO_MOTOR) {
         // A caixa é nomeada pelo RÓTULO que a pessoa vê no editor, não pelo id
-        // interno (`repeat-3`). E só cita o repeat que está no caminho que estoura
-        // e dá mais de uma volta: com 1 volta, "reduza as voltas" é um conselho
-        // impossível — quem estoura é a cadência.
+        // interno (`repeat-3`).
         const repeatQuePesa = cicloDeRepeat && cicloDeRepeat.voltas > 1 ? cicloDeRepeat : null;
         const rotuloDoRepeat = repeatQuePesa
           ? graph.nodes.find((n) => n.id === repeatQuePesa.node_id)?.label ?? repeatQuePesa.node_id
@@ -1123,9 +957,7 @@ export function validateFlowForPublish(
   }
 
   // Espera imune é para cadência LONGA. Uma imune de dez minutos prende um lead
-  // no meio da conversa: ele responde, e nada no motor encurta a espera — que é
-  // exatamente o que a imunidade promete, e exatamente o que ninguém quer num
-  // intervalo curto. O piso é o mesmo 24h que já separa espera curta de longa.
+  // no meio da conversa:
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'wait') continue;
     const cfg = node.config;
@@ -1140,9 +972,7 @@ export function validateFlowForPublish(
   }
 
   // Espera com horário: o rascunho aceita o horário torto (o painel grava a cada
-  // clique — ver `horarioDaEsperaSchema`), a publicação não. Um horário que não
-  // dá para obedecer viraria "sem horário" no motor, e o toque sairia de
-  // madrugada com a tela dizendo o contrário.
+  // clique — ver `horarioDaEsperaSchema`), a publicação não.
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'wait' || node.config.mode !== 'fixed') continue;
     const horario = node.config.ate_o_horario;
@@ -1155,9 +985,7 @@ export function validateFlowForPublish(
   }
 
   // Cobertura por ramo — SÓ no modo 'per_check'. É deliberado que o modo
-  // combinado fique de fora: hoje nenhuma regra exige aresta por resultado num
-  // nó de condição, e passar a exigir reprovaria no publish fluxos v1 que estão
-  // rodando. Regra nova só vale para a forma nova.
+  // combinado fique de fora:
   for (const node of [...nodes].sort(byId)) {
     if (node.type !== 'condition' || node.config.branching !== 'per_check') continue;
     const outgoing = outEdges.get(node.id) ?? [];
@@ -1170,8 +998,7 @@ export function validateFlowForPublish(
   }
 
   // #2065 — os nós de ação nascem sem destino (o rascunho valida só a forma) e
-  // é AQUI que a escolha passa a ser obrigatória: publicar um nó que não move
-  // nem grava nada seria dizer à pessoa que o fluxo faz o que ele não faz.
+  // é AQUI que a escolha passa a ser obrigatória:
   for (const node of [...nodes].sort(byId)) {
     if (node.type === 'move_lead') conferirEtapaDestino(node, contexto, errors);
     if (node.type === 'edit_lead_tag') conferirTags(node, errors);
@@ -1248,11 +1075,7 @@ export function validateFlowForPublish(
   }
 
   // cycle_without_wait — exact, not an approximation: a directed cycle with no
-  // sufficient-wait node exists IFF removing every sufficient-wait node still
-  // leaves a cycle (SCC with >1 node, or a self-loop) in the remaining
-  // subgraph. Runs independently of trigger reachability — a node can carry
-  // both unreachable_node and cycle_without_wait at once; that's intentional,
-  // each signal is independently actionable for the editor UI.
+  // sufficient-wait node exists IFF removing every sufficient-wait node still …
   const sufficientWaitIds = new Set(nodes.filter(isSufficientWaitNode).map((n) => n.id));
   const remainingIds = nodes.map((n) => n.id).filter((id) => !sufficientWaitIds.has(id));
   const remainingEdges = edges.filter(

@@ -1,13 +1,6 @@
 /**
  * A VISÃO GERAL DO DONO em /admin/cobranca (spec da cobrança do revendedor
- * §7a, §9, §13 anti-morte). Três perguntas, sem pulso gravado — tudo derivado:
- *   - o que falta até a primeira cobrança de verdade (checklist, com o
- *     próximo passo e onde fazê-lo);
- *   - a cobrança está viva? (último aviso do provedor; última leitura
- *     bem-sucedida = max(relida_em) do MESMO conjunto que o cron relê);
- *   - o que é problema do dono (chave que parou, cobrança dupla, pagamento de
- *     assinatura cancelada, avisos que não acharam empresa).
- * Leitura que falha LANÇA: a tela não diz "tudo certo" do que não leu.
+ * §7a, §9, §13 anti-morte).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -102,9 +95,7 @@ export async function lerVisaoGeral(admin: SupabaseClient): Promise<DadosDaVisao
     ultimoAvisoEm: (aviso.data as { received_at: string } | null)?.received_at ?? null,
     ultimaLeituraEm: relidas.at(-1) ?? null,
     // Checkout concluído em teste grátis também conta: a Stripe só cobra quando o
-    // teste acaba (14 dias por padrão), e o passo não pode ficar desmarcado até lá.
-    // No Asaas, NÃO: o Assinar cria a assinatura ACTIVE sem pagamento nenhum, e o
-    // clique de quem fechou a fatura sem pagar passaria por compra.
+    // teste acaba (14 dias por padrão), e o passo não pode ficar desmarcado até lá. …
     compraConcluida: assinaturas.some(
       (a) => a.estado === "ativa" || (a.estado === "trial" && a.assinaturas_vivas > 0 && a.provedor !== "asaas"),
     ),
@@ -143,10 +134,7 @@ export function montarChecklist(d: DadosDaVisaoGeral): PassoDoChecklist[] {
     },
     {
       id: "aviso",
-      // Prova, não promessa: só o primeiro aviso VÁLIDO marca o passo. Na Stripe, a
-      // compra concluída também (sobrevive à poda de 90 dias do arquivo de avisos);
-      // no Asaas, não: a releitura do cron ativa sem aviso nenhum, e um aviso
-      // cadastrado à mão com o token errado passaria por pronto.
+      // Prova, não promessa: só o primeiro aviso VÁLIDO marca o passo.
       feito: d.ultimoAvisoEm !== null || (!asaas && d.compraConcluida),
       titulo: "Receive the first payment notification",
       comoFazer: asaas

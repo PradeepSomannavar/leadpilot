@@ -26,24 +26,15 @@ export const REFERENCIAS_DE_AVISO = {
   agent_case: { tabela: "agent_cases", papel: "agent", rotulo: "Open conversation", href: (id: string) => `/app/ai/cases?caso=${id}` },
   proposal: { tabela: "crm_proposals", papel: "agent", rotulo: "Open proposal", href: (id: string) => `/app/proposals/${id}` },
   // O PONTEIRO do fluxo, não a inscrição: o aviso de `followup_sem_agente` é
-  // sobre um fluxo que não tem inscrição nenhuma — é exatamente essa a queixa.
-  // `manager` é a mesma régua da aba Fluxos (`canWrite` em FlowsList).
+  // sobre um fluxo que não tem inscrição nenhuma — é exatamente essa a queixa. …
   followup_flow: { tabela: "followup_flow_pointers", papel: "manager", rotulo: "Open the flow", href: (id: string) => `/app/ai/followups/${id}` },
   // A credencial do provedor que ficou sem saldo (`lib/agent-engine/queue/espera-de-saldo.ts`).
-  // O remédio é recarregar na conta do provedor, fora do CRM; a tela de
-  // credenciais é onde se confere QUAL chave é, e onde se troca por outra.
+  // O remédio é recarregar na conta do provedor, fora do CRM;
   ai_provider_credential: { tabela: "ai_provider_credentials", papel: "admin", rotulo: "Review credential", href: () => "/app/ai/credentials" },
-  // (migration 0655, issue #2529) A tarefa que vence ou que já venceu: o aviso
-  // de prazo leva ao TRABALHO que pede gente, e a lista de tarefas é onde ele
-  // está (o mesmo destino do push de tarefa criada, em
-  // `lib/tarefas/criar-tarefa.ts`). Sem referência o botão cairia na Central,
-  // meio caminho — quem recebe o aviso já está nela.
+  // (migration 0655, issue #2529) A tarefa que vence ou que já venceu:
   task: { tabela: "crm_tasks", papel: "agent", rotulo: "Open task", href: () => "/app/tasks" },
   // Doc 301 = B: o run em que a automação SEGUROU o que fala com o cliente
-  // porque a IA mexeu no modo assistido (`lib/automation/parada-no-assistido.ts`).
-  // O botão de disparar mora na própria Central; este leva à aba Atividade, onde
-  // o run mostra o que rodou e o que ficou parado. `manager`: a mesma régua da
-  // tela de Webhooks e da rota que dispara.
+  // porque a IA mexeu no modo assistido (`lib/automation/parada-no-assistido.ts`). …
   automation_rule_run: { tabela: "automation_rule_runs", papel: "manager", rotulo: "View in automations activity", href: () => "/app/webhooks?aba=atividade" },
 } satisfies Record<string, Alvo>;
 
@@ -59,10 +50,7 @@ export const POLITICAS_DE_AVISO = {
   // o id do caso — nunca é genérico.
   case_stale: { refs: ["agent_case"], orientacao: "Open the conversation and say what to do: close it, ask the client for information, or hand it off to a person." },
   // Aponta para o FLUXO, e não para a tela de agentes onde mora o conserto, por
-  // uma razão só: a organização pode ter vários agentes, e nenhum deles é "o"
-  // agente deste fluxo — é justamente isso que falta. O botão leva a quem o
-  // aviso é sobre; o passo que conserta está escrito no corpo, com as três
-  // telas na ordem.
+  // uma razão só:
   followup_sem_agente: { refs: ["followup_flow"], orientacao: "Open the agent that handles this number, turn on this flow under «follow-ups it arms» and publish the version." },
   appointment_outcome_required:{refs:["appointment"],orientacao:"Open the appointment and confirm attendance."},
   appointment_recovery_review:{refs:["appointment"],orientacao:"Check the reason and choose the next step on the appointment."},
@@ -76,9 +64,7 @@ export const POLITICAS_DE_AVISO = {
   budget_exceeded: { refs: ["ai_budget", "plano"], orientacao: "Ask the manager to review the AI limit and usage." },
   budget_warning: { refs: ["ai_budget"], orientacao: "Ask the manager to review the AI limit and usage." },
   // `conversation` primeiro porque é o que o produtor grava hoje (o corpo do
-  // aviso ficou CURTO e o contexto foi para dentro da conversa, onde a RLS o
-  // protege). `contact` continua na lista por causa dos itens de clone antigo,
-  // gravados antes da troca — tirá-lo faria aqueles avisos perderem o destino.
+  // aviso ficou CURTO e o contexto foi para dentro da conversa, onde a RLS o …
   handoff: { refs: ["conversation", "contact"], orientacao: "Open the conversation: the card at the end of the thread says why the AI handed it off, what it already tried, and whether the client was notified." },
   promotion_review: { refs: [], orientacao: "In the assistant evolution, check the available proposals. This alert doesn't identify a specific proposal.", geral: EVOLUCAO },
   judge_unaligned: { refs: [], orientacao: "In the assistant evolution, check the quality evaluation. This alert doesn't identify a specific evaluation.", geral: EVOLUCAO },
@@ -91,38 +77,20 @@ export const POLITICAS_DE_AVISO = {
   message_send_stuck: { refs: ["conversation"], orientacao: "Check the reply that didn't arrive before deciding whether you need to send it again." },
   midia_nao_lida: { refs: [], orientacao: "Ask the manager to review the provider and credentials for reading photos and audio.", geral: { papel: "manager", href: "/app/ai/providers", rotulo: "Review AI providers" } },
   channel_template_review: { refs: [], orientacao: "Check the templates in the WhatsApp via Partner connection. This alert doesn't identify a specific template.", geral: { papel: "admin", href: "/app/connections?aba=parceiro&sub=templates", rotulo: "Review channel templates" } },
-  // (migration 9327, issue #3635) O mesmo evento no canal OFICIAL DIRETO. O
-  // `ref_kind='channel_session'` do produtor é o que responde "QUAL conexão" —
-  // a empresa pode ter dois números com modelos homônimos —, e o destino geral
-  // é a sub-aba de modelos da aba oficial, não a do parceiro: o modelo reprovado
-  // se conserta lá, e mandar para a outra aba é um aviso que leva ao lugar errado.
+  // (migration 9327, issue #3635) O mesmo evento no canal OFICIAL DIRETO.
   channel_template_review_direct: { refs: ["channel_session"], orientacao: "Open Connections › Official channel templates: the rejected template needs a text fix before going back to review.", geral: { papel: "admin", href: "/app/connections?aba=oficial&sub=templates", rotulo: "Review official channel templates" } },
   channel_number_alert: { refs: ["channel_session"], orientacao: "Ask an administrator to review the number's status in Connections.", geral: CONEXOES },
   // Sem `geral`, ao contrário do vizinho acima: o `canal-mudo-watcher` SEMPRE
-  // nasce apontando para a conexão que ficou muda (`ref_kind: channel_session`),
-  // nunca genérico — quem emite sem referência é uma ponte de canal que este
-  // aviso não tem. Um contexto geral aqui seria caminho que nunca executa.
-  // A orientação evita "revisar a conexão": nada caiu, e o conserto é um clique
-  // de autorização em Conexões — dizer "revisar" mandaria procurar um defeito.
+  // nasce apontando para a conexão que ficou muda (`ref_kind:
   canal_mudo_sem_numero: { refs: ["channel_session"], orientacao: "Ask an administrator to authorize the test numbers in Connections or open the channel to the public." },
   // Sem `geral`, pelo mesmo motivo do vizinho acima: o item nasce SEMPRE
-  // apontando para a conexão que foi pausada (`ref_kind: channel_session`).
-  // Nada quebrou, então a orientação não manda "revisar" — manda retomar a
-  // pausa, que é o único clique que devolve o canal ao ar. E o aviso fecha
-  // sozinho quando isso acontecer.
+  // apontando para a conexão que foi pausada (`ref_kind:
   canal_pausado: { refs: ["channel_session"], orientacao: "If this channel needs to go back in service, resume the pause in Connections — this notice resolves itself once the pause is lifted." },
   promise_unfulfilled: { refs: ["conversation"], orientacao: "Check the appointment described and define who's responsible." },
   contact_proposal_expired: { refs: ["organization"], orientacao: "The suggestion expired. If the information is still relevant, confirm it with the client before editing their record." },
   conhecimento_nao_indexado: { refs: ["ai_knowledge_source"], orientacao: "Ask the manager to review the material and the reason for the failure in the knowledge base." },
   // Aponta para o CONTATO, e não para a chamada: a ficha do contato é onde mora
-  // o botão de ligar (`components/voice/DialButton.tsx`), então "abrir o
-  // contexto" e "fazer o que o aviso pede" viram o mesmo clique. Uma tela de
-  // detalhe da ligação mostraria o registro de algo que já acabou e deixaria a
-  // ação — retornar — a mais dois passos de distância.
-  //
-  // Chamada de número que não casou com contato nenhum entra sem referência e
-  // cai em "sem destino" com a orientação abaixo: o telefone está no corpo do
-  // aviso, escrito pelo worker.
+  // o botão de ligar (`components/voice/DialButton.tsx`), então "abrir o …
   voice_call_missed: { refs: ["contact"], orientacao: "Call back when you can — the caller wasn't answered." },
   proposal_expired_notice: {
     refs: ["proposal"],
@@ -137,9 +105,7 @@ export const POLITICAS_DE_AVISO = {
     orientacao: "A promised proposal expired without the proposal being created. Open the deal and put together the draft.",
   },
   // Leva AO CASO (`REFERENCIAS_DE_AVISO.agent_case` já aponta para
-  // `/app/ai/cases?caso=<id>`), e não a uma tela genérica de conexões: o que
-  // está pendente é o ATENDIMENTO, e quem abre o aviso precisa cair nele. A
-  // conferência da conexão é o segundo passo, e vai na orientação.
+  // `/app/ai/cases?caso=<id>`), e não a uma tela genérica de
   aviso_de_caso_nao_entregue: { refs: ["agent_case"], orientacao: "This conversation's alert didn't go out on WhatsApp. Open the conversation — it's still waiting — and check the alert connection in Settings." },
   // O Jev percebeu o pedido NA conversa (`lib/ai/decisao/pedidos.ts`): o botão
   // leva a ela, onde está o que o cliente escreveu — a Central não o repete.
@@ -153,44 +119,28 @@ export const POLITICAS_DE_AVISO = {
     orientacao: "The AI drafted this proposal — confirm the suggested template (or choose another) and check that every item has a price before sending.",
   },
   // A revisão depois da reativação (`fn_reativar_organizacao`). Nasce SEM
-  // referência: o aviso é sobre N conversas, não sobre uma, e com
-  // `ref_kind='organization'` o resolvedor não chegaria ao Inbox. O Inbox não
-  // tem parâmetro de aba na URL (`app/app/inbox/page.tsx` só lê `id` e
-  // `rascunho`), por isso o botão leva ao Inbox e a orientação nomeia as abas.
-  // As DUAS: numa empresa com IA, a conversa sem dono e sem silêncio é
-  // classificada como `automatico` (comando-da-conversa.ts) e só cai na Fila
-  // quando a empresa não tem atendimento automático.
-  // 0583: o aviso também nasce SEM conversa (agendamento de disparo único
-  // desligado, passo de follow-up descartado). A fila deles é a de
-  // IA › Follow-ups (QueueTab lê cron_jobs); a orientação nomeia os dois lugares.
+  // referência:
   org_reativada: {
     refs: [],
     orientacao: "The AI didn't reply and won't reply on its own to conversations that arrived during the suspension: open the Inbox and look for them in the Queue and Automatic tabs. The appointments and follow-up steps this alert mentions don't come back on their own either: check AI › Follow-ups.",
     geral: { papel: "agent", href: "/app/inbox", rotulo: "Open the Inbox" },
   },
   // A cobrança do revendedor (spec cobrança §2.5). Os avisos da régua nascem
-  // SEM referência e vão pelo `geral`; o de 80% do teto de IA nasce com
-  // `ref_kind='plano'` e usa o ramo de `plano` do resolvedor. Os dois levam ao
-  // mesmo lugar — Plano e cobrança, onde está o "Pagar agora" — e só quem
-  // administra a empresa chega lá (a entrada do menu é `minRole: "admin"`).
+  // SEM referência e vão pelo `geral`;
   cobranca: {
     refs: ["plano"],
     orientacao:
       "Open Plan and billing: that's where the payment link, card change and plan change are. Only whoever manages the company sees that screen.",
     geral: { papel: "admin", href: "/app/settings/billing", rotulo: "Open plan and billing" },
   },
-  // A troca do e-mail de login pelo admin da plataforma. Sem referência: o
-  // aviso não leva o id da pessoa (a Central é lida por toda a empresa), e
-  // quem precisa conferir é quem administra a equipe.
+  // A troca do e-mail de login pelo admin da plataforma. Sem referência:
   email_de_login_trocado: {
     refs: [],
     orientacao: "Confirm with the person that they recognize the change. If they don't, talk to whoever manages the server.",
     geral: { papel: "admin", href: "/app/team", rotulo: "Open the team" },
   },
   // Os dois avisos de prazo de tarefa (#2529) levam à tarefa, e a orientação
-  // diz as DUAS saídas possíveis — concluir ou reagendar — porque as duas são
-  // conclusões legítimas do aviso: ele não pede que a pessoa se desculpe pelo
-  // atraso, pede que o prazo volte a ser verdade.
+  // diz as DUAS saídas possíveis — concluir ou reagendar — porque as duas são …
   task_due: {
     refs: ["task"],
     orientacao: "Open the task and complete it before the deadline — or reschedule now, if you can already see it won't fit.",
@@ -200,37 +150,20 @@ export const POLITICAS_DE_AVISO = {
     orientacao: "The task passed its due date without being completed. Open it and complete it, or reschedule the deadline if it's no longer possible.",
   },
   // Spec 32. O resumo nasce SEMPRE apontando para a conexão (`ref_kind: channel_session`),
-  // como o `canal_pausado` e o `canal_mudo_sem_numero` — por isso sem `geral`. Papel
-  // admin pela entrada `channel_session` de REFERENCIAS_DE_AVISO: é a conexão e o
-  // histórico dela que o administrador confere, não a conversa de um cliente.
+  // como o `canal_pausado` e o `canal_mudo_sem_numero` — por isso sem `geral`.
   recuperacao_da_queda: { refs: ["channel_session"], orientacao: "Check in Connections whether the number is back and whether the history from the downtime came in as expected." },
   // Spec 32. Nasce SEMPRE com `ref_kind: conversation` (a conversa recuperada), como o
-  // `message_send_stuck` e o `promise_unfulfilled`. Papel agent pela entrada
-  // `conversation`: quem pode ver a conversa pode responder; não há "dono" a quem
-  // mandar, porque a conversa recuperada pode não ter responsável.
+  // `message_send_stuck` e o `promise_unfulfilled`.
   cliente_sem_resposta_na_queda: { refs: ["conversation"], orientacao: "Open the conversation and reply to the customer — they wrote while the number was down." },
   // (migration 9027, issue #3371) O aviso nasce SEM referência: o que o conserta
-  // não é uma linha do banco, é o login da conta — e o login mora na tela de
-  // Credenciais. O botão diz o que fazer ("Reconectar"), não "revisar", porque
-  // nada há para inspecionar: a conta precisa ser conectada de novo.
+  // não é uma linha do banco, é o login da conta — e o login mora na tela de …
   assinatura_desconectada: { refs: [], orientacao: "The account that pays for the subscription rejected the login. Reconnect in AI › Credentials; this alert resolves itself when the login comes back.", geral: { papel: "admin", href: "/app/ai/credentials", rotulo: "Reconnect the subscription" } },
   // `conversation`: a apresentação do catálogo interrompida
-  // (`lib/catalogo/retomada-de-apresentacao.ts`) nasce `other` apontando para a
-  // conversa. Nenhum kind de conversa existente diz o que ela diz, e o
-  // `message_send_stuck` cala o aviso de automação aberto na mesma janela. A porta
-  // passa pela MESMA conferência dos outros kinds: RLS de `conversations` no
-  // client da request, papel `agent` da entrada `conversation`.
+  // (`lib/catalogo/retomada-de-apresentacao.ts`) nasce `other` apontando para a …
   other: { refs: ["agenda_reminder_sender", "lead", "conversation", "channel_session", "appointment", "ai_agent", "ai_provider_credential", "agent_case", "automation_rule_run"], orientacao: "Check the situation described in this notification with the person responsible." },
 } satisfies Record<InboxKind, Politica>;
 
-/**
- * Quando o rótulo do BOTÃO depende do aviso, não do alvo.
- *
- * `REFERENCIAS_DE_AVISO.contact` diz "Ver contato" — certo para um aviso que
- * pede conferência, errado para um que pede AÇÃO. Numa chamada perdida o botão
- * tem de dizer o que a pessoa vai fazer ao clicar; "ver contato" transforma um
- * pedido em um convite a olhar.
- */
+/** Quando o rótulo do BOTÃO depende do aviso, não do alvo. */
 const ROTULO_POR_KIND: Record<string, string> = {
   message_send_stuck: "Open an affected conversation",
   proposta_travada: "Open proposal",
@@ -259,9 +192,7 @@ function semPermissao(minimo: Role): DestinoDoAviso {
 
 /**
  * Recebe EXCLUSIVAMENTE o client autenticado da request. A RLS é dona da regra
- * own/own_and_unassigned, inclusive em suporte; existência via admin não basta.
- * Uma consulta por tipo, não por aviso. Erro, ausência e referência externa não
- * revelam existência nem liberam URL. Não há escrita ou resolução automática.
+ * own/own_and_unassigned, inclusive em suporte;
  */
 export async function resolverDestinosDosAvisos<T extends ReferenciaDoAviso>(
   leitor: SupabaseClient, organizationId: string, papel: Role, itens: T[],
@@ -337,18 +268,13 @@ export async function resolverDestinosDosAvisos<T extends ReferenciaDoAviso>(
 
 /**
  * O papel mínimo para enxergar a Central de avisos: a lista, o contador do sino,
- * o resolver de um aviso e o "Marcar todos resolvidos" exigem este papel, e o
- * push dos avisos (`lib/notifications/push-dos-avisos.ts`) usa o mesmo.
+ * o resolver de um aviso e o "Marcar todos resolvidos" exigem este papel, e o …
  */
 export const PAPEL_MINIMO_DA_CENTRAL: Role = "agent";
 
 /**
  * Quem ENXERGA um aviso da Central (migration 0689, doc de decisão 162): sem
- * `para_user_id` é da empresa inteira; com ele, só daquela pessoa. É o filtro
- * `.or()` do PostgREST que a lista, o contador do sino, o "Marcar todos
- * resolvidos" e o resolver de um aviso aplicam — os quatro com o mesmo texto,
- * para que o que a pessoa vê seja exatamente o que ela resolve. `userId` vem do
- * JWT validado (`requireRole` → `getUser`), nunca do corpo.
+ * `para_user_id` é da empresa inteira; com ele, só daquela pessoa.
  */
 export function avisoVisivelPara(userId: string): string {
   return `para_user_id.is.null,para_user_id.eq.${userId}`;

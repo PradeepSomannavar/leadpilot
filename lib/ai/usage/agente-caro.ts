@@ -1,24 +1,6 @@
 /**
  * Quando um agente merece o aviso de "contexto caro" no painel de Uso de IA
  * (#4123).
- *
- * O aviso nasce de um número medido, não de um palpite: a fatia das chamadas de
- * TURNO cuja entrada passou de 100 mil tokens no período. Acima desse limite o
- * Claude Haiku 5.5 cobra 5× pela chamada inteira
- * (`lib/ai/custo-escalonado.ts`), e a causa costuma ser a mesma — base de
- * conhecimento, ferramentas ou histórico grandes demais no prompt.
- *
- * ─── Por que a fatia, e por que um piso de amostra ─────────────────────────
- *
- * Um agente com duas chamadas, uma delas grande, teria "50%" e um aviso que não
- * significa nada. O piso (`MINIMO_DE_CHAMADAS_MEDIDAS`) segura o ruído; o
- * limite (`FATIA_DE_CHAMADAS_QUE_AVISA`) é o que a instalação real da issue
- * mostrou (34% das chamadas de turno acima de 100k): 20% é folgado o bastante
- * para não acusar quem só tem picos.
- *
- * O denominador são as chamadas de turno (`agent_turn` e `followup_turn` — a
- * mesma definição de "turno" de `fn_uso_de_ia`), contadas no banco com
- * `count: "exact"` — nunca somando linhas em JS, que pararia em `max_rows`.
  */
 import { LIMITE_DE_ENTRADA_EM_TOKENS } from "@/lib/ai/custo-escalonado";
 

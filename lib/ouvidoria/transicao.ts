@@ -1,43 +1,9 @@
-/**
- * OUVIDORIA — A TRANSIÇÃO DE STATUS (#3611, fatia 3).
- *
- * ─── Por que a régua mora aqui, e não na action ────────────────────────────
- *
- * Porque a pergunta "pode?" é uma conta sobre dois estados, e ela é a mesma na
- * tela (quais botões aparecem) e no servidor (o que é aceito). Escrita dentro da
- * action, a tela teria de repetir a conta para saber o que oferecer — e a cópia
- * da tela é a que ninguém corrige quando a do servidor muda. Aqui é função pura:
- * entra o status de hoje, o pedido e o motivo; sai "pode, com este motivo" ou
- * "não pode, por isto".
- *
- * ─── As três regras ────────────────────────────────────────────────────────
- *
- * 1. **Para frente, um degrau por vez.** `recebida → em_analise → concluida`.
- *    Pular (`recebida → concluida`) é recusado: uma manifestação marcada
- *    "concluída" sem nunca ter passado por análise não diz a quem reclamou que
- *    alguém a leu, e a trilha de auditoria ficaria com um buraco no meio.
- * 2. **Para trás, com motivo.** Reabrir (`concluida → em_analise` ou
- *    `concluida → recebida`) é legítimo — chegou informação nova, a resposta não
- *    resolveu —, mas exige um motivo escrito. O controle da issue é exatamente
- *    este: `concluida` não volta para `recebida` sem motivo. O motivo vai para a
- *    trilha (`api_audit_log.metadata`); não é coluna da tabela, e não é desta
- *    fatia criar uma (sem migration).
- * 3. **Nada para o mesmo lugar.** `X → X` não é transição: é um clique repetido.
- *    Aceitar gravaria uma linha de auditoria dizendo que algo mudou quando nada
- *    mudou — trilha que mente é pior que trilha curta.
- *
- * ─── Por que o motivo é medido em CARACTERES, com piso ─────────────────────
- *
- * `"ok"` não é motivo, e `" "` não é nada. O piso de `MOTIVO_MINIMO` existe para
- * o campo não virar um "salvar" com uma tecla. O teto existe pelo mesmo motivo
- * do teto do relato: acima disso o caso é anexo, que não é desta fatia.
- */
+/** OUVIDORIA — A TRANSIÇÃO DE STATUS (#3611, fatia 3). */
 import { STATUS_DA_OUVIDORIA, type StatusDaOuvidoria } from "./registro";
 
 /**
  * A ordem das etapas. O número NÃO é exibido em lugar nenhum — ele existe para a
- * régua ser uma comparação só, e não uma tabela de pares que envelhece quando
- * uma etapa nova entrar no CHECK.
+ * régua ser uma comparação só, e não uma tabela de pares que envelhece quando …
  */
 export const ORDEM_DO_STATUS: Record<StatusDaOuvidoria, number> = {
   recebida: 0,
@@ -75,17 +41,7 @@ export function ehStatusDaOuvidoria(v: unknown): v is StatusDaOuvidoria {
   return STATUS_DA_OUVIDORIA.some((s) => s === v);
 }
 
-/**
- * As transições que a TELA oferece a partir de `de` — e só elas.
- *
- * A tela não repete a régua: ela pergunta aqui. `reabertura: true` diz ao
- * formulário que aquele destino exige motivo, e é o mesmo sinal que
- * `conferirTransicao` usa para recusar. Se a régua mudar, os botões mudam junto,
- * porque são a mesma função.
- *
- * ⚠️ A ordem é a de leitura: primeiro o degrau para frente, depois as
- * reaberturas, do mais próximo ao mais distante.
- */
+/** As transições que a TELA oferece a partir de `de` — e só elas. */
 export function proximosStatus(
   de: StatusDaOuvidoria,
 ): Array<{ para: StatusDaOuvidoria; reabertura: boolean }> {
@@ -127,7 +83,6 @@ export function conferirTransicao(
   }
 
   // Avançar não pede motivo: o motivo de reabertura é sobre DESFAZER um
-  // encerramento. O que a pessoa escreveu aqui é ignorado de propósito, e o
-  // registro do avanço fica na trilha com `de`/`para`.
+  // encerramento.
   return { ok: true, de, para: pedido, motivo: null, reabertura: false };
 }

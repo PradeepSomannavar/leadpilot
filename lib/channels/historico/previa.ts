@@ -1,33 +1,6 @@
 /**
  * A PRÉVIA da importação do histórico do WhatsApp (#999): antes de importar,
  * quantas conversas, mensagens, áudios e imagens a janela traz.
- *
- * Mora aqui, e não na rota, porque fala com o servidor do canal: a rota não
- * nomeia o transporte (`pnpm lint:channels`).
- *
- * ─── Teto de custo ──────────────────────────────────────────────────────────
- *
- * A prévia roda dentro do pedido HTTP de quem clicou, então tem teto: no
- * máximo `TETO_DE_CHAMADAS_DA_PREVIA` chamadas ao canal. Primeiro anda a LISTA
- * de conversas inteira (barata: 50 por chamada), para o número de conversas
- * sair exato na maioria das contas; depois gasta o que sobra contando
- * mensagens. Se o teto acaba antes do fim, devolve o que contou com
- * `parcial: true`, e a tela lê "pelo menos".
- *
- * Mesmos critérios da rodada (`rodada.ts`): conversa entra se a última
- * mensagem é da janela ou se o canal não diz a data; grupo e status o cliente
- * já tira; reação e mensagem sem id não contam; a conversa só termina com
- * `lidas === 0`. Áudio e imagem pelo mesmo tipo que o mapeador marca como
- * `pendente` (`resolveMessageType`).
- *
- * ─── Escopo `so_crm` ────────────────────────────────────────────────────────
- *
- * Com `so_crm` a prévia conta só o que a rodada importaria: cada chat precisa
- * casar uma ficha viva (`fichaDoCrmParaOChat`), com os mesmos telefones que a
- * rodada usa. Resolver o @lid e ler a 1ª página de mensagens (onde estão os
- * `remoteJidAlt`) gastam do MESMO teto. Se a lista de conversas for cortada
- * pelo teto antes de se conferir fichas, a prévia sai com `conversas: 0` e
- * `parcial: true`: nenhum chat foi confirmado.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -98,11 +71,6 @@ export async function lerSessaoDoHistorico(
   return { guardarHistorico: lerGuardarHistorico(linha.metadata), nomeNoCanal: linha.waha_session_name ?? null };
 }
 
-/**
- * @param admin cliente administrador: só o escopo `so_crm` o usa (a ficha).
- * @param organizationId organização da importação; vem da conexão, nunca do corpo do pedido.
- * @param escopo `todos` (como sempre) ou `so_crm` (só chats com ficha viva).
- */
 export async function calcularPrevia(
   admin: SupabaseClient,
   organizationId: string,

@@ -1,7 +1,4 @@
-/** Busca complementar da política citada na candidata, antes da revisão.
- * Só leitura, sem embedding/LLM, e só no índice ativo de material que pode
- * provar uma oferta. O texto seleciona a consulta, nunca autoriza a resposta.
- */
+/** Busca complementar da política citada na candidata, antes da revisão. */
 import type { Queryable } from "../../queue/queue";
 import type { Logger } from "../../obs/logger";
 

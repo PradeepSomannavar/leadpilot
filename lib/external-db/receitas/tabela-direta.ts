@@ -1,24 +1,6 @@
 /**
  * Receita `tabela-direta`: lê uma TABELA PLANA do banco externo, uma linha por
- * item, uma coluna por dado. O administrador diz a tabela, a coluna do id, a
- * do título, e mapeia cada dado (rótulo → coluna, tipo, filtro).
- *
- * **Por que é genérica.** Não conhece imóvel, veículo nem curso. O nicho entra
- * pela configuração que o admin preenche na tela — o "JetEngine CCT" é um
- * MODELO que pré-preenche essa configuração (um clique), e vive em
- * `modelos-tabela-direta.ts` — fora do núcleo da receita.
- *
- * **O que a receita faz:**
- *  - `<tabela>` — lê a tabela informada pelo admin;
- *  - `<colunaId>` → `id`, `<colunaTitulo>` → `titulo`;
- *  - cada campo mapeado → sua coluna, na saída, pela chave;
- *  - opcional: `só mostrar quando <coluna> = <valor>` (ex.: `cct_status = publish`);
- *  - opcional: `esconder quando <coluna> in <valores>` (ex.: situação vendido).
- *
- * **O que a receita NÃO faz:** sem JOIN, sem taxonomia, sem categoria, sem foto
- * (é a R4). Todo valor entra por placeholder `?`; identificadores (tabela,
- * colunas, apelidos de saída) vão quotados com crase, depois de validados por
- * regex. Nunca concatenação.
+ * item, uma coluna por dado.
  */
 import { z } from "zod";
 
@@ -200,11 +182,7 @@ interface FixosDaReceita {
   esconder_quando?: EsconderQuandoTabelaDireta;
 }
 
-/**
- * A descrição dos FILTROS que a instância aceita, derivada dos fixos.
- *
- * É o que o agente precisa para não chutar o nome do filtro.
- */
+/** A descrição dos FILTROS que a instância aceita, derivada dos fixos. */
 export function descreverFiltrosDaInstanciaTabelaDireta(fixos: unknown): string {
   const f = (fixos ?? {}) as FixosDaReceita;
   const partes: string[] = [];
@@ -216,16 +194,7 @@ export function descreverFiltrosDaInstanciaTabelaDireta(fixos: unknown): string 
   return `available filters: ${partes.join("; ")}`;
 }
 
-/**
- * A busca bate com o mapeamento da instância?
- *
- * Três recusas, todas com frase legível:
- *  - a chave não existe no mapeamento → o agente inventou o nome;
- *  - a chave existe mas o filtro é "nenhum" → o dado está mapeado, mas não é
- *    filtrável;
- *  - o valor não é do tipo que o filtro pede → número para mínimo/máximo,
- *    texto para contém/igual.
- */
+/** A busca bate com o mapeamento da instância? */
 export function validarFiltrosDaBuscaTabelaDireta(fixos: unknown, busca: unknown): void {
   const f = (fixos ?? {}) as FixosDaReceita;
   const b = (busca ?? {}) as { filtros?: Record<string, string | number> };
@@ -272,8 +241,7 @@ export type FiltroDeCampoTabelaDireta = "nenhum" | "contem" | "igual" | "minimo"
 
 /**
  * A comparação numérica de um campo: o valor é texto, e o filtro de
- * mínimo/máximo compara como número. O PREÇO usa a conversão robusta
- * (o site grava "650.000,00"); os outros números usam CAST.
+ * mínimo/máximo compara como número.
  */
 function comparacaoNumerica(campo: CampoMapeadoTabelaDireta, alias: string): string {
   if (campo.tipo === "preco") {
@@ -387,10 +355,7 @@ export const RECEITA_TABELA_DIRETA: DefinicaoDeReceita = {
       }
     }
 
-    // ─── 4. O SQL ────────────────────────────────────────────────────────────
-    // Cada parte só entra quando tem texto, e sem espaço nas pontas: com a
-    // montagem intercalada de pedaços, sem junções nem filtros entrava um
-    // pedaço vazio entre espaços e saía "t  order by" com espaço duplo.
+    // Cada parte só entra quando tem texto, e sem espaço nas pontas:
     const where = clausulas.length > 0 ? `where ${clausulas.join(" and ")}` : "";
     const sql = [
       `select ${colunas.join(", ")}`,

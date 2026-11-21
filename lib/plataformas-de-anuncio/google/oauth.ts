@@ -1,15 +1,4 @@
-/**
- * O consentimento e o token do Google Ads — a parte pura.
- *
- * Irmão declarado de `lib/agenda/google/oauth.ts` — mesmas três armadilhas
- * (sem `prompt=consent` não vem `refresh_token`; a renovação não repete o
- * `refresh_token`; `expires_in` é relativo, não absoluto), mesma cura para
- * cada uma. Pede o escopo da API escolhida: `adwords` nas conexões legadas
- * ou `datamanager` na nova autorização. A escolha viaja no state assinado.
- *
- * Sem rede, sem `process.env` e sem relógio próprio — ver o cabeçalho do
- * irmão para o porquê.
- */
+/** O consentimento e o token do Google Ads — a parte pura. */
 
 import type { ApiDeConversaoGoogle } from "../types";
 
@@ -28,25 +17,13 @@ export interface AppDoGoogleAds {
   redirectUri: string;
 }
 
-/**
- * A URL para onde mandamos o admin da organização autorizar a conta de Ads.
- *
- * Lança quando o app não está configurado — mesma disciplina do irmão: quem
- * chama transforma isto no cartão "conectar o Google Ads ainda não está
- * configurado".
- */
+/** A URL para onde mandamos o admin da organização autorizar a conta de Ads. */
 export function montarUrlDeConsentimento(
   app: AppDoGoogleAds,
   opcoes: {
     state: string;
     api?: ApiDeConversaoGoogle;
-    /**
-     * Pede TAMBÉM o escopo do Google Ads na autorização do Data Manager (0436).
-     * É o que permite criar/listar ações de conversão e ler métricas de
-     * campanha — coisas que o Data Manager não faz. Só faz sentido quando a
-     * instalação tem developer token; sem ele, o escopo extra seria pedido à
-     * toa.
-     */
+    /** Pede TAMBÉM o escopo do Google Ads na autorização do Data Manager (0436). */
     incluirGoogleAds?: boolean;
   },
 ): string {

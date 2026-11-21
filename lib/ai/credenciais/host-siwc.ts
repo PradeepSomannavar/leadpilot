@@ -3,11 +3,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-/**
- * SIWC identifies the VPS separately from an OAuth client/account. Keep one
- * opaque host id in the installation-wide table so every tenant on this VPS
- * reuses it across sign-ins and restarts.
- */
+/** SIWC identifies the VPS separately from an OAuth client/account. */
 export async function lerOuCriarHostIdSiwc(admin: Admin): Promise<string | null> {
   const { data: existente } = await admin
     .from("platform_config")

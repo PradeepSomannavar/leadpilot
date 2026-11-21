@@ -1,36 +1,6 @@
 /**
  * AVISO AO VENDEDOR DONO — o cliente da carteira de A falou com B, e A precisa
  * saber (issue #2591, regra 3).
- *
- * ─── Por que é um consumidor de `message.received` e não um gatilho ─────────
- *
- * O efeito pedido é UM AVOISO INTERNO por cliente enquanto ele estiver em
- * aberto: tarefa para o dono, sem mensagem ao cliente, sem repetir a cada
- * mensagem. O `event_log` já entrega exatamente esse semântica — at-least-once,
- * com `consumed_by` gravando o que já foi tratado — e o módulo de tarefa
- * (`lib/tarefas/criar-tarefa.ts`) já cuida de gravar, auditar, registrar na
- * linha do tempo e dar o push ao responsável. Reescrever essas quatro coisas
- * aqui seria a segunda regra escrita em dois lugares, que diverge no primeiro
- * ajuste.
- *
- * ─── As três condições, e por que nesta ordem ────────────────────────────────
- *
- * 1. contato TEM carteira — sem dono nada muda (é o comportamento de hoje para
- *    toda instalação sem carteira);
- * 2. quem atende é OUTRA pessoa — dono atendendo não gera aviso, e conversa
- *    ainda sem responsável também não (ninguém "roubou" o cliente ainda);
- * 3. UMA tarefa por cliente enquanto houver aberta — a mesma mensagem
- *    reprocessada, ou um cliente que fala cinco vezes seguidas, não enche a
- *    lista do dono. A régua é `status in ('pending','in_progress')` do
- *    `crm_tasks`: `done`/`cancelled` liberam um aviso novo.
- *
- * A decisão é uma função PURA (`decidirAvisoDeCarteira`) porque é ela que
- * precisa de teste de mesa; o handler só busca os três fatos e obedece.
- *
- * ─── Organização em toda leitura ────────────────────────────────────────────
- *
- * O client é service-role e ignora RLS: `organization_id` junto em TODO `.eq`,
- * como em `lib/leads/aviso-de-etapa.handler.ts`.
  */
 import { portaDaAplicacao } from "@/lib/db";
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -44,8 +14,7 @@ export const CARTEIRA_AVISO_KEY = "carteira.aviso-ao-dono";
 
 /**
  * O título canônico (pt-BR) da tarefa. `{{contact.name}}` é o MESMO
- * placeholder que `interpolarTitulo` entende — a tradução tem de mantê-lo, ou
- * o nome do cliente some do título em espanhol.
+ * placeholder que `interpolarTitulo` entende — a tradução tem de mantê-lo, ou …
  */
 export const TITULO_DO_AVISO = "A client from your portfolio spoke with another rep: {{contact.name}}";
 
@@ -56,14 +25,7 @@ export type DecisaoDoAviso =
   | "dono_quem_atende"
   | "tarefa_ja_aberta";
 
-/**
- * A regra inteira, sem banco: dada as três condições, o que fazer.
- *
- * `tarefaAberta` chega como `false` na primeira passada (a consulta ao
- * `crm_tasks` só acontece quando as outras condições já permitem criar); o
- * handler chama de novo com o resultado da consulta. Duas chamadas do MESMO
- * predicado, nunca duas regras.
- */
+/** A regra inteira, sem banco: dada as três condições, o que fazer. */
 export function decidirAvisoDeCarteira(entrada: {
   donoId: string | null;
   atendenteId: string | null;

@@ -1,14 +1,4 @@
-/**
- * ENCAMINHAMENTO DE UMA MENSAGEM DE TEXTO AGENDADA.
- *
- * Usa o mesmo `sendMessageHandler` das campanhas e das automações: a guarda de
- * organização suspensa, o contato que pediu para não receber (`is_blocked`), a
- * janela do canal oficial e a auditoria do envio valem aqui também.
- *
- * O desfecho é `encaminhada`, nunca "enviada": o handler devolve a linha de
- * `messages`, e ela pode estar em `queued` esperando o canal. Quem diz se saiu é
- * o `status` dessa mensagem, lido pela tela através de `message_id`.
- */
+/** ENCAMINHAMENTO DE UMA MENSAGEM DE TEXTO AGENDADA. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
@@ -46,10 +36,6 @@ export async function sessaoEstaConectada(admin: SupabaseClient, organizationId:
 /**
  * Quem agendou ainda é da equipe, com papel de atendente ou acima? Conferido na
  * HORA do envio: quem saiu da empresa não continua mandando mensagem por ela.
- *
- * ponytail: confere o vínculo e o papel, não a visibilidade da conversa. A
- * conversa transferida continua mostrando o agendamento para quem a atende
- * agora (a leitura segue a RLS da conversa), e é essa pessoa quem cancela.
  */
 export async function autorAindaTemAcesso(admin: SupabaseClient, ag: AgendamentoParaEnvio): Promise<boolean> {
   if (!ag.created_by_user_id) return false;
@@ -73,8 +59,7 @@ export async function encaminharAgendamento(admin: SupabaseClient, ag: Agendamen
       serviceBoundary: boundary,
       actor: { type: "webhook_source", id: `scheduled:${ag.id}` },
       // O id da mensagem é o do agendamento: se a rodada cair depois do envio e
-      // antes de gravar o desfecho, a próxima reencontra a MESMA linha em vez de
-      // mandar de novo (o handler devolve a linha já enviada no 23505).
+      // antes de gravar o desfecho, a próxima reencontra a MESMA linha em vez de …
       internalMessageId: ag.id,
       requestId: chave,
     };

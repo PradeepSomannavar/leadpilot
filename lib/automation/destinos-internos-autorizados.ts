@@ -8,40 +8,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { semearLinhaDaInstalacao } from "@/lib/auth/politica-de-cadastro";
 
-/**
- * OS DESTINOS INTERNOS QUE O DONO DA INSTALAÇÃO AUTORIZA — decisão 22-d, #1004.
- *
- * ═══ Por que ela existe ═══
- *
- * O PR #964 fechou a saída para a rede de dentro: `assertSafeOutboundUrl`
- * (`outbound-url.ts`) recusa `localhost`, `127.`, `10.`, `192.168.`, `169.254.`
- * e `172.16/12` pelo TEXTO da URL, e `assertDestinoResolvidoSeguro`
- * (`outbound-ip.ts`) recusa o mesmo pelo IP que o nome resolve. A proteção
- * continua de pé — o que faltava era a válvula de quem PAGA a máquina.
- *
- * ═══ As quatro regras da decisão, e onde cada uma mora ═══
- *
- * 1. **Onde a lista mora:** `platform_settings.internal_destinations`, editada
- *    em `/admin/destinos-internos`. O `.env` (`IA_DESTINOS_INTERNOS_PERMITIDOS`)
- *    é só o PISO — ver `destinosInternosAutorizados()`.
- * 2. **Para quem ela vale:** só para destino configurado pela INSTALAÇÃO. Um
- *    endereço escolhido por uma ORGANIZAÇÃO passa pela régua de sempre, esteja
- *    ou não na lista — ver o parâmetro `origem` de `motivoDaRecusaDeDestino`.
- * 3. **O que ela dispensa, e só isso:** a recusa por endereço interno. Esquema,
- *    `https` em produção e literal IPv6 continuam sendo julgados pelo guarda de
- *    sempre.
- * 4. **Por endereço resolvido:** o que se compara com a lista é o IP que o
- *    nome resolve. Por isso a lista só aceita IPv4 e faixa CIDR — um NOME na
- *    lista não autorizaria nada, e só daria a impressão de que autoriza.
- *
- * ═══ Formato ═══
- *
- * Cada entrada é um IPv4 exato (`10.1.2.7`) ou uma faixa CIDR IPv4
- * (`10.1.0.0/16`). Entrada fora desse formato é IGNORADA na leitura, e ignorar
- * é RECUSAR (fail-closed): erro de digitação no `.env` não abre a rede por
- * acidente. A tela recusa a entrada inválida antes de gravar
- * (`entradaDeDestinoValida`), então pelo banco ela não chega.
- */
+/** OS DESTINOS INTERNOS QUE O DONO DA INSTALAÇÃO AUTORIZA — decisão 22-d, #1004. */
 
 /** Quem escolheu o endereço — é isso que decide se a lista vale (regra 2). */
 export type OrigemDoDestino = "instalacao" | "organizacao";
@@ -105,14 +72,7 @@ export function entradasDoPiso(bruto: string = env.IA_DESTINOS_INTERNOS_PERMITID
     .filter((e) => e !== "");
 }
 
-// ─── Leitura: o banco é a fonte, o `.env` é o piso ──────────────────────────
-//
 // Mesmo desenho de `lib/auth/politica-de-cadastro.ts`, e pelos mesmos motivos:
-// o memo mora em `globalThis` (o Next instancia o módulo mais de uma vez no
-// mesmo processo), a leitura NUNCA lança, e quando o banco não responde vale o
-// último valor lido com sucesso — só sem ele é que o piso entra. Uma lista que
-// o dono ESVAZIOU pela tela não pode voltar a valer o `.env` durante um soluço
-// do banco.
 
 const TTL_MS = 30_000;
 
@@ -199,17 +159,6 @@ async function lerDoBanco(): Promise<readonly string[] | null> {
 /**
  * O que a TELA precisa saber, e que `destinosInternosAutorizados()` não tem
  * como dizer: a lista veio do banco, ou é o piso do `.env`?
- *
- * Os dois estados renderizam a mesma lista e significam coisas opostas — "o
- * dono escreveu isto aqui" e "ninguém nunca abriu esta tela, e o que vale é o
- * arquivo do servidor". Sem a distinção, o dono abre a tela, vê o conteúdo do
- * `.env` e salva sem mudar nada, achando que confirmou; o que ele fez foi
- * congelar o piso no banco e desligar o `.env` para sempre. É a mesma
- * precedência que `/admin/google` explica com todas as letras na tela.
- *
- * `null` do banco não vira `null` aqui: leitura que FALHOU e leitura que
- * respondeu "nunca configurado" são indistinguíveis para quem edita, e a tela
- * de edição não é lugar de adivinhar — ela mostra o que vale agora.
  */
 export async function estadoDosDestinosInternos(): Promise<{
   readonly lista: readonly string[];
@@ -242,8 +191,7 @@ async function lerListaGravada(): Promise<readonly string[] | null> {
 
 /**
  * Grava a lista. Devolve `false` quando o banco recusou — quem chama transforma
- * isso em mensagem na tela, nunca em silêncio. Quem valida as entradas é quem
- * chama; aqui só entra o que já passou por `entradaDeDestinoValida`.
+ * isso em mensagem na tela, nunca em silêncio.
  */
 export async function gravarDestinosInternos(
   lista: readonly string[],
@@ -278,22 +226,7 @@ export async function gravarDestinosInternos(
 
 // ─── A régua de destino ─────────────────────────────────────────────────────
 
-/**
- * Por que este endereço não pode ser destino — ou `null` quando pode.
- *
- * Sem lista, ou com endereço escolhido por uma ORGANIZAÇÃO, é exatamente a
- * régua de antes: o guarda textual julga de graça o que dá para julgar sem
- * rede, e o de DNS paga a resolução para julgar o IP por trás do nome.
- *
- * Com a lista e endereço da INSTALAÇÃO, muda uma coisa só: o IP interno que a
- * lista cobre deixa de ser recusa. Tudo o mais continua como estava:
- *
- *   - o guarda textual roda inteiro, e só a recusa `private_host` é dispensada
- *     — esquema, `https` em produção e literal IPv6 seguem recusando;
- *   - TODO IP que o nome resolve é julgado. Interno e fora da lista é recusa,
- *     mesmo que outro IP do mesmo nome esteja dentro: meia autorização num
- *     destino é o jeito mais barato de furar uma autorização.
- */
+/** Por que este endereço não pode ser destino — ou `null` quando pode. */
 export async function motivoDaRecusaDeDestino(
   endereco: string,
   origem: OrigemDoDestino,
@@ -337,15 +270,7 @@ export async function motivoDaRecusaDeDestino(
 
 /**
  * `fetch` para um endereço escolhido por uma ORGANIZAÇÃO e chamado por um SDK
- * (o provedor personalizado, #1642). Cada requisição passa pela régua da
- * organização ANTES de a chave sair, e redirect não é seguido: um 3xx vira
- * recusa, porque um endpoint público que redireciona levaria a chamada, e a
- * chave, para a rede interna. Julgar a cada chamada, e não só no cadastro, é o
- * que pega o nome que passou a resolver para IP interno depois de validado.
- *
- * ponytail: entre o lookup daqui e o connect do fetch sobra a janela de um
- * segundo lookup (rebinding com TTL zero). Fechá-la pede fixar o IP resolvido
- * no dispatcher do undici, e isso vale para todo o egress, não só para este.
+ * (o provedor personalizado, #1642).
  */
 export function fetchParaDestinoDaOrganizacao(interno: typeof fetch = fetch): typeof fetch {
   return async (input, init) => {

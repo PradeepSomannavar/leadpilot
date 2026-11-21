@@ -21,9 +21,7 @@ export class ApiError extends Error {
     message?: string,
     /**
      * `true` quando a resposta NÃO trouxe o envelope da casa (proxy, HTML de
-     * erro): aí `message` é o corpo cru ou `HTTP <status>`, texto que não foi
-     * escrito para quem está na tela. Quem mostra `message` ao usuário confere
-     * isto antes.
+     * erro):
      */
     public readonly semEnvelope: boolean = false,
   ) {

@@ -1,22 +1,11 @@
 /**
  * Tabela de preços/promessas versionada com carga por ponteiro (F4-01; blueprint
- * 6.4/6.5, anti-"vendo por R$1"; CLAUDE.md regra dura nº 10). ESPELHA o padrão de
- * `agent/playbook.ts`: conteúdo em `promise_table_versions` (imutável — trigger no
- * banco veta UPDATE; mudança = versão nova); ponteiro ativo em
- * `promise_table_pointers`; trocar versão/rollback = mover o ponteiro, sem restart.
- *
- * A tabela é por ORG e carregada de fonte confiável (organization_id do contexto do
- * turno, nunca do body — regra dura nº 1). Sem ponteiro = org não fiscaliza
- * promessa (gate no-op) — opt-in por publicar uma tabela.
+ * 6.4/6.5, anti-"vendo por R$1"; CLAUDE.md regra dura nº 10).
  */
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
-/**
- * Valores estruturados PERMITIDOS. Cada campo é uma dimensão de risco comercial;
- * campo ausente = dimensão não fiscalizada (o operador liga o que importa à org).
- * knobs versionados, não constantes: moram no DB, trocam com o ponteiro.
- */
+/** Valores estruturados PERMITIDOS. Cada campo é uma dimensão de risco comercial; */
 export interface PromiseTable {
   /** Piso de preço em centavos: preço candidato ABAIXO disso → veto (anti-"R$1"). */
   minPriceCents?: number;
@@ -67,8 +56,7 @@ export async function insertPromiseTableVersion(
 
 /**
  * Move o ponteiro da org para uma versão — é O deploy e O rollback (sem restart).
- * A org vem DA VERSÃO no próprio SQL (fonte confiável): apontar para versão de
- * outra org é impossível por construção.
+ * A org vem DA VERSÃO no próprio SQL (fonte confiável):
  */
 export async function setPromiseTablePointer(
   db: pg.Pool,
@@ -90,8 +78,7 @@ export async function setPromiseTablePointer(
 
 /**
  * Resolve o ponteiro da org. Chamada sob o lock de cada tentativa de envio
- * (sem cache de processo): ponteiro movido = próxima tentativa já vê a versão nova.
- * Sem ponteiro → null (org não fiscaliza promessa; o gate vira no-op).
+ * (sem cache de processo):
  */
 export async function loadPromiseTable(db: Queryable, tenantId: string): Promise<LoadedPromiseTable | null> {
   const { rows } = await db.query<{ version_id: string; values: unknown }>(

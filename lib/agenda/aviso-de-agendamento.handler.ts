@@ -1,15 +1,6 @@
 /**
  * Adapter fino que pluga `aplicaAvisoDeAgendamento` (`./aviso-de-agendamento.ts`)
- * no dispatcher do `event_log` — o mesmo desenho do aviso de caso
- * (`lib/escalacao/aviso-ao-suporte.handler.ts`): a regra fica pura e testável,
- * aqui só há a ligação com o registry e os clients de produção.
- *
- * ⚠️ UM HANDLER PARA OS TRÊS EVENTOS, e não três. Marcar e cancelar são o mesmo
- * laço: o cancelamento precisa achar o aviso represado do mesmo agendamento, e
- * um consumidor separado abriria a porta para o dia em que só um é registrado.
- *
- * ⚠️ O `status` NUNCA é `error` por estado de mundo. O `catch` abaixo é a única
- * fonte de `error`, e existe para defeito de PROGRAMA.
+ * no dispatcher do `event_log` — o mesmo desenho do aviso de caso …
  */
 import { audit } from "@/lib/audit";
 import { criarPacingDoCanal } from "@/lib/agent-engine/pacing/ledger-supabase";

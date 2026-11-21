@@ -2,10 +2,7 @@
 
 /**
  * missing: algum item sem preço — PDF mostra "a definir", envio recusado.
- * catalog: todo item veio do catálogo (preço resolvido no servidor).
- * manual: preço presente, mas ao menos um item foi digitado à mão.
- * approved: fora desta onda — nenhum código aqui escreve este valor (ver
- * Global Constraints do plano C3).
+ * catalog:
  */
 export type PricingStatus = "missing" | "catalog" | "manual" | "approved";
 

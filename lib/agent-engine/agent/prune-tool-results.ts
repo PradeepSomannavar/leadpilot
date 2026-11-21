@@ -1,22 +1,6 @@
 /**
  * Pruning de tool results antigos (F3-10; blueprint achado 1.5 — o TERÇO que fecha a
- * tríade anti-context-rot: pruning + compaction (F3-07) + flush (F3-07)). Determinístico,
- * SEM LLM: tool results além de uma janela de N rodadas (turnos) do run são podados do
- * contexto e trocados por um STUB curto e referenciável — {tool, resumo dos args, 1 linha
- * de resultado}. O conteúdo DURÁVEL já foi para lead_notes pelo flush pré-compaction, então
- * nada de valor se perde: a informação segue recuperável via recall (F3-06).
- *
- * Onde opera: nas responseMessages do run do agente (a fita de tool-call/tool-result que o
- * AI SDK acumula) ANTES de serem reenviadas na chamada de fechamento (checkpoint) — é o
- * único ponto onde a fita inteira é re-serializada num prompt. Poda aqui = orçamento do
- * prompt de fechamento cai (achado do pruning: o histórico de tool results é o que mais
- * incha em runs com muitas leituras).
- *
- * Cache (regra dura 15/F2-17): opera SÓ no sufixo por-lead (as responseMessages do run),
- * NUNCA no prefixo estável (system/tools) — não invalida o cache org-wide.
- *
- * PII: o stub carrega dados do lead (é contexto pro modelo, o ponto), mas NUNCA vai a log —
- * esta função não loga; quem a chama também não ecoa o stub.
+ * tríade anti-context-rot: pruning + compaction (F3-07) + flush (F3-07)).
  */
 import type { ModelMessage } from '../edge/llm/run-model-call';
 import type { ToolResultPart } from 'ai';
@@ -27,14 +11,12 @@ import { CHARS_PER_TOKEN, countPayloadTokens } from '../edge/crm/get-lead-contex
 export interface PruneToolResultsKnobs {
   /**
    * Janela de rodadas (turnos) de tool-result mantidas ÍNTEGRAS, contadas do fim. As
-   * rodadas ANTERIORES a ela viram stub. ≥1 sempre (a rodada CORRENTE nunca é podada —
-   * F3-10 acceptance 3); o Zod garante positivo.
+   * rodadas ANTERIORES a ela viram stub.
    */
   windowTurns: number;
   /**
    * Política: só poda o tool result cujo output serializado excede este nº de tokens
-   * (heurística chars/3,5 do resto do harness). Resultados pequenos (ex.: ack de envio)
-   * não valem o churn do stub — ficam íntegros mesmo além da janela.
+   * (heurística chars/3,5 do resto do harness). Resultados pequenos (ex.:
    */
   minResultTokens: number;
 }
@@ -69,8 +51,7 @@ function buildStub(toolName: string, args: unknown, resultText: string): string 
 
 /**
  * Poda tool results além da janela de N rodadas, trocando-os por stub. Função PURA e
- * determinística. Cada mensagem `role:'tool'` é uma rodada; as últimas `windowTurns`
- * rodadas ficam intactas. Os args do stub vêm do tool-call correspondente (por toolCallId).
+ * determinística. Cada mensagem `role:'tool'` é uma rodada;
  */
 export function pruneToolResults(messages: ModelMessage[], knobs: PruneToolResultsKnobs): ModelMessage[] {
   // toolCallId → args (dos tool-call parts das mensagens do assistant), p/ o resumo do stub.
@@ -115,19 +96,7 @@ export function pruneToolResults(messages: ModelMessage[], knobs: PruneToolResul
   });
 }
 
-/**
- * Achata as partes de ferramenta da fita em TEXTO, para a chamada de fechamento (checkpoint).
- *
- * Por quê: o fechamento vai SEM `tools`, e a fita inteira (`responseMessages`) traz
- * tool-call/tool-result em todo turno com ferramenta — `send_message` é ferramenta. A API da
- * Anthropic recusa blocos tool_use/tool_result sem `tools` definidas, e o fechamento lançaria
- * DEPOIS de a resposta já ter saído. Texto vale em qualquer provedor.
- *
- * Cada tool-call vira, no lugar dela, a linha "ferramenta X chamada com {args} → resultado";
- * as mensagens `tool` saem (o resultado já está na linha). O texto do assistant fica como
- * está. Teto por resultado: `maxResultTokens` — o mesmo knob do pruning (MIN_RESULT_TOKENS),
- * para o prompt do fechamento não crescer sem limite em turno com muita ferramenta.
- */
+/** Achata as partes de ferramenta da fita em TEXTO, para a chamada de fechamento (checkpoint). */
 export function toolPartsAsText(messages: ModelMessage[], maxResultTokens?: number): ModelMessage[] {
   const resultById = new Map<string, string>();
   for (const m of messages) {

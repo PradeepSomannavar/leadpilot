@@ -4,35 +4,11 @@ import { useEffect, useState, type RefObject } from "react";
 
 /**
  * Quanto a área visível precisa ficar abaixo da maior já vista para contar
- * como teclado. A barra de endereço do Safari recolhendo muda ~80px; o teclado
- * mais baixo do iPhone tira ~260px.
+ * como teclado. A barra de endereço do Safari recolhendo muda ~80px;
  */
 export const ENCOLHIMENTO_DO_TECLADO = 150;
 
-/**
- * O TECLADO VIRTUAL, MEDIDO ENQUANTO HÁ CONVERSA ABERTA NO CELULAR (F2 da ADR-0006).
- *
- * Escreve `--vv-altura` e `--vv-topo` direto no `style` do elemento — e não em
- * estado de React: o `scroll` do `visualViewport` dispara a cada quadro da
- * animação do teclado no iOS, e cada estado novo re-renderizaria o Inbox
- * inteiro. Só `tecladoAberto` é estado, e só muda quando vira.
- *
- * A régua é a MAIOR altura já vista, zerada quando a largura muda (rotação):
- * no Android com `interactive-widget=resizes-content` o `innerHeight` encolhe
- * junto com o teclado, e no iOS (que ignora `interactive-widget`) não muda.
- *
- * Imune ao zoom do Safari: ampliada, a área visível encolhe em px de CSS nas
- * duas direções sem o layout mudar. Por isso a altura é comparada em px de
- * TELA (`height * scale`) e a rotação é lida na largura do LAYOUT
- * (`documentElement.clientWidth`), não na do `visualViewport` — que o zoom
- * também muda, e que zerava a régua justo no foco que abre o teclado.
- *
- * Só liga com ponteiro grosso, lido aqui dentro (sem divergência de
- * hidratação): no computador, abrir o DevTools embaixo encolhe a janela do
- * mesmo jeito, e isso não pode esconder as ações da conversa.
- *
- * Sem `visualViewport` nada é escrito, e quem lê as variáveis cai no `100dvh`.
- */
+/** O TECLADO VIRTUAL, MEDIDO ENQUANTO HÁ CONVERSA ABERTA NO CELULAR (F2 da ADR-0006). */
 export function useAlturaVisivel(alvo: RefObject<HTMLElement | null>, ativo: boolean): boolean {
   const [tecladoAberto, setTecladoAberto] = useState(false);
 

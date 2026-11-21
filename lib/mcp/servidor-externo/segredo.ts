@@ -1,23 +1,4 @@
-/**
- * A CHAVE do servidor MCP externo cifrada — o miolo, sem HTTP (#2147, item 3).
- *
- * ── Por que a chave saiu de `organizations.settings` ────────────────────────
- *
- * `settings` é jsonb e a RLS entrega a LINHA da organização a todo membro
- * (`orgs_select`, `fn_user_org_ids` sem filtro de papel): um `viewer` lia
- * `settings.mcp_externo.chave` em claro com a própria sessão. Aqui ela vira
- * coluna cifrada pelo MESMO caminho das chaves de IA — `encryptKey`
- * (`lib/crypto/aes_gcm.ts`), colunas `*_encrypted`/`*_iv`/`*_tag` + `last4` —,
- * e o plaintext só existe no escopo desta chamada. O que a tela mostra é o
- * `last4`; o que sai daqui para log, auditoria ou modelo é `null`.
- *
- * ── O que NÃO faz ──────────────────────────────────────────────────────────
- *
- * Não decide onde gravar (o chamador escolhe a linha, sempre pelo
- * `organization_id` da sessão ou do run) e não trata ausência de
- * `AI_CRED_AES_KEY`: cifra indisponível é problema de instalação e o chamador
- * a transforma em "sem servidor", que é o estado de antes do registro.
- */
+/** A CHAVE do servidor MCP externo cifrada — o miolo, sem HTTP (#2147, item 3). */
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 
 /**
@@ -48,9 +29,6 @@ export function cifrarChaveMcpExterno(chave: string): SegredoCifrado {
 /**
  * Colunas → plaintext, ou `null` quando não há chave gravada / a cifra não
  * abre (chave de instalação trocada, coluna corrompida).
- *
- * `null` significa "sem servidor", pelo mesmo contrato de
- * `lerEndpointMcpExterno`: o turno segue com o catálogo compilado, sem rede.
  */
 export function abrirChaveMcpExterno(colunas: ColunasDoSegredo): string | null {
   const { mcp_externo_chave_encrypted, mcp_externo_chave_iv, mcp_externo_chave_tag } =
@@ -76,9 +54,6 @@ export function abrirChaveMcpExterno(colunas: ColunasDoSegredo): string | null {
 /**
  * O que substitui as colunas quando o cadastro é apagado (endpoint ou chave em
  * branco apagam, que é o contrato de formulário de sempre).
- *
- * `NULL`, e não string vazia: coluna `bytea` vazia é "chave de verdade, sem
- * bytes", e a leitura leria `""` como segredo presente.
  */
 export const SEGREDO_APAGADO = {
   mcp_externo_chave_encrypted: null,

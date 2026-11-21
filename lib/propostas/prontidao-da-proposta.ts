@@ -20,8 +20,7 @@ function temEscopo(briefingJson: unknown): boolean {
 
 /**
  * Monta `EntradaDeProntidao` a partir de uma linha de `crm_proposals` (mais
- * o booleano, já resolvido por quem chama, de "todo item tem preço"). É a
- * peça que faltava depois da Onda M0 (ver comentário em `prontidao.ts`).
+ * o booleano, já resolvido por quem chama, de "todo item tem preço").
  */
 export function montarEntradaDeProntidao(proposta: PropostaParaProntidao, temItensComPreco: boolean): Prontidao {
   return calcularProntidao({

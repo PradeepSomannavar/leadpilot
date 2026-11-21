@@ -1,21 +1,6 @@
 /**
  * Entrada do webhook ÚNICO da instalação: um endpoint para todos os números
  * conectados com um clique (`zernio/webhook-da-instalacao.ts`).
- *
- * A rota por sessão sabe de quem é o evento pelo TOKEN do caminho. Aqui não há
- * token: quem diz a sessão é o próprio evento, e por isso a assinatura é
- * conferida ANTES de qualquer leitura — sem ela, o corpo não escolhe nada.
- *
- *   - evento com conta (`message.*`, `whatsapp.template.*`, `account.*`): a
- *     sessão de um clique ativa com aquela conta;
- *   - evento de número sem conta (`whatsapp.number.*`): a sessão de um clique
- *     ativa com aquele número;
- *   - o resto (inclusive o `webhook.test` do painel do provedor) é descartado
- *     com 200: o provedor reentrega o que não recebeu 200, e um evento que nunca
- *     vai servir reentregaria para sempre.
- *
- * Só sessões de um clique: a de chave própria tem a sua assinatura, na URL do
- * seu token, e um evento dela que chegasse aqui não seria desta instalação.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -79,8 +64,7 @@ export async function resolverEntradaDaInstalacao(
     const sessoes = (data ?? []) as SessaoDaEntrada[];
     if (sessoes.length > 1) {
       // Uma conta em duas organizações ativas não deveria existir (um perfil por
-      // organização, uma conta por perfil). Escolher uma seria entregar a
-      // conversa de um cliente a outro.
+      // organização, uma conta por perfil).
       logger.warn("[entrada-da-instalacao] conta em mais de uma sessão ativa; evento descartado", {
         sessoes: sessoes.map((s) => s.id),
       });

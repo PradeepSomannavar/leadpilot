@@ -1,25 +1,4 @@
-/**
- * CONFIG CENTRAL DE CAMPANHA → elegibilidade da IA.
- *
- * O caso 2 da elegibilidade: campanhas de Meta/Google que levam direto para o
- * WhatsApp. O lead chega com uma mensagem identificadora ("Quero saber mais
- * sobre marketing para incorporadoras"). A IA só assume se a mensagem
- * corresponder a uma campanha explicitamente registrada.
- *
- * ─── Nada de frase hardcoded no código ──────────────────────────────────────
- *
- * A lista vive em `organizations.settings.campanhas_whatsapp` (jsonb) — o dono
- * registra origem → condição → agente → segmento pela configuração, não por
- * deploy. Este arquivo só valida o formato e casa uma mensagem contra a lista.
- *
- * ─── O match é conservador ──────────────────────────────────────────────────
- *
- * `contains` (substring, case/acento-insensível) e `starts_with`. Sem regex de
- * usuário: uma regex mal-escrita na config viraria ReDoS no caminho de ingestão
- * de toda mensagem. Se um dia precisar, entra como tipo novo com timeout.
- * A condição é comparada com a mensagem inteira normalizada; o dono escolhe uma
- * frase específica o suficiente para não colidir com conversa comum.
- */
+/** CONFIG CENTRAL DE CAMPANHA → elegibilidade da IA. */
 import { z } from "zod";
 
 export const CAMPANHA_MATCH_TIPOS = ["contains", "starts_with"] as const;
@@ -36,12 +15,7 @@ export const campanhaWhatsappSchema = z.object({
   }),
   /**
    * RESERVADO — ainda NÃO roteado. O match de campanha só torna o contato
-   * elegível (`ai_authorized_reason = campanha:<id>`); quem assume o turno é
-   * sempre o roteador / agente publicado da sessão (`resolve-turn-agent.ts`).
-   * Encaminhar por campanha exige levar o `agent_id` no payload do
-   * `ai_agent.dispatch_requested` e o `resolve-turn-agent` respeitá-lo — não
-   * feito nesta entrega. Aceito no schema para a config não quebrar quando a
-   * rota existir. Ver J20 (dívida declarada) no user-journey-map.
+   * elegível (`ai_authorized_reason = campanha:<id>`);
    */
   agent_id: z.string().uuid().optional(),
   /** segmento/nicho, só para contexto e exibição (mesma pendência de tela do `label`). */
@@ -53,8 +27,7 @@ export type CampanhaWhatsapp = z.infer<typeof campanhaWhatsappSchema>;
 
 /**
  * Lê a lista tolerando item malformado: um objeto inválido é DESCARTADO, não
- * derruba os demais (`z.array().catch([])` zeraria tudo por causa de um só). A
- * lista inteira só vira `[]` quando o valor cru nem é um array.
+ * derruba os demais (`z.array().catch([])` zeraria tudo por causa de um só).
  */
 export function parseCampanhas(raw: unknown): CampanhaWhatsapp[] {
   if (!Array.isArray(raw)) return [];

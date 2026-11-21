@@ -1,20 +1,4 @@
-/**
- * O pedido de empresa nova numa instalação em `com_aprovacao` (migration 0383).
- *
- * A fila é desenho de @betoarts (PR #714). Duas partes do desenho original
- * ficaram de fora por serem bloqueadores de segurança publicados no PR:
- *
- * - o pedido para ENTRAR numa empresa existente, que exigia listar as empresas
- *   da instalação a visitante anônimo. Quem entra numa empresa existente entra
- *   pelo convite, o código que o produto já tem;
- * - marcar o e-mail como confirmado ao criar o pedido. Este módulo nunca toca
- *   na confirmação: quem chega aqui já tem sessão, e a sessão só existe depois
- *   do fluxo normal do provedor de auth.
- *
- * Service role porque o pedido é anterior à organização: não há vínculo que a
- * RLS pudesse usar, e a tabela não tem policy nenhuma. O `userId` vem sempre de
- * sessão validada (`getUser()`), nunca do corpo de uma requisição.
- */
+/** O pedido de empresa nova numa instalação em `com_aprovacao` (migration 0383). */
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type EstadoDoPedido = "pending" | "approved" | "rejected";
@@ -47,8 +31,7 @@ export async function createRegistrationRequest(
 
 /**
  * O estado do pedido MAIS RECENTE desta conta, ou `null` se ela nunca pediu.
- * Leitura que falha também vira `null`: quem chama mostra o formulário, e o
- * envio repetido é idempotente pelo índice.
+ * Leitura que falha também vira `null`:
  */
 export async function estadoDoPedido(userId: string): Promise<EstadoDoPedido | null> {
   const { data, error } = await createAdminClient()

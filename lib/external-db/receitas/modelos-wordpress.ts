@@ -1,23 +1,4 @@
-/**
- * MODELOS DE RECEITA — a configuração de um nicho, PRONTA.
- *
- * **O que é um modelo.** Um MODELO é só uma configuração que pré-preenche a
- * tela: ele não é código de nicho, não muda a receita e não vale mais do que
- * o que a pessoa preencheu. Quem quiser imóveis, veículos, cursos ou cardápio
- * mapeia o que o site guarda — e o modelo "Imóveis" é o atalho para o cadastro
- * mais comum.
- *
- * **Por que isto mora FORA da receita.** A receita `wordpress-conteudo` é
- * genérica de propósito: ela sabe ler um tipo de post com campos e categorias,
- * e não sabe o que é um imóvel. Se o "quartos" e a "vaga de garagem" morassem
- * no núcleo, a receita voltaria a ser de um nicho só — e uma receita de um
- * nicho só tende a ser EXTENSÃO, não núcleo (`docs/doctrine/extensoes.md`).
- *
- * **Os `meta_key` e as taxonomias são SUGESTÃO.** O site de cada pessoa
- * nomeia as coisas do jeito dela (`preco`, `_preco_venda`, `valor_venda`…), e o
- * administrador ajusta na tela. O que o modelo acerta é a INTENÇÃO: quais
- * dados o nicho tem, de que tipo são e como se filtram.
- */
+/** MODELOS DE RECEITA — a configuração de um nicho, PRONTA. */
 import type {
   CategoriaMapeada,
   CampoMapeado,
@@ -66,14 +47,7 @@ export interface ModeloDeReceita {
   esconder?: EsconderMapeado;
 }
 
-/**
- * O MODELO "IMÓVEIS" — o cadastro mais comum de site WordPress.
- *
- * Os dados vêm de uma IMMOBILIÁRIA medida (WordPress 6.x + ACF 6.8.10 +
- * JetEngine 3.5.8, MySQL 8.0.45, 21/10/2026): bairro e cidade são
- * CATEGORIAS da taxonomia hierárquica "Cidade › Bairro", tipo e finalidade
- * também são categorias, e preço, aluguel, quartos e situação são CAMPOS.
- */
+/** O MODELO "IMÓVEIS" — o cadastro mais comum de site WordPress. */
 export const MODELO_IMOVEIS: ModeloDeReceita = {
   id: "imoveis",
   rotulo: "Properties",
@@ -100,14 +74,7 @@ export const MODELO_IMOVEIS: ModeloDeReceita = {
   esconder: { meta_key: "status_imovel", valores: ["vendido", "alugado"] },
 };
 
-/**
- * O MODELO "EM BRANCO" — a tela sem nada mapeado.
- *
- * A pessoa escreve o tipo de post e mapeia o que o site guarda. O post_type
- * vem vazio de propósito: o nome do tipo de post é do site (e o site o chama
- * do jeito que ele chama), e chutar "imovel" aqui seria levar o nicho para
- * dentro de uma receita que existe para não ser de um nicho.
- */
+/** O MODELO "EM BRANCO" — a tela sem nada mapeado. */
 export const MODELO_EM_BRANCO: ModeloDeReceita = {
   id: "em-branco",
   rotulo: "Blank",

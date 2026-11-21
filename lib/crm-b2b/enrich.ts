@@ -15,8 +15,7 @@ type SB = SupabaseClient;
 
 /**
  * A resposta da BrasilAPI traz o quadro de sócios (`qsa`): nome e parte do CPF
- * de gente que não é cliente de ninguém aqui. Nenhuma tela usa, e guardar seria
- * dado pessoal sem finalidade nem caminho de anonimização — sai antes de gravar.
+ * de gente que não é cliente de ninguém aqui.
  */
 function semSocios(raw: unknown): Record<string, unknown> | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
@@ -73,8 +72,7 @@ export async function enrichCompanyFromBrasilApi(
         enriched_at: new Date().toISOString(),
         normalized_cnpj: normalized,
         // Uma falha de enriquecimento NÃO pode trocar o CNPJ formatado pelo
-        // valor sem máscara (relato #1937: `33547054000120` no lugar de
-        // `33.547.054/0001-20`). O dígito fica em normalized_cnpj.
+        // valor sem máscara (relato #1937:
         cnpj: formatCnpj(normalized),
       })
       .eq("organization_id", organizationId)

@@ -36,25 +36,7 @@ export interface EtiquetasQueVetam {
 
 const SEM_ETIQUETAS: EtiquetasQueVetam = { internas: [], daEquipe: [] };
 
-/**
- * POR QUE este contato não pode receber a abordagem fria — ou `null`, se pode.
- *
- * A frase é o motivo que a tela mostra embaixo da empresa (`candidate.error`).
- *
- * As três marcas do fim (pessoal, sempre humano e as etiquetas) são as mesmas
- * do stop do envio do agente (`readStopFlags`, `before-send.ts`), que a
- * abordagem fria NÃO atravessa: ela sai pelo handler de mensagens com a guarda
- * desta casa. Sem elas aqui, o "sempre humano" recebia a mensagem
- * (`autorizarContatoParaIA` devolve `autorizou:false` e o worker só olhava `ok`)
- * e a ficha pessoal chegava ao 403 do handler, que não é `ProspectingError`
- * e PAUSAVA a campanha inteira como "Falha inesperada".
- *
- * A etiqueta interna é a régua de `ehContatoInterno`, a mesma que
- * `sqlContatoInterno` escreve em SQL; aqui ela roda em JS porque a guarda lê
- * pela REST (`SupabaseClient`), não por `pg`. A da equipe (#3534) entra junto:
- * ela deixa o sócio ser atendido quando ESCREVE, mas uma abordagem fria de
- * venda para ele é o mesmo engano.
- */
+/** POR QUE este contato não pode receber a abordagem fria — ou `null`, se pode. */
 export function motivoDoVetoDoContato(
   contact: ContatoDaProspeccao,
   etiquetas: EtiquetasQueVetam = SEM_ETIQUETAS,
@@ -62,8 +44,7 @@ export function motivoDoVetoDoContato(
   if (contact.is_blocked) return "Contact blocked.";
   if (contact.is_anonymized) return "Contact anonymized (LGPD).";
   // As duas frases são as que a casa já usa para a mesma marca: a do 403 do
-  // handler de mensagens (`_handler.ts`) e a da tela da conversa. Uma marca,
-  // um texto, uma tradução no dicionário.
+  // handler de mensagens (`_handler.ts`) e a da tela da conversa.
   if (contact.is_personal) return "Contact marked as personal.";
   if (contact.ai_opt_out) return "Contact marked as always human support.";
   if (contact.force_human) return "Contact handed to human support.";
@@ -96,21 +77,7 @@ const COLUNAS_DO_CONTATO = "is_blocked,force_human,is_anonymized,source,consent,
 function lerOrganizacao(db: SupabaseClient, organizationId: string) {
   return db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
 }
-/**
- * A conferência das marcas do contato ANTES de o worker reservar a vaga do número.
- *
- * Com o veto de contato no escopo do candidato, a campanha não pausa mais na
- * primeira empresa vetada: a fila segue. Mas a guarda cheia roda DEPOIS da
- * transação que grava `attempted_at`, `next_send_at` (intervalo + jitter) e o
- * `recordSend` do número, e cada vetada gastaria uma vaga do teto diário e do
- * aquecimento, mais um intervalo inteiro, sem mandar nada. Esta leitura barra a
- * marca antes do gasto.
- *
- * Devolve o motivo, ou `null`. Leitura que falha ou contato que não volta
- * devolvem `null` DE PROPÓSITO: quem falha fechado é a guarda cheia, que roda
- * logo depois e pausa a campanha com "dados indisponíveis". Esta não substitui
- * aquela: a marca pode mudar entre as duas, e a cheia continua no caminho.
- */
+/** A conferência das marcas do contato ANTES de o worker reservar a vaga do número. */
 export async function vetoDoContatoAntesDaVaga(
   db: SupabaseClient,
   organizationId: string,
@@ -181,9 +148,7 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
   )
     throw new ProspectingError("Campaign paused or data unavailable.", 409);
   // O VETO DO CONTATO é dele, não da campanha: ficha pessoal, sempre humano,
-  // etiqueta interna, bloqueio, recusa ou base legal valem para ESTA pessoa, e
-  // tentar a próxima da lista não repete o problema. Escopo `candidato`: a
-  // empresa sai com o motivo e a campanha segue `running`.
+  // etiqueta interna, bloqueio, recusa ou base legal valem para ESTA pessoa, e …
   const veto = motivoDoVetoDoContato(
     contact.data as ContatoDaProspeccao,
     etiquetasDaOrganizacao(organizacao.data?.settings),
@@ -191,9 +156,6 @@ export async function assertProspectingDelivery(db: SupabaseClient, ctx: Prospec
   if (veto) throw new ProspectingError(veto, 409, "candidato");
   const c = conversation.data;
   // A CONVERSA QUE DEIXOU DE SER FRIA fica como estava, com escopo `campanha`:
-  // é o controle do defeito das bolhas do #2680
-  // (`prospeccao-bolhas-com-guarda-real.test.ts`), e mudar o escopo aqui
-  // esconderia uma repetição da guarda cheia numa bolha seguinte.
   if (
     c.last_inbound_at ||
     c.last_outbound_at ||
@@ -213,29 +175,7 @@ export interface ProspectingContinuation {
   candidateId: string;
   conversationId: string;
 }
-/**
- * A conferência LEVE das bolhas SEGUINTES da MESMA abordagem.
- *
- * Por que não `assertProspectingDelivery` de novo: ela recusa conversa com
- * `last_outbound_at` preenchido — e quem o preenche é o NOSSO PRÓPRIO envio da
- * primeira bolha (`app/api/v1/messages/_handler.ts`, o `conversationUpdate` do
- * fim do envio). Repetida na segunda bolha, ela recusa com 409 e, como o
- * `ProspectingError` é `campanha` por padrão, o tick PAUSA a campanha no
- * primeiro contato: a pessoa recebe só a primeira bolha — sem a saída — e o
- * `prospecting.approach_sent` não é auditado embora uma mensagem tenha saído.
- * Medido na revisão do PR #2680.
- *
- * O que continua valendo entre bolhas: se a pessoa RESPONDEU (inclusive
- * "PARAR"), se o contato virou bloqueado/sem base legal, ou se um humano
- * assumiu a conversa, a abordagem PARA. Mas para SÓ naquele candidato
- * (`escopo: "candidato"`): a campanha não tem defeito nenhum ali, e pausá-la
- * custaria a lista inteira por causa de uma pessoa que respondeu — que é,
- * aliás, o desfecho que a campanha procura.
- *
- * `last_outbound_at` fica DE FORA de propósito, e é a diferença inteira em
- * relação à guarda cheia: ele é a marca da nossa própria bolha anterior, não um
- * sinal de que a conversa deixou de ser fria.
- */
+/** A conferência LEVE das bolhas SEGUINTES da MESMA abordagem. */
 export async function assertProspectingContinuation(
   db: SupabaseClient,
   ctx: ProspectingContinuation,
@@ -286,8 +226,7 @@ export async function assertProspectingContinuation(
     );
   const c = conversation.data;
   // Aqui a conversa vem ANTES do contato: quem responde "PARAR" no meio fica
-  // bloqueado E com resposta, e o motivo certo é o de sempre, "a pessoa
-  // respondeu". Os dois ramos já eram do candidato.
+  // bloqueado E com resposta, e o motivo certo é o de sempre, "a pessoa …
   if (
     c.last_inbound_at ||
     c.assigned_to_user_id ||

@@ -1,15 +1,4 @@
-/**
- * REGISTRO DE DRIVERS: o único lugar que sabe qual motor fala com qual banco.
- *
- * Quem abre, testa ou fecha uma conexão de banco externo passa por aqui e nunca
- * importa o driver de um motor (`pg`, e amanhã `mysql2`) diretamente. A conexão
- * traz o seu motor (`dbType`); o registro escolhe o driver. Trocar ou acrescentar
- * um motor é acrescentar UMA entrada em `DRIVERS` — nenhum chamador muda.
- *
- * Só o PostgreSQL está instalado. Pedir um motor sem driver falha ALTO
- * (`DriverIndisponivelError`): cair no PostgreSQL por engano leria o banco errado
- * com o protocolo errado e esconderia o defeito.
- */
+/** REGISTRO DE DRIVERS: o único lugar que sabe qual motor fala com qual banco. */
 import { fecharPool as fecharPoolPostgres, fecharTodosOsPools as fecharTodosPostgres, obterPool, testarConexao as testarPostgres } from "./conexao";
 import type { ResultadoDeTeste } from "./conexao";
 import { criarDialetoPostgres, type Dialeto } from "./dialeto";

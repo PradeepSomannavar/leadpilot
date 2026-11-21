@@ -1,20 +1,4 @@
-/**
- * Supabase admin client (service role). BYPASSA RLS.
- *
- * REGRA CRÍTICA: handlers que usam este client DEVEM filtrar `organization_id`
- * manualmente, resolvido de fonte confiável (cookie, JWT validado, webhook
- * secret, path token) — NUNCA do request body.
- *
- * Uso permitido:
- *  - Webhook handlers (WAHA, Nuvemshop)
- *  - Cron / workers
- *  - Onboarding / admin operations explícitas
- *  - Health check (read-only)
- *
- * Uso PROIBIDO:
- *  - Qualquer rota acionada por usuário final em fluxo normal
- *  - Substituir auth por conveniência
- */
+/** Supabase admin client (service role). BYPASSA RLS. */
 
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "@/lib/env";
@@ -28,8 +12,7 @@ export function createAdminClient(): SupabaseClient {
 
   _admin = createSupabaseClient(
     // #1082: base na URL pública (origem dos links que este client gera) e o
-    // endereço interno só no transporte, no `global.fetch` — mesma regra de
-    // `lib/supabase/server.ts`.
+    // endereço interno só no transporte, no `global.fetch` — mesma regra de …
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.SUPABASE_SERVICE_ROLE_KEY,
     {

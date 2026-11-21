@@ -1,24 +1,4 @@
-/**
- * FONTES LIBERADAS — o que o assistente e a grade podem ler de uma conexão.
- *
- * Duas coisas moram aqui, e só aqui:
- *   1. o ESQUEMA do que se guarda em `external_db_connections.sources` (jsonb).
- *      Anti-padrão 6 do CLAUDE.md é "jsonb lock-in: a UI lê caminho solto";
- *      este arquivo é o esquema central — quem lê ou escreve a lista passa por ele.
- *   2. as funções PURAS que decidem o que é visível. O núcleo (o `Dialeto`)
- *      aplica estas funções em UM lugar; nenhuma tool nem rota decide visibilidade
- *      por conta própria.
- *
- * ─── Falha fechada ──────────────────────────────────────────────────────────
- * O que vem do banco é validado aqui. Lista corrompida NUNCA vira "tudo
- * liberado": `lerFontesDoBanco` devolve `{ ok: false }` e o chamador trata como
- * lista VAZIA (nada visível).
- *
- * ─── Nomes exatos ───────────────────────────────────────────────────────────
- * A lista guarda os nomes REAIS do catálogo (a tela marca a partir do catálogo
- * ao vivo), então a comparação é exata. Fonte que sumiu do banco de origem é
- * ignorada, sem erro; a tela a sinaliza.
- */
+/** FONTES LIBERADAS — o que o assistente e a grade podem ler de uma conexão. */
 import { z } from "zod";
 
 import type { ModoDeFontes, TabelaExterna } from "./types";
@@ -32,20 +12,13 @@ export const MAX_DESCRICAO = 300;
 
 /**
  * Teto de bytes da lista de fontes. **Espelha o CHECK da migration
- * `20261009071741_0618_banco_externo_fontes_liberadas.sql`**:
- * `check (jsonb_typeof(sources) = 'array' and octet_length(sources::text) <= 262144)`.
- * Se um dos dois mudar, o outro acompanha (o teste ao lado lê o número do .sql
- * e compara com esta constante).
+ * `20261009071741_0618_banco_externo_fontes_liberadas.sql`** …
  */
 export const MAX_BYTES_DAS_FONTES = 262144;
 
 /**
  * O texto que o Postgres emite ao converter o valor para `jsonb` e de volta
- * para texto (o `sources::text` do CHECK): **um espaço depois de cada `:` e de
- * cada `,`** (`{"a": 1, "b": [1, 2]}`). `JSON.stringify` não põe esses espaços,
- * então medir com ele aceitaria lista que estoura o CHECK no banco (e o PUT
- * responderia 500 em vez de 422). A ordem das chaves não muda o tamanho, então
- * a ordem de inserção serve para medir.
+ * para texto (o `sources::text` do CHECK):
  */
 function textoComoJsonb(valor: unknown): string {
   if (valor === null || valor === undefined) return "null";
@@ -59,8 +32,7 @@ function textoComoJsonb(valor: unknown): string {
 
 /**
  * Bytes UTF-8 do valor como o `jsonb::text` do Postgres o emite — a mesma
- * medida do `octet_length(sources::text)` do CHECK (acento conta 2 bytes).
- * Pura: é o que os testes conferem.
+ * medida do `octet_length(sources::text)` do CHECK (acento conta 2 bytes). …
  */
 export function tamanhoComoJsonb(valor: unknown): number {
   return new TextEncoder().encode(textoComoJsonb(valor)).length;
@@ -125,8 +97,7 @@ export function tabelaLiberada(regra: RegraDeFontes, schema: string, tabela: str
 
 /**
  * O catálogo como o assistente e a grade o veem. Em `list`, só as fontes
- * marcadas, NA ORDEM DA LISTA, com a descrição do administrador e só as colunas
- * liberadas.
+ * marcadas, NA ORDEM DA LISTA, com a descrição do administrador e só as colunas …
  */
 export function aplicarAoCatalogo(regra: RegraDeFontes, tabelas: TabelaExterna[]): TabelaExterna[] {
   if (regra.modo === "all") return tabelas;
@@ -149,14 +120,7 @@ export function aplicarAoCatalogo(regra: RegraDeFontes, tabelas: TabelaExterna[]
   return visiveis;
 }
 
-/**
- * As colunas que podem ser usadas em projeção, FILTRO e ORDENAÇÃO. `null` quando
- * a tabela não existe OU não foi liberada — o chamador não distingue (e não
- * revela) uma coisa da outra.
- *
- * Filtro e ordenação contam como "uso": filtrar ou ordenar por uma coluna
- * escondida deixaria o assistente descobrir o conteúdo dela por tentativa.
- */
+/** As colunas que podem ser usadas em projeção, FILTRO e ORDENAÇÃO. */
 export function colunasLiberadas(regra: RegraDeFontes, tabela: TabelaExterna | null): Set<string> | null {
   if (tabela === null) return null;
   const real = new Set(tabela.colunas.map((c) => c.nome));

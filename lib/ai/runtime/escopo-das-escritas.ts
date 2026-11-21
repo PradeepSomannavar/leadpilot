@@ -1,32 +1,4 @@
-/**
- * Uma ESCRITA do agente num turno só alcança registros do CONTATO desse turno.
- *
- * As leituras já seguem essa regra, cada uma no seu handler (issues #2158,
- * #2178, #2184; PRs #2271, #2274, #2276). As escritas recebem o alvo por campos de nomes diferentes
- * (`contact_id`, `conversation_id`, `appointment_id`, `followup_id`,
- * `case_id`, `target_id`), e um handler de escrita filtra só por
- * `organization_id`, porque ele serve também a rota HTTP e o integrador, onde a
- * organização inteira é o alcance certo. Por isso a regra mora na ponte
- * (`lib/ai/runtime/tools.ts`), que é o único ponto que sabe que quem age é o
- * agente dentro de uma conversa.
- *
- * Tabela declarativa no molde de `ALVO_DE_FUNIL`: para cada escrita, cada campo
- * que traz um identificador diz de quem ele é. Duas regras de vacuidade:
- *
- *  - escrita AUSENTE da tabela é RECUSADA no turno, não liberada;
- *  - `tests/unit/escrita-do-turno-escopo.test.ts` reprova escrita do catálogo
- *    sem entrada, e campo `*_id`/`*_ids` sem dono declarado;
- *  - campo declarado que chega com valor que não é texto (lista, objeto) é
- *    RECUSADO: a conferência abaixo é por um id por campo.
- *
- * Granularidade de caso, de propósito diferente da nativa: o dono `chamado`
- * aceita caso de QUALQUER conversa do contato, enquanto o `provide_case_update`
- * do motor exige a conversa do turno (`human-cases.ts`). Os dois ficam dentro
- * do mesmo cliente. Não "alinhe" afrouxando o nativo.
- *
- * A recusa é UMA só para id inexistente e para id de outro cliente, com o
- * mesmo número de consultas: a resposta não distingue os dois casos.
- */
+/** Uma ESCRITA do agente num turno só alcança registros do CONTATO desse turno. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -63,15 +35,12 @@ export const ESCOPO_DAS_ESCRITAS: Readonly<Record<string, Readonly<Record<string
   crm_create_conversation_draft: { conversation_id: "conversa" },
   crm_assign_conversation: { conversation_id: "conversa", to_user_id: "configuracao" },
   // #3881: a conversa vem do TURNO (o modelo não escolhe em qual conversa
-  // escreve) e o setor é identificador de CONFIGURAÇÃO da organização — mesmo
-  // dono de `to_user_id` acima, e recusado se vier como lista/objeto.
+  // escreve) e o setor é identificador de CONFIGURAÇÃO da organização — mesmo …
   crm_set_conversation_sector: { conversation_id: "conversa", sector_id: "configuracao" },
   crm_manage_tags: { target_id: "alvo_de_tag" },
   crm_send_whatsapp_message: { conversation_id: "conversa" },
   // #4129 — irmã de `crm_send_whatsapp_message`: a conversa vem do turno e o
-  // material é CATÁLOGO da organização, não registro de cliente. Quem confere
-  // que o material é da organização é o preparo
-  // (`materialPertenceAOrganizacao`), com a linha lida por service role.
+  // material é CATÁLOGO da organização, não registro de cliente.
   crm_send_material: { conversation_id: "conversa", material_id: "configuracao" },
   crm_request_human_handoff: { conversation_id: "conversa", target_user_id: "configuracao" },
   crm_resume_ai_attendance: { conversation_id: "conversa" },
@@ -205,14 +174,7 @@ async function campoEhDoContato(
   }
 }
 
-/**
- * O veredito da ponte para uma escrita (`write` ou `handoff`) durante um turno.
- *
- * Campo ausente (`undefined`/`null`) não é conferido: não há alvo a mirar.
- * Campo presente que não é texto é recusado, nunca pulado. Falha de
- * leitura vira `indisponivel`, nunca `fora_da_conversa` — o modelo leria a
- * segunda como veredito e pararia de tentar.
- */
+/** O veredito da ponte para uma escrita (`write` ou `handoff`) durante um turno. */
 export async function escritaCabeNoTurno(
   supabase: SupabaseClient,
   organizationId: string,

@@ -1,26 +1,4 @@
-/**
- * Memória Geral da Org (Fase 1 do épico harness — spec 2026-07-23).
- *
- * Doc-mãe versionado+ponteiro (mesmo padrão do playbook 0004) + entradas de
- * aprendizado (manual | flywheel aprovado | agent, via MCP). Resolvida no início de CADA run —
- * sem cache de processo, de propósito: publicar ⇒ próximo turno já vê.
- * O bloco renderizado entra no PREFIXO ESTÁVEL: determinístico byte-a-byte
- * para a mesma versão+entradas VIGENTES (ordem estável por created_at, id).
- *
- * ─── Prazo de validade (#2369) ─────────────────────────────────────────────
- *
- * Uma entrada pode ter `valid_until` (data de calendário): programação da
- * semana, promoção do mês, cardápio do dia. Vencida, ela deixa de ser
- * carregada — é o que impede o prompt de sexta continuar anunciando a atração
- * na terça seguinte só porque ninguém lembrou de arquivar. `null` (todas as
- * entradas anteriores a esta coluna) continua valendo para sempre.
- *
- * "Vencida" é decidida no FUSO DA ORGANIZAÇÃO, e não em UTC: às 23h de domingo
- * em São Paulo ainda é domingo (`dataIsoNoFuso`, a mesma régua do
- * `valid_until` de proposta, D8). E o prefixo deixa de ser determinístico "para
- * sempre": ele muda quando o dia vira — de propósito, e é a virada do dia que
- * faz a programação velha sair do prompt.
- */
+/** Memória Geral da Org (Fase 1 do épico harness — spec 2026-07-23). */
 import type pg from 'pg';
 
 import { dataIsoNoFuso } from '@/lib/propostas/data-no-fuso';
@@ -43,8 +21,7 @@ export interface LoadedOrgMemory {
 
 /**
  * A entrada vale no próprio dia do prazo e depois dele: `valid_until` é o
- * ÚLTIMO dia válido. Comparação de strings ISO — a mesma régua de
- * `dentroDaValidade` em `proposals/[id]/send`.
+ * ÚLTIMO dia válido.
  */
 export function entradaVigente(entry: { valid_until: string | null }, hoje: string): boolean {
   return entry.valid_until === null || entry.valid_until >= hoje;
@@ -69,9 +46,7 @@ export async function loadOrgMemory(
     [tenantId],
   );
   // O fuso vem na MESMA consulta (é a organização da entrada): uma ida ao banco
-  // a menos por turno, e a data sai em TEXTO — o driver converte `date` em
-  // `Date` à meia-noite local, e aí a comparação de calendário compararia
-  // instantes.
+  // a menos por turno, e a data sai em TEXTO — o driver converte `date` em …
   const { rows: entryRows } = await db.query<OrgMemoryEntry & { fuso: string | null }>(
     `select e.id, e.title, e.body, e.source,
             to_char(e.valid_until, 'YYYY-MM-DD') as valid_until,
@@ -89,8 +64,7 @@ export async function loadOrgMemory(
 
 /**
  * Só as entradas que uma PESSOA escreveu ou aprovou. O lastro comercial
- * (`guardrails/lastro-comercial.ts`) não aceita como registro da empresa o que o
- * próprio agente anotou: no prompt elas continuam.
+ * (`guardrails/lastro-comercial.ts`) não aceita como registro da empresa o que o …
  */
 export function memoriaEscritaPorPessoas(mem: LoadedOrgMemory): LoadedOrgMemory {
   return { ...mem, entries: mem.entries.filter((e) => e.source === 'manual' || e.source === 'flywheel') };

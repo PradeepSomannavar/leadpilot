@@ -1,10 +1,5 @@
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-/**
- * Shared shapes for the EPIC-06 AI/RAG pipeline.
- *
- * Kept in a single zero-dependency module so workers, libs, and future API
- * routes can import without dragging the AI SDK into the bundle just for types.
- */
+/** Shared shapes for the EPIC-06 AI/RAG pipeline. */
 
 export interface RagHit {
   chunk_id: string;
@@ -94,9 +89,7 @@ export interface BotContext {
   agent: {
     kind?: string | null;
     // Quem decide "este agente atende?" (`elegivelParaWorkerLegado`) lê esta
-    // coluna. Sem ela no contexto, a decisão recebia `undefined` e um agente
-    // PAUSADO passava — o defeito que dá nome à branch. `FatosDoAgente` a exige
-    // justamente para que o compilador ache os pontos que a esqueceram.
+    // coluna.
     paused_at: string | null;
     id: string;
     model: string;

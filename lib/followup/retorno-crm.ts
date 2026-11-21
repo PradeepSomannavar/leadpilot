@@ -2,15 +2,6 @@ import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
 /**
  * O retorno agendado do lado do CRM — adaptador de banco + as operações que a
  * capacidade da IA e a tela do humano compartilham.
- *
- * A REGRA mora em `./retorno.ts` (janela, guard anti-empilhamento, derivação da
- * situação) e é a mesma que o motor do agente executa sobre `pg.Pool`. Aqui fica
- * o que só existe deste lado: o acesso via client do Supabase, a resolução do
- * negócio a que o retorno pertence e a emissão da atividade na timeline.
- *
- * ⚠️ CLIENT SERVICE-ROLE BYPASSA RLS. Toda query filtra `organization_id`
- * explicitamente, e o id da organização vem sempre de fonte confiável (JWT do
- * humano ou contexto do agente), nunca do payload de quem chamou.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -71,14 +62,7 @@ function paraRetorno(row: LinhaDeCron): RetornoAgendado {
   };
 }
 
-/**
- * Adaptador do `RetornoDb` sobre o Supabase.
- *
- * Os filtros `kind='at'` + `job_kind='followup_turn'` estão em TODA query de
- * propósito: `cron_jobs` também guarda watchdog e flywheel, e um cancelamento
- * que alcançasse a linha errada desligaria um mecanismo que ninguém pediu para
- * desligar — silenciosamente, porque a tabela é a mesma.
- */
+/** Adaptador do `RetornoDb` sobre o Supabase. */
 export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
   const base = () =>
     admin.from("cron_jobs").select(COLUNAS).eq("kind", "at").eq("job_kind", "followup_turn");
@@ -127,8 +111,7 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
 
     async marcaCancelado(orgId, retornoId, quando, motivo) {
       // `enabled = true` no WHERE É a trava: entre a leitura e a escrita o cron
-      // pode ter disparado. Perder a corrida devolve 0 linhas, e quem chamou
-      // trata como "já encerrado" — nunca como sucesso.
+      // pode ter disparado.
       const { data, error } = await admin
         .from("cron_jobs")
         .update({
@@ -157,14 +140,11 @@ export function criaRetornoDbSupabase(admin: SupabaseClient): RetornoDb {
   };
 }
 
-// ---------------------------------------------------------------------------
 // A quem o retorno pertence
-// ---------------------------------------------------------------------------
 
 /**
  * O retorno viaja por CONTATO (`cron_jobs.contact_id`) e a timeline pertence a um
- * NEGÓCIO (`crm_lead_activities.lead_id`, NOT NULL). Este é o ponteiro entre os
- * dois — e ele pode legitimamente não achar negócio nenhum.
+ * NEGÓCIO (`crm_lead_activities.lead_id`, NOT NULL).
  */
 export interface AlvoDoRetorno {
   contactId: string;
@@ -176,16 +156,7 @@ export type ResolucaoDoAlvo =
   | { ok: true; alvo: AlvoDoRetorno }
   | { ok: false; codigo: "negocio_nao_encontrado" | "negocio_sem_contato" | "cliente_nao_encontrado" };
 
-/**
- * De qual pessoa e de qual negócio é este retorno.
- *
- * Com `leadId`, o alvo é exato — é a forma preferida, e a única em que a
- * timeline nunca cai no lugar errado. Com `contactId`, o negócio é resolvido
- * pelo MESMO `resolveActiveLeadForContact` que o motor usa: quando há ambiguidade
- * ele NÃO adivinha, e o retorno é agendado com `leadId: null`. Agendar sem linha
- * na timeline é pior que não agendar? Não: o retorno é o anti-morte, e a
- * ausência dele é a morte que a doutrina proíbe. A perda de rastro vira evento.
- */
+/** De qual pessoa e de qual negócio é este retorno. */
 export async function resolveAlvoDoRetorno(
   admin: SupabaseClient,
   orgId: string,
@@ -207,18 +178,6 @@ export async function resolveAlvoDoRetorno(
       return { ok: true, alvo: { contactId, leadId: ref.leadId } };
     }
     // ⚠️ NÃO EXISTIR NÃO PODE MATAR A DEMANDA QUANDO O CLIENTE VEIO JUNTO.
-    //
-    // Achado num turno de modelo REAL: com `lead_id` opcional na assinatura, o
-    // modelo preencheu `00000000-0000-0000-0000-000000000000` — o placeholder que
-    // ele usa para "não tenho este campo" — E mandou um `contact_id` correto,
-    // vindo da busca que ele acabara de fazer. A precedência antiga deixava o
-    // campo-lixo envenenar a chamada boa: eu recusava com "confira a capacidade
-    // de listar oportunidades" tendo em mãos tudo o que precisava.
-    //
-    // Só cai aqui quando o id NÃO RESOLVE NADA nesta organização — não há negócio
-    // certo a preservar, então usar o cliente é estritamente melhor que recusar.
-    // Se o id resolvesse para outro negócio, a precedência do lead continuaria
-    // valendo, que é o que impede o retorno de cair no card errado.
     if (!ref.contactId) return { ok: false, codigo: "negocio_nao_encontrado" };
   }
 
@@ -258,9 +217,7 @@ export async function resolveAlvoDoRetorno(
   };
 }
 
-// ---------------------------------------------------------------------------
 // Atividade
-// ---------------------------------------------------------------------------
 
 interface AtividadeDoRetorno {
   orgId: string;
@@ -273,17 +230,7 @@ interface AtividadeDoRetorno {
   requestId?: string;
 }
 
-/**
- * A linha na timeline — falha BAIXO, mas falha CONTADA.
- *
- * O retorno já foi agendado (ou cancelado) quando chegamos aqui: bloquear a
- * operação porque a timeline caiu deixaria o anti-morte refém do registro. Mas
- * falhar baixo é escolher não bloquear, nunca escolher não contar — a perda vira
- * `event_log` via `registraFalhaDeAtividade`, como nos demais emissores.
- *
- * Sem negócio a que pertencer, não há linha possível (`lead_id` é NOT NULL) e o
- * que resta é registrar que o rastro não coube em lugar nenhum.
- */
+/** A linha na timeline — falha BAIXO, mas falha CONTADA. */
 async function registraAtividade(
   admin: SupabaseClient,
   input: AtividadeDoRetorno,
@@ -325,9 +272,7 @@ async function registraAtividade(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Operações de CRM
-// ---------------------------------------------------------------------------
 
 export interface DepsDoRetorno {
   admin: SupabaseClient;
@@ -347,33 +292,14 @@ function janelaDe(deps: DepsDoRetorno): JanelaDeRetorno {
 /** Quando nem o cliente nem o negócio existem, não há retorno a falar de quem. */
 export type FalhaDeAlvo = Extract<ResolucaoDoAlvo, { ok: false }>;
 
-/**
- * O `reason` NÃO REPETE O RÓTULO — descoberto olhando a tela, não o teste.
- *
- * A timeline renderiza o rótulo do tipo (`Retorno agendado`) e, embaixo, o
- * `reason`. Com o reason começando por "Retorno agendado — ", o dossiê mostrava:
- *
- *     Retorno agendado
- *     Retorno agendado — reconfirmar a proposta que o cliente pediu para pensar
- *
- * O teste passava (ele checava `toContain(motivo)`) e a leitura era burra. É a
- * diferença entre "funcionou" e "ficou bom": nenhuma asserção pega isso, só
- * abrir o dossiê pega. O padrão da casa é o de `stageChangeReason` — o rótulo
- * nomeia o QUE aconteceu, o reason conta o PORQUÊ, e eles não se repetem.
- */
+/** O `reason` NÃO REPETE O RÓTULO — descoberto olhando a tela, não o teste. */
 function motivoLegivel(texto: string): string {
   const limpo = texto.trim();
   if (limpo === "") return "No reason given";
   return limpo.charAt(0).toUpperCase() + limpo.slice(1);
 }
 
-/**
- * Agenda o retorno e registra o acontecimento.
- *
- * Devolve o mesmo resultado da regra, acrescido do alvo resolvido — quem chamou
- * precisa saber a qual negócio a linha foi ancorada para responder ao modelo (ou
- * ao humano) sem uma segunda consulta.
- */
+/** Agenda o retorno e registra o acontecimento. */
 export async function agendaRetornoNoCrm(
   deps: DepsDoRetorno,
   ref: { leadId?: string | null; contactId?: string | null },
@@ -409,13 +335,7 @@ export async function agendaRetornoNoCrm(
   return { ...resultado, alvo: alvo.alvo };
 }
 
-/**
- * Cancela o retorno e registra a decisão.
- *
- * ⚠️ A ATIVIDADE AQUI NÃO É ENFEITE: é ela que o agente encontra ao retomar. Sem
- * a linha, uma pessoa desmarca o retorno e o agente reagenda o mesmo retorno no
- * turno seguinte, insistindo com quem já pediu para parar.
- */
+/** Cancela o retorno e registra a decisão. */
 export async function cancelaRetornoNoCrm(
   deps: DepsDoRetorno,
   retornoId: string,

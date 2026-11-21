@@ -1,28 +1,4 @@
-/**
- * O TEXTO do aviso de agendamento no WhatsApp — puro, testável sem banco.
- *
- * ## Quem lê esta mensagem
- *
- * O dono da empresa, no celular, entre um atendimento e outro. Ele quer saber
- * em dois segundos se o horário que alguém marcou fora do CRM bate com um que
- * já está tomado. Por isso a mensagem é curta e sempre na mesma ordem: quem,
- * o quê, quando, com quem e de onde veio.
- *
- * ## O que NÃO entra
- *
- * - **O sobrenome do cliente.** Só o primeiro nome (`primeiroNome`, a mesma
- *   régua do aviso de caso): o celular do dono é lido por quem estiver perto, e
- *   o nome inteiro mais o horário já identificam a pessoa.
- * - **O endereço e o link da reunião.** O redact de LGPD apaga os dois do
- *   compromisso (0184); uma cópia numa conversa de WhatsApp ninguém apaga.
- * - **Nenhuma marca fixa.** O nome vem de `marcaDaSaida(orgId)`, já resolvido
- *   pelo chamador — `tests/unit/branding.test.ts` varre este arquivo.
- *
- * ## O horário é o da ORGANIZAÇÃO
- *
- * Não o do servidor (UTC numa VPS) nem o do compromisso: o dono pensa no
- * relógio da empresa, e é nele que ele compara com a agenda de papel.
- */
+/** O TEXTO do aviso de agendamento no WhatsApp — puro, testável sem banco. */
 import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
@@ -31,8 +7,7 @@ import type { EventoDoAvisoDeAgendamento } from "./vocabulario-do-aviso-de-agend
 
 /**
  * De onde veio o agendamento. É `created_by_kind` para quem nasce e o autor da
- * mudança para quem é remarcado ou cancelado; `google` é a mudança que chegou
- * pela sincronização do Google Agenda.
+ * mudança para quem é remarcado ou cancelado;
  */
 export type OrigemDoAgendamento = "ai" | "user" | "google" | "contact" | "system";
 
@@ -257,14 +232,7 @@ function antecedencia(degrauMin: number, t: (texto: string) => string): string {
   return t("in {n} minutes").replace("{n}", String(degrauMin));
 }
 
-/**
- * O LEMBRETE AO DONO — mesmo formato do aviso de agendamento, mais o link.
- *
- * Ao contrário do aviso de "marcado", este LEVA o link da reunião: é o que o
- * dono precisa na mão 1 hora antes. O link do Meet é endereço do Google, não
- * da instalação — uma instalação sem domínio continua conseguindo avisar.
- * Função total: nunca lança, nunca devolve vazio.
- */
+/** O LEMBRETE AO DONO — mesmo formato do aviso de agendamento, mais o link. */
 export function montarLembreteAoDono(l: LembreteAoDono): string {
   const t = (texto: string): string => traduzir(texto, l.idioma);
   const linhas = [`⏰ ${l.marca}: ${t("appointment reminder")} ${antecedencia(l.degrauMin, t)}`, ""];

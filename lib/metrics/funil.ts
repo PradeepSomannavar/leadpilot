@@ -1,39 +1,4 @@
-/**
- * ANÁLISE DO FUNIL (issue #1750) — a conta, sem rota nem tela.
- *
- * A issue existe porque o gestor não responde três perguntas básicas: quantos
- * passam de cada etapa para a seguinte, quanto tempo leva do primeiro contato
- * ao fechamento, e de que origem vêm os que fecham. O que já existe mede outra
- * coisa: `/metrics/attendants` traz o funil de ABERTOS e ganhos/perdas por
- * atendente; `lib/metrics/perdas.ts` agrupa os motivos de quem perdeu.
- *
- * Dependência declarada (corpo da issue): "o relógio de etapa que já existe" —
- * as passagens são reconstruídas das atividades `stage_changed` já gravadas
- * (`crm_lead_activities.payload.from_stage_id/to_stage_id`), sem tabela nova e
- * sem SQL em banco de produção. Este arquivo é só a conta; quem lê e quem
- * exibe estão na rota e no painel.
- *
- * ─── As regras que este arquivo não deixa errar ───────────────────────────
- *
- * 1. TAXA SEM AMOSTRA NÃO SAI: toda taxa carrega `amostra` (o denominador) e
- *    devolve `null` quando a amostra é 0 — nunca `NaN`, nunca `0` fingindo
- *    medição (doutrina `03-medida-do-proposito.md` §3.4: ausência de dado é
- *    `null`, a tela mostra "—").
- *
- * 2. DENOMINADOR = QUEM ENTROU NA JANELA: `entraram` são os negócios que
- *    ENTRARAM na etapa dentro da janela (criados nela, ou movidos para ela).
- *    Quem já estava na etapa e saiu durante a janela não é entrada — sai em
- *    `saidas_sem_entrada_na_janela`. É por isso que `passaram ≤ entraram` por
- *    construção: a taxa nunca passa de 100%.
- *
- * 3. MOEDA NÃO MISTURA (mesma lei de `lib/metrics/perdas.ts`): valor somado
- *    POR MOEDA, balde próprio para quem não tem moeda, e nenhum total geral —
- *    R$ 1.200 + US$ 900 é um número que não significa nada.
- *
- * 4. DIAS SÓ DE GANHOS: a mediana de `closed_at − created_at` ignora abertos
- *    e perdidos (critério de aceite da issue) e DIZ que é mediana (`medida`),
- *    porque média puxada por um lead parado no funil há um ano mente.
- */
+/** ANÁLISE DO FUNIL (issue #1750) — a conta, sem rota nem tela. */
 
 import { SEM_MOEDA } from "@/lib/metrics/perdas";
 
@@ -196,22 +161,7 @@ function percentil(ordenados: readonly number[], p: number): number | null {
   return redondo(atual + resto * (proximo - atual));
 }
 
-/**
- * Conversão etapa a etapa, reconstruída das atividades `stage_changed`.
- *
- * Para CADA negócio se monta a sequência de etapas que ele ocupou DENTRO da
- * janela: a etapa de criação (só se ele nasceu na janela) e depois a etapa de
- * cada passagem. Daí saem, por construção:
- *
- * - `entraram` = quem aparece na etapa na sequência (criação ou passagem para
- *   ela, ambas dentro da janela);
- * - `passaram` = quem tem o par (etapa, seguinte) consecutivo na sequência —
- *   sempre subconjunto de `entraram`;
- * - `saidas_sem_entrada_na_janela` = o primeiro salto de quem já morava na
- *   etapa antes da janela (sequência começa no destino, não na origem).
- *
- * O denominador é sempre a amostra da própria linha.
- */
+/** Conversão etapa a etapa, reconstruída das atividades `stage_changed`. */
 export function calcularConversao(
   atividades: readonly AtividadeDeEtapa[],
   leads: readonly LeadDaJanela[],

@@ -1,26 +1,6 @@
 /**
  * Capacidades de ORGANIZAR A OPERAÇÃO — funil, marcadores, respostas prontas,
  * entradas automáticas de contatos, regras automáticas e time (épico IA 360, W4).
- *
- * O agente atendia dentro de uma estrutura que não podia ajustar nem explicar:
- * zero capacidades sobre `webhook_sources` e `automation_rules`, e nem sequer
- * criar uma etapa de funil.
- *
- * ⚠️ TODA REGRA VIVE EM `lib/operacao/` E `lib/leads/stage-operations.ts`. Aqui
- * há tradução de argumento e nada mais — as mesmas funções servem as rotas REST
- * (BRIEFING §3, Decisão 4). Se você está prestes a escrever um `.from(...)` neste
- * arquivo, a regra está no lugar errado.
- *
- * ⚠️ A ORGANIZAÇÃO SAI SEMPRE DE `ctx.organizationId`, NUNCA DO INPUT. O client
- * do contexto é service-role e bypassa RLS; o filtro explícito por organização
- * está dentro de cada função de `lib/operacao/` e é a única coisa que separa os
- * tenants aqui.
- *
- * ⚠️ O QUE ESTE ARQUIVO DELIBERADAMENTE **NÃO** DÁ AO AGENTE: criar/editar/apagar
- * regra automática (ele liga e desliga o que um humano escreveu, nunca escolhe
- * para onde a empresa manda dados), mudar papel de ninguém, apagar entrada
- * automática, e criar resposta pronta. Ver o cabeçalho de cada módulo de
- * `lib/operacao/` para o porquê de cada uma.
  */
 import { z } from "zod";
 
@@ -67,9 +47,7 @@ function deps(ctx: McpContext): DepsDaOperacao {
   };
 }
 
-// ---------------------------------------------------------------------------
 // funil e etapas
-// ---------------------------------------------------------------------------
 
 const listStagesShape = {
   pipeline_id: z.string().uuid(),
@@ -124,14 +102,12 @@ const updateStageShape = {
   after_stage_id: z.string().uuid().nullable().optional(),
   /**
    * Probabilidade de GANHO da etapa, 0–100 (migration 0426). `null` limpa a
-   * calibração: a previsão volta a reportar a etapa no balde "sem
-   * probabilidade" em vez de somar zero em silêncio.
+   * calibração:
    */
   win_probability: z.number().int().min(0).max(100).nullable().optional(),
   /**
    * Janela de "esfriando" da etapa, em HORAS (1 a 8760; `null` limpa e o radar
-   * volta ao padrão de 24 h/72 h). É o que o CORE 5 lê de
-   * `crm_stages.expected_duration_hours` para classificar lead parado.
+   * volta ao padrão de 24 h/72 h).
    */
   expected_duration_hours: z.number().int().min(1).max(8760).nullable().optional(),
 };
@@ -197,9 +173,7 @@ export const crmArchiveStage: McpToolDefinition<typeof archiveStageShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // marcadores
-// ---------------------------------------------------------------------------
 
 const listTagsShape = {
   limit: z.number().int().min(1).max(200).default(60),
@@ -218,9 +192,7 @@ export const crmListTags: McpToolDefinition<typeof listTagsShape> = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // respostas prontas
-// ---------------------------------------------------------------------------
 
 const listTemplatesShape = {
   incluir_pessoais: z.boolean().default(false),
@@ -275,16 +247,8 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
   requiresScope: "mcp:read",
   redigirParaAuditoria: redigirValores,
   handler: async (input, ctx) => {
-    // ── O TEXTO MONTADO É DO CONTATO DESTA CONVERSA ─────────────────────────
-    //
     // Mesmo escopo das demais leituras do turno: `ctx.contatoDoTurno` é
-    // contexto de CONFIANÇA (injetado pelo runtime, nunca escrito pelo
-    // modelo). Com ele, `contact_id` de outro contato e `lead_id` cujo dono
-    // não é o do turno caem no MESMO `fora_da_conversa` — negócio inexistente
-    // e negócio sem contato inclusive. Sem nenhum dos dois, o contato do turno
-    // preenche. Sem contato do turno (integrador, pessoa), nada muda.
-    // `lead_id` igual ao contato do turno é a confusão contato × negócio (como
-    // em `crm_list_appointments`): o contato já cobre o pedido.
+    // contexto de CONFIANÇA (injetado pelo runtime, nunca escrito pelo …
     const doTurno = ctx.contatoDoTurno;
     const leadId = doTurno && input.lead_id === doTurno ? undefined : input.lead_id;
     if (doTurno) {
@@ -309,9 +273,7 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
   },
 };
 
-// ---------------------------------------------------------------------------
 // entradas automáticas de contatos (webhook_sources)
-// ---------------------------------------------------------------------------
 
 const listSourcesShape = {
   only_active: z.boolean().default(false),
@@ -413,9 +375,7 @@ export const crmSetWebhookSourceActive: McpToolDefinition<typeof setSourceActive
   },
 };
 
-// ---------------------------------------------------------------------------
 // regras automáticas (automation_rules)
-// ---------------------------------------------------------------------------
 
 const listRulesShape = {
   only_active: z.boolean().default(false),
@@ -477,9 +437,7 @@ export const crmSetAutomationRuleActive: McpToolDefinition<typeof setRuleActiveS
   },
 };
 
-// ---------------------------------------------------------------------------
 // time
-// ---------------------------------------------------------------------------
 
 const listTeamShape = {};
 

@@ -1,42 +1,4 @@
-/**
- * O PAINEL DO DIA — reservas por turma, pessoas esperadas e % de confirmadas.
- *
- * Issue #4029, saída 3. SÓ LEITURA: não há escrita, não há tabela nova, e
- * nenhuma capacidade é recalculada aqui — capacidade é dado da turma, lido como
- * está (`calendar_appointments.service_capacity_limit`).
- *
- * ─── O DIA É O DA ORGANIZAÇÃO ───────────────────────────────────────────────
- *
- * `dia` é um dia CIVIL no fuso da organização (`organizations.timezone`), e o
- * recorte é o intervalo UTC equivalente — `[início do dia, início do seguinte)`,
- * calculado no MESMO fuso, e não `+24h` (o dia do horário de verão tem 23 ou 25
- * horas). Um compromisso às 23h de Brasília é do dia 8, não do dia 9: quem
- * agrupa por `starts_at` em UTC erraria isso em três horas por dia, todo dia.
- *
- * A função é PURA e recebe as reservas já lidas; quem lê é `lerPainelDoDia`,
- * que reusa `listaAgendamentos` (`lib/agenda/consulta.ts`) — a MESMA consulta
- * que a grade e o agente usam. Uma segunda query com outra régua daria dois
- * números para o mesmo dia, que é o defeito que o painel existe para fechar.
- *
- * ─── A RÉGUA DE "PESSOAS ESPERADAS" (declarada, não inferida) ───────────────
- *
- * **Pessoas esperadas = soma de `service_party_size` das reservas VIVAS**
- * (`pending` + `confirmed`). A coluna é `not null default 1`, então uma reserva
- * sem grupo declarado conta 1 pessoa. Cancelada e `no_show` ficam FORA: não são
- * gente esperada, e contá-las inflaria o painel que a recepção usa para montar o
- * dia.
- *
- * A capacidade da turma (`capacity_limit`) NÃO entra nessa soma. Ela é a lotação
- * — quantas pessoas cabem —, e é publicada ao lado, por turma, como referência.
- * Somar capacidade e chamar de "pessoas esperadas" diria que uma turma de 10
- * vagas espera 10 pacientes mesmo com zero reservas.
- *
- * ─── ZERO RESERVAS NÃO DIVIDE POR ZERO ──────────────────────────────────────
- *
- * `percentual` é `null` quando não há reserva viva no recorte — e `null` NÃO é
- * `0`: zero por cento significa "há reservas, nenhuma confirmada"; `null`
- * significa "não há o que dividir". A tela mostra "—" para o segundo caso.
- */
+/** O PAINEL DO DIA — reservas por turma, pessoas esperadas e % de confirmadas. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { janelaDoDiaNoFuso, listaAgendamentos } from "./consulta";
@@ -102,21 +64,14 @@ function percentualDe(confirmadas: number, reservas: number): number | null {
   return Math.round((confirmadas * 100) / reservas);
 }
 
-/**
- * O resumo PURO. Recebe TODAS as reservas candidatas e recorta o dia no fuso.
- *
- * Recortar aqui, e não só na query, é o que torna o recorte de fuso testável
- * sem banco — e é defesa em profundidade: quem chamar com uma janela mais larga
- * (a semana, por exemplo) continua recebendo o dia certo.
- */
+/** O resumo PURO. Recebe TODAS as reservas candidatas e recorta o dia no fuso. */
 export function resumirPainelDoDia(
   dia: string,
   fuso: string,
   reservas: readonly ReservaDoPainel[],
 ): PainelDoDia {
   // Sem janela (dia malformado ou fuso inválido) o recorte degrada para o dia
-  // em UTC — o mesmo comportamento antigo da listagem, e nunca uma exceção numa
-  // tela de leitura.
+  // em UTC — o mesmo comportamento antigo da listagem, e nunca uma exceção numa …
   const janela = janelaDoDiaNoFuso(dia, fuso) ?? {
     de: `${dia}T00:00:00.000Z`,
     ate: `${dia}T23:59:59.999Z`,
@@ -182,12 +137,7 @@ export function resumirPainelDoDia(
 
 /**
  * A leitura do dia. Reusa `listaAgendamentos` — a consulta que a grade e o
- * agente já usam — com o recorte de INSTANTES da janela do dia no fuso da
- * organização. Nada de query nova: outra régua aqui daria dois números para o
- * mesmo dia.
- *
- * O teto é o da listagem (500). Se o dia passar disso, `truncado` diz na tela
- * em vez de fingir que os totais são do dia inteiro.
+ * agente já usam — com o recorte de INSTANTES da janela do dia no fuso da …
  */
 export async function lerPainelDoDia(
   supabase: SupabaseClient,

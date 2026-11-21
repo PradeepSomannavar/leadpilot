@@ -1,13 +1,4 @@
-/**
- * Saúde da sessão WAHA pós-fusão. O watchdog de restart (admin-plane) é Fase 4;
- * o que o runtime precisa AGORA:
- *   - ler o status da sessão — fonte é a própria tabela channel_sessions do CRM
- *     (mesmo banco), mantida fresca pelo webhook session.status do WAHA. Regra
- *     dura nº 4 preservada: o message-plane lê a TABELA, nunca fala com o WAHA;
- *   - enforceHolds: reter jobs de envio de sessão fora do ar / em hold de saúde
- *     (health_hold_active vem do circuito de saúde em health/circuit.ts, que
- *     escreve channel_session_health).
- */
+/** Saúde da sessão WAHA pós-fusão. O watchdog de restart (admin-plane) é Fase 4; */
 import type pg from 'pg';
 
 import type { PacingKnobs } from '../../pacing/defaults';
@@ -26,60 +17,28 @@ const SEND_JOB_KINDS = ['inbound_turn', 'followup_turn'] as const;
 /**
  * O envio que o NEGÓCIO inicia — follow-up agendado, cadência de prospecção.
  * É o que o hold de go-live existe para segurar.
- *
- * O irmão dele, `inbound_turn`, é RESPOSTA a quem acabou de escrever. Os dois
- * mandam mensagem pelo mesmo número, e é só por isso que estavam na mesma
- * regra — mas o risco que o aquecimento administra é o de disparar para quem
- * não pediu. Responder quem chamou não queima número; ficar mudo com o cliente
- * na tela queima o produto.
  */
 const PROACTIVE_SEND_JOB_KIND = 'followup_turn';
 
-/**
- * O canal pelo qual o job vai SAIR — o mesmo a que o handler chega.
- *
- * `inbound_turn` traz `channel_session_id` no payload. O `followup_turn` não:
- * traz a conversa do atendimento (`service_boundary.conversation_id`, carimbada
- * por `fn_job_service_boundary`), e é por ela que `followup-turn.ts` acha o
- * canal. A regra casava só a chave do payload, e nenhum `followup_turn` real a
- * tem — então o hold de go-live, que existe para segurar exatamente esse job,
- * nunca o retinha, e o acompanhamento saía com o número ainda em hold. Sem
- * nenhum dos dois, o job não casa canal nenhum — e falha sozinho no handler,
- * que também não acharia para onde mandar.
- *
- * A conversa casa por TEXTO (`c.id::text`) de propósito: um `::uuid` sobre o
- * valor do payload lançaria `invalid input syntax` na rodada inteira se um job
- * trouxesse lixo, e o watchdog pararia de reter qualquer job.
- */
+/** O canal pelo qual o job vai SAIR — o mesmo a que o handler chega. */
 // A resolução vive na fila: o claim e o relógio aplicam a mesma chave ANTES
 // deste tick, sem permitir um envio no intervalo entre as retenções.
 
 /**
  * O canal que o hold usou fica no job (`held_channel_session_id`), e é por ele
- * que a liberação casa: recalcular pela conversa poderia não achar canal nenhum
- * se ela deixasse de casar durante o hold (outro canal, outro contato), e o job
- * nunca sairia. Job retido antes desta regra só tem `channel_session_id` — que é
- * justamente o que o reteve.
+ * que a liberação casa:
  */
 const CANAL_DO_JOB_RETIDO = `coalesce(j.payload->>'held_channel_session_id', j.payload->>'channel_session_id')`;
 
 /**
  * Intervalo entre dois retornos automáticos que voltam de uma retenção, no mesmo
- * número. ponytail: constante; vira knob por número em `channel_knobs` no dia em
- * que um operador precisar de outro ritmo.
+ * número. ponytail: constante;
  */
 export const INTERVALO_ENTRE_RETIDOS_MS = 5 * 60_000;
 
 /**
  * Para quando os retornos retidos de UM número voltam, na ordem em que estavam
  * marcados (`devidos` em ordem crescente).
- *
- * Devolver a cada um o horário original — que já passou — punha todos na fila
- * para o mesmo instante, e o número recém-liberado saía disparando em
- * sequência: o perfil que o WhatsApp bane (doc 109). Aqui cada um sai no seu
- * horário ou, se o anterior ainda estiver perto, `intervaloMs` depois dele; e
- * o que cair fora da janela de disparo vai para a abertura dela, em vez de ser
- * adiado pelo envio e se amontoar com os outros na abertura.
  */
 export function espacarRetidos(
   devidos: Date[],
@@ -141,33 +100,7 @@ async function espacarLiberados(db: Queryable, liberados: JobLiberado[]): Promis
 
 /**
  * Retém jobs 'pending' de sessão não-WORKING ou sob hold de saúde (run_after =
- * infinity, com o run_after original guardado no payload) e libera quando a
- * sessão volta. Idempotente por construção (marcador held_run_after no payload).
- *
- * ─── O hold é REASON-AWARE, e antes só dizia que era ─────────────────────────
- * `health/circuit.ts` sempre descreveu esta primitiva como "reason-aware", mas
- * a regra aqui olhava só o booleano `health_hold_active`. Efeito medido numa
- * instalação real (2026-08-18): número novo nasce em hold `go_live` — que é
- * fail-safe e correto —, e com ele TODO `inbound_turn` da sessão ia para
- * `run_after = 'infinity'`. O lead mandava "Oi", a tela mostrava "IA
- * atendendo", o agente publicado nunca rodava, e o único sinal era um item de
- * Central marcado `info` falando de "outbound". Horas de silêncio com o
- * diagnóstico invisível.
- *
- * A distinção que a regra passa a fazer:
- *
- *   * `s.status <> 'WORKING'` — o canal está fora do ar. Retém TUDO: não existe
- *     mensagem que consiga sair, proativa ou não.
- *   * hold `go_live` — o número é novo e ainda não foi liberado pelo humano.
- *     Retém só o PROATIVO (`followup_turn`). Resposta a quem escreveu sai.
- *   * hold `block_rate` / `response_rate` — o número já está sendo bloqueado
- *     pelos destinatários. Retém TUDO, como antes: aqui a suspeita recai sobre
- *     o próprio número, e não só sobre a iniciativa do disparo.
- *
- * O canal do job é achado por `CANAL_DO_JOB` (o payload, ou a conversa do
- * atendimento), e o que o hold usou fica em `held_channel_session_id` para a
- * liberação soltar o mesmo job. Na liberação, os retornos automáticos voltam
- * espaçados (`espacarRetidos`); a resposta a quem escreveu volta na hora.
+ * infinity, com o run_after original guardado no payload) e libera quando a …
  */
 export async function enforceHolds(harness: pg.Pool): Promise<{ held: number; released: number }> {
   const hold = await harness.query(
@@ -193,9 +126,7 @@ export async function enforceHolds(harness: pg.Pool): Promise<{ held: number; re
     [SESSION_HEALTHY_STATUS, [...SEND_JOB_KINDS], PROACTIVE_SEND_JOB_KIND],
   );
   // Liberar e espaçar na MESMA transação: entre os dois passos o job ficaria
-  // `pending` com o horário original, já passado, e o worker o pegaria antes
-  // do espaçamento (a fila trava por FOR UPDATE SKIP LOCKED, e a linha que esta
-  // transação atualizou fica travada até o commit).
+  // `pending` com o horário original, já passado, e o worker o pegaria antes …
   const client = await harness.connect();
   // #2624 — quem falhou dentro da transação volta ao pool COM o erro (o pg-pool
   // descarta a conexão); o caminho feliz segue com release() sem argumento.

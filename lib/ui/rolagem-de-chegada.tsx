@@ -3,21 +3,7 @@ import { useEffect } from "react";
 
 export type Chegada = { ancora: string; scrollY: number };
 
-/**
- * LEVA ATÉ A SEÇÃO DA ÂNCORA, QUANDO ELA PASSA A EXISTIR E PARA DE ANDAR (#4083, #3975).
- *
- * O navegador rola até o alvo do hash uma vez só: antes de o alvo existir (seção
- * que nasce depois de uma leitura), ou antes de uma leitura de cima empurrá-lo
- * para baixo. Nos dois casos a pessoa chega e não vê o que o link prometeu. Por
- * isso o gatilho é o próprio elemento aparecer, e `esperando` é a leitura que
- * ainda mexe no layout acima dele — ⚠️ um observador da MESMA leitura, e não
- * `useIsFetching`, que escuta a cache inteira e acorda com a resposta de outra.
- *
- * Roda uma vez por chegada: ao levar, sai de cena (`aoTerminar`), e revalidar a
- * tela com o hash velho na URL não a traz de volta. `scrollY` diferente do da
- * chegada é alguém rolando enquanto carregava, por qualquer meio: esse lugar é
- * dele. O alvo precisa de `scroll-mt-*` para não parar embaixo do cabeçalho fixo.
- */
+/** LEVA ATÉ A SEÇÃO DA ÂNCORA, QUANDO ELA PASSA A EXISTIR E PARA DE ANDAR (#4083, #3975). */
 export function RolagemDeChegada({
   ancora,
   scrollY,

@@ -1,38 +1,4 @@
-/**
- * A CONTA RESEND DA ORGANIZAÇÃO (#3287, fatia da conta própria).
- *
- * ─── O que esta peça resolve ─────────────────────────────────────────────────
- *
- * A organização conecta a CONTA Resend DELA (a chave que ela paga e o domínio
- * que ela verificou). Com a conta conectada, o e-mail que a AUTOMAÇÃO manda ao
- * cliente final sai pela conta da organização — o domínio no `From:` é o DELA,
- * e os eventos de entrega (volta, spam, supressão) caem na conta dele, que é o
- * que alimenta a lista de supressão da #3441 e o recebimento do #1121 (o motivo
- * do mantidor SPYDeEp1 propor esta fatia na issue). Sem conta, o envio continua
- * exatamente como hoje: o roteador da plataforma entrega.
- *
- * ─── O que fica FORA, e por quê ──────────────────────────────────────────────
- *
- * O e-mail de SISTEMA — convite, recuperação de senha, LGPD — NÃO passa por
- * aqui: ele segue pelo `lib/email/roteador.ts` com o remetente da plataforma.
- * Só o caminho da automação (`lib/automation/actions/send-email.ts`) escolhe a
- * conta da organização quando existe. A invariância "sistema = plataforma" é
- * medida, não presumida.
- *
- * ─── Segredo: a chave NUNCA sai daqui em claro ───────────────────────────────
- *
- * A chave mora CIFRADA (`organization_resend_accounts.api_key_*`, AES-256-GCM
- * pela instalação). `carregarContaResend` decifra em MEMÓRIA só para o envio e
- * devolve o objeto com a chave em claro PARA O CHAMADOR DIRETO — que é o worker
- * de envio, e nada mais. A tela NUNCA vê a chave: quem lê o estado para a tela
- * é `estadoDaContaResend`, que seleciona só `from_email` + `api_key_last4`.
- *
- * ─── Ausência e falha têm consequências diferentes ──────────────────────────
- *
- * Só a ausência de linha autoriza usar o transporte da plataforma. Se a conta
- * não puder ser lida/decifrada, recusar torna o defeito visível sem enviar com
- * outra identidade nem consumir a conta da instalação em silêncio.
- */
+/** A CONTA RESEND DA ORGANIZAÇÃO (#3287, fatia da conta própria). */
 import { Resend, type Domain, type GetDomainResponseSuccess } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -120,19 +86,6 @@ function motivoDaConsulta(error: {
 /**
  * Confere, pela API de DOMÍNIOS da Resend, se o domínio do endereço de remetente
  * está VERIFICADO na conta cuja `apiKey` a organização acabou de colar.
- *
- * ─── Por que confere AGORA, no conectar ──────────────────────────────────────
- *
- * Uma conta com domínio não verificado "conecta" e todo envio falha depois, no
- * meio de uma automação para um cliente real, com o erro cru da Resend. Recusar
- * na conexão troca esse defeito por uma mensagem própria na tela — e é o que o
- * critério (E) pede: "domínio não verificado recusa com mensagem própria, não
- * erro cru da API". `classificarErroResend` cobre o mesmo caso no ENVIO (quem
- * verificou e depois o domínio caiu), mas a porta de conexão é a primeira.
- *
- * `partially_verified` NÃO conta como verificado: a Resend ainda não envia por
- * um domínio com só parte dos registros prontos, e aceitar aqui seria prometer
- * envio que falharia.
  */
 async function localizarDominioNaResend(
   apiKey: string,
@@ -222,13 +175,7 @@ export async function dominioOficialDaContaResend(
   }
 }
 
-/**
- * A linha de `organization_resend_accounts` → a conta decifrada, ou `null`.
- *
- * Função PURA sobre a linha (sem rede) para o teste poder montar a linha que
- * quiser. Coluna ausente/cifra torta devolve `null` como resultado do parser;
- * o carregador recusa essa linha, sem confundi-la com a ausência de conta.
- */
+/** A linha de `organization_resend_accounts` → a conta decifrada, ou `null`. */
 export function contaResendDaLinha(linha: unknown): ContaResendDaOrganizacao | null {
   if (typeof linha !== "object" || linha === null) return null;
   const r = linha as Record<string, unknown>;
@@ -260,10 +207,6 @@ export function contaResendDaLinha(linha: unknown): ContaResendDaOrganizacao | n
 /**
  * Lê a conta conectada desta organização. `null` = não há linha. Erro de
  * leitura ou linha ilegível recusa; o chamador transforma-o em falha visível.
- *
- * O `select` pede SÓ as colunas que a decifragem precisa: nem `api_key_last4`
- * (irrelevante aqui) nem nada além. Quem nunca deve receber a chave em claro é
- * a tela, e a tela nem passa por esta função (usa `estadoDaContaResend`).
  */
 export async function carregarContaResend(
   admin: SupabaseClient,
@@ -286,14 +229,7 @@ export async function carregarContaResend(
   return conta;
 }
 
-/**
- * O estado que a TELA pode ver: endereço de remetente e os 4 últimos da chave.
- *
- * É a resposta ao critério (D) — "chave cifrada por organização e nunca vazando
- * em log ou payload de tela". A chave e o ciphertext NUNCA saem desta tabela
- * para o navegador; o `last4` só serve para a pessoa reconhecer qual chave está
- * conectada.
- */
+/** O estado que a TELA pode ver: endereço de remetente e os 4 últimos da chave. */
 export async function estadoDaContaResend(
   admin: SupabaseClient,
   organizationId: string,
@@ -313,18 +249,13 @@ export async function estadoDaContaResend(
 /**
  * Envia UM e-mail pela conta da organização — o mesmo formato de `sendEmail` da
  * Resend da plataforma, só que com a chave E o remetente da ORGANIZAÇÃO.
- *
- * O `fromName` (nome de exibição) continua vindo de quem chama — é o mesmo da
- * fatia 1 (`email_from_name`); aqui só se escolhe o ENDEREÇO, que passa a ser o
- * da organização em vez do da plataforma.
  */
 export async function enviarPelaContaDaOrganizacao(
   conta: ContaResendDaOrganizacao,
   args: SendArgsDaConta,
 ): Promise<ResultadoDaContaDaOrganizacao> {
   // O MESMO `fromAddress` da Resend da plataforma: valida o endereço (recusa
-  // cabeçalho injetável) e monta `nome <endereço>`. Só muda de ONDE vem o
-  // endereço — o da organização, não o de `RESEND_FROM_EMAIL`.
+  // cabeçalho injetável) e monta `nome <endereço>`.
   const from = fromAddress(conta.fromEmail, args.fromName);
   if (!from) return { ok: false, error: "not_configured" };
   const client = new Resend(conta.apiKey);

@@ -1,26 +1,6 @@
 /**
  * O CLIENTE DE MODELOS DA GRAPH, UMA VEZ SÓ — parametrizado por quem assina a
  * chamada (host e token).
- *
- * ─── Por que existe (#3635) ────────────────────────────────────────────────
- *
- * O canal intermediado Graph-compatível já criava, editava e apagava definições
- * pela tela. O canal oficial DIRETO não: quem usa a API oficial da Meta tinha de
- * sair do CRM, criar o modelo no Gerenciador do WhatsApp, esperar a aprovação e
- * voltar para sincronizar.
- *
- * A chamada é a MESMA — `POST /{waba_id}/message_templates`,
- * `POST /{template_id}` para editar e `DELETE …?name=&hsm_id=` para apagar. O
- * que muda entre os dois é só a PONTA: o host (Graph da Meta ou do parceiro) e o
- * token (da sessão oficial ou do parceiro). Isso é exatamente um parâmetro, não
- * uma segunda implementação — e duas cópias deste arquivo garantem que a
- * primeira correção de variante/idioma falte num dos lados, que é o defeito que
- * a #1734 pagou.
- *
- * O arquivo é NEUTRO de propósito: não fala de `meta_cloud` nem de parceiro
- * nenhum. Quem nomeia o transporte são os bindings em
- * `lib/channels/meta/templates.ts` e `lib/channels/graph-parceiro/templates.ts`,
- * como o invariante 1 da doutrina de restrição de canal cobra.
  */
 import type {
   ChannelTemplate,
@@ -50,14 +30,7 @@ export interface CredencialDosModelos {
 
 type Escopo = ChannelTenantScope & { sessionRef: string };
 
-/**
- * O erro da plataforma, com o que a ROTA precisa para classificar sem ler texto.
- *
- * `status` é o HTTP dela e `codigo` o `error.code` do corpo (a Meta usa `200`
- * para "falta permissão na conta" e `190` para token vencido). O parceiro só
- * mostra `message`; o canal oficial usa os dois para dizer
- * "a conta não tem `whatsapp_business_management`" em vez de "não deu".
- */
+/** O erro da plataforma, com o que a ROTA precisa para classificar sem ler texto. */
 export class ErroDeModelosDaGraph extends Error {
   constructor(
     message: string,
@@ -70,11 +43,7 @@ export class ErroDeModelosDaGraph extends Error {
 }
 
 export interface FonteDosModelos {
-  /**
-   * A base da API, COM a versão e SEM barra final. Função, e não valor: o host
-   * é lido do ambiente a cada operação (`graphBaseUrl`), como o resto do seam
-   * faz — capturar no import congelaria a configuração do processo.
-   */
+  /** A base da API, COM a versão e SEM barra final. Função, e não valor: */
   base: () => string;
   /** Organização + número → conta (WABA) e token. Lança quando não há. */
   credencial: (escopo: Escopo) => Promise<CredencialDosModelos>;
@@ -122,8 +91,7 @@ function erroDaGraph(
 
 /**
  * O cliente. Cada operação resolve a credencial do ESCOPO que recebeu — nunca
- * de um singleton —, e é isso que faz o modelo de uma WABA ser inalcançável a
- * partir de outra organização.
+ * de um singleton —, e é isso que faz o modelo de uma WABA ser inalcançável a …
  */
 export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
   const { base, credencial, rotulo } = fonte;
@@ -139,10 +107,6 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
   /**
    * Varre a coleção de modelos, UMA página por vez, até o fim ou até `emCada`
    * pedir para parar.
-   *
-   * `paging.next` só é seguido no mesmo host (o token vai no header, e um `next`
-   * apontando para fora o entregaria a quem a resposta mandasse) e o teto de
-   * páginas fecha o laço se a plataforma devolver sempre o mesmo cursor.
    */
   async function varrerModelos(
     c: CredencialDosModelos,
@@ -170,18 +134,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
     }
   }
 
-  /**
-   * O id da UMA variante — nome e idioma JUNTOS.
-   *
-   * A plataforma numera cada variante de idioma por conta própria: o mesmo
-   * `name` em `pt_BR` e `en_US` são DOIS ids, e é por eles que se fala com uma
-   * só (`POST /{template_id}` para editar, `DELETE …&hsm_id=` para apagar). Sem
-   * o id a única chave que sobra é o nome — e por nome o DELETE leva TODAS as
-   * variantes (#1734), que é o defeito que este helper existe para fechar.
-   *
-   * Sem a variante não há id, e SEM ID A OPERAÇÃO NÃO SAI DO LUGAR: lança com o
-   * motivo, em vez de chamar a plataforma no escuro.
-   */
+  /** O id da UMA variante — nome e idioma JUNTOS. */
   async function idDaVariante(
     c: CredencialDosModelos,
     name: string,
@@ -213,8 +166,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
 
   /**
    * POST num caminho da API, relativo à base: `/{waba}/message_templates` para
-   * criar e `/{template_id}` para editar — este SEM o waba_id, que a plataforma
-   * não quer no caminho da edição. Devolve o que ela devolver (pode vir vazio).
+   * criar e `/{template_id}` para editar — este SEM o waba_id, que a plataforma …
    */
   async function postar(
     c: CredencialDosModelos,
@@ -257,11 +209,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
 
     /**
      * Edita a VARIANTE, endereçada pelo id: `POST /{template_id}` — o caminho da
-     * edição é SÓ o id, sem o waba_id (OpenAPI `editar-template`), e não a
-     * coleção.
-     *
-     * Nome e idioma entram aqui só para ACHAR o id: a plataforma não os deixa
-     * mudar, porque são eles que identificam a linha.
+     * edição é SÓ o id, sem o waba_id (OpenAPI `editar-template`), e não a …
      */
     async update({ organizationId, sessionRef, name, language, patch }): Promise<ChannelTemplate> {
       const c = await credencial({ organizationId, sessionRef });
@@ -275,16 +223,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
       return { ...editado, language };
     },
 
-    /**
-     * Apaga UMA variante: o id dela em `hsm_id`, o nome em `name`.
-     *
-     * Medido na documentação da própria plataforma (Datafy,
-     * `api-reference/whatsapp/templates/deletar-template`): sem `hsm_id` o
-     * DELETE remove TODOS os idiomas daquele nome; com `hsm_id` "apenas aquela
-     * versão é removida, e o `name` continua obrigatório" — por isso os dois
-     * viajam juntos. O id é resolvido ANTES: se a variante não está na conta,
-     * isto lança e nada é apagado, em vez de cair no nome só (#1734).
-     */
+    /** Apaga UMA variante: o id dela em `hsm_id`, o nome em `name`. */
     async remove({ organizationId, sessionRef, name, language }): Promise<void> {
       const c = await credencial({ organizationId, sessionRef });
       const id = await idDaVariante(c, name, language);
@@ -299,19 +238,7 @@ export function operacoesDeModelos(fonte: FonteDosModelos): ChannelTemplateOps {
   };
 }
 
-/**
- * A recusa é "esta conta não pode gerenciar modelo"? — pergunta para a ROTA.
- *
- * A plataforma responde isso de três jeitos, e os três já foram vistos: HTTP 403
- * com `error.code` `200` ("Permissions error", o caso de faltar
- * `whatsapp_business_management`), `code` `10` ("permission denied"), ou 200 no
- * corpo com a MENSAGEM citando o escopo. Sem esta classificação a tela do canal
- * oficial dizia "não deu" (502) para um problema de permissão do app da Meta —
- * que é acionável: quem administra o app precisa dar acesso avançado/escopo.
- *
- * Fica aqui, e não na rota, porque é conhecimento do DIALETO da plataforma — a
- * mesma razão pela qual o cliente de modelo mora neste arquivo.
- */
+/** A recusa é "esta conta não pode gerenciar modelo"? — pergunta para a ROTA. */
 export function erroDePermissaoDeGestao(err: unknown): boolean {
   if (err instanceof ErroDeModelosDaGraph) {
     if (err.status === 403) return true;

@@ -1,10 +1,4 @@
-/**
- * Minimal WAHA REST client used during onboarding (and elsewhere). Returns
- * `null` from `getWahaClient()` when env is not configured so callers can
- * gracefully render a "Docker is not up" banner instead of crashing.
- *
- * Auth: o contêiner recebe SHA512 hex; X-Api-Key recebe a chave plaintext.
- */
+/** Minimal WAHA REST client used during onboarding (and elsewhere). */
 import { z } from "zod";
 import { describeWahaServer, type WahaServerCapabilities } from "@/lib/channels/waha-server";
 
@@ -13,38 +7,7 @@ import { wahaPayloadSchema, type WahaPayload } from "@/lib/waha/envelope";
 import { classificarFalhaDeAlcance, explicarFalhaDeAlcance } from "@/lib/net/alcance";
 import { TETO_DE_MIDIA_MS } from "@/lib/waha/teto-de-midia";
 
-/**
- * AS CONVERSAS QUE O CRM NÃO ATENDE, E POR ISSO NÃO PRECISA RECEBER.
- *
- * ─── O que isto custava, medido no banco de produção ────────────────────────
- *
- * Todo evento que o WAHA manda é arquivado inteiro em `webhook_events_log`.
- * Separando os eventos de mensagem por origem, em 20/08/2026:
- *
- *   estados / difusão ......... 23.010 eventos ... 271 MB
- *   grupos .................... 17.970 eventos .... 89 MB
- *   canais / newsletter ........ 1.818 eventos .... 16 MB
- *   conversa 1-a-1 ............. 4.739 eventos .... 19 MB   ← o negócio
- *
- * Ou seja: 376 dos 395 MB eram conversa que o CRM RECEBE, GRAVA INTEIRA e
- * DESCARTA. `handleInbound` já ignora tudo que não é 1-a-1 — o dinheiro era
- * gasto antes da decisão, no transporte e no arquivo.
- *
- * ─── Por que no WAHA e não num `if` nosso ───────────────────────────────────
- *
- * A doc dele é explícita: `ignore` impede "event processing AND database
- * storage" — ou seja, ele nem processa nem guarda. Um filtro do nosso lado
- * chegaria tarde: a mensagem já teria atravessado a rede, ocupado CPU do
- * contêiner e entrado no banco DELE. Cortar na fonte é a única versão que
- * economiza as três coisas.
- *
- * ─── Grupos entram na lista, e isso não muda o produto ──────────────────────
- *
- * O CLAUDE.md manda pular o vínculo de CRM quando o chat termina em `@g.us`.
- * Já hoje nenhuma mensagem de grupo vira conversa, contato ou lead: o
- * comportamento visível é idêntico com ou sem esta linha. O que muda é parar
- * de pagar por elas. Quem um dia quiser grupos inverte a chave.
- */
+/** AS CONVERSAS QUE O CRM NÃO ATENDE, E POR ISSO NÃO PRECISA RECEBER. */
 export const CONVERSAS_IGNORADAS = {
   /** Os "estados" que os contatos publicam. Sozinhos eram 69% do arquivo. */
   status: true,
@@ -56,39 +19,7 @@ export const CONVERSAS_IGNORADAS = {
   groups: true,
 } as const;
 
-/**
- * O ACERVO DO NÚMERO — o histórico que existe ANTES da vinculação.
- *
- * ─── O defeito (issue #999) ────────────────────────────────────────────────
- *
- * A sessão do NOWEB nascia só com o filtro: `config: { ignore }`. O padrão da
- * engine é `store { enabled: false, fullSync: false }` e não há variável de
- * ambiente que o mude — quem cria a sessão é que precisa PEDIR. Sem o pedido,
- * o canal não guarda nem entrega o que já estava no aparelho: só o que
- * acontece depois da vinculação. Medido na instalação da issue: 3 conversas e
- * 1 MB, contra 825 conversas e 57 MB com o acervo pedido.
- *
- * ─── Por que `fullSync` e não só `enabled` ─────────────────────────────────
- *
- * `fullSync` manda baixar o histórico ANTERIOR à vinculação. Ligando só
- * `enabled`, o acervo só enche a partir de agora — o mesmo defeito com outra
- * roupa. O custo é real e é do pareamento: na vinculação de um número
- * movimentado, o canal baixa o passado inteiro (tempo, CPU e disco DELE, no
- * teto de memória do contêiner). Quem não quer esse custo não liga a opção.
- *
- * ─── Desligado por padrão: decisão do mantenedor, não descuido ─────────────
- *
- * A #999 reabriu com decisão registrada na issue: desligado por padrão, com
- * opção POR CONEXÃO. O acervo guarda dado pessoal fora do alcance da
- * anonimização do CRM (ela limpa o banco do CRM, não o do canal), e o que ele
- * destrava hoje é pouco — o CRM ainda não lê o histórico de volta. Por isso a
- * constante abaixo NÃO entra no corpo sozinha: quem liga é a conexão
- * (`channel_sessions.metadata.guardar_historico`, sem migration).
- *
- * `resolvePhoneForLid`, mais abaixo neste arquivo, depende do store — a tabela
- * que traduz `<lid>` em telefone só existe com ele ligado. O caminho que cria
- * a sessão dispensava o que outro caminho do mesmo arquivo exigia.
- */
+/** O ACERVO DO NÚMERO — o histórico que existe ANTES da vinculação. */
 export const ACERVO_DO_HISTORICO = {
   /** Liga o acervo: sem isto o canal não guarda nem entrega o que já passou. */
   enabled: true,
@@ -96,20 +27,7 @@ export const ACERVO_DO_HISTORICO = {
   fullSync: true,
 } as const;
 
-/**
- * O que a CONEXÃO pede ao canal na criação/reconfiguração da sessão.
- *
- * `undefined`/`{}` = o corpo continua idêntico ao de antes da #999. O nome da
- * opção é o do botão na tela, para o leitor do chamador reconhecer a decisão.
- *
- * Três estados, não dois: `true` liga, `false` desliga, e AUSENTE não toca no
- * `store` — deixa como encontrou. A reconexão de quem não tem a chave no
- * `metadata` chega sem a opção, e a sessão dela pode ter o store ligado por
- * fora (pelo painel do canal, ou criada enquanto o #1000 esteve na main). A
- * doc do NOWEB avisa: "Do not change the values after you scanned QR, it can
- * lead to the loss of the chat history". Desligar só com `false` explícito,
- * que vem do PATCH /acervo — escolha de quem administra, na tela.
- */
+/** O que a CONEXÃO pede ao canal na criação/reconfiguração da sessão. */
 export interface OpcoesDeAcervo {
   /** Guarda (`true`) ou desliga (`false`) o acervo; ausente = não mexe. */
   guardarHistorico?: boolean;
@@ -124,14 +42,7 @@ function storeDaSessao(config: Record<string, unknown> | null | undefined) {
   return store as { enabled?: unknown; fullSync?: unknown };
 }
 
-/**
- * A sessão já está do jeito que a conexão PEDIU?
- *
- * `guardar=false` conforma com o default da engine (sem `noweb.store`, ou com
- * `enabled: false`); `guardar=true` exige `enabled: true`. É a régua de AMBOS
- * os lados: ela decide se a convergência precisa de um PUT, e um PUT reinicia
- * a sessão — ninguém pode pagar restart por uma opção que não mudou.
- */
+/** A sessão já está do jeito que a conexão PEDIU? */
 function acervoEstaConferido(config: Record<string, unknown> | null | undefined, guardar: boolean | undefined): boolean {
   if (guardar === undefined) return true;
   const ligado = storeDaSessao(config)?.enabled === true;
@@ -149,72 +60,19 @@ function aplicarAcervoNaConfig(config: Record<string, unknown>, guardar: boolean
   config.noweb = noweb;
 }
 
-/**
- * As chaves do filtro que o CRM IMPÕE. `groups` fica de fora de propósito: desde a
- * funcionalidade de grupos na inbox, quem decide `groups` é `definirRecebimentoDeGrupos`,
- * a partir de `channel_session_groups`. Compatibilidade e convergência não a tocam.
- */
+/** As chaves do filtro que o CRM IMPÕE. `groups` fica de fora de propósito: */
 export const CHAVES_DO_FILTRO_FIXAS = Object.fromEntries(
   Object.entries(CONVERSAS_IGNORADAS).filter(([k]) => k !== "groups"),
 ) as Omit<typeof CONVERSAS_IGNORADAS, "groups">;
 
-/**
- * Teto de relógio das chamadas ao WAHA.
- *
- * 15s não é número escolhido aqui: é o que `docs/specs/03-spec-whatsapp-waha.md`
- * já prescrevia na linha 636 (`timeoutMs: cfg?.timeoutMs ?? 15_000`). Duas
- * réguas para a mesma grandeza divergem na primeira mudança.
- *
- * O WAHA é dependência externa e cai. O modo de falha caro não é a recusa
- * imediata — essa devolve `ECONNREFUSED` na hora — é o socket que ACEITA e não
- * responde: sem teto, a Server Action ou a rota fica presa até o limite do
- * runtime. (issue #470)
- */
+/** Teto de relógio das chamadas ao WAHA. */
 export const TETO_PADRAO_MS = 15_000;
 
 // O teto de mídia mora em `./teto-de-midia`, sem dependência de servidor: o
 // navegador espera o envio de mídia por ele (`hooks/inbox/useSendMessage.ts`).
 export { TETO_DE_MIDIA_MS };
 
-/**
- * O ERRO DIZ O STATUS. NUNCA O CORPO QUE O WAHA DEVOLVEU.
- *
- * ─── Por onde o corpo saía ──────────────────────────────────────────────────
- *
- * Oito pontos deste arquivo montavam a exceção como
- * `waha_<acao>_<status>: <200 primeiros bytes do corpo>`. E essa mensagem não
- * fica no log: as três rotas de sessão a devolvem ao cliente HTTP —
- *
- *   app/api/v1/channel-sessions/route.ts:127
- *   app/api/v1/channel-sessions/[id]/route.ts:324
- *   app/api/v1/channel-sessions/[id]/reconnect/route.ts:155
- *
- *       return fail("waha_error", wahaFriendlyError(err), 502, { requestId });
- *
- * e `wahaFriendlyError` termina em `... (WAHA): ${msg}` para tudo que
- * `classificarFalhaDeAlcance` não reconhece — que é justamente o caso de um
- * HTTP com status: não houve falha de rede, houve resposta. Ou seja: o corpo
- * de um serviço de terceiro atravessava a nossa API e chegava ao navegador.
- *
- * ─── Por que "logar em vez de propagar" não é a saída ───────────────────────
- *
- * A alternativa óbvia seria manter o corpo, mas só no log estruturado. O
- * cabeçalho de `lib/logger.ts` fecha essa porta com todas as letras: "Never log
- * secrets, raw tokens, message bodies, CPF, or phone numbers". O corpo de erro
- * do WAHA é, por construção, um envelope que pode conter qualquer um dos
- * cinco — ele responde sobre sessões cujo conteúdo é conversa de cliente.
- * Conteúdo de origem desconhecida não vira nem resposta nem linha de log.
- *
- * ─── O que NÃO se perde ─────────────────────────────────────────────────────
- *
- * O status HTTP continua no nome do erro (`waha_create_500`), e ele é o que
- * separa "configuração/credencial" (4xx) de "o WAHA quebrou" (5xx). O teto de
- * relógio continua dizendo `waha_timeout` com o alvo. Quem precisa do corpo
- * inteiro lê o log do próprio contêiner do WAHA, que é onde ele nasce e o
- * único lugar em que ele já estava com dono.
- *
- * Achado de @prevprocesso-maker no PR #465.
- */
+/** O ERRO DIZ O STATUS. NUNCA O CORPO QUE O WAHA DEVOLVEU. */
 export interface WahaClientOpts {
   /** Sobrescreve o teto padrão. Existe para o teste; produção usa o default. */
   tetoMs?: number;
@@ -235,10 +93,6 @@ type SessionOperation = "create" | "start" | "stop" | "logout" | "delete";
 /**
  * Um contato do aparelho, como o `GET /api/contacts/all` devolve (doc do WAHA,
  * seção "Get all contacts").
- *
- * `name` é o nome salvo na AGENDA do aparelho; `pushname` é o nome de perfil
- * do WhatsApp. Os marcadores vêm como `null` quando o WAHA não os traz —
- * mentir com `false` convidaria o chamador a tratar "não sei" como "não é".
  */
 export interface ContatoDoAparelho {
   id: string;
@@ -300,13 +154,7 @@ export class WahaClient {
     this.tetoMs = opts.tetoMs ?? TETO_PADRAO_MS;
   }
 
-  /**
-   * `fetch` com teto, e com erro que DIZ que foi o relógio.
-   *
-   * Sem a segunda parte, um estouro de teto chega ao log como um erro de rede
-   * genérico e o diagnóstico começa procurando defeito de contrato — que é o
-   * caminho mais caro possível para "a dependência externa não respondeu".
-   */
+  /** `fetch` com teto, e com erro que DIZ que foi o relógio. */
   private async fetchComTeto(
     url: string | URL,
     init: RequestInit,
@@ -368,8 +216,7 @@ export class WahaClient {
   /** Porta granular para a futura reserva: created nunca significa ownership. */
   async createSession(name: string, opcoes: OpcoesDeAcervo = {}): Promise<{ created: boolean; session: WahaSessionSnapshot }> {
     // O acervo vai JUNTO com o filtro, mas SÓ quando a conexão pediu (opção
-    // desligada por padrão — decisão do mantenedor na issue #999). Sem a opção,
-    // o corpo é byte a byte o de sempre. Ver ACERVO_DO_HISTORICO.
+    // desligada por padrão — decisão do mantenedor na issue #999).
     const config: Record<string, unknown> = { ignore: CONVERSAS_IGNORADAS };
     if (opcoes.guardarHistorico) config.noweb = { store: ACERVO_DO_HISTORICO };
     const res = await this.fetchComTeto(`${this.baseUrl}/api/sessions`, {
@@ -394,10 +241,7 @@ export class WahaClient {
     const filtersCurrent = ignore && typeof ignore === "object" && Object.entries(CHAVES_DO_FILTRO_FIXAS)
       .every(([key, value]) => (ignore as Record<string, unknown>)[key] === value);
     // Sessão que JÁ existe: `POST /api/sessions` responde 422 e a config não é
-    // aplicada nesse caminho. Então quem ligou a opção em um número já pareado
-    // só consegue o acervo pela convergência (guardando daqui em diante: o
-    // fullSync é da vinculação). Sem a opção, o critério é o de sempre
-    // e o store fica como estava (ver OpcoesDeAcervo).
+    // aplicada nesse caminho.
     const acervoFalta = !acervoEstaConferido(creation.session.config, opcoes.guardarHistorico);
     if (!creation.created && (!filtersCurrent || acervoFalta)) await this.convergirConfigDaSessao(name, opcoes);
     return this.startExistingSession(name);
@@ -435,9 +279,7 @@ export class WahaClient {
     if (!session) return;
     if (operation === "stop" && session.status === "STOPPED") return;
     // Logout mantém config; quando ativo reinicia sem autenticação. WORKING ou
-    // me preenchido não provam descarte de credenciais. STARTING sem me é a
-    // retomada do transporte após logout, não promessa de canal conectado.
-    // https://waha.devlike.pro/docs/how-to/sessions/#logout-session
+    // me preenchido não provam descarte de credenciais.
     if (operation === "logout" && ["STOPPED", "STARTING", "SCAN_QR_CODE"].includes(session.status) && session.me === null) return;
     throw new WahaSessionError(operation, res.status);
   }
@@ -450,33 +292,7 @@ export class WahaClient {
     return this.finishSession(name, "logout");
   }
 
-  /**
-   * Põe a config de uma sessão que já existe no estado que queremos.
-   *
-   * ─── LÊ ANTES DE ESCREVER, e isto não é preciosismo ────────────────────────
-   *
-   * A doc do WAHA é literal: o PUT "updates a session with a FULL new
-   * configuration". Mandar `{config: {ignore}}` sozinho não acrescenta o filtro
-   * — SUBSTITUI a config inteira, e leva junto o bloco `webhooks`. O resultado
-   * seria uma sessão de pé, conectada, sem entregar mensagem nenhuma ao CRM:
-   * a pior forma de falhar, porque nada fica vermelho.
-   *
-   * Por isso o GET vem primeiro e o `ignore` é ENXERTADO no que já existe. Se o
-   * GET não responder, não há PUT: sem saber o que há lá, escrever é apostar o
-   * canal inteiro numa economia de bytes.
-   *
-   * ─── E ele REINICIA a sessão ───────────────────────────────────────────────
-   *
-   * "If the session is not in a STOPPED status, it will be stopped and started
-   * with the new configuration." Sem QR novo — as credenciais moram em disco —
-   * mas é uma janela de segundos sem canal. Aceitável aqui porque este caminho
-   * só roda dentro de `startSession`, que já é o momento em que a sessão está
-   * sendo (re)iniciada de propósito.
-   *
-   * NÃO lança: é melhoria de custo, não condição de envio. Uma versão do WAHA
-   * que não conheça a rota faria toda reconexão falhar por causa de uma
-   * economia — trocar mensagem por byte é o negócio errado.
-   */
+  /** Põe a config de uma sessão que já existe no estado que queremos. */
   async convergirConfigDaSessao(name: string, opcoes: OpcoesDeAcervo = {}): Promise<boolean> {
     const url = `${this.baseUrl}/api/sessions/${encodeURIComponent(name)}`;
     try {
@@ -495,11 +311,7 @@ export class WahaClient {
       const sessao = parsed.data;
       if (!sessao.config) return false;
 
-      // Checa só o ENGINE aqui, não `compatibleSession()` inteiro: aquele também
-      // exige que o filtro JÁ esteja correto, e o trabalho deste método é
-      // justamente corrigir um filtro que drift ou — o caso comum — entrou
-      // como `{}` numa sessão legada. Recusar converger porque o filtro está
-      // errado seria recusar o próprio propósito da função.
+      // Checa só o ENGINE aqui, não `compatibleSession()` inteiro:
       const engine = typeof sessao.engine === "string" ? sessao.engine : sessao.engine?.engine;
       const actualEngine = engine ?? (await this.getServerVersion()).engine;
       if (actualEngine !== "NOWEB") {
@@ -508,25 +320,17 @@ export class WahaClient {
       }
 
       // `groups` NÃO entra no que este método impõe: desde a funcionalidade de
-      // grupos na inbox, quem decide `groups` é `definirRecebimentoDeGrupos`.
-      // Preserva o valor atual (ou o default de criação, se a sessão nunca
-      // teve a chave) em vez de reescrevê-lo às cegas.
+      // grupos na inbox, quem decide `groups` é `definirRecebimentoDeGrupos`. …
       const ignoreAtual = (typeof sessao.config.ignore === "object" && sessao.config.ignore !== null
         ? sessao.config.ignore
         : {}) as Record<string, unknown>;
       const groupsAtual = typeof ignoreAtual.groups === "boolean" ? ignoreAtual.groups : CONVERSAS_IGNORADAS.groups;
       // Já está como queremos: não reiniciar a sessão à toa. Este caminho roda
-      // em TODA reconexão, e um restart desnecessário por rodada seria pior que
-      // o gasto que ele evita.
-      // Comparação chave a chave, não `JSON.stringify`: `stringify` é sensível
-      // à ORDEM das chaves, então o dia em que o WAHA devolver o mesmo objeto
-      // com as chaves noutra sequência, esta guarda passa a dizer "mudou" e a
-      // sessão reinicia a cada reconexão — sem que nada tenha mudado.
+      // em TODA reconexão, e um restart desnecessário por rodada seria pior que …
       const guardarHistorico = opcoes.guardarHistorico;
       const filtroConferido = Object.entries(CHAVES_DO_FILTRO_FIXAS).every(([k, v]) => ignoreAtual[k] === v);
       // O acervo entra na MESMA régua do filtro: sem isto, quem ligou a opção em
-      // um número já pareado nunca teria o PUT (o filtro já estava certo), e
-      // quem desligou levaria um restart para reafirmar o default da engine.
+      // um número já pareado nunca teria o PUT (o filtro já estava certo), e …
       if (filtroConferido && acervoEstaConferido(sessao.config, guardarHistorico)) return true;
       const config: Record<string, unknown> = { ...sessao.config, ignore: { ...CHAVES_DO_FILTRO_FIXAS, groups: groupsAtual } };
       aplicarAcervoNaConfig(config, guardarHistorico);
@@ -543,10 +347,7 @@ export class WahaClient {
       return true;
     } catch (err) {
       // Rede fora aqui não é assunto de quem só quer iniciar a sessão — a
-      // convergência é oportunista e a sessão sobe do mesmo jeito. Mas os
-      // outros dois caminhos de falha deste mesmo bloco logam, e sem esta
-      // linha a única falha INVISÍVEL seria justamente a que faz a economia
-      // não acontecer: a config fica velha e ninguém fica sabendo.
+      // convergência é oportunista e a sessão sobe do mesmo jeito.
       logger.warn("[waha] não consegui falar com o WAHA para convergir a config", {
         erro: err instanceof Error ? err.message : "unknown",
       });
@@ -556,15 +357,7 @@ export class WahaClient {
 
   /**
    * Grupos em que o número está. Medido no WAHA real (Task 0,
-   * `.superpowers/sdd/2026-09-23-grupos-na-inbox/task-0-report.md`):
-   * `GET /api/{session}/groups` devolve um OBJETO chaveado por id de grupo,
-   * não um array — mas a tolerância a array também fica, para não quebrar
-   * contra uma versão futura do WAHA que volte a ele.
-   *
-   * `group.id` é sempre string simples (nunca `{ _serialized }`), em dois
-   * formatos: moderno (`<18 dígitos>@g.us`) e legado
-   * (`<telefone>-<timestamp>@g.us`, 34/98 grupos reais medidos). Os dois
-   * terminam em `@g.us`, e é essa a única checagem — não `18 dígitos`.
+   * `.superpowers/sdd/2026-09-23-grupos-na-inbox/task-0-report.md`) …
    */
   async listarGrupos(session: string): Promise<Array<{ chatId: string; subject: string | null }>> {
     const res = await this.fetchComTeto(`${this.baseUrl}/api/${encodeURIComponent(session)}/groups`, {
@@ -592,9 +385,7 @@ export class WahaClient {
 
   /**
    * Conversas do acervo, paginadas por offset. Medido no WAHA real (2026.7.2,
-   * NOWEB): o id vem como `id` (string) OU `id._serialized`, e a lista traz
-   * `@s.whatsapp.net`, `@lid`, `@g.us` e `status@broadcast`. Grupo e status
-   * ficam de fora: o importador só lê conversa 1:1.
+   * NOWEB):
    */
   async listarConversas(
     session: string,
@@ -606,18 +397,7 @@ export class WahaClient {
 
   /**
    * A mesma página de `listarConversas`, com o que o paginador precisa para
-   * não confundir "acabou" com "a página só tinha grupo": `lidas` é quantos
-   * itens o canal devolveu ANTES do corte de grupo/status, e `posicao` é o
-   * offset de cada conversa 1:1 na lista do canal (o cursor da importação).
-   *
-   * `sortBy=id&sortOrder=asc`: a ordem padrão é pela última mensagem, e uma
-   * mensagem nova move a conversa para o topo — o cursor por posição pularia
-   * uma conversa inteira. Por id, conversa nova só desloca as seguintes (uma
-   * repetida, que a deduplicação recusa), nunca some uma. NÃO medido no
-   * servidor real: um canal que ignore os parâmetros volta à ordem padrão.
-   *
-   * Resposta 200 que não é lista lança `waha_chats_invalido`: virar lista vazia
-   * faria o paginador concluir a importação no meio.
+   * não confundir "acabou" com "a página só tinha grupo":
    */
   async paginaDeConversas(
     session: string,
@@ -654,9 +434,7 @@ export class WahaClient {
 
   /**
    * Mensagens de uma conversa, SEM mídia, do mais antigo para o mais novo.
-   * Medido no 2026.7.2: o servidor ordena por `sortBy`/`sortOrder` e já filtra
-   * por `filter.timestamp.gte` (epoch em segundos); o filtro local fica por
-   * defesa. Item que o schema recusa é descartado sem derrubar a lista.
+   * Medido no 2026.7.2:
    */
   async listarMensagens(
     session: string,
@@ -668,11 +446,7 @@ export class WahaClient {
 
   /**
    * A mesma página de `listarMensagens`, com `lidas` = quantos itens o canal
-   * devolveu ANTES do schema e do filtro local. O paginador avança o offset por
-   * `lidas` e só dá a conversa por terminada com `lidas === 0`: avançar pelo
-   * limite pedido pularia mensagens quando o canal devolve menos que o pedido,
-   * e medir o fim pelo que sobrou do schema terminaria a conversa numa página
-   * inteira recusada.
+   * devolveu ANTES do schema e do filtro local.
    */
   async paginaDeMensagens(
     session: string,
@@ -707,14 +481,7 @@ export class WahaClient {
 
   /**
    * Pede a mídia de UMA mensagem. `erro: true` quando o WhatsApp não guarda
-   * mais o arquivo (`media.error` na resposta); `url: null` sem `erro` quando
-   * a mensagem simplesmente não traz URL. `opts.tetoMs` troca o teto do
-   * cliente: o importador passa o que cabe no prazo da rodada.
-   *
-   * O teto do `AbortSignal` vale também para a LEITURA do corpo: estourar ali é
-   * `waha_timeout`, não "sem URL". Engolir esse estouro (o `.catch(() => null)`
-   * de antes) fazia o importador tratar a mídia como "não veio agora" e pedi-la
-   * de novo a cada página refeita, sem nunca contar tentativa.
+   * mais o arquivo (`media.error` na resposta); `url:
    */
   async baixarMidiaDaMensagem(
     session: string,
@@ -752,22 +519,7 @@ export class WahaClient {
 
   /**
    * Liga ou desliga o recebimento de grupos NESTA sessão. Só devolve `true` quando o GET
-   * seguinte confirma a troca: o WAHA já respondeu 200 para operação que não aconteceu
-   * (medido na issue melgarafael/DeskcommCRM#1428).
-   *
-   * ─── Por que não chama `startExistingSession` ──────────────────────────────
-   *
-   * A Task 0 mediu o WAHA real (2026.7.2, NOWEB): o `PUT` já muda o status para
-   * `STARTING` sozinho, como efeito colateral, e a sessão volta a `WORKING` por
-   * conta própria em poucos segundos (≤5s, 6/6 polls) — sem pedido de restart
-   * manual. Chamar `startExistingSession` aqui seria um segundo restart em cima
-   * do que o próprio WAHA já dispara.
-   *
-   * O que este método faz em vez disso: espera, com teto, a sessão sair de
-   * `STARTING`, e só então confirma `ignore.groups`. Devolver `true` com a
-   * sessão ainda reiniciando seria aceitável SE o valor já estivesse
-   * confirmado — mas medir enquanto ainda está `STARTING` arriscaria ler um
-   * `config` transitório, então a espera vem antes da leitura que decide.
+   * seguinte confirma a troca:
    */
   async definirRecebimentoDeGrupos(name: string, receber: boolean): Promise<boolean> {
     const url = `${this.baseUrl}/api/sessions/${encodeURIComponent(name)}`;
@@ -780,9 +532,7 @@ export class WahaClient {
     const atual = await ler();
     if (!atual?.config) return false;
     // IDEMPOTENTE: já está como pedido → confirma sem PUT. O PUT reinicia a
-    // sessão (vai a STARTING), e este método é chamado em TODO "ligar grupo" e
-    // em toda (re)conexão do número — escrever sem mudança seria um reinício
-    // de sessão por clique.
+    // sessão (vai a STARTING), e este método é chamado em TODO "ligar grupo" e …
     const ignoreAtual = typeof atual.config.ignore === "object" && atual.config.ignore
       ? (atual.config.ignore as Record<string, unknown>)
       : null;
@@ -799,9 +549,7 @@ export class WahaClient {
     });
     if (!put.ok) return false;
     // Teto de ~10s no total, em passos de 2s: bounded, e curto o bastante para
-    // não prender a rota que chama isto. Só espera quando a sessão realmente
-    // está reiniciando (STARTING); no caso comum (fica WORKING o tempo todo,
-    // como a Task 0 mediu em produção) o laço nem entra.
+    // não prender a rota que chama isto.
     const TETO_DE_ESPERA_MS = 10_000;
     const PASSO_MS = 2_000;
     const inicio = Date.now();
@@ -829,18 +577,7 @@ export class WahaClient {
     return (await res.json()) as { qr?: string; status: string };
   }
 
-  /**
-   * URL da foto de perfil do contato, ou null.
-   *
-   * NÃO lança quando falha: contato sem foto, com privacidade fechada ou
-   * simplesmente desconhecido é o caso COMUM, não erro. Quem chama é um cron de
-   * varredura — transformar isso em exceção encheria o log de ruído sobre o
-   * estado normal da maioria dos contatos.
-   *
-   * A URL vem assinada pelo CDN do WhatsApp e expira (~9 dias, medido em
-   * instalação real). Quem chama baixa e persiste; guardar a URL faz a foto
-   * sumir sozinha depois.
-   */
+  /** URL da foto de perfil do contato, ou null. */
   async getProfilePictureUrl(session: string, chatId: string): Promise<string | null> {
     try {
       const res = await this.fetchComTeto(
@@ -856,19 +593,7 @@ export class WahaClient {
     }
   }
 
-  /**
-   * O nome salvo na agenda do aparelho, e o apelido do perfil.
-   *
-   * `name` é o que a pessoa GRAVOU no celular. `pushname` é o que o contato
-   * escolheu no próprio perfil — o mesmo campo que o webhook já entrega, e que
-   * falta justamente quando a lista mostra só o telefone. `null` quando o
-   * canal não responde: ausência de agenda não é erro, e quem chama carimba
-   * a tentativa para a fila girar.
-   *
-   * NOWEB só responde isto com o store da sessão ligado. Sem store a chamada
-   * volta erro e este método devolve null — o mesmo contrato de
-   * `resolvePhoneForLid`.
-   */
+  /** O nome salvo na agenda do aparelho, e o apelido do perfil. */
   async getContact(
     session: string,
     contactId: string,
@@ -892,26 +617,7 @@ export class WahaClient {
     }
   }
 
-  /**
-   * O telefone por trás de um id opaco (`<lid>@lid`), quando o canal souber.
-   *
-   * ─── Por que isto não é sempre possível ─────────────────────────────────
-   *
-   * O WhatsApp passou a identificar quem escreve por um id opaco em vez do
-   * número. O canal mantém uma tabela de tradução, mas ela só existe com o
-   * STORE habilitado na sessão (`noweb.store.enabled`) — sem isso, todo pedido
-   * volta 400 dizendo exatamente isso, medido numa instalação real.
-   *
-   * E mesmo com o store ligado a tabela é POVOADA POR ATIVIDADE: ela nasce
-   * vazia e enche conforme as conversas acontecem. `null` aqui significa "ainda
-   * não sei", não "não existe" — quem chama precisa poder tentar de novo depois
-   * sem tratar isto como erro.
-   *
-   * `falhaLanca`: quem decide algo de segurança pela resposta (a trava de
-   * apagamento a pedido da importação do histórico) precisa separar "não sei"
-   * de "não consegui perguntar". Com ele, falha de transporte e 5xx lançam;
-   * 4xx e `pn` vazio seguem `null`.
-   */
+  /** O telefone por trás de um id opaco (`<lid>@lid`), quando o canal souber. */
   async resolvePhoneForLid(
     session: string,
     lid: string,
@@ -937,32 +643,7 @@ export class WahaClient {
     }
   }
 
-  /**
-   * `replyTo` = citar uma mensagem, como o "responder em cima" do WhatsApp.
-   *
-   * ─── O defeito que isto conserta ──────────────────────────────────────────
-   *
-   * A citação já existia de ponta a ponta MENOS aqui: a tela deixava escolher a
-   * mensagem, o handler resolvia o `external_id` da citada e gravava
-   * `reply_to_message_id`, e a bolha aparecia pendurada — no CRM. No WhatsApp do
-   * cliente chegava mensagem solta. Ou seja, a tela prometia uma coisa e o
-   * aparelho do outro lado mostrava outra, sem nada ficar vermelho.
-   *
-   * ─── O formato do id, que é onde isto falha em silêncio ───────────────────
-   *
-   * O `reply_to` do WAHA quer o id COMPLETO (`{fromMe}_{chatId}_{bareId}`), não
-   * o cru. E o WAHA é assimétrico: a resposta de envio devolve o cru (`3EB0…`) e
-   * o webhook entrega o completo — ver `bareWaMessageId`.
-   *
-   * Medido numa instalação real: as 1.734 mensagens de ENTRADA têm o id
-   * completo, que é o formato certo. E citar o que o cliente disse é o caso que
-   * importa — quem responde "em cima" está respondendo a ele.
-   *
-   * Por isso o id vai como está, sem reconstrução AQUI. Quem completa o bare é
-   * o adapter (`idCompletoDaMensagem`, `lib/channels/adapters/waha.ts`), pela
-   * mesma regra de editar e apagar: o que fica gravado bare é só o que é nosso
-   * (`fromMe`) — o envio e, desde o #1855, o eco do celular.
-   */
+  /** `replyTo` = citar uma mensagem, como o "responder em cima" do WhatsApp. */
   async sendMessage(
     session: string,
     chatId: string,
@@ -983,20 +664,7 @@ export class WahaClient {
     return res.json();
   }
 
-  /**
-   * O visto azul: marca como lida a conversa (`Send Seen` da API do WAHA).
-   *
-   * `POST /api/sendSeen` — a sessão vai no CORPO, como em `sendText`, e não no
-   * caminho, como a família de presença (`/api/{session}/presence`). Sem
-   * `messageIds`, o pedido é "li esta conversa": o WAHA marca as não lidas dos
-   * últimos 7 dias (até 30 numa conversa individual, 100 num grupo), que é o
-   * que "respondi, então li" quer dizer — e sem precisar navegar pelos ids que
-   * só o webhook conhece.
-   *
-   * LANÇA `waha_<status>`, como os vizinhos, e a decisão de falhar macio é de
-   * QUEM CHAMA: `marcarConversaComoLida` (`./send`) engole e loga, e o põe
-   * DEPOIS do envio para a resposta nunca esperar por enfeite de conversa.
-   */
+  /** O visto azul: marca como lida a conversa (`Send Seen` da API do WAHA). */
   async sendSeen(session: string, chatId: string): Promise<void> {
     const res = await this.fetchComTeto(`${this.baseUrl}/api/sendSeen`, {
       method: "POST",
@@ -1040,36 +708,7 @@ export class WahaClient {
     if (!res.ok) throw new Error(`waha_${res.status}`);
   }
 
-  /**
-   * O "digitando…" (e o "gravando…") no aparelho do cliente.
-   *
-   * ─── O contrato, e por que ele é diferente do resto deste arquivo ─────────
-   *
-   * A sessão vai no CAMINHO (`/api/{session}/presence`), não no corpo — ao
-   * contrário de `sendText`/`sendMedia`, que a levam no corpo. Não é escolha
-   * nossa: é como a doc do WAHA especifica a família de presença (a mesma que
-   * expõe `GET /api/{session}/presence/{chatId}`). Uniformizar "para ficar
-   * consistente" daria 404 em silêncio, e como quem chama falha macio, o
-   * sintoma seria um "digitando…" que nunca acende e nenhum erro em lugar
-   * nenhum.
-   *
-   * Valores aceitos: `online` e `offline` (sem `chatId`), `typing`, `recording`
-   * e `paused` (com `chatId`). Aqui só os que precisam de chat entram no tipo —
-   * `online`/`offline` mudariam a assinatura (o `chatId` sai) e ninguém os usa.
-   *
-   * ─── LANÇA, e isso é de propósito ────────────────────────────────────────
-   *
-   * A decisão de falhar macio é de QUEM CHAMA, não daqui: este cliente reporta
-   * o que aconteceu (mesmo `waha_<status>` dos demais métodos) e o chamador —
-   * `esperarComoHumano` — engole e loga. Engolir aqui esconderia de todo
-   * chamador futuro que a chamada nem sequer é suportada pelo engine.
-   *
-   * ⚠️ Nem todo engine implementa presença de fato. No NOWEB (o default deste
-   * produto) há relato de a chamada ser aceita e não surtir efeito visível. É
-   * mais um motivo para o atraso de tempo — e não o indicador — ser a parte do
-   * recurso que carrega o valor: o "digitando…" é bônus quando o engine
-   * coopera, nunca a condição do conserto.
-   */
+  /** O "digitando…" (e o "gravando…") no aparelho do cliente. */
   async setPresence(
     session: string,
     chatId: string,
@@ -1106,44 +745,7 @@ export class WahaClient {
     return res.json() as Promise<{ numberExists: boolean; chatId?: string | null; pn?: string | null }>;
   }
 
-  /**
-   * Uma página da AGENDA do aparelho pareado (`GET /api/contacts/all`) — issue #2736.
-   *
-   * ─── O que este endpoint devolve, e por que ele é o caminho certo ──────────
-   *
-   * É a lista de contatos que o PRÓPRIO aparelho conhece: `id` (`<número>@c.us`),
-   * `name` (o nome salvo na AGENDA), `pushname` (o nome de perfil do WhatsApp)
-   * e os marcadores `isMyContact` (está salvo na agenda do aparelho),
-   * `isWAContact` (o número tem WhatsApp) e `isMe` (é o próprio operador).
-   * Ou seja: o filtro "quem está salvo no celular" já vem pronto de lá — o CRM
-   * não precisa adivinhar nada.
-   *
-   * ─── Paginação, e a ordenação que ela exige ────────────────────────────────
-   *
-   * `limit`/`offset` chegam na doc do WAHA como a saída para timeout em lista
-   * grande. Sem uma ordenação FIXA, porém, o offset é uma aposta: a lista pode
-   * voltar numa ordem que não é estável entre chamadas, e o salto pula ou
-   * repete contato sem erro nenhum. Por isso `sortBy=id&sortOrder=asc` vão
-   * junto em TODA chamada — é o que torna "página seguinte" uma pergunta com
-   * resposta.
-   *
-   * ─── O caso NOWEB sem store: `[]` ou 400, e o 400 NÃO é instabilidade ─────
-   *
-   * No NOWEB (o engine padrão do kit) este endpoint só enxerga o que o store
-   * da sessão guardou (`noweb.store.enabled` — a opção "Guardar histórico" da
-   * conexão). Sem ele a resposta é `[]`: lista vazia é um desfecho legítimo e
-   * quem chama decide o que comunicar.
-   *
-   * Dependendo da versão do transporte, porém, o store desligado vira
-   * **400** — e aí ele NÃO significa instabilidade, significa "este endpoint
-   * não existe nesta sessão" (a doc do WAHA é explícita: os endpoints de
-   * contatos não funcionam por padrão no NOWEB). O status sai daqui cru
-   * (`waha_contacts_all_400`) e quem classifica é
-   * `lib/channels/agenda-do-aparelho-falha.ts`: tratá-lo aqui como queda do
-   * número foi o defeito do #4102 — a tela mandava conferir uma conexão que
-   * estava boa, e a pessoa ficava travada sem saber que faltava ligar uma
-   * opção. O corpo da resposta continua não atravessando.
-   */
+  /** Uma página da AGENDA do aparelho pareado (`GET /api/contacts/all`) — issue #2736. */
   async listarAgendaDoAparelho(
     session: string,
     pagina: { limit: number; offset: number },
@@ -1169,8 +771,7 @@ export class WahaClient {
         id: c.id,
         name: c.name?.trim() || null,
         // O doc do WAHA escreve `pushname` minúsculo; builds antigos devolvem
-        // `pushName`. As duas casas no schema custam um campo e evitam perder
-        // o nome inteiro por diferença de caixa.
+        // `pushName`.
         pushname: (c.pushname ?? c.pushName)?.trim() || null,
         isMyContact: c.isMyContact ?? null,
         isWAContact: c.isWAContact ?? null,
@@ -1210,9 +811,7 @@ export class WahaClient {
     plan: { endpoint: string; payload: Record<string, unknown> },
   ): Promise<unknown> {
     // Teto MAIOR aqui: `media-send.ts` manda `convert: true` em vídeo e áudio, e
-    // o WAHA roda ffmpeg e baixa a URL do Storage antes de responder. Com o teto
-    // de texto, o envio de áudio legítimo seria cortado — o conserto do timeout
-    // viraria um defeito novo, e mais silencioso que o original.
+    // o WAHA roda ffmpeg e baixa a URL do Storage antes de responder.
     const res = await this.fetchComTeto(`${this.baseUrl}/api/${plan.endpoint}`, {
       method: "POST",
       headers: { "X-Api-Key": this.apiKey, "Content-Type": "application/json" },
@@ -1224,20 +823,7 @@ export class WahaClient {
     return res.json();
   }
 
-  /**
-   * Publica uma imagem no STATUS do número (#3397): `POST /api/{session}/status/image`.
-   *
-   * O corpo não tem destinatário — Status não se endereça, se PUBLICA. O que
-   * escolhe quem vê é `contacts`: uma lista de JIDs, ou vazia/ausente para o
-   * número inteiro. Numa sessão NOWEB a lista não consulta nada; é o número
-   * inteiro que busca os contatos no acervo do histórico (`noweb.store`), e sem
-   * ele o provedor responde 400. Por isso quem chama decide o público ANTES, e
-   * a ferramenta explica o que falta em vez de ligar o acervo por conta própria
-   * (decisão da #999).
-   *
-   * Teto de MÍDIA, como `sendMedia`: o provedor grava o arquivo antes de
-   * responder, e o teto de texto cortaria uma publicação legítima.
-   */
+  /** Publica uma imagem no STATUS do número (#3397): `POST /api/{session}/status/image`. */
   async sendStatusImage(
     session: string,
     imagem: { mimetype: string; data: string; caption?: string; contacts?: string[] },
@@ -1251,8 +837,7 @@ export class WahaClient {
           file: { mimetype: imagem.mimetype, filename: "status", data: imagem.data },
           ...(imagem.caption ? { caption: imagem.caption } : {}),
           // Lista vazia NÃO vai no corpo: no provedor ela e a ausência são a
-          // mesma coisa, e mandar `contacts: []` sugeriria um público que não
-          // existe. Quem quer todos diz `todos` na camada de cima.
+          // mesma coisa, e mandar `contacts:
           ...(imagem.contacts?.length ? { contacts: imagem.contacts } : {}),
         }),
       },
@@ -1265,22 +850,7 @@ export class WahaClient {
   }
 }
 
-/**
- * Traduz erros crus do WAHA numa mensagem que aponta ONDE mexer.
- *
- * A versão anterior mandava TODA falha de rede para a mesma frase — "confirme
- * que o container está no ar" —, inclusive `ENOTFOUND`, que significa o oposto:
- * o endereço configurado não existe, então não há container nenhum a conferir.
- * Em produção isso mandou o dono reiniciar durante semanas um container que
- * nunca havia caído. Reiniciar o que está de pé não conserta um endereço errado,
- * e a frase errada é pior que nenhuma: ela encerra a investigação.
- *
- * Aceita o erro CRU, e não só a mensagem, porque o código real (`ENOTFOUND`,
- * `ECONNREFUSED`) vive na cadeia de `cause` — `err.message` sozinho é sempre
- * "fetch failed". Continua aceitando string para os pontos que já achataram o
- * erro; lá a classificação cai no texto e degrada para "indeterminada", que é a
- * verdade disponível.
- */
+/** Traduz erros crus do WAHA numa mensagem que aponta ONDE mexer. */
 export function wahaFriendlyError(erro: unknown): string {
   const falha = classificarFalhaDeAlcance(erro);
   if (falha !== "indeterminada") {
@@ -1292,8 +862,7 @@ export function wahaFriendlyError(erro: unknown): string {
 
 /**
  * Returns a configured client or null. Null means the WAHA Docker isn't up
- * or the env is using the dev placeholder; the UI must render a banner
- * prompting the user to start it.
+ * or the env is using the dev placeholder;
  */
 export function getWahaClient(): WahaClient | null {
   const url = process.env.WAHA_API_BASE_URL;

@@ -1,30 +1,4 @@
-/**
- * A linha do quadro "Por canal" (issue #2390) — montagem PURA, sem banco.
- *
- * ## O que mora aqui e o que fica no SQL
- *
- * A conta inteira é da RPC `fn_channel_metrics` (migration 0590), que copia a
- * régua da irmã `fn_attendant_metrics` (0037) e só troca o `group by` por
- * `channel_session_id`. Reimplementar a média em TypeScript seria uma SEGUNDA
- * versão da verdade — exatamente o que o critério 4 da issue proíbe. Este
- * módulo faz o que a conta não faz: ordenar, preservar a ausência e dar
- * rótulo.
- *
- * ## Duas regras que a tela não pode furar
- *
- * 1. **`null` ≠ `0` na média.** Conversa sem 1ª resposta humana não entra no
- *    cálculo (o `filter` da RPC é quem garante), e o resultado de "não medido"
- *    chega como `null`. Trocar `null` por `0` transformaria "ninguém respondeu"
- *    em "respondeu na hora zero" — a leitura mais gentil possível do vazamento.
- *    Quem pinta usa `formatDuration`, que devolve `—`.
- * 2. **O vazamento fica VISÍVEL e separado.** `sem_resposta` é coluna própria;
- *    somá-lo nas conversas ou descontá-lo da média mudaria os dois números ao
- *    mesmo tempo.
- *
- * O total é a soma das linhas, nunca um total próprio: com 2 canais e 3
- * conversas a tela mostra 3 — somar de novo no lugar errado é o "total
- * engolido" que o critério 1 mede.
- */
+/** A linha do quadro "Por canal" (issue #2390) — montagem PURA, sem banco. */
 
 /** O que a RPC devolve por canal (uma linha por `channel_session_id`). */
 export interface LinhaCanalBruta {
@@ -45,12 +19,7 @@ export type LinhaCanal = LinhaCanalBruta;
 
 /**
  * Normaliza as linhas da RPC: descarta o que não tem `channel_session_id`
- * (a RPC nunca devolve, mas a rota não é o único leitor), preserva `null` na
- * média, trata nome vazio como ausente e ordena por volume (maior primeiro,
- * desempate pelo id — o mesmo critério da própria RPC).
- *
- * Nenhum campo numérico é recalculado aqui: contar de novo seria a segunda
- * versão da verdade.
+ * (a RPC nunca devolve, mas a rota não é o único leitor), preserva `null` na …
  */
 export function montarLinhas(brutas: LinhaCanalBruta[] | null | undefined): LinhaCanal[] {
   if (!Array.isArray(brutas)) return [];
@@ -77,8 +46,7 @@ export function montarLinhas(brutas: LinhaCanalBruta[] | null | undefined): Linh
 
 /**
  * O total do quadro: a SOMA das linhas, e só. Nenhum denominador, nenhum
- * total que a própria tela recalcula — com 2 canais e 3 conversas o quadro
- * mostra 3 (critério 1).
+ * total que a própria tela recalcula — com 2 canais e 3 conversas o quadro …
  */
 export function totalDeConversas(linhas: LinhaCanal[]): number {
   return linhas.reduce((acc, l) => acc + l.conversations_handled, 0);

@@ -1,81 +1,10 @@
-/**
- * DEVOLUÇÃO AO RODÍZIO — a regra pura, sem banco (issue #2985, fatia 1).
- *
- * ## O defeito
- *
- * O rodízio entrega a conversa a quem está de plantão, e é isso que o modo
- * `round_robin`/`load` promete. Só que a entrega é uma aposta: quem recebeu pode
- * não estar olhando. Quando ninguém responde, a conversa fica PARADA no dono —
- * o cliente escreveu, o rodízio escolheu uma pessoa, e a fila que existia antes
- * da entrega sumiu. A conversa com dono não volta para a fila sozinha.
- *
- * ## O que esta fatia acrescenta
- *
- * Um prazo OPCIONAL por organização
- * (`organizations.settings.routing.unanswered_return_minutes`): passado esse
- * tempo desde a ENTREGA pelo rodízio sem NENHUMA mensagem humana na conversa, o
- * produto solta o dono e devolve a conversa à distribuição. `null` — o padrão,
- * porque quem já instalou não pode mudar de comportamento — desliga tudo.
- *
- * ## O relógio conta da ENTREGA, e o desenho é conservador de propósito
- *
- * Diferente da irmã `devolucao-automatica.ts` (que conta do último sinal humano
- * para não interromper um atendimento em curso), aqui a régua é o instante do
- * último evento de atribuição — o `created_at` do evento com `reason = 'routing'`.
- * A pergunta é outra: "o rodízio entregou e ninguém falou nada DESDE ENTÃO?".
- * Por isso a metade que o banco responde sozinha (`avaliarEntregaAoRodizio`) e a
- * metade que depende das mensagens (`houveRespostaHumanaDepoisDaEntrega`) são
- * funções separadas: quem chama só vai ao banco perguntar por mensagem depois de
- * a conversa passar no portão barato.
- *
- * ## A trava das 3 horas: estoque antigo não volta de uma vez
- *
- * Ligar o prazo numa instalação que já roda transformaria todo o histórico em
- * candidatas na primeira rodada. Por isso só entra entrega das últimas 3 h
- * (`JANELA_DE_ENTREGA_RECENTE_MINUTOS`): a devolução conserta o plantão de
- * agora, não redistribui o mês passado. O preço é explícito — prazo acima de
- * 180 min nunca dispara, porque quando vence a entrega já saiu da janela.
- *
- * ## A exclusão de 24 h, e por que ela é o que faz a devolução servir
- *
- * Soltar o dono sem mais nada não conserta nada: o `routing-worker` roda 1×/min
- * e o rodízio escolheria a MESMA pessoa de novo (numa instalação com um
- * atendente só, sempre ela) — a conversa voltaria ao colo de quem já provou que
- * não responderia, agora com um evento de devolução no histórico. A marca em
- * `conversations.metadata` diz "esta pessoa não recebe ESTA conversa de novo por
- * 24 h", e o rodízio a respeita em `filtrarCandidatosExcluidos` (chamado por
- * `lib/routing/worker.ts`). Sem essa metade, a outra não tem efeito.
- *
- * ## O teto de 2 devoluções
- *
- * Duas devoluções bastam para provar que a conversa não é de ninguém naquele
- * dia. Depois disso ela sai do ciclo (`ciclos_esgotados`): fica onde estiver —
- * na fila, se o rodízio ainda não a entregou, ou com o terceiro dono, que ao
- * menos viu a conversa chegar. Avisar alguém é a fatia 3 (aqui não há
- * notificação nenhuma, por decisão de recorte).
- *
- * O contador NÃO zera com o tempo: é contagem de devoluções da conversa, não
- * "devoluções recentes" (a pergunta do mantenedor no #2988). `ultima_devolucao_em`
- * é a régua já gravada se a decisão mudar — zerar por silêncio seria "passou
- * tanto tempo que a conversa é nova de novo", e isso é da fatia 2/3, com o
- * tamanho da janela decidido por quem opera.
- *
- * ## Como a marca se lê, e por que ela é defensiva
- *
- * `conversations.metadata` é jsonb livre, escrito por vários módulos (o próprio
- * handoff técnico usa a mesma ideia). Tudo aqui trata lixo como ausência:
- * `devolucoes` ilegível vira 0, exclusão sem `user_id`/`ate` válidos é ignorada,
- * e exclusão vencida não exclui ninguém. O custo de errar para "não havia marca"
- * é uma devolução a mais; o de errar para "havia" é a conversa presa.
- */
+/** DEVOLUÇÃO AO RODÍZIO — a regra pura, sem banco (issue #2985, fatia 1). */
 import { modoProtegeODono } from "@/lib/ai/elegibilidade/ia-com-dono";
 import { PRAZO_MAX_MINUTOS, PRAZO_MIN_MINUTOS } from "@/lib/escalacao/devolucao-automatica";
 
 /**
  * A faixa do prazo é a MESMA da devolução ao agente (`devolucao-automatica.ts`):
- * abaixo de 5 min a devolução volta no meio da digitação; 24 h é o teto em que
- * "o dia terminou" ainda significa alguma coisa. Constantes importadas e não
- * recriadas para as duas réguas não divergirem em silêncio.
+ * abaixo de 5 min a devolução volta no meio da digitação;
  */
 
 /** Quantas devoluções antes de a conversa sair do ciclo. */
@@ -84,20 +13,7 @@ export const MAX_DEVOLUCOES_AO_RODIZIO = 2;
 /** Por quanto tempo a pessoa devolvida fica fora DESTA conversa. */
 export const JANELA_DE_EXCLUSAO_MINUTOS = 24 * 60;
 
-/**
- * A TRAVA DAS 3 HORAS (issue #2985), e por que ela existe
- *
- * Ligar o prazo numa instalação que já roda há meses transformaria TODO o
- * estoque de conversas antigas entregues pelo rodízio em candidatas na primeira
- * rodada: a fila receberia de uma vez conversas de dias atrás, e o rodízio as
- * redistribuiria — o oposto de "quem recebeu e não respondeu no prazo". A trava
- * corta isso na régua: só é candidata a entrega das últimas 3 horas.
- *
- * O efeito colateral é conhecido e é a régua que se quer: um prazo acima de
- * 180 min nunca dispara, porque quando ele vence a entrega já é estoque antigo.
- * A faixa do knob continua a da devolução ao agente (5 min – 24 h) — baixar o
- * teto aqui faria o knob mentir sobre o valor gravado.
- */
+/** A TRAVA DAS 3 HORAS (issue #2985), e por que ela existe */
 export const JANELA_DE_ENTREGA_RECENTE_MINUTOS = 3 * 60;
 
 /** Chave do objeto dentro de `conversations.metadata`. */
@@ -124,8 +40,7 @@ export interface MarcasDeDevolucaoAoRodizio {
 
 /**
  * A linha da conversa como o cron a lê, já com o que só o banco sabe sobre o
- * ÚLTIMO evento de atribuição. `ultimoEventoMotivo`/`entregueEm` vêm de
- * `conversation_assignment_events` (ordem `created_at desc`, primeira linha).
+ * ÚLTIMO evento de atribuição.
  */
 export interface ConversaEntregueAoRodizio {
   id: string;
@@ -141,8 +56,7 @@ export interface ConversaEntregueAoRodizio {
 
 /**
  * Lê o prazo de `organizations.settings`. Ausente, nulo ou fora da faixa é
- * "nunca" — o padrão de quem nunca abriu a tela. Defensivo porque `settings` é
- * jsonb livre.
+ * "nunca" — o padrão de quem nunca abriu a tela.
  */
 export function lerPrazoDeDevolucaoAoRodizioMinutos(settings: unknown): number | null {
   const routing = (settings as { routing?: unknown } | null)?.routing;
@@ -198,9 +112,7 @@ export function pessoaExcluidaDoRodizio(metadata: unknown, userId: string, agora
 
 /**
  * O rodízio respeita a exclusão AQUI — é a única adaptação da regra irmã que o
- * caminho de distribuição precisa. Genérico no tipo para viver em `lib/` sem
- * importar `RoutingCandidate` (o worker importa os dois; o contrário seria
- * ciclo).
+ * caminho de distribuição precisa.
  */
 export function filtrarCandidatosExcluidos<T extends { userId: string }>(
   candidatos: readonly T[],
@@ -216,8 +128,7 @@ export function filtrarCandidatosExcluidos<T extends { userId: string }>(
 
 /**
  * A marca que a devolução grava: mais uma devolução contada, a pessoa fora por
- * 24 h e as exclusões vencidas podadas (senão o metadata cresce para sempre).
- * Devolve o metadata NOVO — quem escreve é o cron, num UPDATE só.
+ * 24 h e as exclusões vencidas podadas (senão o metadata cresce para sempre). …
  */
 export function registrarDevolucaoAoRodizio(
   metadata: unknown,
@@ -243,14 +154,7 @@ export function registrarDevolucaoAoRodizio(
 
 /**
  * A METADE DAS MENSAGENS. Saiu alguma mensagem de GENTE depois da entrega?
- * `sent_via` `user` é o inbox; `external_device` é o celular — o MESMO par que
- * o handoff técnico já conta (`lib/escalacao/handoff-tecnico.ts`). O aviso do
- * próprio produto sai com `ai` e não conta.
- *
- * Falha de leitura chega aqui como "respondeu" (string ilegível): errar para
- * "houve resposta" mantém a conversa com a pessoa, que é o estado de antes
- * desta fatia — e o oposto tiraria uma conversa em atendimento da mão de quem
- * está atendendo.
+ * `sent_via` `user` é o inbox;
  */
 export function houveRespostaHumanaDepoisDaEntrega(
   entregueEm: string,
@@ -279,13 +183,7 @@ export type MotivoDeNaoDevolver =
   | "entrega_antiga"
   | "dentro_do_prazo";
 
-/**
- * O PORTÃO BARATO: tudo o que o banco responde sem tocar em mensagem. Quem
- * passa daqui ainda NÃO pode ser devolvido — falta `houveRespostaHumana...`,
- * que exige uma consulta por conversa. Consultar mensagem de toda conversa
- * atribuída da instalação a cada 5 min seria pagar caro para descobrir o mesmo
- * nada.
- */
+/** O PORTÃO BARATO: tudo o que o banco responde sem tocar em mensagem. */
 export function avaliarEntregaAoRodizio(
   c: ConversaEntregueAoRodizio,
   sel: Selecao,
@@ -294,10 +192,7 @@ export function avaliarEntregaAoRodizio(
   if (minutos === undefined) return { candidata: false, motivo: "sem_prazo" };
   if (!STATUS_DEVOLVIVEIS.has(c.status ?? "")) return { candidata: false, motivo: "status_nao_devolvivel" };
   // #3967: no modo "IA com o dono" a IA responde SEM soltar o dono, então
-  // "ninguém respondeu" nunca é abandono — é o desenho. Devolver ao rodízio
-  // aqui entregaria a conversa a OUTRA pessoa, que é exatamente o que o modo
-  // existe para impedir. A ausência de resposta humana é o gatilho legítimo
-  // fora do modo; dentro dele, não.
+  // "ninguém respondeu" nunca é abandono — é o desenho.
   if (modoProtegeODono({ metadata: c.metadata, assignedToUserId: c.assigned_to_user_id })) {
     return { candidata: false, motivo: "ia_com_dono" };
   }
@@ -313,8 +208,7 @@ export function avaliarEntregaAoRodizio(
   const entregaMs = c.entregueEm === null ? NaN : Date.parse(c.entregueEm);
   if (Number.isNaN(entregaMs)) return { candidata: false, motivo: "sem_entrega" };
   // A trava de estoque vem ANTES do prazo: com ela, "entregue há dias" sai por
-  // `entrega_antiga` e não por `dentro_do_prazo` — o motivo importa para quem
-  // ler o log e para o teste que guarda a promessa da issue.
+  // `entrega_antiga` e não por `dentro_do_prazo` — o motivo importa para quem …
   if (sel.agoraMs - entregaMs > JANELA_DE_ENTREGA_RECENTE_MINUTOS * 60_000) {
     return { candidata: false, motivo: "entrega_antiga" };
   }

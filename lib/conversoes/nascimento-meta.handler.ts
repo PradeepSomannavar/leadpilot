@@ -66,9 +66,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     if (!lead.contact_id) return resultado("skipped", "sem_contato");
 
     // O livro por clique assume mensagens persistidas depois da migration.
-    // A consulta pela identidade (nao apenas pela mensagem) impede que o mesmo
-    // clid em outro contato reabra o caminho legado e duplique LeadSubmitted.
-    // Sem linha, preserva o lead.created/retry anterior a esta migration.
     const { data: clickAtual, error: clickError } = await admin
       .from("meta_ctwa_click_dispatches")
       .select("id")

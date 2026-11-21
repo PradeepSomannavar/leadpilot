@@ -1,33 +1,4 @@
-/**
- * O CATÁLOGO DA OPENROUTER, TRADUZIDO PARA O QUE O SISTEMA SABE GUARDAR.
- *
- * A OpenRouter publica ~400 modelos de ~58 fabricantes num endpoint público, e
- * a lista muda sozinha: modelo novo aparece, modelo velho sai, preço muda. Uma
- * lista mantida à mão em migration envelhece entre um deploy e outro — e
- * envelhecer aqui não é cosmético: o preço errado faz o teto de orçamento da
- * organização disparar na hora errada, ou não disparar.
- *
- * Este módulo faz a tradução PURA (resposta da API → linhas do catálogo). O I/O
- * — buscar e gravar — vive no worker, pelo mesmo motivo de sempre neste repo: a
- * parte que erra é a tradução, e ela precisa ser exercitável sem rede.
- *
- * ## Três decisões que valem explicação
- *
- * **Preço em centavos por milhão de tokens, com arredondamento para cima.** A
- * OpenRouter publica dólares por token (`"0.00001"`). A conversão perde
- * precisão em qualquer direção; para BAIXO ela subestima o gasto, e um teto de
- * orçamento que subestima é um teto que não segura. Para cima, o pior caso é o
- * cliente ser avisado um pouco antes.
- *
- * **`tools` vem de `supported_parameters`, não de heurística sobre o nome.** É
- * o dado que impede o operador de escolher, para o ponto que cria o lead, um
- * modelo que não sabe chamar ferramenta — o defeito que faria o agente
- * conversar normalmente e não registrar nada no funil.
- *
- * **Modelo que sai do catálogo é DEPRECIADO, nunca apagado.** A linha continua
- * referenciada pelo histórico de custo; apagá-la faria o relatório do mês
- * passado perder o preço com que a conta foi somada.
- */
+/** O CATÁLOGO DA OPENROUTER, TRADUZIDO PARA O QUE O SISTEMA SABE GUARDAR. */
 
 /** O recorte da resposta da OpenRouter que este módulo consome. */
 export interface ModeloDaOpenRouter {
@@ -61,15 +32,7 @@ export interface LinhaDeCatalogo {
 
 export const FONTE_OPENROUTER = "openrouter";
 
-/**
- * Dólares por token → centavos por milhão de tokens, arredondando para CIMA.
- *
- * Devolve `null` quando o preço não veio ou não é numérico — e `null` é
- * deliberado, não zero: zero significaria "de graça" para o somatório de custo,
- * e um modelo caro entrando na conta como gratuito é o erro que só aparece na
- * fatura. A doutrina do repo já diz isso em `llm_calls.cost_cents` ("null =
- * preço desconhecido — nunca inventar 0").
- */
+/** Dólares por token → centavos por milhão de tokens, arredondando para CIMA. */
 export function precoParaCentavosPorMilhao(valor: string | null | undefined): number | null {
   if (valor === null || valor === undefined || valor.trim() === "") return null;
   const dolaresPorToken = Number(valor);
@@ -106,9 +69,7 @@ export function traduzirModelo(m: ModeloDaOpenRouter): LinhaDeCatalogo | null {
 
 /**
  * Traduz o catálogo inteiro, descartando o que não dá para usar e removendo
- * duplicata de id (a origem já mandou o mesmo id duas vezes no passado, e o
- * upsert por `(provider, model_id)` estouraria com
- * "ON CONFLICT DO UPDATE command cannot affect row a second time").
+ * duplicata de id (a origem já mandou o mesmo id duas vezes no passado, e o …
  */
 export function traduzirCatalogo(modelos: readonly ModeloDaOpenRouter[]): LinhaDeCatalogo[] {
   const porId = new Map<string, LinhaDeCatalogo>();

@@ -1,56 +1,4 @@
-/**
- * Devolver o atendimento ao agente — a regra, num lugar só.
- *
- * ## O defeito que este arquivo existe para consertar
- *
- * `POST /conversations/[id]/reactivate-bot` limpava `bot_silenced_until` e
- * declarava `{ reactivated: true }`. Só que a passagem para humano tem TRÊS
- * travas, não uma, e ela soltava a mais fraca:
- *
- *   1. `contacts.force_human = true`   → `workers/ai-response-worker.ts` pula com
- *      `skip("force_human")`, `isLeadInHandoff` (harness) devolve true antes de
- *      qualquer chamada de modelo, e `before-send.ts` veta TODO envio com
- *      `(is_blocked or force_human) as stopped`;
- *   2. `conversations.assignee_kind = 'user'` → `skip("assigned_to_human")`;
- *   3. `conversations.bot_silenced_until` → a única que era limpa.
- *
- * Ninguém, em lugar nenhum do repo, escrevia `force_human = false`. Ou seja: o
- * botão de devolver o atendimento não devolvia nada, e o modo de falha era o pior
- * possível — a rota respondia sucesso e o agente ficava mudo para sempre.
- *
- * ## Por que a função e não a rota
- *
- * A tool do agente e a rota da tela precisam operar pela MESMA regra. Se a IA
- * devolvesse o atendimento por um caminho e a pessoa por outro, o sistema mentiria
- * para um dos dois — e este arquivo é justamente a prova de que isso acontece
- * quando a regra mora dentro do `route.ts`.
- *
- * `force_human` continua **irrevogável pelo agente** (a regra dura do harness):
- * quem chama isto decide devolver, e a tool que expõe esta função ao modelo é
- * marcada como capacidade de risco crítico — não entra ligada por pacote.
- *
- * ─── A trava PERMANENTE (issue 2379) ────────────────────────────────────────
- *
- * Existe uma segunda marca no contato, `contacts.ai_opt_out` (migration 0624):
- * "sempre atendimento humano". Ela é separada de `force_human` de propósito —
- * `force_human` nasce da escalação e morre aqui, e misturar os dois faria toda
- * escalação automática virar permanente.
- *
- * `ai_opt_out` é o pred que este arquivo consulta PRIMEIRO, antes de qualquer
- * escrita. Com ela ligada, devolver o comando é exatamente o gesto que a
- * operação pediu para não acontecer: a conversa ficaria com a IA de novo sem
- * ninguém decidir. Então a função recusa (`erro: "contato_sempre_humano"`) e o
- * estado volta intacto — silêncio, dono, `force_human` e autorização.
- *
- * A leitura sozinha não basta: a marca pode ser ligada entre ela e a escrita.
- * Por isso a PRIMEIRA escrita é a que limpa `force_human`, e ela carrega a
- * condição `ai_opt_out = false` no próprio UPDATE. Zero linhas = a marca está
- * ligada agora, e a função recusa antes de tocar em dono, silêncio ou
- * autorização. Se um passo seguinte falhar, a trava é restaurada.
- *
- * Os dois caminhos passam por aqui: o botão da tela/tool e o cron
- * `handoff-devolucao` (chama esta MESMA função com `origem.automatica`).
- */
+/** Devolver o atendimento ao agente — a regra, num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -92,13 +40,7 @@ export type RetomadaFalha =
    */
   | "contact_state_unreadable";
 
-/**
- * De onde veio a devolução. Ausente = alguém clicou (tela ou tool do agente).
- * `automatica` = o prazo de `settings.routing.handoff_return_after_minutes`
- * venceu sem sinal humano (cron `handoff-devolucao`) — o rastro tem de dizer
- * isso, senão a linha do tempo mostra "devolvido ao agente" sem ninguém ter
- * devolvido, e quem lê procura o colega que clicou.
- */
+/** De onde veio a devolução. Ausente = alguém clicou (tela ou tool do agente). */
 export type OrigemDaRetomada = { automatica: { minutos: number } };
 
 export type RetomadaResultado =
@@ -150,12 +92,7 @@ export async function devolverAtendimentoAoAgente(
   }
 
   // (0) A TRAVA PERMANENTE (issue 2379) — ANTES de ler continuidade e, sobretudo,
-  // antes de escrever qualquer coisa. `contacts.ai_opt_out` diz que este contato
-  // é de atendimento humano para sempre, e a devolução é justamente o caminho
-  // que antigamente desfazia a marca sem ninguém decidir (o cron automático
-  // chama esta MESMA função). Nada aqui mexe em silêncio, dono, `force_human` nem
-  // autorização: o estado volta intacto e quem chamou decide o que fazer com a
-  // recusa. Fail-closed na leitura: erro de banco não pode virar devolução.
+  // antes de escrever qualquer coisa.
   let travaEstavaLigada = false;
   if (conv.contact_id !== null) {
     const { data: contatoData, error: contatoLeituraErr } = await supabase
@@ -172,9 +109,7 @@ export async function devolverAtendimentoAoAgente(
     travaEstavaLigada = contato?.force_human === true;
 
     // (0b) A trava que ninguém soltava, AGORA a primeira escrita — e condicionada
-    // à marca no MESMO comando. Sem esta linha as outras não servem de nada: os
-    // três guards (worker nativo, harness, before-send) leem `force_human`.
-    // `ai_opt_out` é NOT NULL, então `= false` é o mesmo que `is not true`.
+    // à marca no MESMO comando. Sem esta linha as outras não servem de nada:
     const { data: liberado, error: contatoErr } = await supabase
       .from("contacts")
       .update({ force_human: false })
@@ -200,8 +135,7 @@ export async function devolverAtendimentoAoAgente(
     conv.assignee_kind !== "user";
 
   // A continuidade é lida ANTES de mexer em qualquer coisa: depois da devolução o
-  // chamado pode ser fechado por outro caminho e o rastro do que a pessoa fez
-  // ficaria mais pobre justamente no momento em que ele importa.
+  // chamado pode ser fechado por outro caminho e o rastro do que a pessoa fez …
   const continuidade = await lerContinuidadeHumana(
     supabase,
     organizationId,
@@ -209,9 +143,7 @@ export async function devolverAtendimentoAoAgente(
   );
 
   // (1) Solta somente o dono que a rota autorizou. A RPC compara sob lock
-  // da linha; perder a comparação retorna SETOF vazio, sem erro SQL. A ausência
-  // desse recibo também recusa antes dos efeitos de retomada. Cron/tool sem
-  // precondição explícita conservam o contrato de liberação anterior.
+  // da linha; perder a comparação retorna SETOF vazio, sem erro SQL.
   if (conv.assigned_to_user_id !== null) {
     const exigeDono = input.expectedAssignee !== undefined;
     const { data: liberadas, error: releaseErr } = await supabase.rpc("fn_conversation_assign", {
@@ -231,9 +163,7 @@ export async function devolverAtendimentoAoAgente(
   }
 
   // (2) Devolve o comando. `assignee_kind='ai'` exige `assigned_to_user_id is
-  // null` (CHECK conversations_assignee_kind_coherence) — o filtro `.is(...)` é o
-  // guarda otimista: se alguém assumiu entre o release e aqui, 0 linhas e a gente
-  // reporta o conflito em vez de estourar a constraint.
+  // null` (CHECK conversations_assignee_kind_coherence) — o filtro `.is(...)` é o …
   const proximoStatus = STATUS_REATIVAVEIS.has(conv.status ?? "")
     ? "ai_handling"
     : (conv.status ?? "open");
@@ -260,31 +190,19 @@ export async function devolverAtendimentoAoAgente(
   }
 
   // (3b) ELEGIBILIDADE: devolver o atendimento à IA é uma decisão humana
-  // explícita — no gate `allowlist`, é ela que RE-AUTORIZA o contato. Sem isto,
-  // o botão "devolver ao automático" apagaria as três travas de handoff e a IA
-  // continuaria muda, porque `contacts.ai_authorized_at` seguiria nulo/expirado.
+  // explícita — no gate `allowlist`, é ela que RE-AUTORIZA o contato.
   if (conv.contact_id !== null) {
     await autorizarContatoParaIA(supabase, {
       organizationId,
       contactId: conv.contact_id,
       // A automática entra como regra de automação — é o que ela é — e não
-      // como "manual": `ai_authorized_reason` é lido por quem investiga por
-      // que a IA voltou a falar com um contato.
+      // como "manual":
       reason: input.origem ? "automacao:devolucao_apos_prazo" : "retomada_manual",
     });
   }
 
   // (3c) A PASSAGEM SE FECHA. O episódio acabou sem ninguém assumir — e é isso
   // que `reconhecido_em` preenchido COM `reconhecido_por` nulo significa.
-  //
-  // Sem esta chamada o dedup do aviso impede a PRÓXIMA passagem de nascer: o
-  // aviso daquela conversa continua `open`, o motor o trata como episódio vivo,
-  // e o cliente que pedir um atendente de novo não gera aviso nenhum.
-  //
-  // `fn_passagem_devolvida` e não um `update` daqui: a policy da tabela é `for
-  // select` apenas, então o client de sessão não tem `update` — de propósito,
-  // para que ninguém reescreva um fato. Falha aqui NÃO derruba a devolução: o
-  // comando já voltou para a IA, e um aviso que sobra é recuperável pela tela.
   const { error: passagemErr } = await supabase.rpc("fn_passagem_devolvida", {
     p_organization_id: organizationId,
     p_conversation_id: input.conversationId,
@@ -297,9 +215,7 @@ export async function devolverAtendimentoAoAgente(
   }
 
   // (4) Sinal durável de fim do episódio. AWAITED, não fire-and-forget, pela
-  // mesma razão que a rota original documentava: é o ÚNICO produtor do sinal que
-  // retoma um follow-up pausado por passagem a humano (lib/followup/reactivity.ts).
-  // Perder aqui órfã o enrollment para sempre.
+  // mesma razão que a rota original documentava:
   const { error: emitErr } = await supabase.rpc("emit_event", {
     p_event_type: "ai.handoff_resolved",
     p_entity_kind: "conversation",
@@ -322,8 +238,7 @@ export async function devolverAtendimentoAoAgente(
   }
 
   // (6) Passagem de atendimento é evento de vida do negócio — a ida já emitia
-  // `handoff_triggered` e a volta não emitia nada, então a linha do tempo mostrava
-  // o cliente saindo para uma pessoa e nunca voltando.
+  // `handoff_triggered` e a volta não emitia nada, então a linha do tempo mostrava …
   if (conv.contact_id !== null) {
     await emitirAtividadeDeRetomada(
       deps,
@@ -366,11 +281,7 @@ function recusarSempreHumano(
   return { ok: false, erro: "contato_sempre_humano" };
 }
 
-/**
- * A devolução falhou depois de limpar `force_human`: a trava volta ao que era.
- * Devolver metade (conversa com humano e contato destravado) é pior que não
- * devolver. Falha aqui só loga — o erro original é o que o chamador precisa ver.
- */
+/** A devolução falhou depois de limpar `force_human`: a trava volta ao que era. */
 async function restaurarTrava(
   deps: RetomadaDeps,
   contactId: string | null,
@@ -390,18 +301,7 @@ async function restaurarTrava(
   }
 }
 
-/**
- * O texto do que a pessoa fez entra na memória durável do lead.
- *
- * Escolhido em vez de uma tabela nova porque `lead_checkpoints` já É o lugar onde
- * o agente busca contexto na abertura de TODO turno (`latestCheckpoint` →
- * `ritualBlocks` → bloco "Resumo acumulado da conversa"). Criar uma superfície
- * paralela exigiria um leitor novo no motor, e uma peça que só o autor sabe
- * consultar é ilha — a doutrina do sistema vivo é exatamente contra isso.
- *
- * O resumo é ACRESCENTADO ao anterior, nunca substituído: sobrescrever apagaria o
- * histórico da conversa justamente para contar um pedaço dela.
- */
+/** O texto do que a pessoa fez entra na memória durável do lead. */
 async function gravarCheckpointDeRetomada(
   supabase: SupabaseClient,
   organizationId: string,

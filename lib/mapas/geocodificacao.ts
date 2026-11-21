@@ -1,32 +1,4 @@
-/**
- * O PINO VIRA ENDEREÇO APROXIMADO — geocodificação reversa (Google).
- *
- * Medido numa loja que vende pelo WhatsApp (28/09/2026): 10 de 47 conversas do
- * mês tiveram pino de localização, e os 10 chegaram só com coordenadas — sem
- * nome, sem endereço. O agente lia `📍 https://maps.google.com/?q=<lat>,<lng>`
- * e não sabia em que cidade o cliente estava: perguntava a cidade de novo, e
- * não conseguia conferir a cobertura de entrega.
- *
- * Com uma chave da Geocoding API, as coordenadas viram rua, cidade e
- * departamento/estado. É APROXIMADO — a própria documentação do Google diz que
- * a geocodificação reversa "não é uma ciência exata" e devolve o endereço mais
- * próximo dentro de uma tolerância (medido: um ponto na divisa entre duas
- * cidades voltou como a cidade vizinha). Por isso o texto leva "(aprox.)", e quem o lê
- * confirma com o cliente em vez de afirmar.
- *
- * Nada aqui lança: sem resposta, o pino segue como era antes (só o link).
- *
- * ─── O que se mostra, e por quê (medido em 28/09/2026) ─────────────────────
- *
- * Os 8 pinos de clientes que confirmaram pedido, comparados com o endereço que
- * ficou anotado no pedido: o MUNICÍPIO (`administrative_area_level_2`) acertou
- * 8/8 e a região 8/8; a "localidade" (`locality`) errou na zona rural (virou o
- * povoado, e o cliente escreveu o município); o BAIRRO bateu 1/8 — o bairro do
- * Google não é o que o cliente chama de bairro —; e o número da casa é
- * interpolado (a centenas de números do anotado). Por isso a cidade é o
- * município, e bairro e número não saem: um dado errado dito com confiança é
- * pior que nenhum. A rua fica (3 de 5 bateram, e ajuda quem entrega).
- */
+/** O PINO VIRA ENDEREÇO APROXIMADO — geocodificação reversa (Google). */
 
 import { IDIOMA_PADRAO, parseAcceptLanguage } from "@/lib/i18n/idiomas";
 import { idiomaVisivelPorCodigo } from "@/lib/i18n/registro";
@@ -76,11 +48,7 @@ function componentes(resultado: unknown): Componente[] {
   return Array.isArray(lista) ? (lista as Componente[]) : [];
 }
 
-/**
- * O primeiro nome encontrado para cada tipo, varrendo os resultados em ordem.
- * O primeiro resultado é o mais preciso, mas às vezes é um estabelecimento sem
- * rua ou sem distrito — os seguintes completam o que faltou.
- */
+/** O primeiro nome encontrado para cada tipo, varrendo os resultados em ordem. */
 function primeiroPorTipo(resultados: unknown[]): Map<string, string> {
   const achados = new Map<string, string>();
   for (const r of resultados) {
@@ -105,8 +73,7 @@ export function lerRespostaDoGoogle(corpo: unknown): ResultadoDaGeocodificacao {
   if (status === "OVER_QUERY_LIMIT" || status === "OVER_DAILY_LIMIT") return { ok: false, motivo: "cota", detalhe };
   if (status === "REQUEST_DENIED") {
     // Medido em 28/09/2026: "This API is not activated on your API project."
-    // A mensagem é a única coisa que separa "habilite a API" de "a chave não
-    // serve" — e as duas pedem ações diferentes de quem configura.
+    // A mensagem é a única coisa que separa "habilite a API" de "a chave não …
     const desativada = /not activated|not enabled|has not been used/i.test(detalhe ?? "");
     return { ok: false, motivo: desativada ? "api_desativada" : "chave_recusada", detalhe };
   }
@@ -139,9 +106,7 @@ function semSufixoDeDepartamento(nome: string | undefined): string | undefined {
 
 /**
  * "Rua XV de Novembro, Curitiba, Paraná". A região sai quando repete a
- * cidade (São Paulo é município e estado ao mesmo tempo). Sem rótulo de
- * idioma ("bairro", "barrio"): o texto vai para o agente e para a prévia da
- * conversa em qualquer idioma, e os nomes próprios se explicam sozinhos.
+ * cidade (São Paulo é município e estado ao mesmo tempo).
  */
 export function textoDoEnderecoAproximado(e: EnderecoAproximado): string {
   const regiao = e.regiao && e.regiao !== e.cidade ? e.regiao : null;
@@ -150,9 +115,7 @@ export function textoDoEnderecoAproximado(e: EnderecoAproximado): string {
 
 /**
  * O idioma dos nomes que o Google devolve: o da organização (`organizations.locale`,
- * que o instalador grava), resolvido pelo REGISTRO de idiomas como o resto do
- * produto — `es-MX` e `es` viram `es`; o que o produto não serve, o padrão.
- * Um idioma novo no registro chega aqui sem ninguém mexer neste arquivo.
+ * que o instalador grava), resolvido pelo REGISTRO de idiomas como o resto do …
  */
 export function idiomaDaConsulta(locale: string | null | undefined): string {
   return idiomaVisivelPorCodigo(parseAcceptLanguage(locale) ?? IDIOMA_PADRAO).tagBcp47;

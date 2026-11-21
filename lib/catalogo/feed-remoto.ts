@@ -3,34 +3,7 @@ import "server-only";
 import { assertDestinoResolvidoSeguro } from "@/lib/automation/outbound-ip";
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 
-/**
- * BUSCAR O FEED DA REVENDA — de dentro da rede, com a URL escolhida por alguém.
- *
- * ─── A URL é entrada de fora e o `fetch` é de DENTRO ────────────────────────
- *
- * Quem cadastra a fonte é o dono da loja, e o servidor vai buscar esse endereço
- * a cada rodada. Sem guarda, "https://minha-loja.example/estoque.json" pode ser
- * `http://169.254.169.254/latest/meta-data/iam/security-credentials/` — o
- * endereço de metadados da instância, que entrega credencial de nuvem a quem
- * pedir. A guarda é a MESMA do webhook de saída (`call-webhook.ts`):
- * `assertSafeOutboundUrl` (esquema, https em produção, host literal privado) e
- * `assertDestinoResolvidoSeguro` (o IP RESOLVIDO, porque um hostname público
- * pode apontar para dentro). Não é `assertUrlDeMidiaSegura`: aquela abre uma
- * exceção para a URL assinada do próprio Storage, que existe para o gateway de
- * mídia e não tem por que valer para um feed que alguém cadastra. A janela
- * residual de DNS-rebinding é a declarada em `lib/automation/outbound-ip.ts`.
- *
- * Redirecionamento é seguido À MÃO, uma casa por vez, com a guarda rodando de
- * novo em cada `Location` — `redirect: "follow"` deixaria o salto para o
- * endereço interno acontecer DEPOIS da conferência.
- *
- * ─── O teto de bytes não é decoração ────────────────────────────────────────
- *
- * `content-length` é opcional: uma origem em `chunked` mandaria o que quisesse
- * durante todo o prazo, e o processo que serve o CRM é o mesmo que atende as
- * conversas. A leitura para no teto e o feed é recusado — catálogo grande
- * demais é erro de configuração, não motivo para derrubar a instância.
- */
+/** BUSCAR O FEED DA REVENDA — de dentro da rede, com a URL escolhida por alguém. */
 
 /** O teto do feed: 8 MB é folgado para 100 mil itens de loja de bairro. */
 export const TETO_DO_FEED_BYTES = 8 * 1024 * 1024;
@@ -71,8 +44,7 @@ async function lerAteOTeto(resposta: Response): Promise<string | null> {
 
 /**
  * O texto do feed, ou o motivo da recusa. Nunca lança: quem chama decide o que
- * fazer com a falha (a rota responde 422; o cron registra e vai para a próxima
- * fonte).
+ * fazer com a falha (a rota responde 422;
  */
 export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto> {
   let destino = url;
@@ -127,9 +99,7 @@ export async function buscarFeedDaUrl(url: string): Promise<LeituraDoFeedRemoto>
         motivo: `o feed passa de ${Math.round(TETO_DO_FEED_BYTES / 1024 / 1024)} MB`,
       };
     }
-    // Página de erro em HTML responderia 200 e um JSON inválido depois: recusar
-    // aqui dá a mensagem certa em vez de "feed vazio" — e "feed vazio" DESATIVA
-    // o catálogo inteiro.
+    // Página de erro em HTML responderia 200 e um JSON inválido depois:
     if (/^\s*</.test(texto)) {
       return { ok: false, motivo: "the source responded with an HTML page, not a feed" };
     }

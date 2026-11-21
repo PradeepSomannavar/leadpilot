@@ -1,35 +1,7 @@
 import { MOTIVO_DO_PULO } from "@/lib/agenda/escolha-no-envio";
 import type { Message } from "@/lib/types/messaging";
 
-/**
- * A MENSAGEM QUE O FLUXO MANDOU PULAR POR CAUSA DA AGENDA (#3848).
- *
- * ═══ O que já existia, e por que não se inventa um estado novo ═══
- *
- * A escolha `nao_enviar` (#3813) faz o envio ser descartado quando o contato
- * tem compromisso `pending`/`confirmed`. O registro desse pulo já tem casa:
- * `lib/agenda/escolha-no-envio.ts:55` define `MOTIVO_DO_PULO`, a aba Atividade
- * o rotula e — desde o conserto do mantenedor no #3840 — a linha da mensagem
- * deixa de ficar em `queued` e vira `failed` com `error_code =
- * compromisso_na_agenda` (`app/api/v1/messages/_handler.ts`). Sem isso o
- * redrive do watchdog mandaria pelo canal justamente o que o operador escolheu
- * não mandar.
- *
- * Logo o caso JÁ está identificado no banco: `status = 'failed'` +
- * `error_code = 'compromisso_na_agenda'`. Este módulo não cria coluna, nem
- * status, nem código: ele lê esse par e devolve o pulo para a tela. Quem
- * escreve a linha continua sendo o mesmo caminho de sempre.
- *
- * ═══ O retrato, e por que ele é opcional ═══
- *
- * O código diz QUE foi um pulo; não diz QUAL compromisso barrou. O produtor
- * grava o retrato em `metadata.pulo_da_agenda` no mesmo UPDATE que marca a
- * falha (id, motivo medido pela guarda e o título no instante do pulo). Linhas
- * anteriores a isto — e o pulo cujo retrato não pôde ser lido — não têm a
- * chave: o selo continua aparecendo, só sem o compromisso à vista. Ler daqui é
- * tolerante de propósito: `metadata` é jsonb preenchido por terceiros, e um
- * objeto torto não pode derrubar a bolha.
- */
+/** A MENSAGEM QUE O FLUXO MANDOU PULAR POR CAUSA DA AGENDA (#3848). */
 export const CHAVE_DO_PULO = "pulo_da_agenda";
 
 export interface PuloDaAgenda {
@@ -37,8 +9,7 @@ export interface PuloDaAgenda {
   appointment_id: string | null;
   /**
    * O que a guarda mediu: `agendado` (ainda vai acontecer), `em_atendimento`
-   * (acontecendo agora) ou `presenca_pendente` (terminou e a presença não foi
-   * confirmada). Valor fora destes não vira motivo de tela.
+   * (acontecendo agora) ou `presenca_pendente` (terminou e a presença não foi …
    */
   motivo: MotivoMedido | null;
   /** Título do compromisso no instante do pulo — dado do momento, sem releitura. */
@@ -56,14 +27,7 @@ function motivoConhecido(valor: string | null): MotivoMedido | null {
   return valor && (MOTIVOS_MEDIDOS as readonly string[]).includes(valor) ? (valor as MotivoMedido) : null;
 }
 
-/**
- * O pulo da agenda nesta mensagem, ou `null` quando ela não é um pulo.
- *
- * O discriminador é o par que o banco já grava — `failed` + o código do pulo —,
- * e não o retrato em `metadata`: uma linha sem retrato ainda é um pulo, e
- * esconder o selo dela seria voltar a mostrar "Falhou" para quem pulou de
- * propósito.
- */
+/** O pulo da agenda nesta mensagem, ou `null` quando ela não é um pulo. */
 export function puloDaAgendaDaMensagem(
   mensagem: Pick<Message, "status" | "error_code" | "metadata">,
 ): PuloDaAgenda | null {
@@ -80,8 +44,7 @@ export function puloDaAgendaDaMensagem(
 
 /**
  * O compromisso que barrou, na MESMA rota que o Histórico da agenda e o Radar
- * já usam (`/app/agenda?compromisso=<id>`). Sem id não há para onde levar: a
- * tela não inventa um destino.
+ * já usam (`/app/agenda?compromisso=<id>`). Sem id não há para onde levar:
  */
 export function hrefDoCompromisso(pulo: PuloDaAgenda): string | null {
   return pulo.appointment_id ? `/app/agenda?compromisso=${pulo.appointment_id}` : null;

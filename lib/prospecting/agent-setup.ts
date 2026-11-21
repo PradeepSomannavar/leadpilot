@@ -38,9 +38,7 @@ export function setupAgentId(orgId: string, campaignId: string, requestId: strin
 }
 /**
  * `idioma` é o da ORGANIZAÇÃO (`idioma.ts`): antes a linha dizia "Converse em
- * português do Brasil" para toda organização, e numa em espanhol o agente da
- * campanha nascia escrevendo em português. O padrão segue português — quem não
- * passa idioma fica como antes.
+ * português do Brasil" para toda organização, e numa em espanhol o agente da …
  */
 export function prospectingAgentPrompt(
   input: ProspectingAgentSetupInput,
@@ -71,11 +69,7 @@ export interface ModelChoice {
 }
 /**
  * `oferece` é `provedorOferecido` (#2458): o modelo escolhido aqui vira o provedor
- * GRAVADO na versão do agente de prospecção, então a assinatura do ChatGPT com o
- * módulo `login_codex` desligado é PULADA e a escolha segue para o próximo
- * provedor utilizável. Pular, e não recusar, porque aqui ninguém pediu aquele
- * provedor: é uma escolha automática, e a próxima chave válida é a resposta que
- * a pessoa esperaria.
+ * GRAVADO na versão do agente de prospecção, então a assinatura do ChatGPT com o …
  */
 export async function resolveSetupModel(
   db: pg.PoolClient,
@@ -239,12 +233,7 @@ interface SetupMetadata {
   proposal_hash?: string;
   prepared_only?: boolean;
 }
-// Colunas em que `null` na linha do banco é o mesmo que ausente na versão montada: o hash
-// gravado na criação parte do objeto parseado (sem a chave), e a conferência parte da
-// linha lida (com `null`). Sem esta lista os dois hashes divergem e o setup recusa com
-// "O rascunho foi alterado" — o que a 0498 (inbound_debounce_ms) fez nas 5 specs de
-// tests/invariants/prospecting-agent-setup.test.ts.
-// ponytail: lista explícita; coluna nullable nova em ai_agent_versions entra aqui (#2004).
+// Colunas em que `null` na linha do banco é o mesmo que ausente na versão montada:
 const NULO_E_AUSENTE = new Set(["trigger_config", "inbound_debounce_ms", "reply_min_interval_ms"]);
 
 function versionHash(row: Record<string, unknown>) {
@@ -279,8 +268,6 @@ export async function setupProspectingAgent(
   let createdNow = false;
   try {
     // Keep the channel reservation across the canonical publish HTTP call.
-    // Otherwise two distinct requests can each publish a paused incumbent and
-    // then prevent one another from completing. Fixed order: channel, request.
     for (const key of [
       agentSessionLock(context.orgId, input.campaign_id),
       `prospecting-agent-channel:${context.orgId}:${input.channel_session_id}`,

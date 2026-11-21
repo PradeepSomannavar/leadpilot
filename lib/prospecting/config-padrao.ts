@@ -1,33 +1,6 @@
 /**
  * A CONFIGURAÇÃO PADRÃO DE PROSPECÇÃO da organização (B2, decisão do dono em
- * 16/10/2026): quem escreve a prévia é o AGENTE da campanha — o prompt e o modelo
- * dele —, mas uma busca nova nasce sem agente (a pessoa o escolhe na etapa 2,
- * depois de ver os resultados). Esperar a escolha para gerar a prévia desfaz o
- * que se queria: a prévia sair JUNTO com a avaliação. Então, enquanto a campanha
- * não tem agente, a prévia usa a configuração COMPLETA da campanha mais recente
- * da organização cujo agente ainda atende — o mesmo agente, a mesma instrução e
- * os mesmos critérios que a pessoa já escolheu antes.
- *
- * ═══ Só o AGENTE é emprestado — nunca o roteiro ═══
- *
- * Da campanha antiga sai APENAS o agente (e o que o conecta ao funil, que a prévia
- * nem lê). A instrução, os critérios de qualificação e as ofertas da campanha antiga
- * são do SEGMENTO dela — "clínicas de harmonização facial de Sorocaba" — e emprestá-los
- * a uma busca de outro segmento põe o assunto errado na prévia (medido em 16/10/2026:
- * uma empresa de web design recebeu uma prévia sobre harmonização). Por isso o
- * padrão leva instrução e qualificação NEUTRAS e as ofertas voltam ao padrão.
- *
- * ═══ O que isso NÃO muda ═══
- *
- * A mensagem REAL sai sempre com o agente DA CAMPANHA. A prévia guarda o agente
- * que a escreveu (`agente_id`) e o envio só a usa quando é o mesmo
- * (`previaDoAgente`): escolheu outro agente na etapa 2, a prévia do padrão fica
- * de lado e o envio escreve do zero — nunca com o tom do agente errado.
- *
- * ═══ Leitura só da organização ═══
- *
- * O filtro `organization_id` está na consulta e na junção com o agente: um agente
- * de outra organização nunca vira padrão (service role não passa por RLS).
+ * 16/10/2026):
  */
 import { campaignConfigSchema, type CampaignConfig } from "./schema";
 
@@ -69,8 +42,7 @@ export async function configPadraoDaOrganizacao(
     const cfg = campaignConfigSchema.safeParse(linha.config);
     if (cfg.success && cfg.data.agent_id) {
       // Só o agente da campanha antiga: instrução, qualificação e ofertas NÃO atravessam.
-      // O carimbo de edição do texto também fica: ele é da campanha antiga, e a
-      // prévia que o levasse não conferiria com a campanha nova (`previaDoAgente`).
+      // O carimbo de edição do texto também fica:
       const {
         ofertas: _ofertasDaCampanhaAntiga,
         briefing_editado_em: _carimboDaCampanhaAntiga,

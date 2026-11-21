@@ -1,27 +1,6 @@
 /**
  * Adapter do canal Datafy — o transporte do parceiro que espelha a Cloud API
  * (recorte do PR #1130, de @vgamkt).
- *
- * Burro de propósito, como os irmãos: traduz formato e nada mais. Janela,
- * limite e horário vivem na cadeia `before_send` (`docs/doctrine/restricao-de-canal.md`).
- *
- * ─── É o adapter oficial com outro endereço ─────────────────────────────────
- *
- * Mesmos caminhos e corpos da Cloud API. As duas diferenças que importam:
- *
- *  1. **Host.** A base do parceiro (`graphPartnerGraphBase`) no lugar da Graph.
- *  2. **Token.** O `sk_live_…` do parceiro, SEMPRE no header `Authorization`,
- *     nunca em query string.
- *
- * O corpo (E.164 em dígitos, `voice: true` para nota de voz, áudio exigindo
- * ogg/opus) vem das MESMAS funções do adapter oficial — duas cópias garantiriam
- * que a primeira correção de mídia faltasse num lado.
- *
- * ─── Canal desligado não envia ──────────────────────────────────────────────
- *
- * Com `DATAFY_ENABLED` desligado, `send` desiste com o código `notConfigured`:
- * o handler grava a mensagem como `queued` com o motivo, em vez de mandar por
- * um canal que a instalação desligou ou de fingir um `sent` sem id.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -52,8 +31,7 @@ export const datafyAdapter: ChannelAdapter = {
 
   /**
    * `true` sempre, como o canal oficial (issue #674): a credencial vive na
-   * SESSÃO e este método é síncrono. Quem desiste é o `send`, que LANÇA
-   * `datafy_not_configured` — o handler traduz o prefixo para `queued`.
+   * SESSÃO e este método é síncrono.
    */
   isConfigured(): boolean {
     return true;
@@ -100,13 +78,7 @@ export const datafyAdapter: ChannelAdapter = {
   /** Gestão das definições aprovadas pela Graph do parceiro. */
   templates: graphPartnerTemplateOps,
 
-  /**
-   * Envia uma DEFINIÇÃO aprovada — a saída do gate de janela de 24h.
-   *
-   * Reusa o mesmo caminho da Cloud API (`sendTemplateForSession`), parametrizado
-   * com o host e o token do parceiro: o modelo é montado a partir do espelho
-   * (`meta_templates`) e postado na Graph do parceiro.
-   */
+  /** Envia uma DEFINIÇÃO aprovada — a saída do gate de janela de 24h. */
   async sendTemplate(input): Promise<{ externalId: string | null }> {
     // Mesma régua do `send`: canal desligado na instalação não envia nada.
     if (!canalGraphParceiroLigado()) {
@@ -128,8 +100,7 @@ export const datafyAdapter: ChannelAdapter = {
       language: input.language,
       values: input.values,
       // O espelho guarda a definição POR CONEXÃO. Sem o escopo, o mesmo nome e
-      // idioma espelhados também pelo canal oficial dão duas linhas, e a
-      // consulta do envio falha em vez de achar a desta conexão.
+      // idioma espelhados também pelo canal oficial dão duas linhas, e a …
       channelSessionId: creds.channelSessionId,
       transport: {
         phoneNumberId: creds.phoneNumberId,

@@ -1,8 +1,7 @@
 // lib/propostas/briefing-caminho.ts
 /**
  * Grava `valor` no caminho pontuado (`scope.content.client_provided_list`)
- * sem mutar o objeto de entrada. Chave computada em literal cria propriedade
- * PRÓPRIA — `__proto__` como segmento não troca o protótipo de nada.
+ * sem mutar o objeto de entrada.
  */
 export function definirCaminho(obj: Record<string, unknown>, caminho: string, valor: string): Record<string, unknown> {
   const [primeira, ...resto] = caminho.split(".");

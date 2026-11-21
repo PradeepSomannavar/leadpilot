@@ -1,40 +1,6 @@
 /**
  * O TEMA DA PLATAFORMA (#3790): a paleta de uma extensão aplicada à INSTALAÇÃO
  * inteira — login, `/admin` e as organizações que não escolheram tema.
- *
- * ── Por que existe, se já existe tema por organização ───────────────────────
- *
- * O tema de extensão nasceu por organização (#1095) e só alcança o `/app` de
- * quem escolheu, porque o marcador `[data-tema-extensao]` é emitido por
- * `app/app/layout.tsx` e o CSS é escopado por `body:has(...)`. Fora dali —
- * login, `/admin`, organizações sem tema — a paleta de fábrica fica intacta,
- * mesmo com a marca aplicada na tela Marca. Medido numa 1.96.0: bordas
- * `#e7e3da`, campos `#faf9f6` e texto em cinza quente dentro do `/admin`.
- *
- * ── O que é gravado, e o que NÃO é ─────────────────────────────────────────
- *
- * Grava-se o **id da instalação da extensão** em `platform_config`
- * (`APP_TEMA_DA_PLATAFORMA`), não o CSS (DIRC: calcular, não armazenar). Assim,
- * atualizar a extensão, desfazer a atualização ou removê-la chega à plataforma
- * sem passo extra — e remover a instalação DESLIGA o tema sozinho, porque a
- * leitura confere que a instalação ainda existe e não foi removida.
- *
- * ── Duas fontes, uma cor ───────────────────────────────────────────────────
- *
- * O CSS sai de `cssDaExtensaoDeTema` com `ESCOPO_DA_INSTALACAO` (`:root:root`),
- * e as chaves `--color-accent*` são DESCARTADAS (`semAsChavesDaCorDeAcao`): a
- * cor de ação continua vindo da tela Marca, que já resolve banco + `.env` com
- * conferência de contraste. O tema pinta superfícies, bordas e textos.
- *
- * ── O contrato de leitura: nunca lança, e falha é paleta de fábrica ────────
- *
- * Este módulo é lido em `app/layout.tsx` — TODA tela, inclusive o login. Um
- * throw ali é 500 na tela onde alguém corrigiria o problema, então falha de
- * banco, de parse ou de manifesto degrada para "sem `<style>`", com aviso no
- * log. O memo de processo segue o do CSS personalizado
- * (`lib/branding/css-personalizado.ts`): TTL curto, guarda de geração contra a
- * leitura em voo que ressuscitaria o valor pré-escrita, e **erro FORA do
- * memo** — senão uma falha de transporte vira fato por um TTL inteiro.
  */
 import { logger } from "@/lib/logger";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
@@ -55,8 +21,7 @@ const TTL_MEMO_MS = 30_000;
 
 /**
  * Quantas instalações a tela Marca oferece como tema. O mesmo teto do
- * `lib/extensions/service.ts` para a lista de instaladas (128); aqui só as que
- * declaram tema entram, e a tela é de seleção, não de inventário.
+ * `lib/extensions/service.ts` para a lista de instaladas (128);
  */
 const LIMITE_DE_INSTALACOES = 128;
 
@@ -71,14 +36,10 @@ export type TemaInstalado = {
 
 /**
  * A coluna aninhada: o manifesto mora no ARTEFATO da instalação, e é dele que
- * sai `contributions.theme` (o mesmo caminho de `app/app/layout.tsx`). O
- * manifesto gravado é revalidado aqui — um pacote velho ou adulterado não pinta
- * o produto sem passar pela régua de forma dos valores.
+ * sai `contributions.theme` (o mesmo caminho de `app/app/layout.tsx`).
  */
 // ⚠️ Literal de UMA linha, e não concatenação: o cliente tipado do Supabase
-// infere o formato do retorno pelo TIPO do literal. Concatenar duas strings
-// alarga para `string`, e o retorno vira `GenericStringError` — o `tsc` acusa
-// em cada coluna lida, e o erro parece de banco quando é de inferência.
+// infere o formato do retorno pelo TIPO do literal.
 const SELECT_DA_INSTALACAO =
   "id,publisher,name,version,removed_at,extension_artifacts!extension_installations_artifact_id_fkey(manifest)" as const;
 
@@ -98,16 +59,7 @@ function doArtefato(valor: unknown): unknown {
   return (artefato as Record<string, unknown>).manifest;
 }
 
-/**
- * As extensões instaladas que oferecem tema, para o seletor de `/admin/marca`.
- *
- * Leitura de PLATAFORMA (`extension_installations` não tem `organization_id`),
- * com o mesmo filtro de soft delete das irmãs: linha com `removed_at` é
- * extensão que o operador já removeu e não pode ser oferecida como tema.
- *
- * Não lança: a tela que configura o tema não pode cair por causa da lista. Em
- * falha devolve lista vazia — que a tela relata como "nenhum tema instalado".
- */
+/** As extensões instaladas que oferecem tema, para o seletor de `/admin/marca`. */
 export async function temasInstaladosDaPlataforma(): Promise<readonly TemaInstalado[]> {
   try {
     const { data, error } = await createAdminClient()
@@ -168,14 +120,6 @@ export type ConferenciaDoTema =
 /**
  * A GUARDA DA AÇÃO: confere no BANCO que a instalação existe, não foi removida
  * e traz um tema válido.
- *
- * A tela oferece uma lista, mas lista é sugestão de interface — a ação não pode
- * gravar um id arbitrário que chegou no payload. Mesmo argumento das guardas do
- * CSS personalizado: quem grava valida o que grava, e a tela é conveniência.
- *
- * `banco_indisponivel` é separado de `nao_instalada` de propósito: a primeira é
- * falha de transporte (tentar de novo resolve), a segunda é escolha inválida
- * (tentar de novo não resolve). A mensagem da tela difere.
  */
 export async function conferirTemaDaPlataforma(instalacaoId: string): Promise<ConferenciaDoTema> {
   let data: unknown;
@@ -218,8 +162,7 @@ type EstadoGlobal = typeof globalThis & {
 
 /**
  * Lê o CSS do tema escolhido direto do banco. Devolve o texto montado, ou
- * `null` quando não há escolha/instalação/tema. Erro é `null` com aviso — e NÃO
- * entra no memo (ver o cabeçalho do módulo).
+ * `null` quando não há escolha/instalação/tema.
  */
 async function lerDoBanco(): Promise<{
   readonly css: string | null;
@@ -243,8 +186,7 @@ async function lerDoBanco(): Promise<{
   }
 
   // `semAsChavesDaCorDeAcao` ANTES do construtor: as chaves de accent não têm
-  // dono aqui (a cor de ação é da tela Marca), e filtrar depois de montar
-  // deixaria o bloco com um `--color-accent` que ninguém quer.
+  // dono aqui (a cor de ação é da tela Marca), e filtrar depois de montar …
   const { css, motivos } = cssDaExtensaoDeTema(
     semAsChavesDaCorDeAcao(conferencia.tema),
     ESCOPO_DA_INSTALACAO,
@@ -274,13 +216,7 @@ async function lerMemoizado(): Promise<string | null> {
   return css;
 }
 
-/**
- * O CSS do tema da plataforma para o `<style>` do layout raiz, ou `null`.
- *
- * NUNCA lança: roda em `app/layout.tsx`. `desligada` é o `?sem_css=1` — o mesmo
- * interruptor do CSS personalizado, e pelo mesmo motivo: quem está depurando um
- * problema visual precisa ver o produto sem as folhas que a instalação aplicou.
- */
+/** O CSS do tema da plataforma para o `<style>` do layout raiz, ou `null`. */
 export async function cssDoTemaDaPlataforma(desligada: boolean): Promise<string | null> {
   if (desligada) return null;
   try {

@@ -1,44 +1,4 @@
-/**
- * O CAMPO "LISTA PESQUISÁVEL" (`searchable_select`) — issue #2521.
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * `text` aceita qualquer grafia e os filtros/relatórios não batem: o mesmo
- * destino vira `Gramado`, `gramado` e `GRAMADO`, e "quantos negócios para
- * Maceió?" exige somar seis grafias. `select`/`multiselect` renderizam a lista
- * INTEIRA de uma vez e viram inviáveis com centenas de opções (destinos, bairros,
- * especialidades). Falta um tipo que (1) mostre só o que a busca alcança, (2)
- * grave SEMPRE o valor canônico da opção escolhida e (3) aceite a lista ser
- * carregada em lote.
- *
- * ─── O que mora aqui ───────────────────────────────────────────────────────
- *
- * Tudo é função PURA sobre a definição do campo (`crm_pipelines.settings.fields`
- * → `customFieldSchema`) e os valores: normalização, busca, canonicalização,
- * a régua de aceitar/recusar e a importação de opções. Quem lê isto é a tela
- * (autocompletar da ficha, importação no editor do funil) e qualquer caminho de
- * escrita que queira padronizar antes de gravar. Nada toca I/O.
- *
- * ─── A POLÍTICA DE VALOR ESCOLHIDA (critério de sucesso "b") ────────────────
- *
- * NORMALIZA o que casa, RECUSA o que não casa — e `allow_new` abre a exceção:
- *
- *   - a entrada casa com uma opção (por `value`, `label` ou apelido, ignorando
- *     caixa, acento e espaço)? grava o `value` CANÔNICO ("maceio" → "maceio-al").
- *   - não casa e `allow_new` está DESLIGADO? RECUSA (`fora_da_lista`). É a
- *     leitura do item 6 da issue: "sem correspondência, o agente não grava e
- *     pergunta" — assim o campo nunca guarda uma sétima grafia de Maceió.
- *   - não casa e `allow_new` está LIGADO? aceita o valor aparado, como digitado.
- *     É a válvula para quem quer deixar a equipe cadastrar destino novo sem
- *     passar pelo admin.
- *
- * Vazio (ausente, `null` ou branco) nunca é recusado: limpar um campo é uma
- * escrita válida em qualquer tipo.
- *
- * RECUSAR (e não só normalizar) é o que fecha o defeito da issue: um fallback
- * silencioso para "grava o texto cru" recriaria exatamente o `text` que este
- * tipo existe para substituir.
- */
+/** O CAMPO "LISTA PESQUISÁVEL" (`searchable_select`) — issue #2521. */
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 /** Uma opção como o `searchable_select` a lê — o espelho do `customFieldSchema`. */
@@ -53,12 +13,7 @@ export const TIPO_DA_LISTA_PESQUISAVEL = "searchable_select" as const;
 
 /**
  * A chave de COMPARAÇÃO: minúsculas, sem acento, espaços colapsados e aparados.
- * `Maceió `, `MACEIO` e `maceio` viram o mesmo `maceio`; `Nova York`, `nova
- *  york` e `NOVA YORK` viram `nova york`.
- *
- * NFD + remoção da faixa dos diacríticos (U+0300–U+036F) — o mesmo caminho que
- * o resto do produto usa para comparar texto sem acento, e que funciona com
- * `ç`→`c` e `ó`→`o` sem tabela à mão.
+ * `Maceió `, `MACEIO` e `maceio` viram o mesmo `maceio`;
  */
 export function normalizarParaBusca(texto: string): string {
   return texto
@@ -89,14 +44,6 @@ export function opcoesDoCampo(campo: Pick<CustomFieldDef, "options">): OpcaoPesq
 /**
  * A BUSCA do autocompletar (critério "c"): devolve as opções alcançadas por
  * `termo`, sem caixa, acento nem espaço a mais.
- *
- * Ordem: primeiro o que casa por PREFIXO (o `value`/`label`/apelido COMEÇA com o
- * termo — o que a pessoa quer ao digitar "mace"), depois o que só CONTÉM ("mace"
- * também acha "Maceió (AL)" em "Alagoas — Maceió"). Dentro de cada faixa, a
- * ordem é a de cadastro, para a lista não dançar entre duas digitações.
- *
- * Termo vazio devolve as primeiras `limite` opções — um autocompletar que abre
- * já mostrando algo, sem varrer milhares.
  */
 export function buscarOpcoes(
   opcoes: OpcaoPesquisavel[],
@@ -117,10 +64,7 @@ export function buscarOpcoes(
 
 /**
  * O `value` CANÔNICO da entrada (critério "a"): a opção que casa EXATAMENTE com
- * o que foi digitado/escolhido, por `value`, `label` ou apelido, ignorando caixa,
- * acento e espaço. Sem correspondência, `null`.
- *
- * É a função que faz "maceio", "MACEIÓ" e "Maceio" virarem todas `maceio-al`.
+ * o que foi digitado/escolhido, por `value`, `label` ou apelido, ignorando caixa …
  */
 export function valorCanonico(
   opcoes: OpcaoPesquisavel[],
@@ -144,8 +88,7 @@ function vazio(valor: unknown): boolean {
 
 /**
  * O veredito de UM item de uma escrita — a mesma régua do valor único, aplicada
- * item a item no modo múltiplo. Casa? `value` canônico. Não casa e `allow_new`?
- * o texto aparado. Não casa e sem `allow_new`? recusa.
+ * item a item no modo múltiplo. Casa? `value` canônico.
  */
 function valorDeUmItem(
   campo: Pick<CustomFieldDef, "options" | "allow_new">,
@@ -163,22 +106,7 @@ function valorDeUmItem(
     : { ok: false, motivo: "fora_da_lista" };
 }
 
-/**
- * A RÉGUA de uma escrita num campo do funil (critério "b").
- *
- * Para QUALQUER tipo que não seja `searchable_select` é um passe direto — este
- * módulo não muda o comportamento dos tipos que já existem, byte a byte. Só o
- * tipo novo decide: normaliza o que casa, aceita cru o que `allow_new` libera,
- * recusa o resto.
- *
- * Com `multiple: true` (issue #3182) a escrita é uma LISTA e a régua é a MESMA,
- * aplicada ITEM A ITEM: cada item que casa vira o `value` canônico da sua opção,
- * o que não casa é recusado só se `allow_new` estiver desligado, e o resultado é
- * a lista de canônicos — sem repetição, porque duas grafias da mesma opção
- * ("Maceió (AL)" e "maceio") são a MESMA escolha. Um item ruim recusa a escrita
- * inteira: gravar metade da lista silenciosamente repetiria, do outro lado, o
- * defeito que este tipo existe para fechar.
- */
+/** A RÉGUA de uma escrita num campo do funil (critério "b"). */
 export function validarValorPesquisavel(
   campo: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple">,
   valor: unknown,
@@ -205,25 +133,7 @@ export function validarValorPesquisavel(
   return valorDeUmItem(campo, valor);
 }
 
-/**
- * IMPORTAR OPÇÕES EM LOTE (critério "d") — o CSV que a tela do funil aceita.
- *
- * Uma opção por linha, `value,label,apelidos` — o `label` é opcional (cai no
- * `value`) e os apelidos são vários numa terceira coluna separada por `;`. Uma
- * linha de cabeçalho (`value,label,...`) é ignorada. Linhas em branco somem.
- *
- * SEM DUPLICAR: a chave de dedupe é a IDENTIDADE da opção — `value`, `label` e
- * apelidos, normalizados. Uma linha que repete qualquer uma dessas grafias de
- * uma opção que já existe (na lista OU numa linha anterior do PRÓPRIO arquivo)
- * não entra de novo e vai para `ignoradas`. Assim importar a base do IBGE duas
- * vezes não dobra a lista, e um arquivo que traz `Maceió (AL)` como `value` numa
- * linha e a opção `maceio-al` com esse `label` em outra não cria duas opções para
- * o mesmo destino. As opções JÁ existentes ficam — importar acrescenta, nunca
- * apaga.
- *
- * A lista devolvida é a NOVA lista completa (existentes + adicionadas, na ordem),
- * que é o que a tela regrava no `settings.fields` inteiro.
- */
+/** IMPORTAR OPÇÕES EM LOTE (critério "d") — o CSV que a tela do funil aceita. */
 export function importarOpcoesCsv(
   opcoesAtuais: OpcaoPesquisavel[],
   texto: string,
@@ -262,26 +172,7 @@ export function importarOpcoesCsv(
   return { opcoes: [...opcoesAtuais, ...adicionadas], adicionadas, ignoradas };
 }
 
-/**
- * EXPORTAR AS OPÇÕES EM CSV (sugestão 3 da issue #3176).
- *
- * O INVERSO EXATO da importação acima, e de propósito: `value,label,apelidos`
- * por linha, apelidos separados por `;`, encabeçado pela linha que o próprio
- * `importarOpcoesCsv` reconhece e pula. O que sai daqui volta pelo "Importar" —
- * editar a lista fora do CRM (numa planilha) e reimportar é o ciclo que a issue
- * pede, e ele só existe se o arquivo exportado for um arquivo que o importador
- * aceita.
- *
- * SEM PERDER O `value` CANÔNICO: o arquivo traz a coluna `value` (não só o
- * rótulo), então uma lista que passou por aqui e voltou continua gravando o
- * mesmo valor canônico — os negócios já registrados com ele seguem casando.
- *
- * O LIMITE É DO DIALETO DA IMPORTAÇÃO, e está declarado em vez de escondido: o
- * leitor separa as colunas por VÍRGULA e não entende aspas, então um `value`,
- * `label` ou apelido que contenha vírgula não sobrevive à ida e volta. Escapar
- * aqui seria pior — o arquivo deixaria de ser lido pelo importador que já
- * existe, e o formato da importação não muda nesta correção.
- */
+/** EXPORTAR AS OPÇÕES EM CSV (sugestão 3 da issue #3176). */
 export function exportarOpcoesCsv(opcoes: OpcaoPesquisavel[]): string {
   const linhas = ["value,label,apelidos"];
   for (const opcao of opcoes) {
@@ -298,39 +189,7 @@ export type ResultadoCanonico =
   | { ok: true; valor: unknown }
   | { ok: false; motivo: "fora_da_lista"; item: string };
 
-/**
- * A RÉGUA DA OPÇÃO PARA OS TRÊS TIPOS DE LISTA (#3508).
- *
- * ─── O que isto generaliza, e o que NÃO é ──────────────────────────────────
- *
- * `validarValorPesquisavel` acima já casava o valor com a opção — mas só para
- * `searchable_select`, e as escritas do SERVIDOR (API, MCP, captação) não a
- * chamavam. `select` e `multiselect`, que existem desde antes, gravavam o texto
- * cru: o funil com a opção "São Paulo" (`value` `sp`) nascia com
- * `estado: "sao paulo"` e a ficha não marcava opção nenhuma.
- *
- * Esta função é a MESMA régua, não uma paralela: ela lê o campo pelos mesmos
- * `opcoesDoCampo`/`valorCanonico`/`valorDeUmItem` de cima. O que muda é o
- * alcance — os três tipos que guardam opção passam a ser julgados, e cada um
- * com o que ele tem de próprio:
- *
- *  - `multiselect` (e a lista pesquisável com `multiple: true`) guarda LISTA:
- *    aceita array ou texto separado por vírgula. Se o texto INTEIRO já é uma
- *    opção ("Rio de Janeiro, RJ"), não corta — a vírgula é do rótulo, não do
- *    separador.
- *  - `select` e a lista de valor único NÃO separam por vírgula: um valor só,
- *    casado inteiro.
- *  - `allow_new` continua exclusivo da lista pesquisável. Num `select` a lista
- *    de opções é FECHADA — é o que o dono do funil declarou, e recusar o resto
- *    é o que impede a sétima grafia do mesmo estado.
- *  - vazio (ausente, `null`, branco) nunca é recusado: limpar é escrita válida.
- *  - campo sem opção cadastrada, e qualquer outro tipo, passam direto, byte a
- *    byte — a régua é aditiva para toda base existente.
- *
- * Função PURA (sem I/O e sem `ApiError`): o veredito é dado aqui, e a recusa
- * virar 422 é do servidor (`lib/leads/opcao-do-campo-no-servidor`). A ficha
- * importa daqui sem arrastar código de servidor para o bundle.
- */
+/** A RÉGUA DA OPÇÃO PARA OS TRÊS TIPOS DE LISTA (#3508). */
 export function canonizarValorDoCampo(
   def: Pick<CustomFieldDef, "type" | "options" | "allow_new" | "multiple">,
   bruto: unknown,
@@ -390,14 +249,6 @@ export interface RecusaDeOpcao {
 /**
  * Aplica a régua a CADA chave de `campos` que tem definição, e devolve só o que
  * muda mais as recusas.
- *
- * `mudados` e `recusas` são disjuntos por construção (um campo recusado nunca
- * entra em `mudados`), então quem grava não precisa filtrar de novo: o que está
- * em `mudados` é o `value` canônico, e o que está em `recusas` fica como veio.
- *
- * Devolver só o que mudou é o que permite ao chamador APLICAR por cima do
- * `custom_fields` inteiro sem julgar (nem reescrever) o que ele nem tocou — a
- * mesma razão do `camposQueMudaram` da edição.
  */
 export function canonizarCamposDoFunil(
   defs: ReadonlyArray<Pick<CustomFieldDef, "key" | "type" | "options" | "allow_new" | "multiple">>,

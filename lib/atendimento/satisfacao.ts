@@ -5,51 +5,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { idiomaDoTexto } from "@/lib/i18n/idiomas";
 import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
 
-/**
- * A PESQUISA DE SATISFAÇÃO DO ENCERRAMENTO (#4023).
- *
- * O cliente fecha o atendimento e recebe UMA pergunta de 1 a 5; a resposta dele
- * volta pela entrada normal do WhatsApp e vira a nota daquele atendimento. Quem
- * gerencia vê a média e a contagem; quem não gerencia não vê nota nenhuma —
- * nem a da própria conversa.
- *
- * ─── Por que a pergunta é feita DEPOIS do fechamento, e não antes ───────────
- *
- * Encerrar é o gesto que a pessoa pediu, e ele tem de acontecer mesmo que a
- * pergunta não saia (canal fora do ar, contato bloqueado, organização suspensa).
- * Por isso `pedirSatisfacaoAoEncerrar` é chamada depois do `fn_service_status`
- * e NUNCA lança: o pior desfecho é "não perguntei", nunca "não fechei".
- *
- * ─── Por que o pedido mora numa tabela, e não em `settings` ─────────────────
- *
- * Porque "já perguntei nesta conversa?" é uma pergunta com resposta única e
- * concorrente: o lote do inbox fecha dez conversas em paralelo e a tela pode
- * repetir o POST. O índice parcial `satisfacao_um_pedido_aberto_por_conversa`
- * é quem responde — o INSERT perde a corrida e a segunda pergunta NÃO sai. Sem
- * ele, uma guarda em memória responderia "não perguntei" nas duas chamadas.
- *
- * ─── Número solto não engole o atendimento ─────────────────────────────────
- *
- * Um "2" só vira nota enquanto a conversa está DE FATO esperando a nota: há
- * pedido `aguardando`, a janela não venceu e, desde a pergunta, NADA mais foi
- * enviado ao cliente. Se a equipe ou a IA voltou a falar (um menu, uma
- * pergunta), o atendimento seguiu, e o "2" é resposta a ELA: o pedido fecha
- * como `sem_nota` e a mensagem segue o caminho normal.
- *
- * ─── A pergunta passa pelos portões de qualquer envio ao cliente ──────────
- *
- * Contato bloqueado (STOP) ou pessoal não recebe a pergunta, e fora da janela
- * de envio do número (`channel_knobs`, a mesma régua da automação) ela não
- * sai — não é adiada: pesquisa feita horas depois não mede o atendimento.
- * Qualquer recusa do envio fecha o pedido como `sem_nota`, para que nenhum
- * pedido sem pergunta fique aberto capturando número.
- *
- * ─── Por que `sem_nota` existe ─────────────────────────────────────────────
- *
- * Porque silêncio não é zero. Contar pedido sem resposta como nota 0 afunda a
- * média de quem tem cliente ocupado, e o número passa a medir quem responde
- * pesquisa. `sem_nota` entra na contagem de pedidos e NUNCA na de notas.
- */
+/** A PESQUISA DE SATISFAÇÃO DO ENCERRAMENTO (#4023). */
 
 /** Janela padrão para o cliente responder. Uma volta por dia é o teto barato. */
 export const JANELA_DA_NOTA_HORAS = 24;
@@ -59,8 +15,7 @@ export const JANELA_MAXIMA_HORAS = 168;
 
 /**
  * O texto que o cliente lê. Curto de propósito: a resposta procurada é um
- * dígito, e pergunta longa convida a resposta em texto livre que o leitor de
- * nota não reconhece.
+ * dígito, e pergunta longa convida a resposta em texto livre que o leitor de …
  */
 export const TEXTO_DA_PERGUNTA_PADRAO =
   "From 1 to 5, how would you rate this support? Reply with just the number.";
@@ -71,13 +26,7 @@ export interface OpcaoDaSatisfacao {
   pergunta: string;
 }
 
-/**
- * Lê a opção da organização em `organizations.settings.satisfacao`.
- *
- * DESLIGADA DE FÁBRICA: ausente, `null`, `{}` ou qualquer coisa que não seja
- * `ligado: true` devolve `ligado: false`. Quem nunca ligou não vê uma pergunta
- * sair — e é isso que a issue pede ("desligada de fábrica").
- */
+/** Lê a opção da organização em `organizations.settings.satisfacao`. */
 export function lerOpcaoDaSatisfacao(settings: unknown): OpcaoDaSatisfacao {
   const raiz = (settings ?? {}) as Record<string, unknown>;
   const bloco = (raiz.satisfacao ?? null) as Record<string, unknown> | null;
@@ -93,14 +42,7 @@ export function lerOpcaoDaSatisfacao(settings: unknown): OpcaoDaSatisfacao {
   };
 }
 
-/**
- * A NOTA que a resposta carrega, ou `null` quando a mensagem não é uma nota.
- *
- * Estrito de propósito: `4` (com pontuação e emoji em volta) é nota; `50`, `4
- * reais`, `quero 4 caixas` e `2024` NÃO são. Um leitor frouxo transformaria
- * pedido de orçamento em avaliação de atendimento, e a média passaria a medir
- * outra coisa.
- */
+/** A NOTA que a resposta carrega, ou `null` quando a mensagem não é uma nota. */
 export function lerNotaDaResposta(texto: string | null | undefined): number | null {
   if (typeof texto !== "string") return null;
   const limpo = texto
@@ -143,9 +85,6 @@ interface LinhaDaOrganizacao {
 /**
  * Pergunta UMA vez, ao encerrar. Nunca lança: fechar aconteceu antes e não pode
  * ser desfeito por causa da pesquisa.
- *
- * `settings` pode vir de quem já leu a organização; quando não vem, é lida
- * aqui, junto com o idioma em que a pergunta padrão sai.
  */
 export async function pedirSatisfacaoAoEncerrar(
   admin: SupabaseClient,
@@ -199,8 +138,7 @@ export async function pedirSatisfacaoAoEncerrar(
     const expira = new Date(agora.getTime() + opcao.janela_horas * 60 * 60 * 1000);
 
     // O PEDIDO NASCE ANTES DO ENVIO. Se o envio falhar, existe um pedido que
-    // pode ser fechado; se o envio viesse primeiro, dois fechamentos
-    // simultâneos mandariam duas perguntas e só depois descobririam o conflito.
+    // pode ser fechado;
     const { data: criado, error: erroDoPedido } = await admin
       .from("satisfacao_do_atendimento")
       .insert({
@@ -254,13 +192,6 @@ export async function pedirSatisfacaoAoEncerrar(
   } catch (erro) {
     // Encerramento não é desfeito por pesquisa. Quem investiga acha pelo log do
     // chamador; aqui a resposta é "não perguntei".
-    //
-    // `OrgNaoOperanteError` (org suspensa, redigida ou arquivada) cai aqui de
-    // propósito: a pergunta não sai e nada é retentado — o encerramento já
-    // aconteceu. Recusa do envio (contato bloqueado no meio do caminho, janela
-    // de 24h do canal oficial) também cai aqui. Em todos, o pedido que nasceu
-    // fecha como `sem_nota`: aberto, ele capturaria o próximo número do cliente
-    // como nota de uma pergunta que nunca saiu.
     if (pedidoId) {
       try {
         await fecharSemNota(admin, entrada.organizationId, pedidoId);
@@ -286,10 +217,6 @@ async function fecharSemNota(admin: SupabaseClient, organizationId: string, pedi
 /**
  * A resposta do cliente pela entrada NORMAL do WhatsApp (o mesmo webhook, a
  * mesma mensagem que já está em `messages`) vira a nota do pedido aberto.
- *
- * Devolve `capturada: true` só quando a nota foi gravada. Qualquer outro
- * desfecho deixa a mensagem seguir o caminho de sempre — um "5" que virou nota
- * não pede resposta da IA; um "vcs demoraram" segue normal.
  */
 export async function capturarRespostaDeSatisfacao(
   admin: SupabaseClient,
@@ -331,10 +258,7 @@ export async function capturarRespostaDeSatisfacao(
     }
 
     // A conversa ainda espera a nota? Se, desde a pergunta, saiu QUALQUER outra
-    // mensagem ao cliente (a equipe reabriu, a IA mandou um menu), o número é
-    // resposta a ela — fecha o pedido e deixa a mensagem seguir.
-    // (`perguntado_em` é `not null` no banco; sem ele, toda mensagem enviada
-    // conta, e o número segue como conversa.)
+    // mensagem ao cliente (a equipe reabriu, a IA mandou um menu), o número é …
     const { data: enviadasDepois, error: erroDasEnviadas } = await admin
       .from("messages")
       .select("id, metadata")
@@ -399,8 +323,7 @@ export interface ResumoDaSatisfacao {
 
 /**
  * Média e contagem do período — SÓ para quem gerencia. O piso é conferido na
- * rota (`requireRole("manager")`) e de novo na policy de leitura da tabela: a
- * API não é a única porta do PostgREST.
+ * rota (`requireRole("manager")`) e de novo na policy de leitura da tabela:
  */
 export async function resumoDaSatisfacao(
   admin: SupabaseClient,

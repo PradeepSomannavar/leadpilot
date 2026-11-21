@@ -1,14 +1,6 @@
 /**
  * Motor de pacing anti-ban (F2-11) — decisão PURA: dado (relógio, knobs, estado
- * de envios do número, limite diário do CRM, rng) devolve {allow, waitMs} ou
- * {veto, nextAllowedAt, reason pt-br instrutivo}. Roda ANTES de chamar o CRM
- * (regra dura nº 3); a integração na cadeia de envio é da F2-13 — aqui não há
- * I/O nenhum. Clock e RNG são injetáveis (testes com clock fake e jitter
- * determinístico); em produção o chamador passa `new Date()` e omite o rng.
- *
- * Ordem de avaliação: janela horária (tz do tenant, domingo conforme `allowSunday`,
- * dias próprios na prospecção) → caps diários (warm-up por idade do número;
- * limite do CRM injetado) → throttle+jitter.
+ * de envios do número, limite diário do CRM, rng) devolve {allow, waitMs} ou …
  */
 import type { PacingKnobs, WarmupStep } from './defaults';
 
@@ -30,44 +22,19 @@ export interface PacingInput {
   state: PacingState;
   /**
    * channel_sessions.daily_message_limit (fonte única do cap diário absoluto) —
-   * mesmo banco agora: o chamador lê por query direta, não por edge HTTP.
-   * null = sem limite conhecido. O Deskcomm também tem channel_sessions
-   * warmup_started_at/warmup_completed_at/is_warmup_complete, mas o warm-up DESTE
-   * motor é o cálculo próprio por idade (channel_knobs.number_activated_at +
-   * degraus) — não os campos do CRM.
+   * mesmo banco agora:
    */
   crmDailyLimit: number | null;
-  /**
-   * O canal tem risco de BANIMENTO por volume/padrão? (capability do provider).
-   * `false` desarma SÓ o que é anti-ban (warm-up, cap diário, throttle+jitter);
-   * janela horária/domingo/fuso são CORTESIA e continuam valendo em todo canal
-   * (doutrina `docs/doctrine/restricao-de-canal.md`, invariante 3).
-   * Omitir = `true`: nenhum chamador existente muda de comportamento.
-   */
+  /** O canal tem risco de BANIMENTO por volume/padrão? (capability do provider). */
   banRisk?: boolean;
   /**
    * Esta decisão é para a RESPOSTA do agente (o cliente escreveu e espera
    * resposta) ou para o DISPARO (envio em massa / retomada de conversa parada)?
-   *
-   * ⚠️ `true` (resposta) lê `resposta*`; `false`/omitido (disparo) lê
-   * `window*`. Default `false` porque TODO chamador existente é disparo ou
-   * não-POSTO — o `pacingGate` precisa declarar a resposta explicitamente para
-   * a separação valer, e é o que a torna visível numa revisão de código.
-   *
-   * Responder e disparar são riscos diferentes: 50 mensagens de madrugada
-   * levam o número ao banimento; uma resposta para quem escreveu às 3h é o serviço.
    */
   resposta?: boolean;
   /**
    * Esta decisão é para a PROSPECÇÃO fria (primeira abordagem a quem nunca
    * falou com a empresa)?
-   *
-   * `true` lê os dias próprios da prospecção (`knobs.prospeccaoDias`, 0642) em
-   * vez do `allowSunday` compartilhado — é o que desamarra "respondo domingo"
-   * de "prospecto domingo". As HORAS continuam as de disparo (`window*`):
-   * `resposta` é ignorado quando este campo é `true` (prospecção nunca é
-   * resposta). Omitir = comportamento anterior — todo chamador fora do worker
-   * de prospecção continua como está.
    */
   prospeccao?: boolean;
   /** [0,1) — injetável nos testes; default Math.random. */
@@ -90,8 +57,7 @@ export function decidePacing(input: PacingInput): PacingDecision {
   const prospeccao = input.prospeccao ?? false; // default = sem dias próprios
   const wall = wallClock(now, knobs.timezone);
   // Resposta lê `resposta*`, disparo lê `window*`. Coluna vazia já chega aqui
-  // preenchida com a de disparo (`loadChannelKnobs`, 0495). Prospecção é
-  // disparo nas horas e própria nos dias — `resposta` não se aplica a ela.
+  // preenchida com a de disparo (`loadChannelKnobs`, 0495).
   const janela = janelaDoPacing(knobs, prospeccao ? false : resposta);
   const diasProspeccao = prospeccao ? knobs.prospeccaoDias : null;
 
@@ -116,24 +82,15 @@ export function decidePacing(input: PacingInput): PacingDecision {
   }
 
   // Daqui para baixo tudo é ANTI-BAN (warm-up, cap diário, throttle+jitter): só
-  // arma onde há risco de banimento. A janela horária acima é CORTESIA e roda
-  // SEMPRE — desarmar as duas juntas acordaria cliente às 3h (invariante 3).
+  // arma onde há risco de banimento.
   if (!banRisk) return { allow: true, waitMs: 0 };
 
   // RESPOSTA não passa pelo teto do dia. O teto (warm-up e limite do CRM) mede
-  // quantas pessoas o número ABORDA — 1ª mensagem e follow-up —, e é isso que
-  // leva a banimento. Quem escreveu está esperando: segurar a resposta até
-  // amanhã porque a prospecção do dia acabou perde o lead e não protege o
-  // número. Por isso a resposta também não entra na conta (`recordSend` grava
-  // `resposta`, `loadPacingState` só conta disparo). O espaçamento continua.
-  //
-  // `prospeccao` prevalece: abordagem fria nunca é resposta (ver o contrato do
-  // campo), então um chamador que declare as duas coisas não abre o teto.
+  // quantas pessoas o número ABORDA — 1ª mensagem e follow-up —, e é isso que …
   if (!prospeccao && resposta) return { allow: true, waitMs: throttleWaitMs(now, state, knobs, rng) };
 
   // Clamp em >= 0: number_activated_at no futuro (typo do admin / clock skew
-  // daemon↔DB) cai no degrau MAIS conservador — warm-up falha FECHADO, nunca
-  // vira "número formado" por idade negativa.
+  // daemon↔DB) cai no degrau MAIS conservador — warm-up falha FECHADO, nunca …
   const ageDays = state.numberActivatedAt
     ? Math.max(0, Math.floor((now.getTime() - state.numberActivatedAt.getTime()) / DAY_MS))
     : 0;
@@ -169,12 +126,7 @@ function throttleWaitMs(
 
 /**
  * Degrau vigente para a idade (degraus ordenados por minAgeDays crescente).
- * Falha FECHADO: idade aquém do primeiro degrau usa o cap do PRIMEIRO degrau
- * (o mais conservador) — configuração com furo nunca vira "sem cap".
- *
- * Exportada para a TELA poder dizer ao operador qual é o teto de hoje. A regra
- * tem de ser esta mesma função: uma segunda cópia na UI é a receita para a tela
- * prometer um número e o motor aplicar outro.
+ * Falha FECHADO:
  */
 export function warmupCapFor(ageDays: number, steps: WarmupStep[]): number | null {
   let cap: number | null = steps[0]?.cap ?? null;
@@ -252,15 +204,7 @@ export function dayStartInTz(instant: Date, timezone: string): Date {
 
 /**
  * A janela horária está aberta agora? Exportada para quem precisa da pergunta
- * ANTES de ter uma mensagem para enviar — hoje o turno inbound, que adia o job
- * inteiro em vez de gastar uma chamada de modelo cujo texto o gate vetaria na
- * saída (ver `inbound-turn.ts`). O gate de envio continua sendo o que decide de
- * verdade: isto é só o atalho barato, sem tocar em caps nem em throttle.
- *
- * `resposta` separa as janelas: o turno inbound é RESPOSTA (lê `resposta*`) e
- * o disparo/retomada é `false` (lê `window*`). Omitir = disparo, que é o
- * comportamento de todo chamador anterior a 0495. A prospecção NÃO passa por
- * aqui: ela tem os dias próprios (`janelaDeProspeccaoAberta`, 0642).
+ * ANTES de ter uma mensagem para enviar — hoje o turno inbound, que adia o job …
  */
 export function janelaDeEnvioAberta(
   now: Date,
@@ -312,10 +256,7 @@ function diasParaTexto(dias: number[]): string {
 
 /**
  * Normaliza o filtro de dias da prospecção. Vazio ou ausente = regra antiga
- * (`allowSunday`): um array vazio significaria "nenhum dia envia", que é fila
- * parada em silêncio — e `nextWindowOpen` sem dia válido seria um laço sem fim.
- * O `loadChannelKnobs` já garante não-vazio do banco; isto cobre knobs
- * montados à mão (testes, chamadores futuros).
+ * (`allowSunday`):
  */
 function diasValidos(dias?: number[] | null): number[] | null {
   return dias && dias.length > 0 ? dias : null;
@@ -359,15 +300,7 @@ function nextWindowOpen(
   }
 }
 
-/**
- * Abertura do PRÓXIMO dia permitido (cap diário reseta na meia-noite local).
- *
- * Usa a janela de DISPARO, não a de resposta, de propósito: cap diário é
- * proteção anti-ban e vale para qualquer envio. Se o cap for atingido às 3h por
- * causa de uma resposta a quem escreveu, o "amanhã" que se anuncia é o
- * reaparecimento do número às 7h, e isso é a única coisa que faz sentido
- * dizer a quem pagou.
- */
+/** Abertura do PRÓXIMO dia permitido (cap diário reseta na meia-noite local). */
 function nextDayOpen(now: Date, knobs: PacingKnobs, diasProspeccao?: number[] | null): Date {
   const dias = diasValidos(diasProspeccao);
   const w = wallClock(now, knobs.timezone);
@@ -383,10 +316,7 @@ function nextDayOpen(now: Date, knobs: PacingKnobs, diasProspeccao?: number[] | 
 
 /**
  * A PROSPECÇÃO pode abordar agora? Dias próprios (`prospeccaoDias`) + horas de
- * disparo (`window*`) — o domingo compartilhado (`allowSunday`) não entra.
- * Atalho barato para o worker, como `janelaDeEnvioAberta` é para o turno
- * inbound: o gate de verdade continua sendo o `decidePacing` com
- * `prospeccao: true` logo abaixo.
+ * disparo (`window*`) — o domingo compartilhado (`allowSunday`) não entra. …
  */
 export function janelaDeProspeccaoAberta(now: Date, knobs: PacingKnobs): boolean {
   return insideWindow(

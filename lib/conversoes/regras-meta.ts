@@ -1,23 +1,10 @@
-/**
- * As regras de conversão da Meta por ETAPA do funil (migration 0524).
- *
- * Uma regra diz: "quando um negócio entrar nesta etapa, mande este evento padrão
- * da Meta". É o par das regras do Google (`regras-google.ts`), com duas
- * diferenças que vêm da plataforma: não há "ação de conversão" a criar na conta
- * — o evento é um NOME da lista padrão — e a chave no livro-razão tem prefixo
- * próprio (`MetaEtapa:`), para a mesma etapa poder avisar as duas plataformas.
- *
- * O vocabulário mora aqui, uma vez; o CHECK da tabela repete a lista como
- * segunda linha de defesa.
- */
+/** As regras de conversão da Meta por ETAPA do funil (migration 0524). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChannelConversionInput } from "@/lib/channels/types";
 
 /**
  * Os eventos padrão que a Meta aceita também em conversão de conversa
- * (`action_source = business_messaging`), que é por onde sai quem veio do
- * anúncio clique-para-WhatsApp. Lista fechada: um nome fora dela seria aceito
- * como evento personalizado e não alimentaria a otimização padrão.
+ * (`action_source = business_messaging`), que é por onde sai quem veio do …
  */
 export const EVENTOS_DA_META = [
   { valor: "LeadSubmitted", rotulo: "Lead submitted" },
@@ -36,18 +23,7 @@ export const VALORES_DE_EVENTO_DA_META = EVENTOS_DA_META.map((e) => e.valor) as 
 
 /**
  * Os eventos de etapa que o canal sabe repassar (`ChannelConversionInput`) — um
- * recorte de `EVENTOS_DA_META`. Mora aqui, e não no envio, para o texto da
- * pendência (`MOTIVO_LEGIVEL.evento_fora_do_canal`) listar a MESMA coisa que o
- * envio aceita, com os rótulos da tela.
- *
- * `QualifiedLead` e `ViewContent` ficaram de fora até 27/10/2026, e eram
- * justamente o que a tela sugere para etapa de qualificação. O provedor passou
- * a aceitá-los em `POST /v1/whatsapp/conversions` (changelog de 23/10/2026; a
- * lista do OpenAPI v1.370.0 é `LeadSubmitted, QualifiedLead, Purchase,
- * AddToCart, InitiateCheckout, ViewContent, OrderCreated, OrderCanceled,
- * OrderReturned`). Hoje o recorte é a lista inteira da tela; ele continua
- * existindo porque um evento novo em `EVENTOS_DA_META` não sai pelo canal só
- * por estar ali — e a tela tem de avisar no ato quando não sair.
+ * recorte de `EVENTOS_DA_META`.
  */
 export const EVENTOS_DE_ETAPA_NO_CANAL = [
   "InitiateCheckout",
@@ -57,18 +33,7 @@ export const EVENTOS_DE_ETAPA_NO_CANAL = [
   "ViewContent",
 ] as const satisfies readonly (ChannelConversionInput["event"] & EventoDaMeta)[];
 
-/**
- * O evento escolhido para a etapa tem para onde sair?
- *
- * `false` = não está em `EVENTOS_DE_ETAPA_NO_CANAL` (o canal não o repassa) E
- * não há conexão direta configurada. Gravada assim, a regra vira a pendência
- * `evento_fora_do_canal` e quem opera só descobre no Histórico, dias depois —
- * por isso a tela avisa no ato (#2457).
- *
- * Mora aqui, e não no componente, porque a lista é a MESMA que o envio usa: com
- * uma segunda cópia, a tela avisaria de um evento que o envio aceita, ou ficaria
- * calada sobre um que ele recusa. Pura, para o teste julgar a regra sem DOM.
- */
+/** O evento escolhido para a etapa tem para onde sair? */
 export function eventoDaEtapaTemSaida(
   metaEvent: string,
   conexaoDiretaConfigurada: boolean,
@@ -91,16 +56,7 @@ export function rotuloDoEventoDaMeta(valor: string): string {
 
 /**
  * A sugestão para uma etapa, pelo nome — o "Usar o recomendado" da tela. Só
- * sugere; quem liga e salva é a pessoa. Etapa sem nome reconhecível fica sem
- * sugestão, e nunca se sugere evento para etapa de ganho (a compra já vai).
- *
- * Leva o CANAL em conta (#2890): sem conexão direta da Meta, o único caminho
- * de saída do evento é o canal da conversa. Enquanto o canal não repassava
- * `QualifiedLead`, sugeri-lo ali era a tela recomendar e, no mesmo instante, o
- * aviso do #2839 dizer que a recomendação não tem saída — por isso a regra
- * pergunta `eventoDaEtapaTemSaida`, e não uma lista própria. Desde que o canal
- * repassa `QualifiedLead` (27/10/2026), etapa de qualificação o recebe também
- * sem conexão direta.
+ * sugere; quem liga e salva é a pessoa.
  */
 export function eventoRecomendadoParaMeta(
   nomeDaEtapa: string,

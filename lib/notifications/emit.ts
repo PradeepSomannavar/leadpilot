@@ -33,13 +33,7 @@ function absUrl(path: string): string {
 
 /**
  * Com o service worker controlando a página, o aviso sai pelo registro dele —
- * o MESMO que mostra o push. Só aí a mesma tag substitui de um lado para o
- * outro: no Chrome do computador, `new Notification` e o aviso do SW vivem em
- * listas separadas, e o mesmo aviso apareceria duas vezes.
- *
- * Sem SW no controle, `new Notification()`; `silent: false` usa o som do SO
- * (AudioContext some com a aba oculta). Se o construtor falha (Android), cai
- * no `showNotification` do service worker.
+ * o MESMO que mostra o push.
  */
 export function emitNotification(input: EmitNotificationInput): void {
   if (typeof window === "undefined") return;

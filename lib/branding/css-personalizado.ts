@@ -6,9 +6,7 @@ import { valorDaInstalacao } from "@/lib/instalacao/config";
 export const CHAVE_CSS_PERSONALIZADO = "APP_CUSTOM_CSS";
 /**
  * A folha do tema escuro é uma chave SEPARADA, e não uma marcação dentro do
- * mesmo texto (#4463): o validador continua aceitando só seletor de classe, e o
- * escopo entra no prefixo — que é o único lugar onde ele não pode ser forjado
- * pelo cliente nem depender da ordem dos `<style>` do Next.
+ * mesmo texto (#4463):
  */
 export const CHAVE_CSS_PERSONALIZADO_ESCURO = "APP_CUSTOM_CSS_DARK";
 export const CSS_PERSONALIZADO_MAX_BYTES = 16 * 1024;
@@ -18,10 +16,7 @@ export type EscopoDoCssPersonalizado = "claro" | "escuro";
 
 /**
  * O prefixo de cada escopo vem do MESMO par que o tema da instalação já usa
- * (`ESCOPO_DA_INSTALACAO`, `lib/extensions/tema.ts`): claro é `:root:root` e
- * escuro é `:root:root[data-theme="dark"]`. Duas réguas escritas à mão
- * divergiriam no dia em que o atributo do tema mudasse — e a folha do cliente
- * passaria a valer em tema nenhum, sem erro nenhum na tela.
+ * (`ESCOPO_DA_INSTALACAO`, `lib/extensions/tema.ts`):
  */
 const PREFIXO_DO_ESCOPO: Record<EscopoDoCssPersonalizado, string> = {
   claro: ESCOPO_DA_INSTALACAO[0][0],
@@ -29,14 +24,7 @@ const PREFIXO_DO_ESCOPO: Record<EscopoDoCssPersonalizado, string> = {
 };
 
 const TTL_MEMO_MS = 30_000;
-/**
- * O que FECHA a exfiltração por CSS é esta lista, e não o filtro de funções:
- * nenhuma propriedade daqui aceita `<image>` ou `<url>` (não há `background`,
- * `background-image`, `border-image`, `list-style`, `cursor`, `mask`, `filter`
- * nem `content`). Ampliar a lista exige rever essa pergunta para a propriedade
- * nova; `tests/unit/css-personalizado-marca.test.ts` reprova a ampliação até a
- * lista revisada de lá ser atualizada junto.
- */
+/** O que FECHA a exfiltração por CSS é esta lista, e não o filtro de funções: */
 export const PROPRIEDADES_VISUAIS: ReadonlySet<string> = new Set([
   "color",
   "background-color",
@@ -78,9 +66,7 @@ const SELETOR_VISUAL = new RegExp(
 const VALOR_CSS_SEGURO = /^[#A-Za-z0-9_.,%() "'/+\-]+$/;
 /**
  * Lista do que PODE, e não do que não pode: uma lista de bloqueio deixava passar
- * `src()`, `paint()` e `-moz-element()`, que carregam recurso. Toda função do
- * valor tem de estar aqui; parêntese sem nome (agrupamento dentro de `calc`)
- * passa.
+ * `src()`, `paint()` e `-moz-element()`, que carregam recurso.
  */
 const FUNCOES_PERMITIDAS = new Set(["rgb", "rgba", "hsl", "hsla", "var", "calc", "min", "max", "clamp"]);
 const CHAMADA_DE_FUNCAO = /([A-Za-z0-9_-]*)\s*\(/g;
@@ -108,12 +94,7 @@ function recusar(erro: string): ResultadoCss {
 
 /**
  * CSS de marca deliberadamente limitado a seletores de classes e propriedades
- * visuais. Não aceita código, regras de layout que ocultem controles, at-rules,
- * recursos remotos, escapes ou conteúdo capaz de sair da tag `<style>`.
- *
- * `escopo` decide só o PREFIXO, nunca a allowlist: `escuro` gera
- * `:root:root[data-theme="dark"]` e a regra passa a valer apenas com o tema
- * escuro ativo (#4463).
+ * visuais.
  */
 export function validarCssPersonalizado(
   entrada: string,
@@ -129,8 +110,7 @@ export function validarCssPersonalizado(
   }
 
   // Antes do parse, e no texto inteiro: dentro do valor ou do seletor o PostCSS
-  // não cria nó de comentário — esconde o texto cru em `raws`, e é o cru que
-  // sai no `toString()`.
+  // não cria nó de comentário — esconde o texto cru em `raws`, e é o cru que …
   if (fonte.includes("/*")) {
     return recusar("Use only simple CSS rules; comments and @ directives aren't accepted.");
   }
@@ -202,9 +182,7 @@ export function validarCssPersonalizado(
   if (regras === 0) return recusar("Enter at least one CSS rule.");
 
   // A especificidade reforçada deixa os ajustes visuais da instalação vencerem
-  // utilitários de tema sem depender da ordem dos estilos emitidos pelo Next.
-  // O escopo escolhido entra AQUI, depois da validação: o texto do cliente nunca
-  // contém o prefixo, então não há como forjar `[data-theme]` no seletor.
+  // utilitários de tema sem depender da ordem dos estilos emitidos pelo Next. …
   raiz.walkRules((regra) => {
     regra.selector = regra.selector
       .split(",")
@@ -228,11 +206,7 @@ type EstadoGlobal = typeof globalThis & {
 
 /**
  * Leitura memoizada: a folha é aplicada em toda rota, mas lida do banco poucas
- * vezes. O memo guarda o resultado VALIDADO junto com o texto — o layout raiz
- * pede a folha em toda tela, e o parse roda uma vez por leitura do banco.
- *
- * Um slot por ESCOPO: as duas folhas são chaves distintas em `platform_config`,
- * com validação e prefixo próprios, e uma não pode servir de cache para a outra.
+ * vezes.
  */
 async function lerDaInstalacao(
   chave: string,

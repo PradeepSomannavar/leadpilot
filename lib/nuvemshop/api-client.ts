@@ -1,10 +1,4 @@
-/**
- * Nuvemshop REST API client.
- *
- * Handles auth header (`Authentication: bearer <token>` — note lowercase
- * "bearer", per Nuvemshop spec) and User-Agent. Throws `NuvemshopApiError` on
- * non-2xx responses with structured info for the caller.
- */
+/** Nuvemshop REST API client. */
 
 import { APP_USER_AGENT, NUVEMSHOP_API_BASE, type NuvemshopEvent } from "./config";
 

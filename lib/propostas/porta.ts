@@ -1,8 +1,6 @@
 /**
  * A porta das rotas de proposta: com a capacidade desligada na organização, a
- * rota não existe para ela — 404, o mesmo desfecho de `seModuloDesligado`
- * (`app/api/v1/external-db/_falha.ts`). Configurações › Propostas NÃO passa
- * por aqui: é onde se liga.
+ * rota não existe para ela — 404, o mesmo desfecho de `seModuloDesligado` …
  */
 import type { NextResponse } from "next/server";
 

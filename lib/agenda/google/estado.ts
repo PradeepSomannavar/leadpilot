@@ -1,37 +1,4 @@
-/**
- * O `state` do OAuth do Google — assinado, com prazo, e carregando A PESSOA.
- *
- * ─── Por que não é o `state` da Nuvemshop ─────────────────────────────────
- *
- * A construção é a mesma de `lib/nuvemshop/state.ts` de propósito (HMAC-SHA256,
- * prazo curto, comparação em tempo constante) — o que muda é a carga. Lá basta
- * a organização: a loja é uma por tenant. Aqui a agenda é **por pessoa**
- * (`unique (organization_id, user_id, provider, account_email)`), então o
- * retorno do Google precisa dizer de quem é a agenda que acabou de ser
- * autorizada. Sem o `user_id` no `state`, o callback teria de adivinhar — e a
- * agenda de um atendente entraria como a de outro.
- *
- * ─── Duas diferenças deliberadas em relação ao precedente ─────────────────
- *
- * 1. **O segredo é injetado, não lido do ambiente.** A versão da Nuvemshop cai
- *    numa chave aleatória por processo quando `INTERNAL_SECRET` está curto.
- *    Numa VPS com mais de uma réplica isso significa que o `state` emitido por
- *    um processo não valida no outro — e o sintoma é "conectei e deu erro" de
- *    forma intermitente, sem nada no log que aponte a causa. Aqui a falta de
- *    segredo LANÇA na emissão, e quem chama transforma isso numa mensagem que
- *    nomeia a variável que falta.
- * 2. **O relógio é injetado.** Prazo é a metade da defesa que só se prova nas
- *    bordas, e uma função que lê o próprio relógio não tem bordas testáveis.
- *
- * ─── O uso único NÃO mora aqui ────────────────────────────────────────────
- *
- * Sozinho, um `state` válido vale quantas vezes for apresentado dentro do
- * prazo. Este arquivo devolve o `nonce` para que QUEM CONSOME o retorno o
- * queime: o callback grava o nonce em `calendar_oauth_nonces` (migration 0190,
- * chave primária = nonce) antes de trocar o código, e a segunda tentativa
- * viola a unicidade. Ver `app/api/v1/agenda/google/callback/route.ts`.
- * Consumidor novo de `verificarEstado` que não queime o nonce reabre o reuso.
- */
+/** O `state` do OAuth do Google — assinado, com prazo, e carregando A PESSOA. */
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -89,11 +56,6 @@ export function emitirEstado(
 /**
  * Devolve o conteúdo do `state` quando ele é nosso e ainda vale; `null` em
  * qualquer outro caso — assinatura errada, prazo vencido, formato estranho.
- *
- * Um único `null` para todas as recusas é de propósito: distinguir "assinatura
- * inválida" de "expirado" na resposta ao navegador entrega ao atacante a
- * diferença que ele precisa para calibrar. Quem chama sabe o suficiente —
- * recusar — e o motivo detalhado vive no log do servidor, não na URL.
  */
 export function verificarEstado(
   token: string | null | undefined,

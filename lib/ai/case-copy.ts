@@ -1,33 +1,10 @@
 /**
  * Tradução leiga (pt-br) dos casos humanos (spec 15) — a superfície onde o
- * atendente vê os bloqueios que a IA não resolve sozinha e devolve a
- * resposta. Um caso NÃO é handoff: a IA segue conversando com o cliente,
- * só que espera o humano resolver um bloqueio pontual. Nunca mostrar enum
- * cru (status/kind/actor_kind/source) ao atendente — sempre via este mapa.
+ * atendente vê os bloqueios que a IA não resolve sozinha e devolve a …
  */
 import type { CaseEvent, CaseHumanAction, CaseStatus } from "@/hooks/ai/useCases";
 
-/**
- * DO QUE O CASO TRATA — o vocabulário que a IA escolhe e por onde a fila se tria.
- *
- * ⚠️ ESTA CONSTANTE É A FONTE. A coluna `agent_cases.kind` é `text` **sem
- * CHECK**, pela doutrina de vocabulário aberto do CLAUDE.md: o que serve muda
- * com o nicho, e um CHECK fixo exigiria migration por negócio e quebraria o
- * `update.sh` de um clone com valor próprio. Quem prende o vocabulário é isto
- * aqui — e quem escreve usa a constante, nunca uma string literal.
- *
- * ⚠️ A LISTA É CURTA DE PROPÓSITO. Ela existe para TRIAR, não para descrever: o
- * que o caso é em detalhe já está no `title` e no `summary`, escritos pela IA
- * com as palavras daquele cliente. Vinte categorias dariam a ilusão de precisão
- * e produziriam classificação inconsistente — o modelo escolheria diferente para
- * o mesmo pedido em dias diferentes, e o filtro pioraria em vez de ajudar.
- *
- * Medido no CRM de origem (102 pedidos): agendamento 53, atendimento humano 33,
- * remarcação 4, pagamento 4, curso 3, cancelamento 2, dúvida 2, outro 1. As três
- * primeiras são a mesma pergunta ("mexer no horário de alguém") e colapsam em
- * `agendamento`; "atendimento humano" não entra porque no destino pedir uma
- * pessoa é handoff, não caso.
- */
+/** DO QUE O CASO TRATA — o vocabulário que a IA escolhe e por onde a fila se tria. */
 export const TIPOS_DE_CASO = {
   agendamento: "Hours",
   duvida: "Question",
@@ -49,15 +26,7 @@ export const TIPOS_DE_CASO_PARA_A_IA: Record<TipoDeCaso, string> = {
   outro: "doesn't fit any of the above",
 };
 
-/**
- * O rótulo de um tipo vindo do banco.
- *
- * Aceita `string` e não `TipoDeCaso` de propósito: o valor chega em runtime, e
- * um clone com engine mais novo (ou um caso classificado antes de alguém
- * encurtar a lista) pode trazer algo que este build não conhece. Cair no
- * genérico é o desfecho certo — vocabulário aberto sem fallback é vocabulário
- * que quebra a tela.
- */
+/** O rótulo de um tipo vindo do banco. */
 export function tipoDeCasoLabel(kind: string): string {
   return (TIPOS_DE_CASO as Record<string, string>)[kind] ?? TIPOS_DE_CASO.outro;
 }
@@ -114,16 +83,7 @@ export const CASE_ACTIONS: CaseActionOption[] = [
   },
 ];
 
-/**
- * A 4ª porta — a que NÃO manda mensagem ao cliente (#3810).
- *
- * Fica fora de `CASE_ACTIONS` de propósito: aquela lista é a matriz do
- * `POST .../reply`, tipada em `CaseHumanAction`, e esta ação não é uma resposta —
- * é um encerramento por outra rota (`POST .../close`), com nota obrigatória. Um
- * caso que a vida já resolveu (o cliente comprou em outro lugar, o problema
- * passou sozinho) não podia ser fechado sem mentir para o cliente, porque as
- * três ações acima todas avisam alguém.
- */
+/** A 4ª porta — a que NÃO manda mensagem ao cliente (#3810). */
 export const CASE_CLOSE_WITHOUT_REPLY = {
   action: "closed_without_reply",
   label: "Close without notifying the customer",
@@ -142,8 +102,7 @@ const EVENT_LABEL: Record<CaseEvent["kind"], string> = {
   escalated: "Switched to human support",
   cancelled: "Canceled",
   // Os dois que faltavam e o que nasce com a 0292. `Record<CaseEvent["kind"],
-  // string>` é o que os cobra: acrescentar um kind no union do cliente sem
-  // rótulo aqui para de compilar, em vez de virar enum cru na tela.
+  // string>` é o que os cobra:
   agent_noted: "The AI logged what happened",
   alert_sent: "We notified support on WhatsApp",
 };

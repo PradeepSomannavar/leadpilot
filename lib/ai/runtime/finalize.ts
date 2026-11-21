@@ -1,11 +1,4 @@
-/**
- * Finalize/persist helpers for the agent runtime (S-13.08).
- *
- * `finalizeRun` stamps the row, emits domain event + audit log.
- * `sendFinalResponse` reuses `sendMessageHandler` (which knows about WAHA,
- * outbound row insert, retry, idempotency_keys) so we never duplicate
- * dispatch logic here.
- */
+/** Finalize/persist helpers for the agent runtime (S-13.08). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -118,11 +111,7 @@ export interface SendFinalResponseInput {
   supabase: SupabaseClient;
   organizationId: string;
   runId: string;
-  /**
-   * A linha em `ai_agents`. Separado de `runId` pela mesma razão do `Actor`:
-   * `id` correlaciona no audit e varia por runtime, `agent_id` é a única coisa
-   * que pode ir para coluna com FK. Ver `Actor` em lib/api/handlers/types.ts.
-   */
+  /** A linha em `ai_agents`. Separado de `runId` pela mesma razão do `Actor`: */
   agentId: string;
   conversationId: string;
   text: string;

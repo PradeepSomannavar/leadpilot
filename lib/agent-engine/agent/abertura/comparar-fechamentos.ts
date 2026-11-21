@@ -1,17 +1,4 @@
-/**
- * A RÉGUA DA AVALIAÇÃO OFFLINE DO FECHAMENTO (Frente G).
- *
- * Trocar o modelo do checkpoint pelo econômico só vale se ele perder no máximo o
- * que o próprio modelo do agente já perde de uma execução para outra. Por isso a
- * avaliação tem TRÊS execuções do mesmo pedido: o `atual` (modelo do agente), o
- * `controle` (o modelo do agente de novo, A/A) e a `sombra` (o econômico). Cada
- * braço é medido contra o atual pela MESMA função, e o veredito é a diferença
- * sombra − controle com intervalo (`naoInferioridade`).
- *
- * Tudo aqui é puro: `avaliarConversa` recebe `chamar` injetado. A rede mora só em
- * `scripts/avaliar-fechamento.ts`. O resultado tem só números e nomes de modelo —
- * nenhum texto da conversa sai daqui.
- */
+/** A RÉGUA DA AVALIAÇÃO OFFLINE DO FECHAMENTO (Frente G). */
 import { z } from "zod";
 
 import type { Intencao, Promessa } from "../declaracao";
@@ -49,8 +36,7 @@ const ISO_8601 = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-
 
 /**
  * O prazo como minuto (só quando é ISO 8601) ou texto normalizado; `null` fica
- * `null`. Só ISO vira minuto porque o `Date.parse` do V8 aceita texto livre e
- * faz "sexta 10" e "segunda 10" darem o mesmo instante.
+ * `null`.
  */
 export function instante(prazo: string | null): number | string | null {
   if (prazo === null) return null;
@@ -66,9 +52,7 @@ const mesmoInstante = (x: string | null, y: string | null) => {
 
 /**
  * Casa com J ≥ 0,5; ou com J ≥ 0,3 e o MESMO instante não nulo. No reforço, o J
- * ignora os tokens com dígito: o horário já está no prazo, e "amanhã 10h" escrito
- * nos dois textos não pode fazer duas promessas diferentes casarem. Prazo sozinho
- * nunca casa. Devolve a nota do par, ou `null` quando não casa.
+ * ignora os tokens com dígito:
  */
 export function notaDaPromessa(x: Promessa, y: Promessa): number | null {
   const j = jaccard(x.o_que, y.o_que);
@@ -111,8 +95,7 @@ const ENTIDADE =
 
 /**
  * Números, valores, datas, e-mails e palavras capitalizadas (≥ 3 letras), sem
- * espaço e em minúsculas. Uma regex só, com alternância: "R$ 1.200" é um valor,
- * não um valor e dois números.
+ * espaço e em minúsculas. Uma regex só, com alternância:
  */
 export function entidades(resumo: string): Set<string> {
   return new Set([...resumo.matchAll(ENTIDADE)].map((m) => m[0].replace(/\s+/g, "").toLowerCase()));
@@ -181,8 +164,7 @@ export interface NaoInferioridade {
 
 /**
  * Estimador de razão pareado por conversa, com variância por agrupamento — o
- * mesmo SQL de `como_medir_depois` do desenho: Δ = (Σbraço − Σcontrole)/Σn e
- * limite inferior Δ − 1,96·√Σ((braço − controle) − Δ·n)²/Σn. Sem amostra, `null`.
+ * mesmo SQL de `como_medir_depois` do desenho:
  */
 export function naoInferioridade(pares: ReadonlyArray<{ n: number; braco: number; controle: number }>): NaoInferioridade | null {
   const n = pares.reduce((s, p) => s + p.n, 0);
@@ -197,8 +179,7 @@ export type MensagemDoFechamento = z.infer<typeof mensagemSchema>;
 
 /**
  * O corpus: o pedido do fechamento de cada conversa — `system` e as mensagens que
- * o turno manda ANTES de `CHECKPOINT_INSTRUCTION` (abertura em texto, fita do
- * turno e agenda) — e o checkpoint anterior, quando houver.
+ * o turno manda ANTES de `CHECKPOINT_INSTRUCTION` (abertura em texto, fita do …
  */
 export const corpusSchema = z.array(
   z.object({
@@ -212,9 +193,7 @@ export type ConversaDoCorpus = z.infer<typeof corpusSchema>[number];
 
 /**
  * O teto de saída de cada chamada da avaliação: o `TETO_DE_SAIDA_PADRAO` do seam
- * (organização sem `maxOutputTokens`). Repetido, e não importado, porque
- * `run-model-call` carrega `lib/env.ts` e o roteiro roda sem as variáveis do
- * Supabase; o teste da régua prende os dois iguais.
+ * (organização sem `maxOutputTokens`).
  */
 export const TETO_DE_SAIDA_DA_AVALIACAO = 4096;
 

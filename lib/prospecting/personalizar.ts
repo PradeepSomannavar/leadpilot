@@ -1,8 +1,6 @@
 /**
  * Personalização da prospecção por organização (spec 24): vocabulário por
- * nicho e voz do vendedor. Mora em `organizations.settings.prospeccao`
- * (jsonb aberto, sem migration); leitura defensiva — settings malformada cai
- * no default, nunca em exceção no meio do tick.
+ * nicho e voz do vendedor.
  */
 import { z } from "zod";
 
@@ -51,8 +49,7 @@ export interface LeitorDeSettings {
 
 /**
  * Lê `settings.prospeccao` da organização. Fail-open: qualquer falha (ou
- * ausência) vira personalização vazia — o tick e a prévia nunca caem por
- * causa de config.
+ * ausência) vira personalização vazia — o tick e a prévia nunca caem por …
  */
 export async function personalizacaoDaOrganizacao(
   db: LeitorDeSettings,

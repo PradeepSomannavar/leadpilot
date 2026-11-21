@@ -2,62 +2,6 @@ import { EVENTO_DE_ETAPA } from "./gatilho-etapa";
 /**
  * O OUTRO LADO DO GATILHO DE ETAPA: o toque que a etapa armou morre quando o
  * negócio SAI dela.
- *
- * ─── O que já existia, e o que faltava ─────────────────────────────────────
- *
- * `gatilho-etapa.ts` arma o follow-up quando o card ENTRA numa etapa com fluxo
- * publicado (`trigger_config.kind='stage_change'`). O `condicao-antes-do-envio.ts`
- * cobre o caso do grafo que TEM um nó de condição «está na etapa X?» — ali a
- * decisão é reavaliada no instante do envio e o passo desvia. Mas o grafo que a
- * maioria da operação monta é o curto, `trigger → espera 24 h → enviar`, sem
- * condição nenhuma: nele a etapa é PREMISSA, não ramo. O lead que saiu da etapa
- * às 10h da manhã recebia de qualquer jeito o toque marcado para as 15h — e o
- * toque falava de uma etapa onde ele não está mais.
- *
- * Este módulo é a metade que faltava: consome o MESMO evento, no MESMO
- * dispatcher, e cancela as inscrições que a etapa de ORIGEM armou.
- *
- * ─── Por que NÃO é um segundo motor ────────────────────────────────────────
- *
- * Não há tabela nova, coluna nova, cron novo nem agendador novo. O que este
- * arquivo faz é um UPDATE com guarda em `followup_enrollments` — o mesmo
- * caminho de `reactivity.ts` (inbound, opt-out, handoff) e de `intervencao.ts`
- * (cancelamento humano). Quem envia continua sendo `engine.ts`; quem agenda
- * continua sendo o nó `wait` do grafo; quem decide se ainda deve enviar
- * continua sendo o motor. Aqui só se DESAGENDA.
- *
- * ─── A régua ──────────────────────────────────────────────────────────────
- *
- *   - evento que não descreve saída (`from_stage_id` ausente — negócio nascendo
- *     na etapa; `from === to` — carimbo de reordenação) → `matched:false`, e
- *     nenhuma consulta;
- *   - etapa de origem SEM pointer armado → sai antes de consultar o negócio.
- *     Arrastar card é a operação mais frequente do Kanban; uma ida ao banco por
- *     card para servir quem não configurou nada é custo puro;
- *   - organização sem nenhum fluxo por etapa → o comportamento é o de sempre
- *     (controle da fatia);
- *   - negócio sem contato → não há inscrição a alcançar;
- *   - só morre o que tinha relógio: `active`, `waiting_reply` e `dormente`.
- *     `paused_manual` (uma pessoa pediu a pausa) e `paused_handoff` (o
- *     atendimento está com um humano) NÃO são desfeitos por um arrasto de card
- *     — quem os retoma é quem os pausou, doutrina da 0145 / `reactivity.ts`.
- *
- * ─── Idempotência em duas camadas, como em `reactivity.ts` ─────────────────
- *
- * A linha de `followup_enrollment_events` entra PRIMEIRO, com
- * `idempotency_key = saida-da-etapa:<event_log id>:<enrollment id>`; só quando o
- * insert é de fato novo o patch do enrollment é aplicado. Re-drain do mesmo
- * evento (o dreno reentrega por desenho) não cancela duas vezes nem grava duas
- * linhas de proveniência. A segunda camada é o próprio UPDATE, que casa apenas
- * com `status` ainda na lista dos que morrem — um cancelamento concorrente
- * (opt-out, por exemplo) não é sobrescrito.
- *
- * ─── Proveniência sem coluna nova ──────────────────────────────────────────
- *
- * `cancelled_by_stage_change` é o espelho de `enrolled_by_stage_change`, na
- * mesma timeline que a fila e o dossiê já leem (`eventos-legiveis.ts`). Uma
- * coluna `cancelado_por` em `followup_enrollments` seria uma segunda verdade
- * sobre o mesmo fato (doutrina DIRC).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -72,22 +16,7 @@ export const EVENTO_DE_SAIDA = "cancelled_by_stage_change";
 /** Motivo curto no `cancel_reason` — o que a fila mostra ao operador. */
 export const MOTIVO_DA_SAIDA = "Lead left the follow-up's stage";
 
-/**
- * O prefixo com que o PRÓPRIO fluxo se identifica quando move o card.
- *
- * O nó `move_lead` existe (#2065) e é o motor quem escreve a etapa: o
- * `moverLeadNoFunil` do `engine.ts` chama o `moveLeadHandler` com
- * `actor: { type: "webhook_source", id: `followup:<enrollment>` }`, que vira
- * `p_metadata.actor_id` no `lead.stage_changed`. Ou seja: um evento de saída de
- * etapa PODE ter sido causado pela inscrição que ele cancelaria — o toque
- * morreria por ter sido obedecido, e o fluxo que move o card e depois fala
- * dele nunca falaria.
- *
- * Daí o corte: inscrição cujo id é o ator do evento é POUPADA. Só ela — o
- * movimento de OUTRA inscrição do mesmo contato (outro fluxo, mesma etapa de
- * origem) continua cancelando esta, porque o toque desta perdeu a premissa de
- * verdade.
- */
+/** O prefixo com que o PRÓPRIO fluxo se identifica quando move o card. */
 export const PREFIXO_DO_ATOR_DO_FLUXO = "followup:";
 
 /** O id de ator que a inscrição usa quando é ela quem move o card. */
@@ -97,9 +26,7 @@ export function atorDoProprioFluxo(enrollmentId: string): string {
 
 /**
  * Os status que MORREM com a saída da etapa: os três que ainda tinham um toque
- * por vir. Fora daqui ficam `paused_manual` e `paused_handoff` (pausa de gente),
- * `coletando` (roteiro de atendimento conduzido pelo turno, nunca pelo relógio) e
- * os terminais.
+ * por vir.
  */
 export const STATUS_QUE_MORREM: readonly EnrollmentStatus[] = ["active", "waiting_reply", "dormente"];
 
@@ -155,8 +82,7 @@ export interface SaidaDaEtapaSummary {
   sem_contato: number;
   /**
    * Inscrições poupadas por serem o ATOR do evento — o próprio fluxo movendo o
-   * card. Contado, e não calado: um `matched` com `canceladas:0` sem este número
-   * é indistinguível de "não havia o que cancelar".
+   * card. Contado, e não calado:
    */
   proprio_ator: number;
 }
@@ -242,11 +168,7 @@ export async function aplicaSaidaDaEtapa(
 
   for (const inscricao of inscricoes) {
     // O fluxo NÃO cancela a si mesmo. O `move_lead` grava
-    // `metadata.actor_id = followup:<id da inscrição>`; sem este corte, a
-    // inscrição que mandou mover o card apareceria na lista de saída e mataria
-    // o próprio toque — o fluxo "move para X, espera, fala de X" nunca falaria.
-    // O ator é comparado com o id DESTA inscrição, um por um: o movimento de
-    // outro fluxo do mesmo contato continua cancelando esta.
+    // `metadata.actor_id = followup:<id da inscrição>`;
     if (autorDoEvento !== null && autorDoEvento === atorDoProprioFluxo(inscricao.id)) {
       summary.proprio_ator += 1;
       continue;
@@ -281,9 +203,7 @@ export async function aplicaSaidaDaEtapa(
   return summary;
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção — `SaidaDaEtapaDb` sobre o client service-role real.
-// ---------------------------------------------------------------------------
 
 export function createSupabaseSaidaDaEtapaDb(admin: SupabaseClient): SaidaDaEtapaDb {
   return {

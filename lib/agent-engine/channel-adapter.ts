@@ -2,22 +2,9 @@ import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
 import type { AgentOperationContext } from '@/lib/ai/agents/operation';
 import type { JobClaim } from './queue/claim';
 // Tipo SÓ (erased no build): o vocabulário de mídia do passo automático vem da
-// régua única (`lib/messaging/media/midia-com-legenda.ts`) — e é `import type`
-// para este contrato continuar puro, sem dependência de runtime.
+// régua única (`lib/messaging/media/midia-com-legenda.ts`) — e é `import type` …
 import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
-/**
- * Contrato agnóstico de canal (F2-25; blueprint risco nº 1 + veredito executivo).
- *
- * O RUNTIME e os guardrails falam com o canal de mensagens SÓ por esta interface.
- * Na v1 há um único adapter — WAHA-via-CRM (F2-06/F2-14), em
- * daemon/src/edge/channel/. A migração para a WhatsApp Cloud API troca a
- * IMPLEMENTAÇÃO sem tocar o runtime; o mapa método-a-método, os pré-requisitos de
- * migração e o plano estão em docs/architecture/channel-adapter.md.
- *
- * Tipos PUROS de propósito: sem dependência de pg/runtime (é contrato
- * compartilhável entre daemon e web). A validação de payload acontece nas bordas
- * concretas (o sink do CRM valida o envio; o watchdog valida o status) — não aqui.
- */
+/** Contrato agnóstico de canal (F2-25; blueprint risco nº 1 + veredito executivo). */
 
 /** Uma mensagem de texto a enviar ao lead. Identidade da intenção = (jobId, seq). */
 export interface ChannelSendInput {
@@ -31,14 +18,7 @@ export interface ChannelSendInput {
   /** referência da conversa no canal (conversation_id do CRM na v1) */
   conversationId: string;
   body: string;
-  /**
-   * Presente = este envio é um TEMPLATE aprovado, não texto livre.
-   *
-   * Opcional de propósito: o contrato continua válido para todo canal que só sabe
-   * texto, e um adapter que ignore o campo envia o `body` — que já é o template
-   * RENDERIZADO (ver `lib/channels/meta/render-template.ts`). Degrada para texto em
-   * vez de estourar, e o `body` renderizado é o que os gates de conteúdo avaliaram.
-   */
+  /** Presente = este envio é um TEMPLATE aprovado, não texto livre. */
   template?: {
     name: string;
     language: string;
@@ -48,10 +28,6 @@ export interface ChannelSendInput {
   /**
    * Presente = este envio é uma NOTA DE VOZ (Fase 6b do plano de voz,
    * `docs/superpowers/plans/2026-10-29-voz-elevenlabs.md`), não texto.
-   *
-   * Opcional pela MESMA razão do `template` acima: um adapter que ignore o
-   * campo manda `body` como texto — degrada, não quebra. Hoje só o adapter
-   * WAHA-via-CRM o lê (repassa direto a `SendMessageInput.voz`, mesmo shape).
    */
   voz?: {
     textoOriginal: string;
@@ -62,15 +38,7 @@ export interface ChannelSendInput {
     formato?: FormatoDaVoz;
     upload: (audio: Buffer, mimeType: string) => Promise<string>;
   };
-  /**
-   * Presente = este envio é uma MÍDIA e o `body` é a legenda (pode ser vazio).
-   *
-   * Duas procedências, um caminho só: `storagePath` é a imagem ou o áudio que já mora no
-   * Storage da conversa (hoje só a foto do catálogo usa — `agent/fotos-do-produto.ts`);
-   * `url` é a mídia de um passo automático (#2734), apontada direto pelo operador.
-   * Caminho, nunca bytes: quem assina a URL curta para o canal é o handler de
-   * mensagens, como em toda mídia — e é ele que confere a URL antes de buscar.
-   */
+  /** Presente = este envio é uma MÍDIA e o `body` é a legenda (pode ser vazio). */
   media?:
     | {
         storagePath: string;
@@ -82,30 +50,20 @@ export interface ChannelSendInput {
         kind?: 'audio' | 'image';
         /**
          * Presente só quando o arquivo da conversa NÃO é imagem: material da
-         * empresa (#4129) pode ser PDF/planilha e vai como DOCUMENTO. Ausente =
-         * imagem, o comportamento de sempre das fotos do produto — um agente
-         * antigo, recompilado, continua enviando foto como foto.
+         * empresa (#4129) pode ser PDF/planilha e vai como DOCUMENTO.
          */
         type?: TipoDeMidiaComLegenda;
         /** Nome do documento para o cliente; ausente = o basename do arquivo. */
         filename?: string;
       }
     | { url: string; mime: string; type: TipoDeMidiaComLegenda };
-  /**
-   * O material da empresa que ESTA mensagem carrega (#4129), quando houver.
-   *
-   * Vai ao `metadata` da linha gravada pelo handler, e é por ele que os freios
-   * de reenvio contam (7 dias / 3 em 24 h) e que o Inbox mostra o documento da
-   * IA. Opcional pela mesma razão de `template`/`voz`: um adapter que o ignore
-   * ainda envia a mensagem — degrada, não quebra.
-   */
+  /** O material da empresa que ESTA mensagem carrega (#4129), quando houver. */
   materialId?: string;
 }
 
 /**
  * Desfecho do envio de UMA mensagem. Entrega at-least-once, intenção exactly-once:
- * o adapter é idempotente por (jobId, seq) + idempotencyKey. Espelha os estados do
- * sink F2-06 num vocabulário agnóstico de canal.
+ * o adapter é idempotente por (jobId, seq) + idempotencyKey.
  */
 export type ChannelSendResult =
   /** enviada agora — messageId é o id da mensagem no canal/CRM */
@@ -152,8 +110,7 @@ export interface ChannelCost {
 
 /**
  * Seam de canal. NADA fora de daemon/src/edge/channel/ instancia uma
- * implementação; o runtime recebe um ChannelAdapter e fala só com ele. O gate
- * mecânico é scripts/lint-channel-adapter.ts (encadeado em `pnpm lint`, no CI).
+ * implementação; o runtime recebe um ChannelAdapter e fala só com
  */
 export interface ChannelAdapter {
   /** id estável do canal, para log/telemetria (ex.: 'waha_via_crm'). */
@@ -165,19 +122,7 @@ export interface ChannelAdapter {
    * canal direto — a implementação lê o espelho durável do watchdog (F2-14).
    */
   sessionHealth(channelSessionId: string): Promise<ChannelSessionHealth>;
-  /**
-   * Acende o "digitando…" na conversa, antes da 1ª mensagem do turno.
-   *
-   * OPCIONAL de propósito, por duas razões distintas. A primeira é de canal:
-   * nem todo canal tem indicador de presença, e quem chama testa a presença do
-   * método em vez de perguntar qual é. A segunda é de compatibilidade: os
-   * dublês de `ChannelAdapter` espalhados pelos testes não precisam ganhar um
-   * método por causa de um enfeite.
-   *
-   * Sinalizar é decoração — a espera proporcional que a acompanha
-   * (`agent/atraso-humano.ts`) é o que conserta o "responde rápido demais".
-   * Um canal sem presença ainda recebe o conserto inteiro menos o indicador.
-   */
+  /** Acende o "digitando…" na conversa, antes da 1ª mensagem do turno. */
   signalTyping?(input: { tenantId: string; conversationId: string }): Promise<void>;
   /** o que o canal suporta agora (estático por canal na v1). */
   capabilities(): ChannelCapabilities;

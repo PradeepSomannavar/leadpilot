@@ -2,31 +2,9 @@ import { MAXIMO_DE_FOTOS } from "@/lib/catalogo/fotos";
 import { parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/**
- * A PLANILHA DA LOJA — do arquivo que ela já tem para o catálogo.
- *
- * ─── Por que reusa o parser de contatos ─────────────────────────────────────
- *
- * `parseCsv` é RFC 4180, sem dependência, já testado, e detecta o delimitador
- * (o Excel em português exporta com `;`). Copiá-lo para cá criaria a segunda
- * verdade sobre o que é um CSV — e a segunda envelhece sozinha. O que é DESTE
- * domínio é só o mapeamento: quais colunas, e o que fazer com cada valor.
- *
- * ─── A planilha vem suja, e recusar é a função ──────────────────────────────
- *
- * Loja de rua manda "R$ 5.499,00" e "5499", nome com espaço duplo, linha em
- * branco no meio e coluna com acento. Nada disso é erro da pessoa — é o formato
- * real. O que NÃO se aceita em silêncio é o ambíguo: preço que não dá para ler
- * vira linha recusada com o motivo, nunca um chute. Um chute aqui é preço
- * errado dito a um cliente depois.
- */
+/** A PLANILHA DA LOJA — do arquivo que ela já tem para o catálogo. */
 
-/**
- * Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere.
- * As de espanhol (`nombre`, `precio`, `costo`, `cantidad`…) cumprem o que a tela
- * promete a quem a usa nesse idioma; a comparação tira acento e caixa dos dois
- * lados, então as formas novas entram sem acento.
- */
+/** Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere. */
 const COLUNAS: Record<string, readonly string[]> = {
   codigo: ["codigo", "código", "code", "sku", "ref", "referencia", "referência", "reference", "cod"],
   nome: ["nome", "produto", "descricao", "descrição", "description", "titulo", "título", "title", "item", "nombre", "producto", "descripcion", "descripción", "articulo", "artículo"],
@@ -39,11 +17,6 @@ const COLUNAS: Record<string, readonly string[]> = {
   /**
    * A FOTO POR URL (#3587). Uma coluna só, com um link — ou até 5 separados por
    * `|`, na ordem em que o agente deve mandá-los (o primeiro é a capa).
-   *
-   * Uma coluna por foto (`foto 1`, `foto 2`…) seria a segunda verdade sobre a
-   * ORDEM: a planilha não diz qual coluna manda. E a vírgula não serve de
-   * separador porque o CSV do Excel em português já usa `;` e o de outras
-   * regiões usa `,` — `|` é o único que não colide com o arquivo.
    */
   fotos: [
     "foto",
@@ -83,17 +56,7 @@ function campoDaColuna(cabecalho: string): string | null {
   return null;
 }
 
-/**
- * IDENTIDADE DO PRODUTO — é ela que faz reimportar ATUALIZAR em vez de duplicar.
- *
- * O código cabe em 60 caracteres (limite da coluna e do schema em
- * `lib/schemas/produtos.ts`). Passando disso, o corte seco entregava o MESMO
- * código a produtos diferentes: "…Tingidos Cor Manhã" e "…Tingidos Cor Noite"
- * compartilham os 60 primeiros caracteres, e a segunda linha era recusada como
- * código repetido — o produto não entrava no catálogo. O corte leva a
- * assinatura do texto INTEIRO, como o slug de pergunta em
- * `lib/webhooks/respondi.ts`.
- */
+/** IDENTIDADE DO PRODUTO — é ela que faz reimportar ATUALIZAR em vez de duplicar. */
 const LIMITE_DO_CODIGO = 60;
 
 /** O mesmo teto da coluna e do schema (`lib/schemas/produtos.ts`). */
@@ -125,16 +88,7 @@ function assinaturaDoTexto(texto: string): string {
   return h.toString(16).padStart(TAMANHO_DA_ASSINATURA, "0");
 }
 
-/**
- * O código NÃO diferencia maiúsculas: "IP15" e "ip15" são o MESMO produto.
- *
- * A busca que o agente usa para responder o cliente ignora a caixa
- * (`normalizar()` em `lib/catalogo/busca.ts`): dois produtos que só diferem
- * nela chegariam à conversa como um só, com dois preços. O índice do banco
- * compara o texto exato, então a regra é garantida AQUI e na rota de
- * importação, que compara com o catálogo já cadastrado (decisão do mantenedor
- * de 22/09/2026, #482).
- */
+/** O código NÃO diferencia maiúsculas: "IP15" e "ip15" são o MESMO produto. */
 export function chaveDoCodigo(codigo: string): string {
   return codigo.toLowerCase();
 }
@@ -155,10 +109,6 @@ const ESQUEMAS_DE_FOTO = new Set(["http:", "https:"]);
 /**
  * A célula de foto: vazia (não fala nada sobre as fotos do produto) ou uma
  * lista de links separada por `|`, na ordem da capa.
- *
- * A recusa é da LINHA, como a do preço: guardar 3 das 5 fotos deixaria a capa
- * errada sem ninguém perceber, e o produto com uma foto que ninguém escolheu é
- * pior que a linha esperando a correção do arquivo.
  */
 function fotosDaLinha(
   texto: string,
@@ -188,9 +138,7 @@ function fotosDaLinha(
   }
 
   for (const url of urls) {
-    // `new URL` é a régua do que o `fetch` do servidor consegue abrir; esquema
-    // `data:`/`file:`/`ftp:` passaria como string e morreria depois, longe da
-    // linha que o escreveu.
+    // `new URL` é a régua do que o `fetch` do servidor consegue abrir;
     let parsed: URL | null = null;
     try {
       parsed = new URL(url);
@@ -215,23 +163,19 @@ export interface LinhaImportada {
   categoria?: string;
   /**
    * Só existe quando a planilha TEM a coluna e a empresa ligou o campo (célula
-   * vazia vira null). Sem isso a chave some, e reimportar uma planilha antiga
-   * não apaga a capacidade.
+   * vazia vira null).
    */
   capacidade?: string | null;
   quantidade: number;
   controla_estoque: boolean;
   /**
    * O texto da coluna de descrição, quando a planilha traz uma AO LADO da de
-   * nome (ver "quem nomeia ganha de quem descreve" em `lerPlanilha`). Ausente =
-   * a planilha não falou de descrição, ou a célula veio vazia: a descrição já
-   * gravada fica — a rota só escreve onde há texto.
+   * nome (ver "quem nomeia ganha de quem descreve" em `lerPlanilha`).
    */
   descricao?: string;
   /**
    * As URLs das fotos, na ordem da planilha — o que a rota BAIXA e guarda em
-   * `catalog-photos`. Ausente quando a planilha não fala de foto: é o que
-   * mantém intacta a foto que a tela gravou.
+   * `catalog-photos`. Ausente quando a planilha não fala de foto:
    */
   fotos?: string[];
 }
@@ -269,23 +213,8 @@ export function lerPlanilha(
     else if (titulo.trim() !== "") colunasIgnoradas.push(titulo.trim());
   });
 
-  // ─── QUEM NOMEIA GANHA DE QUEM DESCREVE, EM QUALQUER ORDEM ────────────────
-  //
   // `descricao`/`descripcion` caem em `nome` de propósito: a planilha que traz
-  // só essa coluna tem de entrar, e recusá-la seria pior. Mas a planilha que
-  // traz as DUAS — `nome` E `descricao` (ou `nombre` E `descripcion`) — tinha
-  // duas colunas no posto de nome, e o vencedor era o acaso da ordem:
-  //
-  //   nome;descricao;preco  → nome = "Massageador"                       ✔
-  //   descricao;nome;preco  → nome = "Com calor infravermelho e 3 vel…"  ✘
-  //
-  // O segundo é o catálogo inteiro com o título errado, sem erro nenhum na
-  // tela — e o texto da descrição, que é o que o atendente de IA conta ao
-  // cliente, não entrava em lugar nenhum. A coluna que descreve, quando há
-  // outra que nomeia, vira o que ela é: a DESCRIÇÃO do produto.
-  //
-  // Só age com um vencedor claro: com duas colunas que nomeiam (ou duas que
-  // descrevem), não há regra a aplicar e a primeira segue valendo.
+  // só essa coluna tem de entrar, e recusá-la seria pior.
   const indicesDeNome = [...mapa.entries()].filter(([, campo]) => campo === "nome").map(([i]) => i);
   if (indicesDeNome.length > 1) {
     const descreve = (i: number) => DESCREVEM.has(normalizarCabecalho(cabecalho[i] ?? ""));
@@ -299,12 +228,7 @@ export function lerPlanilha(
   // linhas é o que evita um relatório com 300 erros iguais.
   const faltando = ["nome", "preco"].filter((c) => !campos.has(c));
   if (faltando.length > 0) {
-    // A recusa NOMEIA a coluna que falta, uma frase por combinação. Quem tem
-    // `nome` e não tem preço, se ler "precisa de uma coluna de nome e de
-    // preço", vai procurar a coluna que já tem — e o arquivo dele fica parado
-    // na primeira tela do catálogo. A frase inteira é a chave de tradução: em
-    // espanhol a ordem das palavras não é a mesma, e montar por pedaços
-    // entregaria frase torta.
+    // A recusa NOMEIA a coluna que falta, uma frase por combinação.
     const pedido =
       faltando.length === 2
         ? _t("The spreadsheet needs a name column and a price column. Found: ")
@@ -379,8 +303,7 @@ export function lerPlanilha(
     }
 
     // Célula vazia não declara nada sobre a foto: reimportar a lista de preços
-    // não pode apagar a foto que a pessoa subiu pela tela (mesmo cuidado que
-    // `descricao` e `ativo` têm na rota). Quem traz link, manda na foto.
+    // não pode apagar a foto que a pessoa subiu pela tela (mesmo cuidado que …
     const fotos = fotosDaLinha(valor("fotos"), _t);
     if ("motivo" in fotos) {
       erros.push({ linha: numeroNaPlanilha, motivo: fotos.motivo });
@@ -388,19 +311,13 @@ export function lerPlanilha(
     }
 
     // Sem código na planilha, o nome vira a identidade. É o que permite reimportar
-    // a mesma planilha atualizando em vez de duplicar — que é o gesto real da
-    // loja quando o preço muda. O corte em 60 caracteres fica em
-    // `codigoDoProduto`: cortar AQUI, antes de colapsar os espaços, fazia dois
-    // nomes longos chegarem ao banco com o mesmo código.
-    // 2000 é o teto de `descricao` no schema do produto (`lib/schemas/produtos.ts`).
+    // a mesma planilha atualizando em vez de duplicar — que é o gesto real da …
     const descricao = valor("descricao").slice(0, 2000).trim();
     const codigo = codigoDoProduto(valor("codigo") || nome);
     const anterior = codigosVistos.get(chaveDoCodigo(codigo));
     if (anterior) {
       // As DUAS linhas na mensagem: quem corrige precisa achar o par, e quando
-      // a diferença é só a caixa ("IP15" e "ip15") o motivo não salta aos olhos.
-      // A frase inteira é UMA chave com os valores como placeholder: traduzida
-      // aos pedaços, cada trecho novo é mais uma chave que pode faltar.
+      // a diferença é só a caixa ("IP15" e "ip15") o motivo não salta aos olhos. …
       const frase =
         anterior.codigo === codigo
           ? _t('duplicate code in the spreadsheet ("{codigo}") — already on row {linha}')

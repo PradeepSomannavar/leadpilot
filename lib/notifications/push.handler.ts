@@ -38,9 +38,7 @@ function corpoDoEvento(row: EventRow): { body: string; corpoSemPrevia: string } 
 
 async function handleInbound(row: EventRow): Promise<HandlerResult> {
   // Canal DESATIVADO (#2329): a lei do #2318 vale nos dois sentidos — o canal
-  // desligado não acorda a IA e também não enche o bolso de quem está de
-  // plantão com uma conversa que a inbox nem mostra. Mesma ida de
-  // `channel_session_id` que o payload do `fn_emit_message_event` já traz.
+  // desligado não acorda a IA e também não enche o bolso de quem está de …
   if (await canalDoEventoDesativado(createAdminClient(), row.organization_id, row.payload)) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "canal_desativado" };
   }
@@ -83,16 +81,7 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
       return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "contato_pessoal" };
     }
     // A cadeia CANÔNICA, e não a de dois campos remontada aqui: aquela deixava
-    // passar o identificador técnico do WhatsApp — a notificação chegaria à tela
-    // de bloqueio do celular escrita "Contato 543134@lid". `rotuloDoContato`
-    // recusa identificador, cai para o telefone formatado, e só então desiste.
-    //
-    // (A varredura de `rotulo-do-contato.test.ts` lê o arquivo INTEIRO, comentário
-    // incluído — por isso a cadeia proibida não é escrita nem aqui em prosa.)
-    //
-    // `SEM_NOME` volta a `null` de propósito: o payload já tem um desfecho
-    // melhor para "não sei o nome" (`"Nova mensagem"`, em push_payload.ts), e
-    // trocá-lo por "Sem nome" pioraria o título sem ninguém pedir.
+    // passar o identificador técnico do WhatsApp — a notificação chegaria à tela …
     const rotulo = rotuloDoContato(c);
     contactName = rotulo === SEM_NOME ? null : rotulo;
     if (c?.avatar_storage_path && !c.is_anonymized) {
@@ -120,13 +109,7 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
 
 /**
  * Para quem vai o push da mensagem recebida — regra em
- * `./destinatarios-da-mensagem.ts` (responsável + admins, ninguém quando a IA
- * conduz, quem está de plantão, ou todos).
- *
- * Falha de leitura cai para "todos", de propósito: era o comportamento antes
- * da regra, e um aviso a mais é um incômodo, enquanto um aviso a menos é
- * cliente sem resposta. O evento também não é reprocessado por isso — repetir
- * o handler mandaria o push duas vezes a quem já recebeu.
+ * `./destinatarios-da-mensagem.ts` (responsável + admins, ninguém quando a IA …
  */
 async function destinatariosDoInbound(
   organizationId: string,
@@ -153,13 +136,7 @@ async function destinatariosDoInbound(
 
 /**
  * `message.group_received` — MESMO payload de `message.received` (a
- * conversa é a do GRUPO ligado, o "contato" é o placeholder de
- * `kind='whatsapp_group'`), mas nunca a cópia do 1:1: não busca nome/avatar de
- * contato (a IA não serve grupos, e a Task 8 não abre exceção só para a
- * notificação), não cria nem roteia nada — só avisa o atendente que o grupo
- * está falando. Título fixo, no idioma da organização.
- *
- * Quem recebe é a mesma régua do 1:1: só quem pode ver a conversa do grupo.
+ * conversa é a do GRUPO ligado, o "contato" é o placeholder de …
  */
 async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   // Canal DESATIVADO (#2329): a mesma régua de `handleInbound` — a inbox
@@ -195,8 +172,7 @@ async function handleAvisoQuePedeGente(row: EventRow): Promise<HandlerResult> {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "aviso_fora_do_celular" };
   }
   // A etapa que avisa não tem um texto só: o valor e a soma do dia vão a quem
-  // VÊ o negócio, e a frase fixa a quem não vê (`./web_push.ts`, #3981). Os
-  // outros avisos seguem com um texto para a organização.
+  // VÊ o negócio, e a frase fixa a quem não vê (`./web_push.ts`, #3981).
   if (aviso.etapa) {
     const { sent } = await enviarPushDaEtapaAQuemVeONegocio(
       row.organization_id,
@@ -299,8 +275,7 @@ export const webPushInboundHandler: EventHandler = {
       const titulo = traduzir("You were mentioned", idioma);
       const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : titulo;
       // Mencionado que não pode ver a conversa não recebe aviso nenhum — nem sem
-      // prévia: tag e link já apontam a conversa. É o que o sino dentro do app
-      // já faz (a nota chega pela RLS de `conversation_notes`).
+      // prévia: tag e link já apontam a conversa.
       const { sent } = await enviarPushAQuemVeAConversa(
         row.organization_id,
         conversationId,
@@ -339,18 +314,7 @@ export const webPushInboundHandler: EventHandler = {
     }
     if (row.event_type === "lead.won") {
       // O valor do negócio no título e, no corpo, ao lado de quem ganhou,
-      // quantos ganhos o dia já tem e a soma deles na mesma moeda
-      // (`./push-de-venda.ts`).
-      //
-      // DUAS audiências, e não só o dono (#3981): a GESTÃO vê a organização
-      // inteira, então recebe o ganho de qualquer negócio com a soma do dia
-      // inteira; o DONO continua recebendo o dele com a soma que ELE vê (o
-      // papel dele e o `visibility_mode`, via `escopoDeQuemRecebe`). Num texto
-      // só isso não caberia — o número do dono é o da carteira dele e o da
-      // gestão é o da organização, e mandar um deles aos dois mostraria a
-      // alguém um número que a tela dele não mostra. O dono que também é gestor
-      // recebe UMA vez, pelo texto do dono (`excetoUsuario`); o escopo dele já
-      // é a organização inteira.
+      // quantos ganhos o dia já tem e a soma deles na mesma moeda …
       const moeda = lead.valor?.moeda ?? null;
       const admin = createAdminClient();
       const desde = inicioDoDia(new Date(), fuso);

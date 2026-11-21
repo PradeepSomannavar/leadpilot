@@ -1,31 +1,4 @@
-/**
- * O casamento do escopo "só contatos do CRM" da importação do histórico (Spec 32 §1).
- *
- * Um chat do acervo entra na importação com escopo `so_crm` SÓ se casar com uma
- * FICHA VIVA da organização. Esta função nunca cria ficha: quem cria é a rodada
- * no escopo `todos` (`fn_upsert_wa_contact`), e o escopo `so_crm` existe justamente
- * para não criar ninguém.
- *
- * ─── Falha fechada ──────────────────────────────────────────────────────────
- *
- * Erro na consulta LANÇA. Não se devolve `null`: `null` quer dizer "sem ficha",
- * e a rodada pularia o chat em silêncio. Por isso não se usa
- * `encontrarContatoPorTelefone` como está: ele engole o erro da consulta
- * (C16 da Spec 32), e um erro transitório viraria "este cliente não está no CRM"
- * e a conversa dele ficaria de fora sem aviso.
- *
- * ─── Ordem do casamento ─────────────────────────────────────────────────────
- *
- *   1. `contacts.wa_lid` (o @lid que sobrevive à troca de telefone);
- *   2. cada telefone, com as grafias do nono dígito (`phoneLookupVariants`).
- *      Entre as grafias de um mesmo telefone vence a canônica
- *      (`escolherContatoCanonico`, a mesma regra do cadastro por telefone).
- *
- * Toda consulta filtra `organization_id` da importação (a organização vem da
- * linha da importação, nunca do corpo do pedido) e exclui contato fundido e
- * contato anonimizado: fundido aponta para outro cadastro; anonimizado é
- * cadastro morto pela LGPD.
- */
+/** O casamento do escopo "só contatos do CRM" da importação do histórico (Spec 32 §1). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { escolherContatoCanonico } from "@/lib/channels/contato-por-telefone";
@@ -85,8 +58,7 @@ export async function fichaDoCrmParaOChat(
 
 /**
  * Os telefones com que se procura a ficha de UM chat: o do próprio chat, o que o
- * canal resolveu para o @lid (pode ser `null` logo após um pareamento novo, C17) e
- * os que as mensagens trazem (`remoteJidAlt`). Pura: quem chama é que consulta.
+ * canal resolveu para o @lid (pode ser `null` logo após um pareamento novo, C17) e …
  */
 export function telefonesDoChatParaFicha(
   chatId: string,
@@ -94,8 +66,7 @@ export function telefonesDoChatParaFicha(
   mensagens: WahaPayload[],
 ): string[] {
   // Cada fonte grafa o número de um jeito (`+5511…` do chat, `5511…` do canal):
-  // só dígitos, para não repetir o mesmo número nem buscar duas vezes. As
-  // variantes do nono dígito saem depois, na busca da ficha.
+  // só dígitos, para não repetir o mesmo número nem buscar duas vezes.
   const telefones = new Set<string>();
   const somar = (valor: string | null | undefined) => {
     const digitos = (valor ?? "").replace(/\D/g, "");

@@ -1,15 +1,4 @@
-/**
- * Contagem e reserva da saída ("responda PARAR") na prospecção.
- *
- * O `update` atômico abaixo incrementa `automatic_sends` e, se for a vez
- * (`automatic_sends + 1 >= alvo` do modo da campanha e `exit_offered_at is null`),
- * grava `exit_offered_at = now()`. A CTE `antes` captura o valor anterior de
- * `exit_offered_at` para que o código saiba se ESTE envio é quem reserva — sem
- * confiar em `now()` ser idêntico ao do banco.
- *
- * Toda consulta filtra `organization_id`, resolvido da linha do job / da fonte
- * confiável, nunca do corpo de requisição.
- */
+/** Contagem e reserva da saída ("responda PARAR") na prospecção. */
 import { audit } from "@/lib/audit";
 import type { ChannelSendResult } from "@/lib/agent-engine/channel-adapter";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -96,14 +85,7 @@ export const SQL_DESFAZER_CONTAGEM = `
 
 /**
  * Amarra a reserva à MENSAGEM que leva o rodapé (a última física deste envio
- * cujo corpo o contém). Daí em diante quem a desfaz é o gatilho
- * `fn_prospeccao_saida_volta_com_a_mensagem` (migration 0705), quando essa
- * mensagem vira `failed` — pelo handler, pelo watchdog ou pelo webhook de status.
- * O `for update` trava a linha da mensagem: um `failed` concorrente ou espera
- * este commit (e o gatilho já acha o ponteiro), ou já está gravado (e nada é
- * amarrado). Sem linha devolvida, a saída não saiu: quem chama desfaz.
- * Params: ($1 = organization_id, $2 = job_id, $3 = seq da 1ª mensagem física,
- * $4 = rodapé, $5 = candidato_id, $6 = reservadaEm).
+ * cujo corpo o contém).
  */
 export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
     with alvo as (
@@ -127,9 +109,7 @@ export const SQL_AMARRAR_RESERVA_A_MENSAGEM = `
 
 /**
  * A mensagem desta intenção (job, seq) já foi guardada por uma tentativa
- * anterior: `queued` (o canal a segura e a entrega depois) ou `accepted` (já
- * saiu). A tentativa que a guardou já contou, já reservou e já auditou; esta é
- * reprocesso da MESMA mensagem. Params: ($1 = organization_id, $2 = job_id, $3 = seq).
+ * anterior:
  */
 export const SQL_MENSAGEM_GUARDADA = `
     select m.body, o.locale,
@@ -151,13 +131,7 @@ export const SQL_MENSAGEM_GUARDADA = `
        and l.status in ('queued', 'accepted')
 `;
 
-/**
- * Conta este envio automático e, se for a vez, reserva a saída.
- *
- * Retorna `null` quando não há candidato em `sending`/`sent` nesta conversa
- * desta organização (linha antiga, modo `first_message`, ou conversa
- * de outra organização).
- */
+/** Conta este envio automático e, se for a vez, reserva a saída. */
 export async function contarEnvioAutomatico(
   db: Queryable,
   org: string,
@@ -179,12 +153,7 @@ export async function contarEnvioAutomatico(
   };
 }
 
-/**
- * Desfaz a contagem e a reserva de um envio automático que falhou.
- *
- * Devolve a contagem (piso zero) e, se `reservadaEm` bater com o
- * `exit_offered_at` gravado, volta a reserva a null.
- */
+/** Desfaz a contagem e a reserva de um envio automático que falhou. */
 export async function desfazerContagem(
   db: Queryable,
   org: string,
@@ -210,10 +179,7 @@ export interface OpcoesDaSaida {
 
 /**
  * Envolve UM envio automático com a saída configurável: conta a mensagem e, se
- * for a vez, cola a saída no corpo; se a mensagem não vai sair (ou o envio
- * lançar), desfaz a contagem; se saiu ou ficou guardada para sair (`queued`) e
- * levou a saída, amarra a reserva a ela e audita `prospecting.exit_offered`.
- * Falha da contagem nunca derruba o envio: segue sem a saída.
+ * for a vez, cola a saída no corpo;
  */
 export async function enviarComSaidaConfiguravel(
   opcoes: OpcoesDaSaida,
@@ -238,12 +204,7 @@ export async function enviarComSaidaConfiguravel(
       ]);
       if (guardada[0]) {
         // Reprocesso da mesma mensagem (no follow-up, o `queued` LANÇA em
-        // `sendFixedOutbound` e o job cai no retry genérico da fila, que gasta
-        // tentativa; o turno re-roda depois de um crash): não conta de novo, e repete a decisão que
-        // está no corpo guardado — o canal transmite o corpo DESTA tentativa, e
-        // ele tem de dizer o mesmo que a tela e a contagem já dizem.
-        // ponytail: a decisão vem da 1ª mensagem física; numa resposta fatiada
-        // em bolhas o rodapé mora na última, e o reprocesso sai sem ele.
+        // `sendFixedOutbound` e o job cai no retry genérico da fila, que gasta …
         const { body, locale, texto_da_saida } = guardada[0];
         if (body !== null && temSaidaGravada(body, locale, texto_da_saida))
           corpo = comSaida(corpo, locale, texto_da_saida);
@@ -266,31 +227,6 @@ export async function enviarComSaidaConfiguravel(
   }
   if (r) {
     // A contagem vale uma vez por MENSAGEM que vai sair, não por tentativa.
-    // Desfaz aqui quando a mensagem NÃO vai sair (failed, blocked, unavailable)
-    // e no `already_sent`, que não transmitiu nada. `sent` e `queued` ficam: o
-    // corpo guardado, já com o rodapé, sai agora ou depois — pelo watchdog
-    // (`redriveQueued`, que transmite `messages.body` sem passar por aqui) ou,
-    // no follow-up, pela nova tentativa do mesmo job — o `queued` lança em
-    // `sendFixedOutbound` e cai no retry genérico da fila (gasta tentativa; não é
-    // o `applySendOutcome` reagendando) — que acha a mensagem guardada acima.
-    // No inbound_turn o `queued` é final para o turno: só o watchdog entrega.
-    // Se a mensagem guardada falhar DEPOIS, quem desfaz é o gatilho do banco
-    // (ver SQL_AMARRAR_RESERVA_A_MENSAGEM): por isso a reserva é amarrada a ela,
-    // e só a reserva amarrada audita.
-    // ponytail: só a mensagem que reserva é amarrada; um `queued` que só contou
-    // (a 3ª em diante) e falha depois deixa `automatic_sends` um acima, sem
-    // efeito na saída — a reserva já existe ou, desfeita, volta na próxima.
-    // ponytail: contar e amarrar são dois commits. Se o worker morrer entre eles
-    // (SIGKILL, deploy), a reserva fica sem ponteiro: se a mensagem falhar
-    // depois, ninguém a desfaz (tela "oferecida" sem PARAR); se morrer antes do
-    // insert da mensagem, o retry conta de novo sem PARAR. Raro, e o PARAR na
-    // ingestão segue bloqueando. Melhora: contar, gravar a mensagem e amarrar na
-    // MESMA transação do sink (o ledger já é a chave), ou um varredor que solte
-    // reserva sem ponteiro mais velha que o `recover-stuck`.
-    // ponytail: o tratamento de ack da ingestão do canal (`handleAck`) sobrescreve o status sem guarda;
-    // um `failed` que desfez a reserva e depois recebe ack tardio (failed→sent)
-    // faz o PARAR sair duas vezes. Erra para o lado seguro. Melhora: o gatilho
-    // re-amarrar quando `failed` volta a `sent`, ou o ack não sair de `failed`.
     let fica = resultado.kind === "sent" || resultado.kind === "queued";
     if (fica && r.levaASaida) {
       const { rows } = await db
@@ -299,9 +235,7 @@ export async function enviarComSaidaConfiguravel(
           mensagem.jobId,
           mensagem.seq,
           // A MESMA redação que foi para o corpo: o `strpos` acha a saída na
-          // mensagem e a reserva fica amarrada a ela. Com a frase padrão no lugar
-          // do texto do dono, a amarração não acharia nada, a reserva seria
-          // desfeita e a saída voltaria a ser oferecida — com o texto trocado.
+          // mensagem e a reserva fica amarrada a ela.
           textoDaSaidaEfetivo(r.textoDaSaida, r.locale),
           r.candidatoId,
           r.reservadaEm,

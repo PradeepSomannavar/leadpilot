@@ -1,12 +1,4 @@
-/**
- * Histórico de envios de conversão e o diagnóstico da integração (0436).
- *
- * A tela de Conversões mostrava só o que NÃO foi reportado. Quem opera tráfego
- * precisa também do contrário: o que foi entregue, quando, com qual ação e qual
- * protocolo — é assim que se confere, no gerenciador da plataforma, que a venda
- * chegou. As duas leituras moram aqui, sobre o mesmo livro-razão
- * (`ad_conversion_dispatches`), sempre filtradas pela organização da sessão.
- */
+/** Histórico de envios de conversão e o diagnóstico da integração (0436). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { listarRegrasGoogle, type RegraDeConversaoGoogle } from "./regras-google";
@@ -16,8 +8,7 @@ export type Periodo = (typeof PERIODOS)[number];
 
 /**
  * Os estados como quem opera os lê. O livro-razão tem três `status`
- * (sent/skipped/error); "aguardando" e "não enviado" são o mesmo `skipped`
- * separado pelo motivo — um espera a plataforma, o outro espera a pessoa.
+ * (sent/skipped/error);
  */
 export const SITUACOES = ["todas", "entregue", "falha", "aguardando", "nao_enviado"] as const;
 export type Situacao = (typeof SITUACOES)[number];

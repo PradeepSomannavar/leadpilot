@@ -1,39 +1,6 @@
 import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
 
-/**
- * CONDIÇÃO POR DATA RELATIVA — "o período de teste terminou?".
- *
- * ─── O que faltava ────────────────────────────────────────────────────────
- *
- * O vocabulário de condição tinha quatro campos — `lead_stage`, `tag`,
- * `steps_taken`, `last_outcome` — e nenhum deles fala de tempo. Um fluxo de
- * "cliente em teste sem retorno" não tinha como perguntar se o teste acabou:
- * disparava por silêncio, que é outra pergunta, e podia cobrar no meio do
- * período de avaliação.
- *
- * ─── A régua ───────────────────────────────────────────────────────────────
- *
- * A comparação é por DIA DE CALENDÁRIO no fuso da ORGANIZAÇÃO, nunca em UTC.
- * Num fuso a oeste de Greenwich a diferença não é teórica: às 22h de Brasília
- * já é o dia seguinte em UTC, então um teste que termina amanhã leria como
- * "terminou" três horas antes da hora — e disparar cedo é justamente o dano
- * que esta condição existe para evitar.
- *
- *  - `passou_ha` N: a data é hoje, ou ficou N dias ou mais no passado.
- *    **N = 0 inclui HOJE** — "o teste termina hoje" conta como terminado, que
- *    é o caso que o dono pediu por escrito.
- *  - `falta_para` N: a data ainda está N dias ou mais no futuro (o toque ANTES
- *    do vencimento).
- *
- * ─── Ausência e lixo NÃO autorizam nada ───────────────────────────────────
- *
- * Campo vazio, chave inexistente, texto que não é data, data impossível
- * ("2026-02-31"): tudo responde `false`, inclusive quando a condição está
- * escrita como negação. É a mesma doutrina de `evaluateCheck` para
- * `last_outcome` nulo — ausência não prova a negativa —, e aqui ela é mais
- * dura por decisão do dono: dado que falta tem de IMPEDIR o envio, nunca
- * autorizá-lo por suposição. Um fluxo cujo campo ninguém preencheu fica quieto.
- */
+/** CONDIÇÃO POR DATA RELATIVA — "o período de teste terminou?". */
 
 export const OPS_DE_DATA = ["passou_ha", "falta_para"] as const;
 export type OpDeData = (typeof OPS_DE_DATA)[number];
@@ -52,13 +19,7 @@ interface Dia {
 /** `YYYY-MM-DD` no começo do valor; aceita ISO com hora (`2026-10-15T12:00:00Z`). */
 const DATA_RX = /^(\d{4})-(\d{2})-(\d{2})/;
 
-/**
- * O dia que o valor guardado representa, ou `null` quando ele não é uma data.
- *
- * Valida o dia DE VERDADE (reconstrói e compara), porque `Date.UTC` normaliza
- * em silêncio: `2026-02-31` viraria 3 de março, e uma data impossível passaria
- * a valer como se fosse real.
- */
+/** O dia que o valor guardado representa, ou `null` quando ele não é uma data. */
 export function diaDoValor(valor: unknown): Dia | null {
   if (valor instanceof Date) {
     if (Number.isNaN(valor.getTime())) return null;

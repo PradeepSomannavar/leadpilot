@@ -1,33 +1,4 @@
-/**
- * A REMARCAÇÃO E O CANCELAMENTO QUE CHEGAM PELO GOOGLE AGENDA viram evento.
- *
- * ## O que faltava
- *
- * Quando alguém muda pelo Google um compromisso que nasceu no CRM, a
- * sincronização aplica a mudança (`fn_google_appointment`, ação `commit` com
- * `apply_remote`) e grava a linha na timeline do lead — e só. Nenhum
- * `appointment.rescheduled` nem `appointment.cancelled` era emitido, então
- * quem escuta esses eventos (o aviso de agendamento no WhatsApp, as regras de
- * automação, os webhooks) não sabia que o horário tinha mudado. É exatamente o
- * caso que o aviso existe para pegar: a agenda mexida FORA do CRM.
- *
- * ## Por que aqui, e não dentro da função do banco
- *
- * `fn_google_appointment` tem quatro definições no baseline e cerca de 12 KB;
- * redefini-la inteira para acrescentar um INSERT trocaria um efeito pequeno por
- * um risco grande. O executor já tem o antes e o depois na mão, e emitir por
- * `emit_event` é o caminho de evento de domínio do produto.
- *
- * ## O tipo do gatilho sai de `gatilhoDaTransicao`
- *
- * Nunca de um literal: é a fonte única dos gatilhos da agenda
- * (`lib/automation/gatilhos-em-uma-fonte.test.ts`).
- *
- * ## Nunca lança
- *
- * A mudança já foi gravada no banco. Falhar em AVISAR não pode desfazer nem
- * repetir a sincronização — vira log, como no laço da rota da agenda.
- */
+/** A REMARCAÇÃO E O CANCELAMENTO QUE CHEGAM PELO GOOGLE AGENDA viram evento. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { payloadDoAviso } from "@/lib/agenda/aviso-do-compromisso";
@@ -81,8 +52,6 @@ export async function emitirMudancaVindaDoGoogle(
 
   try {
     // O tipo e os negócios ligados, lidos do banco como faz a rota da agenda:
-    // `event_type_name` é contrato que as condições de regra já leem.
-    // ⚠️ `organization_id` filtrado À MÃO: o client é o de service role.
     const { data: linha } = await db
       .from("calendar_appointments")
       .select("event_type_id, title")

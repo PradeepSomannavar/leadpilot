@@ -4,17 +4,7 @@ import { logger } from "@/lib/logger";
 
 /**
  * Ressincroniza o filtro de grupos de UMA sessão do canal com `channel_session_groups`
- * (pelo menos um grupo ligado = recebe grupos). Chamado onde o app (re)inicia a sessão:
- * conectar/reativar (`lib/channels/connect-*.ts`) e reconectar (rota `reconnect`). Sem isso, uma
- * sessão recriada nasce ignorando grupos e o banco segue dizendo "ligado".
- *
- * `aplicarFiltro` é a porta do transporte (lê antes e só escreve quando o valor difere —
- * sem reinício de sessão quando já está certo). Quem chama a monta; este módulo não nomeia
- * provedor.
- *
- * NUNCA lança: a conexão do número vale mais que o filtro, e o próximo "ligar" também
- * reconfere. Leitura do banco falhando = não mexe em nada (não dá para decidir às cegas).
- * `admin` é service role: a consulta filtra `organization_id` (vindo da sessão autenticada).
+ * (pelo menos um grupo ligado = recebe grupos).
  */
 export async function sincronizarRecebimentoDeGrupos(
   admin: SupabaseClient,

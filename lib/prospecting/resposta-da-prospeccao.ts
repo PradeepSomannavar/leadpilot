@@ -1,27 +1,6 @@
 /**
  * QUANDO O "NÃO TENHO INTERESSE" AINDA RESPONDE À PROSPECÇÃO — e o que o adiamento cria.
  * Decisão do dono, 15/11 (doc 360 de decisões, recomendações 1A e 2A).
- *
- * ═══ 1A · A janela ═══
- *
- * A conversa do WhatsApp é a mesma para sempre, e `metadata.prospecting_campaign_id`
- * nunca sai dela. Sem janela, o cliente que foi prospectado, comprou, e meses depois
- * escreve "não tenho interesse" sobre outra coisa ganhava recusa permanente e perdia
- * os acompanhamentos da conversa. A frase só responde à prospecção enquanto:
- *
- * - houver negócio da prospecção ABERTO para o contato (`crm_leads.source =
- *   'prospecting'`, `status = 'open'`), ou
- * - a última abordagem da prospecção (`prospecting_candidates.attempted_at`, gravado
- *   pelo worker na transação do envio) tiver no máximo 30 dias.
- *
- * Fora disso, a frase é conversa normal: nada é gravado, nada é encerrado.
- *
- * ═══ 2A · Adiamento ═══
- *
- * "Não tenho interesse agora, me chama mês que vem" não vai para Perdido nem tira o
- * contato das campanhas: vira TAREFA para o vendedor retomar.
- *
- * NUNCA lança: a mensagem já está gravada, e quem chama só registra o resultado.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -115,10 +94,7 @@ export type ResultadoDaRetomada =
 
 /**
  * O vendedor responsável, nesta ordem: o dono do negócio da prospecção, quem atende a
- * conversa, o dono da carteira do contato e, sem nenhum deles, o administrador mais
- * antigo — o negócio da prospecção nasce com o AGENTE de IA como dono, e uma tarefa
- * sem responsável não lembra ninguém. A régua de quem pode receber é a de
- * `lib/tarefas/responsavel.ts`: membro ativo da organização, acima de `viewer`.
+ * conversa, o dono da carteira do contato e, sem nenhum deles, o administrador mais …
  */
 const SQL_DO_RESPONSAVEL = `
   with candidatos as (

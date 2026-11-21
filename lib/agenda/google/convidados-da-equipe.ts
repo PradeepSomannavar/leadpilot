@@ -1,25 +1,4 @@
-/**
- * QUEM DA EQUIPE VIRA `attendee` NO GOOGLE (#4006).
- *
- * O compromisso guarda `team_guest_user_ids` (ids, não e-mails). O Google quer
- * e-mail. Este módulo faz a única tradução possível, e a ordem dela é decisão de
- * produto, não detalhe:
- *
- *   1. **A conta Google conectada da pessoa (a saudável primeiro)** — é o
- *      endereço que o Google reconhece como o calendário dela. Convidar o
- *      e-mail de login quando existe conta conectada põe o convite numa caixa
- *      que a pessoa não abre.
- *   2. **Sem conta conectada, o e-mail de login** — a pessoa continua vendo o
- *      compromisso, mesmo que precise aceitar no e-mail em vez de direto na
- *      agenda.
- *   3. **Sem e-mail nenhum, não vai.** Silêncio é melhor que `attendees` com
- *      string vazia: o Google recusa o EVENTO INTEIRO, não só o convidado.
- *
- * ⚠️ A conferência de organização acontece AQUI também, e não só na rota. A
- * ferramenta MCP, a automação e qualquer escrita direta passam pelo worker de
- * publicação, e ali o client é service-role: sem esta leitura, um id de outra
- * empresa gravado por qualquer caminho viraria convite de verdade.
- */
+/** QUEM DA EQUIPE VIRA `attendee` NO GOOGLE (#4006). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { normalizarConvidadosDaEquipe } from "@/lib/agenda/convidados-da-equipe";
@@ -39,13 +18,7 @@ function nomeDoUsuario(metadata: unknown): string | null {
   return typeof bruto === "string" && bruto.trim() ? bruto.trim() : null;
 }
 
-/**
- * Os convidados da equipe, já com e-mail — e só os que SÃO desta organização.
- *
- * Falha de leitura degrada para lista vazia: o compromisso continua indo para a
- * agenda do responsável. O contrário (lançar) transformaria um problema de
- * convite em compromisso que nunca chega ao Google.
- */
+/** Os convidados da equipe, já com e-mail — e só os que SÃO desta organização. */
 export async function emailsDosConvidadosDaEquipe(
   db: SupabaseClient,
   org: string,
@@ -100,16 +73,6 @@ export async function emailsDosConvidadosDaEquipe(
 /**
  * Os e-mails de quem está em `deskcomm_guests` e não fica no evento: saiu da
  * lista, ou segue nela sem vínculo ativo com a organização.
- *
- * ⚠️ Não usa o filtro de membro ativo de `emailsDosConvidadosDaEquipe`: é para
- * quem saiu da empresa que a remoção mais importa. Basta o vínculo ter existido
- * nesta organização. Conta encerrada também vale, porque o convite pode ter ido
- * para ela, e por isso vão TODOS os e-mails conhecidos da pessoa.
- *
- * ⚠️ Falha de leitura LANÇA, ao contrário da função acima. O PATCH reescreve
- * `deskcomm_guests`, então seguir sem saber o e-mail apagaria o único registro de
- * quem ainda tem de sair. A passada falha e o worker tenta de novo. Com vínculo
- * lido, a pessoa existe (`on delete cascade`), logo erro do GoTrue é transitório.
  */
 export async function emailsDeQuemSaiuDoEvento(
   db: SupabaseClient,

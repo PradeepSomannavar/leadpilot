@@ -1,17 +1,4 @@
-/**
- * A RODADA HORÁRIA DA COBRANÇA (spec da cobrança do revendedor §8).
- *
- * Três passos, nesta ordem:
- *  1. reconciliação — relê pela API quem `fn_cobranca_reconciliaveis` marca
- *     `precisa_reler`: 50 por rodada, a nunca lida primeiro. Cura o webhook
- *     perdido, o provedor que desistiu de avisar e a VPS que ficou fora do ar;
- *  2. régua só com o banco para as demais. Quem teve a leitura FALHANDO nesta
- *     rodada não passa pela régua: com o provedor fora, suspender seria decidir
- *     sobre uma linha velha;
- *  3. aviso de 80% do teto de IA do plano, um por empresa por mês (a função
- *     do banco deduplica); de 100% em diante quem fala é o bloqueio do motor.
- * Cada empresa é isolada: a falha de uma vira contagem e log, e a rodada segue.
- */
+/** A RODADA HORÁRIA DA COBRANÇA (spec da cobrança do revendedor §8). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { AcaoDaRegua } from "@/lib/cobranca/regua";
@@ -60,8 +47,6 @@ export async function rodadaDaCobranca(admin: SupabaseClient, deps: Dependencias
   };
 
   // O PostgREST pode cortar a resposta antes de ela chegar aqui (max_rows).
-  // A prioridade e o recorte precisam valer no banco, inclusive para a
-  // assinatura nunca lida que ficou depois das primeiras 1.000 linhas.
   const { data: conjunto, error } = await admin
     .rpc("fn_cobranca_reconciliaveis")
     .eq("precisa_reler", true)

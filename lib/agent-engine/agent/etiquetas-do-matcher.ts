@@ -7,14 +7,6 @@ import type { LoadedSkill } from './skills';
 /**
  * Etiquetas da CONVERSA e do CONTATO que o matcher de skills (`any_tags`) lê. O agente põe
  * essas etiquetas com `crm_manage_tags`.
- *
- * A etiqueta do NEGÓCIO fica de fora de propósito: uma pessoa com negócios em dois nichos
- * ativaria as skills dos dois na mesma conversa, e essa seleção ainda não tem regra aprovada.
- *
- * Só consulta quando alguma skill carregada tem `any_tags` e quando o turno é real (preview
- * não tem conversa). Sempre com organization_id: o pool é o da service role, que ignora RLS,
- * e o id da conversa vem do job, não do body. Falha de leitura não derruba o turno: registra
- * e devolve [] (a skill ainda casa pela palavra-chave).
  */
 export async function etiquetasParaOMatcher(
   pool: Pick<pg.Pool, 'query'>,

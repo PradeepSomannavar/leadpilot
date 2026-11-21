@@ -1,10 +1,4 @@
-/**
- * O que a tela "App no celular" mostra, decidido de fatos do aparelho.
- *
- * Função pura de propósito: quem lê o navegador é o componente, depois de
- * montar (o servidor não sabe nada disto), e a regra fica testável sem DOM.
- * A ordem importa — cada estado só vale se nenhum anterior valeu.
- */
+/** O que a tela "App no celular" mostra, decidido de fatos do aparelho. */
 
 export type EstadoDoApp =
   | "sem-https"

@@ -1,14 +1,4 @@
-/**
- * Renders the system prompt for the bot agent.
- *
- * Templating uses `{{placeholder}}` style. Unknown placeholders survive
- * substitution unchanged so the operator can see what's missing in DevTools.
- *
- * Placeholders supported:
- *   {{vocabulary.lead}}  {{vocabulary.deal}}  {{vocabulary.won}}  {{vocabulary.lost}}
- *   {{contact_name}}     {{contact_locale}}
- *   {{recent_messages}}  {{retrieved_chunks}}
- */
+/** Renders the system prompt for the bot agent. */
 
 import type { BotContext } from "@/lib/ai/types";
 import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";

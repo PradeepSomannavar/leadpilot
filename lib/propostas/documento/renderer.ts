@@ -14,9 +14,10 @@ export interface DocumentoRenderizado {
   variaveisFaltando: string[];
 }
 
-/** Uma condicional só aparece sozinha (sem `required`) quando tem PELO MENOS
- * UM dado — spec §7 item 3. Descoberto varrendo o próprio `body`, já que o
- * modelo não declara variáveis por seção (ver Global Constraints do plano). */
+/**
+ * Uma condicional só aparece sozinha (sem `required`) quando tem PELO MENOS
+ * UM dado — spec §7 item 3.
+ */
 function condicionalTemAlgumDado(secao: SecaoDoModelo, dados: Record<string, unknown>): boolean {
   const caminhos = extrairVariaveis(secao.body);
   if (caminhos.length === 0) return true; // seção condicional sem variável nenhuma: sempre aparece.

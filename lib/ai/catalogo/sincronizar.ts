@@ -1,33 +1,4 @@
-/**
- * A REGRA da sincronização do catálogo. Sem HTTP, sem Supabase — só a decisão.
- *
- * O que ela decide: dada a lista que veio da origem e a lista que está no
- * banco, o que INSERIR, o que ATUALIZAR e o que marcar como OBSOLETO.
- *
- * ## As três garantias que essa decisão precisa dar
- *
- * **Não pisar no que é de outro dono.** `ai_models` mistura linhas semeadas por
- * migration (`source = 'manual'`) com as sincronizadas. Um sincronizador que
- * varresse a tabela inteira apagaria a curadoria que veio nas migrations — e o
- * operador perderia os defaults recomendados sem nunca saber por quê. Por isso
- * toda decisão é escopada a `source = <a fonte desta execução>`.
- *
- * **Sumir da origem é depreciar, nunca apagar.** A linha continua referenciada
- * pelo histórico de custo; um DELETE faria o relatório do mês passado perder o
- * preço com que a conta foi somada. `deprecated_at` some da tela e preserva a
- * contabilidade.
- *
- * **Voltar à origem é ressuscitar.** Modelo depreciado que reaparece precisa
- * voltar a ser oferecido — sem isso, uma indisponibilidade momentânea da origem
- * enterraria permanentemente metade do catálogo, e o operador veria a lista
- * encolher sozinha sem explicação.
- *
- * ## Por que uma função pura e não um `upsert` direto
- *
- * O `upsert` sabe gravar, não sabe decidir. As três garantias acima são regra
- * de negócio, e regra que vive dentro de uma query só é exercitável com um
- * banco de pé — que é como se chega a "testo depois".
- */
+/** A REGRA da sincronização do catálogo. Sem HTTP, sem Supabase — só a decisão. */
 import type { LinhaDeCatalogo } from "./openrouter";
 
 /** O que o banco já tem, para a fonte desta execução. */
@@ -48,12 +19,6 @@ export interface PlanoDeSincronizacao {
 /**
  * Quando a origem devolve MENOS que esta fração do que já conhecíamos, a
  * execução é abortada em vez de depreciar em massa.
- *
- * Não é paranoia: a origem já respondeu lista parcial durante incidente, e o
- * desfecho de acreditar nela seria o operador abrindo o painel e encontrando o
- * catálogo vazio, sem nada na tela explicando que foi um soluço de rede de
- * cinco minutos. Recusar a rodada custa um catálogo desatualizado até a próxima
- * — recuperável e silencioso; aceitar custa a confiança na tela.
  */
 export const PISO_DE_SANIDADE = 0.5;
 

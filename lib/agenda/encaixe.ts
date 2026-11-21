@@ -1,29 +1,4 @@
-/**
- * O ENCAIXE EM FILA — A VAGA QUE ABRIU VAI PARA UMA PESSOA POR VEZ.
- *
- * ─── Por que em fila, e não "manda para todos e quem responder primeiro leva"
- * ──────────────────────────────────────────────────────────────────────────
- *
- * Dois respondem SIM e um ouve "já foi". Segurando a vaga para UM por vez, o
- * produto nunca promete o que não pode cumprir — e o mecanismo de "solta no
- * prazo" já existe nesta base (`pending_expires_after_minutes`, a varredura de
- * `agenda-expira-pendentes`). O que este arquivo acrescenta é a ORDEM e a
- * passagem para o próximo.
- *
- * ─── A vaga segurada é um compromisso `pending` DE VERDADE ────────────────
- *
- * Não é um estado paralelo: `pending` já ocupa o horário (some da lista de
- * livres e recusa uma segunda marcação no mesmo instante) e já tem prazo. Um
- * segundo mecanismo de reserva divergiria do primeiro no primeiro conserto, e o
- * sintoma seria o agente oferecendo um horário que a tela mostra ocupado.
- *
- * ─── A ordem da oferta ────────────────────────────────────────────────────
- *
- * `podeAvisar` vem ANTES de segurar: quem está fora da janela do canal ou sem
- * conversa não recebe vaga presa por uma mensagem que não vai sair. O aviso
- * passa pelo caminho de saída que já existe, e quando ele não sai a vaga é
- * solta na hora e a fila segue.
- */
+/** O ENCAIXE EM FILA — A VAGA QUE ABRIU VAI PARA UMA PESSOA POR VEZ. */
 import type {
   ConfigDaListaDeEspera,
   InscricaoNaEspera,
@@ -69,8 +44,7 @@ export type DesfechoDaOferta =
 
 /**
  * A porta do banco. Uma interface só com o que a decisão precisa, porque o fluxo
- * (oferecer → aceitar/recusar/vencer → próximo) é o que se quer provar passo a
- * passo; a atomicidade e a concorrência são provadas em Postgres, nos invariantes.
+ * (oferecer → aceitar/recusar/vencer → próximo) é o que se quer provar passo a …
  */
 export interface PortaDoEncaixe {
   /** Os prazos da organização. `null` = recurso desligado ou sem prazos escolhidos. */
@@ -113,13 +87,7 @@ export type ResultadoDaOferta =
       motivo: "desligada" | "vaga_indisponivel" | "sem_candidato" | "vaga_perto_demais" | "vaga_ja_ocupada";
     };
 
-/**
- * A vaga abriu: chama a primeira pessoa da fila que cabe e pode ser avisada.
- *
- * `fimDaVaga` é o fim do buraco original. Numa vaga que passa de mão em mão, o
- * compromisso solto tem só a duração do serviço do anterior, e ler o fim dele
- * encolheria a vaga a cada recusa.
- */
+/** A vaga abriu: chama a primeira pessoa da fila que cabe e pode ser avisada. */
 export async function oferecerVagaQueAbriu(
   porta: PortaDoEncaixe,
   entrada: { organizationId: string; appointmentId: string; agora: Date; fimDaVaga?: Date },
@@ -187,17 +155,7 @@ export type ResultadoDaAceitacao =
       motivo: "sem_oferta" | "oferta_vencida" | "contato_indisponivel" | "vaga_perdida";
     };
 
-/**
- * A pessoa disse SIM.
- *
- * `confirmar` é a porta de alteração da agenda, a mesma do `crm_confirm_appointment`
- * e da tela: é ela que serializa a corrida com o cancelamento, pela revisão do
- * compromisso, e é ela que cobra a aprovação humana do serviço que a exige. Devolve
- * `false` quando o compromisso já não pode ser confirmado.
- *
- * ⚠️ OFERTA VENCIDA NÃO É ACEITA, mesmo com o SIM na mão. Entre o vencimento e a
- * resposta, a varredura pode já ter soltado o horário e chamado o próximo.
- */
+/** A pessoa disse SIM. */
 export async function aceitarEncaixe(
   porta: PortaDoEncaixe,
   entrada: { organizationId: string; esperaId: string; agora: Date },
@@ -225,16 +183,7 @@ export interface ResultadoDaRecusa {
   proximo: ResultadoDaOferta | null;
 }
 
-/**
- * A pessoa disse NÃO (ou a equipe tirou a oferta).
- *
- * A ordem aqui também é a garantia: **soltar → oferecer ao próximo → só então
- * devolver esta inscrição à fila**. Se a reativação viesse primeiro, a mesma
- * pessoa seria escolhida de novo para a mesma vaga.
- *
- * `definitivo` é "não quero mais encaixe" (a inscrição vira `cancelled`); sem
- * ele, a pessoa volta para a fila e continua valendo para outras vagas.
- */
+/** A pessoa disse NÃO (ou a equipe tirou a oferta). */
 export async function recusarEncaixe(
   porta: PortaDoEncaixe,
   entrada: { organizationId: string; esperaId: string; definitivo: boolean; agora: Date },
@@ -273,12 +222,7 @@ export interface ResultadoDaVarredura {
   reoferecidas: number;
 }
 
-/**
- * O prazo venceu sem resposta: solta a vaga e chama o próximo.
- *
- * Uma vaga vencida que não acha próximo volta a ser horário livre, e isso é o
- * desfecho desejado: melhor vazia e disponível do que presa.
- */
+/** O prazo venceu sem resposta: solta a vaga e chama o próximo. */
 export async function vencerOfertas(
   porta: PortaDoEncaixe,
   entrada: { organizationId: string; agora: Date },

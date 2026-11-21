@@ -1,9 +1,6 @@
 /**
  * LGPD export collector — aggregates all personal data the CRM holds about
  * one contact (Art. 18 II — direito de acesso).
- *
- * CLAUDE.md §LGPD: every query filters `organization_id` programmatically
- * (admin client bypasses RLS). PII is NEVER logged — only ids and counts.
  */
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,9 +23,7 @@ import { maskPhone } from "@/lib/lgpd/mask";
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import type { Json } from "@/lib/database.types";
 
-// ---------------------------------------------------------------------------
 // Public types
-// ---------------------------------------------------------------------------
 
 export interface ContactSnapshot {
   id: string;
@@ -36,11 +31,7 @@ export interface ContactSnapshot {
   display_name: string | null;
   /**
    * O nome que a equipe salvou na agenda do celular (PR #2439). Só a equipe o
-   * vê na tela, mas é dado pessoal do titular: a anonimização o apaga
-   * (`trg_contato_anonimizado_esquece_a_agenda`), então o `data.json` o leva.
-   * Quem RECEBE o `data.json` é o titular fora do Brasil: o worker só assina a
-   * ligação dele quando o país não é o padrão (`lgpd-export-worker.ts`). No
-   * Brasil o arquivo fica guardado sem ser enviado, e o PDF não lê este campo.
+   * vê na tela, mas é dado pessoal do titular:
    */
   address_book_name: string | null;
   /**
@@ -70,14 +61,12 @@ export interface ContactSnapshot {
   first_service_at: string | null;
   /**
    * Os telefones EXTRAS da ficha (Spec 31, B1), com o `lid` do WhatsApp de cada
-   * número. Ausente quando a ficha não tem extra: o `data.json` dela sai como saía
-   * antes (a chave só aparece quando há o que entregar).
+   * número. Ausente quando a ficha não tem extra:
    */
   additional_phones?: ContactPhoneSnapshot[];
   /**
    * Campos personalizados — onde os roteiros de atendimento gravam o que o
-   * cliente respondeu (CPF inclusive). A anonimização já os zera; sem esta
-   * linha o titular pedia acesso e não recebia o que o roteiro coletou.
+   * cliente respondeu (CPF inclusive). A anonimização já os zera;
    */
   custom_fields: Record<string, unknown>;
   /** Para o PDF: rótulo da pergunta + valor, sem o CPF (ver `campos-personalizados.ts`). */
@@ -125,11 +114,7 @@ export interface MessageRow {
   has_media: boolean;
   /**
    * Transcrição do áudio / texto extraído da mídia (OCR de imagem) que a IA
-   * leu (migration 0497). A anonimização o APAGA quando o titular pede
-   * eliminação (#1989/#1990); o Art. 18 II exige o oposto — quem pede os
-   * próprios dados recebe o texto que a organização leu da mídia dele. O
-   * binário nunca vai no pacote (só `has_media`); sem esta coluna o export não
-   * trazia nem o texto que a IA efetivamente processou.
+   * leu (migration 0497).
    */
   media_derived_text: string | null;
   sent_at: string | null;
@@ -168,11 +153,6 @@ export interface ActivityRow {
 /**
  * A proposta de campo lida num documento do negócio (`lead_field_proposals`,
  * migration 0772).
- *
- * Entra porque a anonimização a REDIGE: `trecho`, `valor_proposto` e
- * `valor_anterior` são conteúdo do documento de quem pediu o acesso. Sem esta
- * coleta, o Art. 18 II devolveria um export sem exatamente o dado que a casa
- * apaga — e a régua de `lgpd-exporta-o-que-redige` reprova por isso.
  */
 export interface LeadFieldProposalRow {
   id: string;
@@ -188,18 +168,10 @@ export interface LeadFieldProposalRow {
   decided_at: string | null;
 }
 
-/**
- * O resumo que o agente guarda sobre o titular (`lead_checkpoints`).
- *
- * Entra porque a anonimização o REDIGE (migration 0391): o resumo corrido, os
- * compromissos e a próxima ação são texto que o modelo escreveu SOBRE a pessoa,
- * e o que se apaga a pedido do titular é o que se entrega a pedido dele.
- */
+/** O resumo que o agente guarda sobre o titular (`lead_checkpoints`). */
 /**
  * Os acessos que o titular deu a servidores MCP externos (OAuth por contato,
- * migration 9095): os pedidos de autorização (apagados na anonimização) e as
- * credenciais. Entra o QUE ele autorizou, a quem e quando — nunca o token, o
- * `code_verifier` nem o `state`, que são segredo e não dado dele.
+ * migration 9095):
  */
 export interface AcessoMcpRow {
   servidor_id: string;
@@ -220,17 +192,7 @@ export interface CheckpointRow {
   created_at: string;
 }
 
-/**
- * Vínculo do titular com um grupo de WhatsApp (migration 0482).
- *
- * A FK `channel_session_groups.contact_id` só aponta para o CONTATO PLACEHOLDER
- * do grupo (`contacts.kind = 'whatsapp_group'`), nunca para uma pessoa real — é
- * por isso que a redação (`fn_lgpd_cascade_redact_contact`) nulifica `subject`
- * comentando explicitamente que "nulificar não perde nada operacional: número,
- * conversa e liga/desliga ficam". Este bloco espelha a mesma chave
- * (`contact_id = p_contact_id`): quando o titular do pedido É o placeholder do
- * grupo, o Art. 18 II entrega o mesmo `subject` que a anonimização apagaria.
- */
+/** Vínculo do titular com um grupo de WhatsApp (migration 0482). */
 export interface ChannelSessionGroupRow {
   id: string;
   group_chat_id: string;
@@ -240,16 +202,7 @@ export interface ChannelSessionGroupRow {
   created_at: string;
 }
 
-/**
- * Compromisso da agenda do titular.
- *
- * As colunas são as MESMAS que a migration 0184 redige ao anonimizar — e não é
- * coincidência: o que se apaga a pedido do titular é exatamente o que se
- * entrega a pedido dele. `starts_at`/`ends_at`/`status` a 0184 PRESERVA (é
- * registro de operação da clínica), e ainda assim entram aqui: o Art. 18 II é
- * sobre o que a organização sabe A RESPEITO DELE, e "houve consulta em tal dia"
- * é a informação mais legível que este export carrega.
- */
+/** Compromisso da agenda do titular. */
 export interface AppointmentRow {
   id: string;
   title: string | null;
@@ -270,14 +223,7 @@ export interface AppointmentRow {
 
 /**
  * O "quero encaixe" do titular na lista de espera (`calendar_waitlist`, módulo
- * opcional). Entra porque a seção de LGPD do módulo apaga `observacoes` na
- * anonimização: a redação e o export são as duas pontas da mesma regra.
- *
- * `janelas`, `antecedencia_minima_horas`, `urgencia` e `status` a redação
- * PRESERVA (parâmetro de operação, não identificação) e ainda assim entram: "eu
- * pedi encaixe para tal semana, com tal urgência, e fui atendido" é informação a
- * respeito dele. `owner_user_id` e `created_by_user_id` ficam de fora: são a
- * equipe, não ele.
+ * opcional).
  */
 export interface WaitlistRow {
   id: string;
@@ -298,19 +244,7 @@ export interface WaitlistRow {
   updated_at: string;
 }
 
-/**
- * A comanda do titular (migrations 0350-0359).
- *
- * Entra porque a anonimização APAGA: a 0359 pôs `sales` na cascata de redação
- * (`notes`, `cancel_reason`, `reverse_reason`), e neste repo redigir e exportar
- * andam juntos. Valor, forma de pagamento e datas a cascata PRESERVA — é
- * registro financeiro da organização —, e ainda assim entram aqui pela mesma
- * razão que `starts_at` da agenda entra: "gastei tanto, em tal dia, pago
- * assim" é informação a respeito dele, e é a mais legível deste bloco.
- *
- * Os ITENS não entram: `sale_items.description` é o nome do serviço, não dado
- * de pessoa, e a cascata não o toca — as duas pontas continuam espelhadas.
- */
+/** A comanda do titular (migrations 0350-0359). */
 export interface SaleRow {
   id: string;
   number: number;
@@ -324,14 +258,7 @@ export interface SaleRow {
   created_at: string;
 }
 
-/**
- * Proposta comercial SOBRE a pessoa.
- *
- * A migration 0477 liga `destinatario_nome`, `briefing_json` e
- * `resumo_comercial` à cascata de anonimização, e este bloco é a outra
- * metade — o que se apaga a pedido do titular é o que se entrega a pedido
- * dele.
- */
+/** Proposta comercial SOBRE a pessoa. */
 export interface ProposalRow {
   id: string;
   numero: number | null;
@@ -347,33 +274,14 @@ export interface ProposalRow {
   resumo_comercial: string | null;
   /**
    * Houve um PDF gerado e enviado. O ARQUIVO não vai no pacote — mesma regra
-   * de `has_media` das mensagens: o titular o recebeu no WhatsApp, e a
-   * anonimização o expurga do Storage (0477). O caminho interno não sai.
+   * de `has_media` das mensagens:
    */
   tem_pdf: boolean;
   created_at: string;
 }
 
-/**
- * Tarefa combinada SOBRE a pessoa (migration 0210).
- *
- * ⚠️ ESTE BLOCO NASCEU COM A OUTRA METADE, e não depois dela. A migration liga o
- * trigger `trg_redigir_tarefas_ao_anonimizar`, que troca `title` e apaga
- * `description` quando o titular pede apagamento — e neste repo redigir e
- * exportar sempre andam juntos: o que se apaga a pedido do titular é o que se
- * entrega a pedido dele. Foi assim que `calendar_appointments` e
- * `webhook_lead_captures` chegaram aqui, as duas depois do fato, achadas por
- * `tests/unit/lgpd-exporta-o-que-redige.test.ts`.
- *
- * `due_date`, `status` e `priority` vão junto porque o titular tem direito a
- * saber não só que a empresa escreveu algo sobre ele, mas quando ela combinou
- * agir — que é a informação que dá sentido ao texto.
- */
-/**
- * Mensagem de texto agendada para o titular (migration 9336, #3118). O texto é
- * escrito PARA ele e a anonimização o apaga, então o pedido de acesso o entrega,
- * com o horário e o desfecho (agendada, encaminhada, falhou, cancelada).
- */
+/** Tarefa combinada SOBRE a pessoa (migration 0210). */
+/** Mensagem de texto agendada para o titular (migration 9336, #3118). */
 export interface ScheduledMessageRow {
   id: string;
   title: string | null;
@@ -392,19 +300,7 @@ export interface TaskRow {
   priority: string;
 }
 
-/**
- * Captação por webhook — de onde a pessoa veio.
- *
- * ⚠️ ESTA NÃO É DA ENTREGA DO CALENDÁRIO. Ela apareceu porque o gate novo
- * (`tests/unit/lgpd-exporta-o-que-redige.test.ts`) DERIVA a lista das duas
- * pontas em vez de escrevê-la: a mesma classe de defeito tinha duas instâncias,
- * e a segunda ninguém sabia que existia. Uma allowlist fixa teria fechado só a
- * que eu já conhecia.
- *
- * As colunas são exatamente as que `fn_redigir_captacoes_do_contato_anonimizado`
- * zera — inclusive `remote_ip` e `user_agent`, que a LGPD trata como dado
- * pessoal e que a organização guarda a respeito do titular.
- */
+/** Captação por webhook — de onde a pessoa veio. */
 export interface CaptureRow {
   id: string;
   source_name: string | null;
@@ -419,14 +315,7 @@ export interface CaptureRow {
   received_at: string;
 }
 
-/**
- * Contrato de honorários (advocacia) — módulo opcional, ADR-0002 D8: todo
- * módulo com dados declara sua seção de export, mesmo sem estar na cascata de
- * redação (achado da revisão do PR #1578). O vínculo é `lead_id`, não
- * `contact_id` direto — o contrato pertence ao CASO, não à pessoa em geral —
- * por isso deriva dos ids de `leads` já coletados acima, e não de uma consulta
- * própria por contato.
- */
+/** Contrato de honorários (advocacia) — módulo opcional, ADR-0002 D8: */
 export interface HonorariosContratoRow {
   id: string;
   lead_id: string | null;
@@ -477,13 +366,7 @@ export interface AppointmentNoticeRow {
   resolved_at: string | null;
 }
 
-/**
- * Um caso aberto pela IA sobre o titular — o que ela entendeu quando travou.
- *
- * O vínculo é pela CONVERSA: `agent_cases` não tem FK para `contacts`. `kind`
- * (migration 0248) fica fora da projeção porque `lib/database.types.ts` ainda
- * não o conhece, e selecionar coluna que o tipo não tem é erro de compilação.
- */
+/** Um caso aberto pela IA sobre o titular — o que ela entendeu quando travou. */
 export interface CaseRow {
   id: string;
   conversation_id: string;
@@ -511,15 +394,7 @@ export interface CaseEventRow {
 
 /**
  * Uma mensagem da conversa INTERNA da equipe com a IA sobre um caso do titular
- * (migration 0281). O que se apaga a pedido dele é o que se entrega a pedido
- * dele: `body` está na cascata de redação, logo a tabela tem de ser visitada
- * aqui — é o que `tests/unit/lgpd-exporta-o-que-redige.test.ts` cobra.
- *
- * O vínculo é a FK DIRETA `contact_id`, e não a conversa: ela existe nesta
- * tabela exatamente para isso.
- *
- * Coletada, mas FORA do `data.json` que o titular recebe: é conversa interna da
- * equipe (doc 103, A — `lib/lgpd/copia-do-titular.ts`).
+ * (migration 0281).
  */
 export interface CaseChatMessageRow {
   id: string;
@@ -531,19 +406,7 @@ export interface CaseChatMessageRow {
   created_at: string;
 }
 
-/**
- * Uma passagem do atendimento automático para uma pessoa (migration 0291).
- *
- * O que se apaga a pedido do titular é o que se entrega a pedido dele: as quatro
- * colunas de texto estão na cascata de redação, logo a tabela tem de ser
- * visitada aqui — é o que `tests/unit/lgpd-exporta-o-que-redige.test.ts` cobra,
- * derivando as duas pontas da fonte.
- *
- * O vínculo é a FK DIRETA `contact_id`. As colunas de OPERAÇÃO entram junto
- * (`motor`, `origem`, `motivo_codigo`, o par do aviso e o do reconhecimento):
- * o titular tem direito de saber não só o que escreveram sobre ele, mas que a
- * conversa dele foi passada a uma pessoa, por quê, e quando alguém assumiu.
- */
+/** Uma passagem do atendimento automático para uma pessoa (migration 0291). */
 export interface PassagemDeAtendimentoRow {
   id: string;
   conversation_id: string;
@@ -565,14 +428,6 @@ export interface PassagemDeAtendimentoRow {
 /**
  * O registro de que a equipe foi (ou não foi) avisada no WhatsApp sobre um caso
  * do titular — migration 0292.
- *
- * ⚠️ `destino` entra MASCARADO. Ele é o telefone de um FUNCIONÁRIO, não do
- * titular: entregá-lo inteiro num relatório do Art. 18 II trocaria o dado
- * pessoal de uma pessoa pelo de outra. O que o titular tem direito de saber é
- * QUE houve um aviso sobre o atendimento dele, quando, e se chegou.
- *
- * O corpo do aviso não aparece porque ele NÃO É GUARDADO — a tabela tem só o
- * resumo criptográfico, e um hash não reidentifica ninguém.
  */
 export interface AvisoDeCasoEntregaRow {
   id: string;
@@ -637,12 +492,7 @@ export interface MetaCtwaClickRow {
   created_at: string;
 }
 
-/**
- * Uma campanha que falou com este titular (migration 0374).
- *
- * O texto vai junto porque é o que foi DITO a ele; o telefone não, porque ele já
- * está no bloco do contato e repeti-lo só multiplica PII no arquivo entregue.
- */
+/** Uma campanha que falou com este titular (migration 0374). */
 export interface CampaignRecipientRow {
   id: string;
   campaign_id: string;
@@ -660,11 +510,6 @@ export interface CampaignRecipientRow {
 /**
  * Uma linha da lista de exclusão de campanhas que aponta para este titular
  * (migration 0375).
- *
- * O hash do telefone NÃO entra: ele não diz nada a quem lê e não é dado que o
- * titular reconheça. O que entra é o fato — "este número está fora das
- * campanhas desde tal dia, por tal motivo" —, que é exatamente a informação
- * dele que a organização guarda.
  */
 export interface CampaignSuppressionRow {
   id: string;
@@ -676,8 +521,7 @@ export interface CampaignSuppressionRow {
 
 /**
  * O que o relatório entrega além do corpo do documento — o art. 15.º, n.º 1
- * alínea a alínea (issue #2340). Os valores VARIÁVEIS moram aqui; o texto fixo
- * da lei (al. e) e a linha do n.º 3 vêm de `lib/legal/art15.ts` no render.
+ * alínea a alínea (issue #2340). Os valores VARIÁVEIS moram aqui;
  */
 export interface Art15NoDocumento {
   /** a) finalidades do tratamento — preenchido pelo responsável. */
@@ -700,8 +544,7 @@ export interface ExportPayload {
   organization_id: string;
   /**
    * Razão social do CONTROLADOR (`organizations.legal_name`, `NOT NULL` em
-   * `supabase/baseline.sql:1749`). É o que o rodapé do relatório imprime — e é
-   * de propósito que NÃO é a marca: ver `lib/lgpd/pdf-renderer.tsx`.
+   * `supabase/baseline.sql:1749`).
    */
   organization_legal_name: string;
   /** Nome fantasia. Não vai para o rodapé; existe para o JSON do export. */
@@ -710,31 +553,22 @@ export interface ExportPayload {
   dpo_email: string | null;
   /**
    * A lei que o documento de acesso cita, pronta (`LGPD Art. 18, II (Lei nº
-   * 13.709/2018)`), ou `null` quando o país da organização ainda não tem
-   * citação revisada (issue #1033). `null` NÃO cai para a lei brasileira: o
-   * documento responde a um direito legal do titular, e afirmar a lei de outro
-   * país é pior do que não citar artigo nenhum — o rodapé diz que não há
-   * citação revisada em vez de inventar uma.
+   * 13.709/2018)`), ou `null` quando o país da organização ainda não tem …
    */
   lei_citada: string | null;
   /**
    * Como o documento rotula a citação ("Direito exercido" em Portugal e,
-   * desde a issue #2344, no Brasil também). AUSENTE no Brasil — o
-   * renderizador lê o rótulo do PERFIL PADRÃO — para o `data.json` brasileiro
-   * sair igual byte a byte (doc 88).
+   * desde a issue #2344, no Brasil também).
    */
   lei_rotulo?: string;
   /**
    * O papel do responsável pelos dados, no vocabulário do país: "Responsável
-   * pelo tratamento" em Portugal (RGPD art. 4.º, n.º 7). AUSENTE no Brasil —
-   * o renderizador usa o rótulo do PERFIL PADRÃO ("Controlador"), pela mesma
-   * régua do `lei_rotulo`: nenhuma chave nova no `data.json` brasileiro.
+   * pelo tratamento" em Portugal (RGPD art. 4.º, n.º 7).
    */
   papel_controlador?: string;
   /**
    * O papel de quem recebe os pedidos do titular: "Encarregado da proteção de
-   * dados" em Portugal (RGPD art. 37.º). Ausente no Brasil, que segue com
-   * "Encarregado (DPO)" pelo perfil padrão.
+   * dados" em Portugal (RGPD art. 37.º).
    */
   papel_encarregado?: string;
   /**
@@ -744,27 +578,17 @@ export interface ExportPayload {
   fuso?: string;
   /**
    * As alíneas a), c), d), e), f) e h) do art. 15.º, n.º 1, e a declaração da
-   * cópia do n.º 3 (issue #2340). AUSENTE no Brasil e em país sem
-   * autoridade revisada no perfil — mesma régua do `lei_rotulo`: a lista do
-   * RGPD não é a da LGPD, e acrescentar a chave ao `data.json` brasileiro
-   * mudaria os fixtures byte a byte do doc 88.
+   * cópia do n.º 3 (issue #2340).
    */
   art15?: Art15NoDocumento;
   /**
    * TODAS as mensagens do titular — o que `messages_recent` (recorte de 100,
-   * a amostra do PDF) não entrega. Portugal pela cópia do art. 15.º, n.º 3
-   * (#2340); o Brasil pela declaração completa da LGPD (art. 19, II — doc 110,
-   * 2A, que solta só aqui a trava "byte a byte" do doc 88).
+   * a amostra do PDF) não entrega. Portugal pela cópia do art.
    */
   messages_completas?: MessageRow[];
   /**
    * As seções deste `data.json` cuja consulta voltou no teto de linhas — pode
-   * haver mais registros do que os entregues. Lista vazia = nenhuma bateu no
-   * teto. Em todo país, junto de `messages_completas` (doc 110, 2A); fora do
-   * Brasil é a ressalva que o PDF cita na linha do n.º 3 (o PDF brasileiro não
-   * muda). Entra também a seção cuja PAGINAÇÃO foi interrompida por erro
-   * (#2576): o arquivo sai com o que chegou, e a lista é o que avisa o titular
-   * de que pode haver mais do que o entregue.
+   * haver mais registros do que os entregues.
    */
   secoes_no_limite?: string[];
   /** O rótulo do documento do titular no país ("CPF", "Documento"). */
@@ -779,9 +603,7 @@ export interface ExportPayload {
   leads: LeadRow[];
   /**
    * Módulo opcional de honorários (advocacia, ADR-0002). Vazio nas instalações
-   * que não o instalaram, ou quando o titular não tem contrato — nunca ausente:
-   * campo obrigatório é o que faz um caminho de export novo não compilar se
-   * esquecer, a mesma razão de `case_chat_messages`.
+   * que não o instalaram, ou quando o titular não tem contrato — nunca ausente …
    */
   honorarios_contratos: HonorariosContratoRow[];
   honorarios_parcelas: HonorariosParcelaRow[];
@@ -798,9 +620,7 @@ export interface ExportPayload {
   appointments: AppointmentRow[];
   /**
    * A inscrição do titular na lista de espera (módulo opcional). Ausente quando
-   * vazia — a cópia de quem nunca pediu encaixe não ganha uma chave a mais —,
-   * e nunca ausente de propósito: quem tem inscrição precisa receber a linha
-   * cujo `observacoes` a anonimização apaga.
+   * vazia — a cópia de quem nunca pediu encaixe não ganha uma chave a mais …
    */
   calendar_waitlist?: WaitlistRow[];
   sales: SaleRow[];
@@ -808,93 +628,46 @@ export interface ExportPayload {
   tasks: TaskRow[];
   /**
    * Mensagens agendadas (migration 9336). Presente só quando há linha, como
-   * `calendar_waitlist`: o data.json de quem não tem agendamento fica byte a
-   * byte o de antes (fixtures de `lgpd-texto-segue-o-pais.test.tsx`).
+   * `calendar_waitlist`:
    */
   scheduled_messages?: ScheduledMessageRow[];
   webhook_captures: CaptureRow[];
   audit_log_extract: AuditRow[];
   meeting_deliveries: MeetingDeliveryRow[];
   appointment_notices: AppointmentNoticeRow[];
-  /**
-   * Chamadas de voz (migration 0232).
-   *
-   * Entra porque a anonimização APAGA: a 0235 pôs `voice_calls` na cascata de
-   * redação, e o que se apaga a pedido do titular é o que se entrega a pedido
-   * dele. Sem este bloco o relatório dizia "houve uma atividade de chamada" na
-   * linha do tempo e não mostrava chamada nenhuma — export incoerente com o
-   * próprio cascade.
-   */
+  /** Chamadas de voz (migration 0232). */
   voice_calls: VoiceCallRow[];
   prospecting_candidates: ProspectingCandidateRow[];
   /**
    * O registro por clique é apagado na anonimização (0806), então também entra
-   * no acesso. Ausente quando vazio para preservar a cópia anterior de quem
-   * não tem cliques; tokens de claim e detalhes internos não são coletados.
+   * no acesso.
    */
   meta_ctwa_click_dispatches?: MetaCtwaClickRow[];
-  /**
-   * Casos, linha do tempo do caso e demandas (migration 0280).
-   *
-   * Entram pelo mesmo motivo de `voice_calls`: a 0280 pôs as três na cascata de
-   * redação, e o que se apaga a pedido do titular é o que se entrega a pedido
-   * dele. Sem os três blocos, o relatório mostrava a conversa e as mensagens e
-   * não mencionava que o atendimento tinha parado, o que a IA entendeu do
-   * problema dele, nem quem da equipe respondeu — que é a parte em que uma
-   * pessoa identificável é DESCRITA por máquina.
-   */
+  /** Casos, linha do tempo do caso e demandas (migration 0280). */
   cases: CaseRow[];
   case_events: CaseEventRow[];
   demandas: DemandaRow[];
   /**
    * O que a equipe PERGUNTOU à IA sobre os casos do titular, e o que ela
-   * respondeu. Obrigatório, não opcional: campo obrigatório faz um caminho de
-   * export novo NÃO COMPILAR se esquecer, que é a única sincronia que não
-   * depende de memória humana.
+   * respondeu. Obrigatório, não opcional:
    */
   case_chat_messages: CaseChatMessageRow[];
   /**
    * As passagens do atendimento dele para uma pessoa. Obrigatório, não
-   * opcional, pela mesma razão do campo acima: campo obrigatório faz um caminho
-   * de export novo NÃO COMPILAR se esquecer, que é a única sincronia que não
-   * depende de memória humana.
+   * opcional, pela mesma razão do campo acima:
    */
   passagens: PassagemDeAtendimentoRow[];
   avisos_de_caso: AvisoDeCasoEntregaRow[];
-  /**
-   * Campanhas que falaram com o titular (migration 0375).
-   *
-   * Entra pelo mesmo motivo de `voice_calls`: o trigger
-   * `trg_redigir_campanhas_anonimizado` APAGA o texto e o telefone destas linhas
-   * quando ele pede anonimização, e o que se apaga a pedido dele é o que se
-   * entrega a pedido dele (Art. 18 II). Sem este bloco, alguém que recebeu uma
-   * prospecção pediria acesso e não veria a mensagem que recebeu.
-   */
+  /** Campanhas que falaram com o titular (migration 0375). */
   campaign_recipients: CampaignRecipientRow[];
-  /**
-   * Lista de exclusão de campanhas (migration 0375).
-   *
-   * Entra pelo mesmo motivo das demais: o trigger
-   * `trg_redigir_exclusoes_anonimizado` APAGA o vínculo e os últimos dígitos
-   * quando o titular pede anonimização, e o que se apaga a pedido dele é o que
-   * se entrega a pedido dele (Art. 18 II).
-   */
+  /** Lista de exclusão de campanhas (migration 0375). */
   campaign_suppressions: CampaignSuppressionRow[];
   /**
    * Grupos de WhatsApp vinculados ao titular (migration 0482) — ver o
-   * docstring de `ChannelSessionGroupRow`. Obrigatório, não opcional, pela
-   * mesma razão de `case_chat_messages`: campo obrigatório faz um caminho de
-   * export novo NÃO COMPILAR se esquecer.
+   * docstring de `ChannelSessionGroupRow`.
    */
   channel_session_groups: ChannelSessionGroupRow[];
-  /**
-   * Mensagens que o titular escreveu em GRUPOS de WhatsApp (migration 0482).
-   * Moram na conversa do placeholder do grupo, não na dele, então
-   * `messages_recent` não as vê. Casadas pelo autor em `metadata.group_sender`
-   * — telefone (grafias com e sem o nono dígito) ou lid (`contacts.wa_lid`) —,
-   * a mesma chave que a anonimização usa em `fn_redigir_conversas_ao_anonimizar`.
-   * Só alcança quem JÁ É contato: o participante sem ficha não tem titular.
-   */
+  /** Mensagens que o titular escreveu em GRUPOS de WhatsApp (migration 0482). */
   group_messages_authored: MessageRow[];
   /** Rascunhos escritos PARA o titular por outro sistema (0419), apagados na
    *  anonimização. Opcional como `reply_drafts`: o tipo é montado à mão nos testes de PDF. */
@@ -908,18 +681,7 @@ export interface ExportPayload {
   }>;
   /**
    * Notas internas das conversas do titular (#1863, F3) — o texto que a equipe
-   * escreveu SOBRE ele e a mídia que anexou junto. Sem FK para `contacts` (só
-   * para `conversations`), nenhuma outra leitura alcançaria a tabela; é o mesmo
-   * motivo de `conversation_drafts`. A migration 0483 redige `body`, zera
-   * `media_storage_path`/`media_mime`/`media_size_bytes` e enfileira o arquivo
-   * com o bucket `internal-media` quando ele pede anonimização — o que se apaga
-   * a pedido dele é o que se entrega a pedido dele (Art. 18 II). A mídia vem
-   * como METADADO (caminho, MIME, bytes): o export é `data.json` + `report.pdf`,
-   * e nenhum binário trafega por ele.
-   *
-   * No `data.json` que o titular recebe (`lib/lgpd/copia-do-titular.ts`):
-   * fora no Brasil, por ser nota da equipe (doc 103, A); em Portugal vão só
-   * `body` e `created_at` — sem o nome de quem escreveu nem o anexo (doc 110, 3A).
+   * escreveu SOBRE ele e a mídia que anexou junto.
    */
   conversation_notes?: Array<{
     id: string;
@@ -946,14 +708,11 @@ export interface ExportPayload {
   }>;
   /**
    * Memória da IA sobre o titular (#1957): `lead_notes` guarda `headline` +
-   * `body` — o nome e trechos do que a pessoa escreveu. A cascata redige os
-   * dois quando ele pede anonimização; o que se apaga a pedido dele é o que se
-   * entrega a pedido dele (Art. 18 II). Mesmo escopo da cascata: org + contato.
+   * `body` — o nome e trechos do que a pessoa escreveu.
    */
   /**
    * Anexos dos negócios dele (#3229): o documento que ele mandou (voucher,
-   * comprovante) é dado dele, e a cascata o apaga a pedido dele — então sai aqui
-   * a pedido dele. Vai o registro (nome, tipo, tamanho, data), não o binário.
+   * comprovante) é dado dele, e a cascata o apaga a pedido dele — então sai aqui …
    */
   lead_attachments?: Array<{
     id: string;
@@ -973,10 +732,7 @@ export interface ExportPayload {
   }>;
   /**
    * Registro de execução da IA (#1957): de `ai_agent_runs.tool_calls` (jsonb)
-   * saem só o nome e os argumentos de cada ferramenta — nome do titular e
-   * trechos do que escreveu. O `result` e o texto do passo ficam de fora
-   * (podem trazer dado de OUTROS contatos; ver `toolCallsParaOTitular`).
-   * Redigido na cascata; entregue no acesso. Org + contato.
+   * saem só o nome e os argumentos de cada ferramenta — nome do titular e …
    */
   ai_agent_runs?: Array<{
     id: string;
@@ -985,8 +741,7 @@ export interface ExportPayload {
   }>;
   /**
    * Estado da lead (#1957): `lead_state.next_action` (texto) e `qualification`
-   * (jsonb) descrevem o titular por máquina. Redigidos na cascata; entregues
-   * no acesso. Org + contato.
+   * (jsonb) descrevem o titular por máquina. Redigidos na cascata;
    */
   lead_state?: Array<{
     id: string;
@@ -994,15 +749,7 @@ export interface ExportPayload {
     qualification: unknown;
     updated_at: string | null;
   }>;
-  /**
-   * Empresas e pessoas (migrations 0448/0449, metade B2B do #1621): a PESSOA
-   * para quem o contato aponta, os vínculos dela com empresas e as linhas de
-   * planilha que falaram dela. A 0449 redige as três quando o titular pede
-   * anonimização; o que se apaga a pedido dele é o que se entrega a pedido dele
-   * (Art. 18 II). Opcional como `reply_drafts`: o tipo é montado à mão nos
-   * testes de PDF, e quem vigia o esquecimento é
-   * `tests/unit/lgpd-exporta-o-que-redige.test.ts`, que lê o catálogo.
-   */
+  /** Empresas e pessoas (migrations 0448/0449, metade B2B do #1621): */
   b2b?: {
     pessoa: {
       id: string;
@@ -1041,9 +788,7 @@ export interface ExportPayload {
   }>;
 }
 
-// ---------------------------------------------------------------------------
 // collectExportData
-// ---------------------------------------------------------------------------
 
 interface CollectArgs {
   organizationId: string;
@@ -1053,20 +798,11 @@ interface CollectArgs {
   /**
    * O encarregado de dados da INSTALAÇÃO — o piso do da organização, já
    * RESOLVIDO por quem chama.
-   *
-   * Injetado, e não lido aqui, porque o coletor de LGPD tem de tocar o mínimo:
-   * `tests/invariants/agenda-meet-export.test.ts` exige que a coleta sem
-   * identificador visite APENAS `organizations`, e consultar a configuração da
-   * instalação acrescentaria uma tabela a toda coleta — inclusive à que não vai
-   * usar o valor. Quem chama já é assíncrono e já resolve outras coisas da
-   * instalação; resolver mais esta ali não custa visita nenhuma aqui.
    */
   dpoDaInstalacao?: string | null;
   /**
    * O país que quem chama JÁ resolveu (o worker, que manda o e-mail com o mesmo
-   * perfil). Quando vem, vale sobre o lido aqui: duas leituras do país divergem
-   * no dia em que só uma falhar e cair no Brasil — e o titular receberia o PDF
-   * com uma lei e o e-mail com outra. Ausente, o país é o lido com o controlador.
+   * perfil). Quando vem, vale sobre o lido aqui:
    */
   pais?: string | null;
 }
@@ -1074,8 +810,7 @@ interface CollectArgs {
 const RECENT_MESSAGES_LIMIT = 100;
 /**
  * Página da cópia COMPLETA do art. 15.º, n.º 3 (`messages_completas`). Só o
- * tamanho da requisição: o laço vai até a página vir vazia, então isto não é
- * teto — teto aqui seria a amostra de 100 com outro nome.
+ * tamanho da requisição:
  */
 const MENSAGENS_POR_PAGINA = 500;
 const AUDIT_LIMIT = 200;
@@ -1087,27 +822,21 @@ interface Controlador {
   dpo_email: string | null;
   /**
    * O país da organização (issue #1033). Lido JUNTO do controlador, na mesma
-   * consulta, porque é dele que saem a lei citada e o rótulo do documento: dois
-   * `select` na mesma linha divergem no dia em que um ganhar fallback e o outro
-   * não — e aqui a divergência sairia impressa num documento entregue a um
-   * titular, afirmando a lei de um país com o rótulo de outro.
+   * consulta, porque é dele que saem a lei citada e o rótulo do documento:
    */
   country: string | null;
   /** `organizations.timezone` (NOT NULL no schema); só sai no documento fora do BR. */
   timezone: string | null;
   /**
    * As alíneas a), c) e d) do art. 15.º que o RESPONSÁVEL preencheu em
-   * `organizations.settings.art15`. `null` em quem não preencheu — o
-   * documento imprime "não informado pelo controlador" (issue #2340).
+   * `organizations.settings.art15`.
    */
   art15: Art15DoControlador;
 }
 
 /**
  * Lê o controlador. NUNCA lança e nunca inventa: se a leitura falhar, os campos
- * saem vazios e o rodapé mostra o traço de campo ausente. Abortar o export
- * seria trocar um rodapé feio por um SLA legal de D+7 estourado; preencher com
- * o nome do produto seria escrever a entidade errada num documento jurídico.
+ * saem vazios e o rodapé mostra o traço de campo ausente.
  */
 async function lerControlador(
   admin: ReturnType<typeof createAdminClient>,
@@ -1145,16 +874,7 @@ async function lerControlador(
   };
 }
 
-/**
- * O que o titular recebe de `ai_agent_runs.tool_calls` (#1965): por passo, o
- * nome e os argumentos de cada ferramenta — o que o agente fez com o que a
- * pessoa escreveu. Saem o `result` de cada chamada e o `text` do passo (forma
- * em `lib/ai/runtime/serialize.ts`): o `result` de `crm_search_contacts` traz
- * nome, telefone e e-mail de até 50 OUTROS contatos, e o de
- * `crm_list_appointments` a agenda da organização — entregá-los seria dar ao
- * titular A o dado do titular B. O texto do modelo pode repetir esse resultado.
- * Passo já redigido pela cascata (`redacted: true`, sem `args`) sai como está.
- */
+/** O que o titular recebe de `ai_agent_runs.tool_calls` (#1965): */
 export function toolCallsParaOTitular(toolCalls: unknown): unknown[] {
   const passos = Array.isArray(toolCalls) ? (toolCalls as unknown[]) : [];
   return passos.map((p) => {
@@ -1213,25 +933,17 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // O país é lido UMA vez, logo depois do ponto que separa o caminho vazio do
-  // caminho com dado: as alíneas do art. 15.º e a cópia do n.º 3
-  // decidem aqui, e o renderizador decide pelo que veio no payload — duas
-  // leituras diferentes dariam ao titular um PDF que promete o que o
-  // `data.json` não entrega (mesma doutrina da leitura única do worker, doc 88).
+  // caminho com dado: as alíneas do art.
   const perfil = perfilDoPais(controlador.country);
   // Alínea h) do art. 15.º — lida dos agentes de IA NO AR da organização,
-  // DEPOIS do ponto que devolve o payload vazio: a coleta sem identificador
-  // visita só `organizations` (tests/invariants/agenda-meet-export), e é neste
-  // caminho que há pedido para entregar.
+  // DEPOIS do ponto que devolve o payload vazio:
   const decisoes_automatizadas =
     perfil.codigo === PAIS_PADRAO
       ? ""
       : await descreveDecisoesAutomatizadas(admin, organizationId, requestId);
 
   // Seções cuja consulta voltou no TETO de linhas (`.limit()`): pode haver mais
-  // do que o `data.json` entrega, e o titular tem de saber quais são. É o que
-  // impede o relatório de chamar a cópia de "completa" — ela não é, e paginar
-  // as dezenove seções seria trocar a ressalva por memória sem teto no worker.
-  // Sai em todo país (`corpoDaCopiaCompleta`, doc 110, 2A).
+  // do que o `data.json` entrega, e o titular tem de saber quais são.
   const secoes_no_limite: string[] = [];
   const conferirTeto = (secao: string, linhas: readonly unknown[] | null, teto: number) => {
     if ((linhas?.length ?? 0) >= teto && !secoes_no_limite.includes(secao)) secoes_no_limite.push(secao);
@@ -1262,8 +974,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
           ? (data.custom_fields as Record<string, unknown>)
           : {};
       // Os rótulos vêm das perguntas dos roteiros que o contato percorreu. Duas
-      // leituras planas (sem embed): o coletor também roda sobre clientes que
-      // só entendem coluna simples (tests/invariants/agenda-meet-export).
+      // leituras planas (sem embed):
       const grafos: unknown[] = [];
       const { data: inscricoes, error: inscricoesErr } = await admin
         .from("followup_enrollments")
@@ -1328,8 +1039,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // (9043) Os telefones extras da ficha, com o `lid` de cada número. Vêm ANTES da
-  // busca de mensagens de grupo, que casa pelo número e pelo `lid` de cada um. A
-  // consulta filtra organização e ficha: o cliente é o administrador (sem RLS).
+  // busca de mensagens de grupo, que casa pelo número e pelo `lid` de cada um.
   let telefonesExtras: ContactPhoneSnapshot[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1435,8 +1145,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   let messages_recent: MessageRow[] = [];
   /**
    * As mensagens da cópia — TODAS, em páginas de 500, e não as 100 de
-   * `RECENT_MESSAGES_LIMIT`. Em todo país: Portugal pelo art. 15.º, n.º 3
-   * (#2340), o Brasil pela declaração completa da LGPD (doc 110, 2A).
+   * `RECENT_MESSAGES_LIMIT`. Em todo país: Portugal pelo art.
    */
   let messages_completas: MessageRow[] | null = null;
   if (contactId) {
@@ -1471,8 +1180,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
 
     // Mensagens da cópia, em todo país. Páginas de 500 até a última vir vazia:
-    // limite fixo aqui seria entregar uma amostra com outro nome, que é
-    // exatamente o defeito da issue #2340.
     const completas: MessageRow[] = [];
     for (let de = 0; ; de += MENSAGENS_POR_PAGINA) {
       const { data, error } = await admin
@@ -1490,11 +1197,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
           error: error.message,
         });
         // Página falhou NO MEIO da paginação (#2576): o arquivo sai com as
-        // mensagens até aqui, e sem esta linha o titular receberia um arquivo
-        // PARCIAL calado — sem dizer que pode haver mais. Registrar a seção
-        // como incompleta é o que `secoes_no_limite` existe para; falhar o
-        // pedido inteiro trocaria um aviso por uma tentativa de novo que leria
-        // a mesma página que acabou de falhar.
+        // mensagens até aqui, e sem esta linha o titular receberia um arquivo …
         if (!secoes_no_limite.includes("messages_completas")) {
           secoes_no_limite.push("messages_completas");
         }
@@ -1554,18 +1257,12 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
   // Honorários — módulo opcional (ADR-0002/D8). Deriva dos ids de `leads` já
   // coletados: o contrato é `lead_id`, não `contact_id` direto.
-  //
-  // Módulo pode não estar instalado nesta instalação — a tabela então não
-  // existe (42P01 no SQL, PGRST205 no PostgREST) — e o bloco sai vazio, sem falhar o export
-  // inteiro por causa de um módulo que a organização nem ligou.
   let honorarios_contratos: HonorariosContratoRow[] = [];
   let honorarios_parcelas: HonorariosParcelaRow[] = [];
   const leadIds = leads.map((l) => l.id);
 
   // Propostas de campos lidos no documento — a cascata da 0772 redige `trecho`
-  // e os valores, então o Art. 18 II tem de alcançá-las pela mesma porta dos
-  // outros dados do negócio: o `lead_id` já coletado. Tabela de módulo: num
-  // clone sem a migration ela não existe (42P01) e o bloco sai vazio.
+  // e os valores, então o Art.
   let lead_field_proposals: LeadFieldProposalRow[] = [];
   if (leadIds.length > 0) {
     const { data, error } = await admin
@@ -1595,8 +1292,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       .eq("organization_id", organizationId)
       .in("lead_id", leadIds);
     // Qualquer OUTRO erro lança: o worker marca a tentativa como falha e tenta de
-    // novo, em vez de entregar ao titular um export sem o contrato como se fosse
-    // completo (ADR-0002 D8 — seção de módulo ilegível nunca sai como completa).
+    // novo, em vez de entregar ao titular um export sem o contrato como se fosse …
     if (error) {
       if (error.code !== "42P01" && error.code !== "PGRST205") {
         throw new Error(`honorarios_contratos_load_failed: ${error.message}`);
@@ -1728,8 +1424,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Acessos a servidores MCP externos (OAuth por contato, 9095). A anonimização
-  // APAGA os pedidos e revoga as credenciais: o que se apaga a pedido dele é o
-  // que se entrega a pedido dele. Só metadado — nenhuma coluna cifrada.
+  // APAGA os pedidos e revoga as credenciais:
   let mcpPedidos: AcessoMcpRow[] = [];
   let mcpAcessos: AcessoMcpRow[] = [];
   if (contactId) {
@@ -1773,13 +1468,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Agenda — contact_id direto em calendar_appointments.
-  //
-  // ⚠️ ESTA METADE FALTAVA, e a outra tinha gate. A migration 0184 declarou esta
-  // tabela dado pessoal e ligou o trigger de REDAÇÃO; esta branch escreveu
-  // `tests/invariants/agenda-lgpd-alcanca.test.ts` com quatro casos para provar
-  // a redação — e ninguém acrescentou a agenda ao EXPORT. O titular exercia o
-  // Art. 18 II e recebia um relatório que não mencionava nenhuma consulta que
-  // ele marcou. Neste repo, redigir e exportar sempre andaram juntos.
   let appointments: AppointmentRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1803,9 +1491,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Lista de espera — módulo opcional (ADR-0002 D8). Onde ele não foi instalado a
-  // tabela não existe (42P01/PGRST205) e o bloco sai vazio. Qualquer outro erro
-  // lança: o worker tenta de novo, e o titular nunca recebe como completo um
-  // arquivo sem a inscrição cujo texto a anonimização apaga.
+  // tabela não existe (42P01/PGRST205) e o bloco sai vazio.
   let calendar_waitlist: WaitlistRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1828,12 +1514,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Comandas — contact_id direto em sales (migrations 0350-0359).
-  //
-  // A 0359 acrescentou esta tabela à cascata de redação; este bloco é a outra
-  // metade, escrita no mesmo PR. Sem ele, o titular pediria acesso e receberia
-  // um relatório que não menciona nenhuma compra que ele fez — o defeito que
-  // `tests/unit/lgpd-exporta-o-que-redige.test.ts` existe para pegar, e que
-  // pegou este bloco antes de ele ser escrito.
   let sales: SaleRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1846,9 +1526,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       .order("created_at", { ascending: false })
       .limit(500);
     // #1907: a comanda é tabela do módulo `financeiro`. Sem ele instalado, `sales`
-    // não existe (42P01 no Postgres, PGRST205 pelo PostgREST) e o bloco sai vazio
-    // sem registrar falha. Instalado, a leitura acontece mesmo com o módulo
-    // suspenso: o titular tem direito ao que já está gravado.
+    // não existe (42P01 no Postgres, PGRST205 pelo PostgREST) e o bloco sai vazio …
     if (error && error.code !== "42P01" && error.code !== "PGRST205") {
       logger.warn("[lgpd-export-worker] sales load failed", {
         request_id: requestId,
@@ -1860,10 +1538,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
 
-  // Propostas comerciais — contact_id direto em crm_proposals. A 0477
-  // acrescentou destinatario_nome/briefing_json/resumo_comercial à cascata de
-  // redação; este bloco é a outra metade — sem ele, o titular pediria acesso
-  // e receberia um relatório que não menciona nenhuma proposta que recebeu.
+  // Propostas comerciais — contact_id direto em crm_proposals.
   let proposals: ProposalRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1887,10 +1562,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Empresas e pessoas (0448/0449) — ver o comentário do campo `b2b` no tipo.
-  // A pessoa vem de `contacts.person_id`; as linhas de planilha casam pelo
-  // contato OU pela pessoa, o MESMO escopo da redação da 0449. Erro lança:
-  // um relatório sem este bloco diria ao titular que não guardamos o que
-  // guardamos.
+  // A pessoa vem de `contacts.person_id`;
   let b2b: ExportPayload["b2b"];
   if (contactId) {
     const { data: vinculo, error: eVinculo } = await admin
@@ -1937,10 +1609,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Tarefas — contact_id direto em crm_tasks (migration 0210).
-  //
-  // O texto que a equipe escreveu sobre o titular ("ligar para Fulano confirmar
-  // o orçamento") é dado dele. Se a anonimização o apaga — e ela apaga —, o
-  // pedido de acesso tem de entregá-lo.
   let tasks: TaskRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -1983,10 +1651,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Chamadas de voz — `contact_id` direto em `voice_calls` (migration 0232).
-  //
-  // O que existe aqui é o REGISTRO da ligação, nunca o áudio: gravação está
-  // deliberadamente fora do produto (spec 18 §1.2), então não há mídia a
-  // enfileirar como acontece com foto e anexo.
   let voice_calls: VoiceCallRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -2054,10 +1718,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Grupos de WhatsApp — `contact_id` direto em `channel_session_groups`
-  // (migration 0482). Ver o docstring de `ChannelSessionGroupRow`: a FK só
-  // aponta para o CONTATO PLACEHOLDER do grupo, então este bloco só devolve
-  // linha quando o titular do pedido é esse placeholder — o mesmo escopo que a
-  // redação usa (`fn_lgpd_cascade_redact_contact`, `contact_id = p_contact_id`).
+  // (migration 0482). Ver o docstring de `ChannelSessionGroupRow`:
   let channel_session_groups: ChannelSessionGroupRow[] = [];
   if (contactId) {
     const { data, error } = await admin
@@ -2079,8 +1740,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // Mensagens de grupo escritas pelo titular — ver `group_messages_authored`.
-  // Duas consultas (telefone, lid) em vez de um `or` sobre caminho JSON: cada
-  // uma é um filtro simples, e a união por id desfaz a mensagem que casa as duas.
+  // Duas consultas (telefone, lid) em vez de um `or` sobre caminho JSON:
   const porId = new Map<string, MessageRow>();
   // (9043) O principal E os extras, cada um com as variantes do nono dígito; e o
   // `lid` do principal junto com o de cada extra. Sem extra, é a busca de antes.
@@ -2158,11 +1818,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
   // Propostas de campo do contato: a anonimização as APAGA, e o valor proposto é
   // dado do titular. Mesmo escopo da função que apaga, com os ids internos fora.
-  //
-  // POR PÁGINA, não por teto: esta fila a IA alimenta enquanto a conversa dura, e
-  // um `limit` faria as mais antigas sumirem do relatório sem ninguém saber. A
-  // chave é `id` (única) — ordenar por `proposed_at` deixaria empates decidirem a
-  // página. Mesma forma do bloco dos rascunhos, logo acima.
   const contact_field_proposals: NonNullable<ExportPayload["contact_field_proposals"]> = [];
   if (contactId) {
     for (let offset = 0; ; offset += 500) {
@@ -2183,8 +1838,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // O clique liga o titular ao anúncio. A 0806 o apaga na anonimização; no
-  // acesso ele precisa aparecer, inclusive além da primeira página. A chave
-  // id ordena empates sem entregar o identificador interno no arquivo.
+  // acesso ele precisa aparecer, inclusive além da primeira página.
   const meta_ctwa_click_dispatches: MetaCtwaClickRow[] = [];
   if (contactId) {
     for (let offset = 0; ; offset += 500) {
@@ -2229,9 +1883,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
 
   // A 0226/0229 redige estes registros. Só o FK de contato e os compromissos
-  // comprovados abaixo dão escopo: nunca o conteúdo livre de um aviso ou a
-  // autorização privada do job. Paginar os IDs evita perder avisos de consultas
-  // antigas além do recorte de appointments mostrado no relatório.
+  // comprovados abaixo dão escopo:
   const reply_drafts: NonNullable<ExportPayload["reply_drafts"]> = [];
   if (contactId) {
     for (let offset = 0; ; offset += 500) {
@@ -2248,8 +1900,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
   // Espelha exatamente o escopo da redação 0361: contato + organização.
-  // Telefone coincidente sem vínculo não comprova identidade. Tokens de
-  // supressão e a autorização de envio permanecem internos, fora da projeção.
+  // Telefone coincidente sem vínculo não comprova identidade.
   const prospecting_candidates: ProspectingCandidateRow[] = [];
   if (contactId) {
     for (let offset = 0; ; offset += 500) {
@@ -2270,19 +1921,12 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
   }
   // Memória da IA, registros de execução e estado da lead — o que a cascata
   // (#1957) redige a pedido de eliminação, e que o acesso entrega de volta.
-  //
-  // as três têm `contact_id` + `organization_id` na própria linha, então o
-  // escopo sai do mesmo `eq` que a cascata usa — sem depender de derivação
-  // por conversa ou lead. `lead_state.qualification` sai íntegro; de
-  // `ai_agent_runs.tool_calls` saem os argumentos, não o resultado das
-  // ferramentas, que pode trazer dado de outras pessoas (`toolCallsParaOTitular`).
   const lead_notes: NonNullable<ExportPayload["lead_notes"]> = [];
   const ai_agent_runs: NonNullable<ExportPayload["ai_agent_runs"]> = [];
   const lead_state: NonNullable<ExportPayload["lead_state"]> = [];
   if (contactId) {
     // A tabela entra por `.from("<nome>")` literal em quem chama, não por
-    // parâmetro: `tests/unit/lgpd-exporta-o-que-redige.test.ts` só reconhece a
-    // tabela exportada pelo literal, e um `.from(tabela)` a deixava invisível.
+    // parâmetro:
     const lePaginado = async (
       pagina: (
         de: number,
@@ -2336,12 +1980,6 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
     }
   }
   // Casos, linha do tempo do caso e demandas — o que a 0280 pôs na cascata.
-  //
-  // O escopo do CASO é a CONVERSA do titular: `agent_cases` não tem FK para
-  // `contacts`. Os ids das conversas são paginados por conta própria em vez de
-  // reaproveitar a projeção `conversations` acima — ela tem teto de 500 e existe
-  // para o relatório. Usá-la como filtro faria o titular com mais de 500
-  // conversas receber um export sem os casos das excedentes, em silêncio.
   const cases: CaseRow[] = [];
   const case_events: CaseEventRow[] = [];
   let demandas: DemandaRow[] = [];
@@ -2395,8 +2033,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       }
     }
     // A linha do tempo pende do caso já coletado: um `case_id` que não esteja em
-    // `cases` seria de outro titular, e é por isso que o escopo sai daqui e não
-    // de uma segunda derivação pela conversa.
+    // `cases` seria de outro titular, e é por isso que o escopo sai daqui e não …
     const caseIds = cases.map((caso) => caso.id);
     for (let batch = 0; batch < caseIds.length; batch += refBatchSize) {
       for (let offset = 0; ; offset += pageSize) {
@@ -2438,9 +2075,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       demandas = data;
     }
     // A conversa interna sobre o caso (migration 0281). FK direta para o
-    // contato, então não passa pelos ids de conversa acima — e paginada, e não
-    // com `limit`, porque uma deliberação longa num titular antigo não pode
-    // sumir do relatório em silêncio.
+    // contato, então não passa pelos ids de conversa acima — e paginada, e não …
     for (let offset = 0; ; offset += pageSize) {
       const { data: pagina, error: erro } = await admin
         .from("agent_case_chat_messages")
@@ -2460,9 +2095,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       if (!pagina || pagina.length < pageSize) break;
     }
     // As passagens para uma pessoa (migration 0291). FK direta para o contato,
-    // como a de cima, e paginada pela mesma razão: um titular de dois anos pode
-    // ter dezenas, e um `limit` faria as mais antigas sumirem do relatório sem
-    // ninguém saber que sumiram.
+    // como a de cima, e paginada pela mesma razão:
     for (let offset = 0; ; offset += pageSize) {
       const { data: pagina, error: erro } = await admin
         .from("passagens_de_atendimento")
@@ -2485,8 +2118,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       if (!pagina || pagina.length < pageSize) break;
     }
     // Os rascunhos das conversas do titular — o MESMO escopo que a função de
-    // anonimização usa, a partir dos ids já paginados acima: sem FK para
-    // `contacts`, nenhuma outra leitura alcançaria a tabela.
+    // anonimização usa, a partir dos ids já paginados acima:
     for (let batch = 0; batch < conversationIds.length; batch += refBatchSize) {
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await admin
@@ -2502,13 +2134,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       }
     }
     // As NOTAS INTERNAS das conversas do titular (migration 0483) — MESMO
-    // escopo dos rascunhos, pelos mesmos ids já paginados: `conversation_notes`
-    // não tem FK para `contacts`, e sem este bloco o Art. 18 II entregaria um
-    // relatório que omita o que a equipe anotou sobre a pessoa. É a outra
-    // metade do par que `tests/unit/lgpd-exporta-o-que-redige.test.ts` deriva
-    // da fonte (a cascata 0483 passa a redigir esta tabela) e reprova quem
-    // redige e não exporta. A mídia entra como metadado — caminho, MIME e
-    // bytes — porque o export é `data.json` + `report.pdf`.
+    // escopo dos rascunhos, pelos mesmos ids já paginados:
     for (let batch = 0; batch < conversationIds.length; batch += refBatchSize) {
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await admin
@@ -2529,13 +2155,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
       }
     }
     // O registro de entrega do aviso ao suporte (migration 0292). O escopo sai
-    // dos CASOS já coletados, e não de uma segunda derivação pela conversa: um
-    // `case_id` que não esteja em `cases` seria de outro titular.
-    //
-    // A cascata de LGPD zera `erro_detalhe` desta tabela, e é por isso que ela
-    // entra aqui: `tests/unit/lgpd-exporta-o-que-redige.test.ts` deriva as duas
-    // pontas da fonte e reprova quem redige e não exporta — o que se apaga a
-    // pedido do titular é o que se entrega a pedido dele.
+    // dos CASOS já coletados, e não de uma segunda derivação pela conversa:
     for (let batch = 0; batch < caseIds.length; batch += refBatchSize) {
       for (let offset = 0; ; offset += pageSize) {
         const { data: pagina, error: erro } = await admin
@@ -2716,9 +2336,7 @@ export async function collectExportData(args: CollectArgs): Promise<ExportPayloa
 
 /**
  * O que só existe no documento FORA do Brasil: o rótulo da citação, os papéis
- * e o fuso. Para o Brasil devolve `{}` — nenhuma chave nova no `data.json`
- * (doc 88). O rótulo brasileiro ("Direito exercido", issue #2344) e os papéis
- * brasileiros saem do PERFIL PADRÃO no renderizador, não daqui.
+ * e o fuso.
  */
 function foraDoBrasil(
   perfil: PerfilDoPais,
@@ -2736,20 +2354,6 @@ function foraDoBrasil(
 /**
  * A alínea h) — decisões automatizadas, descritas SÓ com o que o sistema sabe:
  * quais agentes de IA estão no ar e em que modo.
- *
- * "No ar" é `agenteAtende` (`lib/ai/agents/no-ar.ts`), a régua da tela e dos
- * workers — NUNCA `is_active`: "Novo agente" grava `is_active: false` e
- * publicar não religa, então filtrar por `is_active` deixava de fora o caso
- * comum (agente criado pela tela, publicado, respondendo sozinho) e dizia ao
- * titular que não havia IA nenhuma. Ver `app/api/v1/ai/agents/assignable`.
- *
- * O modo é o fato que separa as duas frases: `automatic` responde ao titular
- * sem passar por uma pessoa; `assisted` propõe e uma pessoa decide. Se há
- * decisão com efeito jurídico (art. 22.º), o sistema não sabe — quem informa é
- * o controlador, e o texto diz isso em vez de afirmar que não há.
- *
- * Nunca lança: leitura falhou, a alínea diz que não foi possível determinar —
- * silenciar h) seria entregar um relatório que omite uma alínea que a lei exige.
  */
 async function descreveDecisoesAutomatizadas(
   admin: ReturnType<typeof createAdminClient>,
@@ -2795,14 +2399,7 @@ async function descreveDecisoesAutomatizadas(
   return frases.join(" ");
 }
 
-/**
- * O bloco do art. 15.º para o `data.json` e o PDF (issue #2340).
- *
- * Sai FORA do Brasil, com lei revisada e com autoridade declarada no perfil —
- * três condições para uma: o Brasil segue a LGPD (art. 18, II), cuja lista não
- * é esta, e o `data.json` brasileiro é travado byte a byte pelo doc 88; país sem
- * citação revisada não ganha a de um outro (mesma régua de `citacaoDaLei`).
- */
+/** O bloco do art. 15.º para o `data.json` e o PDF (issue #2340). */
 function blocoArt15(
   perfil: PerfilDoPais,
   controlador: Controlador,
@@ -2825,9 +2422,7 @@ function blocoArt15(
 
 /**
  * A cópia: as mensagens TODAS, e não as 100 de `RECENT_MESSAGES_LIMIT`, e a
- * lista das seções que bateram no teto. `null` (não coletado) não vira chave —
- * o caminho sem contato fica sem `messages_completas`. Em todo país desde o
- * doc 110 (2A); antes o Brasil ficava sem as duas pela trava do doc 88.
+ * lista das seções que bateram no teto.
  */
 function corpoDaCopiaCompleta(
   mensagens: MessageRow[] | null,
@@ -2853,8 +2448,7 @@ function emptyPayload(
     lei_citada: citacaoDaLei(perfilDoPais(controlador.country)),
     ...foraDoBrasil(perfilDoPais(controlador.country), controlador),
     // Sem identificador não há como ler `ai_agents` (o invariant de coleta
-    // vaza é só `organizations`); o que a alínea h) pode dizer com verdade é
-    // que não existe dado localizado — e portanto não existe decisão sobre ele.
+    // vaza é só `organizations`);
     ...blocoArt15(
       perfilDoPais(controlador.country),
       controlador,

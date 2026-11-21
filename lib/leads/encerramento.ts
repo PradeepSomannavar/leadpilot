@@ -1,23 +1,4 @@
-/**
- * ENCERRAR A DEMANDA — o outro lado do invariante 4 da doutrina.
- *
- * "Nenhuma demanda aberta sem próximo passo definido e visível" tem duas saídas:
- * ou existe um próximo passo (o retorno agendado), ou existe um DESFECHO
- * registrado. Sem a segunda, o anti-morte fica pela metade — negócios que já
- * acabaram continuam contando como demanda viva, sujam o radar de risco e
- * empurram o operador a resgatar o que ninguém precisa resgatar.
- *
- * ⚠️ ESTE MÓDULO NASCEU DE UMA EXTRAÇÃO, não de código novo. A regra vivia
- * duplicada dentro de `app/api/v1/leads/[id]/win/route.ts` e `.../lose/route.ts`,
- * e a capacidade da IA precisava da MESMA regra. Reimplementá-la faria a IA e o
- * humano encerrarem por critérios diferentes — o sistema mentiria para um dos
- * dois sobre o que "fechado" significa.
- *
- * O que a extração corrigiu de caminho: encerrar NÃO gerava linha na timeline.
- * Ganhar ou perder um negócio é o acontecimento mais importante da vida dele, e
- * só existia em `event_log` e `api_audit_log` — nenhum dos dois aparece na tela.
- * O dossiê de um negócio fechado terminava sem dizer que fechou.
- */
+/** ENCERRAR A DEMANDA — o outro lado do invariante 4 da doutrina. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Actor, HandlerCtx } from "@/lib/api/handlers/types";
@@ -47,28 +28,17 @@ export interface EncerraDemandaInput {
   desfecho: DesfechoDaDemanda;
   /**
    * OBRIGATÓRIO em `lost` (P-03): perder sem motivo não ensina nada a ninguém.
-   * Em `won` é o MOTIVO DE GANHO (issue #1536): vai para `crm_leads.won_reason`
-   * na mesma escrita, é texto livre quando o funil não tem lista e passa a ser
-   * exigido quando `settings.won_reason_required` está ligado.
+   * Em `won` é o MOTIVO DE GANHO (issue #1536):
    */
   motivo?: string | null;
   /**
    * A razão da linha na timeline, quando o desfecho padrão ("Ganho" /
-   * "Perdido — <motivo>") diria algo FALSO a quem lê. Hoje só a troca de funil a
-   * usa: a origem fecha como perda porque é o único desfecho que o schema oferece
-   * para "saiu daqui", e "Perdido — other" num negócio que foi levado para outro
-   * funil é uma perda que não aconteceu. O motivo continua gravado na coluna e
-   * no audit; só a frase da tela muda.
+   * "Perdido — <motivo>") diria algo FALSO a quem lê.
    */
   razaoNaTimeline?: string;
   /** Acrescentado ao `payload` da linha (ex.: para onde o negócio foi). */
   payloadNaTimeline?: Record<string, unknown>;
-  /**
-   * Para quem fecha SEM intenção humana (o aviso de pago do provedor): só fecha
-   * negócio ainda aberto e na etapa lida, e a condição vai no PRÓPRIO update.
-   * Se alguém encerrou ou mexeu no card nesse meio-tempo, 409 `state_conflict`
-   * e nada é escrito — a decisão humana vence. Os caminhos humanos não usam.
-   */
+  /** Para quem fecha SEM intenção humana (o aviso de pago do provedor): */
   travaOtimista?: boolean;
 }
 
@@ -101,20 +71,7 @@ function conflitoDeEstado(ctx: HandlerCtx): ApiError {
   );
 }
 
-/**
- * Fecha o negócio movendo-o para o estágio terminal do funil.
- *
- * ⚠️ SEM TRAVA OTIMISTA por padrão (o comportamento que já existia): encerrar
- * é intenção explícita, e recusar porque o card se mexeu entre o clique e o
- * commit obrigaria a pessoa a repetir uma decisão que ela já tomou. O `status` e
- * o `closed_at` são do trigger `fn_crm_lead_close_on_stage` — não se escreve
- * status à mão aqui, senão passa a haver duas fontes para a mesma verdade.
- *
- * ⚠️ FILTRA `organization_id` EXPLICITAMENTE. As rotas originais confiavam só na
- * RLS do client do usuário; a capacidade da IA usa client service-role, que
- * bypassa RLS. Uma função compartilhada que dependesse da RLS do chamador seria
- * segura numa porta e aberta na outra.
- */
+/** Fecha o negócio movendo-o para o estágio terminal do funil. */
 export async function encerraDemanda(
   supabase: SupabaseClient,
   ctx: HandlerCtx,
@@ -203,17 +160,8 @@ export async function encerraDemanda(
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, primeiraPosicaoErr.message);
   }
 
-  // ── OS CAMPOS OBRIGATÓRIOS E O MOTIVO DE GANHO (issue #1536) ────────────────
-  //
   // Esta função é o fecho compartilhado: botão "Marcar como ganho/perdido",
-  // `/win`, `/lose`, a origem do clone, `crm_close_demand` (MCP) e a ação
-  // `create_or_move_lead`. Validar AQUI é o que cobre cinco dos seis caminhos da
-  // issue com uma decisão só — e ela precisa vir ANTES do update, porque depois
-  // dele o que existe é a linha gravada.
-  //
-  // O motivo de ganho entra como `faltando` (chave `won_reason`) quando o funil
-  // pede e não veio: o MESMO contrato de `{chave, rotulo}` que a tela já sabe
-  // dialogar, em vez de um código paralelo que a tela teria de tratar à parte.
+  // `/win`, `/lose`, a origem do clone, `crm_close_demand` (MCP) e a ação …
   const settings = await settingsDoFunil(
     supabase,
     (lead as { pipeline_id: string }).pipeline_id,
@@ -244,8 +192,7 @@ export async function encerraDemanda(
     );
   }
   // Sem lista cadastrada o motivo de ganho é texto livre; com lista, só o que
-  // está nela passa — quem aplica é o servidor, porque para o GANHO não há
-  // trigger no banco (a CHECK da perda é `crm_leads_lost_reason_required`).
+  // está nela passa — quem aplica é o servidor, porque para o GANHO não há …
   if (input.desfecho === "won") {
     const recusaGanho = recusaDeMotivoDoGanho({
       motivo: input.motivo,
@@ -273,8 +220,7 @@ export async function encerraDemanda(
   };
   if (input.desfecho === "lost") patch.lost_reason = input.motivo;
   // O ganho espelha a perda na MESMA escrita: `won_reason` só entra quando há
-  // motivo (a coluna é nullable e sem CHECK — a obrigatoriedade é do funil,
-  // decidida acima, nunca do banco).
+  // motivo (a coluna é nullable e sem CHECK — a obrigatoriedade é do funil …
   if (input.desfecho === "won" && input.motivo?.trim()) {
     patch.won_reason = input.motivo.trim();
   }
@@ -290,12 +236,7 @@ export async function encerraDemanda(
 
   if (updErr) {
     // Rede de segurança (#917) — mesma dos outros três caminhos (arrasto, lote,
-    // agente): a recusa do banco por motivo da perda (fora do vocabulário do
-    // funil) vira recusa de negócio (422 lost_reason_invalid), nunca 500. Sem
-    // isto, TODO chamador desta função devolvia o erro cru do Postgres — e são
-    // cinco: `/lose` e `/win` (as rotas humanas), `/leads/[id]/clone` (encerra a
-    // origem), a automação (`create-or-move-lead.ts`) e a capacidade de
-    // encerramento da IA (`lib/mcp/tools/retencao.ts`).
+    // agente):
     const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, ctx.idioma);
     if (recusa) {
       throw new ApiError(422, recusa.codigo, undefined, ctx.requestId, recusa.mensagem);
@@ -315,14 +256,12 @@ export async function encerraDemanda(
   const finalLead = (fresh ?? lead) as Record<string, unknown>;
 
   // `fn_crm_lead_close_on_stage` atualiza o status e o trigger de eventos grava
-  // lead.won/lead.lost no event_log. Não emitir novamente via emit_event aqui:
-  // event_log não possui chave idempotente e isso duplicaria notificações.
+  // lead.won/lead.lost no event_log.
   const a = actorAuditPayload(ctx.actor);
   const eventType = input.desfecho === "won" ? "lead.won" : "lead.lost";
 
   // A LINHA NA TIMELINE — o que faltava. `reason` nomeia o desfecho e, na perda,
-  // carrega o motivo, que é justamente o que muda a decisão de quem lê depois
-  // ("perdemos por preço" e "perdemos por prazo" pedem coisas diferentes).
+  // carrega o motivo, que é justamente o que muda a decisão de quem lê depois …
   const atividade = await emitLeadActivity(supabase, {
     organizationId: ctx.organization_id,
     leadId: input.leadId,
@@ -332,10 +271,7 @@ export async function encerraDemanda(
     sourceId: input.leadId,
     actor: ctx.actor,
     // O rótulo do tipo já diz "Demanda encerrada" na tela; o reason acrescenta o
-    // DESFECHO e, na perda, o motivo — repetir o rótulo aqui deixaria a linha
-    // com a mesma frase duas vezes (ver `motivoLegivel` em retorno-crm.ts).
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
-    // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
+    // DESFECHO e, na perda, o motivo — repetir o rótulo aqui deixaria a linha …
     reason:
       input.razaoNaTimeline ??
       (input.desfecho === "won" ? "Won" : razaoDaPerdaNaTimeline(input.motivo ?? "")),

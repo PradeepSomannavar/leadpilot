@@ -1,33 +1,4 @@
-/**
- * Quem APANHA a regra do `canal-pausado` no banco (issue #2389).
- *
- * A regra pura mora em `lib/channels/canal-pausado.ts`; este módulo é a parte
- * com I/O — leitura do item aberto, leitura do canal, e a escrita que a decisão
- * mandou. Existe separado porque SEIS caminhos precisam dele com a mesma conta:
- *
- *   * `PATCH …/channel-sessions/[id]/disabled` — pausar/retomar um canal;
- *   * `PATCH …/channel-sessions/disabled` — ação em lote (um item POR canal);
- *   * o cron `channel-pause-scheduler` — a janela de manutenção agendada (#2388),
- *     que pausa no início e retoma no fim pela mesma chave;
- *   * `DELETE|PATCH …/channel-sessions/[id]` — arquivar/excluir;
- *   * `disconnectSocialAccount` (Redes Sociais) e `despareaVoz` (voz) — os dois
- *     outros lugares que gravam `archived_at` em `channel_sessions`, via
- *     `fecharAvisoDePausaDoCanalArquivado`. Quem arquiva canal e não passa por
- *     aqui é reprovado por `tests/unit/arquivar-canal-fecha-aviso-de-pausa.test.ts`.
- *
- * Nos três últimos o canal já sumiu ou já está marcado, e o item resolve com
- * `canal_arquivado` — é a mesma régua do `canal-mudo-watcher` para canal que
- * não apareceu na varredura, e a razão de existir é a lição do #1023: aviso
- * cujo emissor some fica aberto para sempre.
- *
- * ── Best-effort, e por quê ──────────────────────────────────────────────────
- *
- * Esta chamada é LATERAL a uma operação que o operador pediu (pausar, retomar,
- * excluir). Uma falha de leitura aqui não pode desfazer a pausa nem devolver
- * 500 — a pausa já foi gravada pela RPC atômica. Por isso NUNCA lança: devolve
- * `falhou`, e quem chama pode logar. É o mesmo desfecho de
- * `resolverSaudeDaConexaoRemovida`, no handler de exclusão.
- */
+/** Quem APANHA a regra do `canal-pausado` no banco (issue #2389). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -53,12 +24,7 @@ interface CanalAlvo {
   organization_id: string;
 }
 
-/**
- * Lê, decide e escreve — um canal por chamada.
- *
- * `autor` é o nome (ou e-mail) de quem operou o toggle: é ele que o item cita,
- * porque "quem pausou" é a primeira pergunta de quem vê o aviso no outro turno.
- */
+/** Lê, decide e escreve — um canal por chamada. */
 export async function sincronizarAvisoDePausa(
   db: SupabaseClient,
   canal: CanalAlvo,
@@ -144,10 +110,7 @@ export async function sincronizarAvisoDePausa(
       organization_id: (linha as CanalAvaliado).organization_id,
       kind: KIND_CANAL_PAUSADO,
       // `warn`, não `critical`: nada quebrou — o canal foi desligado de
-      // propósito. `critical` gastaria o alarme que a Central reserva para o
-      // que já custou dinheiro ou cliente. `info` ficaria abaixo da linha em
-      // que a equipe olha, e este aviso existe justamente para quem não viu o
-      // clique.
+      // propósito.
       severity: "warn",
       title: decisao.titulo,
       body: decisao.corpo,
@@ -155,9 +118,7 @@ export async function sincronizarAvisoDePausa(
       ref_id: canal.id,
     });
     // 23505 = outra rodada simultânea (duplo clique, lote + unitária) abriu o
-    // aviso entre a nossa leitura e o nosso INSERT. O índice único parcial da
-    // migration 0589 é quem garante "um canal pausado = um aviso"; aqui só
-    // reconhecemos que o aviso já existe.
+    // aviso entre a nossa leitura e o nosso INSERT.
     if (error?.code === "23505") return "sem_mudanca";
     if (error) {
       logger.warn("[canal-pausado] abertura do aviso falhou", {
@@ -215,9 +176,7 @@ export const TITULO = TITULO_DO_AVISO_DE_PAUSA;
 
 /**
  * Para quem ARQUIVA o canal fora das rotas de `channel-sessions` (Redes Sociais,
- * voz). Chame DEPOIS de gravar `archived_at`: com a linha arquivada a regra só
- * resolve (`canal_arquivado`), e o autor nunca entra no corpo — por isso não é
- * pedido a quem chama.
+ * voz). Chame DEPOIS de gravar `archived_at`:
  */
 export function fecharAvisoDePausaDoCanalArquivado(
   db: SupabaseClient,

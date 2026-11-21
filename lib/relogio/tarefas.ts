@@ -1,10 +1,4 @@
-/**
- * Trabalhos de MINUTO para instalação sem agendador próprio.
- *
- * No self-host o contêiner `scheduler` já chama cada rota. Esta lista é o
- * que o relógio HTTP (GitHub Actions, cron-job.org, botão na tela) precisa
- * cobrir para follow-up, fila e dreno de eventos não pararem.
- */
+/** Trabalhos de MINUTO para instalação sem agendador próprio. */
 export const TAREFAS_DO_RELOGIO = [
   {
     id: "event-log-drain",

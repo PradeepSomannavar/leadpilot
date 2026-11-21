@@ -18,23 +18,7 @@ export type OwnerPatchResult =
   | { ok: true; patch: OwnerPatch | null }
   | { ok: false; reason: "two_owners" };
 
-/**
- * Fonte ÚNICA da regra de posse de um negócio (migration 0070).
- *
- * Um lead tem um dono: humano OU agente, nunca os dois, e `owner_kind` sempre
- * concorda com a coluna preenchida. Quem escreve dono — create, patch, bulk,
- * MCP — passa por aqui.
- *
- * Por que um helper e não um guarda em cada chamador: o CHECK do banco aceita
- * `owner_kind = null` (para não quebrar escrita legada), então um escritor
- * distraído não estoura — ele grava um lead **com dono e sem kind**, some do
- * filtro e das métricas, e ninguém vê. Guarda espalhado protege os quatro
- * escritores de hoje; guarda aqui protege também o quinto, que ainda não foi
- * escrito.
- *
- * Puro de propósito: quem valida se o agente é da mesma org é o chamador que
- * tem o cliente do banco na mão.
- */
+/** Fonte ÚNICA da regra de posse de um negócio (migration 0070). */
 export function resolveOwnerPatch(input: OwnerPatchInput): OwnerPatchResult {
   const { owner_user_id: user, owner_agent_id: agent } = input;
 
@@ -61,7 +45,6 @@ export function resolveOwnerPatch(input: OwnerPatchInput): OwnerPatchResult {
   }
 
   // Algum dos dois veio explicitamente null: tirar o dono limpa os três campos —
-  // deixar `owner_kind` para trás é justamente o drift que este helper existe
-  // para impedir.
+  // deixar `owner_kind` para trás é justamente o drift que este helper existe …
   return { ok: true, patch: { owner_user_id: null, owner_agent_id: null, owner_kind: null } };
 }

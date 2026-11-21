@@ -2,12 +2,7 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 import { ERRO_SEM_CANAL, ehSemCanalDeAtendimento } from "@/lib/atendimento/erro-de-canal";
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-/**
- * Inscrição de um contato num fluxo publicado.
- *
- * Extraído do POST /api/v1/ai/followups/enrollments para o mesmo caminho
- * servir a ação de webhook (service-role + organization_id da regra).
- */
+/** Inscrição de um contato num fluxo publicado. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -18,14 +13,7 @@ import {
 } from "@/lib/followup/agent-followup-gate";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
-/**
- * A frase da recusa por falta de canal — a mesma que a tela mostra (#3923).
- *
- * Ela diz o que FAZER, não só o que falhou: quem recebe é quem acabou de tentar
- * inscrever um cliente e não tem número pareado na instalação. A tela tem a
- * própria chave de i18n (`FollowupDoContato`, frase idêntica): o texto da tela
- * muda com o idioma da sessão lá, e este aqui é o que o consumidor da API lê.
- */
+/** A frase da recusa por falta de canal — a mesma que a tela mostra (#3923). */
 export const MENSAGEM_SEM_NUMERO_CONECTADO =
   "Connect a WhatsApp number before starting the follow-up.";
 
@@ -66,8 +54,7 @@ export async function enrollFollowupFlow(
   if (pointerErr) return { ok: false, code: "internal_error", message: pointerErr.message, status: 500 };
   if (!pointer) return { ok: false, code: "not_found", message: "Flow not found.", status: 404 };
   // Roteiro de atendimento não se inscreve pelo relógio: ele começa no turno do
-  // agente (palavra-gatilho ou roteador). O banco recusaria a linha
-  // (`trg_enrollment_superficie_coerente`); aqui a recusa vira mensagem legível.
+  // agente (palavra-gatilho ou roteador).
   if (pointer.surface === "atendimento") {
     return {
       ok: false,
@@ -113,9 +100,7 @@ export async function enrollFollowupFlow(
   }
 
   // Task 8.6: fixa qual agente arma este enrollment. Se o caller passou agentId,
-  // valida que é um agente DA ORG (nunca confia no body pra tenancy). Senão,
-  // resolve do próprio pointer (agentes publicados que o habilitam) — mesmo
-  // pick determinístico do silence-sweep. Sem nenhum resolvível → null (ok).
+  // valida que é um agente DA ORG (nunca confia no body pra tenancy).
   let agentId: string | null = null;
   if (input.agentId !== undefined) {
     const { data: agent, error: agentErr } = await supabase
@@ -136,15 +121,6 @@ export async function enrollFollowupFlow(
   }
 
   // #3923 — SEM CANAL CONECTADO, ISSO NÃO É UM BUG: É UM ESTADO.
-  //
-  // `beginServiceAtOrigin` faz `throw error` com o erro do PostgREST, e sem
-  // tratamento ele saía da rota como 500 SEM CORPO (o defeito medido na issue).
-  // A recusa do banco está certa — sem sessão de canal não há conversa para
-  // nascer —, então o que muda é só o reconhecimento: a mesma régua de
-  // `lib/contacts/conversa-ao-criar.ts` (mensagem `service_channel_not_found`),
-  // devolvida como erro tratado para a rota montar o envelope e a tela dizer o
-  // que fazer. Qualquer OUTRO erro segue propagando: não é desta fatia decidir
-  // que 500 virou 4xx.
   let boundary: ServiceBoundary;
   try {
     boundary = input.resolveServiceBoundary
@@ -197,8 +173,7 @@ export async function enrollFollowupFlow(
   }
 
   // #3694: o cron do follow-up pula o tick quando não há inscrição vencida, e o
-  // retrato do piso ocioso vale 30 s. Quem acabou de inscrever espera o fluxo
-  // COMEÇAR na batida seguinte, não uma janela depois.
+  // retrato do piso ocioso vale 30 s.
   invalidarRetrato();
 
   if (input.actorUserId) {

@@ -1,10 +1,4 @@
-/**
- * A recusa de ESCRITA de platform admin — o código e a frase que a tela mostra.
- *
- * Sem `next/*` nem Supabase: o servidor lança com estas frases
- * (`requirePlatformAdminEscrita`) e o formulário do cliente as traduz pela
- * mesma tabela, então as duas pontas não divergem.
- */
+/** A recusa de ESCRITA de platform admin — o código e a frase que a tela mostra. */
 export const MENSAGEM_DA_RECUSA_DE_ESCRITA = {
   forbidden_scope: "Your access to platform administration is read-only.",
   mfa_required: "Confirm two-step verification in this session.",

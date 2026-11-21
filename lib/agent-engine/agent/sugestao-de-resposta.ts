@@ -1,10 +1,4 @@
-/**
- * As duas regras que a tela de sugestão de resposta erra quando ficam soltas.
- *
- * Vivem aqui, fora da rota e fora do componente, porque as duas são decisões
- * puras — entra um valor, sai um valor — e porque as duas já falharam em
- * produção sem que nenhum teste pudesse alcançá-las de onde estavam.
- */
+/** As duas regras que a tela de sugestão de resposta erra quando ficam soltas. */
 
 /** Os estados que uma sugestão pode ter, iguais aos de `ai_reply_drafts`. */
 export type StatusDaSugestao =
@@ -17,27 +11,7 @@ export type StatusDaSugestao =
   | "stale"
   | "failed";
 
-/**
- * Uma sugestão nestes estados não tem mais nada a oferecer a quem atende.
- *
- * ## O defeito, medido em produção em 2026-09-12
- *
- * O painel pedia as cinco últimas sugestões da conversa (`order by created_at
- * desc limit 5`), mostrava a primeira e **não olhava o estado dela**. Rejeitar
- * não fecha nada: a sugestão rejeitada continua sendo a mais recente, então o
- * painel seguia exibindo o texto morto — com a caixa de edição desabilitada,
- * sem botão de aprovar, sem botão de fechar (não existe nenhum no componente).
- *
- * E o caso que travou de vez: quem rejeita costuma pedir outra em seguida. Se
- * essa geração falha, nada substitui a rejeitada, e a tela fica presa naquele
- * texto indefinidamente. Foi exatamente o que aconteceu.
- *
- * `sent` entra na lista porque o texto enviado já aparece na conversa, logo
- * acima — repeti-lo numa caixa desabilitada é dizer duas vezes a mesma coisa.
- *
- * `failed` NÃO entra, de propósito: ela ainda diz o que conferir, e essa frase
- * é a única pista que sobra para quem não sabe por que a sugestão não veio.
- */
+/** Uma sugestão nestes estados não tem mais nada a oferecer a quem atende. */
 const SEM_NADA_A_OFERECER: ReadonlySet<string> = new Set<StatusDaSugestao>([
   "dismissed",
   "stale",
@@ -47,12 +21,6 @@ const SEM_NADA_A_OFERECER: ReadonlySet<string> = new Set<StatusDaSugestao>([
 /**
  * Qual sugestão o painel mostra — ou nenhuma, e aí ele volta ao estado neutro
  * (o título genérico e o botão "Sugerir resposta").
- *
- * Olha **só a mais recente**, de propósito. A alternativa — procurar na lista a
- * primeira que ainda sirva — ressuscitaria uma sugestão antiga logo depois de a
- * atual ser rejeitada, e quem atende veria um texto que já tinha sumido voltar
- * sozinho à tela. Entre mostrar demais e mostrar de menos, aqui o erro barato é
- * mostrar de menos: o botão de gerar outra está sempre ali.
  */
 export function sugestaoParaMostrar<T extends { status: string }>(
   sugestoes: readonly T[] | undefined,
@@ -74,39 +42,12 @@ export interface MotivoDaFalha {
   readonly acionavel: boolean;
   /**
    * Só nos vetos de ENVIO: a causa numa frase curta, sem instrução e sem ponto
-   * final. O painel a usa quando a sugestão pendente veio depois de uma versão
-   * barrada (doc de decisão 234), e ali `texto` mentiria — ele manda "gerar de
-   * novo" e diz "nada foi enviado" sobre uma sugestão que está sendo oferecida.
-   * Ausente nos códigos que não barram versão nenhuma: as paradas da geração
-   * (`no_candidate`, truncamento, teto) e `unknown_preview_tool`, que a prévia
-   * grava sem recusar envio algum.
+   * final.
    */
   readonly causa?: string;
 }
 
-/**
- * Traduz a exceção de `generateReplyDraft` na frase que quem atende lê.
- *
- * ## O defeito que isto conserta
- *
- * A rota fazia `} catch {` — **sem nome**. A causa era descartada ali mesmo, e
- * três situações sem nada em comum viravam a mesma frase: "Não foi possível
- * gerar a sugestão. Confira a publicação e a configuração do agente."
- *
- * Pior: a tela mostra o identificador da requisição junto, o que faz a mensagem
- * parecer rastreável. Não era — nada tinha sido registrado, em lugar nenhum,
- * então o identificador não levava a nada. Um número que promete e não entrega
- * é pior que nenhum número: manda a pessoa procurar onde não há o que achar.
- *
- * Medido: o dono da instalação levou o erro para o suporte com o identificador
- * em mãos, e não havia como descobrir a causa nem lendo o código — só sabotando
- * cada caminho para ver qual produzia aquela frase.
- *
- * As duas causas nomeadas são as que `generateReplyDraft` lança de propósito;
- * o resto (falha do provedor de IA, tempo esgotado, rede, erro de SQL) cai no
- * genérico — e aí a frase deixa de fingir que sabe, e diz que o motivo ficou
- * registrado.
- */
+/** Traduz a exceção de `generateReplyDraft` na frase que quem atende lê. */
 export function motivoDaFalha(erro: unknown): MotivoDaFalha {
   const marca = erro instanceof Error ? erro.message : String(erro ?? "");
   if (marca === "reply_no_agent")
@@ -131,25 +72,7 @@ export function motivoDaFalha(erro: unknown): MotivoDaFalha {
   };
 }
 
-/**
- * O que a tela diz quando um VETO da prévia barrou a sugestão (issue #2975).
- *
- * O rascunho assistido guarda só o CÓDIGO do primeiro impedimento
- * (`ai_reply_drafts.error_code`, gravado por `reply-drafts.ts` a partir de
- * `result.impediments[0].code`); a frase que o veto carregava morre no servidor.
- * Sem esta tradução, o painel de revisão mostrava a MESMA frase genérica para
- * todos os vetos — de "o contato está descadastrado" a "a janela de 24h
- * fechou" —, e quem atende não tinha como saber o caso nem o que fazer.
- *
- * Os códigos são contrato do motor (`guardrails/before-send.ts`, promessa,
- * afirmação de fato, mídia da prévia). A substância dos textos é a mesma de
- * `lib/inbox/retention-copy.ts`, que traduz os vetos do envio AUTÔNOMO; o
- * formato aqui é outro porque a superfície é outra: lá é um aviso de retenção
- * com título e os knobs do número; aqui é UM rascunho que falhou.
- *
- * `null` para código ausente ou desconhecido — quem chama mantém o texto
- * genérico, que continua verdadeiro.
- */
+/** O que a tela diz quando um VETO da prévia barrou a sugestão (issue #2975). */
 export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha | null {
   switch (codigo) {
     case "contato_bloqueado":
@@ -162,9 +85,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
       };
     case "atendimento_com_humano":
       // #3310: NÃO é opt-out. A conversa foi passada para a equipe (ou alguém a
-      // pausou à mão) e o contato não pediu para sair — dizer "descadastrado"
-      // aqui faz quem atende abandonar um cliente vivo. `acionavel: true`
-      // porque há o que fazer, e o texto diz o quê.
+      // pausou à mão) e o contato não pediu para sair — dizer "descadastrado" …
       return {
         codigo,
         causa: "the conversation was with the team, with automatic replies paused",
@@ -315,12 +236,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
       };
     case "no_candidate":
       // A prévia terminou sem nenhum send_message aceito e SEM causa de parada
-      // (#3093): truncamento, teto de passos e texto solto (este, depois da
-      // correção do turno mudo) ganharam código próprio. O que sobra é a
-      // DECISÃO — a saudação automática do WhatsApp Business de quem foi
-      // abordado (o caso do #3092), ou o agente que só propôs uma ação e não
-      // escreveu. Decisão não é defeito: o texto não culpa a configuração e
-      // oferece gerar de novo caso a pessoa esperasse uma resposta.
+      // (#3093):
       return {
         codigo,
         acionavel: true,
@@ -334,8 +250,7 @@ export function motivoDoVeto(codigo: string | null | undefined): MotivoDaFalha |
 
 /**
  * Os códigos que `motivoDoVeto` conhece — exportado para o teste varrer TODOS
- * (um case novo sem par no teste deixa de ser silencioso) e para quem quiser
- * medir cobertura.
+ * (um case novo sem par no teste deixa de ser silencioso) e para quem quiser …
  */
 export const CODIGOS_DE_VETO_CONHECIDOS: readonly string[] = [
   "contato_bloqueado",
@@ -364,29 +279,7 @@ export const CODIGOS_DE_VETO_CONHECIDOS: readonly string[] = [
   "no_candidate",
 ];
 
-/**
- * O rascunho tem algo a OFERECER a quem atende?
- *
- * Decide o estado do `ai_reply_drafts` no fim da prévia (`reply-drafts.ts`), e
- * o defeito que isto conserta é o caso 2 da issue #3093: o rascunho ia para
- * `failed` sempre que o corpo ficava vazio — inclusive quando o agente tinha
- * proposto uma ação e só não escreveu (registrar a proposta, passar para a
- * equipe, etiquetar). O painel então dizia "Não foi possível concluir a
- * sugestão" para um desfecho que deu certo, e a proposta registrada aparecia
- * como falha da geração.
- *
- * `failed` continua sendo o desfecho certo quando NÃO há nada: nem resposta, nem
- * proposta. Aí a frase da tela é a única pista de que a geração não entregou.
- *
- * A regra é a MESMA que o SQL usa (`reply-drafts.ts` passa este booleano como o
- * parâmetro do `case`), para não haver duas versões dela em dois lugares.
- *
- * A proposta sozinha só conta quando o desfecho é a DECISÃO (`no_candidate`, ou
- * nenhum impedimento). Um veto (opt-out, LGPD, janela de 24h), o truncamento ou
- * o teto de passos seguidos de proposta continuam `failed`: o painel só mostra o
- * motivo (`motivoDoVeto`) em `failed`, e em `pending` quem atende veria a lista
- * de propostas sem saber por que não há resposta — o #2975 de volta.
- */
+/** O rascunho tem algo a OFERECER a quem atende? */
 export function temOfertaAoAtendente(
   body: string,
   propostas: readonly unknown[] | null | undefined,

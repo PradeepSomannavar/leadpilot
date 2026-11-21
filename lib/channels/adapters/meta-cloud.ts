@@ -1,24 +1,4 @@
-/**
- * Adapter da WhatsApp Cloud API — o transporte do canal oficial.
- *
- * Burro de propósito, como o irmão não-oficial: traduz formato e nada mais. Se
- * aparecer aqui um `if` sobre janela de 24h, cap diário ou horário, o desenho vazou —
- * essas regras vivem na cadeia `before_send` (doutrina `restricao-de-canal.md`).
- *
- * ─── Três diferenças que mordem quem copia o adapter do outro canal ──────────
- *
- * 1. **Não existe "sessão".** O outro canal endereça por `sessionRef` (um nome de
- *    sessão); aqui o `sessionRef` é o `phone_number_id`, e ele entra na URL, não no
- *    corpo. Mandar no corpo devolve 400 sem explicar.
- *
- * 2. **Destinatário é E.164 em DÍGITOS, sem `+` e sem sufixo.** Nada de `@c.us`. Um
- *    `+` sobrevivente vira `(#131009) Parameter value is not valid`.
- *
- * 3. **Áudio vira nota de voz só com `voice: true`.** Medido na doc oficial: sem a
- *    flag, um `.ogg/opus` chega como anexo de música, com ícone de nota musical em vez
- *    da bolha de voz. E a Meta **não converte** — quem manda mp3 com `voice:true` erra;
- *    o outro canal converte por nós, este não.
- */
+/** Adapter da WhatsApp Cloud API — o transporte do canal oficial. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { metaContactsPayload } from "@/lib/channels/meta/contact-card";
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
@@ -37,23 +17,11 @@ export function toE164Digits(raw: string): string {
   return raw.replace(/\D/g, "");
 }
 
-/**
- * Credencial do ambiente — o caminho de instalação de número único.
- *
- * O env continua sendo LIDO (`resolveMetaCreds`, que o `send` chama como
- * fallback depois da sessão), mas ele já não é quem decide se o canal está
- * configurado: essa pergunta não tem resposta síncrona honesta — ver
- * `isConfigured`.
- */
+/** Credencial do ambiente — o caminho de instalação de número único. */
 import { metaCredsFromEnv } from "../meta/credentials";
 export { metaCredsFromEnv as getMetaCreds };
 
-/**
- * `kind: "contact"` → objeto `contacts` da Cloud API.
- *
- * Exportada (e a de mídia também) porque o canal Datafy fala o MESMO dialeto:
- * duas cópias garantiriam que a primeira correção de mídia faltasse num lado.
- */
+/** `kind: "contact"` → objeto `contacts` da Cloud API. */
 export function contactPayload(env: OutboundEnvelope): Record<string, unknown> | null {
   if (env.kind !== "contact" || !env.contact) return null;
   return {
@@ -94,8 +62,6 @@ export const metaCloudAdapter: ChannelAdapter = {
 
   resolveRecipient(input: RecipientInput): string | null {
     // Grupos: a API de grupos da Cloud é recente e não faz parte deste seam ainda.
-    // Devolver null é honesto — o chamador grava `missing_phone_number` em vez de
-    // montar um endereço que a Meta recusaria.
     if (input.isGroup) return null;
     if (!input.phoneNumber) return null;
     const digits = toE164Digits(input.phoneNumber);
@@ -105,46 +71,13 @@ export const metaCloudAdapter: ChannelAdapter = {
   /**
    * SEMPRE `true`, e isso não é preguiça: para este canal a pergunta não tem
    * resposta síncrona honesta.
-   *
-   * A credencial vive na SESSÃO (a tela de "Conectar canal oficial" grava
-   * `meta_token_encrypted` desde a 0118), e `isConfigured` é síncrono — não
-   * consulta o banco. Olhar só o env respondia "não configurado" para toda
-   * instalação que conectou pela tela: o handler gravava `queued` com
-   * `queued_reason: meta_not_configured` sem NUNCA chamar `send`, e a mensagem
-   * ficava parada no inbox, sem erro, com o canal conectado e funcionando
-   * (issue #674). O canal intermediado pagou o mesmo defeito antes e resolveu
-   * assim — ver `adapters/zernio.ts`, que adotou este contrato primeiro.
-   *
-   * O custo de responder `true` é que `send` precisa ser quem desiste — e ele
-   * LANÇA `meta_not_configured` em vez de devolver `{externalId: null}`, para o
-   * handler gravar `queued` com o motivo em vez de um `sent` sem id, que diria
-   * "enviado" para algo que nunca saiu. O fallback de ambiente para instalações
-   * legadas segue vivo DENTRO do `send` (`resolveMetaCreds`): sessão primeiro,
-   * env depois.
    */
   isConfigured(): boolean {
     // Quem decide é `send()`, que pode consultar o banco. Ver o comentário.
     return true;
   },
 
-  /**
-   * Pergunta à plataforma se o número ainda responde.
-   *
-   * Sem este método o cron de saúde PULAVA a sessão (`if (!adapter.checkHealth)
-   * continue`), sem log e sem contador: token vencido, número suspenso ou
-   * permissão removida viravam silêncio absoluto com a tela dizendo
-   * "conectado". E este canal não tem sequer o empurrão que o intermediado tem
-   * — `lib/channels/meta/webhook.ts` só trata `messages` e status de template,
-   * não `account_update` nem `phone_number_quality_update`.
-   *
-   * Reusa a MESMA chamada da validação de credencial: `GET /{phone_number_id}`.
-   * O `sessionRef` deste canal É o `phone_number_id` (ver `resolveSessionRef`),
-   * então ele já é a chave da consulta.
-   *
-   * `error` no corpo com HTTP 200 é comportamento real da Graph API, por isso a
-   * checagem olha os dois. Erro de rede devolve `reachable: false` sem status:
-   * uma oscilação virando "canal caído" ensinaria o operador a ignorar o aviso.
-   */
+  /** Pergunta à plataforma se o número ainda responde. */
   async checkHealth(
     input: ChannelTenantScope & { sessionRef: string },
   ): Promise<ChannelHealth> {
@@ -173,8 +106,7 @@ export const metaCloudAdapter: ChannelAdapter = {
       }
       if (!res.ok || body.error) {
         // A Graph devolve 400 com `error.code` para token vencido — que é falha
-        // de credencial, não indisponibilidade. Tratar como "não sei" deixaria
-        // justamente a falha calada sem aviso.
+        // de credencial, não indisponibilidade.
         return { reachable: true, status: "FAILED", detail: (body.error?.message ?? "").slice(0, 200) || null };
       }
       return { reachable: true, status: "WORKING", detail: null };
@@ -226,20 +158,7 @@ export const metaCloudAdapter: ChannelAdapter = {
     }
 
     // ⚠️ ALLOWLIST DE HOST, e ela é fail-closed de propósito: a `url` vem da
-    // resposta da Graph API, e seguir cegamente uma URL que chegou de fora é
-    // SSRF — mesmo vindo de um endereço autenticado.
-    //
-    // O sufixo, e não o host exato. O `lookaside.fbsbx.com` é o que a
-    // documentação da Meta cita, e era o que estava aqui; a leitura mais ampla
-    // (inclusive implementações de referência) descreve a mídia saindo também de
-    // hosts `*.fbcdn.net`. Não consegui MEDIR isso — não há conta Meta nesta
-    // casa —, e essa incerteza decide a direção do erro: um host legítimo
-    // recusado faz a mídia NUNCA chegar, com uma mensagem que parece problema de
-    // segurança e manda quem opera investigar o lugar errado. Um sufixo da Meta
-    // a mais não abre superfície nova.
-    //
-    // Se algum dia a lista precisar crescer de novo, cresça por SUFIXO de
-    // domínio da Meta — nunca para host arbitrário, e nunca sem `https:`.
+    // resposta da Graph API, e seguir cegamente uma URL que chegou de fora é …
     const HOSTS_DE_MIDIA_DA_META = [".fbsbx.com", ".fbcdn.net"] as const;
     const mediaUrl = new URL(metadata.url);
     const hostPermitido = HOSTS_DE_MIDIA_DA_META.some(
@@ -268,20 +187,7 @@ export const metaCloudAdapter: ChannelAdapter = {
     return { buffer, mime };
   },
 
-  /**
-   * "digitando…" no aparelho do cliente, antes da 1ª bolha do turno da IA.
-   *
-   * Aqui o indicador não é da conversa, é da MENSAGEM que se está respondendo:
-   * a Graph pede o `message_id` recebido e, no mesmo pedido, marca essa
-   * mensagem como lida. Não existe "digitando" sem o "lido" — é um corpo só,
-   * `status: "read"` com `typing_indicator`. O indicador some quando a resposta
-   * sai ou em 25 s, o que vier antes.
-   *
-   * Sem mensagem do cliente para responder, ou sem credencial para a sessão, é
-   * NOOP, não erro — o mesmo critério do outro canal com o transporte ausente:
-   * o produto não para por causa de um indicador decorativo. Recusa da Graph
-   * LANÇA, como manda o contrato: quem decide engolir é quem chama.
-   */
+  /** "digitando…" no aparelho do cliente, antes da 1ª bolha do turno da IA. */
   async signalTyping(
     input: ChannelTenantScope & { sessionRef: string; recipient: string; inboundExternalId: string | null },
   ): Promise<void> {
@@ -305,9 +211,7 @@ export const metaCloudAdapter: ChannelAdapter = {
         typing_indicator: { type: "text" },
       }),
       // Teto curto de propósito: no início do turno ninguém espera esta chamada
-      // (`acenderDigitando`), mas antes da 1ª bolha `esperarComoHumano` a aguarda
-      // — uma Graph pendurada seguraria a mensagem, que é o produto, por causa
-      // do indicador, que é decoração.
+      // (`acenderDigitando`), mas antes da 1ª bolha `esperarComoHumano` a aguarda …
       signal: AbortSignal.timeout(5_000),
     });
     const body = (await res.json().catch(() => ({}))) as {
@@ -340,10 +244,7 @@ export const metaCloudAdapter: ChannelAdapter = {
       phoneNumberId: envelope.sessionRef,
     });
     // LANÇA, não devolve null: com `isConfigured` sempre true, quem desiste é
-    // este ponto — e `{externalId: null}` faria o handler gravar `sent` sem id,
-    // dizendo "enviado" para algo que nunca saiu. O handler traduz o prefixo
-    // `meta_not_configured` para `queued` com o motivo: credencial ausente é
-    // canal ainda não conectado, não falha desta mensagem.
+    // este ponto — e `{externalId:
     if (!creds) {
       throw new Error(
         "meta_not_configured: no credential for this session (neither in the session nor in the environment).",
@@ -388,13 +289,6 @@ export const metaCloudAdapter: ChannelAdapter = {
     return { externalId: body.messages?.[0]?.id ?? null };
   },
 
-  /**
-   * Gestão das definições aprovadas PELA TELA (#3635).
-   *
-   * Mora no adapter, e não na rota, pelo mesmo motivo de `sendTemplate`: a rota
-   * de modelos do canal oficial não sabe com quem fala — pede o que o canal
-   * oferece. O binding (`lib/channels/meta/templates.ts`) resolve a credencial
-   * da SESSÃO e a WABA dela; aqui é só a ligação com o seam.
-   */
+  /** Gestão das definições aprovadas PELA TELA (#3635). */
   templates: metaCloudTemplateOps,
 };

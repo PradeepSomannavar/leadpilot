@@ -1,50 +1,4 @@
-/**
- * A EMPRESA TEM WHATSAPP? — conferido ANTES da abordagem.
- *
- * A busca de mapas devolve o telefone que a empresa publicou, e nada garante que
- * ele tenha WhatsApp: fixo sem WhatsApp Business, celular desativado, número de
- * outra pessoa. A prospecção escrevia a abordagem (uma chamada de modelo) e a
- * mandava assim mesmo — o envio cai no endereço cru quando a plataforma não
- * acha o número —, e a lista misturava, sem distinção, quem podia ser abordado e
- * quem nunca ia receber.
- *
- * Medido numa instalação real (02/11/2026, 14 empresas de uma busca): 8 com
- * WhatsApp, 2 sem, 4 sem telefone — e um dos 8 era um FIXO com WhatsApp Business.
- * Por isso a decisão é perguntar ao WhatsApp, número por número, e NUNCA adivinhar
- * pelo prefixo: o fixo que tem WhatsApp seria descartado, e o celular que não tem
- * seria abordado.
- *
- * ═══ Como ═══
- *
- * Só com o módulo opcional `conferir_whatsapp` ligado (`lib/instalacao/modulos.ts`,
- * desligado por padrão): quem pergunta é o número do cliente, e consulta em massa
- * a partir dele é risco de banimento que ninguém mediu.
- *
- * `numeroTemConta` do adapter do canal (`lib/channels/types.ts`), pela sessão de
- * uma conexão da organização que saiba perguntar (a da campanha, se ela já
- * escolheu — e SÓ ela; senão qualquer uma conectada — `provedoresQueConferemNumero`). Não
- * manda mensagem nenhuma: só pergunta se o número existe no WhatsApp. Sem
- * conexão capaz, nada acontece — o veredito fica ausente e a abordagem segue como
- * antes (o canal oficial não tem esta pergunta).
- *
- * ═══ O que limita ═══
- *
- * - `TETO_DE_WHATSAPP_POR_RODADA` números por organização por rodada (1 minuto),
- *   com `PAUSA_ENTRE_CONSULTAS_MS` entre um e outro: consulta em rajada é o tipo de
- *   padrão que a detecção de automação procura, e o número consultando é o do
- *   cliente;
- * - erro de transporte (servidor fora, sessão caindo) NÃO vira "sem WhatsApp": a
- *   rodada para, nada é gravado, e a próxima tenta de novo. Descartar uma empresa
- *   porque o servidor piscou seria pior do que abordá-la.
- *
- * ═══ O efeito ═══
- *
- * O veredito mora em `data.whatsapp` (merge de UMA chave, atômico, como `site` e
- * `previa`). Sem WhatsApp, a empresa sai da seleção: em rascunho ela fica
- * desmarcada (e a tela não deixa marcá-la de novo); já na fila, vai para "Não
- * abordado" com o motivo `MOTIVO_SEM_WHATSAPP`. Nos dois casos nenhuma prévia é
- * gerada para ela e nenhuma mensagem sai.
- */
+/** A EMPRESA TEM WHATSAPP? — conferido ANTES da abordagem. */
 import type pg from "pg";
 
 import { audit } from "@/lib/audit";
@@ -81,10 +35,7 @@ export function motivoSemWhatsapp(data: Pick<Prospect, "whatsapp"> | null | unde
 
 /**
  * A consulta pela sessão de uma conexão CONECTADA da organização cujo canal sabe
- * perguntar (`numeroTemConta`). Campanha que escolheu a conexão pergunta só por
- * ela: se ela não sabe perguntar (o canal oficial) ou não está conectada, `null`
- * — nunca por outro número, que a campanha não usa. Sem conexão escolhida, a
- * mais antiga conectada. `null` quando não há conexão capaz conectada.
+ * perguntar (`numeroTemConta`).
  */
 export async function consultaPelaConexao(
   db: Pick<pg.PoolClient, "query">,
@@ -118,8 +69,7 @@ const SQL_PENDENTES =
 
 /**
  * Grava o veredito e, sem WhatsApp, tira a empresa da seleção. Só toca quem ainda
- * não foi tentado (`new`/`queued`) e ainda não tinha veredito: uma rodada
- * sobreposta não reescreve a outra.
+ * não foi tentado (`new`/`queued`) e ainda não tinha veredito:
  */
 const SQL_GRAVAR =
   "update prospecting_candidates set " +

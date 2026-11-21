@@ -1,40 +1,4 @@
-/**
- * ═══ O TRAÇO DO TURNO — uma linha por execução do agente, chave `job_id` ═══
- *
- * Issue #2869: hoje o turno real é auditável em pedaços que moram longe um do
- * outro — `llm_calls` guarda cada chamada de modelo, `skill_activations` guarda
- * quais skills entraram, `event_log` guarda a cadeia de eventos — mas *nenhuma
- * linha responde "o que aconteceu NESTE turno"*: quem entrou no prompt, quais
- * fontes de conhecimento foram lidas, quais ferramentas o modelo chamou (e qual
- * falhou) e como o turno terminou. Sem isso, um turno que respondeu errado só se
- * explica lendo o código.
- *
- * Este módulo entrega a fatia mínima e honesta disso:
- *
- *   * o que JÁ existe é AGREGADO na hora de gravar (tokens/custo/latência de
- *     `llm_calls` do job, skills de `skill_activations` do job) — não se copia
- *     nem se duplica escrita;
- *   * o que NÃO existia é COLETADO no turno: cada chamada de ferramenta, com
- *     nome, estado, erro e duração;
- *   * o que a organização tem ligado (fontes de conhecimento, com versão e
- *     hash) é fotografado junto.
- *
- * O que esta fatia AINDA NÃO grava — para não prometer o que não tem: o
- * snapshot/hash da composição do prompt, os trechos de KB efetivamente
- * recuperados, a comparação entre a resposta crua do modelo e o texto final e a
- * lista de decisões que a PRÉVIA pula. São as fatias seguintes; `is_dry_run`
- * já distingue as duas execuções desde já.
- *
- * Duas regras de ouro deste arquivo:
- *
- *   1. **O traço NUNCA derruba o turno.** Gravar é melhor-esforço: qualquer
- *      erro (permissão, coluna, banco fora) vira um `warn` e o turno segue. Um
- *      mecanismo de observabilidade que apaga o atendimento quando falha é pior
- *      do que não existir.
- *   2. **O traço NUNCA muda o resultado.** O envoltório de ferramentas registra
- *      e devolve o MESMO valor (e relança o mesmo erro) que a ferramenta
- *      devolveu — ele observa, não decide.
- */
+/** ═══ O TRAÇO DO TURNO — uma linha por execução do agente, chave `job_id` ═══ */
 
 import type pg from "pg";
 import { recusaDaChamada } from "@/lib/mcp/desfecho-da-chamada";
@@ -52,24 +16,20 @@ export interface FerramentaNoTraco {
   erro: string | null;
   /**
    * O CÓDIGO da recusa, quando ela tem um (`sem_destino`, `fora_da_conversa`,
-   * `reabertura_cria_novo`). Sem ele, o traço sabia que a chamada falhou mas
-   * não POR QUE — e a recusa sem efeito do #4342 aparecia como `ok`.
+   * `reabertura_cria_novo`).
    */
   codigo?: string;
   duracao_ms: number;
   /**
    * O modelo marcou este `send_message` como a última ação do turno (knob
-   * AGENT_STOP_AFTER_FINAL_SEND ≠ off). Ausente quando não marcou: a linha fica
-   * idêntica à de antes do knob. É a régua da avaliação da parada do laço.
+   * AGENT_STOP_AFTER_FINAL_SEND ≠ off). Ausente quando não marcou:
    */
   encerra_turno?: true;
 }
 
 /**
  * Teto de chamadas registradas por turno. Um turno que entra em laço chama
- * dezenas de ferramentas; o traço é para LEITURA HUMANA e para o teste de
- * regressão, não para reconstituir o histórico inteiro — a partir daqui o
- * `ferramentas_truncadas` avisa que a lista foi cortada, em vez de mentir.
+ * dezenas de ferramentas;
  */
 export const LIMITE_DE_FERRAMENTAS = 50;
 
@@ -81,8 +41,7 @@ export type StatusDoTurno = "completed" | "failed" | "aborted";
 
 /**
  * O que o próprio turno SABE e o envoltório não: preenchido durante a execução
- * e lido na hora de gravar. Campo ausente significa "o turno não chegou lá" —
- * a linha guarda `null`, e não um zero que passaria por medição.
+ * e lido na hora de gravar.
  */
 export interface DesfechoDoTurno {
   messagesSent?: number;
@@ -198,18 +157,11 @@ export function criarColetorDeFerramentas(opcoes: OpcoesDoColetor = {}): Coletor
 /**
  * O ESTADO da chamada no traço usa a MESMA régua do audit e do gate
  * `registro_sem_efeito` (#4342): `lib/mcp/desfecho-da-chamada.ts`.
- *
- * Antes, a régua era `{ ok: false }` — a convenção de uma família de tools, não
- * a das ferramentas do catálogo MCP, que recusam em `{ erro, mensagem }` e
- * `{ permitido: false, motivo }`. Resultado medido: a recusa `sem_destino` do
- * `crm_create_lead` (nenhum negócio criado) entrava no traço como `ok`.
  */
 
 /**
  * Bloqueio do circuit breaker é uma FALHA para quem lê o traço, mas de outra
- * natureza: não foi a ferramenta que quebrou, foi o próprio turno que a
- * interrompeu. Distinguir os dois é o que permite ler "a ferramenta não foi
- * chamada" da issue #2869 sem confundir com "a ferramenta falhou".
+ * natureza:
  */
 function ehBloqueioDoBreaker(result: unknown): boolean {
   if (typeof result !== "object" || result === null) return false;
@@ -236,15 +188,7 @@ interface FerramentaEnvolvivel {
   execute?: AnyExecute;
 }
 
-/**
- * Envolve as ferramentas do run para REGISTRAR cada chamada no coletor do turno.
- *
- * Fica por FORA do breaker de propósito (`envolverFerramentasComTraco(
- * wrapToolsWithBreaker(...))`): assim o traço enxerga inclusive a chamada que o
- * breaker bloqueou — que é justamente a que mais falta faz numa investigação.
- *
- * Sem coletor, devolve o MESMO objeto: quem chama sem traço não paga nada.
- */
+/** Envolve as ferramentas do run para REGISTRAR cada chamada no coletor do turno. */
 export function envolverFerramentasComTraco(
   tools: ToolSet,
   coletor: ColetorDeFerramentas | undefined,
@@ -262,8 +206,7 @@ export function envolverFerramentasComTraco(
       try {
         const resultado = await execute(input, options);
         // Régua ÚNICA do desfecho (`lib/mcp/desfecho-da-chamada.ts`), a mesma do
-        // audit e do gate `registro_sem_efeito`: recusa é recusa, em qualquer dos
-        // formatos do catálogo — não só `{ ok: false }`.
+        // audit e do gate `registro_sem_efeito`:
         const recusa = ehBloqueioDoBreaker(resultado) ? null : recusaDaChamada(resultado);
         const estado: EstadoDaFerramenta = ehBloqueioDoBreaker(resultado)
           ? "bloqueada"
@@ -351,17 +294,7 @@ export function montarTracoDoTurno(entrada: EntradaDoTraco): TracoDoTurno {
   };
 }
 
-/**
- * Grava a linha do turno. Melhor-esforço por contrato: NUNCA lança.
- *
- * Uma única instrução: os agregados saem de `llm_calls` e `skill_activations`
- * do próprio `job_id` (leitura indexada — 0585 e o índice desta migration) e a
- * organização já tem ligadas as fontes de conhecimento por `id`. Assim o turno
- * não paga três idas ao banco para descobrir o que o banco já sabe.
- *
- * Prévia (`job_id` nulo) usa `preview_run_id` como chave: o `on conflict` só
- * vale para o turno real, e a prévia é gravada uma vez por execução.
- */
+/** Grava a linha do turno. Melhor-esforço por contrato: NUNCA lança. */
 export async function registrarTracoDoTurno(
   pool: pg.Pool,
   traco: TracoDoTurno,

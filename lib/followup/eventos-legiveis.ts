@@ -1,24 +1,4 @@
-/**
- * O que aconteceu no follow-up, em português.
- *
- * `followup_enrollment_events` grava a história do motor em vocabulário de
- * motor: `node_advanced`, `classify_enqueued`, `wait-2`. Isso é o certo para o
- * banco e é ilegível para quem opera — e uma tela que despeja o cru não é
- * "log visível", é dump. A diferença entre as duas coisas é este arquivo.
- *
- * ⚠️ PONTO DE TROCA. O vocabulário pt-br canônico do follow-up está sendo
- * escrito em `lib/followup/vocabulario.ts` (Wave 0). Quando ele existir, as
- * tabelas daqui saem e a tradução passa a importar de lá — dois dicionários
- * divergem em uma semana, e o que diverge em silêncio é o da tela. A fronteira
- * está desenhada para essa troca: quem consome chama `descreveEvento` /
- * `resumoDoNo`, nunca lê as tabelas direto.
- *
- * ⚠️ O ALVO ANDA JUNTO COM O QUE ACONTECEU. Guardar "falhou: timeout" e
- * descartar ONDE falhou produz uma tela que parece completa e não serve para
- * diagnosticar nada. Toda descrição daqui carrega o nó (e o dossiê carrega o
- * contato) — quando o nó sumiu do grafo pinado, o id cru aparece dito como id,
- * porque um alvo feio é melhor que alvo nenhum.
- */
+/** O que aconteceu no follow-up, em português. */
 import {
   CONDITION_FALSE_BRANCH_ID,
   CONDITION_TRUE_BRANCH_ID,
@@ -38,9 +18,7 @@ import {
   type NomesDeValor,
 } from "./vocabulario";
 
-// ---------------------------------------------------------------------------
 // Duração
-// ---------------------------------------------------------------------------
 
 /** "45 minutos", "4 horas", "2 dias" — arredondado para a maior unidade inteira. */
 export function duracaoLegivel(ms: number): string {
@@ -58,24 +36,12 @@ export function duracaoLegivel(ms: number): string {
   return `${d} ${d === 1 ? "day" : "days"}`;
 }
 
-// ---------------------------------------------------------------------------
 // O estado do follow-up
-// ---------------------------------------------------------------------------
 
 /** O tom do marcador de estado — os mesmos nomes que `<Badge variant>` aceita. */
 export type TomDoStatus = "neutral" | "success" | "warning" | "error" | "info";
 
-/**
- * Como cada estado se chama e se pinta na tela — em um lugar só.
- *
- * A fila e o dossiê mostram o MESMO status, e a tabela vivia dentro do
- * componente da fila: a segunda tela nasceria com a segunda cópia, e a divergência
- * entre elas seria a mesma que `activity-vocabulary.ts` já pagou uma vez.
- *
- * `paused_handoff` e `paused_manual` NÃO compartilham rótulo: os dois pararam o
- * fluxo, mas um é "alguém está atendendo agora" e o outro é "alguém mandou
- * segurar". Quem lê a fila decide coisas diferentes em cada caso.
- */
+/** Como cada estado se chama e se pinta na tela — em um lugar só. */
 const STATUS: Record<string, { rotulo: string; tom: TomDoStatus }> = {
   active: { rotulo: "Active", tom: "success" },
   waiting_reply: { rotulo: "Waiting for reply", tom: "info" },
@@ -103,18 +69,9 @@ export function tomDoStatus(status: string): TomDoStatus {
   return STATUS[status]?.tom ?? "neutral";
 }
 
-// ---------------------------------------------------------------------------
 // Os nós do fluxo pinado
-// ---------------------------------------------------------------------------
 
-/**
- * Um nó como o dossiê o mostra.
- *
- * É de propósito uma PROJEÇÃO, não o nó inteiro: a fila é de qualquer membro
- * (`viewer`) e o `config` carrega o `prompt_hint`, que é a instrução que o dono
- * do fluxo escreveu para o agente. Editar fluxo é `manager`; mandar o config
- * cru para a tela de leitura entregaria a viewer o que ele não pode nem abrir.
- */
+/** Um nó como o dossiê o mostra. */
 export interface NoDoDossie {
   id: string;
   tipo: FlowNode["type"];
@@ -221,24 +178,7 @@ export function resumoDoNo(node: FlowNode): NoDoDossie {
   }
 }
 
-/**
- * Quando este caminho é seguido — o que a pessoa lê ao escolher um ramo para pular.
- *
- * ⚠️ AS FRASES NÃO MORAM AQUI. Vieram para `lib/followup/vocabulario.ts`, que é
- * o dicionário do follow-up — este arquivo sempre declarou no cabeçalho que era
- * um PONTO DE TROCA até ele existir, e a troca é esta. O risco que ela mata é
- * concreto no grafo v2: o MESMO ramo chega como `class_match` (v1) ou como
- * `branch_id` (v2), e com dois dicionários o mesmo fluxo seria lido de dois
- * jeitos conforme a versão em que foi publicado.
- *
- * ⚠️ E O RAMO SEM NOME DEIXOU DE ECOAR O ID. A versão anterior mostrava
- * "pelo ramo b3f1", com o argumento de que um alvo feio é melhor que alvo
- * nenhum. O dono do vocabulário tem a regra oposta e é a certa aqui:
- * `branch_id` é identificador INTERNO e não pode chegar à tela. O que dava a
- * distinguibilidade continua existindo por outro campo — a lista de saídas do
- * dossiê mostra o RÓTULO DO DESTINO ao lado da frase, e é ele que separa duas
- * opções na hora de escolher por onde pular.
- */
+/** Quando este caminho é seguido — o que a pessoa lê ao escolher um ramo para pular. */
 export function rotuloDaAresta(edge: FlowEdge, origem?: FlowNode, nomes: NomesDeValor = {}): string {
   const c = edge.condition;
   if (c.type === "always") {
@@ -259,8 +199,7 @@ export function rotuloDaAresta(edge: FlowEdge, origem?: FlowNode, nomes: NomesDe
   }
 
   // v2: reservado tem frase própria; declarado precisa do NÓ, porque é lá que a
-  // identidade do ramo mora — e o molde depende do tipo do nó (classe da IA e
-  // regra do negócio não se leem igual).
+  // identidade do ramo mora — e o molde depende do tipo do nó (classe da IA e …
   return fraseDoRamo(c.branch_id) ?? fraseDoRamoDeclarado(origem, c.branch_id, nomes);
 }
 
@@ -298,22 +237,10 @@ export function refDoNo(nodeId: string | null, nos: Record<string, NoDoDossie>):
   if (!nodeId) return "no associated step";
   const no = nos[nodeId];
   // ⚠️ AQUI o id CRU aparece de propósito, e não contradiz a regra do ramo.
-  //
-  // A distinção, na formulação do dono do vocabulário (`@QAVivo`), que é melhor
-  // que a que eu tinha: a pergunta não é "id na tela, sim ou não" — é se existe
-  // NOME DISPONÍVEL em outro lugar. Ramo tem nome no nó, então ecoar o
-  // `branch_id` é preguiça. Passo apagado do grafo não tem nome em lugar nenhum,
-  // e o id vira o único gancho que sobrou.
-  //
-  // E ele é apresentado EXPLICITAMENTE como id, com "não existe mais neste
-  // fluxo" ao lado, para ninguém o ler como nome: **id disfarçado de nome é o
-  // defeito; id assumido como id, quando não há nome, é informação.**
   return no ? no.rotulo : `step ${nodeId} (no longer exists in this flow)`;
 }
 
-// ---------------------------------------------------------------------------
 // Os eventos
-// ---------------------------------------------------------------------------
 
 export interface EventoDeEnrollment {
   id: string;
@@ -351,23 +278,14 @@ function quandoLegivel(iso: unknown, idioma: string): string | null {
   }).format(new Date(t));
 }
 
-/**
- * O passo do motor virado frase.
- *
- * O `default` NÃO devolve o `event_type` disfarçado de frase — mas também não o
- * esconde. Tipo desconhecido significa "o motor ganhou um passo que esta tela
- * ainda não aprendeu", e é exatamente aí que quem diagnostica precisa do código:
- * omitir produz uma linha que afirma menos do que se sabe. É a mesma escolha do
- * `refDoNo` acima — feio e verdadeiro ganha de bonito e mudo.
- */
+/** O passo do motor virado frase. */
 export function descreveEvento(
   evento: EventoDeEnrollment,
   nos: Record<string, NoDoDossie>,
   idioma: string,
 ): EventoLegivel {
   // `idioma` por PARÂMETRO, não por hook: este módulo é puro e roda também
-  // fora de componente. Hook aqui quebraria em runtime, e o teste que monta
-  // a função direto passaria verde.
+  // fora de componente.
   const onde = refDoNo(evento.node_id, nos);
   const p = evento.payload ?? {};
   const motor = { onde, autor: "motor" as const };
@@ -393,9 +311,7 @@ export function descreveEvento(
     }
     case "turn_enqueued":
       // O MESMO event_type serve a dois pedidos diferentes, e o `purpose` no
-      // payload é o que os separa. Sem olhar para ele, o passo de PLANEJAMENTO
-      // aparecia como "escrever a mensagem" — uma linha que descreve o passo
-      // errado é pior que uma linha genérica, porque não parece errada.
+      // payload é o que os separa.
       return texto(p.purpose) === "plan_timing"
         ? { titulo: "Asked the agent to plan the wait times", detalhe: null, ...motor }
         : { titulo: "Asked the agent to write the message", detalhe: null, ...motor };
@@ -421,8 +337,6 @@ export function descreveEvento(
     }
     case "action_deferred": {
       // Adiar NÃO é falhar, e o dossiê tem de dizer isso com todas as letras:
-      // sem esta linha o operador vê o passo parado por horas e lê defeito onde
-      // há obediência à janela que ele mesmo configurou.
       const ate = quandoLegivel(p.until, idioma);
       return {
         titulo: "Held the sending until the allowed time",
@@ -432,8 +346,7 @@ export function descreveEvento(
     }
     case "condition_revalidated": {
       // O operador tem de ler ISTO e não "o fluxo parou": o envio não saiu
-      // porque a condição que ele desenhou deixou de valer enquanto a espera
-      // corria. Sem a linha, o passo lê como defeito onde houve obediência.
+      // porque a condição que ele desenhou deixou de valer enquanto a espera …
       return {
         titulo: "Didn't send: the condition no longer held at sending time",
         detalhe:
@@ -445,9 +358,7 @@ export function descreveEvento(
     }
     case "turn_discarded": {
       // Duas origens, um event_type: a suspensão da CONTA (migration 0501) e o
-      // descarte durante a PAUSA da INSCRIÇÃO (#2262). O motivo decide a frase
-      // — uma linha que aponta a causa errada é pior que uma linha genérica,
-      // porque não parece errada.
+      // descarte durante a PAUSA da INSCRIÇÃO (#2262).
       if (texto(p.motivo) === "inscricao_pausada") {
         return {
           titulo: "This step's send was discarded because the enrollment is paused",
@@ -456,8 +367,7 @@ export function descreveEvento(
         };
       }
       // A suspensão da conta tirou o turno da fila antes de ele rodar
-      // (migration 0501). Sem esta linha o dossiê mostrava um código cru logo
-      // antes de um segundo "Pediu ao agente para escrever a mensagem".
+      // (migration 0501).
       return {
         titulo: "This step's send was discarded because the account was suspended",
         detalhe: "goes out in a new send when the account is reactivated",
@@ -466,8 +376,7 @@ export function descreveEvento(
     }
     case "held_by_return": {
       // Como o adiamento pela janela: segurar NÃO é falhar. Sem esta linha o
-      // operador veria o fluxo parado por dias sem saber que ele está esperando
-      // o retorno que o agente combinou com o cliente.
+      // operador veria o fluxo parado por dias sem saber que ele está esperando …
       const ate = quandoLegivel(p.next_eval_at, idioma);
       return {
         titulo: "Held the flow due to a scheduled follow-up",
@@ -498,8 +407,7 @@ export function descreveEvento(
       return { titulo: "Failed at this step", detalhe: texto(p.error), ...motor };
     case "move_lead_failed":
       // O card NÃO andou: o motor foi recusado ao mover (ex.: etapa de perda
-      // sem motivo) e o fluxo seguiu. Sem esta linha a trilha mostrava só o
-      // avanço e quem montou o fluxo lia "concluído" com o negócio aberto.
+      // sem motivo) e o fluxo seguiu.
       return {
         titulo: "Couldn't move the card to the chosen stage",
         detalhe: texto(p.error) ?? texto(p.codigo),
@@ -507,9 +415,7 @@ export function descreveEvento(
       };
     case "waiting_for_taken_slot":
       // A espera "imune à resposta" libera a vaga do contato; outro fluxo entrou
-      // nela enquanto esta dormia. Adiar NÃO é falhar — sem esta linha a trilha
-      // mostrava um silêncio sem dizer que a espera era por causa de outro
-      // acompanhamento.
+      // nela enquanto esta dormia.
       return {
         titulo: "Waiting for the other follow-up on this contact to finish",
         detalhe: "tries again every hour, for up to 7 days",
@@ -517,8 +423,7 @@ export function descreveEvento(
       };
     case "gave_up_taken_slot":
       // A espera pela vaga estourou o limite: o retorno foi cancelado, e o
-      // cancelamento saiu na Central com aviso. A trilha repete a mesma
-      // história para quem não viu o aviso.
+      // cancelamento saiu na Central com aviso.
       return {
         titulo: "Cancelled: another follow-up held the contact for 7 days",
         detalhe: "waited 7 days for the other follow-up on this contact to finish",
@@ -584,11 +489,8 @@ export function descreveEvento(
         detalhe: `went on to ${refDoNo(texto(p.next_node_id), nos)}`,
         ...pessoa,
       };
-    // ── POR QUE ESTE CONTATO ESTÁ AQUI ────────────────────────────────────
     // As linhas de PROVENIÊNCIA são a primeira coisa que o operador procura ao
-    // abrir um dossiê, e as três abaixo caíam no `default` — apareciam como
-    // "Passo registrado pelo motor, código: enrolled_by_stage_change". O dado
-    // existia e a tela mostrava o nome da variável.
+    // abrir um dossiê, e as três abaixo caíam no `default` — apareciam como …
     case "enrolled_by_stage_change":
       return {
         titulo: "Started because the deal entered a stage",
@@ -599,8 +501,7 @@ export function descreveEvento(
       return {
         titulo: "Started because the agent asked a human for help",
         // `source` separa o caso que o agente DECIDIU abrir daquele que uma
-        // trava do sistema abriu sozinha. São situações diferentes para quem
-        // vai atender, e a distinção não existe em nenhum outro lugar da tela.
+        // trava do sistema abriu sozinha.
         detalhe:
           texto(p.source) === "guardrail_autofallback"
             ? "the case was opened by a safety guardrail, not by the agent's decision"
@@ -626,10 +527,7 @@ export function descreveEvento(
         ...motor,
       };
     // O vínculo do negócio (#3363): a execução do roteiro passou a ter um card
-    // EXPLÍCITO, e o roteiro continua nele até terminar. Sem frase, a escolha
-    // aparecia como "Passo registrado pelo motor, código: roteiro_negocio" — o
-    // nome da variável no lugar do fato, que é o defeito que este arquivo existe
-    // para não ter.
+    // EXPLÍCITO, e o roteiro continua nele até terminar.
     case "roteiro_negocio":
       return {
         titulo: "Script's deal set",

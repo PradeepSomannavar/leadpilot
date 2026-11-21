@@ -1,35 +1,6 @@
 /**
  * GRAVAR E DESFAZER o "não tem interesse" (decisão D3): a recusa de marketing, a
  * auditoria `lgpd.consent_changed` e o negócio da prospecção encerrado.
- *
- * Dois escritores chamam daqui, e só daqui:
- *
- * - o botão da ficha (`app/api/v1/contacts/[id]/sem-interesse/route.ts`);
- * - a conversa de prospecção, quando o cliente escreve a frase
- *   (`lib/channels/pos-entrada.ts`).
- *
- * ═══ Que follow-up morre ═══
- *
- * A inscrição de follow-up da prospecção (`lib/followup/encerrar-pela-recusa.ts`): sem
- * isso, a resposta do cliente acordava a retomada e o próximo toque saía logo depois
- * do "não". O follow-up de atendimento fica.
- *
- * ═══ Que negócio fecha ═══
- *
- * Só o que nasceu da PROSPECÇÃO (`crm_leads.source = 'prospecting'`), aberto. Um
- * negócio de atendimento em curso (o pedido, a consulta, o orçamento que o cliente
- * pediu) não fecha porque ele não quer receber ofertas — é o oposto do PARAR, que
- * encerra tudo. Desfazer a recusa NÃO reabre o negócio: reabrir é gesto do quadro.
- *
- * Admin client: o filtro por organização é programático em toda consulta (CLAUDE.md,
- * anti-pattern 10) e a organização sempre vem de quem chama, de fonte confiável.
- *
- * ═══ Gravação sem atropelar ═══
- *
- * O `consent` é um mapa de finalidades, e a gravação reescreve o objeto inteiro. Para
- * não apagar uma escrita de outra finalidade que chegue entre a leitura e a gravação, o
- * UPDATE só casa com o `updated_at` lido (o gatilho `trg_contacts_updated_at` o muda a
- * cada escrita); quando não casa, relê e tenta de novo.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -122,9 +93,7 @@ async function gravarConsent(
 
 /**
  * Grava a recusa "sem interesse". Idempotente: repetir não grava nem audita de novo,
- * mas volta a encerrar o negócio e o follow-up da prospecção. Se o encerramento falhou
- * na primeira vez (funil sem etapa de perdido, erro passageiro), a frase repetida
- * termina o serviço.
+ * mas volta a encerrar o negócio e o follow-up da prospecção.
  */
 export async function registrarSemInteresse(
   admin: SupabaseClient,
@@ -244,12 +213,7 @@ export async function desfazerSemInteresse(
   return { desfeito: true };
 }
 
-/**
- * Encerra como perdido o negócio ABERTO que a prospecção criou para o contato.
- *
- * NUNCA lança: a recusa já está gravada, e um funil sem etapa de perdido não pode
- * desfazê-la. A falha fica no log.
- */
+/** Encerra como perdido o negócio ABERTO que a prospecção criou para o contato. */
 async function fecharNegociosDaProspeccao(
   admin: SupabaseClient,
   pedido: PedidoDeSemInteresse,

@@ -1,40 +1,6 @@
-/**
- * OS QUATRO NÍVEIS DA ORIGEM, LIDOS DE UM JSONB QUE TEM DOIS VOCABULÁRIOS.
- *
- * ─── Por que existe uma tabela de precedência, e não um acesso direto ───────
- *
- * `contacts.source_metadata` é alimentado por DOIS caminhos, que gravam a mesma
- * coisa com nomes diferentes — e nenhum dos dois está errado:
- *
- *   - **site/LP** achata as UTMs cruas (`utm_campaign`, `utm_adset`, …), porque
- *     é isso que a página mandou e renomear ali perderia o nome que quem montou
- *     o link escolheu;
- *   - **clique-para-WhatsApp** grava o que a plataforma de anúncio devolve
- *     (`ad_title` hoje; `campaign_name`, `adset_name` e `ad_name` quando a
- *     resolução da hierarquia existir), porque o anúncio não passa por URL
- *     nenhuma e não há UTM para ler.
- *
- * Uma tela que lesse só um dos dois mostraria metade dos contatos vazia. Uma que
- * escolhesse por caminho ("veio de anúncio? então…") precisaria descobrir o
- * caminho, que é justamente o que o metadata não diz de forma confiável. Então a
- * regra é por CAMPO: a primeira chave que tiver valor vence, e a ordem coloca a
- * UTM na frente porque ela é o que o operador escreveu — o nome da plataforma é
- * o que sobra quando ninguém escreveu nada.
- *
- * ─── Posicionamento não existe no clique-para-WhatsApp ──────────────────────
- *
- * A Meta expõe *placement* só em breakdown de insights AGREGADO, nunca por
- * clique individual. Não é dado faltando: é dado que não existe na origem, e
- * nenhuma implementação nossa o produz. Por isso `semPosicionamentoDeAnuncio`
- * sai daqui — a tela precisa dizer isso ao lado do campo vazio, ou quem opera
- * vai procurar um defeito que não há.
- */
+/** OS QUATRO NÍVEIS DA ORIGEM, LIDOS DE UM JSONB QUE TEM DOIS VOCABULÁRIOS. */
 
-/**
- * `contacts.source` de quem entrou pelo "Sincronizar agenda do celular" (#2736).
- * Mora aqui, e não no serviço da agenda, porque a ficha e o filtro de origem
- * (telas de cliente) também a leem, e aquele módulo é de servidor.
- */
+/** `contacts.source` de quem entrou pelo "Sincronizar agenda do celular" (#2736). */
 export const ORIGEM_AGENDA_DO_CELULAR = "whatsapp_agenda";
 
 /** As chaves que respondem "de onde veio", antes de cair na coluna `source`. */
@@ -46,11 +12,6 @@ export interface OrigemDoContato {
   /**
    * Os três níveis abaixo da origem, e o posicionamento. `null` quando o dado
    * não chegou — a ficha esconde a linha em vez de mostrar um travessão.
-   *
-   * São quatro campos nomeados, e não uma lista de `{ rotulo, valor }`, porque
-   * o rótulo pertence à TELA: uma lista faria a ficha chamar `t(nivel.rotulo)`,
-   * e `t()` com argumento não literal escapa do guardião de espanhol — a tabela
-   * inteira poderia ficar sem tradução com o teste verde (issue #603).
    */
   googleAds: boolean;
   contaGoogle: string | null;
@@ -59,17 +20,11 @@ export interface OrigemDoContato {
   conjunto: string | null;
   anuncio: string | null;
   posicionamento: string | null;
-  /**
-   * O contato veio de anúncio e o posicionamento não existe para ele.
-   *
-   * Falso quando não veio de anúncio (não há o que explicar) e falso quando o
-   * posicionamento chegou pela URL (não há ausência para explicar).
-   */
+  /** O contato veio de anúncio e o posicionamento não existe para ele. */
   semPosicionamentoDeAnuncio: boolean;
   /**
    * A origem foi DEDUZIDA pelo horário de um clique, não lida de um código no
-   * texto: o cliente apagou o código ao editar a mensagem
-   * (`lib/leads/origem-por-horario.ts`). A ficha avisa, porque é inferência.
+   * texto:
    */
   inferidaPorHorario: boolean;
 }
@@ -103,9 +58,7 @@ export function origemDoContato(
   const posicionamento = primeiro(meta, ["utm_placement"]);
 
   // "Veio de anúncio" é o que a `fn_estampar_atribuicao_de_anuncio` carimbou, e
-  // não a presença de UTM: `ad_platform: "site"` é origem de site, que TEM
-  // posicionamento quando a URL o trouxe. Só o clique-para-WhatsApp é o caso sem
-  // o dado na origem.
+  // não a presença de UTM: `ad_platform:
   const plataforma = texto(meta.ad_platform);
   const deAnuncio = plataforma !== null && plataforma !== "site";
   const googleAds = (plataforma ?? source) === "google_ads";

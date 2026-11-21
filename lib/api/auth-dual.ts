@@ -1,29 +1,4 @@
-/**
- * Resolução de identidade para rotas que atendem NAVEGADOR e SERVIDOR.
- *
- * Dois modos, uma fonte de verdade cada:
- *
- *  a) Sessão de navegador (cookie) → `requireRole(...)`, o MESMO gate do resto
- *     de `/api/v1/*` (rank efetivo do banco + MFA de sessão).
- *  b) `Authorization: Bearer dsk_…` → `validateBearerToken()` (`lib/mcp/auth.ts`),
- *     o autenticador de `api_tokens` que o MCP server já usa. `organization_id`
- *     vem da LINHA DO TOKEN no banco, nunca de query ou body do cliente, então
- *     não existe caminho para um Bearer de uma org escrever noutra.
- *
- * Erro de token (ausente, inválido, revogado, expirado) fecha em 401; token
- * válido sem o scope exigido, ou com role abaixo do mínimo, fecha em 403.
- * Nenhum dos dois ramos loga o header nem o plaintext do token.
- *
- * ⚠️ NÃO BASTA chamar isto na rota: o `proxy.ts` global roda ANTES de qualquer
- * route handler e só reconhece cookie de sessão. Sem uma entrada em
- * `lib/auth/public-paths.ts` para o caminho, todo Bearer recebe 401 do proxy
- * antes de chegar ao handler. "Público" ali quer dizer "o proxy não decide",
- * nunca "sem autenticação".
- *
- * Este módulo nasceu de `app/api/v1/contacts/route.ts`, que implementou o
- * padrão inline primeiro. A lógica é a mesma; o que muda por rota é o scope e
- * o rank mínimo, que viram parâmetro em vez de cópia.
- */
+/** Resolução de identidade para rotas que atendem NAVEGADOR e SERVIDOR. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type NextRequest } from "next/server";
 
@@ -53,15 +28,7 @@ export type AuthDual =
       idioma?: Idioma;
       /** Por onde a identidade entrou. Útil para audit e para decidir texto de erro. */
       via: "session" | "token";
-      /**
-       * Escopos do Bearer (`api_tokens.scopes`), só no modo token (#1613).
-       *
-       * É onde mora o gate de um escopo EXTRA da rota — `messages:on_behalf`,
-       * por exemplo. A sessão de navegador não tem escopos e este campo fica
-       * `undefined`, então um campo condicionado a escopo é recusado para quem
-       * entra pela tela: o caminho que não pode existir é a tela gravar "em
-       * nome de" sem que ninguém tenha concedido nada.
-       */
+      /** Escopos do Bearer (`api_tokens.scopes`), só no modo token (#1613). */
       scopes?: string[];
       /** Id da linha do token (`api_tokens.id`) — o `actor_api_token_id` do audit. */
       apiTokenId?: string;
@@ -79,8 +46,7 @@ export interface AuthDualOptions {
   scope: string;
   /**
    * Rank mínimo do TOKEN, quando a tool MCP da mesma escrita exige mais que a
-   * sessão. Sem isto a rota REST vira atalho: o token que leva 403 pela tool
-   * passa pela rota, porque as duas chamam o mesmo handler.
+   * sessão. Sem isto a rota REST vira atalho:
    */
   tokenRole?: Role;
 }
@@ -154,14 +120,6 @@ export async function resolveAuthDual(
 /**
  * Teto de escrita POR TOKEN e agregado POR ORGANIZAÇÃO — os mesmos números de
  * `/api/v1/messages` e do MCP (`lib/mcp/rate-limit.ts`, #1491).
- *
- * Toda rota que aceita Bearer está em `PUBLIC_PATHS`, e isso quer dizer que não
- * há estrangulamento a montante: o que não for contado na rota não é contado em
- * lugar nenhum. Pela sessão não há teto — quem digita é uma pessoa — e por isso
- * a sessão devolve `null` sem tocar no contador.
- *
- * `recurso` separa os baldes por rota (`leads:tok:…`, `agenda:tok:…`): uma
- * integração em laço numa rota não come a cota da outra.
  */
 export async function tetoDeEscritaDoToken(
   authz: Extract<AuthDual, { ok: true }>,

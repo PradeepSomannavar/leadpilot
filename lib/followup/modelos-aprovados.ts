@@ -1,23 +1,4 @@
-/**
- * Os modelos APROVADOS do canal que um passo de fluxo consegue mandar sozinho.
- *
- * O construtor de fluxo só oferecia os textos prontos de `message_templates` — e
- * texto livre é justamente o que o canal oficial recusa quando a janela de 24 h
- * fechou, que é quando um fluxo de reengajamento mais precisa falar. Esta é a
- * lista que falta: o que a plataforma aprovou, NESTA organização.
- *
- * Duas exclusões, pelas mesmas razões que o turno do fluxo recusa o envio
- * (`resolveModeloAprovado` em `lib/agent-engine/agent/followup-turn.ts`) — a
- * tela não oferece o que o motor depois pula:
- *   - status que não dispara (pendente, rejeitado, pausado);
- *   - variável que não é texto (imagem do cabeçalho, sufixo de link de botão):
- *     contato e negócio não têm de onde tirar.
- *
- * Variável de TEXTO entra, com a lista das variáveis: o passo escolhe de onde
- * sai cada uma (`lib/channels/meta/variaveis-do-fluxo.ts`). O plano B da
- * mensagem por IA não tem esse mapa, e por isso a tela só oferece a ele os
- * modelos SEM variável.
- */
+/** Os modelos APROVADOS do canal que um passo de fluxo consegue mandar sozinho. */
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { renderTemplateBody } from "@/lib/channels/meta/render-template";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";

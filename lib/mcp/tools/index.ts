@@ -1,14 +1,4 @@
-/**
- * Catalogo agregado de tools MCP.
- *
- *  Wave 3 (S-13.03): 5 read tools (contacts, conversations, messages history).
- *  Wave 4 (S-13.04): +3 read (leads list/get, pipelines list)
- *                    +4 write (create_lead, update_lead, move_lead_stage, send_whatsapp)
- *                    +1 handoff (request_human_handoff). Total 13 tools.
- *  +1 write (start_conversation_and_send): cold-start de conversa nova num
- *  canal escolhido, pra automação externa com chave (`requiresRole: manager`,
- *  `apenasHumano` no catálogo — nunca alcançável pelo agente publicado).
- */
+/** Catalogo agregado de tools MCP. */
 import type { McpToolDefinition } from "../types";
 import { TOOL_CATALOG, VALID_TOOL_IDS } from "./catalog";
 import { crmSearchContacts, crmGetContact, crmProposeContactField } from "./contacts";
@@ -99,10 +89,7 @@ import {
 import { crmDraftProposal, crmPrepararProposta } from "./propostas";
 
 // Cast via `unknown` porque McpToolDefinition<TInput> nao e covariante
-// em TInput (handler usa TInput em posicao contravariante). Coletar
-// definicoes heterogeneas em array unico exige apagar o input shape no
-// nivel do array — o server core ja recebe args como `Record<string,
-// unknown>` e cada handler valida no Zod do registerTool.
+// em TInput (handler usa TInput em posicao contravariante).
 export const allTools: ReadonlyArray<McpToolDefinition> = [
   // read
   crmListEventTypes,
@@ -149,9 +136,7 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmListAvailableAttendants,
   crmListHumanCases,
   crmGetHumanCase,
-  // write
-  // A que consulta E marca numa chamada só vem primeiro: quando o cliente já deu
-  // dia e hora, é o caminho curto, e é o que evita o turno morrer no meio (#831).
+  // write A que consulta E marca numa chamada só vem primeiro:
   crmFindAndBookAppointment,
   crmBookAppointment,
   crmRescheduleAppointment,
@@ -168,8 +153,7 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   // (API/MCP); no turno, o envio é da nativa `send_message` com `material_id`.
   crmSendMaterial,
   // Status não é mensagem: não tem destinatário nem conversa, e quem publica
-  // escolhe um PÚBLICO. Vem logo depois do envio porque é a outra forma de
-  // alcançar o cliente pelo mesmo número.
+  // escolhe um PÚBLICO.
   crmPublishWhatsappStatus,
   crmStartConversationAndSend,
   crmCreateConversationDraft,
@@ -193,7 +177,6 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmCloseHumanCase,
   crmResumeAiAttendance,
   crmDraftProposal,
-  // handoff (special)
   crmRequestHumanHandoff,
 ] as unknown as ReadonlyArray<McpToolDefinition>;
 

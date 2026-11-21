@@ -1,9 +1,4 @@
-/**
- * Mapeamento de colunas do import B2B (empresas e pessoas).
- *
- * A leitura do arquivo (CSV e XLSX) mora em `lib/planilha/ler-arquivo.ts`; os nomes
- * são reexportados aqui para a API pública deste módulo continuar a mesma.
- */
+/** Mapeamento de colunas do import B2B (empresas e pessoas). */
 export {
   IMPORT_MAX_BYTES,
   IMPORT_MAX_DATA_ROWS,

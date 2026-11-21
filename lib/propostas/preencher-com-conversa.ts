@@ -23,8 +23,7 @@ export function linhaDaMensagem(direction: string, body: string | null): string 
 
 /**
  * Monta o texto da conversa na ordem em que as mensagens chegam (mais antiga
- * primeiro — quem chama já ordena assim, ver Task 4). Mensagem de mídia sem
- * texto derivado é pulada, nunca vira "Cliente: " vazio.
+ * primeiro — quem chama já ordena assim, ver Task 4).
  */
 export function montarTranscricao(mensagens: Array<{ direction: string; body: string | null }>): string {
   return mensagens
@@ -43,11 +42,7 @@ const respostaShape = {
 
 /**
  * Sugere valores para os campos que faltam no documento, lendo a conversa —
- * D5/D6 da spec de 26/09: a IA só sugere (nunca grava) e só o que está
- * vazio (a lista `campos` já vem filtrada pelo chamador para os que faltam).
- *
- * Sem campos ou sem transcrição, nem chama o modelo — não há o que sugerir e
- * a chamada custaria orçamento à toa.
+ * D5/D6 da spec de 26/09:
  */
 export async function sugerirValoresDaConversa(input: {
   campos: CampoParaSugestao[];

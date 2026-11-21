@@ -12,11 +12,7 @@ export interface ModeloListado {
   origem: OrigemDoModelo;
   secoes: number;
   version: number;
-  /**
-   * Desligado pela empresa em `organizations.settings.proposals.modelos_ocultos`.
-   * Some do seletor, da lista da IA e da sugestão — mas continua resolvendo
-   * para propostas que já o usam (`resolverModelo` não muda).
-   */
+  /** Desligado pela empresa em `organizations.settings.proposals.modelos_ocultos`. */
   oculto: boolean;
 }
 
@@ -27,11 +23,7 @@ interface LinhaAtiva {
   sections: unknown;
 }
 
-/**
- * O que esta organização pode usar como modelo — uma leitura, um dono. O
- * seletor do editor, a tela de Modelos e a recusa de `crm_draft_proposal`
- * leem daqui (antes, os três usavam só os 8 do código).
- */
+/** O que esta organização pode usar como modelo — uma leitura, um dono. */
 export async function listarModelosDaOrganizacao(db: SupabaseClient, organizationId: string): Promise<ModeloListado[]> {
   const { data } = await db
     .from("proposal_templates")
@@ -65,8 +57,7 @@ export async function listarModelosDaOrganizacao(db: SupabaseClient, organizatio
 
 /**
  * A lista sem os desligados — o que o seletor mostra e o que a IA pode
- * sugerir. `resolverModelo` NÃO passa por aqui de propósito: proposta antiga
- * com modelo desligado continua abrindo.
+ * sugerir. `resolverModelo` NÃO passa por aqui de propósito:
  */
 export async function listarModelosAtivos(db: SupabaseClient, organizationId: string): Promise<ModeloListado[]> {
   return (await listarModelosDaOrganizacao(db, organizationId)).filter((m) => !m.oculto);
@@ -76,11 +67,7 @@ function objeto(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/**
- * `organizations.settings.proposals.modelos_ocultos` — lista de slugs. Valor
- * ausente ou malformado = lista vazia, nunca lança (roda na listagem e no
- * turno do agente; um throw ali derruba a tela ou o atendimento).
- */
+/** `organizations.settings.proposals.modelos_ocultos` — lista de slugs. */
 async function lerSlugsOcultos(db: SupabaseClient, organizationId: string): Promise<Set<string>> {
   const { data } = await db.from("organizations").select("settings").eq("id", organizationId).maybeSingle();
   const propostas = objeto(objeto((data as { settings?: unknown } | null)?.settings)?.proposals);

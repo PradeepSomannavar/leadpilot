@@ -1,9 +1,4 @@
-/**
- * Dados de exemplo enquanto a cadência só existe no front.
- *
- * TEMPORÁRIO: quando as tabelas e a API da cadência existirem, a tela passa a
- * ler de lá e este arquivo vira fixture de teste.
- */
+/** Dados de exemplo enquanto a cadência só existe no front. */
 import type { Cadencia, ConfiguracaoDaCadencia } from "./tipos";
 
 export function configuracaoPadrao(): ConfiguracaoDaCadencia {

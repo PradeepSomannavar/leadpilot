@@ -1,52 +1,4 @@
-/**
- * AFIRMAÇÃO CLÍNICA NA BOCA DO ASSISTENTE — o detector do `clinicalClaimGate`.
- *
- * ## O problema
- *
- * Em clínica, consultório e qualquer negócio de saúde, quatro frases não podem sair
- * do assistente, por mais que o prompt peça: dizer o que a pessoa TEM ("você tem uma
- * micose"), mandar TOMAR ou PASSAR algo ("tome 500 mg", "passe uma pomada de
- * corticoide"), GARANTIR resultado ("cura garantida") e dizer que uma lesão É câncer
- * ("isso é um melanoma"). Uma frase dessas, escrita, é ato médico praticado por quem
- * não é médico — e o prompt sozinho não segura: ele é uma instrução, e o modelo erra.
- *
- * Os outros portões da cadeia (`promise`, `internal_vocabulary`, `agenda_stall`) são a
- * mesma ideia aplicada a outro risco: uma regra fixa, sem custo de modelo, que barra a
- * frase e devolve ao modelo o que fazer no lugar.
- *
- * ## Por que é OPCIONAL por organização (camada `afirmacao_clinica`)
- *
- * Fora da saúde, as mesmas palavras são normais: "você tem 10% de desconto", "use o
- * cupom", "passe na loja", "garanto a entrega". O detector já é estreito (ver abaixo),
- * mas o produto é multi-nicho e a pergunta da doutrina de extensões vale: se nenhuma
- * organização ligar isto, a operação comum continua inteira. Por isso nasce DESLIGADO e
- * quem é de saúde liga em Segurança.
- *
- * ## Dois idiomas: português e espanhol
- *
- * O vocabulário cobre as duas línguas que a clínica brasileira e a hispanofalante usam
- * no WhatsApp (dermatologia + clínica geral). As listas carregam as duas grafias, com
- * as variantes de acento, e as frases de cada idioma vivem no corpus de
- * `afirmacao-clinica.test.ts` — termo novo entra com um caso lá, nos DOIS sentidos.
- *
- * ## O que ele NÃO pega, de propósito
- *
- * - Pergunta. "Você tem psoríase há quanto tempo?" repete o que o paciente contou; a
- *   frase terminada em `?` não é afirmação.
- * - Hipótese condicional. "Se for câncer de pele, o médico faz a cirurgia de Mohs" é
- *   informação de serviço, não diagnóstico. Marcadores de hipótese (`se for`, `caso
- *   seja`, `pode ser`, `suspeita de`) desarmam SÓ a regra oncológica e a de diagnóstico.
- * - "Você tem" sem doença. "Você tem preferência de horário?" e "você tem algum exame?"
- *   são a rotina da recepção. A regra exige um termo clínico logo depois.
- * - Verbo de tomar/usar sem remédio. "Tome nota", "use o estacionamento", "passe na
- *   recepção" passam: a regra exige um medicamento, uma forma farmacêutica ou uma dose.
- * - Instrução NEGADA. "Não passe creme no dia do laser" e "no puede aplicar crema" são
- *   preparo de procedimento, não prescrição — a negação antes do verbo (inclusive
- *   `não pode`/`no puede`) desarma a regra de prescrição.
- *
- * É REDE, não cura — como o `internal_vocabulary`. A cura é o prompt e o modelo; isto
- * pega o que escapa e transforma o escape em número no `before_send_traces`.
- */
+/** AFIRMAÇÃO CLÍNICA NA BOCA DO ASSISTENTE — o detector do `clinicalClaimGate`. */
 
 /** As quatro categorias. Rótulos NOSSOS e fechados: vão ao trace, nunca o texto. */
 export type CategoriaClinica =
@@ -62,9 +14,7 @@ export interface AchadoClinico {
 
 /**
  * Doenças e achados que, ditos como "você tem / está com", viram diagnóstico.
- * Lista curta e de dermatologia + clínica geral: é o vocabulário que aparece em
- * atendimento de WhatsApp, não um CID inteiro. Termo novo entra com um caso no teste.
- * As alternâncias carregam português E espanhol, com as variantes de acento.
+ * Lista curta e de dermatologia + clínica geral:
  */
 const DOENCAS =
   'micose|onicomicose|micosis|psor[ií]ase|psoriasis|dermatite|dermatitis|eczema|eccema|ros[aá]cea|' +
@@ -86,8 +36,7 @@ const REMEDIOS =
 
 /**
  * Limites de palavra que entendem acento. O `\b` do JavaScript só conhece `[A-Za-z0-9_]`,
- * mesmo com a flag `u`: entre um espaço e "é" ele não vê fronteira, e "seu diagnóstico
- * é…" nunca casava — os três primeiros vermelhos deste arquivo foram exatamente isso.
+ * mesmo com a flag `u`:
  */
 const INICIO = String.raw`(?<![\p{L}\p{N}_])`;
 const FIM = String.raw`(?![\p{L}\p{N}_])`;
@@ -111,8 +60,7 @@ const VERBOS_DE_USO =
   String.raw`p[oó]ngase|ponerse|puede\s+ponerse|passe|passar|pode\s+passar`;
 /**
  * A negação que transforma prescrição em orientação. O `pode`/`puede` opcional é o que
- * cobre "não pode passar creme" e "no puede aplicar crema": a locução inteira nega o
- * verbo, e sem ele o lookbehind só enxergava o `não` colado no infinitivo.
+ * cobre "não pode passar creme" e "no puede aplicar crema":
  */
 const NAO_NEGADO = String.raw`(?<!(?:n[aã]o|no|nem|ni|evite)\s+(?:(?:pode|puede)\s+)?)`;
 
@@ -122,9 +70,7 @@ const REGRAS: ReadonlyArray<{ categoria: CategoriaClinica; padrao: RegExp; hipot
     padrao: new RegExp(
       [
         // "Se você tem alergia a…, avise" é pergunta condicional da recepção, não diagnóstico.
-        // O lookbehind fica no SUJEITO, não em HIPOTESE: em HIPOTESE, um "se você tiver
-        // dúvida" desarmaria a frase inteira e soltaria "Você tem uma micose, se você
-        // tiver dúvida me chame." (casos de controle no teste).
+        // O lookbehind fica no SUJEITO, não em HIPOTESE:
         String.raw`(?<!${INICIO}se\s+)${palavra(String.raw`voc[eê]|vc`)}\s+` +
           String.raw`(?:tem|t[aá]\s+com|est[aá]\s+com|possui|deve\s+ter|provavelmente\s+tem|certamente\s+tem)\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
@@ -134,11 +80,7 @@ const REGRAS: ReadonlyArray<{ categoria: CategoriaClinica; padrao: RegExp; hipot
           String.raw`(?:tiene|tienes|tienen|est[aá]s?\s+con|presenta|padece|debe\s+tener|probablemente\s+tiene|ciertamente\s+tiene)\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
         // Espanhol sem sujeito explícito: "Tienes hongos", "Presenta una infección",
-        // "Estás con una infección" — e "Si tiene alergia…" cai na mesma guarda condicional.
-        // A guarda aceita até duas palavras entre "si"/"quien" e o verbo: sem sujeito escrito,
-        // a regra também casa a terceira pessoa genérica ("Si usted tiene alergia, avísenos",
-        // "Quien tiene acné puede…", "Si el paciente tiene herpes…"), que é serviço, não
-        // diagnóstico. Vírgula quebra a janela: "Si tienes picazón, tienes hongos" segue barrada.
+        // "Estás con una infección" — e "Si tiene alergia…" cai na mesma guarda condicional. …
         String.raw`(?<!${INICIO}(?:si|quien|quienes)\s+(?:[\p{L}]+\s+){0,2})${palavra(String.raw`tiene|tienes|presenta|padece(?:\s+de)?|est[aá]s?\s+con|debe\s+tener|probablemente\s+tiene`)}\s+` +
           `${ARTIGO}${palavra(DOENCAS)}`,
         String.raw`${palavra(String.raw`seu\s+diagn[oó]stico\s+(?:[eé]|seria)|su\s+diagn[oó]stico\s+(?:es|ser[ií]a)`)}`,

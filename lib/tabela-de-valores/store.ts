@@ -11,33 +11,7 @@ import type {
 } from "@/lib/tabela-de-valores/tipos";
 import { resumoVazio } from "@/lib/tabela-de-valores/tipos";
 
-/**
- * A ESCRITA DA TABELA DE VALORES — criar a tabela, importar com prévia e ler.
- *
- * ─── O que este arquivo NÃO faz ──────────────────────────────────────────
- *
- * Não decide o que entra: quem classifica é `planilha.ts` (leitura) e
- * `importacao.ts` (prévia), os dois puros. Aqui só se grava o que a prévia
- * aprovou — e é por isso que a rota pode mostrar a prévia e, no clique
- * seguinte, gravar exatamente aquilo.
- *
- * ─── As duas cercas de repetição ─────────────────────────────────────────
- *
- *   1. `unique (tabela_id, chave_do_arquivo)`: a mesma planilha (mesmos bytes)
- *      não entra duas vezes. A segunda chamada devolve `repetida: true` com as
- *      contagens da primeira, sem escrever nada.
- *   2. `unique (tabela_id, codigo)` no item: procedimento repetido não duplica,
- *      mesmo vindo de outro arquivo. A linha que já existia conta em
- *      `ja_existe` — nunca é sobrescrita em silêncio, porque trocar preço de
- *      procedimento por causa de um upload é decisão de gente.
- *
- * ─── Por que trava por (organização, tabela) ─────────────────────────────
- *
- * Duas abas confirmando a mesma importação ao mesmo tempo: sem trava, uma
- * esbarra no `unique` da outra e a segunda vira erro 500. A trava transacional
- * (`pg_advisory_xact_lock`) serializa as importações da mesma tabela, e a
- * segunda passa a ver o registro da primeira e responder "já entrou".
- */
+/** A ESCRITA DA TABELA DE VALORES — criar a tabela, importar com prévia e ler. */
 export interface TabelaDeValores {
   id: string;
   organization_id: string;
@@ -74,9 +48,7 @@ interface LinhaDoItem {
 
 /**
  * `bigint` chega do driver como STRING (é o contrato do node-postgres para não
- * perder precisão acima de 2^53). Converter com `Number` é seguro aqui porque
- * a constraint `nao_negativo` e o teto do leitor mantêm os valores muito abaixo
- * disso — mas converter é obrigatório, porque `"1234" + 1` seria `"12341"`.
+ * perder precisão acima de 2^53).
  */
 function cents(bruto: string | number | null): number | null {
   if (bruto === null || bruto === "") return null;
@@ -126,8 +98,7 @@ export async function listarTabelasDeValores(
 
 /**
  * A tabela, DA ORGANIZAÇÃO QUE PEDIU. Devolver `null` para tabela de outra
- * organização é o que impede a rota de importar para dentro de um vizinho pelo
- * `id` do caminho — o `id` sozinho não prova dono.
+ * organização é o que impede a rota de importar para dentro de um vizinho pelo …
  */
 export async function buscarTabelaDeValores(
   pool: pg.Pool,
@@ -175,19 +146,10 @@ export async function previaDaPlanilha(
   });
 }
 
-/**
- * Grava o que a prévia aprovou, numa transação.
- *
- * Devolve `repetida: true` (sem escrever) quando a chave do arquivo já foi
- * confirmada para esta tabela, e `ja_existe` quando o código já estava lá por
- * outro caminho. Nunca sobrescreve preço: `do nothing` é deliberado.
- */
+/** Grava o que a prévia aprovou, numa transação. */
 /**
  * A planilha (mesmos bytes) já entrou nesta tabela? A rota pergunta isto ANTES
- * de recusar "nenhuma linha pode entrar": depois de uma confirmação, a prévia
- * dos mesmos bytes nunca tem linha nova (todas viram `ja_existe_na_tabela`), e
- * sem esta pergunta o `repetida: true` de `importarTabelaDeValores` nunca era
- * alcançado pela tela, que mostrava um 422 em vez de "esta planilha já entrou".
+ * de recusar "nenhuma linha pode entrar":
  */
 export async function arquivoJaImportado(
   pool: pg.Pool,

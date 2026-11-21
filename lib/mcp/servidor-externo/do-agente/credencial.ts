@@ -1,20 +1,6 @@
 /**
  * Pedidos de autorização e credenciais OAuth POR CONTATO — o armazenamento
  * (`mcp_oauth_pedidos`, `contato_mcp_credenciais`, migration 9095).
- *
- * ── As regras que este arquivo guarda ────────────────────────────────────────
- *
- * 1. O token de um contato só é lido por (`organization_id`, `servidor_id`,
- *    `contact_id`) — os três de fonte confiável (run do turno, `state` gravado
- *    no banco). Não existe função aqui que receba token de fora.
- * 2. O `state` é de USO ÚNICO: `consumirPedido` marca `usado_em` num UPDATE
- *    condicional (`usado_em is null and expira_em > now()`) ANTES da troca do
- *    code. Dois callbacks com o mesmo `state` — só um ganha a linha.
- * 3. A renovação concorrente não corrompe: grava com `versao = <lida>` e, se
- *    perdeu a corrida, relê a credencial vencedora em vez de sobrescrevê-la.
- * 4. `invalid_grant` na renovação apaga a credencial: o contato volta ao estado
- *    "sem token", que monta `solicitar_acesso_*`.
- * 5. Token não sai daqui para log, auditoria, erro nem `event_log`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -44,8 +30,7 @@ export const MARGEM_DE_RENOVACAO_MS = 60 * 1000;
 
 /**
  * Os escopos de um pedido: os do cadastro, ou o step-up pedido pelo servidor —
- * sempre LIMITADOS aos `escopos_pedidos` (o terceiro não amplia o que o admin
- * decidiu pedir). Pedido vazio vale como "os do cadastro".
+ * sempre LIMITADOS aos `escopos_pedidos` (o terceiro não amplia o que o admin …
  */
 export function escoposDoPedido(cadastro: readonly string[], pedidos?: readonly string[]): string[] {
   if (!pedidos || pedidos.length === 0) return [...cadastro];
@@ -174,9 +159,6 @@ export function clienteDoServidor(servidor: ServidorDoAgenteComSegredo): Cliente
     tokenEndpoint: servidor.oauth.token_endpoint,
     clientId: servidor.oauthClientId,
     // Cliente do registro dinâmico é PÚBLICO (`token_endpoint_auth_method: none`):
-    // um segredo gravado ali só pode ser lixo — medido na VPS, a senha do CRM
-    // autopreenchida pelo navegador —, e mandá-lo troca o `client_id` do corpo
-    // por Basic, que o AS recusa com invalid_grant.
     clientSecret: servidor.oauth.cliente_dinamico ? null : servidor.oauthClientSecret,
     ...(servidor.oauth.metodos_no_token ? { metodos: servidor.oauth.metodos_no_token } : {}),
     recurso: servidor.oauth.recurso,
@@ -243,8 +225,7 @@ export async function credencialDoContato(
 
 /**
  * Grava a credencial nova do (servidor, contato). Se havia uma viva, ela é
- * REVOGADA no terceiro antes (uma autorização nova substitui a anterior).
- * `revogarApos`: a revogação já agendada no nascimento (conversa encerrada).
+ * REVOGADA no terceiro antes (uma autorização nova substitui a anterior). …
  */
 export async function gravarCredencial(
   supabase: SupabaseClient,
@@ -262,8 +243,7 @@ export async function gravarCredencial(
       contact_id: contactId,
       ...colunasDosTokens(tokens),
       // Versão NOVA, nunca `1`: uma renovação que leu a credencial ANTERIOR
-      // (versão 1, digamos) não pode casar o `where versao = 1` e sobrescrever
-      // a autorização nova com o token derivado da antiga.
+      // (versão 1, digamos) não pode casar o `where versao = 1` e sobrescrever …
       versao: Math.floor(Date.now() / 1000),
       revogado_em: null,
       revogar_apos: opcoes?.revogarApos ? opcoes.revogarApos.toISOString() : null,
@@ -295,19 +275,7 @@ export async function apagarCredencial(
 /** Espera antes de reler quando outro turno está renovando a mesma credencial. */
 const ESPERA_DA_RENOVACAO_ALHEIA_MS = 400;
 
-/**
- * Renova com TRAVA LEVE, em duas gravações condicionais:
- *
- * 1. REIVINDICA: `versao = v+1 where versao = v`. Só um turno ganha; os outros
- *    não chamam o authorization server (com rotação de refresh token, a
- *    segunda chamada receberia `invalid_grant` e mataria a credencial).
- * 2. Quem ganhou chama o AS e grava os tokens com `versao = v+2 where versao = v+1`.
- *
- * Perdeu a reivindicação: espera um instante e relê — devolve a credencial que
- * o vencedor gravou. `invalid_grant` (para quem ganhou): apaga a credencial e
- * devolve `null` (o contato volta a "sem token"). Rede/recusa: `null`, tokens
- * intactos (a próxima tentativa decide).
- */
+/** Renova com TRAVA LEVE, em duas gravações condicionais: */
 export async function renovarCredencial(
   supabase: SupabaseClient,
   servidor: ServidorDoAgenteComSegredo,
@@ -424,15 +392,7 @@ export async function revogarNoTerceiro(
 
 /**
  * Revoga (terceiro + banco) uma credencial VIVA lida pelo id, dentro da
- * organização. `apagar` remove a linha inteira (LGPD, servidor removido); sem
- * ele a linha fica com os tokens em `NULL` e `revogado_em` marcado.
- *
- * A linha é RECLAMADA antes da rede: um UPDATE condicional (`revogado_em is
- * null and versao = <lida>`) esvazia os tokens e marca `revogado_em`, e só quem
- * ganhou fala com o terceiro, com os tokens que leu. Duas rodadas do cron (ou
- * o cron e o botão da ficha) sobre a mesma linha: uma revoga e audita, a outra
- * recebe `null`. A versão sobe junto, então uma renovação em curso não grava
- * token novo por cima da linha revogada.
+ * organização. `apagar` remove a linha inteira (LGPD, servidor
  */
 export async function revogarCredencialPorId(
   supabase: SupabaseClient,

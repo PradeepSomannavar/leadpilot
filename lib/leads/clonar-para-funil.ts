@@ -1,25 +1,6 @@
 /**
  * LEVAR UM NEGÓCIO PARA OUTRO FUNIL — o caminho que a P-01 manda usar e que não
  * existia.
- *
- * A P-01 diz que `crm_leads.pipeline_id` é imutável e que "mover entre funis" se
- * resolve clonando: cria-se o negócio no funil destino e encerra-se a origem. O
- * `/move` devolve 422 `pipeline_immutable_use_clone` mandando "clonar o lead para
- * o pipeline alvo" — e nenhuma rota, tool MCP ou tela materializava esse clone.
- * A instrução apontava para o vazio: quem recebia o 422 não tinha para onde ir.
- *
- * ⚠️ O clone da P-01 também trazia uma instrução IMPOSSÍVEL. Ela mandava fechar a
- * origem com `lost_reason='moved_to_pipeline_X'`, mas o trigger
- * `fn_validate_lost_reason_required` (baseline.sql:851) recusa qualquer motivo
- * fora da lista canônica do produto ou de `crm_pipelines.settings.lost_reasons`:
- * a origem morreria com `lost_reason_invalid` e o negócio ficaria aberto em DOIS
- * funis — o defeito que a troca de funil deveria evitar. Aqui a origem fecha com
- * um motivo canônico (default `other`) e o destino REAL fica registrado em
- * `source_metadata.movido_para`, que é onde a informação sobrevive.
- *
- * Este módulo é a parte DECIDÍVEL da troca (o que se copia, o que não se copia,
- * qual etapa recebe o clone, quando recusar). Quem fala com o banco é a rota
- * `app/api/v1/leads/[id]/clone/route.ts`.
  */
 import type { CreateLeadInput } from "@/lib/schemas";
 import { removerProvaMetaLeadSubmitted } from "@/lib/leads/prova-meta-lead-submitted";
@@ -62,14 +43,6 @@ export interface EtapaDoFunil {
 /**
  * A recusa de fronteira de funil (P-01), UMA string para os DOIS call sites: a
  * rota `/move` (o quadro) e o `moveLeadHandler` (IA, lote e automações).
- *
- * ⚠️ Constante, e não literal repetido, porque o texto é CHAVE do dicionário: o
- * PR que a reescreveu mudou os dois lugares e deixou as duas entradas de espanhol
- * órfãs, então quem usa o produto em espanhol voltou a ler português. O gate de
- * i18n não pega isso — `tests/unit/i18n-espanhol-cobre-a-tela.test.ts` varre
- * `app` e `components`, e ignora `api`. Com uma fonte só, mudar a frase e
- * esquecer a tradução deixa `tests/unit/recusa-de-funil-fala-espanhol.test.ts`
- * vermelho.
  */
 export const RECUSA_DE_TROCA_DE_FUNIL =
   "Cross-pipeline move isn't allowed. Use POST /api/v1/leads/[id]/clone to move the deal to another pipeline.";
@@ -92,20 +65,7 @@ export type ResultadoDaEtapa =
   | { ok: true; etapa: EtapaDoFunil }
   | { ok: false; status: number; code: string; texto: string };
 
-/**
- * As duas trocas que ESTA rota não faz.
- *
- * Mesmo funil não é troca — é `/move`, que preserva a posição no quadro e não
- * encerra nada; passar por aqui fecharia o negócio como perdido para reabri-lo ao
- * lado. E negócio já encerrado não é clonado POR PADRÃO: a origem seria
- * reescrita de `won` para `lost` (perda de dado, não conveniência).
- *
- * A exceção é a `moda` do funil (issue #1538): num funil `novo_negocio`, levar
- * um encerrado para OUTRO funil é exatamente "abrir uma nova tentativa" — e aí
- * a rota já sabe que não deve reencerrar a origem (o `status` e o motivo dela
- * ficam intactos). `modo` é opcional: sem ele, quem chama está fora do escopo
- * desta issue e a recusa de antes continua valendo.
- */
+/** As duas trocas que ESTA rota não faz. */
 export function recusaTrocaDeFunil(
   origem: { pipeline_id: string; status: string },
   pipelineDestinoId: string,
@@ -128,15 +88,7 @@ export function recusaTrocaDeFunil(
   return null;
 }
 
-/**
- * Qual etapa recebe o clone.
- *
- * Com `stage_id` informado, ele precisa ser uma etapa do funil destino — a rota
- * só carrega as etapas daquele funil, então "não está na lista" é exatamente
- * "é de outro funil". Sem `stage_id`, a primeira etapa aberta (menor `position`):
- * `is_won`/`is_lost` não entram, porque nascer dentro de uma etapa de desfecho
- * fecharia o clone no mesmo instante em que ele foi criado.
- */
+/** Qual etapa recebe o clone. */
 export function escolheEtapaDeDestino(
   etapas: EtapaDoFunil[],
   etapaInformadaId?: string | null,
@@ -179,32 +131,7 @@ export function escolheEtapaDeDestino(
   return { ok: true, etapa: inicial };
 }
 
-/**
- * O que o clone herda da origem — e o que ele NÃO herda.
- *
- * Herda o conteúdo do negócio (título, descrição, contato, valor, moeda, dono,
- * previsão, tags, campos personalizados) e registra de onde veio em
- * `source_metadata.clonado_de`. Não herda:
- *
- * - `external_id` — é a chave do pedido na origem; repetir o valor colide com
- *   `uniq_crm_leads_org_source_external` (org + source + external_id) e o clone
- *   nem nasceria;
- * - `status`/`lost_reason`/`closed_at` — o clone NASCE aberto (o banco fecha pelo
- *   trigger da etapa, que aqui é sempre uma etapa aberta);
- * - `position_in_stage` — quem posiciona é o handler de criação (MIN − 1000, o
- *   TOPO da etapa — #3461), que é quem conhece a fila da etapa escolhida.
- *
- * ⚠️ `custom_fields` vem INTEIRO, inclusive chaves que o funil de destino não
- * declara em `settings.fields` — e já foi filtrado, por uma rodada que tratou a
- * declaração do funil como o único leitor do campo. Não é: a automação entrega o
- * jsonb cru à IA (`lib/automation/dados-do-formulario.ts`) e ao webhook de saída
- * (`lib/automation/actions/call-webhook.ts`), e resposta de formulário gravada em
- * chave nunca declarada é o caso comum. Filtrar apagava do negócio novo o que o
- * assistente sabia do cliente — e, com o destino sem campo declarado nenhum (o
- * outro caso comum), apagava TUDO. A chave que o destino não declara fica na
- * linha e só não aparece na tela do funil até alguém declará-la lá; é o mesmo
- * estado de quando um funil deixa de declarar um campo que já tinha valor.
- */
+/** O que o clone herda da origem — e o que ele NÃO herda. */
 export function montaPayloadDoClone(
   origem: OrigemParaClonar,
   etapa: EtapaDoFunil,
@@ -228,10 +155,7 @@ export function montaPayloadDoClone(
     contact_id: origem.contact_id ?? null,
     value_cents: origem.value_cents ?? null,
     // O RECORRENTE vai junto (fatia 1 da #3602): trocar de funil é o caminho
-    // que a P-01 manda usar, e levar só o setup deixaria metade do contrato no
-    // funil antigo sem que ninguém visse a mensalidade sumir. O
-    // `createLeadHandler` normaliza o trio (recorrente sem periodicidade nasce
-    // mensal; sem recorrente, duração não fica órfã).
+    // que a P-01 manda usar, e levar só o setup deixaria metade do contrato no …
     recurring_value_cents: origem.recurring_value_cents ?? null,
     recurring_period: origem.recurring_period ?? null,
     recurring_months: origem.recurring_months ?? null,
@@ -254,10 +178,6 @@ export function montaPayloadDoClone(
       },
     },
     // Origem ABERTA = troca de funil de sempre (a P-01), sem cadeia nenhuma.
-    // Origem ENCERRADA = a nova tentativa que o funil `novo_negocio` autoriza
-    // (issue #1538): o clone passa a apontar para ela, e "tentativas até
-    // ganhar" continua derivável por `retomado_de_lead_id` também quando a
-    // retomada troca de funil.
     retomado_de_lead_id: origem.status !== "open" ? origem.id : null,
   };
 }

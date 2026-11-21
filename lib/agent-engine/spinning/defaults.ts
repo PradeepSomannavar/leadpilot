@@ -1,12 +1,6 @@
 /**
  * Defaults CONSERVADORES do gate de spinning (F2-12) — a FONTE ÚNICA dos números
- * do anti-template-idêntico (blueprint 5.2: "template idêntico em massa" é gatilho
- * de ban confirmado; números anti-ban são knobs, nunca constantes). Irmão de
- * `pacing/defaults.ts`: mesmo contrato (número que não seja identidade aritmética
- * mora AQUI ou vem de `channel_knobs`, jamais espalhado no código).
- *
- * Override por número/sessão: `channel_knobs.spinning_knobs` (jsonb, 0011); coluna
- * NULL ou inválida cai nestes defaults (fail-closed conservador — ver store.ts).
+ * do anti-template-idêntico (blueprint 5.2:
  */
 export interface SpinningKnobs {
   /** Janela deslizante: quantas das últimas outbound do NÚMERO (across leads) entram na comparação. */
@@ -28,8 +22,6 @@ export const SPINNING_DEFAULTS: SpinningKnobs = {
   similarityThreshold: 0.8,
   repetitionThreshold: 2, // 2 copies iguais na janela → a 3ª é vetada (acceptance 1)
   allowlistMaxLength: 15, // 'ok', 'perfeito', 'combinado', 'muito obrigado'
-  // Links de pagamento/checkout/agenda são repetidos legitimamente (o mesmo link
-  // vai a vários leads) — isentos por default. Normalizado é lowercase; 'cobranc'
-  // cobre 'cobrança'/'cobranca' antes do 'ç'. É ponto de partida: o operador ajusta.
+  // Links de pagamento/checkout/agenda são repetidos legitimamente (o mesmo link …
   allowlistPatterns: ['https?://\\S*(pay|pag|checkout|pix|boleto|cobranc)'],
 };

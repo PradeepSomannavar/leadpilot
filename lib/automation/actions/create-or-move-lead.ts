@@ -2,12 +2,6 @@ import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
 /**
  * Ação `create_or_move_lead` — reusa os handlers core de /api/v1/leads
  * (mesmo caminho que REST/MCP) em vez de duplicar a lógica de criação/move.
- *
- * Actor = `webhook_source` com id = ruleId (ator automático; audit registra
- * actor_type=webhook_source). requestId = `rule:${ruleId}` — os handlers
- * propagam esse valor pro metadata.request_id dos eventos que emitem, e é
- * esse prefixo "rule:" que o engine (Task 8) usa pra não reprocessar os
- * eventos derivados (anti-loop profundidade 1: regra→ação→handler→evento).
  */
 import { registerAction } from "@/lib/automation/actions";
 import { marcaHerdadaDoEvento } from "@/lib/automation/parada-no-assistido";
@@ -39,32 +33,19 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   if (!pipelineId || !stageId) {
     return { type: "create_or_move_lead", status: "failed", error: "missing_config" };
   }
-  // ── O MOTIVO DA PERDA (#4297) ──────────────────────────────────────────────
-  //
   // Quando a etapa de destino fecha o negócio como perdido, o `moveLeadHandler`
-  // exige o motivo (issue #917) — e até aqui a ação não tinha o que informar,
-  // então TODA regra que apontava para a etapa de perda falhava. O motivo vem
-  // da config da regra (`Motivo da perda`), e é o MESMO valor que o arrasto
-  // grava: canônico do produto ou um dos motivos cadastrados no funil.
-  //
-  // Regra ANTIGA (gravada antes do campo) chega aqui com `""`: nada é
-  // inventado, o handler recusa e o recibo mostra `lost_reason_required`. Um
-  // motivo default silencioso aqui seria pior que a falha — encheria o relatório
-  // de perdas com uma causa que ninguém escolheu.
+  // exige o motivo (issue #917) — e até aqui a ação não tinha o que informar …
   const motivoDaPerda = typeof config.lost_reason === "string" ? config.lost_reason.trim() : "";
 
   const handlerCtx: HandlerCtx = {
     organization_id: ctx.organizationId,
     // Doc 301 = B: a regra que rodou por causa da IA no assistido passa a marca
-    // adiante — o card que ela move dispara o gatilho de etapa e, se a etapa
-    // fecha o negócio, `lead.won`/`lead.lost`; sem a marca, o que fala com o
-    // cliente nesses caminhos saía sem aprovação.
+    // adiante — o card que ela move dispara o gatilho de etapa e, se a etapa …
     actor: { type: "webhook_source", id: ctx.ruleId, ...marcaHerdadaDoEvento(ctx.event) },
     requestId: `rule:${ctx.ruleId}`,
   };
   // A LINHA INTEIRA do negócio, como `buildContext` a lê (`select *` de
-  // `crm_leads`): o ramo abaixo precisa de `title`, `tags`, `custom_fields` e
-  // companhia quando o caminho é a transferência (#2155).
+  // `crm_leads`):
   const lead = ctx.context.lead as OrigemParaClonar | undefined;
   const contact = ctx.context.contact as
     | { id: string; name?: string | null; display_name?: string | null; phone_number?: string | null }
@@ -80,31 +61,11 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   try {
     if (lead) {
       if (lead.pipeline_id !== pipelineId) {
-        // ── O GATILHO lead.tag_added COM O NEGÓCIO EM OUTRO FUNIL: A REGRA TRANSFERE (#2155) ──
-        //
         // O caminho que TRANSFERE (`transfereParaOFunil`, o mesmo da rota
-        // `POST /api/v1/leads/[id]/clone`) era alcançável SÓ pelo ramo por
-        // contato — e o ramo por contato roda quando o evento NÃO traz o
-        // negócio. Com o negócio no evento, o galho acima devolvia
-        // `cross_pipeline_move_not_allowed` e a regra "Recepção etiqueta,
-        // regra transfere" ficava sem saída: `run_count = 0` e o card parado
-        // no funil de entrada.
-        //
-        // O escopo é ESTREITO de propósito: só `lead.tag_added`. É o gatilho
-        // da que a Recepção usa para etiquetar, é o que a issue mediu, e é a
-        // fatia que não pede migration. Os demais gatilhos que trazem o
-        // negócio (`lead.created`, `lead.stage_changed`, …) seguem recusando —
-        // a proposta principal da #2155 (destino por intenção em
-        // `ai_router_members`) continua fora, porque exige migration.
+        // `POST /api/v1/leads/[id]/clone`) era alcançável SÓ pelo ramo por …
         if (ctx.event?.event_type === "lead.tag_added") {
           // UMA TRANSFERÊNCIA POR EVENTO: o motor monta `context` uma vez e o
-          // passa a TODAS as regras aplicáveis (`engine.ts`), e o
-          // `publicaNoContexto` abaixo troca o negócio do evento pelo clone.
-          // Sem esta guarda, uma 2ª regra `lead.tag_added` para outro funil
-          // casando no mesmo evento transferia o clone de novo (A→B→C, ou
-          // A→B→A com regras opostas). Negócio no contexto que não é o do
-          // evento = outra regra já o transferiu: vale a primeira, como no ramo
-          // por contato.
+          // passa a TODAS as regras aplicáveis (`engine.ts`), e o …
           if (lead.id !== ctx.event.entity_id) {
             return {
               type: "create_or_move_lead",
@@ -132,42 +93,10 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           };
         }
 
-        // ── O GATILHO lead.won COM O NEGÓCIO EM OUTRO FUNIL: A CONTINUAÇÃO (#2769) ──
-        //
         // A agência fecha no funil de VENDAS e acompanha no funil de
-        // PÓS-VENDA. O que a issue mediu: marcar ganho ANTES da troca escondia
-        // a venda (a origem encerrava como PERDIDA com
-        // `moved_to_another_pipeline`), e trocar antes de marcar ganho tirava a
-        // origem dos relatórios de vendas e comissão. Os dois cantos da
-        // bifurcação perdiam dado — e a saída manual ("levar o card para
-        // Experiência") dependia de alguém lembrar.
-        //
-        // Aqui NADA é transferido: o negócio que ganhou fica GANHO, na mesma
-        // etapa, intocado, e nasce um card NOVO no funil de destino com o
-        // conteúdo daquele (o MESMO `montaPayloadDoClone` do `/clone`, então
-        // título, descrição, contato, valor, dono, tags e campos personalizados
-        // vêm juntos — nunca um card em branco). O vínculo dos dois cards é
-        // `source_metadata.clonado_de`, que `montaPayloadDoClone` grava. O
-        // ponteiro fica gravado no card novo, mas nenhuma tela o mostra ainda
-        // (#2769, item 2) — e a origem não recebe ponteiro de volta.
-        //
-        // `retomado_de_lead_id` é anulado de propósito: `montaPayloadDoClone`
-        // aponta para TODA origem encerrada, mas este card não é uma nova
-        // TENTATIVA do mesmo negócio — é a continuação de um que JÁ ganhou, e
-        // contar isso encheria "tentativas até ganhar" com o pós-venda.
-        //
-        // O escopo é ESTREITO de propósito: só `lead.won`. Os demais gatilhos
-        // que trazem o negócio (`lead.lost`, `lead.stage_changed`, …) seguem
-        // em `cross_pipeline_move_not_allowed` logo abaixo, e
-        // `tests/invariants/automation-actions-crud.test.ts` continua
-        // congelado batendo nesse erro.
+        // PÓS-VENDA. O que a issue mediu:
         if (ctx.event?.event_type === "lead.won") {
           // UMA CONTINUAÇÃO POR EVENTO — a mesma guarda do `lead.tag_added`:
-          // o motor monta `context` uma vez e o passa a TODAS as regras do
-          // evento, e o `publicaNoContexto` abaixo troca o negócio do evento
-          // pelo card novo. Sem isto, uma 2ª regra `lead.won` para outro funil
-          // clonava a CLONAGEM. Só quando o motor declarou a entidade; sem
-          // `entity_id` não há o que comparar.
           if (typeof ctx.event.entity_id === "string" && ctx.event.entity_id !== lead.id) {
             return {
               type: "create_or_move_lead",
@@ -186,36 +115,14 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           if (etapasErr) {
             return { type: "create_or_move_lead", status: "failed", error: etapasErr.message };
           }
-          // A MESMA escolha de etapa da transferência e do `/clone`: com
-          // `stage_id` informado ele precisa ser etapa DESTE funil, e etapa de
-          // fechamento é recusada — nascer pós-venda dentro de uma etapa de
-          // ganho fecharia o card no instante em que ele nasce.
-          //
-          // `destino.texto`, não `destino.code`: a frase já vem em português
-          // ("A etapa de destino é de fechamento…") e é ela que a aba Atividade
-          // imprime. Mandar o código aqui seria exatamente o defeito da #1090 —
-          // o operador lendo `stage_destino_terminal` no lugar de uma frase —
-          // e a guarda de `tests/unit/motivo-de-parada-tem-frase.test.ts` cobra
-          // todo código literal que sai destas ações. `texto` cai na fronteira
-          // que a própria guarda declara: mensagem de gente, não código.
+          // A MESMA escolha de etapa da transferência e do `/clone`:
           const destino = escolheEtapaDeDestino((etapas ?? []) as EtapaDoFunil[], stageId);
           if (!destino.ok) {
             return { type: "create_or_move_lead", status: "failed", error: destino.texto };
           }
 
           // NÃO DUPLICAR (#2769, item 3): a chave é o NEGÓCIO de origem, não o
-          // contato. Pelo contato, a 2ª venda do mesmo cliente achava o
-          // pós-venda da 1ª, MOVIA aquele card de volta para a etapa inicial e
-          // ficava sem card próprio; e um negócio sem contato reentregue
-          // nascia duas vezes. Se a continuação DESTE negócio já existe neste
-          // funil, nada se escreve.
-          //
-          // A falha da leitura é recusa, não "não achei": tratá-la como
-          // ausência criaria o card de novo — a duplicata que esta guarda
-          // existe para impedir.
-          //
-          // Card de pós-venda criado À MÃO antes desta regra não tem
-          // `clonado_de` e não é reconhecido como continuação.
+          // contato.
           const { data: continuacao, error: continuacaoErr } = await ctx.admin
             .from("crm_leads")
             .select("*")
@@ -239,10 +146,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
           }
 
           // O card novo nasce COM os anexos da origem (#4544). Os documentos da
-          // venda (voucher, apólice, bilhete) ficam no card de Vendas, e o
-          // pós-venda abria o card de Experiência sem eles: a cópia é do passo
-          // único dos caminhos de troca de funil, e o `anexos` do retorno conta
-          // o que veio (o que falhou não interrompe a continuação).
+          // venda (voucher, apólice, bilhete) ficam no card de Vendas, e o …
           const { clone: criado, anexos } = await criarCloneNoFunil(ctx.admin, handlerCtx, lead, destino.etapa, {
             ajustes: { retomado_de_lead_id: null },
           });
@@ -262,17 +166,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         return { type: "create_or_move_lead", status: "failed", error: "cross_pipeline_move_not_allowed" };
       }
 
-      // ── lead.won NO MESMO FUNIL: A AÇÃO NÃO MOVE (#1528 + #2769) ────────────
-      //
       // Com a porta de `lead.won` aberta para `create_or_move_lead`, este ramo
-      // (mesmo funil) volta a ser alcançável — e é EXATAMENTE o que a #1528
-      // vetou: mover o negócio recém-ganho para uma etapa aberta o REABRE,
-      // `lead.stage_changed` sai do reabrir, uma regra de etapa o leva de volta
-      // para a etapa de ganho, e as duas se realimentam sem fim.
-      //
-      // Então `lead.won` só tem uma moda aqui: CRIAR a continuação noutro
-      // funil (o ramo acima). O mesmo funil não é continuação — é reescrever o
-      // ganho —, e a recusa diz isso com uma frase própria na aba Atividade.
+      // (mesmo funil) volta a ser alcançável — e é EXATAMENTE o que a #1528 …
       if (ctx.event?.event_type === "lead.won") {
         return {
           type: "create_or_move_lead",
@@ -289,10 +184,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     }
     if (contact) {
       // Gatilho de CONTATO não traz lead no contexto (`lib/automation/engine.ts`),
-      // e sem isto a ação chamada de "criar/mover" só sabia criar: o contato
-      // ganhava um negócio novo a cada vez que a regra rodava (#958). O negócio
-      // procurado é o ABERTO no funil de destino — negócio de outro funil segue
-      // fora, pela mesma regra que recusa mover entre funis.
+      // e sem isto a ação chamada de "criar/mover" só sabia criar:
       const existente = await negocioAbertoDoContato(ctx.admin, ctx.organizationId, contact.id, pipelineId);
       if (existente) {
         const movido = await moveLeadHandler(ctx.admin, handlerCtx, existente.id, {
@@ -303,18 +195,8 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         return { type: "create_or_move_lead", status: "success", detail: { moved: existente.id } };
       }
 
-      // ── O CONTATO COM NEGÓCIO ABERTO EM OUTRO FUNIL: A REGRA TRANSFERE ───────
-      //
       // Até aqui a busca era SÓ no funil de destino, e o contato que já tinha
-      // negócio aberto em outro funil não era encontrado — a execução caía no
-      // `createLeadHandler` logo abaixo e o cliente ficava com DOIS negócios
-      // abertos, um em cada funil (#992). Nenhum aviso, nenhum erro: dois cards,
-      // e a equipe sem saber qual dos dois é o de verdade.
-      //
-      // O caminho é o MESMO da rota `POST /api/v1/leads/[id]/clone` (o módulo
-      // `lib/leads/clonar-para-funil.ts` decide o que se copia e qual etapa
-      // recebe o clone; `encerraDemanda` fecha a origem). Duas implementações de
-      // "trocar de funil" divergiriam na primeira mudança de uma delas.
+      // negócio aberto em outro funil não era encontrado — a execução caía no …
       const emOutroFunil = await negocioAbertoEmOutroFunil(ctx, contact.id, pipelineId);
       if (emOutroFunil) {
         const transferencia = await transfereParaOFunil(ctx.admin, ctx.organizationId, handlerCtx, emOutroFunil, pipelineId, stageId, RAZAO_DA_AUTOMACAO);
@@ -333,8 +215,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
         pipeline_id: pipelineId,
         stage_id: stageId,
         // O título nasce do MESMO resolvedor das telas. Remontado à mão, ele
-        // gravava `Contato 543134@lid` no card do funil — e título de lead
-        // não se reescreve sozinho depois.
+        // gravava `Contato 543134@lid` no card do funil — e título de lead …
         title: nomeDoContato(contact) ?? contact.phone_number ?? "Lead from the automation",
         contact_id: contact.id,
         source: "automation",
@@ -352,43 +233,13 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   }
 }
 
-/**
- * O CÓDIGO da recusa quando o erro é uma recusa de negócio — nunca o texto.
- *
- * ─── O defeito que isto fecha (#4297) ───────────────────────────────────────
- *
- * Os handlers de `/api/v1/leads` recusam com `ApiError` (422
- * `lost_reason_required`, `lost_reason_invalid`, `required_fields_missing`, …).
- * O `catch` desta ação devolvia `mensagemDeErro(err)` — a FRASE. O recibo
- * (`resultadoParaRecibo`) não reconhece frase como código, então trocava tudo
- * por `internal_error`: a aba Atividade dizia "erro interno" para uma recusa de
- * negócio que o operador consegue resolver abrindo a regra.
- *
- * `ApiError.code` é vocabulário fechado do produto (`ApiErrorCodes`, em
- * `lib/api/errors.ts` — o mesmo que a rota devolve no corpo), e o recibo já
- * aceita qualquer membro dele: `erroTecnicoConhecido` testa
- * `Object.hasOwn(ApiErrorCodes, valor)` (`resultado-para-recibo.ts`). Ou seja,
- * esta linha não abre porta para texto livre E o recibo não precisou de entrada
- * nova — o que faltava era devolver o CÓDIGO em vez da frase.
- *
- * Erro que NÃO é `ApiError` (PostgREST cru, `Error` de biblioteca, qualquer
- * objeto) continua indo pelo `mensagemDeErro`: ali o texto é a única pista, e o
- * recibo o troca pelo código fixo como sempre fez.
- */
+/** O CÓDIGO da recusa quando o erro é uma recusa de negócio — nunca o texto. */
 function codigoDaRecusa(err: unknown): string {
   if (err instanceof ApiError) return err.code;
   return mensagemDeErro(err);
 }
 
-/**
- * O negócio ABERTO do contato em qualquer OUTRO funil, se houver um.
- *
- * É o caso que a #992 mediu: o contato tem negócio aberto no funil A, a regra
- * aponta para o funil B, e sem esta leitura a ação criava um segundo negócio em
- * B em vez de levar o de A. O mais recente primeiro — o mesmo desempate de
- * `negocioAbertoDoContato`, e o mesmo comportamento quando a leitura falha
- * (`null`: a ação cria, como criava antes).
- */
+/** O negócio ABERTO do contato em qualquer OUTRO funil, se houver um. */
 async function negocioAbertoEmOutroFunil(
   ctx: ActionCtx,
   contactId: string,
@@ -409,23 +260,10 @@ async function negocioAbertoEmOutroFunil(
 
 
 
-/**
- * As ações seguintes da MESMA regra passam a enxergar o lead.
- *
- * `assign_owner` lê `ctx.context.lead` e, num gatilho de contato, devolvia
- * `skipped: missing_input` mesmo depois de esta ação ter criado o negócio —
- * a execução inteira aparecia como "Parcial" na aba Atividade (#958). As
- * condições da regra já foram avaliadas quando isto roda (`engine.ts` filtra
- * `applicable` antes do laço), então escrever aqui não muda o que casou.
- */
+/** As ações seguintes da MESMA regra passam a enxergar o lead. */
 function publicaNoContexto(ctx: ActionCtx, row: Record<string, unknown>, contactId?: string): void {
   // A LINHA INTEIRA, mesclada com o que já havia no contexto — nunca um objeto
-  // com três campos. `add_tag` lê `ctx.context.lead.tags` como "as tags do
-  // banco" e grava `[...prev, ...added]`: com um objeto parcial, `prev` é `[]`
-  // e o UPDATE APAGA as tags existentes do negócio, inclusive a de anúncio que
-  // `lib/leads/nascimento-do-lead.ts` grava. `call_webhook` projeta o mesmo
-  // objeto sobre LEAD_PUBLIC_FIELDS, então o corpo entregue ao endpoint do
-  // cliente encolheria em silêncio pelo mesmo motivo.
+  // com três campos.
   const anterior = (ctx.context.lead ?? {}) as Record<string, unknown>;
   ctx.context.lead = {
     ...anterior,

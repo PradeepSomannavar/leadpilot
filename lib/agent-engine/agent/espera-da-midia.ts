@@ -1,41 +1,4 @@
-/**
- * A ESPERA PELA MÍDIA QUE CHEGOU **DURANTE** O TURNO (#3836).
- *
- * O drain (`../edge/crm/drain.ts`) já segura o DESPACHO enquanto há mídia
- * derivável pendente na conversa. Isso cobre o áudio que já estava lá quando o
- * turno foi enfileirado — e só isso. O relato de 01/11/2026 é o outro lado da
- * janela: às 09:33:40 o cliente escreve "bom dia" e o turno começa; às 09:34:10
- * e 09:34:17 chegam dois áudios; às 09:34:19 o agente responde "recebi o seu
- * áudio, mas não consegui ouvir o conteúdo" — e segundos depois a transcrição
- * dos dois estava pronta, com a reclamação inteira.
- *
- * O prompt recebeu `[audio]` (`corpoDaMensagem`, `edge/crm/get-lead-context.ts`)
- * porque ninguém reconsultou a conversa entre o despacho e a montagem do
- * contexto. É essa reconsulta que mora aqui: antes de ler a conversa para o
- * prompt, o turno pergunta se a mídia daquele contato ainda está virando texto e
- * espera — dentro de um teto DECLARADO.
- *
- * ─── O teto, e o que acontece quando ele estoura ─────────────────────────────
- *
- * Duas condições encerram a espera, e as duas terminam em desfecho NOMEADO (o
- * valor devolvido e a linha de log, nunca em silêncio):
- *
- *  - `TETO_DA_ESPERA_DA_DERIVACAO_MS` desde a âncora da mídia (a chegada, ou o
- *    pedido da leitura reaberta — ver `../edge/crm/midia-derivavel.ts`): mídia
- *    travada há minutos (retry de falha transitória) não é deste turno —
- *    segurá-la seria fazer o cliente esperar por um problema que não é da
- *    mensagem dele.
- *  - o PRAZO do turno (`prazoMs`, absoluto): a abertura e a releitura do
- *    contexto no meio do turno dividem UM orçamento, não um cada. Sem isso, um
- *    turno que já esperou poderia esperar de novo, dobrando o tempo até a
- *    primeira resposta.
- *
- * Estourar o teto NÃO é falha do turno: ele segue sem o texto, e a mídia que não
- * derivou a tempo tem a própria mensagem, com o próprio evento de despacho —
- * quem responde por ela é o turno dela. O que não pode acontecer é a resposta
- * sair antes de a derivação que estava A CAMINHO terminar: é exatamente a frase
- * "não consegui ouvir" com a transcrição pronta dois segundos depois.
- */
+/** A ESPERA PELA MÍDIA QUE CHEGOU **DURANTE** O TURNO (#3836). */
 import type pg from 'pg';
 
 import { TETO_DA_ESPERA_DA_DERIVACAO_MS } from '@/lib/messaging/media/derivable';
@@ -46,9 +9,7 @@ import type { Logger } from '../obs/logger';
 
 /**
  * De quanto em quanto o turno reconsulta. Mais curto que o recuo do laço do
- * `event_log` (que reenfileira o evento a cada 4s) porque aqui quem paga é a
- * PRIMEIRA resposta ao cliente: 1,5s é o bastante para não somar atraso visível
- * e não transformar a espera num laço de consultas.
+ * `event_log` (que reenfileira o evento a cada 4s) porque aqui quem paga é a …
  */
 export const INTERVALO_DA_ESPERA_MS = 1_500;
 
@@ -89,9 +50,7 @@ export interface EsperaDaMidiaInput {
 
 /**
  * Espera (dentro do prazo) a mídia derivável da conversa terminar de virar
- * texto. Nunca lança por causa da espera: falha da consulta é do turno, que a
- * trata como qualquer outra leitura — devolver `null` aqui esconderia um defeito
- * de banco atrás de uma resposta sem contexto.
+ * texto. Nunca lança por causa da espera:
  */
 export async function esperarMidiaDerivavel(
   pool: pg.Pool,
@@ -165,9 +124,7 @@ export async function esperarMidiaDerivavel(
       restante_ms: restante,
     });
     // ACORDA o laço do `event_log`, que é quem pede e executa a derivação e sobe
-    // no MESMO processo (`workers/agent-worker/main.ts`). Sem isto a espera
-    // pagaria o recuo da soneca do laço antes de a derivação sequer começar —
-    // mesmo motivo (e mesmo sinal) do que o drain usa ao adiar o despacho.
+    // no MESMO processo (`workers/agent-worker/main.ts`).
     acordarLacoDeEventLog();
     await dormir(Math.min(intervalo, restante));
   }

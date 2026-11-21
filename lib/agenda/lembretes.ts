@@ -1,16 +1,4 @@
-/**
- * LEMBRETES DO TIPO DE AGENDAMENTO — a lista que a tela edita.
- *
- * O banco guarda o degrau principal em `reminder_minutes_before`, os demais em
- * `reminder_extra_offsets_minutes` e o texto de cada extra em `reminder_bodies`
- * (mapa minuto → frase). A tela não fala essa língua: ela vê N cartões iguais,
- * cada um com antecedência e mensagem. Empacotar/desempacotar é a fronteira,
- * uma vez, em vez de cada leitor reinventar qual é o "principal".
- *
- * O teto de extras é guarda contra laço acidental (formulário que duplica
- * cartão), não o "no máximo 3 para não insistir" da 0254. Quem decide quantos
- * avisos o cliente recebe é quem opera o tipo.
- */
+/** LEMBRETES DO TIPO DE AGENDAMENTO — a lista que a tela edita. */
 
 /** Piso/teto que a rota cobra. Abaixo de 15 o cron nunca dispara; acima de 7 dias não é lembrete. */
 export const LEMBRETE_MIN_MINUTOS = 15;
@@ -42,13 +30,7 @@ export function lerCorposDoLembrete(bruto: unknown): Record<string, string> {
   return out;
 }
 
-/**
- * A lista da tela → o que o PATCH grava.
- *
- * Duplicata some (dois cartões no mesmo minuto seriam o mesmo aviso duas vezes).
- * Fora da faixa some também: a recusa COM NOME é da rota, e chegar lá com NaN
- * é pior do que omitir o cartão quebrado.
- */
+/** A lista da tela → o que o PATCH grava. */
 export function empacotarLembretes(linhas: PassoDeLembrete[]): LembretesEmpacotados {
   const vistos = new Set<number>();
   const limpos: PassoDeLembrete[] = [];
@@ -91,13 +73,7 @@ export function desempacotarLembretes(tipo: {
   ].sort((a, b) => b.minutes - a.minutes);
 }
 
-/**
- * O molde DESTE degrau.
- *
- * Extra com texto próprio vence. Principal cai em `reminder_body`. Sem texto,
- * quem chama usa o template da org ou a frase de fábrica — extra NÃO herda a
- * frase do principal, senão "mensagem por lembrete" vira um campo só de novo.
- */
+/** O molde DESTE degrau. */
 export function moldeDoDegrau(
   tipo: {
     reminder_minutes_before: number;

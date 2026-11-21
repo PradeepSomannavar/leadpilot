@@ -1,12 +1,6 @@
 /**
  * A configuração da landing page de captura — para qual WhatsApp e com qual
  * texto pré-preenchido ela redireciona, por organização.
- *
- * Mora um degrau acima de `google/` e de `meta/` porque a PERGUNTA é a mesma
- * nos dois: "para onde esta organização manda quem clicou, e com que texto".
- * As tabelas são duas (uma por eixo de captura) pelo mesmo motivo do cabeçalho
- * da migration 0306 — cada eixo nasce e funciona sozinho, sem depender de a
- * organização ter conectado credencial nenhuma na API da plataforma.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -58,9 +52,7 @@ export interface EstadoDaCaptura extends ConfigDaLanding {
 
 /**
  * Irmã de `lerConfigDaLanding`, e separada dela de propósito: a rota pública
- * trata "desligada" como "não existe" (não redireciona), enquanto a tela
- * precisa MOSTRAR o que está gravado para poder religar. Uma função só, com
- * bandeira, faria o caminho do clique carregar a necessidade da tela.
+ * trata "desligada" como "não existe" (não redireciona), enquanto a tela …
  */
 export async function lerEstadoDaCaptura(
   admin: SupabaseClient,

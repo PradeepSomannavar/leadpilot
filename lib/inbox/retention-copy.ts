@@ -1,9 +1,4 @@
-/**
- * Tradução leiga (pt-br) dos vetos da cadeia before_send (Operação Visível F2-i).
- * Os códigos são contrato do engine (lib/agent-engine/guardrails/before-send.ts +
- * pacing/spinning/promise/disclosure) — a tela mostra POR QUE uma resposta do
- * assistente foi retida, sem jargão. Módulo puro: testável sem DOM.
- */
+/** Tradução leiga (pt-br) dos vetos da cadeia before_send (Operação Visível F2-i). */
 
 import { cidadeDoFuso } from "@/lib/tempo/fusos";
 
@@ -28,16 +23,13 @@ const TITLES: Record<RetentionKind, string> = {
   compliance: "Reply blocked for compliance",
   quality: "Reply held for correction",
   // #3310: família própria porque as outras três mentem aqui. A resposta não foi
-  // segurada por proteção do número, nem bloqueada por conformidade (nada de
-  // LGPD aconteceu), nem retida para correção: o automático está PAUSADO porque
-  // a conversa foi passada para a equipe.
+  // segurada por proteção do número, nem bloqueada por conformidade (nada de …
   handoff: "Reply paused: the conversation is with the team",
 };
 
 /**
  * Copy por código de veto. Códigos de proteção (pacing/spinning) tranquilizam:
- * foi proteção anti-bloqueio, não erro. Conformidade (stop/LGPD) é definitivo.
- * Qualidade (promise/disclosure) explica que o assistente corrige sozinho.
+ * foi proteção anti-bloqueio, não erro.
  */
 export function retentionCopy(
   code: string | null,
@@ -45,8 +37,7 @@ export function retentionCopy(
   t: (texto: string) => string = (texto) => texto,
 ): RetentionCopy {
   // O fuso vai escrito: "22h" sem dizer DE ONDE foi o que escondeu, por meses,
-  // uma janela avaliada em São Paulo numa operação de Manaus. É o fuso que o
-  // motor usou (`fusoDaJanela`), nunca UTC.
+  // uma janela avaliada em São Paulo numa operação de Manaus.
   const janela = `${ctx.window_start_hour}h–${ctx.window_end_hour}h, ${t("hours for")} ${cidadeDoFuso(ctx.timezone)}${ctx.allow_sunday ? "" : `, ${t("no Sundays")}`}`;
   const make = (kind: RetentionKind, description: string): RetentionCopy => ({
     kind,
@@ -84,10 +75,7 @@ export function retentionCopy(
       );
     case "atendimento_com_humano":
       // #3310: este código é o `force_human` SOZINHO — a conversa foi passada
-      // para a equipe (ou alguém a pausou à mão), e o contato NÃO pediu para
-      // sair. A frase tem de dizer as duas coisas que a equipe precisa: por que
-      // o automático está calado e como trazê-lo de volta — senão sobra o
-      // caminho mais caro, que é ler o cliente vivo como descadastrado.
+      // para a equipe (ou alguém a pausou à mão), e o contato NÃO pediu para …
       return make(
         "handoff",
         t(

@@ -1,67 +1,6 @@
 /**
  * EXCLUSÃO DE UMA ORGANIZAÇÃO — o procedimento inteiro, na ordem que não deixa
  * órfão.
- *
- * O banco faz a parte transacional (`fn_excluir_organizacao`, migration 0614):
- * lápide na auditoria, cascata em ~155 tabelas, conferência de que nada ficou.
- * O que mora FORA do Postgres não entra numa transação, e por isso a ordem é o
- * desenho:
- *
- *   0. RELER O PROVEDOR DE COBRANÇA — antes de qualquer transação. A trava da
- *      migration 0601 (`trg_cobranca_trava_exclusao_com_assinatura_viva`)
- *      decide pela LINHA de `cobranca_assinaturas`, e a linha diz o que a
- *      ÚLTIMA releitura gravou (`sincronizar`). Sem reler aqui, uma assinatura
- *      que voltou a ficar viva depois daquela gravação passava pela trava — e
- *      uma que o provedor cancelou continuava bloqueando (#2626). Quem grava é
- *      `sincronizar`, o único lugar que grava a releitura; com a empresa
- *      suspensa pelo administrador (a pré-condição abaixo) a régua devolve
- *      `nada`, então o efeito desta chamada é a releitura fresca na linha.
- *      Leitura que FALHA recusa a exclusão (503 `provedor_indisponivel`), como a
- *      isenção recusa (`app/api/v1/admin/tenants/[id]/assinatura/route.ts`): a
- *      exclusão é irreversível e a cascata leva junto o `provedor_cliente_id`,
- *      então excluir pelo último estado gravado deixaria o provedor cobrando
- *      sem ninguém aqui para cancelar.
- *   1. ANTES do banco, só LER o que o desligamento vai precisar — as linhas dos
- *      canais (`inventariarCanaisDaOrganizacao`, em
- *      `lib/channels/desligar-da-organizacao.ts`), a sessão de voz e a conexão
- *      da loja, com as credenciais já decifradas, em memória. Precisa ser
- *      antes: depois da cascata as linhas não existem mais. Nada externo é
- *      tocado neste passo.
- *   2. O banco, numa transação. Se falhar, nada foi apagado e NADA lá fora
- *      caiu: o WhatsApp, a voz e a loja da empresa seguem funcionando, e o
- *      tenant fica suspenso e intacto para o admin tentar de novo.
- *   3. DEPOIS do commit, desligar o que fala com o mundo, só com o inventário:
- *      os canais de mensagem, a voz e os webhooks da loja. Best-effort: um
- *      serviço fora do ar não desfaz a exclusão — o desfecho de cada passo vai
- *      para o registro final, e um `falhou` aqui é sessão órfã no provedor.
- *      Desligar antes e o banco recusar era pior: a empresa ficava sem
- *      WhatsApp e continuava existindo.
- *   4. Os arquivos no Storage (prefixo `<org>/` em todos os buckets) pela API
- *      — apagar `storage.objects` direto deixaria o arquivo no disco. O
- *      inventário vem em páginas (o PostgREST corta em 1000 linhas sem avisar).
- *   5. Os logins que pertenciam só a esta organização, pelo GoTrue (limpa
- *      sessões, fatores e identidades). Quem o banco ainda referencia fica, e
- *      isso é registrado — não é erro.
- *   6. O registro final (`organization.deletion_completed`).
- *
- * INTERROMPIDA DEPOIS DO COMMIT. Os passos 3 a 6 moram na memória da
- * requisição: se a resposta da rpc se perde (gateway, rede, restart) ou o
- * processo morre no meio, nada do que estava em memória sobra. Por isso a
- * lápide guarda os identificadores sem segredo do que fala com o mundo
- * (sessões, números, voz, loja) e os membros, e uma nova tentativa sobre a
- * organização já apagada — lápide `organization.deleted` sem
- * `organization.deletion_completed` — RETOMA dos passos 3 a 6 a partir dela.
- * O que precisava de credencial (o webhook do número oficial, os webhooks da
- * loja) não se refaz: vai para o registro final como `falhou`, com o
- * identificador na lápide. Esses casos chegam a quem chamou como
- * `ExclusaoInterrompida`, nunca como "nada foi apagado".
- *
- * Pré-condição dura, conferida aqui e de novo no banco: a organização está
- * SUSPENSA, a suspensão é ADMINISTRATIVA (a por cobrança é recusada — excluir
- * deixaria a assinatura cobrando no provedor) e a confirmação é o slug dela.
- * Aqui se olha só o tipo; o banco olha também o histórico da suspensão atual,
- * porque uma administrativa por cima da cobrança troca o tipo (migration 0614)
- * — essa recusa chega como `PT409 organizacao_com_cobranca_pendente`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -114,8 +53,7 @@ export class ExclusaoRecusada extends Error {
 
 /**
  * A exclusão passou do commit — ou pode ter passado, quando a resposta da rpc
- * se perdeu — e a limpeza de fora não terminou. Repetir com o mesmo
- * identificador retoma (ou exclui, se o banco não confirmou).
+ * se perdeu — e a limpeza de fora não terminou.
  */
 export class ExclusaoInterrompida extends Error {
   constructor(message: string) {
@@ -146,8 +84,7 @@ interface Entrada {
 const LOTE_DO_STORAGE = 100;
 /**
  * Página do inventário do Storage. Abaixo do `max_rows` do PostgREST (1000,
- * `supabase/config.toml`), que corta a resposta de função em silêncio: uma
- * chamada só devolvia os 1000 primeiros e o resultado dizia "terminou".
+ * `supabase/config.toml`), que corta a resposta de função em silêncio:
  */
 const PAGINA_DO_INVENTARIO = 500;
 
@@ -162,13 +99,7 @@ const MENSAGEM_DE_COBRANCA =
 const MENSAGEM_DE_PROVEDOR_INDISPONIVEL =
   "Couldn't confirm with the billing provider whether this company still has an active subscription. Nothing was deleted. Try again; if it persists, check the provider connection in Billing.";
 
-/**
- * A recusa do gatilho da migration 0601 (`organizacao_com_assinatura_viva`).
- * A suspensão por cobrança já foi recusada antes, então quem chega aqui é a
- * empresa suspensa pelo ADMINISTRADOR que ainda tem assinatura viva no
- * provedor — "falta de pagamento" seria falso, e "não está mais suspensa"
- * também.
- */
+/** A recusa do gatilho da migration 0601 (`organizacao_com_assinatura_viva`). */
 const MENSAGEM_DE_ASSINATURA_VIVA =
   "This company still has an active subscription with the billing provider. Cancel the subscription before deleting: deleting it now would leave the provider charging with nobody here to cancel.";
 
@@ -252,8 +183,7 @@ async function desligarNuvemshop(
 
 /**
  * Passo 4 — arquivos pelo prefixo `<org>/`, pela API do Storage. O inventário
- * vem em páginas por cursor (bucket, nome) até uma página curta; cada página é
- * removida em lotes antes de pedir a seguinte.
+ * vem em páginas por cursor (bucket, nome) até uma página curta;
  */
 async function limparArquivos(
   admin: SupabaseClient,
@@ -312,8 +242,7 @@ async function removerLogins(
       continue;
     }
     // O banco ainda referencia a pessoa (ex.: autora de um registro que não é
-    // da organização excluída): o GoTrue recusa pela FK e o login fica. É o
-    // desfecho correto — apagar forçado levaria dado alheio junto.
+    // da organização excluída): o GoTrue recusa pela FK e o login fica.
     if (error) mantidos.push({ id, motivo: error.message });
     else removidos.push(id);
   }
@@ -357,14 +286,7 @@ export async function excluirOrganizacao(
   }
 
   // 0. RELER O PROVEDOR ANTES DA RPC — a trava da migration 0601 lê a linha de
-  //    `cobranca_assinaturas` (o que a última releitura gravou), e sem esta
-  //    releitura ela decidiria pelo passado: assinatura que voltou a viver
-  //    passaria, e a cancelada continuaria bloqueando (#2626). `sincronizar` é
-  //    quem grava (compare-and-set em `relida_em`); a régua, aqui, é `nada`,
-  //    porque a pré-condição acima só deixa seguir com suspensão
-  //    administrativa. Leitura que falha (`ultimo_erro` gravado,
-  //    `cobranca.leitura_falhou` no log) RECUSA: a exclusão é irreversível e o
-  //    último estado gravado pode ser justamente o que mudou.
+  // `cobranca_assinaturas` (o que a última releitura gravou), e sem esta …
   const releitura = await sincronizar(admin, entrada.orgId);
   if (releitura.tipo === "falhou") {
     throw new ExclusaoRecusada("provedor_indisponivel", MENSAGEM_DE_PROVEDOR_INDISPONIVEL);
@@ -391,8 +313,7 @@ export async function excluirOrganizacao(
   const rpcErr = rpc.error;
   if (rpcErr) {
     // Recusas do próprio banco (corrida com uma reativação, ou com uma
-    // suspensão que virou cobrança) viram a mesma recusa que a checagem de
-    // cima daria. Nada lá fora foi tocado.
+    // suspensão que virou cobrança) viram a mesma recusa que a checagem de …
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_cobranca_pendente")
       throw new ExclusaoRecusada("exclusao_com_cobranca_pendente", MENSAGEM_DE_COBRANCA);
     if (rpcErr.code === "PT409" && rpcErr.message === "organizacao_com_assinatura_viva")
@@ -424,8 +345,7 @@ export async function excluirOrganizacao(
 
 /**
  * A organização já não existe. Se a lápide existe e o registro final não, a
- * tentativa anterior morreu depois do commit: refaz os passos 3 a 6 a partir
- * da lápide. Senão, a organização não existe (ou já foi excluída por inteiro).
+ * tentativa anterior morreu depois do commit:
  */
 async function retomar(admin: SupabaseClient, entrada: Entrada): Promise<ResultadoDaExclusao> {
   const { data, error } = await admin
@@ -481,12 +401,7 @@ async function concluirDepoisDoCommit(
 ): Promise<ResultadoDaExclusao> {
   try {
     // 2b. O cache curto da autorização (`lib/auth/cache-curto.ts`, 30 s), logo
-    //     depois do commit. O snapshot de vínculos de cada membro nasce
-    //     etiquetado com as organizações dele (`etiquetasDoValor` em
-    //     `lib/auth/server.ts`), então derrubar a etiqueta da org alcança TODOS
-    //     os membros sem precisar da lista — que a cascata acabou de apagar.
-    //     Sem isto, quem era membro seguia com o vínculo em cache até o TTL,
-    //     numa organização que não existe mais.
+    // depois do commit.
     invalidarOrg(entrada.orgId);
 
     // 3. Depois do commit, o que fala com o mundo — só com o inventário.
@@ -513,9 +428,7 @@ async function concluirDepoisDoCommit(
     };
 
     // 6. O registro final. `organizationId` nulo: a organização não existe mais.
-    // Ele e a lápide são achados por `resource_id`; as linhas antigas da org,
-    // que perderam a atribuição no SET NULL, só são DELIMITADAS pela lápide
-    // (membros, contagem e intervalo) — ver o cabeçalho da migration 0614.
+    // Ele e a lápide são achados por `resource_id`;
     await audit({
       action: "organization.deletion_completed",
       actorUserId: entrada.atorId,

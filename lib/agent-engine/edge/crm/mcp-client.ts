@@ -1,14 +1,6 @@
 /**
  * Config da borda CRM pós-fusão. O transporte MCP HTTP do Vendaval MORREU: o CRM
- * é o mesmo processo/banco agora. O que resta desta borda:
- *   - o client admin do Supabase (service role) que os handlers do app exigem
- *     (ex.: sendMessageHandler) — ele BYPASSA RLS, então todo uso filtra
- *     organization_id manualmente, de fonte confiável (regra dura nº 1);
- *   - CrmTransportError: o erro que o runtime trata como TRANSIENTE (Supabase/
- *     WAHA indisponível) — o job re-tenta pela fila, nunca vira mensagem ao lead.
- *
- * O arquivo mantém o nome mcp-client.ts porque é o seam que todos os módulos do
- * engine já importam (CrmEdgeConfig) — o conteúdo é a versão fundida.
+ * é o mesmo processo/banco agora.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 

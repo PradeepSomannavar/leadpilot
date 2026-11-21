@@ -1,30 +1,6 @@
 /**
  * Skills situacionais com guideline-matching (F3-09; blueprint 3.3/linha 177; padrão
- * Parlant). Playbooks de situação (objeção de preço, reativação D+30, agendamento, STOP
- * ambíguo) versionados JUNTO do playbook e ativados por PONTEIRO — mesmo mecanismo de
- * imutabilidade+ponteiro de daemon/src/agent/playbook.ts (F2-07; CLAUDE.md regra dura 10):
- * conteúdo em `skill_versions` (imutável — trigger no banco veta UPDATE), ativação em
- * `skill_pointers`; trocar/rollback = mover o ponteiro, sem restart.
- *
- * Disclosure progressivo (blueprint 3.3): só o ÍNDICE (name+description) reside no prompt
- * estável org-wide (vai junto do system do playbook — prefixo cacheável F2-17). O CORPO
- * carrega SÓ quando o matcher if-then dispara no turno, e vai no SUFIXO por-lead (situacional,
- * volátil — depois do breakpoint de cache), NUNCA no prefixo estável. Situação neutra → 0
- * corpos injetados (economia de tokens por construção). Situação neutra = nenhuma palavra-chave
- * e nenhuma etiqueta casa ⇒ 0 corpos (a etiqueta da conversa ou do contato é um sinal além do texto).
- *
- * O matcher é DETERMINÍSTICO — opera sobre sinais do contexto do turno (a última mensagem
- * inbound do lead), jamais sobre um LLM vivo: mesmo sinal ⇒ mesmo conjunto de skills. Isso
- * mantém o comportamento testável e o prefixo de cache estável.
- *
- * Misses de matching ('devia ter usado a skill X e não usou') viram candidatos ao golden
- * set (blueprint 3.3): um `probe_keyword` que dispara SEM o `any_keyword` do hard-match é um
- * near-miss — o runtime grava o candidato como LINHA em `golden_candidates` (migration 0428,
- * issue #1695), nunca como arquivo em disco. A linha leva SÓ rótulo (skill + motivo) e os
- * ponteiros do lead e do job: o texto do cliente (PII) não vai nem a disco nem a log
- * (regra dura 8) — quem quiser ler a conversa abre a ficha pelo ponteiro.
- *
- * tenant_id é fonte confiável (row do job); skill de um tenant NUNCA vaza para outro.
+ * Parlant).
  */
 import { z } from 'zod';
 
@@ -37,21 +13,7 @@ export const MAX_SKILL_BODY_LINES = 200;
 
 /**
  * Condição if-then determinística (guideline-matching). `any_keywords`: hard-match →
- * injeta o corpo. `probe_keywords`: sinal FRACO da situação — dispara SEM hard-match =
- * near-miss (candidato ao golden). Sem sinal fraco, use só any_keywords.
- * `any_tags` (opcional): hard-match quando uma ETIQUETA da conversa ou do contato é igual a
- * uma delas. Serve para a prospecção, em que o cliente quase nunca escreve o nome do ramo.
- *
- * O matcher é OPCIONAL (#4458): o ecossistema publica SKILL.md sem matcher nenhum
- * (blader/humanizer é o caso real) e o CRM recusava o formato. Skill sem matcher — `{}` —
- * NÃO entra no roteamento automático: `matchSkills` não tem palavra nem etiqueta para casar,
- * então o corpo dela só é injetado quando o roteiro de atendimento a puxa PELO NOME
- * (`skillsPuxadasPeloRoteiro`, nó `skill`). O que continua obrigatório é a FORMA: se uma
- * chave do matcher aparece, ela precisa ser uma lista de pelo menos 1 texto não vazio —
- * lista vazia ou item vazio seguem recusados, com o campo no nome do erro.
- * ponytail: matcher por keyword (substring normalizado) cobre os 4 tipos de skill do
- * blueprint; adicionar matcher temporal/por-stage quando uma skill precisar (ex.: D+30
- * "dias desde o último inbound") — o campo matcher é jsonb, extensível sem migration.
+ * injeta o corpo. `probe_keywords`:
  */
 export const skillMatcherSchema = z.strictObject({
   any_keywords: z.array(z.string().min(1).max(120)).min(1).max(50).optional(),
@@ -80,9 +42,7 @@ export interface LoadedSkill {
   matcher: SkillMatcher;
   /**
    * Manifesto do pacote instalável (Fase 2 — migration 0068): lista de arquivos
-   * `{ path, size, sha256, kind }` (kind: 'reference' | 'asset'). Skill sem pacote
-   * (body-only) tem manifest `[]`. Consumido por read_skill_reference (inbound-turn.ts)
-   * para validar que um ref_path pedido pelo modelo é conhecido ANTES de tocar storage.
+   * `{ path, size, sha256, kind }` (kind: 'reference' | 'asset').
    */
   manifest: unknown[];
   /** Skill da PLATAFORMA (`organization_id` nulo): texto nosso, não da organização. */
@@ -106,10 +66,7 @@ export function validateSkillBody(body: string): void {
 
 /**
  * Publica uma versão nova de skill (imutável desde o INSERT — o trigger do banco veta
- * UPDATE). `tenantId` null = skill de plataforma (global). O matcher é validado aqui.
- * `manifest` (lista de arquivos do pacote instalável) e `forkedFromVersionId` (fork-on-
- * install do marketplace) são opcionais — default `[]`/null preserva os chamadores
- * existentes (playbook seed, testes).
+ * UPDATE). `tenantId` null = skill de plataforma (global).
  */
 export async function insertSkillVersion(
   db: Queryable,
@@ -154,8 +111,7 @@ export async function insertSkillVersion(
 
 /**
  * Move o ponteiro do escopo (tenant, name) para uma versão — é O deploy e O rollback
- * (segundos, sem restart). Escopo e nome vêm DA VERSÃO no próprio SQL (fonte confiável),
- * nunca de payload: apontar para versão de outro tenant/nome é impossível por construção.
+ * (segundos, sem restart).
  */
 export async function setSkillPointer(
   db: Queryable,
@@ -182,10 +138,7 @@ export async function setSkillPointer(
 
 /**
  * Resolve os ponteiros e devolve as skills ativas do run — skills de plataforma (globais)
- * + skills do tenant. Chamada no início de CADA run (sem cache de processo): ponteiro
- * movido ⇒ próximo run já vê a versão nova, sem restart. Ordem ESTÁVEL por nome (o índice
- * injetado é byte-determinístico — o prefixo de cache F2-17 depende disso). Se um tenant e
- * a plataforma têm skill de mesmo nome, a do tenant vence (override local).
+ * + skills do tenant. Chamada no início de CADA run (sem cache de processo):
  */
 export async function loadSkills(db: Queryable, tenantId: string): Promise<LoadedSkill[]> {
   const { rows } = await db.query<{
@@ -223,8 +176,7 @@ export async function loadSkills(db: Queryable, tenantId: string): Promise<Loade
 
 /**
  * Índice das skills (name+description) — a metade SEMPRE residente no prompt (disclosure
- * progressivo). Vai no prefixo estável org-wide (junto do system do playbook). Corpo JAMAIS
- * aqui. Vazio → '' (o call site não injeta o bloco).
+ * progressivo). Vai no prefixo estável org-wide (junto do system do playbook).
  */
 export function renderSkillIndex(skills: readonly LoadedSkill[]): string {
   if (skills.length === 0) {
@@ -233,12 +185,7 @@ export function renderSkillIndex(skills: readonly LoadedSkill[]): string {
   return skills.map((s) => `- ${s.name}: ${s.description}`).join('\n');
 }
 
-/**
- * As skills que ESTE agente usa (`ai_agent_versions.skill_names`, migration 9107).
- * `null` = todas as da organização e da plataforma (o comportamento de antes, e o
- * default de toda versão); `[]` = nenhuma; nomes = só estas. Filtra sem reordenar:
- * a ordem por nome de `loadSkills` é o que mantém o prefixo cacheável estável.
- */
+/** As skills que ESTE agente usa (`ai_agent_versions.skill_names`, migration 9107). */
 export function skillsDoAgente(
   skills: readonly LoadedSkill[],
   nomes: readonly string[] | null,
@@ -250,10 +197,7 @@ export function skillsDoAgente(
 
 /**
  * Skills que o roteiro de atendimento puxa neste passo (o nó `skill` diz "puxe
- * isto aqui"). Resolve sobre TODAS as da organização, não sobre `skillsDoAgente`:
- * nomear a skill no roteiro é configuração explícita e vale mesmo fora da lista
- * do agente — a tela do agente diz isso. Nome que não existe some; a que o
- * matcher já casou não repete (o match vence o empate por nome).
+ * isto aqui").
  */
 export function skillsPuxadasPeloRoteiro(
   daOrganizacao: readonly LoadedSkill[],
@@ -288,8 +232,7 @@ export type MotivoDoMatch = 'palavra' | 'etiqueta';
 
 /**
  * O valor que `skill_activations.trigger` grava para um match: `tag` quando entrou pela etiqueta
- * (CHECK da migration 9230), `hard` quando entrou pela palavra — como sempre. Sem motivo (skill
- * que não casou) cai em `hard`, que é o valor de antes.
+ * (CHECK da migration 9230), `hard` quando entrou pela palavra — como sempre.
  */
 export function gatilhoDaAtivacao(motivo: MotivoDoMatch | undefined): 'hard' | 'tag' {
   return motivo === 'etiqueta' ? 'tag' : 'hard';
@@ -306,15 +249,7 @@ export interface SkillMatchResult {
 
 /**
  * Guideline-matching if-then DETERMINÍSTICO: avalia cada skill contra o SINAL do turno
- * (texto) e contra as ETIQUETAS do turno (da conversa e do contato, já juntadas pelo
- * chamador). A skill entra (hard-match → o corpo carrega) quando:
- *   - alguma `any_keywords` casa no texto (substring normalizado), ou
- *   - alguma etiqueta do turno é IGUAL a uma de `any_tags` (igualdade normalizada: caixa e
- *     acento, sem substring).
- * `probe_keywords` casando SEM hard-match = near-miss → candidato ao golden. Sinal vazio
- * (ex.: follow-up sem inbound) não casa palavra-chave nem vira candidato, mas uma etiqueta
- * ainda pode casar: é o caso da prospecção, em que o cliente responde só "Olá".
- * Função pura: as etiquetas chegam por parâmetro; quem lê o banco é o chamador.
+ * (texto) e contra as ETIQUETAS do turno (da conversa e do contato, já juntadas pelo …
  */
 export function matchSkills(
   skills: readonly LoadedSkill[],
@@ -373,16 +308,7 @@ export function latestInboundSignal(messages: readonly LeadContextMessage[]): st
   return '';
 }
 
-/**
- * SINAL do matcher considerando o CONTEXTO recente, não só a última mensagem.
- *
- * Medido ao vivo (2026-09-21): depois de o agente mostrar "CB 300" e o cliente
- * responder "A 2025" (a escolha), a skill `catalogo-apresentacao` NÃO era
- * acionada — "A 2025" não tem palavra-chave —, o modelo não consultava o
- * catálogo e as FOTOS da moto escolhida não eram enviadas. Concatenar as últimas
- * mensagens INBOUND mantém a skill viva enquanto o assunto continua (a conversa
- * está claramente sobre motos). Só inbound: é o que o CLIENTE disse.
- */
+/** SINAL do matcher considerando o CONTEXTO recente, não só a última mensagem. */
 export function recentInboundSignal(
   messages: readonly LeadContextMessage[],
   janela = 6,
@@ -399,17 +325,7 @@ export function recentInboundSignal(
 
 /**
  * Grava os near-misses como candidatos ao golden set (blueprint 3.3) — LINHA em
- * `golden_candidates` (migration 0428, issue #1695), não arquivo em disco: o
- * JSON no disco do contêiner era lido por nenhuma tela, morria a cada atualização
- * da imagem e ficava fora da cascata de anonimização da LGPD.
- *
- * A linha leva SÓ rótulo (skill, motivo) e ponteiros (`lead_id`, `job_id`) — sem
- * o texto do lead, que é PII: a conversa que a curadoria lê fica atrás do
- * ponteiro, na ficha que a cascata já alcança. Log leva só a CONTAGEM e os nomes
- * das skills (regra dura 8). Um registro por (skill, job): o `on conflict do
- * nothing` dos índices parciais faz o retry regravar o mesmo candidato, sem
- * acumular duplicata. Falha de banco NÃO derruba o turno — candidato é telemetria
- * de curadoria, não caminho do atendimento.
+ * `golden_candidates` (migration 0428, issue #1695), não arquivo em disco:
  */
 export async function recordSkillMissCandidates(
   db: Queryable,

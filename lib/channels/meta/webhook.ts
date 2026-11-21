@@ -1,19 +1,6 @@
 /**
  * Webhook da Meta (Cloud API) — verificação e parse. **Puro e síncrono**: nada
  * aqui toca banco nem rede, para que cada regra seja testável sem ambiente.
- *
- * Duas diferenças em relação ao webhook do WAHA (`lib/waha/ingest.ts`), e as duas
- * já morderam quem tentou reaproveitar o outro:
- *
- *   1. **HMAC SHA-256, não SHA-512**, e o header vem prefixado: `X-Hub-Signature-256:
- *      sha256=<hex>`. Comparar sem tirar o prefixo reprova sempre.
- *   2. **A chave é o App Secret**, não um segredo por sessão. Um App Secret vale para
- *      todas as WABAs do app — por isso a rota ainda usa token no path, para amarrar
- *      o payload a UMA organização antes de confiar nele.
- *
- * `hub.challenge` (GET) faz parte do protocolo: a Meta só passa a entregar eventos
- * depois que o endpoint devolve o desafio **em texto puro** — não JSON, não
- * `{data:...}`. Envelopar quebra a verificação com uma mensagem inútil no dashboard.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
@@ -22,28 +9,7 @@ import type { SharedContact } from "@/lib/messaging/contact-card";
 import type { MetaWebhookEnvelope } from "./envelope";
 
 /** Assinatura da Meta: `sha256=<hex>` no header `X-Hub-Signature-256`. */
-/**
- * A instalação consegue RECEBER pelo canal oficial? — as duas metades.
- *
- * São dois segredos com papéis diferentes, e conferir só um produz o pior tipo
- * de tela: a que diz "pronto" sobre algo que não funciona.
- *
- *   META_WEBHOOK_VERIFY_TOKEN → responde o handshake GET, em que a Meta valida
- *                               o endereço. Sem ele o webhook nem é aceito.
- *   META_APP_SECRET           → valida a ASSINATURA de cada mensagem que chega
- *                               (`verifyMetaSignature`, logo abaixo). Sem ele,
- *                               o handshake passa e TODO POST assinado morre em
- *                               401 `invalid_signature` — o número envia e
- *                               nunca recebe, sem erro em lugar nenhum.
- *
- * Nenhum dos dois é escrito pelo `install.sh` (`git grep 'META_' -- '*.sh'`
- * devolve vazio): numa instalação recém-feita os dois estão ausentes, que é
- * exatamente quando o aviso precisa aparecer.
- *
- * `.trim() !== ""` e não `Boolean()`: o contrato do `.env` deste projeto é que
- * vazio é ausente — o template gera `CHAVE=` e é assim que `preenchida()` em
- * `lib/instalacao/ambiente.ts:61` já decide.
- */
+/** A instalação consegue RECEBER pelo canal oficial? — as duas metades. */
 // O mesmo tipo que `lib/instalacao/ambiente.ts` usa para ler `.env`:
 // `NodeJS.ProcessEnv` exige `NODE_ENV` e obrigaria todo teste a montá-lo.
 export function metaPodeReceber(
@@ -92,8 +58,7 @@ export interface TemplateStatusEvent {
 
 /**
  * Mensagem ENVIADA PELO CONTATO. A metade que faltava do canal: sem ela o oficial
- * é um megafone — o cliente responde e nada chega, nenhum lead se move, o agente não
- * acorda, e a janela de 24h (que deriva de `last_inbound_at`) nunca abre.
+ * é um megafone — o cliente responde e nada chega, nenhum lead se move, o agente não …
  */
 export interface InboundMessageEvent {
   kind: "inbound_message";
@@ -104,8 +69,7 @@ export interface InboundMessageEvent {
   externalId: string;
   /**
    * `wa_id` do contato. **Pode vir sem o nono dígito** em celular brasileiro
-   * (medido: 553198966398 para quem recebemos como 5531998966398) — quem resolve o
-   * contato TEM de usar `phoneLookupVariants`, senão duplica a pessoa.
+   * (medido:
    */
   from: string;
   profileName: string | null;
@@ -124,17 +88,13 @@ export interface InboundMessageEvent {
     voice: boolean;
     /**
      * Nome ORIGINAL do arquivo — a Cloud API só manda `filename` em
-     * `document` (imagem/vídeo/áudio vêm sem). Vira
-     * `metadata.media_filename` na ingestão, que é o que o cartão do Inbox
-     * lê (#2613). Opcional: o parser SEMPRE preenche (null quando não há),
-     * mas quem monta um evento à mão não é obrigado a inventar a chave.
+     * `document` (imagem/vídeo/áudio vêm sem).
      */
     filename?: string | null;
   } | null;
   /**
    * `messages[].referral` cru — vem na mensagem que o app do cliente manda ao
-   * clicar num anúncio "Clique para o WhatsApp". Repassado sem interpretar: a
-   * leitura é de `extrairAtribuicaoMeta`. Opcional porque só a ingestão o lê.
+   * clicar num anúncio "Clique para o WhatsApp". Repassado sem interpretar:
    */
   referral?: unknown;
 }
@@ -152,13 +112,7 @@ export interface MessageStatusEvent {
 
 /**
  * Mensagem que a EMPRESA enviou pelo app WhatsApp Business, num número em
- * coexistência (o mesmo número no app e na Cloud API). A Meta entrega no campo
- * `smb_message_echoes` — só o que saiu PELO APP; o que sai pela API não volta
- * como eco. Sem este evento a conversa no CRM fica sem as respostas dadas pelo
- * celular, e o agente responde por cima de um humano que já respondeu.
- *
- * `revoke` e `edit` também chegam por este campo e ficam de fora de propósito:
- * não são mensagem nova, e sim alteração de uma que talvez nem tenhamos gravado.
+ * coexistência (o mesmo número no app e na Cloud API).
  */
 export interface OutboundEchoEvent {
   kind: "outbound_echo";
@@ -187,16 +141,7 @@ export interface OutboundEchoEvent {
 
 /**
  * Contato que a empresa criou ou renomeou no ENDEREÇO do app WhatsApp Business,
- * num número em coexistência. A Meta entrega no campo `smb_app_state_sync`
- * (webhooks/reference/smb_app_state_sync).
- *
- * Serve para o CRM conhecer o mesmo nome que a equipe usa no celular antes da
- * primeira mensagem. `action` é `add` (criou OU editou, segundo a Meta) ou
- * `remove` (apagou do endereço) — e `remove` vem SEM `full_name`/`first_name`:
- * a referência diz que o nome sai junto com o contato.
- *
- * **Não é mensagem**: não há `id`, não há conversa e não há efeito em caixa de
- * entrada — por isso o evento não carrega timestamp (nada aqui o leria).
+ * num número em coexistência.
  */
 export interface AppContactSyncEvent {
   kind: "app_contact_sync";
@@ -211,22 +156,7 @@ export interface AppContactSyncEvent {
   action: string;
 }
 
-/**
- * O usuário REAGIU a uma mensagem, e depois talvez desfaça (#2797).
- *
- * A Cloud API entrega a reação DENTRO de `messages[]`, com `type: "reaction"` e
- * o par `reaction.{message_id,emoji}` (webhooks/reference/messages/reaction) —
- * o mesmo lugar de onde vem uma mensagem de texto, o que fazia o normalizador
- * tratá-la como mensagem: linha em `messages` sem emoji e sem alvo, que ainda
- * carimbava a conversa como nova.
- *
- * `emoji` é `null` quando o usuário REMOVEU a reação: a referência diz que a
- * Meta omite a propriedade e reentrega o mesmo `id`. É o caso em que a
- * ingestão apaga a reação anterior do mesmo autor sobre o mesmo alvo.
- *
- * `externalId` é o id da PRÓPRIA reação (não o do alvo) — é a chave de
- * idempotência, e a Meta reentrega o mesmo evento até receber 2xx.
- */
+/** O usuário REAGIU a uma mensagem, e depois talvez desfaça (#2797). */
 export interface ReactionEvent {
   kind: "reaction";
   wabaId: string;
@@ -253,19 +183,13 @@ export type MetaWebhookEvent =
 
 /**
  * O formato do fio mora em `./envelope.ts`, onde é um schema Zod — e o tipo
- * NASCE dele (`z.infer`). Aqui era um `interface` escrita à mão, que o
- * `JSON.parse ... as` da rota prometia sem nunca conferir.
+ * NASCE dele (`z.infer`).
  */
 export type { MetaWebhookEnvelope } from "./envelope";
 
 /**
  * A Meta manda `rejected_reason: "NONE"` em template APROVADO (medido contra a WABA
  * real). Guardar o literal faz a tela anunciar um motivo de recusa que não existe.
- *
- * Mora aqui, no módulo puro, porque tem DOIS escritores da mesma coluna — o sync e
- * este webhook. Na prova ao vivo o webhook gravou `"NONE"` enquanto o sync gravava
- * `null`: a mesma linha ficava com convenções diferentes dependendo de quem a
- * tocou por último. Regra duplicada é regra que diverge.
  */
 export function normalizeRejectedReason(v: unknown): string | null {
   const s = typeof v === "string" && v.length > 0 ? v : null;
@@ -294,8 +218,7 @@ function textoDoClique(raw: Record<string, unknown>, tipo: string): string | nul
 
 /**
  * Extrai os eventos que nos interessam. **Evento desconhecido é IGNORADO, não erro** —
- * a Meta re-entrega tudo que não recebe 2xx, então devolver falha para um evento que
- * não nos interessa vira auto-DDoS: ela re-tenta o mesmo payload em backoff por horas.
+ * a Meta re-entrega tudo que não recebe 2xx, então devolver falha para um evento que …
  */
 export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEvent[] {
   const out: MetaWebhookEvent[] = [];
@@ -322,8 +245,7 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
       }
 
       // Mensagens RECEBIDAS. Vem no mesmo `field: "messages"` das entregas — o que
-      // separa é `messages[]` (do contato) vs `statuses[]` (das nossas). Tratar os
-      // dois no mesmo `if` faria um mascarar o outro quando ambos vêm juntos.
+      // separa é `messages[]` (do contato) vs `statuses[]` (das nossas).
       if (change.field === "messages" && Array.isArray(v.messages)) {
         const meta = (v.metadata ?? {}) as Record<string, unknown>;
         const contatos = Array.isArray(v.contacts) ? (v.contacts as Record<string, unknown>[]) : [];
@@ -335,17 +257,8 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
           const perfil = contatos.find((c) => str(c.wa_id) === from);
           const tipo = str(raw.type) ?? "unknown";
 
-          // ── REAÇÃO (#2797): não é mensagem, e não pode virar linha cega ──
-          //
           // Ela chega no MESMO `messages[]` de um texto, o que fazia o bloco de
-          // baixo tratá-la como mensagem qualquer: linha `type='reaction'` sem
-          // emoji e sem alvo, e o carimbo da conversa movendo última mensagem,
-          // janela de 24h e prévia por um gesto que não é fala. O evento próprio
-          // é o que separa os dois caminhos lá na frente (a ingestão de reação
-          // não chama `fn_mark_conversation_message`).
-          //
-          // Sem `reaction.message_id` não há o que ligar: descartar AQUI, antes
-          // de qualquer escrita, é o que impede a linha órfã.
+          // baixo tratá-la como mensagem qualquer:
           if (tipo === "reaction") {
             const miolo = objetoSimples(raw.reaction);
             const alvo = str(miolo?.message_id);
@@ -366,9 +279,7 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
           }
 
           // Toque num botão de modelo chega como `button`, e numa resposta interativa como
-          // `interactive`: nenhum dos dois cabe no CHECK de `messages.type`, e gravá-los crus
-          // fazia o insert falhar — a resposta do contato sumia do CRM. Entram como texto,
-          // com o rótulo que a pessoa tocou.
+          // `interactive`:
           const cliqueDeBotao = tipo === "button" || tipo === "interactive";
           const corpoMidia =
             tipo !== "contacts" && !cliqueDeBotao ? (raw[tipo] as Record<string, unknown> | undefined) : undefined;
@@ -473,9 +384,7 @@ export function parseMetaWebhook(envelope: MetaWebhookEnvelope): MetaWebhookEven
         continue;
       }
       // Coexistência: contato que a empresa criou/editou no ENDEREÇO do app
-      // WhatsApp Business (`smb_app_state_sync`). O payload é o da referência
-      // webhooks/reference/smb_app_state_sync: `state_sync[]` com `type`,
-      // `contact` e `action`.
+      // WhatsApp Business (`smb_app_state_sync`).
       if (change.field === "smb_app_state_sync" && Array.isArray(v.state_sync)) {
         const meta = (v.metadata ?? {}) as Record<string, unknown>;
         for (const raw of v.state_sync as Record<string, unknown>[]) {

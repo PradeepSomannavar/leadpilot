@@ -1,19 +1,4 @@
-/**
- * Montagem do SELECT do banco externo — UMA vez, para todos os motores.
- *
- * O `SELECT` é MONTADO NO SERVIDOR: os identificadores são quotados e validados
- * contra o catálogo (`permitidas`) e os valores viram parâmetros — nunca
- * concatenação. O filtro é um vocabulário FECHADO de operadores; não existe
- * caminho por onde texto do usuário vire SQL.
- *
- * O que muda por motor é só a SINTAXE (`SintaxeSql`): como quotar um nome, como
- * marcar um valor e como comparar texto sem diferenciar caixa nem espaço. O
- * vocabulário de operadores, a validação de coluna e os tetos de linhas são os
- * mesmos nos dois — e por isso moram aqui, em um lugar só.
- *
- * O limite tem DOIS níveis: o `max_rows` da conexão e o teto absoluto
- * `LIMITE_LINHAS.maximo`, que nem o admin ultrapassa.
- */
+/** Montagem do SELECT do banco externo — UMA vez, para todos os motores. */
 import { LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE } from "./limites";
 import type { OperadorDeFiltro, PedidoDeLeitura } from "./types";
 
@@ -99,9 +84,7 @@ function clausulaDeFiltro(
       return `${colunaQuotada} <= ${placeholder(valor)}`;
     case "contem": {
       // C-008: match TOLERANTE A ESPAÇOS. O modelo manda "cb250"/"CB250" e a base
-      // tem "CB 250 F Twister" — o ILIKE simples devolvia ZERO linhas e a IA
-      // concluía "não temos" mesmo existindo. Comparamos ignorando espaços e
-      // caixa nos DOIS lados.
+      // tem "CB 250 F Twister" — o ILIKE simples devolvia ZERO linhas e a IA …
       const alvo = sintaxe.escaparLike(String(valor).toLowerCase().replace(/\s+/g, ""));
       return sintaxe.comparaTexto(colunaQuotada, placeholder(`%${alvo}%`));
     }

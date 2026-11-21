@@ -1,41 +1,4 @@
-/**
- * "AINDA HÁ ALGO POR SALVAR?" — a pergunta que libera o botão Publicar.
- *
- * ─── O defeito medido (numa instalação em produção) ─────────────────────────
- *
- * A tela do agente comparava o formulário com o estado do servidor por
- * `JSON.stringify(form) !== JSON.stringify(baseline)`. Quem editou o prompt,
- * salvou e foi publicar encontrou o botão "Publicar" cinza para sempre, com a
- * dica "Salve o rascunho antes de publicar" — e salvar de novo não adiantava,
- * porque cada volta repetia o mesmo desencontro. O agente ficou preso na versão
- * antiga; a correção só entrou por fora da tela.
- *
- * Duas diferenças somadas, nenhuma delas uma edição de verdade:
- *
- *   1. **O servidor completa campos.** A versão carregada tinha
- *      `followup = {enabled, flow_pointer_ids}`; ao salvar, o schema grava
- *      `{enabled, flow_pointer_ids, send_window: null}`. O formulário continuou
- *      sem a chave que ele nunca viu, e a comparação leu isso como mudança.
- *   2. **`jsonb` reordena as chaves.** O Postgres guarda por tamanho e ordem de
- *      bytes, então `{ignore_groups, ignore_self, …}` volta como
- *      `{ignore_self, ignore_groups, …}`. Mesmo conteúdo, string diferente —
- *      e `JSON.stringify` compara string.
- *
- * ─── A régua certa ──────────────────────────────────────────────────────────
- *
- * A pergunta não é "os dois objetos são idênticos byte a byte", é **"salvar
- * mudaria alguma coisa?"**. Por isso a comparação é feita sobre o que seria
- * gravado (os payloads), de forma canônica:
- *
- *   • chaves ordenadas em todo nível — a ordem do `jsonb` deixa de importar;
- *   • chave ausente e chave com `null` são a mesma coisa — as duas viram `null`
- *     no banco, e é isso que o servidor completa sozinho;
- *   • arrays mantêm a ordem: nelas a ordem é conteúdo (a lista de capacidades
- *     do agente não é um conjunto desordenado para quem lê a tela).
- *
- * Função pura, fora do componente, porque é a regra que decide se o dono
- * consegue publicar — e dentro do `useMemo` ela não tinha um único teste.
- */
+/** "AINDA HÁ ALGO POR SALVAR?" — a pergunta que libera o botão Publicar. */
 
 /** Texto canônico de um valor: chaves ordenadas, nulos e ausentes descartados. */
 export function textoEstavel(valor: unknown): string {

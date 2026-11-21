@@ -1,61 +1,4 @@
-/**
- * A CONTA da revisão por quilometragem (issue #4376) — um lugar só.
- *
- * ═══ O BURACO QUE ELA FECHA ═══
- *
- * O pós-venda de uma concessionária vive de agendamento ativo:
- *
- *   1. quatro meses depois da retirada, uma mensagem pergunta a quilometragem;
- *   2. com o km respondido, projeta-se QUANDO ele chega aos 10 mil km — a
- *      revisão vence em 10 mil km OU 12 meses, o que vier primeiro;
- *   3. trinta dias antes dessa data, o CRM convida para agendar;
- *   4. a cada nova quilometragem o ritmo é refeito e a revisão seguinte
- *      (20 mil, 30 mil…) é projetada de novo.
- *
- * O passo 1 já se monta com a pergunta do roteiro (`captura-do-fluxo.ts`), e o
- * passo 3 já existe inteiro: o campo de data do negócio, o gatilho
- * `lead.date_field_due` com `dias` assinado (#989), o rearme pelo VALOR da data
- * (#1540) e a ação `set_lead_date_field` (#3727). O que faltava era o passo 2:
- * ninguém transformava "km informado" em "data prevista" — alguém teria de
- * fazer a conta de cabeça e digitar no card, e ninguém faz.
- *
- * ═══ POR QUE UMA FUNÇÃO PURA, E NÃO UM GATILHO NO BANCO ═══
- *
- * A issue (#4376) deixou a escolha aberta entre (a) gatilho em PL/pgSQL e (b)
- * função pura chamada nos pontos de escrita. Aqui a CONTA mora numa função pura
- * — sem banco, sem rede, sem `Date` do relógio — e quem grava é o caminho que já
- * existe (`fn_lead_anotar_campos`, o mesmo da ação `set_lead_date_field`).
- * Assim a régua é testável caso a caso, sem `test:db`, e o valor gravado é o
- * que a varredura do gatilho lê: como a chave de disparo leva o valor da data,
- * mudar a projeção REARMA o aviso sem nada novo no cron.
- *
- * ═══ A RÉGUA ═══
- *
- *   ritmo        = (km atual − km da última revisão) ÷ dias desde aquela data
- *   marco        = o próximo múltiplo do intervalo ACIMA do km atual
- *   data do km   = hoje + (marco − km atual) ÷ ritmo, arredondado para cima
- *   prazo        = data base + N meses (o teto que vale para quem roda pouco)
- *   data prevista= a MENOR das duas — "o que vier primeiro"
- *
- * A data base é a última revisão quando o funil guarda o km e o dia dela; sem
- * ela, é a retirada, com km zero. A cada quilometragem nova a conta refaz o
- * ritmo: o mesmo cliente que acelerou passa a ser projetado mais cedo.
- *
- * ═══ AS QUATRO BORDAS QUE MANDAM NO DESENHO ═══
- *
- *   1. km MENOR que o anterior é dedo no teclado: não projeta, não regride a
- *      data já gravada e não inventa ritmo negativo (`km_sem_avanco`);
- *   2. 12 meses vence ANTES dos 10 mil km de quem roda pouco: a data é o teto
- *      (`limitada_pelo_prazo`), não o marco;
- *   3. sem data de retirada (e sem revisão anterior) NÃO há projeção — e isso é
- *      resposta EXPLÍCITA (`sem_data_de_retirada`), não silêncio: quem chama
- *      registra o motivo em vez de deixar o card vazio sem explicação;
- *   4. cliente que roda muito projeta a revisão para daqui a poucos dias, e o
- *      aviso de 30 dias cairia no PASSADO — a varredura só emite no dia exato
- *      (`casaNaData`), então um aviso vencido nunca sairia. A data sobe para
- *      `hoje + dias de aviso` (`ajustada_pelo_aviso`), que é o dia em que o
- *      gatilho ainda dispara.
- */
+/** A CONTA da revisão por quilometragem (issue #4376) — um lugar só. */
 import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
 
 /** A chave da configuração dentro de `crm_pipelines.settings`. */
@@ -68,8 +11,7 @@ export const AVISO_PADRAO_DIAS = 30;
 
 /**
  * O que o funil declara. Todos os campos são do NEGÓCIO (é o `custom_fields`
- * do card que a varredura lê) e todos já existem no funil: esta configuração
- * APONTA campos, não cria nenhum.
+ * do card que a varredura lê) e todos já existem no funil:
  */
 export interface ConfigDeRevisaoPorKm {
   /** Campo `date` com o dia da retirada do veículo. */
@@ -120,13 +62,6 @@ function inteiro(valor: unknown): number | null {
 /**
  * Lê `pipelines.settings.revisao_por_km` e confere contra os campos do PRÓPRIO
  * funil.
- *
- * A conferência não é preciosismo: a varredura do gatilho lê
- * `crm_leads.custom_fields` e o campo do CONTATO (#2791) mora em
- * `contacts.custom_fields`. Uma configuração apontando para ele salvaria, o dia
- * chegaria, e nada sairia — a falha silenciosa que este arquivo existe para não
- * repetir. Funil sem a configuração devolve `ausente`: é o caso de TODO funil
- * que não usa a régua, e não é erro.
  */
 export function configuracaoDeRevisaoPorKm(
   settings: Record<string, unknown> | null | undefined,
@@ -228,13 +163,7 @@ export function configuracaoComPadroes(config: ConfigDeRevisaoPorKm): Required<C
   };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Calendário puro — nada de `Date` do relógio da máquina
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// Toda data daqui é `AAAA-MM-DD`, sempre no fuso da ORGANIZAÇÃO (quem chama já
-// converte com `diaLocal`). Trabalhar com o dia de parede evita a classe de
-// defeito em que a conta "anda um dia" porque o servidor está em UTC.
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -290,12 +219,7 @@ export function somarDias(dia: string, n: number): string | null {
   return deUtc(data);
 }
 
-/**
- * `dia` somado a `n` MESES de calendário, com o dia preso ao fim do mês.
- *
- * `2026-01-31 + 1 mês` é `2026-02-28`, não `2026-03-03`: prazo de 12 meses é
- * aniversário, não 365 dias corridos.
- */
+/** `dia` somado a `n` MESES de calendário, com o dia preso ao fim do mês. */
 export function somarMeses(dia: string, n: number): string | null {
   const base = diaValido(dia);
   if (!base || !Number.isInteger(n)) return null;
@@ -306,9 +230,7 @@ export function somarMeses(dia: string, n: number): string | null {
   return deUtc(alvo);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // A conta
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** Um km lido do `custom_fields` — número ou o texto que o formulário grava. */
 export function kmDoCampo(valor: unknown): number | null {
@@ -372,10 +294,6 @@ export interface EntradaDaProjecao {
 /**
  * A conta inteira, pura: km atual + data de retirada (+ km da última revisão)
  * → data prevista da próxima revisão.
- *
- * Devolve SEMPRE um resultado nomeado. `sem_data_de_retirada` e `sem_km` não
- * são falhas: são o retrato de um card que ainda não tem o dado, e quem chama
- * registra o motivo em vez de inventar uma data.
  */
 export function projetarProximaRevisao(entrada: EntradaDaProjecao): ResultadoDaProjecao {
   const { config, campos } = entrada;

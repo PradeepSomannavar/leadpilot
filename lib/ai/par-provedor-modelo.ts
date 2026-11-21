@@ -1,42 +1,10 @@
-/**
- * O PAR (PROVEDOR, MODELO) É CONFERIDO ANTES DE QUALQUER BYTE SAIR — issue #2377.
- *
- * A instalação pode operar com OpenAI, Anthropic ou OpenRouter, e um
- * `organizations.settings.llm` legado nasceu como `{provider: 'openai',
- * default_model: 'claude-sonnet-5'}`: o gatilho semeava o par da Anthropic e o
- * instalador antigo trocava só o provedor. Um id desse mandava à OpenAI um
- * modelo que ela não conhece, e o defeito só aparecia no caminho que o usava —
- * mídia, classificação, leitura — enquanto a tela mostrava só o provedor geral.
- *
- * Este módulo é a régua única dos cinco pontos de execução:
- *
- *  - `lib/agent-engine/edge/llm/run-model-call.ts`  (seam do agente)
- *  - `lib/ai/gateway-binding.ts`                    (pilha antiga: sentimento, resposta, ensaio)
- *  - `workers/media-derive-worker.ts`               (mídia: transcrição, visão, pdf)
- *  - `lib/ai/runtime/agent.ts`                      (agentes internos)
- *  - `lib/ai/embed.ts`                              (leitura/indexação da base)
- *
- * Duas regras governam o que aqui se afirma:
- *
- *  1. Só se recusa o que se pode PROVAR. O provedor precisa ser um que o
- *     produto conhece (`anthropic`, `openai`, `google`, `deepseek`) ou um
- *     agregador (`openrouter`, `requesty`, `custom`), e o modelo precisa trazer
- *     um prefixo de fabricante conhecido ou pertencer a uma família que só
- *     um deles executa (`claude-*`, `gpt-*`, `gemini-*`, `deepseek-*`).
- *     Recusa errada é pior que a recusa faltando: a segunda deixa o provedor
- *     responder com o 400 dele, a primeira cala um ponto que funcionava.
- *  2. O QUE SE VALIDA é o par que vai SAIR, não a preferência do painel. Um id
- *     com rota própria (`openai/gpt-5-mini`) executa na OpenAI mesmo quando a
- *     organização está em Anthropic — a rota do id é coerência, não divergência.
- *     O par errado é `openai` + `claude-sonnet-5`: provedor de um, modelo de outro.
- */
+/** O PAR (PROVEDOR, MODELO) É CONFERIDO ANTES DE QUALQUER BYTE SAIR — issue #2377. */
 import { logger } from "@/lib/logger";
 import { IDS_DE_PROVEDOR, PROVEDOR_POR_ASSINATURA } from "./pontos/provedores";
 
 /**
  * Endereço que executa o catálogo de OUTRO fabricante: a assinatura (#1672)
- * fala com os modelos da OpenAI (`gpt-5`), então o par se confere como `openai`.
- * Sem isto, todo turno de agente na assinatura era recusado antes de sair.
+ * fala com os modelos da OpenAI (`gpt-5`), então o par se confere como `openai`. …
  */
 const FABRICANTE_DO_ENDERECO: Readonly<Record<string, string>> = {
   [PROVEDOR_POR_ASSINATURA]: "openai",
@@ -51,8 +19,7 @@ const AGREGADORES: ReadonlySet<string> = new Set(["openrouter", "requesty", "cus
 
 /**
  * Os provedores diretos, DERIVADOS de `./pontos/provedores.ts` e nunca escritos
- * à mão aqui: o catálogo é a fonte única e `provedores-x-registry` reprovava
- * qualquer arquivo que listasse os três à mão (issue #2377).
+ * à mão aqui:
  */
 const PROVEDORES_DIRETOS: ReadonlySet<string> = new Set(
   IDS_DE_PROVEDOR.filter((id) => !AGREGADORES.has(id)),
@@ -60,8 +27,7 @@ const PROVEDORES_DIRETOS: ReadonlySet<string> = new Set(
 
 /**
  * Famílias de modelo que só um fabricante executa — é o que permite recusar um
- * id BARE (`claude-sonnet-5`, sem prefixo) num provedor que não é o dele.
- * Prefixo vazio (`anthropic/claude-x`) já resolve antes, pelo próprio nome.
+ * id BARE (`claude-sonnet-5`, sem prefixo) num provedor que não é o dele. …
  */
 const FAMILIAS: ReadonlyArray<{ re: RegExp; provedor: string }> = [
   { re: /^claude[-./]/i, provedor: "anthropic" },
@@ -71,12 +37,7 @@ const FAMILIAS: ReadonlyArray<{ re: RegExp; provedor: string }> = [
   { re: /^deepseek-/i, provedor: "deepseek" },
 ];
 
-/**
- * O provedor que um id pertence — `null` quando não dá para afirmar.
- *
- * Prefixo desconhecido (`fabricante-x/modelo-y`) devolve `null` de propósito:
- * agregadores usam exatamente esse formato, e pertencer a um deles não é erro.
- */
+/** O provedor que um id pertence — `null` quando não dá para afirmar. */
 export function provedorNaturalDoModelo(modelId: string): string | null {
   const id = String(modelId ?? "").trim();
   if (id === "") return null;
@@ -102,20 +63,7 @@ function provedorDaFamilia(nome: string): string | null {
   return null;
 }
 
-/**
- * O par é executável pelo provedor que vai atender a chamada?
- *
- * `provider` aqui é o provedor do ENDEREÇO — quem recebe a requisição — e não a
- * preferência gravada na organização. Inválido devolve o motivo em PT-BR, já
- * pronto para ir para o log e para a mensagem de erro do chamador.
- *
- * Três perguntas, nesta ordem:
- *  1. a rota do id (`openai/…`) bate com o endereço?
- *  2. o NOME do modelo é da família de quem a rota anuncia?
- *     (`openai/claude-sonnet-5` responde as duas com "não" na segunda — é o
- *     par legado que a issue #2377 descreve.)
- *  3. sem rota, o nome pertence a outro fabricante?
- */
+/** O par é executável pelo provedor que vai atender a chamada? */
 export function validarParProvedorModelo(provider: unknown, modelId: unknown): ResultadoDoPar {
   const enderecoBruto = String(provider ?? "").trim().toLowerCase();
   const provedor = FABRICANTE_DO_ENDERECO[enderecoBruto] ?? enderecoBruto;
@@ -160,55 +108,12 @@ function parErrado(modelo: string, provedorDoModelo: string, provedorDaChamada: 
   );
 }
 
-/**
- * ═══ A METADE QUE RESOLVE: DE ONDE SAI O PAR QUANDO NINGUÉM ESCOLHEU ════════
- *
- * A régua acima RECUSA o par cruzado na hora de executar. Faltava a metade de
- * quem ESCOLHE, e a falta dela deixou o defeito vivo no último call site da
- * issue #2377: `POST /api/v1/ai/agents` com corpo legado e sem `model` injetava
- * `anthropic/claude-sonnet-5` FIXO (`app/api/v1/ai/agents/route.ts`). Numa
- * instalação cujo provedor efetivo é OpenAI (ou OpenRouter, ou Google), o
- * agente nascia com um id que aquele endereço não executa: o par cruzado
- * nascia na ESCRITA, ficava gravado em `ai_agent_versions` e só aparecia no
- * turno — no caminho especializado, longe da tela que mostra o provedor geral.
- *
- * A ordem da resolução, do mais forte ao mais fraco (a mesma doutrina de
- * `lib/ai/pontos/resolver.ts`, aplicada ao par):
- *
- *  1. **O que veio no corpo** (`informado`) é escolha, não default: vale a rota
- *     do id (`openai/gpt-5-mini` executa na OpenAI mesmo com a organização em
- *     Anthropic). Id BARE vale sob o provedor do ENDEREÇO — e se o nome for de
- *     outra família (`claude-…` num endereço OpenAI), a resposta é RECUSA,
- *     nunca um provedor inventado para o id caber.
- *  2. **O padrão da organização** (`organizations.settings.llm`): provider e
- *     `default_model` JUNTOS, como o gatilho os semeia e o onboarding os grava.
- *     O par que não se sustenta (`{provider: 'openai', default_model:
- *     'claude-sonnet-5'}`, das instalações em que o instalador antigo trocou só
- *     o provedor) NÃO é usado — ele É o defeito que a issue descreve.
- *  3. **A compatibilidade explícita do provedor**
- *     (`MODELOS_DE_COMPATIBILIDADE`: hoje só a Anthropic, o padrão histórico do
- *     produto). O legado continua valendo, mas POR PROVEDOR — e nunca
- *     atravessando para o endereço de outro.
- *  4. **O catálogo do provedor efetivo** (`ai_models`, pela mesma régua da
- *     publicação do primeiro atendente), que quem chama lê e entrega.
- *
- * Nenhum degrau inventa id: sem par sustentável, a resposta é `ok: false` com o
- * motivo, e quem escreve recusa a operação com erro claro em vez de gravar um
- * modelo que o endereço configurado não executa (issue #2377, critério 2).
- */
+/** ═══ A METADE QUE RESOLVE: DE ONDE SAI O PAR QUANDO NINGUÉM ESCOLHEU ════════ */
 
 /** O provedor do produto quando nem a organização nem o legado disseram nada. */
 export const PROVEDOR_DE_COMPATIBILIDADE = "anthropic";
 
-/**
- * A lista EXPLÍCITA do legado, por provedor — não um default solto.
- *
- * `claude-sonnet-5` foi o default do "Modo A" da API (`route.ts`), escrito à
- * mão no corpo legado. Ele continua valendo para uma instalação em Anthropic
- * (é o que a coluna do agente sempre recebeu), mas passa a valer POR PROVEDOR:
- * quem não é a Anthropic não o executa, e não há como isto atravessar para o
- * endereço de outro fabricante sem cair no degrau 4 ou na recusa.
- */
+/** A lista EXPLÍCITA do legado, por provedor — não um default solto. */
 export const MODELOS_DE_COMPATIBILIDADE: Readonly<Record<string, string>> = {
   anthropic: "claude-sonnet-5",
 };
@@ -233,9 +138,7 @@ export interface PedidoDoParEfetivo {
   llmDaOrganizacao?: LlmDaOrganizacao | null | undefined;
   /**
    * O modelo do catálogo (`ai_models`) do provedor efetivo. Vem como FUNÇÃO de
-   * propósito: só é lido quando o padrão da organização não se sustenta, e essa
-   * decisão é do degrau 4 — não de quem chama ter de adivinhar o provedor certo
-   * antes de a resolução acontecer.
+   * propósito:
    */
   lerModeloDoCatalogo?: ((provider: string) => Promise<string | null>) | undefined;
 }
@@ -260,26 +163,14 @@ function parDoId(id: string, provedorDoEndereco: string): { provider: string; mo
   return { provider: provedorDoEndereco, model: nome };
 }
 
-/**
- * O par de um id GRAVADO como padrão da organização.
- *
- * No agregador o `/` faz parte do id (`anthropic/claude-sonnet-5` executado pela
- * OpenRouter): recortá-lo ali trocaria o provedor da empresa pelo fabricante do
- * modelo — o cruzamento que esta metade existe para impedir. Nos provedores
- * diretos, o prefixo do próprio provedor é enfeite e sai.
- */
+/** O par de um id GRAVADO como padrão da organização. */
 function parDoPadrao(provider: string, gravado: string): { provider: string; model: string } {
   if (AGREGADORES.has(provider)) return { provider, model: gravado };
   const prefixo = `${provider}/`;
   return { provider, model: gravado.startsWith(prefixo) ? gravado.slice(prefixo.length) : gravado };
 }
 
-/**
- * Resolve o par (provedor, modelo) EFETIVO de quem não escolheu — issue #2377.
- *
- * Nunca lança: a recusa é `ok: false` com o motivo em PT-BR, para o chamador
- * responder como a porta dele deve (a API de agentes recusa a criação com 422).
- */
+/** Resolve o par (provedor, modelo) EFETIVO de quem não escolheu — issue #2377. */
 export async function resolverParEfetivo(
   pedido: PedidoDoParEfetivo,
 ): Promise<ResultadoDoParEfetivo> {
@@ -375,10 +266,7 @@ export interface RegistroDaResolucao {
 
 /**
  * O log estruturado da execução: provedor, modelo, propósito e origem da
- * configuração em TODA resolução — é o que permite a tela e o operador dizerem
- * qual modelo efetivamente rodou em cada finalidade.
- *
- * Vaza só isto: nunca chave, prompt, telefone ou conteúdo de conversa.
+ * configuração em TODA resolução — é o que permite a tela e o operador dizerem …
  */
 export function logarResolucaoDeModelo(log: Logador, registro: RegistroDaResolucao): void {
   const campos: Record<string, unknown> = {

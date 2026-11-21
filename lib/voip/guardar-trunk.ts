@@ -1,17 +1,4 @@
-/**
- * GUARDAR O TRUNK SIP DE UMA ORGANIZAÇÃO — o miolo, sem HTTP.
- *
- * Mesmo espírito de lib/ai/credenciais/guardar.ts: cifrar AES-GCM (nunca
- * plaintext em disco), gravar só os últimos 4 dígitos em claro, auditar.
- * Uma linha por organização (upsert em `organization_id`, chave primária) —
- * não é uma lista, é a config de UM trunk.
- *
- * `endpoint_name` é DERIVADO da organização (`org-<uuid>-trunk-endpoint`),
- * não digitado — é o nome da seção que precisa bater, caractere por
- * caractere, com o bloco `[org-<uuid>-trunk-endpoint]` em `asterisk/pjsip.conf`
- * (aplicado manualmente por enquanto, ver migration 0349). Derivar em vez de
- * deixar a pessoa digitar elimina a única forma de os dois lados divergirem.
- */
+/** GUARDAR O TRUNK SIP DE UMA ORGANIZAÇÃO — o miolo, sem HTTP. */
 import { audit } from "@/lib/audit";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 import type { createAdminClient } from "@/lib/supabase/admin";

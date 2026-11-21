@@ -1,8 +1,6 @@
 /**
  * Resolve uma chamada (`voice_calls`) da organização + a sessão WaCalls dona
- * dela, num só round-trip — compartilhado pelas rotas de webrtc/accept/
- * reject/end. O `id` do path é sempre o NOSSO uuid, nunca o `wacalls_call_id`
- * upstream (esse não vaza pro frontend).
+ * dela, num só round-trip — compartilhado pelas rotas de webrtc/accept/ …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -18,21 +16,7 @@ export interface VoiceCallWithSession {
   createdBy: string | null;
 }
 
-/**
- * Só quem está na linha desliga.
- *
- * `lib/wacalls/calls.ts` escopava a chamada apenas pela organização, e o efeito
- * era que qualquer `agent` da org derrubava a ligação de qualquer colega — sem
- * rastro, no meio da frase. Num escritório que compartilha um número, isso não
- * é hipótese de laboratório: é o botão vermelho do painel de outra pessoa.
- *
- * A regra é a mais estreita que ainda funciona:
- *
- *  - alguém está na linha (`ownerUserId`) → só essa pessoa;
- *  - ninguém assumiu ainda e a chamada saiu do CRM → quem discou;
- *  - nenhum dos dois → não há áudio de ninguém para cortar, e o caminho certo é
- *    recusar (`/reject`), não desligar.
- */
+/** Só quem está na linha desliga. */
 export function podeEncerrar(call: VoiceCallWithSession, userId: string): boolean {
   if (call.ownerUserId) return call.ownerUserId === userId;
   return call.createdBy !== null && call.createdBy === userId;

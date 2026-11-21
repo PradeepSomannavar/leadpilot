@@ -1,88 +1,4 @@
-/**
- * O RESOLVEDOR ÚNICO DE `{{variável}}` — uma conta, quatro telas.
- *
- * ═══ O defeito que este arquivo fecha (#3687) ═══════════════════════════════
- *
- * Antes desta fatia cada tela tinha a SUA conta. A frase `"{{saudacao}},
- * {{primeiro_nome}}!"`, o mesmo contato e o mesmo instante saíam assim:
- *
- *   resposta rápida (Inbox)  → "{{saudacao}}, Ana!"   (token literal no cliente)
- *   automação                → ", Ana!"               (saudação virou vazio)
- *   follow-up, texto         → ", Ana!"               (idem)
- *   campanha                 → "Boa tarde, Ana!"
- *
- * O vocabulário continua sendo o `lib/variaveis/catalogo.ts` (uma lista) e o
- * que cada fonte sabe resolve-se por `disponivelEm` — a política de cada tela é
- * um PARÂMETRO (`quandoVazio`), não uma reimplementação. Nada aqui lê banco nem
- * decide o que a tela oferece.
- *
- * ═══ As quatro políticas (todas declaradas e testadas) ══════════════════════
- *
- *   `vazio`    devolve string vazia .............. automação (`renderTemplate`)
- *   `remover`  tira o token e o espaço vizinho .... follow-up de texto
- *   `literal`  deixa `{{x}}` no texto ............. resposta rápida (Inbox)
- *   `pular`    deixa `{{x}}` e marca a pessoa ..... campanha
- *
- * Variável DESCONHECIDA nunca vira string vazia silenciosa por acidente: ela é
- * contada em `desconhecidas` e a política decide o que aparece. Variável
- * conhecida sem valor é contada em `vazias` — exceto quando quem escreveu deu
- * uma reserva (`{{primeiro_nome|"aluno"}}`), que é a resposta explícita.
- *
- * ═══ O `{{saudacao}}` e o instante do envio ═════════════════════════════════
- *
- * Saudação é do RELÓGIO, não do cadastro: só resolve quando quem chama informa
- * `agora` (instante + fuso do canal). Sem instante — a prévia da campanha, o
- * editor de automação — o token fica LITERAL nas quatro telas, e não "vazio":
- * cravar uma saudação na prévia ensinaria o operador a esperar aquela. `agora`
- * também pode chegar pronto no contexto (`contexto.saudacao`), para quem já o
- * calculou ao montar o dado.
- *
- * ═══ O que NÃO muda (e por que cada um é preservado) ════════════════════════
- *
- * 1. O mapa POSICIONAL do modelo da Meta (`contact_name`, `contact_first_name`,
- *    `lead_custom`) continua valendo: ele não passa por aqui — quem o resolve é
- *    `lib/channels/meta/variaveis-do-fluxo.ts`, e a origem nova que este
- *    resolvedor atende (`{ kind: "variavel", chave }`) é ADITIVA.
- * 2. Cada fonte continua lendo o dado do seu jeito, porque é isso que está
- *    gravado: `{{lead.gancho}}` é COLUNA na automação e campo personalizado na
- *    campanha (`SENTIDOS_DIVERGENTES`, no catálogo). Unificar a leitura mudaria
- *    texto já gravado — o que esta fatia NÃO faz.
- * 3. Valor com `{{` no meio não reabre expressão: `String.replace` não rescan
- *    o que inseriu, e a campanha — que renderiza duas vezes — pede
- *    `blindarValores` para a segunda passada.
- *
- * ═══ O BLOCO CONDICIONAL `{{#campo}}...{{/campo}}` (#4339) ══════════════════
- *
- * A linha que só existe quando o campo existe. Sem isto, quem escreve a
- * mensagem tem duas saídas ruins: omitir o dado (e o cliente recebe "Apólice:"
- * sem nada) ou criar uma regra por combinação de campos preenchidos. O bloco
- * resolve os dois: o que está entre `{{#campo}}` e `{{/campo}}` sai quando o
- * campo TEM valor e sai VAZIO quando não tem.
- *
- * ─── A LINHA INTEIRA SOME, e é o que a issue pede ──────────────────────────
- *
- * Bloco que resolve vazio e é o conteúdo da linha leva a linha junto (e o `\n`
- * dela), então o cliente não recebe linha em branco nem rótulo órfão. O bloco
- * tem de envolver a LINHA inteira:
- *
- *   `{{#seguro_apolice}}🔢 Apólice: {{seguro_apolice}}{{/seguro_apolice}}`
- *
- * Bloco no meio de uma linha com texto em volta só perde o miolo — a linha fica,
- * e isso é declarado, não acidente.
- *
- * ─── Quem decide se o bloco fica é a POLÍTICA da tela ──────────────────────
- *
- * A condição é "a variável produziu texto?". Com valor, o bloco fica. Sem valor,
- * quem responde é a política que a tela já usa: `vazio` (automação) e `remover`
- * (follow-up) apagam o bloco; `literal` (Inbox) e `pular` (campanha) MANTÊM,
- * porque nessas telas a variável sem valor continua aparecendo como token — e
- * esconder a linha no rascunho esconderia do operador justamente o que ele
- * precisa ver. Saudação pendente (sem instante do envio) também mantém.
- *
- * Não há aninhamento: o fechamento é o primeiro `{{/nome}}` do MESMO nome, e o
- * miolo é resolvido pela passada normal, uma vez. Bloco sem fechamento é texto
- * solto, como todo token que o render não conhece.
- */
+/** O RESOLVEDOR ÚNICO DE `{{variável}}` — uma conta, quatro telas. */
 import { valorComRotulo } from "@/lib/automation/campos-do-render";
 import { COLUNAS_DE_CPF_DO_CONTATO, resolveField } from "@/lib/automation/conditions";
 import { opcoesDoRender } from "@/lib/automation/opcoes-do-render";
@@ -94,25 +10,13 @@ import { RESERVA_DA_VARIAVEL } from "@/lib/texto/reserva-da-variavel";
 
 import { variavelDoCatalogo, type Resolvedor } from "./catalogo";
 
-/**
- * A marcação `{{caminho}}`, `{{caminho|"reserva"}}` ou `{{caminho|data}}`: grupo
- * 1 = caminho, grupo 2 = reserva, grupo 3 = modificador (cada um ausente quando
- * não há). A MESMA forma em todas as telas — era o primeiro lugar onde elas
- * divergiam (o Inbox não casava ponto nem número). A ordem dos grupos é
- * contrato: quem já lia 1 e 2 continua lendo os mesmos dois.
- */
+/** A marcação `{{caminho}}`, `{{caminho|"reserva"}}` ou `{{caminho|data}}`: */
 export const MARCACAO_DE_VARIAVEL = new RegExp(
   String.raw`\{\{\s*([\w.]+)\s*${RESERVA_DA_VARIAVEL}${MODIFICADOR_DA_VARIAVEL}\}\}`,
   "g",
 );
 
-/**
- * Os caminhos marcados no texto, na ordem em que aparecem, sem resolver nada.
- *
- * Existe para quem precisa PERGUNTAR "esta frase usa `{{nome}}`?" sem trocar
- * valor nenhum (a trava de envio do Inbox, #2744). Antes cada tela montava o seu
- * `new RegExp` para isso — e a marcação só pode ser lida por um lugar.
- */
+/** Os caminhos marcados no texto, na ordem em que aparecem, sem resolver nada. */
 export function marcacoesNoTexto(texto: string): string[] {
   return [...texto.matchAll(MARCACAO_DE_VARIAVEL)].map((m) => (m[1] ?? "").toLowerCase());
 }
@@ -197,8 +101,7 @@ const ALIASES: Readonly<Record<string, string>> = {
 
 /**
  * Campos do contato que SÓ A EQUIPE vê e que nenhuma mensagem renderiza, nem
- * pedidos pelo caminho (`{{contact.address_book_name}}`) — decisão do
- * mantenedor no PR #2439. A guarda mora aqui porque todo texto passa por aqui.
+ * pedidos pelo caminho (`{{contact.address_book_name}}`) — decisão do …
  */
 const SO_DA_EQUIPE: ReadonlySet<string> = new Set([
   "contact.address_book_name",
@@ -214,18 +117,13 @@ export const CHAVE_BLINDADA = "{\u2060";
 
 /**
  * ABERTURA de bloco condicional: `{{#campo}}` (#4339). Sem grupo de reserva e
- * sem modificador de propósito — o bloco PERGUNTA se o campo tem valor; quem
- * imprime o valor é a marcação de dentro, com os modificadores dela.
+ * sem modificador de propósito — o bloco PERGUNTA se o campo tem valor;
  */
 export const ABERTURA_DE_BLOCO = /\{\{#\s*([\w.]+)\s*\}\}/;
 
 /**
  * O que fica no texto quando um bloco é apagado. Existe porque a linha inteira
- * (`\n` inclusive) some junto, e para saber se o bloco era o conteúdo da linha
- * é preciso uma marca que sobreviva à passada das marcações — o texto entre ele
- * e as bordas da linha ainda não foi resolvido nesse ponto. Caractere de
- * controle NUL: não é digitável no editor de mensagem, então não colide com
- * nada que o operador escreva.
+ * (`\n` inclusive) some junto, e para saber se o bloco era o conteúdo da linha …
  */
 const BLOCO_REMOVIDO = "\u0000";
 
@@ -254,8 +152,7 @@ export function resolverVariaveis(
   let removeu = false;
 
   // Os blocos são decididos ANTES das marcações: um bloco apagado não deve nem
-  // contar as variáveis do miolo (a linha não existe), e um bloco mantido
-  // devolve o miolo para a passada normal resolver uma vez só (#4339).
+  // contar as variáveis do miolo (a linha não existe), e um bloco mantido …
   const corpo = resolverBlocos(texto, contexto, opcoes);
 
   for (const marca of corpo.matchAll(MARCACAO_DE_VARIAVEL)) {
@@ -281,12 +178,7 @@ export function resolverVariaveis(
     }
 
     // Sem valor. A reserva de quem escreveu é a resposta EXPLÍCITA — vale nas
-    // variáveis que a fonte conhece e, na automação/follow-up (que sempre
-    // aceitaram reserva em token desconhecido), também nas demais. No Inbox e
-    // na campanha a desconhecida não ganha reserva: continua literal.
-    //
-    // Campo bloqueado (o que a equipe vê e o cliente não, PR #2439) não é
-    // variável vazia: ele não vaza NEM quando alguém escreve reserva.
+    // variáveis que a fonte conhece e, na automação/follow-up (que sempre …
     const reservaVale =
       !leitura.bloqueada &&
       (leitura.conhecida || quandoVazio === "vazio" || quandoVazio === "remover");
@@ -337,8 +229,7 @@ function prepararValor(valor: string, opcoes: OpcoesDaResolucao): string {
 
 /**
  * Troca cada bloco `{{#campo}}...{{/campo}}` pelo MIOLO (campo com valor) ou pela
- * marca de bloco apagado (#4339). O miolo resolvido sai daqui CRU: quem resolve
- * as marcações dele é a passada normal, uma vez, com as contagens de sempre.
+ * marca de bloco apagado (#4339). O miolo resolvido sai daqui CRU:
  */
 function resolverBlocos(
   texto: string,
@@ -372,9 +263,7 @@ function resolverBlocos(
 
 /**
  * O bloco fica? "A variável produziu texto?" — e, sem valor, quem responde é a
- * política da tela: `vazio`/`remover` apagam o bloco; `literal`/`pular` mantêm,
- * porque nelas a variável sem valor continua visível como token e esconder a
- * linha esconderia do operador o que ele precisa ver.
+ * política da tela: `vazio`/`remover` apagam o bloco;
  */
 function blocoFica(
   nome: string,
@@ -389,9 +278,7 @@ function blocoFica(
 
 /**
  * Apaga as LINHAS que ficaram só com a marca de bloco removido — é isto que faz
- * a linha do rótulo sumir em vez de virar buraco na mensagem (#4339). Bloco no
- * meio de uma linha com texto em volta só perde a marca: a linha fica, como o
- * cabeçalho do resolvedor declara.
+ * a linha do rótulo sumir em vez de virar buraco na mensagem (#4339).
  */
 function textoSemLinhaDoBlocoRemovido(texto: string): string {
   const linhas = texto.split(/\r?\n/);
@@ -408,12 +295,6 @@ function textoSemLinhaDoBlocoRemovido(texto: string): string {
 /**
  * O valor com o MODIFICADOR da marcação aplicado — `{{campo|data}}` e
  * `{{campo|data:dd/mm/aaaa}}` (#4339) — ou intacto quando não há modificador.
- *
- * O idioma e o fuso vêm do contexto (`__render`), porque quem os conhece é quem
- * monta o dado; sem eles vale o padrão do produto. Modificador que o produto não
- * conhece nunca chega aqui: a marcação não casa, e o token sai cru como antes.
- * A transformação é ANTES de `formatarValor`, para que quem escapa HTML escape o
- * texto final e não uma data que seria reformatada depois.
  */
 function comModificador(
   valor: string,
@@ -424,13 +305,7 @@ function comModificador(
   return formatarValorComModificadorDeData(valor, modificador, opcoesDoRender(contexto));
 }
 
-/**
- * O valor de UM nome para UMA fonte.
- *
- * A leitura de caminho é a de sempre, por fonte — `SENTIDOS_DIVERGENTES` no
- * catálogo explica por que `{{lead.gancho}}` não pode significar a mesma coisa
- * nas duas: na automação é coluna do card, na campanha é campo personalizado.
- */
+/** O valor de UM nome para UMA fonte. */
 function ler(bruto: string, contexto: ContextoDeVariaveis, opcoes: OpcoesDaResolucao): Leitura {
   const nome = bruto.toLowerCase();
   const entrada = variavelDoCatalogo(nome);
@@ -439,10 +314,7 @@ function ler(bruto: string, contexto: ContextoDeVariaveis, opcoes: OpcoesDaResol
   if (!conhecida) {
     if (opcoes.fonte !== "automacao") return { valor: null, conhecida: false };
     // A automação resolve QUALQUER chave que quem montou o contexto pôs nele —
-    // é assim que `{{resumo}}` (do e-mail, `send-email.ts`) e
-    // `{{appointment.starts_at}}` funcionam sem catálogo. Depois, o atalho de
-    // campo personalizado do negócio (`{{servico}}`), que é vocabulário ABERTO:
-    // a chave nasce no funil, em runtime.
+    // é assim que `{{resumo}}` (do e-mail, `send-email.ts`) e …
     const doContexto = textoDeValor(resolveField(contexto, nome));
     if (doContexto !== null) return { valor: doContexto, conhecida: false };
     return { valor: atalhoDeCampoDoNegocio(contexto, nome), conhecida: false };
@@ -519,8 +391,7 @@ function nomeDoCampoNoMapa(caminho: string): string {
 
 /**
  * O campo personalizado de um mapa jsonb — propriedade PRÓPRIA, nunca
- * protótipo. Lista sai separada por vírgula (como a pessoa leria); objeto,
- * ausente e vazio são FALTA, não texto pela metade.
+ * protótipo. Lista sai separada por vírgula (como a pessoa leria);
  */
 function lerMapa(
   mapa: Record<string, unknown> | null | undefined,
@@ -576,9 +447,7 @@ function textoNaoVazio(valor: unknown): string | null {
 
 /**
  * `{{servico}}` como atalho de `{{lead.custom_fields.servico}}`, só na
- * automação e só para nome SIMPLES: alias e caminho direto ganham primeiro, e
- * alias de CRM nunca é atendido por campo homônimo (o nome da pessoa não vira
- * o rótulo de um pacote).
+ * automação e só para nome SIMPLES:
  */
 function atalhoDeCampoDoNegocio(
   contexto: ContextoDeVariaveis,
@@ -594,8 +463,7 @@ function atalhoDeCampoDoNegocio(
 
 /**
  * A chave do campo personalizado que um caminho pede — `null` quando o caminho
- * não fala de campo personalizado. Três formas contam: atalho, `lead.custom_fields.x`
- * e `contact.custom_fields.x`; alias de CRM nunca conta.
+ * não fala de campo personalizado. Três formas contam:
  */
 export function chaveDoCampoPersonalizado(caminho: string): string | null {
   if (!caminho.includes(".")) return ALIASES[caminho] === undefined ? caminho : null;

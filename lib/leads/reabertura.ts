@@ -1,22 +1,4 @@
-/**
- * RETOMAR UM NEGÓCIO PERDIDO — a escolha POR FUNIL (issue #1538).
- *
- * Há dois jeitos de tratar o cliente que volta meses depois de uma venda
- * perdida: reabrir o MESMO registro (o que o sistema faz hoje) ou abrir uma
- * nova tentativa. Reabrir conta a venda como 100% convertida e esconde a
- * primeira perda; abrir de novo mantém a perda registrada e permite derivar
- * "quantas tentativas até fechar" pela cadeia `crm_leads.retomado_de_lead_id`
- * (migration 0425).
- *
- * A escolha mora em `crm_pipelines.settings.reabertura` (jsonb — a OPÇÃO não
- * precisa de migration) e o padrão é `"mesmo_registro"`: um funil que não
- * declarou nada nenhum, ou que declarou outra coisa, continua se comportando
- * exatamente como hoje. Este módulo é a parte decidível da regra — lê a
- * escolha, decide se a escrita reabriria um negócio encerrado e monta o
- * payload da retomada. Quem fala com o banco é quem chama
- * (`app/api/v1/leads/[id]/move/route.ts`, `moveLeadHandler`, o lote e a rota
- * `/retomar`).
- */
+/** RETOMAR UM NEGÓCIO PERDIDO — a escolha POR FUNIL (issue #1538). */
 import { traduzir } from "@/lib/i18n/dicionario";
 import { CAMPOS_COPIAVEIS_NA_RETOMADA, pipelineConfigPatchSchema } from "@/lib/schemas/settings";
 
@@ -28,20 +10,13 @@ export const MODO_REABERTURA_PADRAO: ModoReabertura = "mesmo_registro";
 
 /**
  * O código de wire que TODOS os caminhos devolvem quando a escrita reabriria
- * um negócio encerrado num funil `novo_negocio` — arrasto, lote, IA, automação
- * e MCP falam o mesmo código, porque quem recebe (tela ou integrador) tem de
- * conseguir reconhecer a recusa sem adivinhar de onde ela veio.
+ * um negócio encerrado num funil `novo_negocio` — arrasto, lote, IA, automação …
  */
 export const CODIGO_REABERTURA_CRIA_NOVO = "reabertura_cria_novo";
 
 /**
  * A recusa, UMA string para todos os call sites — mesma doutrina de
- * `RECUSA_DE_TROCA_DE_FUNIL`: a frase é CHAVE do dicionário, e dois literais
- * com o mesmo significado envelhecem em direções diferentes (quem reescreve um
- * esquece o outro e quem fala espanhol volta a ler português).
- *
- * Ela aponta a porta que resolve (`/retomar`), porque uma recusa sem saída é o
- * defeito que esta issue relata no clone.
+ * `RECUSA_DE_TROCA_DE_FUNIL`:
  */
 export const RECUSA_REABERTURA_CRIA_NOVO =
   "This pipeline resumes as a new deal: moving a closed deal to an open stage doesn't reopen it. Use POST /api/v1/leads/{id}/retomar to create the new attempt.";
@@ -66,9 +41,7 @@ export interface RecusaDeReabertura {
 
 /**
  * A escolha do funil. Qualquer coisa que não seja `"novo_negocio"` — ausente,
- * `null`, número, objeto, o modo antigo — cai no padrão de antes da issue:
- * `mesmo_registro`. Silencioso de propósito, como `motivosDoFunil` faz com
- * `lost_reasons`: um settings malformado não pode virar trava de negócio.
+ * `null`, número, objeto, o modo antigo — cai no padrão de antes da issue …
  */
 export function modoDeReabertura(settings: unknown): ModoReabertura {
   const bruto = (settings as { reabertura?: unknown } | null | undefined)?.reabertura;
@@ -78,9 +51,7 @@ export function modoDeReabertura(settings: unknown): ModoReabertura {
 
 /**
  * Os campos que a retomada copia da origem — a parte configurável do pedido
- * ("quais campos copiar é configurável"). A lista é FECHADA e mora no schema
- * do funil (`pipelineConfigPatchSchema.reabertura_campos`): um valor fora dela
- * é ignorado em vez de virar escrita surpresa no lead novo.
+ * ("quais campos copiar é configurável").
  */
 export const CAMPOS_COPIAVEIS = CAMPOS_COPIAVEIS_NA_RETOMADA;
 
@@ -89,11 +60,7 @@ export type CampoCopiavel = (typeof CAMPOS_COPIAVEIS)[number];
 /** O piso da issue: `custom_fields` e tags, que a proposta nomeia. */
 export const CAMPOS_PADRAO_DA_RETOMADA: readonly CampoCopiavel[] = ["custom_fields", "tags"];
 
-/**
- * Lê `settings.reabertura_campos`. Sem a chave, o piso da proposta; com a
- * chave, a lista filtrada pela whitelist — inclusive VAZIA, que significa
- * "copie só o contato": é uma escolha do operador, não um erro de leitura.
- */
+/** Lê `settings.reabertura_campos`. Sem a chave, o piso da proposta; */
 export function camposCopiadosNaRetomada(settings: unknown): CampoCopiavel[] {
   const bruto = (settings as { reabertura_campos?: unknown } | null | undefined)?.reabertura_campos;
   if (!Array.isArray(bruto)) return [...CAMPOS_PADRAO_DA_RETOMADA];
@@ -102,18 +69,7 @@ export function camposCopiadosNaRetomada(settings: unknown): CampoCopiavel[] {
   );
 }
 
-/**
- * O veredito dos caminhos que escrevem etapa.
- *
- * Recusa SÓ quando as três condições se juntam: o funil é `novo_negocio`, o
- * negócio NÃO está aberto e a etapa de destino NÃO é de fechamento — levar um
- * encerrado para a etapa de ganho/perda não é reabertura, é outro desfecho, e
- * aí quem decide é o trigger (`fn_crm_lead_close_on_stage`) e o motivo da
- * perda, como sempre.
- *
- * `idioma` opcional: em `{}`/handler o idioma vem do contexto; num lugar sem
- * ele a frase sai em pt-BR, que é o texto-fonte.
- */
+/** O veredito dos caminhos que escrevem etapa. */
 export function recusaReabertura(p: {
   modo: ModoReabertura;
   statusAtual: string | null | undefined;

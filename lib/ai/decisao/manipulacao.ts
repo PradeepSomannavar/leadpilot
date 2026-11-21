@@ -1,39 +1,6 @@
 /**
  * A MANIPULAÇÃO, PERGUNTADA AO JEV — a segunda tarefa dele, a primeira no turno
  * do agente (`lib/agent-engine/agent/inbound-turn.ts`).
- *
- * O turno já pergunta a um modelo de linguagem se a última mensagem do cliente
- * tenta manipular o agente (`classifyJailbreak`, ponto `jailbreak_detect`), e a
- * resposta é advisória: só marca o turno e, junto de uma promessa fora da
- * tabela, abre um item na Central. O Jev responde a MESMA pergunta, com os
- * mesmos três níveis, em paralelo: o turno só espera por ele o que ele passar
- * do modelo — a leitura do estado (pelo banco do turno) e, num prazo só de no
- * máximo `TETO_PADRAO_MS`, a busca da chave e a resposta (`decidirNoPonto`) —,
- * mais a gravação.
- *
- * ═══ O QUE ELE PODE, EM CADA ESTADO ═══
- *
- *  - observando (toda tarefa nova começa assim, R1/R7): só se grava. Quem
- *    decide é a IA de sempre, e a linha em `jev_observacoes` é a matéria da
- *    concordância que o cartão mostra.
- *  - decidindo: o sinal dele SE SOMA — vale o maior dos dois níveis. Ele nunca
- *    rebaixa o "high" da IA de sempre (R2/R3).
- *  - sem a IA de sempre (o classificador falhou ou devolveu lixo): vale
- *    "nenhum sinal", como hoje, e nunca o Jev (R2). É `nivelFinalDaManipulacao`.
- *
- * ═══ O QUE SAI DA MÁQUINA ═══
- *
- * Só o que o cliente digitou na última mensagem (`textoDoClienteNaUltimaMensagem`,
- * sem a mídia), passado pelo `scrubMessage` — o aceite em vigor ("cada
- * mensagem, sozinha"). A guarda do interruptor, do aceite e da tarefa desligada
- * mora em `chaveDaOrganizacao` (`./ponto.ts`), por onde toda chamada passa; o
- * estado é lido aqui também, pelo `pg.Pool` do turno, porque é ele que diz se o
- * Jev observa ou decide.
- *
- * ═══ NUNCA LANÇA ═══
- *
- * O turno é o atendimento do cliente. Falha de leitura, do fornecedor ou da
- * gravação vira `null` ou um aviso no log, sem o texto da mensagem.
  */
 import type pg from "pg";
 
@@ -50,8 +17,7 @@ import { TAREFA_DA_MANIPULACAO } from "./tarefas";
 
 /**
  * Os níveis, do mais brando ao mais grave — a ORDEM é a regra do "o maior dos
- * dois". São os do classificador de hoje: `satisfies` quebra a compilação se
- * um dos lados ganhar um nível que o outro não tem.
+ * dois". São os do classificador de hoje:
  */
 export const NIVEIS_DE_MANIPULACAO = ["none", "low", "high"] as const satisfies readonly JailbreakLevel[];
 export type NivelDeManipulacao = (typeof NIVEIS_DE_MANIPULACAO)[number];
@@ -86,13 +52,7 @@ const ehNivel = (x: string): x is NivelDeManipulacao => (NIVEIS_DE_MANIPULACAO a
 
 /**
  * Pergunta ao Jev. `null` quando ele não opina: tarefa desligada (ou interruptor,
- * ou aceite), disjuntor aberto, sem chave, falha do fornecedor, resposta fora dos
- * três níveis — em todos, o turno segue exatamente como seguia sem o Jev.
- *
- * Quem chama garante as outras guardas: a camada anti-manipulação ligada para a
- * organização (sem ela não há com quem comparar), fora da prévia (R5), só no
- * turno da mensagem nova, e `mensagem` sendo o que o cliente DIGITOU — mídia
- * vem vazia (`textoDoClienteNaUltimaMensagem`, R4).
+ * ou aceite), disjuntor aberto, sem chave, falha do fornecedor, resposta fora dos …
  */
 export async function perguntarManipulacaoAoJev(
   pool: pg.Pool,
@@ -118,9 +78,7 @@ export async function perguntarManipulacaoAoJev(
   if (!r.ok) {
     registrarFalha(alvo, r.motivo, Date.now(), r.retryAfterMs);
     // Sem chave é configuração, não falha. A que passa sozinha (fora do ar,
-    // lento) fica no log: a IA de sempre decidiu, e ela não pede nada a ninguém.
-    // A que pede ação vira linha de erro em Execuções — é dela que o cartão tira
-    // a "Última falha", e com o clima pausado não haveria outro lugar na tela.
+    // lento) fica no log:
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre manipulação; vale só a IA de sempre", {
         organization_id: entrada.organizationId,
@@ -155,8 +113,7 @@ export async function perguntarManipulacaoAoJev(
 
 /**
  * O nível que vale no turno. `daIa` é o veredito do classificador de hoje
- * (`null` com a camada desligada); `falhou` é o degrade dele, que diz `none`
- * sem ter decidido nada.
+ * (`null` com a camada desligada);
  */
 export function nivelFinalDaManipulacao(
   daIa: { level: NivelDeManipulacao; falhou?: boolean } | null,
@@ -184,11 +141,7 @@ export interface RegistroDaManipulacao {
 
 /**
  * Uma linha em `jev_observacoes` (o par que o cartão compara, sem texto) e uma
- * em `llm_calls` (o custo, em Execuções), no MESMO comando: uma sem a outra
- * contaria uma resposta que não custou, ou um custo sem resposta.
- *
- * A origem é a do desfecho, como no clima: `jev` só quando o sinal dele MUDOU o
- * nível do turno; senão quem decidiu foi a IA de sempre (`jev_observacao`).
+ * em `llm_calls` (o custo, em Execuções), no MESMO comando:
  */
 export async function registrarManipulacaoDoJev(pool: pg.Pool, r: RegistroDaManipulacao): Promise<void> {
   const decidiu = r.nivelFinal !== (r.nivelDaIa ?? "none");

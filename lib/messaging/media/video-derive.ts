@@ -1,11 +1,6 @@
 /**
  * Derivação de VÍDEO (Onda 3.1). ffmpeg extrai a faixa de áudio (→ transcrição)
- * e N frames (→ descrição por visão); o derivado combina os dois em texto que
- * qualquer modelo lê (camada universal). Atrás da flag por-agente
- * `video_frames_enabled` (custo: 1 transcrição + N chamadas de visão por vídeo).
- *
- * ffmpeg roda via child_process num diretório temporário isolado (limpo sempre,
- * inclusive em erro). As chamadas de ffmpeg são injetáveis (`runFfmpeg`) p/ teste.
+ * e N frames (→ descrição por visão);
  */
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -21,9 +16,7 @@ const FRAME_SCALE = "512:-1";
 
 /**
  * Só os contêineres de vídeo que chegam pelos canais, lidos só do arquivo local:
- * o ffmpeg não adivinha o formato de entrada. Vai ANTES do `-i`, nas duas
- * chamadas. Formato fora da lista falha, e a derivação segue sem aquela trilha,
- * como já faz com vídeo sem áudio.
+ * o ffmpeg não adivinha o formato de entrada.
  */
 export const ENTRADA_DE_VIDEO = [
   "-protocol_whitelist", "file",
@@ -54,8 +47,7 @@ function defaultRunFfmpeg(args: string[], cwd: string): Promise<void> {
 
 /**
  * Deriva texto de um vídeo: transcrição do áudio + descrições de frames.
- * Best-effort por trilha: se o vídeo não tem áudio, a transcrição é vazia e
- * seguimos só com os frames (e vice-versa). Sempre limpa os arquivos temporários.
+ * Best-effort por trilha:
  */
 export async function deriveVideoText(buffer: Buffer, deps: VideoDeriveDeps): Promise<string> {
   const run = deps.runFfmpeg ?? defaultRunFfmpeg;

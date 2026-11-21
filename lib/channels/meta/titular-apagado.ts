@@ -5,17 +5,6 @@ import { canonicalPhoneBR } from "../phone-variants";
 /**
  * "Este número foi apagado a pedido?" — para o LOTE que a agenda do app entrega
  * de uma vez (`smb_app_state_sync` → `state_sync[]`, vários contatos).
- *
- * A pergunta unitária existe desde a 0750 (`fn_titular_apagado_a_pedido`) e é a
- * régua do importador de histórico (`lib/channels/historico/rodada.ts`), porque
- * lá o laço é um número por rodada. Aqui não: um webhook pode trazer dezenas de
- * contatos, e perguntar dentro do laço pagava um round-trip por contato — o
- * N+1 que a 9321 resolve com `fn_titulares_apagados_a_pedido`, que responde o
- * lote inteiro numa consulta só e com a MESMA comparação (variantes do nono
- * dígito, HMAC contra o sal da linha).
- *
- * Nada de PII sai daqui: o que volta é o telefone que o chamador já tinha, e
- * apenas quando ELE está marcado. A leitura da marca continua sendo do servidor.
  */
 
 type Admin = SupabaseClient;
@@ -25,9 +14,7 @@ export const MOTIVO_TITULAR_APAGADO = "titular_apagado_a_pedido";
 
 /**
  * Motivo do `ignored` da ficha que JÁ está anonimizada. Não é redundante com o
- * de cima: a marca da 0750 não existe para quem foi anonimizado ANTES dela (não
- * há backfill possível, o telefone já tinha sido zerado), e essa ficha continua
- * sem receber telefone nem nome de volta pela agenda.
+ * de cima:
  */
 export const MOTIVO_CONTATO_ANONIMIZADO = "contato_anonimizado";
 
@@ -38,8 +25,7 @@ export interface RespostaDoLote {
   apagados: ApagadosNoLote;
   /**
    * Preenchido quando a pergunta NÃO foi respondida (função ausente, erro de
-   * rede, resposta fora do contrato). Quem chama decide o que fazer — o
-   * `ingestMetaAppContactSync` cai na pergunta individual, que é falha fechada.
+   * rede, resposta fora do contrato).
    */
   erro?: string;
 }

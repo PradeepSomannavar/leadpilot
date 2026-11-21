@@ -21,11 +21,7 @@ export interface EntregarAvisoInput {
   icon?: string;
   /** O que a bandeja mostra no modo `nome` no lugar de `body`; ausente = corpo vazio. */
   corpoSemPrevia?: string;
-  /**
-   * A REDE de onde o aviso veio (`whatsapp`, `telegram`, …, ou `unknown`).
-   * Ausente = aviso que não vem de conversa (lead, menção, exportação) e que
-   * portanto não ganha marca — os toasts existentes seguem idênticos (#4094).
-   */
+  /** A REDE de onde o aviso veio (`whatsapp`, `telegram`, …, ou `unknown`). */
   canal?: string;
   /** A opção da empresa, quando o produtor já a tem; senão é lida do servidor. */
   conteudo?: ConteudoNaTelaBloqueada;
@@ -46,8 +42,7 @@ async function conteudoDaBandeja(): Promise<ConteudoNaTelaBloqueada> {
 
 export function entregarAviso(input: EntregarAvisoInput): void {
   // Mesmo padrão de showApiError: a chave do dicionário é o PT; sem `t()` o
-  // toast da esquina fica em português mesmo com idioma=es (e as chaves de CRM
-  // já existiam — o bug era não passar por traduzir).
+  // toast da esquina fica em português mesmo com idioma=es (e as chaves de CRM …
   const idioma = idiomaAtual();
   const title = traduzir(input.title, idioma);
   const body = input.corpoDoCliente ? input.body : traduzir(input.body, idioma);
@@ -55,13 +50,7 @@ export function entregarAviso(input: EntregarAvisoInput): void {
 
   if (canalLigado(input.category, "in_app")) {
     // O aviso já carrega o destino (`href`); sem ação, o toast dizia "nova
-    // mensagem" e deixava a pessoa procurando a conversa na mão. Com ação, ele
-    // leva direto para lá. Sem destino, não inventa botão: um botão morto é
-    // pior que nenhum.
-    //
-    // A marca do canal (ícone + faixa na cor da rede) entra só quando o
-    // produtor declarou de onde veio: `aderecosDoAviso` devolve `null` para os
-    // outros avisos, e o toast sai como sempre saiu (#4094).
+    // mensagem" e deixava a pessoa procurando a conversa na mão.
     toast(title, {
       description: body,
       action: href

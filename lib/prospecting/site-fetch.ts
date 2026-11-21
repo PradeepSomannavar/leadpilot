@@ -1,26 +1,4 @@
-/**
- * Fetch de auditoria de site — fase de rede do enriquecimento (spec 24, §3.2).
- *
- * Server-only (resolve DNS, abre socket). Nunca importar de client: a tela
- * recebe o veredito pronto em `data.site`.
- *
- * Guardas (testadas sem rede externa, contra servidor local e fakes nos testes):
- * - SSRF pela guarda da casa: `recusarSSRF` (sintaxe/protocolo/credencial) +
- *   `assertDestinoResolvidoSeguro` (DNS com fail-closed) a cada salto, via
- *   `hostLiberado`; `ipEhEspecial` para o literal;
- * - redirects manuais (teto 5), cada salto revalidado;
- * - corpo abortado ao passar de 200KB (nunca fatiado depois);
- * - timeout 8000ms por tentativa; 1 retry real em falha transitória
- *   (timeout/conexão) — o docstring antigo prometia sem implementar;
- * - falha de MEDIÇÃO nunca vira veredito de mérito (#3723): transitória
- *   persistente e status de bloqueio (401/403/406/429/451/503, anti-robô)
- *   ficam PROVISÓRIOS e, esgotado `LIMITE_TENTATIVAS`, congelam `nao-medido` —
- *   não citável. Definitivo e citável só o comprovado: HTTP/SSL do site,
- *   agregador, e o domínio inexistente (NXDOMAIN com certeza do resolvedor).
- *
- * Residual conhecido: DNS rebinding entre a verificação e o connect (TOCTOU),
- * declarado na guarda da casa. Fora do modelo de ameaça desta fase.
- */
+/** Fetch de auditoria de site — fase de rede do enriquecimento (spec 24, §3.2). */
 import { lookup as lookupDns } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -57,8 +35,7 @@ const LIMITE_LENTO_MS = 5000;
 const MAX_CHARS_RESUMO = 1200;
 /**
  * Prazo do LOTE de auditoria (todos os sites juntos). Um site pode pendurar
- * mesmo com `AbortSignal.timeout` (medido na VPS: o tick ficou ~30 min
- * segurando o lock). Quem não couber no prazo sai provisório e continua depois.
+ * mesmo com `AbortSignal.timeout` (medido na VPS:
  */
 export const PRAZO_DO_LOTE_MS = 60_000;
 const UA_NAVEGADOR =
@@ -66,9 +43,7 @@ const UA_NAVEGADOR =
 
 /**
  * True para literal IP que nunca pode ser alvo de fetch. Delegado à guarda da
- * casa (`ipEhEspecial`, que cobre mais faixas que a lista própria que morava
- * aqui: CGNAT, TEST-NETs, multicast, NAT64). Nomes retornam false — o
- * julgamento deles é no DNS por `hostLiberado`, nunca aqui.
+ * casa (`ipEhEspecial`, que cobre mais faixas que a lista própria que morava …
  */
 export function enderecoInterno(ip: string): boolean {
   const alvo = ip.replace(/^\[(.*)\]$/, "$1");
@@ -76,12 +51,7 @@ export function enderecoInterno(ip: string): boolean {
   return ipEhEspecial(alvo);
 }
 
-/**
- * Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial.
- * Julgamento de host/IP é da guarda da casa (`ipEhEspecial` para literal);
- * nomes são julgados no DNS por `hostLiberado`, a cada salto. Retorna o
- * motivo ou null (liberado para a próxima etapa, nunca "seguro").
- */
+/** Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial. */
 export function recusarSSRF(url: string | null | undefined): string | null {
   if (!url || url.trim() === "") return "url-invalida";
   let parsed: URL;
@@ -130,12 +100,7 @@ export type FuncaoLookup = (
   opcoes: { all: true },
 ) => Promise<Array<{ address: string }>>;
 
-/**
- * Verificador padrão com NXDOMAIN separado de dúvida de rede (spec 24):
- * resolvedor respondeu `ENOTFOUND` = domínio não existe (prova, definitivo);
- * qualquer outra falha de lookup = dúvida (provisório, como a guarda da casa).
- * Sucesso e literal de IP delegam à guarda da casa (só ela julga IP privado).
- */
+/** Verificador padrão com NXDOMAIN separado de dúvida de rede (spec 24): */
 export function criarVerificadorPadrao(lookupFn: FuncaoLookup = lookupDns): VerificadorDeHost {
   return async (hostname: string) => {
     const literal = hostname.replace(/^\[(.*)\]$/, "$1");
@@ -164,8 +129,7 @@ async function hostLiberado(
     await verificar(new URL(url).hostname);
   } catch (erro) {
     // Preserva a mensagem da casa (`unsafe_url:private_ip`,
-    // `unsafe_url:dns_nxdomain` vs `unsafe_url:dns_failed`): o chamador
-    // decide entre definitivo e provisório.
+    // `unsafe_url:dns_nxdomain` vs `unsafe_url:dns_failed`):
     const mensagem = erro instanceof Error ? erro.message : String(erro);
     return mensagem.includes("unsafe_url:") ? mensagem : "rede-interna";
   }
@@ -201,17 +165,7 @@ interface Busca {
   desafioAntiRobo?: boolean;
 }
 
-/**
- * Resposta de erro que NÃO é prova de defeito do site: é o NOSSO acesso barrado.
- *
- * 401/403/406/429/451/503 são firewall, limite de taxa ou indisponibilidade
- * momentânea, e o desafio anti-robô (`cf-mitigated`) é o datacenter da VPS sendo
- * barrado enquanto o site abre normal para quem visita — medido no #3723: o
- * mesmo site devolveu 403 ao nosso IP e 200 de rede residencial. Virar "o site
- * responde com erro" para sempre — e ser dito à empresa — só se fechou para
- * timeout e DNS antes; 403 continuava vazando como veredito definitivo.
- * Segue PROVISÓRIO (não citável) e, persistindo, congela `nao-medido`.
- */
+/** Resposta de erro que NÃO é prova de defeito do site: é o NOSSO acesso barrado. */
 function medicaoBarrada(b: Pick<Busca, "status" | "desafioAntiRobo">): boolean {
   return statusBloqueiaMedicao(b.status) || b.desafioAntiRobo === true;
 }
@@ -253,8 +207,7 @@ async function buscar(
 
 /**
  * A mesma página abre por https? Uma sonda só, pelo mesmo caminho seguro de
- * `buscar` (guarda de rede e redirects revalidados). Qualquer falha — certificado,
- * conexão, 4xx/5xx, ou terminar de volta em http — conta como "não abre".
+ * `buscar` (guarda de rede e redirects revalidados).
  */
 async function httpsAbre(
   urlHttp: string,
@@ -295,8 +248,7 @@ function montarResumo(html: string): string | null {
 
 /**
  * O texto que um visitante lê, sem tags, scripts e estilos. Serve ao teste do
- * checklist inconclusivo (página montada por JavaScript): `html.trim().length`
- * conta `<script>` e markup de construtor como se fosse conteúdo.
+ * checklist inconclusivo (página montada por JavaScript):
  */
 export function textoVisivel(html: string): string {
   return semTags(semBlocosDeScript(html || ""))
@@ -314,23 +266,7 @@ function anoDesatualizado(html: string): string | null {
   return recente <= atual - 2 ? `sem-atualizacao-desde-${recente}` : null;
 }
 
-/**
- * Audita um site e devolve o veredito pronto para `data.site`.
- *
- * ─── MEDIDO × NÃO MEDIDO (regra do #3723) ───────────────────────────────────
- * Só é veredito o que a medição PROVOU: 200 com conteúdo, NXDOMAIN com certeza
- * do resolvedor (`dns-morto`), certificado inválido, 4xx/5xx de verdade (404,
- * 500). O resto é `nao-medido`:
- *
- * - 401/403/406/429/451/503 e desafio anti-robô → é o IP do datacenter sendo
- *   barrado (o site abre para o visitante), nunca "o site responde com erro";
- * - timeout, conexão resetada e dúvida de DNS → ganham UMA nova tentativa e,
- *   persistindo, congelam `nao-medido` com `provisorio: false` e `tentativas`
- *   no teto: param de ser reverificados e NUNCA são citados (antes congelavam
- *   `fora-do-ar`, e a estratégia mandava dizer à empresa que o site não abre).
- *
- * `pagespeed` sempre null nesta fase (faixa lenta posterior, spec §3.5).
- */
+/** Audita um site e devolve o veredito pronto para `data.site`. */
 export async function auditarSite(
   url: string,
   agoraIso: string,
@@ -339,9 +275,7 @@ export async function auditarSite(
   tentativasAnteriores = 0,
 ): Promise<SiteEnrichment> {
   // Portão puro antes de qualquer rede: Instagram/WhatsApp/linktree e afins
-  // nunca foram site — as linhas antigas (de antes do veredito no insert)
-  // chegam aqui pelo tick e pela reanálise, e buscar URL de agregador além
-  // de desperdiçar fetch ainda rende veredito errado ("lento", "fora-do-ar").
+  // nunca foram site — as linhas antigas (de antes do veredito no insert) …
   const puro = vereditoPuro(url, agoraIso);
   if (puro) return { ...puro, tentativas: tentativasAnteriores };
   const falha = (
@@ -357,9 +291,7 @@ export async function auditarSite(
   });
   /**
    * Não conseguimos olhar: o veredito é `nao-medido`, e o único caminho para
-   * definitivo é o TETO DE TENTATIVAS — nunca a conclusão de que o site está
-   * fora do ar. Definitivo porque `deveReverificar` para de chamar; não citável
-   * porque a classe não é mérito.
+   * definitivo é o TETO DE TENTATIVAS — nunca a conclusão de que o site está …
    */
   const naoMedido = (
     tentativas: number,
@@ -379,10 +311,7 @@ export async function auditarSite(
         return falha("fora-do-ar", ["fora-do-ar"]);
       }
       // Domínio NÃO EXISTE (NXDOMAIN com certeza do resolvedor): prova, não
-      // dúvida — definitivo e citável na hora, sem retry. O problema vai como
-      // `dns-morto` (o endereço não existe mais) e não como "fora-do-ar": é a
-      // diferença entre "o site não abre" (não medido) e "o domínio morreu"
-      // (medido), e é ela que a leitura usa para decidir o que é citável.
+      // dúvida — definitivo e citável na hora, sem retry.
       if (bloqueio.includes("dns_nxdomain")) {
         return falha("fora-do-ar", ["dns-morto"], false, tentativasAnteriores + 1);
       }
@@ -418,8 +347,7 @@ export async function auditarSite(
     if (busca.ms > LIMITE_LENTO_MS) problemas.push("lento");
     if (busca.finalUrl.toLowerCase().startsWith("http://")) {
       // O endereço que o Google mostra abre sem cadeado. Mas "o site não tem https" só é
-      // verdade se a versão https também NÃO abre: se abre, o defeito é outro (não
-      // redireciona) e a copy não pode afirmar o que não é.
+      // verdade se a versão https também NÃO abre:
       problemas.push((await httpsAbre(busca.finalUrl, fetchFn, verificar)) ? "http-sem-redirecionar" : "sem-https");
     }
     else if (/\ssrc=["']http:\/\//i.test(html) || temLinkComHrefHttp(html)) problemas.push("conteudo-misto");
@@ -431,14 +359,11 @@ export async function auditarSite(
     if (parado) problemas.push(parado);
 
     // Construtor que monta a página por JavaScript entrega um HTML quase vazio:
-    // o que "não achamos" ali não é falta do site, é falta de renderização
-    // (caso D do #3723 — Wix com `falta-whatsapp`, `falta-fotos`, `falta-mapa`).
     const checklist = montarChecklist(html, {
       inconclusivo: construtor !== null && textoVisivel(html).length < MINIMO_CHARS_PAGINA_REAL,
     });
     // `falta-*` NÃO entra em `problemas`: item de checklist é melhoria, não
-    // defeito medido — e `problemas` é o que a classe e a copy citam. O
-    // checklist guarda o tem/falta para a ficha da tela.
+    // defeito medido — e `problemas` é o que a classe e a copy citam.
 
     const erro: ErroDeRede | undefined = undefined;
     const classe = derivarClasse({
@@ -469,8 +394,7 @@ export async function auditarSite(
 
 /**
  * O teto de tentativas e o intervalo entre elas moram em `site-efetivo.ts`
- * (client-safe, porque o contador da tela lê a mesma régua). Reexportados aqui
- * para os consumidores server-side continuarem importando deste módulo.
+ * (client-safe, porque o contador da tela lê a mesma régua).
  */
 export {
   deveReverificar,
@@ -481,10 +405,6 @@ export {
 /**
  * Roda N auditorias com paralelismo limitado, sem derrubar o lote por 1 falha
  * (cada item sempre resolve um veredito — nunca rejeita).
- *
- * O lote tem PRAZO: 1 site pendurado não pode segurar o lock por minutos
- * (medido na VPS: o tick ficou ~30 min e a fila inteira respondia 409).
- * Quem não couber no prazo sai provisório, e o próximo tick/rodada continua.
  */
 export async function auditarSites(
   urls: string[],
@@ -501,9 +421,7 @@ export async function auditarSites(
   const anteriorDe = (i: number) =>
     Array.isArray(tentativasAnteriores) ? (tentativasAnteriores[i] ?? 0) : tentativasAnteriores;
   // Quem não coube no prazo do lote NÃO teve fetch concluído: não há evidência de nada,
-  // então fica PROVISÓRIO e a tentativa NÃO é consumida. Contá-la fazia o item do fim do
-  // lote (a seleção é `order by created_at limit 30`) congelar como "fora do ar" na
-  // terceira rodada sem nunca ter sido buscado — e a estratégia diria isso à empresa.
+  // então fica PROVISÓRIO e a tentativa NÃO é consumida.
   const provisorioDe = (i: number): SiteEnrichment => {
     const anterior = anteriorDe(i);
     return {
@@ -526,9 +444,7 @@ export async function auditarSites(
       const anterior = anteriorDe(i);
       try {
         // Quando o prazo do lote estoura, o item sai provisório (`provisorioDe`) em vez
-        // de pendurar o lote. ATENÇÃO: o sinal do lote só resolve esta corrida — ele NÃO
-        // chega ao `fetch`, que segue em segundo plano até o próprio timeout
-        // (`TIMEOUT_MS`). O bloqueio da organização é liberado; o efeito é pequeno.
+        // de pendurar o lote. ATENÇÃO:
         saidas[i] = await Promise.race([
           auditarSite(urls[i]!, agoraIso, fetchFn, verificar, anterior),
           new Promise<SiteEnrichment>((resolve) => {

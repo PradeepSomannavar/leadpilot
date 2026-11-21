@@ -1,10 +1,4 @@
-/**
- * EPIC-09 Team & Permissions — Zod schemas for invite, accept, role change, and api token.
- *
- * Roles are stored as `text` with a check constraint (not enum) on
- * `user_organizations.role` per project doctrine — keep this list in sync
- * with the DB constraint when adding/removing roles.
- */
+/** EPIC-09 Team & Permissions — Zod schemas for invite, accept, role change, and api token. */
 import { z } from "zod";
 import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
 
@@ -32,15 +26,7 @@ export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
 /**
  * Criar a pessoa SEM convite (#3876): a senha provisória é gerada pelo
- * SERVIDOR (`gerarSenhaProvisoria`) e devolvida uma vez; o corpo não carrega
- * senha nenhuma: quem administra não escolhe (nem reaproveita) a senha de
- * outra pessoa.
- *
- * `.strict()`: um `password` no corpo é recusado, não ignorado — cliente antigo
- * que ainda manda a senha descobre na hora que ela não vale.
- *
- * `interface_settings` segue a regra do convite (`interfaceTemDestino`): papel
- * sem nenhuma área permitida abriria uma conta que não abre nada.
+ * SERVIDOR (`gerarSenhaProvisoria`) e devolvida uma vez;
  */
 export const createTeamUserSchema = z
   .object({

@@ -1,19 +1,6 @@
 /**
  * Config LLM por org, pós-fusão (PORT-NOTES): a credencial BYOK vive em
- * `ai_provider_credentials` do CRM (AES-256-GCM via lib/crypto/aes_gcm — colunas
- * api_key_encrypted/api_key_iv/api_key_tag) e os knobs de modelo/params vivem em
- * `organizations.settings->'llm'`. Sem BYOK, o fallback é a chave de plataforma
- * do env (ANTHROPIC_API_KEY ou OPENAI_API_KEY, conforme o provider). O plaintext da chave
- * existe apenas em memória do processo no instante da chamada; nunca em log.
- *
- * O TETO **não** mora mais no jsonb: desde a migration 0159 ele é
- * `ai_budgets` (teto, modo, carência, limiar), lido aqui pelo mesmo round-trip
- * via `left join`. Era o defeito de origem — a tela editava `ai_budgets` e o
- * enforcement lia `settings.llm.monthly_budget_cents`, então quem preenchia a
- * tela acreditava estar protegido e não estava.
- *
- * A config é lida do DB A CADA chamada (resolveOrgLlmConfig) — trocar modelo/
- * provider/teto é UPDATE na config, sem restart nem deploy.
+ * `ai_provider_credentials` do CRM (AES-256-GCM via lib/crypto/aes_gcm — colunas …
  */
 import type pg from 'pg';
 
@@ -41,19 +28,12 @@ export interface LlmEdgeConfig {
   anthropicApiKey?: string;
   /**
    * Mesma ideia para OpenAI. Existia só a da Anthropic, e isso quebrava a
-   * transcrição de áudio: o Whisper é da OpenAI, mas a org que usa Anthropic
-   * como provedor de chat não tem credencial OpenAI cadastrada — e o
-   * instalador coleta OPENAI_API_KEY justamente para isso. Sem este fallback
-   * a chave do instalador não chegava a lugar nenhum.
+   * transcrição de áudio:
    */
   openaiApiKey?: string;
   /**
    * Mesma ideia para a OpenRouter — e o buraco era pior, porque o instalador
-   * passou a OFERECER OpenRouter como primeira opção. Quem escolhia e não
-   * cadastrava chave da Anthropic tinha `LlmNotConfiguredError` em tudo que
-   * passa por este seam, com a mensagem de erro mandando cadastrar justamente
-   * as duas chaves que ele decidiu não usar. Na derivação de mídia o desfecho
-   * era mudo: 5 tentativas, `media_derived_status='failed'`, zero avisos.
+   * passou a OFERECER OpenRouter como primeira opção.
    */
   openrouterApiKey?: string;
   /**
@@ -63,40 +43,24 @@ export interface LlmEdgeConfig {
   cacheTtl?: CacheTtl;
   /**
    * Toggle do raciocínio (thinking) da DeepSeek — knob DEEPSEEK_THINKING.
-   * Ausente = `'provider'`: o provedor decide (raciocínio LIGADO). Só a
-   * DeepSeek lê este valor; os outros provedores não passam por essa fábrica.
+   * Ausente = `'provider'`: o provedor decide (raciocínio LIGADO).
    */
   deepseekThinking?: RaciocinioDeepseek;
   /**
    * Knob LLM_TOOL_SCHEMA_SEM_PADRAO: tira o `pattern` que só repete o `format`
-   * do esquema das ferramentas no fio. Ausente = `ESQUEMA_SEM_PADRAO_PADRAO`
-   * (stable-prefix.ts), o único default.
+   * do esquema das ferramentas no fio.
    */
   esquemaSemPadrao?: boolean;
   /**
    * `AI_BUDGET_ENFORCEMENT` já normalizado — o kill switch do operador da
-   * instalação. Ausente = `'on'`, e `'on'` NÃO LIGA NADA: significa apenas
-   * "respeite o que cada organização escolheu". A chave só sabe AFROUXAR.
-   *
-   * Vive aqui, e não lida de `process.env` dentro do seam, porque a camada tem
-   * um dono de env por processo: o app (`lib/env.ts`) e o worker
-   * (`lib/agent-engine/env.ts`) montam esta config, e `loadEnv` do worker
-   * REMOVE o que o schema dele não declara. Uma leitura direta de
-   * `process.env` aqui pareceria funcionar no app e sumiria no worker — que é
-   * exatamente onde a IA gasta.
+   * instalação. Ausente = `'on'`, e `'on'` NÃO LIGA NADA:
    */
   budgetEnforcement?: ChaveDeOrcamento;
 }
 
 /**
  * ⚠️ `OPENAI_API_KEY` entra aqui, e não entrava antes — o campo `openaiApiKey`
- * existia no tipo e era lido em `resolveOrgLlmConfig`, mas NENHUM caminho do
- * agente o preenchia (só o worker de transcrição de áudio montava a config na
- * mão). O efeito: numa instalação com a chave da OpenAI no `.env`, um agente com
- * modelo OpenAI caía em `LlmNotConfiguredError` — a chave estava lá, coletada
- * pelo instalador, e o turno morria como se não estivesse. Um campo declarado que
- * ninguém preenche é pior que um campo ausente: faz quem lê o código concluir que
- * o caminho existe.
+ * existia no tipo e era lido em `resolveOrgLlmConfig`, mas NENHUM caminho do …
  */
 export function llmEdgeConfigFromEnv(env: {
   ANTHROPIC_API_KEY?: string;
@@ -127,9 +91,7 @@ export function llmEdgeConfigFromEnv(env: {
     deepseekThinking: raciocinio,
     esquemaSemPadrao: semPadrao === undefined ? ESQUEMA_SEM_PADRAO_PADRAO : semPadrao === 'on',
     // Sem `if` de valor vazio, ao contrário das chaves acima: aqui o ausente
-    // TEM um significado ('on'), e o normalizador é quem o dá. Um campo
-    // opcional que some faria o seam ter de repetir o default, e dois defaults
-    // é como um dos dois fica para trás.
+    // TEM um significado ('on'), e o normalizador é quem o dá.
     budgetEnforcement: normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT),
   };
 }
@@ -144,17 +106,7 @@ export class LlmNotConfiguredError extends Error {
   }
 }
 
-/**
- * O teto da organização, como o resolvedor o leu. É o ESTADO, nunca a decisão:
- * quem decide é `decidirOrcamento` (`./orcamento.ts`), e quem lhe entrega os
- * números é o statement do gate — não este objeto.
- *
- * ⚠️ ESTES VALORES SERVEM SÓ AO ATALHO DE CUSTO. O gate os usa para uma única
- * pergunta ("vale a pena ir ao banco?") e depois relê tudo dentro de
- * `SQL_ORCAMENTO`, que enxerga um snapshot atômico junto com os inserts.
- * Decidir sobre a cópia daqui seria decidir sobre um número mais velho que o
- * aviso que ele mesmo abriria.
- */
+/** O teto da organização, como o resolvedor o leu. É o ESTADO, nunca a decisão: */
 export interface OrcamentoDaOrg {
   modo: ModoDeOrcamento;
   /** `ai_budgets.monthly_limit_cents` — centavo de DÓLAR (ver `pricing.ts`). */
@@ -175,14 +127,7 @@ export interface OrgLlmConfig {
   apiKey: string;
   /**
    * `chave_da_instalacao` = a organização não tinha credencial ativa e validada
-   * para o provedor (ou a escolhida foi revogada) e a escada caiu no `.env` —
-   * a chave que paga a conta de TODAS as empresas desta instalação.
-   *
-   * Existe para quem decide PARA ONDE a chave pode ir. O endereço de um ponto
-   * (`ai_purpose_bindings.base_url`) é escolhido por quem administra a
-   * organização; a chave da instalação não pode acompanhá-lo (decisão 22-a do
-   * dono do produto). Antes deste campo, o único jeito de saber era comparar o
-   * plaintext com as chaves do `.env`, e cada caminho fazia a sua comparação.
+   * para o provedor (ou a escolhida foi revogada) e a escada caiu no `.env` …
    */
   origemDaChave: OrigemDaChaveLlm;
   defaultModel: string | null;
@@ -192,34 +137,17 @@ export interface OrgLlmConfig {
   /**
    * `null` = a leitura do orçamento foi normal. Não-nulo = a causa, já pronta
    * para log, de o resolvedor ter caído na query legada.
-   *
-   * UM campo e não um par `boolean` + `string`: dois campos que só fazem
-   * sentido juntos são dois campos que podem discordar. Não-nulo já significa
-   * "indisponível", e ainda carrega o PORQUÊ — que é o que separa falhar
-   * ABERTO na informação de falhar em silêncio.
    */
   orcamentoIndisponivelPorque: string | null;
   /**
    * O endereço da PRÓPRIA credencial, e só o provedor personalizado (#1642) tem
-   * um (`ai_provider_credentials.base_url`). `null` nos nativos: o endpoint deles
-   * é intrínseco.
-   *
-   * Lido numa query SEPARADA e só quando o provider é `custom`: o resolvedor
-   * nunca pode cair por schema atrasado num clone que ainda não aplicou a 0413,
-   * e nenhum provedor nativo paga o preço de uma coluna nova.
+   * um (`ai_provider_credentials.base_url`). `null` nos nativos:
    */
   baseUrl: string | null;
 }
 
 // Leitura DEFENSIVA de organizations.settings->'llm' (jsonb livre): campo com
 // shape errado cai no default, nunca derruba o turno.
-//
-// `monthly_budget_cents` SAIU daqui (migration 0159): o teto deixou de morar
-// num escalar de jsonb livre lido por dois `.catch()` — onde valor com forma
-// errada virava `null` e `null` era ilimitado, isto é, o campo que protegia
-// falhava ABERTO por construção — e passou a morar em `ai_budgets`, com CHECK,
-// tela, RLS e auditoria. Os demais `.catch()` ficam: são a defesa certa para o
-// que continua sendo jsonb livre.
 const llmSettingsSchema = z
   .object({
     provider: z.string().min(1).catch('anthropic'),
@@ -237,14 +165,7 @@ const llmSettingsSchema = z
 
 /**
  * A leitura em UMA ida ao banco: os knobs de jsonb e o teto, `left join` na PK
- * de uma tabela de uma linha por organização — o mesmo round-trip que a query
- * anterior fazia sozinha.
- *
- * `left join` e nunca `join`: NENHUM gatilho de `organizations` semeia
- * `ai_budgets` (os produtores são o gatilho de `llm_calls`, os dois backfills
- * do baseline e o PATCH da tela). Um `join` faria organização sem linha
- * desaparecer da consulta e o resolvedor concluir "organização inexistente" —
- * derrubando toda chamada de IA dela.
+ * de uma tabela de uma linha por organização — o mesmo round-trip que a query …
  */
 const SQL_CONFIG_COM_ORCAMENTO = `
   select o.settings->'llm'            as llm,
@@ -276,9 +197,7 @@ const ORCAMENTO_DESLIGADO: OrcamentoDaOrg = {
 
 /**
  * O erro do Postgres em uma linha, para log. Leva o SQLSTATE porque é ele que
- * separa "o clone não aplicou o apêndice" (`42703`) de "o banco caiu" — e a
- * frase tranquilizadora ("orçamento indisponível") sem a causa manda a próxima
- * pessoa investigar do zero.
+ * separa "o clone não aplicou o apêndice" (`42703`) de "o banco caiu" — e a …
  */
 function causaDoBanco(err: unknown): string {
   const codigo = (err as { code?: unknown } | null)?.code;
@@ -288,24 +207,18 @@ function causaDoBanco(err: unknown): string {
 
 /**
  * Resolve a config LLM da org: knobs de organizations.settings->'llm' + credencial
- * BYOK mais recente ativa/validada de ai_provider_credentials (decifrada com
- * aes_gcm). Sem BYOK → fallback cfg.anthropicApiKey (só anthropic). Sem nada →
- * LlmNotConfiguredError. Chamada a cada run — troca de config vale no run seguinte.
+ * BYOK mais recente ativa/validada de ai_provider_credentials (decifrada com …
  */
 /**
  * Override por-turno vindo da versão PUBLICADA do agente (Fase 2B): a tela
- * escolhe provider e credencial ESPECÍFICA; sem override, vale a config da org
- * (settings.llm + credencial mais recente do provider).
+ * escolhe provider e credencial ESPECÍFICA;
  */
 export interface LlmResolveOverride {
   provider?: string;
   credentialId?: string | null;
   /**
    * A RESERVA DE MODELO que a versão publicada do agente aponta (#4600), de
-   * QUALQUER provedor cadastrado. Opcional e ausente por padrão: quem não
-   * configura nada fica com o comportamento de antes, byte a byte. O par não é
-   * resolvido aqui — a decisão de cair é da política pura
-   * (`lib/ai/pontos/reserva-da-assinatura.ts`), e o seam só a executa.
+   * QUALQUER provedor cadastrado. Opcional e ausente por padrão:
    */
   reservaDeModelo?: { provider: string; model: string } | null;
 }
@@ -317,19 +230,6 @@ export async function resolveOrgLlmConfig(
   override?: LlmResolveOverride,
 ): Promise<OrgLlmConfig> {
   // ⚠️ O RESOLVEDOR NUNCA LANÇA POR SCHEMA DESATUALIZADO.
-  //
-  // `hostgator-setup-kit/update.sh` aplica o baseline com `|| true` e SEM
-  // `ON_ERROR_STOP`, e só depois sobe a imagem nova. Um apêndice parcialmente
-  // aplicado deixa a imagem nova consultando uma coluna que não existe — e um
-  // throw aqui derrubaria TODA chamada de LLM de TODA organização daquele
-  // clone, que é pior do que o estrangulamento que este trabalho existe para
-  // evitar. É a mesma lei que o CLAUDE.md já escreve para a marca
-  // ("Resolvedor NUNCA lança"), aplicada onde ela também vale.
-  //
-  // Uma query no caminho feliz; duas só no caminho quebrado. E a queda é
-  // ABERTA NA AÇÃO (modo 'off' ⇒ ninguém é bloqueado por um erro de leitura) e
-  // ABERTA NA INFORMAÇÃO (`orcamentoIndisponivelPorque` carrega a causa até o
-  // log do seam) — nunca a frase tranquilizadora sozinha.
   let rows: LinhaDeConfig[];
   let orcamentoIndisponivelPorque: string | null = null;
   try {
@@ -346,8 +246,7 @@ export async function resolveOrgLlmConfig(
   const provider = override?.provider ?? settings.provider;
 
   // Organização sem linha em `ai_budgets` cai aqui com tudo nulo, e o
-  // normalizador resolve `modo` para 'off'. NULO É SEMPRE A RESPOSTA MAIS
-  // FROUXA — em toda coluna, em todo caminho deste arquivo.
+  // normalizador resolve `modo` para 'off'.
   const orcamento: OrcamentoDaOrg =
     orcamentoIndisponivelPorque !== null
       ? ORCAMENTO_DESLIGADO
@@ -359,24 +258,13 @@ export async function resolveOrgLlmConfig(
         };
 
   // ═══ A ASSINATURA NÃO TEM CHAVE — E CAI SOZINHA NA QUE TEM (#1639) ═══
-  //
-  // Este provedor lê o par de tokens da empresa pelo leitor próprio
-  // (`lerLoginCodexRenovandoSeProxima`), que ainda renova antes de devolver
-  // quando a janela de 8 dias abriu — com `userId: null`, porque ninguém pediu
-  // aquela renovação. Sem linha utilizável (módulo da instalação fora, login
-  // desconectado, envelope que não abre), a chamada NÃO morre: a RESERVA
-  // assume, resolvendo o provedor `openai` pela escada de sempre (credencial
-  // da organização, senão o `.env` da instalação). Sem nenhuma das duas a
-  // escada termina em `LlmNotConfiguredError` — o erro de sempre, sem inventar
-  // outro.
   if (provider === PROVEDOR_POR_ASSINATURA) {
     let tokens: TokensDoCodex | null = null;
     try {
       tokens = await lerLoginCodexRenovandoSeProxima({ admin: createAdminClient(), orgId: organizationId });
     } catch {
       // "Resolvedor nunca lança": se o Supabase não responder, a assinatura
-      // está indisponível — e indisponível é justamente o caso que a reserva
-      // existe para atender.
+      // está indisponível — e indisponível é justamente o caso que a reserva …
       tokens = null;
     }
     if (tokens !== null) {
@@ -396,16 +284,13 @@ export async function resolveOrgLlmConfig(
       ...override,
       provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
       // A reserva é a chave da EMPRESA (ou a da instalação), nunca a linha do
-      // login: `credentialId` apontando para ela tentaria decifrar o JSON dos
-      // tokens como chave de API — a recusa que a 04x/1672 já tem por outra
-      // porta, repetida aqui por não haver porta única.
+      // login:
       credentialId: null,
     });
   }
 
   // Credencial: a ESCOLHIDA na versão publicada quando houver (ainda exigindo
-  // ativa+validada — publish valida, mas a credencial pode ser revogada depois);
-  // senão a mais recente ativa/validada do provider. Sempre escopada pela org.
+  // ativa+validada — publish valida, mas a credencial pode ser revogada depois) …
   const { rows: credRows } = override?.credentialId
     ? await db.query<{
         id: string;
@@ -414,12 +299,7 @@ export async function resolveOrgLlmConfig(
         api_key_tag: unknown;
       }>(
         // O CAMPO POR credentialId (#1672, item 9): a busca filtrava só por
-        // empresa + id, SEM `provider`. Um vínculo apontando para a linha do
-        // login por assinatura decifraria o JSON dos tokens e o mandaria como
-        // CHAVE DE API. Com o filtro, e com o do caminho de baixo, a linha do
-        // login é invisível para o resolvedor — ligado ou desligado o
-        // interruptor da instalação — e só o leitor próprio
-        // (`lib/ai/credenciais/login-codex.ts`) a enxerga.
+        // empresa + id, SEM `provider`.
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and id = $2
@@ -435,8 +315,6 @@ export async function resolveOrgLlmConfig(
         api_key_tag: unknown;
       }>(
         // Mesma recusa do caminho de cima, pela outra porta (#1672, item 9):
-        // se um dia `settings.llm.provider` apontar para o provedor de login,
-        // esta query devolveria o par de tokens como se fosse chave.
         `select id, api_key_encrypted, api_key_iv, api_key_tag
          from ai_provider_credentials
          where organization_id = $1 and provider = $2
@@ -473,10 +351,7 @@ export async function resolveOrgLlmConfig(
   }
 
   // O ENDEREÇO do provedor personalizado (#1642), na mesma linha da chave que
-  // acima. Query separada e condicionada ao provider: se o clone ainda não
-  // aplicou a 0413, só este caminho novo sente a falta (o erro vira `null` e o
-  // registry recusa a chamada com a frase certa) — os quatro nativos seguem sem
-  // tocar numa coluna que ainda não existe.
+  // acima. Query separada e condicionada ao provider:
   let baseUrl: string | null = null;
   if (provider === "custom" && cred !== undefined) {
     try {
@@ -505,16 +380,7 @@ export async function resolveOrgLlmConfig(
 
 /**
  * A EMPRESA TEM CHAVE DE RESERVA? — o `temChaveDeReserva` da política da queda
- * (`decidirQuedaDoProvedor`), respondido pela própria escada de resolução em
- * vez de por um SELECT solto.
- *
- * `true` = resolve o provedor `openai` desta organização (credencial da
- * empresa, e senão o `.env` da instalação). `false` = `LlmNotConfiguredError`,
- * o mesmo erro que a chamada encontraria sem a reserva.
- *
- * É a pergunta de quem está prestes a perder a assinatura: se ela for `false`,
- * não há para onde cair e a conversa passa para um humano (item 3 da issue) —
- * decisão tomada a partir do motivo, nunca aqui.
+ * (`decidirQuedaDoProvedor`), respondido pela própria escada de resolução em …
  */
 export async function temChaveDeReserva(
   db: pg.Pool,
@@ -534,15 +400,7 @@ export async function temChaveDeReserva(
 
 /**
  * A empresa tem a IA de sempre? A MESMA pergunta que a chamada dela faz antes de
- * sair (`runModelCall` começa por `resolveOrgLlmConfig`): sem chave utilizável,
- * ela nunca responde.
- *
- * É o portão do Jev roteando sozinho (decisão B do mantenedor, doc 89, que
- * mantém a R2 do DEC-012): sem a IA de sempre, o modo sob demanda não liga e
- * vale a regra de hoje. Qualquer falha vale "não tem" — falha FECHADA na ação
- * (o Jev não passa a rotear sozinho por um erro de leitura) e ABERTA na
- * informação: o turno segue em comparação, chama a IA de sempre, e é a
- * chamada dela que registra o motivo (`intent-classifier: falha ao classificar`).
+ * sair (`runModelCall` começa por `resolveOrgLlmConfig`):
  */
 export async function temIaDeSempre(
   db: pg.Pool,

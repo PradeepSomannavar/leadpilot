@@ -1,32 +1,4 @@
-/**
- * OS SINAIS PÚBLICOS DA EMPRESA, como LINHAS do prompt da 1ª mensagem (#4459).
- *
- * ## O defeito que isto conserta
- *
- * A descoberta já trazia cinco sinais por empresa — veredito do site, nota do
- * Google, NÚMERO de avaliações, redes sociais e telefone —, mas o montador do
- * prompt mandava só três deles (`Avaliação` com a nota nua, `Redes` com URLs
- * cruas, `Auditoria` com o veredito do site). O número de avaliações e o tipo de
- * telefone nunca chegavam ao modelo, e a instrução do ramo frio proibia citar
- * qualquer coisa além de `Auditoria`: numa empresa SEM site — o caso mais comum
- * em negócio local — o material citável era só "não tem site", e a mensagem
- * saía genérica e parecida com as outras da campanha. Mensagem fria parecida em
- * sequência é o que mais leva a denúncia e a banimento de número.
- *
- * ## As três regras que este módulo respeita
- *
- * 1. **Fato coletado, com a ORIGEM no rótulo.** Cada linha se chama pelo lugar
- *    de onde veio (`Ficha do Google`, `Redes`, `Telefone`), e não por uma
- *    conclusão nossa: o texto que o modelo escrever depois pode ser auditado
- *    contra o dado que o sustentou.
- * 2. **Ausência não vira afirmação.** Sem nota, sem avaliações, sem rede ou sem
- *    telefone reconhecível, a linha simplesmente NÃO existe. "Sem avaliações" é
- *    uma afirmação sobre o mundo; `reviews: null` é só ausência no nosso dado —
- *    e é por isso que nada aqui escreve a negativa.
- * 3. **Nada de número inventado.** Tudo sai de `rating`, `reviews`, `socials`,
- *    `phone` e do veredito de WhatsApp que a descoberta já gravou. Este módulo é
- *    puro: mesma entrada, mesma saída, sem rede e sem modelo.
- */
+/** OS SINAIS PÚBLICOS DA EMPRESA, como LINHAS do prompt da 1ª mensagem (#4459). */
 
 /** O que a descoberta sabe da empresa além do site (tudo opcional). */
 export interface DadosDaFicha {
@@ -49,12 +21,7 @@ function avaliacoesEmTexto(total: number): string {
   return `${total} ${total === 1 ? "review" : "reviews"}`;
 }
 
-/**
- * A ficha do Google como UMA frase de fato: "nota 4,9 com 37 avaliações".
- *
- * As duas metades são opcionais e independentes — o provedor devolve nota sem
- * contagem e contagem sem nota. O que não veio não é escrito.
- */
+/** A ficha do Google como UMA frase de fato: "nota 4,9 com 37 avaliações". */
 export function fichaDoGoogle(dados: DadosDaFicha): string | null {
   const nota = typeof dados.rating === "number" ? notaEmTexto(dados.rating) : null;
   const total =
@@ -67,15 +34,7 @@ export function fichaDoGoogle(dados: DadosDaFicha): string | null {
   return null;
 }
 
-/**
- * O nome da rede a partir da URL publicada na ficha.
- *
- * O modelo precisa do NOME para poder dizer "vi o Instagram de vocês"; uma URL
- * crua entre parênteses ele copia ou ignora. Só os domínios de rede social que
- * podem chegar em `socials` têm nome aqui — Instagram, Facebook e LinkedIn vêm da
- * descoberta; TikTok, YouTube e o apelido `fb.com` vêm da planilha importada —;
- * qualquer outro sai como está, sem rótulo inventado.
- */
+/** O nome da rede a partir da URL publicada na ficha. */
 export function nomeDaRede(url: string): string | null {
   let host: string;
   try {
@@ -102,14 +61,7 @@ export function redesComNome(dados: DadosDaFicha): string | null {
   return redes.length > 0 ? redes.join("; ") : null;
 }
 
-/**
- * O telefone é celular ou fixo, pela régua NACIONAL (E.164 brasileiro).
- *
- * `+55` + DDD + 9 dígitos é celular; `+55` + DDD + 8 dígitos é fixo — a mesma
- * leitura de `lib/schemas/contacts.ts` ("local de 8 dígitos é fixo"). Número de
- * outro país devolve `null`: o comprimento não diz o tipo lá fora, e chutar
- * "celular" num fixo de Portugal é a classe de erro que este módulo evita.
- */
+/** O telefone é celular ou fixo, pela régua NACIONAL (E.164 brasileiro). */
 export function tipoDeTelefone(phone: string | null | undefined): "celular" | "fixo" | null {
   const digitos = (phone ?? "").replace(/\D/g, "");
   if (!digitos.startsWith("55")) return null;
@@ -123,13 +75,7 @@ function dataLegivel(iso: string): string {
   return iso.slice(0, 10).split("-").reverse().join("/");
 }
 
-/**
- * A linha do telefone — com o WhatsApp quando o CANAL já conferiu o número.
- *
- * O tipo sozinho já é material ("só telefone fixo" é ângulo de conversa em
- * negócio local); o veredito de WhatsApp acrescenta o que foi MEDIDO, com a
- * data. Sem veredito, sai só o tipo — nunca "sem WhatsApp" por suposição.
- */
+/** A linha do telefone — com o WhatsApp quando o CANAL já conferiu o número. */
 export function linhaDoTelefone(dados: DadosDaFicha): string | null {
   const tipo = tipoDeTelefone(dados.phone);
   if (!tipo) return null;
@@ -142,8 +88,7 @@ export function linhaDoTelefone(dados: DadosDaFicha): string | null {
 
 /**
  * As linhas que o prompt recebe, por rótulo de ORIGEM. Vazio quando a ficha não
- * trouxe nada — e aí o prompt manda abrir pela rotina do negócio, sem fingir
- * que pesquisou (`blocoDeModo`, ramo frio).
+ * trouxe nada — e aí o prompt manda abrir pela rotina do negócio, sem fingir …
  */
 export function sinaisDaEmpresa(dados: DadosDaFicha): Record<string, string> {
   const sinais: Record<string, string> = {};

@@ -1,45 +1,6 @@
 /**
  * OS CAMPOS QUE O FUNIL EXIGE — a pergunta única de TODOS os caminhos que mudam
  * etapa ou encerram (issue #1536).
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * `customFieldSchema.required` existia e não obrigava nada: aparecia como
- * asterisco no editor de ficha e nenhum caminho de escrita o consultava. Dá
- * para mover um negócio para "Proposta enviada" sem a data prevista, e fechá-lo
- * como perdido sem dizer de quem — a métrica de ganho e de concorrência nasce
- * vazia. O motivo da perda já tinha regra (issue #917, `motivo-da-perda.ts`);
- * isto é a generalização daquele padrão para QUALQUER campo declarado.
- *
- * ─── Uma função, seis caminhos ─────────────────────────────────────────────
- *
- * `validaCamposExigidos` é a ÚNICA decide-exigência do servidor. Quem a chama:
- *
- *   - `POST /api/v1/leads/[id]/move`  (arrasto no quadro)
- *   - `POST /api/v1/leads/bulk`       (movimento em lote)
- *   - `lib/leads/encerramento.ts`     (botão ganhar/perder, `/win`, `/lose`,
- *                                      clone da origem, `crm_close_demand`,
- *                                      ação `create_or_move_lead` no fecho)
- *   - `moveLeadHandler`               (MCP `crm_move_lead_stage`, ações)
- *
- * Duas respostas desta função divergiram no passado e por isso a decisão mora
- * num módulo só: uma rota que exigia e outra que não exigia é o mesmo defeito
- * da #917 com outro nome.
- *
- * ─── O que conta como preenchido ───────────────────────────────────────────
- *
- * Valor ausente é `undefined`, `null`, string em branco (depois de aparar) e
- * array vazio. `false` e `0` são RESPOSTAS e passam — uma checkbox respondida
- * "não" e um valor zero foram preenchidos; tratá-los como vazios faria um
- * booleano exigido ser impossível de satisfazer. `NaN`/`""` de número caem na
- * string/ausência conforme o valor gravado.
- *
- * ─── Compatibilidade ───────────────────────────────────────────────────────
- *
- * Um funil SEM `obrigatorio_em` num campo devolve `faltando: []` para qualquer
- * destino — é a regressão que o critério de aceite nº 3 veda: o comportamento de
- * hoje tem de sobreviver byte a byte. `required: true` (o asterisco antigo)
- * NÃO entra nesta decisão: ele continua significando "destaque no formulário".
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -53,18 +14,6 @@ import type { CustomFieldDef } from "@/lib/schemas/settings";
 /**
  * `crm_pipelines.settings` do funil do lead — a carga que TODOS os caminhos
  * fazem antes de validar.
- *
- * ⚠️ FAIL-OPEN, e por decisão escrita: settings indisponível (erro de rede,
- * dublê de teste que não serve a tabela, id malformado) devolve `null`, que
- * valida como "nada exigido". A exigência é opt-in por configuração de funil,
- * e uma janela sem ela deixa o sistema como era ANTES desta issue; derrubar o
- * arrasto ou o encerramento porque a LEITURA das configurações falhou trocaria
- * um dado incompleto por uma operação impossível — e o caminho do "nada mudou"
- * é justamente o que o critério de aceite nº 3 manda preservar.
- *
- * Em erro de `error` (não-exceção) também não há 500 aqui: quem decide se a
- * escrita pode acontecer é quem chama `validaCamposExigidos`, e esta função só
- * traz o que o funil declarou.
  */
 export async function settingsDoFunil(
   supabase: SupabaseClient,
@@ -90,9 +39,7 @@ export interface CampoFaltando {
   rotulo: string;
   /**
    * O tipo do campo (`text`, `date`, `select`…) e as opções de um `select` —
-   * ADITIVO ao contrato `{chave, rotulo}` da issue: a tela do diálogo precisa
-   * dele para renderizar o input certo (uma data pede calendário, um select
-   * pede as opções cadastradas). Quem só lê `chave`/`rotulo` não muda nada.
+   * ADITIVO ao contrato `{chave, rotulo}` da issue:
    */
   tipo?: CustomFieldDef["type"];
   opcoes?: { value: string; label: string }[];
@@ -118,36 +65,22 @@ interface EntradaDeCampos {
   destino: DestinoDaEscrita;
   /**
    * O motivo de ganho que esta escrita traz (rota `/win`, `crm_close_demand`).
-   * Vem separado porque ele NÃO mora em `custom_fields`: é coluna própria
-   * (`crm_leads.won_reason`) e o lead recém-lido ainda não o tem.
+   * Vem separado porque ele NÃO mora em `custom_fields`:
    */
   motivoDeGanho?: string | null;
   /**
    * Os valores que a escrita TRAZ junto (o diálogo de campos obrigatórios
-   * reenvia o move com eles — issue #1536). A validação olha o VALOR
-   * COMBINADO (`lead.custom_fields` + propostos), senão a segunda tentativa
-   * cairia na mesma recusa da primeira: o lead ainda não foi gravado.
+   * reenvia o move com eles — issue #1536).
    */
   customFieldsPropostos?: Record<string, unknown> | null;
   /**
    * As chaves de campo `file` que TÊM anexo em `crm_lead_attachments` (#3229) —
-   * de `camposComAnexo()`. Campo de arquivo não se lê de `custom_fields`: a
-   * lista lá seria uma segunda fonte, e um `custom_fields` forjado passaria a
-   * régua sem arquivo nenhum. Ausente = nenhum anexo — e por isso a CRIAÇÃO
-   * precisa da opção abaixo: o negócio que ainda vai nascer não tem como ter
-   * anexo, e sem `semAnexosAinda` a exigência vira impossibilidade (#3433).
+   * de `camposComAnexo()`. Campo de arquivo não se lê de `custom_fields`:
    */
   camposComAnexo?: ReadonlySet<string> | null;
   /**
    * A CRIAÇÃO de um negócio: o anexo é do negócio (`crm_lead_attachments.lead_id`)
-   * e só pode ser enviado DEPOIS que ele existe, então o campo `file` não é
-   * cobrado aqui (#3433). Volta a ser cobrado no próximo move, no lote ou no
-   * fechamento, onde o servidor lê os anexos de verdade (`camposComAnexo`).
-   *
-   * Só os caminhos de criação passam esta opção (`createLeadHandler` e o
-   * `NewLeadDialog`). Ela é explícita de propósito: um padrão "ausente = pula"
-   * teria afrouxado o move em silêncio, que é o caminho em que o arquivo PODE
-   * existir.
+   * e só pode ser enviado DEPOIS que ele existe, então o campo `file` não é …
    */
   semAnexosAinda?: boolean;
 }
@@ -160,17 +93,7 @@ function valorPreenchido(valor: unknown): boolean {
   return true;
 }
 
-/**
- * Quais campos `file` exigíveis deste funil têm anexo neste negócio (#3229).
- *
- * Só consulta quando o funil TEM campo de arquivo com `obrigatorio_em`: todo
- * funil sem ele (o caso comum) não paga a ida ao banco. `organization_id` vai
- * explícito porque metade dos chamadores usa o cliente admin.
- *
- * Falha FECHADA: sem a leitura, o campo conta como vazio e a escrita é
- * recusada com a lista do que falta — melhor pedir o anexo de novo do que
- * mover o negócio sem o documento que o funil exige.
- */
+/** Quais campos `file` exigíveis deste funil têm anexo neste negócio (#3229). */
 export async function camposComAnexo(
   supabase: SupabaseClient,
   settings: unknown,
@@ -203,14 +126,7 @@ function settingsComoRecord(settings: unknown): Record<string, unknown> {
     : {};
 }
 
-/**
- * O campo é exigido NESTE destino? — a régua de `obrigatorio_em`.
- *
- * `etapas` compara por ID (a mesma comparação que a tela faz ao montar o
- * diálogo); `ao_ganhar`/`ao_perder` valem para a escrita que fecha o negócio.
- * Um campo sem `obrigatorio_em` nunca é exigido — este é o caminho da
- * compatibilidade, e é o mais comum: todo funil instalado hoje está aqui.
- */
+/** O campo é exigido NESTE destino? — a régua de `obrigatorio_em`. */
 function campoExigidoNoDestino(
   campo: CustomFieldDef,
   destino: DestinoDaEscrita,
@@ -223,24 +139,7 @@ function campoExigidoNoDestino(
   return false;
 }
 
-/**
- * OS CAMPOS QUE ESTE DESTINO EXIGE — a lista, não o veredito.
- *
- * É o recorte que a régua de baixo percorre, e é a MESMA pergunta que a TELA
- * precisa fazer para saber o que desenhar (issue #3038): o `NewLeadDialog`
- * monta o formulário com esta lista em vez de reimplementar `obrigatorio_em`
- * — duas cópias da regra divergiriam, e a tela voltaria a esconder um campo
- * que o servidor cobra.
- *
- * Campo do CONTATO (issue #2791) fica de fora: ele nem aparece no card, e o
- * valor mora em `contacts.custom_fields` — exigi-lo numa etapa do funil
- * barraria o negócio por um campo que a tela do funil não mostra. Marcas de
- * `obrigatorio_em` num campo `contato` são inertes.
- *
- * A VISIBILIDADE (`mostrar_quando`, #2728) NÃO é decidida aqui: ela depende dos
- * valores, e quem os tem em mãos é a régua (a lista de `faltando`) e o
- * `CustomFieldsEditor` no formulário.
- */
+/** OS CAMPOS QUE ESTE DESTINO EXIGE — a lista, não o veredito. */
 export function camposExigidosNoDestino(
   settingsDoFunil: unknown,
   destino: DestinoDaEscrita,
@@ -252,12 +151,7 @@ export function camposExigidosNoDestino(
 
 /**
  * Devolve o que FALTA para esta escrita poder acontecer — nunca decide se a
- * escrita acontece (quem escreve é quem chama, e a recusa é 422 com esta lista
- * em `details.faltando`).
- *
- * A lista sai em ordem de cadastro dos campos, com `chave` (o que o PATCH do
- * dossiê espera) e `rotulo` (o que a pessoa lê): a tela monta o diálogo só com
- * o que falta, e a IA devolve os dois ao modelo para ele perguntar ao cliente.
+ * escrita acontece (quem escreve é quem chama, e a recusa é 422 com esta lista …
  */
 export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos {
   const faltando: CampoFaltando[] = [];
@@ -273,15 +167,10 @@ export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos
   // Escopo (só campo do NEGÓCIO) e destino (`obrigatorio_em`) são filtrados
   // pelo recorte compartilhado com a tela — ver `camposExigidosNoDestino`.
   for (const campo of camposExigidosNoDestino(settings, entrada.destino)) {
-    // O campo OCULTO pela condição não é cobrado (issue #2728): quem não o
-    // vê na ficha não tem como preenchê-lo, e barar a escrita por um campo
-    // que a tela escondeu transformaria "esconder" em "travar". O valor que
-    // ele já tinha continua no lead — esta função só decide se PERGUNTA.
+    // O campo OCULTO pela condição não é cobrado (issue #2728):
     if (!visiveis.has(campo.key)) continue;
     // A CRIAÇÃO não cobra o arquivo (#3433): o anexo é do negócio que ainda vai
-    // nascer. Sem esta linha o campo `file` conta sempre como vazio na criação
-    // (não há `camposComAnexo` para ler) e a etapa que exige documento vira
-    // impossível de entrar — nem pela tela, nem pela API, nem pela captação.
+    // nascer.
     if (campo.type === "file" && entrada.semAnexosAinda) continue;
     const preenchido =
       campo.type === "file"
@@ -297,8 +186,7 @@ export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos
   }
 
   // O MOTIVO DE GANHO NATIVO (issue #1536): coluna própria, lista própria,
-  // opt-in por funil. Sem `won_reason_required` no settings ele nunca entra —
-  // de novo, o caminho do "nada mudou" é o padrão.
+  // opt-in por funil.
   if (
     entrada.destino.desfecho === "won" &&
     settings.won_reason_required === true &&
@@ -312,8 +200,7 @@ export function validaCamposExigidos(entrada: EntradaDeCampos): VereditoDeCampos
 
 /**
  * A recusa pronta, no idioma pedido — o texto que todas as rotas devolvem.
- * A lista de faltando vai no `details`, nunca na frase: a frase é para quem
- * lê no toast, o `details` é para quem programa contra a API.
+ * A lista de faltando vai no `details`, nunca na frase:
  */
 export function recusaDeCamposObrigatorios(
   faltando: CampoFaltando[],
@@ -337,14 +224,6 @@ export function recusaDeCamposObrigatorios(
 /**
  * O motivo de ganho está no vocabulário do funil? — espelho de
  * `recusaDeMotivoForaDoVocabulario`, com DUAS diferenças honestas:
- *
- * 1. Não há trigger para o ganho no banco (a CHECK `crm_leads_lost_reason_required`
- *    é só da perda), então quem aplica é esta função, no servidor.
- * 2. Sem `settings.won_reasons` cadastrado o motivo é TEXTO LIVRE — a lista
- *    amplia quando existe, e não existe por padrão. Exigir lista vazia seria
- *    tornar `won_reason_required` impossível de satisfazer.
- *
- * Devolve `null` quando não há o que recusar (sem motivo, ou motivo aceito).
  */
 export function recusaDeMotivoDoGanho(input: {
   motivo?: string | null;

@@ -1,35 +1,4 @@
-/**
- * QUANDO UM HUMANO DESFAZ O QUE A IA FEZ (spec 17 passo 5).
- *
- * ═══ O INVARIANTE 7 DO SISTEMA VIVO ═══
- *
- * "Toda decisão automática tem retorno que altera decisão futura." O passo 3 deu
- * ao assistente um limite; o passo 4 mostrou onde falta configuração. Nenhum dos
- * dois responde a pergunta que fecha o ciclo: **quando ele erra, o que muda no
- * sistema?**
- *
- * Sem isto, o produto tem caminho (invariante 1) e não tem ciclo. A IA erra do
- * mesmo jeito amanhã, e o dono corrige de novo — para sempre, em silêncio.
- *
- * ═══ O QUE CONTA COMO CORREÇÃO ═══
- *
- * Um humano mover um card que **a IA moveu por último**. Não é qualquer
- * movimentação humana: o dono reorganizar o funil dele não diz nada sobre o
- * assistente.
- *
- * Duas formas, e as duas contam:
- *
- *  - **devolução** — o humano põe o card de volta na etapa de onde a IA o tirou.
- *    É o sinal mais forte: "esse movimento estava errado";
- *  - **redirecionamento** — o humano manda para OUTRA etapa. Também é correção
- *    ("não era ali"), e ignorá-la perderia metade do sinal.
- *
- * ═══ O QUE NÃO CONTA, E POR QUÊ ═══
- *
- * Se a última movimentação foi de outro humano, mexer no card é trabalho normal
- * de equipe. Contar isso como "a IA errou" inflaria o número com ruído — e um
- * indicador que sobe sem causa é um indicador que se aprende a ignorar.
- */
+/** QUANDO UM HUMANO DESFAZ O QUE A IA FEZ (spec 17 passo 5). */
 
 /** Uma movimentação já registrada na timeline do negócio. */
 export interface MovimentoRegistrado {
@@ -55,13 +24,7 @@ export type VereditoDaCorrecao =
       agentId: string | null;
     };
 
-/**
- * Este movimento humano corrige o último movimento da IA?
- *
- * Função pura: o chamador traz o histórico. É o que permite testar todos os
- * casos sem banco, e é o que mantém a regra num lugar só quando houver um
- * segundo caminho de movimentação.
- */
+/** Este movimento humano corrige o último movimento da IA? */
 export function ehCorrecaoDeMovimentoDaIa(entrada: {
   /** Movimentos anteriores do MESMO negócio, do mais recente para o mais antigo. */
   anteriores: readonly MovimentoRegistrado[];
@@ -74,8 +37,7 @@ export function ehCorrecaoDeMovimentoDaIa(entrada: {
   if (!ultimo) return { ehCorrecao: false, motivo: "sem_movimento_anterior" };
 
   // Só o ÚLTIMO movimento importa. Se a IA moveu, um humano ajustou, e outro
-  // humano ajusta de novo, o segundo ajuste é sobre o trabalho do primeiro
-  // humano — não sobre o da IA.
+  // humano ajusta de novo, o segundo ajuste é sobre o trabalho do primeiro …
   if (ultimo.actorKind !== "ai") return { ehCorrecao: false, motivo: "anterior_nao_foi_a_ia" };
 
   // Movimento que termina onde já estava não é correção de nada.
@@ -94,9 +56,7 @@ export function ehCorrecaoDeMovimentoDaIa(entrada: {
   };
 }
 
-// ---------------------------------------------------------------------------
 // O AGREGADO — o sinal só vira decisão quando alguém consegue LER
-// ---------------------------------------------------------------------------
 
 export interface CorrecaoRegistrada {
   etapaDaIa: string;
@@ -112,14 +72,7 @@ export interface EtapaCorrigida {
   redirecionamentos: number;
 }
 
-/**
- * Onde o assistente mais erra.
- *
- * Uma linha por etapa, ordenada pela que mais foi corrigida. É a forma que
- * responde "e daí?" (invariante 5): "12 correções" não muda nada; "12 correções
- * em Qualificando, 11 delas devoluções" diz que o assistente está qualificando
- * cedo demais, e o dono sabe o que ajustar.
- */
+/** Onde o assistente mais erra. */
 export function ondeAIaMaisErra(correcoes: readonly CorrecaoRegistrada[]): EtapaCorrigida[] {
   const porEtapa = new Map<string, EtapaCorrigida>();
   for (const c of correcoes) {

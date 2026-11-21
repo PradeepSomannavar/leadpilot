@@ -1,35 +1,4 @@
-/**
- * As quatro formas de UM HUMANO intervir num follow-up em andamento.
- *
- * Antes disto, a fila oferecia exatamente uma ação: cancelar. Cancelar é porta
- * de saída, não intervenção — quem quisesse segurar o fluxo por dois dias tinha
- * de matá-lo e perder a caminhada, e quem quisesse só empurrar o próximo passo
- * não tinha o que fazer. Pausar, retomar, adiar e pular são o que faltava para
- * o invariante "nenhuma demanda sem próximo passo" valer também na direção
- * humano→IA.
- *
- * ═══ A CORRIDA CONTRA O MOTOR ═══
- *
- * O worker pode estar com este enrollment reclamado (`claimed_until` no futuro)
- * no instante em que a pessoa clica. Duas escritas concorrentes sobre a mesma
- * linha e a última vence: se o humano pausar no meio de um tick, o
- * `updateEnrollment` do engine sobrescreve a pausa com `status:'active'` e o
- * fluxo continua andando — a tela diria "pausado" sobre um follow-up que está
- * mandando mensagem.
- *
- * A defesa é a GUARDA OTIMISTA de `aplicaPatchComGuarda`: o UPDATE só casa se o
- * status ainda for o que foi lido E o enrollment não estiver reclamado. Zero
- * linhas afetadas não é sucesso silencioso — vira 409 com o motivo relido do
- * banco. É "falhar fechado na ação, aberto na informação": na dúvida não age, e
- * nunca esconde de quem clicou o que aconteceu.
- *
- * ⚠️ A OUTRA METADE DA CORRIDA MORA NO `turn-bridge.ts`. Um turno de envio ou de
- * classificação pode terminar DEPOIS da pausa e trazer um resultado calculado
- * antes dela. Lá o descarte é por lista de status, e a lista era negativa
- * ("estes não avançam") — desenho em que todo estado NOVO passa por omissão. Ela
- * virou positiva ("só `active` e `waiting_reply` avançam") no mesmo commit desta
- * entrega; sem isso, a pausa seria desfeita em silêncio pelo turno atrasado.
- */
+/** As quatro formas de UM HUMANO intervir num follow-up em andamento. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
@@ -64,18 +33,9 @@ export function podeAdiarOuPular(status: string): boolean {
   return (STATUS_COM_RELOGIO as readonly string[]).includes(status);
 }
 
-// ---------------------------------------------------------------------------
 // As regras, puras
-// ---------------------------------------------------------------------------
 
-/**
- * Quanto ainda faltava de espera no instante em que a pausa começou.
- *
- * Congelar o RESTANTE (e não a data de acordar) é o que faz a retomada honrar o
- * fluxo: pausar por uma semana um follow-up que ia falar em 4h devolve 4h de
- * espera, não uma rajada imediata. Já vencido devolve 0 — retomar deve acordar
- * na hora, que é o que teria acontecido se ninguém tivesse pausado.
- */
+/** Quanto ainda faltava de espera no instante em que a pausa começou. */
 export function restanteDaEspera(nextEvalAt: string | null, agora: Date): number {
   if (!nextEvalAt) return 0;
   const t = Date.parse(nextEvalAt);
@@ -88,16 +48,7 @@ export interface PayloadDaPausa {
   restante_ms?: unknown;
 }
 
-/**
- * Para onde a retomada devolve o enrollment.
- *
- * Lê o evento da pausa vigente — o mesmo desenho do `handoff_paused`, que já
- * guarda `prior_status` no payload em vez de gastar uma coluna. Evento ausente
- * (pausa gravada e evento perdido no fire-and-forget) NÃO trava a retomada:
- * volta como `active` agora, que é o estado seguro — o motor reavalia o nó e
- * decide de novo. Travar aqui deixaria o follow-up preso para sempre por causa
- * de uma linha de log que faltou.
- */
+/** Para onde a retomada devolve o enrollment. */
 export function retomadaApos(
   payload: PayloadDaPausa | null,
   agora: Date,
@@ -121,14 +72,7 @@ export interface SaidaDoNo {
   quando: string;
 }
 
-/**
- * Por onde o "pular este passo" segue.
- *
- * Um nó pode ter várias saídas (o `ai_classify` tem uma por classe), e escolher
- * a de maior prioridade no automático seria decidir pelo operador o rumo do
- * atendimento — a tela pergunta. Com saída única, perguntar seria burocracia; com
- * várias, `escolha_necessaria` devolve as opções para a tela oferecer.
- */
+/** Por onde o "pular este passo" segue. */
 export function escolheSaida(
   edges: FlowEdge[],
   from: string,
@@ -172,20 +116,14 @@ export function validaAdiamento(iso: string, agora: Date): ValidacaoDoAdiamento 
   return { ok: true, quando: new Date(t) };
 }
 
-// ---------------------------------------------------------------------------
 // A execução
-// ---------------------------------------------------------------------------
 
 export interface DepsDaIntervencao {
   /** Client da SESSÃO do humano: a RLS continua valendo sobre o enrollment. */
   supabase: SupabaseClient;
   /**
    * Service role, e SÓ para a timeline do negócio. `fn_can_view_lead` pode
-   * esconder do usuário o negócio dono do contato (visibilidade por dono), e
-   * nesse caso a linha da timeline simplesmente não nasceria — a intervenção
-   * ficaria invisível para o próximo atendente justamente no caso em que ele
-   * mais precisa dela. A organização vem do JWT (`requireRole`), nunca do
-   * caminho nem do body, e toda query filtra por ela.
+   * esconder do usuário o negócio dono do contato (visibilidade por dono), e …
    */
   admin: SupabaseClient;
   orgId: string;
@@ -260,19 +198,7 @@ interface Patch {
   updated_at: string;
 }
 
-/**
- * O UPDATE que só acontece se o mundo não mudou desde a leitura.
- *
- * `.eq("status", ...)` fecha a corrida com qualquer outro escritor (o motor, o
- * reactivity, outra aba). `claimed_until` fecha a corrida com o TICK EM CURSO:
- * um enrollment reclamado está sendo processado, e o `updateEnrollment` do
- * engine vai escrever por cima em instantes.
- *
- * ⚠️ CONTAR AS LINHAS É A METADE QUE FALTA. Um UPDATE que não casa nada devolve
- * sucesso no PostgREST — a tela diria "pausado" e nada teria sido gravado. Por
- * isso `.select("id")` e a contagem: zero linhas é FALHA, com o motivo relido do
- * banco para a mensagem não ser um genérico.
- */
+/** O UPDATE que só acontece se o mundo não mudou desde a leitura. */
 async function aplicaPatchComGuarda(
   deps: DepsDaIntervencao,
   alvo: EnrollmentParaIntervir,
@@ -310,17 +236,7 @@ async function aplicaPatchComGuarda(
   };
 }
 
-/**
- * O passo no log do motor.
- *
- * `idempotency_key` fica NULO de propósito: a chave `${nó}:${passo}` pertence ao
- * dedup de replay do engine, e ocupá-la aqui faria a intervenção manual ser
- * confundida com um passo do motor. O índice único é parcial (`where
- * idempotency_key is not null`), então o nulo é livre.
- *
- * Falha vira log e não derruba a intervenção — o estado já mudou no banco, e
- * abortar por causa do registro deixaria o pior dos dois mundos.
- */
+/** O passo no log do motor. */
 async function registraEvento(
   deps: DepsDaIntervencao,
   alvo: EnrollmentParaIntervir,
@@ -344,16 +260,7 @@ async function registraEvento(
   }
 }
 
-/**
- * A intervenção na vida do NEGÓCIO, com autor humano.
- *
- * Um atendente pausar o follow-up de um lead é informação que o próximo
- * atendente precisa ver no card — e que o AGENTE precisa ver ao retomar, para
- * não reagendar o que uma pessoa acabou de segurar. Mesma regra de linha
- * (`buildLeadActivityRow`) e mesmo par "falha baixo, mas falha contada" do
- * `retorno-crm.ts`: sem negócio a que ancorar, não há linha possível
- * (`lead_id` é NOT NULL) e o que resta é registrar que o rastro não coube.
- */
+/** A intervenção na vida do NEGÓCIO, com autor humano. */
 async function registraNaTimeline(
   deps: DepsDaIntervencao,
   alvo: EnrollmentParaIntervir,
@@ -625,8 +532,7 @@ export async function pulaPassoDoEnrollment(
       status: "active",
       next_eval_at: agoraIso,
       // O passo é CONSUMIDO. Sem isto, o dedup do engine (`${nó}:${passo}`) e o
-      // `resolveWaitPhase` (que olha o passo anterior NESTE nó) leriam a chegada
-      // ao destino como se fosse a segunda visita ao passo antigo.
+      // `resolveWaitPhase` (que olha o passo anterior NESTE nó) leriam a chegada …
       steps_taken: alvo.steps_taken + 1,
       claimed_until: null,
       updated_at: agoraIso,

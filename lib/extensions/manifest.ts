@@ -74,8 +74,7 @@ export type ExtensionManifest = {
   };
   /**
    * A configuração padrão da organização. O perfil de DADOS não tem card para configurar, então
-   * vem vazia — e o tipo diz isso, em vez de o schema aceitar uma forma que o tipo nega. O par
-   * perfil↔forma é amarrado no `superRefine` do schema.
+   * vem vazia — e o tipo diz isso, em vez de o schema aceitar uma forma que o tipo nega.
    */
   configuration: ExtensionConfiguration | Record<string, never>;
   contributions: {
@@ -96,15 +95,9 @@ export type CatalogEntry = Pick<
   ExtensionManifest,
   "publisher" | "name" | "version" | "license" | "host_api" | "display" | "permissions"
 > & { sha256: string; byte_length: number   /**
-   * Metadado de LOJA. Mora aqui, e não no manifesto, por duas razões que se somam
-   * (ADR-0003, D3): a spec recusa URL dentro do pacote — um endereço clicável vindo de
-   * terceiro, renderizado na tela de quem instalou, é porta de engano —, e o manifesto é
-   * validado por conjunto fechado no banco (migration 0271), onde cada campo novo seria
-   * uma migration. O catálogo é o artefato que NÓS revisamos antes de publicar, então a
-   * autoria passa a ser afirmada por quem revisou, não por quem enviou.
-   *
-   * Todos opcionais: um catálogo escrito antes destes campos continua válido.
-   */
+ * Metadado de LOJA. Mora aqui, e não no manifesto, por duas razões que se somam
+ * (ADR-0003, D3):
+ */
   publisher_label?: string;
   homepage?: string;
   repository?: string;
@@ -150,8 +143,7 @@ const iconSchema = z.enum(["ListChecks", "BookOpen", "Lightbulb"]);
 
 /**
  * URL de loja: só aparece no CATÁLOGO revisado, nunca no pacote. `https` obrigatório,
- * sem credencial embutida e sem fragmento — o link vai para a tela de alguém, e um
- * `user:senha@` ali é phishing com a nossa cara.
+ * sem credencial embutida e sem fragmento — o link vai para a tela de alguém, e um …
  */
 const httpsUrlSchema = z
   .string()
@@ -205,9 +197,7 @@ export const configurationSchema = z
 
 /**
  * Era uma tupla de um elemento. Virou lista para o pacote poder pedir mais de uma porta
- * (ADR-0003) — e continua fechada: `z.enum` recusa qualquer nome fora do vocabulário.
- * Sem repetição, porque a tela mostra estas linhas a quem vai aceitar a extensão, e um
- * item duplicado ali lê como duas permissões diferentes.
+ * (ADR-0003) — e continua fechada:
  */
 const permissionsSchema = z
   .array(z.enum(EXTENSION_PERMISSIONS))
@@ -218,9 +208,7 @@ const permissionsSchema = z
   });
 const dependenciesSchema: z.ZodType<[]> = z.tuple([]);
 
-/** Os objetos declarados. O vocabulário de tipos é FECHADO e espelha o do compilador no banco:
- * `fn_modulo_dados_compilar` levanta `modulo_tipo_de_campo_desconhecido` para qualquer outro valor,
- * e um tipo que passasse aqui e morresse lá daria recibo de instalação sem tabela. */
+/** Os objetos declarados. O vocabulário de tipos é FECHADO e espelha o do compilador no banco: */
 const objetosDeclaradosSchema = z
   .object({
     mode: z.literal("declarado"),
@@ -451,8 +439,7 @@ function isJsonbSafeString(value: string) {
 
 /**
  * JSONB já perdeu os bytes e a notação numérica do documento admitido. Esta validação
- * conserva os limites estruturais do parser externo sem fabricar um novo teto de transporte
- * a partir de `JSON.stringify`.
+ * conserva os limites estruturais do parser externo sem fabricar um novo teto de transporte …
  */
 function validateSnapshotStructure(root: unknown) {
   const pending: Array<{ value: unknown; containerDepth: number }> = [
@@ -525,15 +512,7 @@ function validateSnapshotStructure(root: unknown) {
   }
 }
 
-/**
- * O manifesto tem configuração de CARD, ou veio vazio (perfil de dados)?
- *
- * Existe como type guard, e não como `"density" in configuration` no ponto de uso, porque
- * `Record<string, never>` tem índice genérico: o `in` casa com qualquer chave e o TypeScript NÃO
- * estreita a união. O primeiro conserto que eu tentei fazia exatamente isso e o `tsc` continuou
- * reprovando — com a mensagem igual, no mesmo lugar, o que é a assinatura de conserto que não tocou
- * a causa.
- */
+/** O manifesto tem configuração de CARD, ou veio vazio (perfil de dados)? */
 export function temConfiguracaoDeCard(
   configuration: ExtensionManifest["configuration"],
 ): configuration is ExtensionConfiguration {

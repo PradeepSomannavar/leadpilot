@@ -1,20 +1,6 @@
 /**
  * Doc 301 = B: no modo ASSISTIDO, quando quem mexe é a IA, a automação não fala
  * com o cliente sozinha.
- *
- * O modo assistido promete "nada sai sem alguém aprovar". O Operador passou a
- * organizar o card também no assistido (#4319), e mover o card dispara as
- * automações da etapa — algumas mandam WhatsApp, e-mail, mensagem da IA ou
- * inscrevem numa sequência. Essas quatro — e o webhook de saída, que pode
- * falar com o cliente por um servidor externo — ficam PARADAS; o resto da regra
- * (etiqueta, tarefa, aviso à equipe) roda como sempre. A Central ganha um aviso
- * com o que ficou parado, e quem pode disparar decide.
- *
- * QUEM marca o evento é o emissor, no momento da ação: o ator `ai_agent` leva
- * `operation_mode: "assisted"` (montado em `lib/agent-engine/edge/crm/mcp-tools.ts`)
- * e o handler grava `actor_operation_mode` no `metadata`. A marca é do momento:
- * trocar o agente para automático depois não solta o que já ficou parado.
- * Evento sem a marca (pessoa, automático, sistema) segue exatamente como antes.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -24,11 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 
-/**
- * As ações que falam com o cliente — a lista do doc 301, mais `call_webhook`:
- * o servidor externo que recebe o webhook pode mandar mensagem ao cliente, e
- * o motor não tem como saber que não manda. Na dúvida, espera aprovação.
- */
+/** As ações que falam com o cliente — a lista do doc 301, mais `call_webhook`: */
 export const ACOES_QUE_FALAM_COM_O_CLIENTE: readonly string[] = [
   "send_whatsapp_message",
   "send_email",
@@ -45,8 +27,7 @@ export const REF_DO_AVISO_DE_PARADA = "automation_rule_run";
 
 /**
  * O ator leva a marca? A IA no assistido, ou a regra que rodou por causa dela
- * (marca HERDADA, `marcaHerdadaDoEvento`) — sem a herança, a regra A que só
- * move o card emitia um evento limpo, e o que vem depois dele saía.
+ * (marca HERDADA, `marcaHerdadaDoEvento`) — sem a herança, a regra A que só …
  */
 function atorNoAssistido(actor: Actor): boolean {
   return (actor.type === "ai_agent" || actor.type === "webhook_source") && actor.operation_mode === "assisted";
@@ -59,11 +40,7 @@ export function marcaDoAssistido(actor: Actor): { actor_operation_mode?: "assist
 
 /**
  * O cabeçalho que leva a marca até o GATILHO do banco. `lead.won`, `lead.lost`,
- * `lead.reopened` e `lead.assigned` só nascem de `fn_emit_event_on_lead_change`
- * (o `emit_event` os recusa vindos do app), e o gatilho não vê o ator — vê a
- * requisição: o PostgREST expõe os cabeçalhos em `request.headers`. Mandar o
- * cabeçalho só deixa a automação MAIS contida (o que fala com o cliente espera
- * aprovação); por isso um cliente que o forje não ganha nada.
+ * `lead.reopened` e `lead.assigned` só nascem de `fn_emit_event_on_lead_change` …
  */
 export const CABECALHO_DO_ASSISTIDO = "x-actor-operation-mode";
 
@@ -83,8 +60,7 @@ export function marcaHerdadaDoEvento(row: Pick<EventRow, "metadata"> | null | un
 
 /**
  * A ação fica parada? As da lista, e a `ai_decide` quando ALGUMA opção
- * dela é uma delas: o `execute` da decisão chama o executor da opção
- * escolhida direto (`actions/ai-decide.ts`), por fora deste laço.
+ * dela é uma delas:
  */
 export function acaoFicaParada(
   row: Pick<EventRow, "metadata">,
@@ -115,19 +91,14 @@ const NOME_DA_ACAO: Record<string, string> = {
 
 /**
  * A Central mostra título e corpo como foram gravados (nunca passam por `t()`
- * na tela), então o aviso nasce no idioma da ORGANIZAÇÃO — o mesmo padrão do
- * aviso de etapa (`lib/leads/aviso-de-etapa.handler.ts`).
+ * na tela), então o aviso nasce no idioma da ORGANIZAÇÃO — o mesmo padrão do …
  */
 async function idiomaDaOrganizacao(admin: SupabaseClient, organizationId: string): Promise<Idioma> {
   const { data } = await admin.from("organizations").select("locale").eq("id", organizationId).maybeSingle();
   return normalizarIdioma((data as { locale?: string | null } | null)?.locale);
 }
 
-/**
- * Abre o aviso na Central. Fire-and-forget como os outros avisos do motor: um
- * aviso que não entra não desfaz o que a regra já fez — mas vira log de erro,
- * porque sem ele a mensagem parada fica invisível.
- */
+/** Abre o aviso na Central. Fire-and-forget como os outros avisos do motor: */
 export async function avisarAcoesParadas(
   admin: SupabaseClient,
   entrada: { organizationId: string; ruleName: string; runId: string; tipos: readonly string[] },
@@ -159,8 +130,7 @@ export async function avisarAcoesParadas(
 
 /**
  * O aviso da SEQUÊNCIA parada: o gatilho de follow-up por etapa ou por negócio
- * novo não inscreveu porque a IA mexeu no modo assistido. Sem botão de disparo:
- * quem quiser inscreve pelo painel do contato, que já faz isso.
+ * novo não inscreveu porque a IA mexeu no modo assistido.
  */
 export async function avisarSequenciaParada(
   admin: SupabaseClient,

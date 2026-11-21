@@ -1,68 +1,9 @@
 /**
  * O DESTINO DINÂMICO da ação `assign_owner` (#3804) — QUEM recebe, quando a
  * pessoa não está escrita na regra.
- *
- * ─── O problema ────────────────────────────────────────────────────────────
- *
- * Quem faz o pós-venda é o vendedor que fez a venda, e isso muda de negócio
- * para negócio. Com o destino escolhido NA REGRA (pessoa fixa ou rodízio), a
- * agência que tem carteira por vendedor precisa de uma automação por pessoa — ou
- * entrega o pós-venda de todos para uma pessoa só. As duas saídas erram.
- *
- * ─── O CONTRATO (é ele que a #3803 vai reusar) ─────────────────────────────
- *
- *   `resolverDestinoDoAtribuir(negocio, contato, config, recusados?, conversa?)`
- *     → `{ user_id, motivo, descartes }`
- *
- * É uma função PURA: nada de banco, de relógio, de sessão. Tudo que ela sabe do
- * mundo chega pelos argumentos — a linha do negócio (`owner_user_id`,
- * `owner_kind`), a do contato (`carteira_user_id`) e a configuração da ação. A
- * conferência de VÍNCULO (é membro ativo? é `viewer`?) fica com quem chama, que
- * devolve o que recusou em `recusados`; a função então anda a cadeia. Assim a
- * mesma decisão serve ao aviso da #3803, que vai escolher entre o responsável da
- * conversa, o do negócio aberto e o dono da carteira — trocando só a lista de
- * `destinos`.
- *
- *   `user_id`  quem recebe. `null` = o banco escolhe (rodízio) ou ninguém.
- *   `motivo`   QUAL elo decidiu. É o que vai para a Atividade: sem isso a regra
- *              move o negócio e ninguém sabe por quê (a "caixa-preta" que a
- *              issue proíbe).
- *   `descartes` os elos tentados antes, e por que cada um não serviu
- *              (`ausente`, `id_invalido`, `recusado`). `[]` quando o primeiro
- *              elo já resolveu.
- *
- * ─── Os modos ─────────────────────────────────────────────────────────────
- *
- *   `{ user_id }` / `{ modo: "fixo", user_id }`  a pessoa de sempre.
- *   `{ modo: "rodizio", fila }`                  o rodízio de sempre (#2041).
- *   `{ modo: "destino", destinos, fallback }`    o modo desta issue: a cadeia na
- *                                                ordem de `destinos` e, quando
- *                                                nenhum serve, o `fallback`
- *                                                (pessoa fixa OU rodízio).
- *
- * Nada aqui muda o desfecho de quem não usa o modo novo: as regras gravadas
- * antes desta entrega têm `user_id` e/ou `modo` reconhecidos como sempre.
- *
- * ─── O que a #3803 acrescentou, e por que foi só isto ──────────────────────
- *
- * O aviso no WhatsApp para o responsável precisa de um elo que a ação de
- * atribuir não tinha: o **responsável da CONVERSA** (é o vendedor que está com
- * o cliente agora, antes de qualquer negócio existir). A cadeia do aviso é
- * `responsavel_da_conversa → responsavel_do_negocio → dono_da_carteira`, e cada
- * elo devolve um `user_id`; o telefone de quem recebe é outro assunto, de quem
- * chama. Por isso aqui entraram só o candidato novo e a linha da conversa (5º
- * argumento, opcional) — a ordem, o descarte, a validação de id e a recusa por
- * vínculo continuam sendo os MESMOS de todos os chamadores. Duas
- * implementações da mesma regra divergiriam na primeira correção.
  */
 
-/**
- * Os destinos que a regra pode pedir, na ordem em que são tentados.
- *
- * `responsavel_da_conversa` só serve ao aviso de caso/proposta (#3803): a ação
- * de atribuir não o pede, mas ela é quem decide — e um elo que só existe numa
- * das duas cadeias é exatamente a segunda implementação que não deve nascer.
- */
+/** Os destinos que a regra pode pedir, na ordem em que são tentados. */
 export type CandidatoDoDestino =
   | "responsavel_da_conversa"
   | "responsavel_do_negocio"
@@ -96,13 +37,7 @@ export type DestinoResolvido = {
 export type NegocioDoDestino = { owner_user_id?: unknown; owner_kind?: unknown } | null | undefined;
 /** A linha do contato como `buildContext` a entrega. */
 export type ContatoDoDestino = { carteira_user_id?: unknown } | null | undefined;
-/**
- * A linha da conversa — o que o aviso do #3803 entrega a mais.
- *
- * `assignee_kind = 'agent'` é a IA atendendo: a conversa está "com o agente",
- * não com uma pessoa, e avisar um robô não existe. Mesma leitura de
- * `responsavelDoNegocio` para `owner_kind`.
- */
+/** A linha da conversa — o que o aviso do #3803 entrega a mais. */
 export type ConversaDoDestino =
   | { assigned_to_user_id?: unknown; assignee_kind?: unknown }
   | null
@@ -110,15 +45,7 @@ export type ConversaDoDestino =
 /** A configuração da ação, como veio do banco (pode ser de outra versão). */
 export type ConfigDoDestino = Record<string, unknown> | null | undefined;
 
-/**
- * A forma de um id de usuário — o mesmo `gen_random_uuid()` que as tabelas usam.
- *
- * Sem esta conferência, um `owner_user_id` que não é id (o número que uma
- * importação gravou, o `"sem-dono"` que alguém escreveu no card) iria para o
- * UPDATE e o Postgres derrubaria a ação inteira com `22P02`. O defeito não é do
- * dado torto: é atribuir a alguém que não existe, ou explodir em vez de cair no
- * fallback.
- */
+/** A forma de um id de usuário — o mesmo `gen_random_uuid()` que as tabelas usam. */
 const ID_DE_USUARIO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CANDIDATOS: readonly string[] = [
@@ -139,13 +66,7 @@ function registro(valor: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/**
- * O dono do card que disparou a regra.
- *
- * `owner_kind = 'agent'` é a IA: o card está com um agente, não com uma pessoa,
- * e "responsável do negócio" não pode virar "atribuir a um robô" — a ação grava
- * `owner_user_id`, então a IA simplesmente não é candidata.
- */
+/** O dono do card que disparou a regra. */
 function responsavelDoNegocio(negocio: NegocioDoDestino): unknown {
   const linha = registro(negocio);
   if (!linha) return null;
@@ -164,13 +85,7 @@ function donoDaCarteira(contato: ContatoDoDestino): unknown {
   return registro(contato)?.carteira_user_id ?? null;
 }
 
-/**
- * A resolução do destino — pura, sem banco, sem relógio (contrato no topo).
- *
- * `recusados` são os ids que quem chama já vetou (não é membro ativo, é
- * `viewer`). A função NÃO consulta vínculo: ela só pula o que foi recusado e
- * registra o motivo, para a decisão continuar testável sem dublê.
- */
+/** A resolução do destino — pura, sem banco, sem relógio (contrato no topo). */
 export function resolverDestinoDoAtribuir(
   negocio: NegocioDoDestino,
   contato: ContatoDoDestino,
@@ -178,8 +93,7 @@ export function resolverDestinoDoAtribuir(
   recusados: readonly string[] = [],
   /**
    * A conversa que disparou o aviso (#3803). Opcional e no FIM da lista de
-   * propósito: os chamadores do #3804 continuam com quatro argumentos e a
-   * assinatura que já está no main não muda de forma.
+   * propósito:
    */
   conversa: ConversaDoDestino = null,
 ): DestinoResolvido {
@@ -193,8 +107,7 @@ export function resolverDestinoDoAtribuir(
    */
   const aceitar = (elo: EloDoDestino, valor: unknown): string | null => {
     // Vazio é AUSENTE (o card não tem dono); qualquer outra coisa que não seja
-    // id é DADO TORTO (`id_invalido`) — a diferença importa para quem lê a
-    // Atividade: uma é o fluxo normal, a outra é o card para arrumar.
+    // id é DADO TORTO (`id_invalido`) — a diferença importa para quem lê a …
     const vazio = valor === null || valor === undefined || (typeof valor === "string" && valor.trim() === "");
     if (vazio) {
       descartes.push({ elo, motivo: "ausente" });

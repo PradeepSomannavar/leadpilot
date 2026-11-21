@@ -32,37 +32,18 @@ type ProvisionUser = {
 
 /**
  * De onde veio o provisionamento. A organização nasce igual nos dois casos — o
- * que muda é a linha de auditoria, e ela precisa distinguir "primeiro acesso
- * normal" de "primeiro acesso que precisou ser recuperado": a segunda é um
- * sintoma de que o caminho do signup falhou, e some no meio da primeira.
+ * que muda é a linha de auditoria, e ela precisa distinguir "primeiro acesso …
  */
 type ProvisionOptions = {
   source?: "signup" | "recovery";
   /**
    * De onde a pessoa está chegando — idioma da tela, fuso do navegador e o
-   * `Accept-Language`. O cadastro por e-mail as guarda no `user_metadata`
-   * (`signUp`); a entrada com Google as traz na URL de volta. As do metadado
-   * vencem as daqui, porque foram gravadas no momento em que a pessoa leu a tela.
-   * Ver `lib/auth/perfil-da-empresa-nova.ts`.
+   * `Accept-Language`.
    */
   pistas?: PistasDoCadastro;
 };
 
-/**
- * De qual organização esta pessoa é, se é de alguma — ou `null`.
- *
- * Existe separado de `ensureTenantForUser` porque há um caller que precisa
- * PERGUNTAR sem AGIR: a volta da entrada com Google (`app/auth/callback/route.ts`)
- * chega sem saber se aquilo é um primeiro acesso ou alguém voltando, e a
- * resposta muda tudo o que vem depois — travas de cadastro, convite,
- * provisionamento. Chamar `ensureTenantForUser` para descobrir seria agir antes
- * de decidir: quem entrasse sem convite numa instalação `so_convite` já teria
- * ganhado empresa antes de a política ser lida.
- *
- * Service role, como o resto do provisionamento: quem ainda não pertence a
- * organização nenhuma não enxerga `user_organizations` por RLS. O `user_id`
- * vem sempre do JWT já validado, nunca do corpo de uma requisição.
- */
+/** De qual organização esta pessoa é, se é de alguma — ou `null`. */
 export async function vinculoAtivo(userId: string): Promise<string | null> {
   const admin = createAdminClient();
 
@@ -75,12 +56,7 @@ export async function vinculoAtivo(userId: string): Promise<string | null> {
     .maybeSingle();
 
   // Erro NÃO vira `null`, pela mesma razão escrita em `vinculoVivo`, ~300 linhas
-  // abaixo: `null` já quer dizer "não pertence a organização nenhuma", e uma
-  // leitura que falhou não é a mesma coisa que um vínculo que não existe. Lido
-  // como equivalente, o soluço de leitura expulsa um membro de casa numa
-  // instalação `so_convite` e, numa instalação aberta, entrega organização nova
-  // a quem já tinha uma. Quem decide o que fazer com a falha é quem chama
-  // (`app/auth/callback/route.ts` degrada para falha FECHADA); aqui ela sobe alto.
+  // abaixo:
   if (error) {
     throw new Error(`provisioning: reading the active membership failed: ${error.message}`);
   }
@@ -88,18 +64,7 @@ export async function vinculoAtivo(userId: string): Promise<string | null> {
   return data?.organization_id ?? null;
 }
 
-/**
- * Provisiona o tenant de um usuário recém-confirmado via signup self-service:
- * cria a organização (status `active`, `onboarded_at` null → cai no onboarding)
- * e a membership `admin` do usuário.
- *
- * Idempotente: se o usuário já tem membership ativa (link de confirmação
- * clicado duas vezes, ou usuário que entrou antes por convite), não faz nada.
- *
- * Service role é intencional aqui — o usuário ainda não pertence a nenhuma org,
- * então RLS bloquearia os INSERTs. A fonte confiável é o JWT já validado por
- * `verifyOtp` no caller (nunca o body).
- */
+/** Provisiona o tenant de um usuário recém-confirmado via signup self-service: */
 export async function ensureTenantForUser(
   user: ProvisionUser,
   options: ProvisionOptions = {},
@@ -127,8 +92,7 @@ export async function ensureTenantForUser(
     : null;
 
   // Idioma, fuso e moeda de quem está chegando. Em `pt-BR` o perfil é só
-  // `{ locale: "pt-BR" }`, o mesmo valor do default da coluna: a empresa
-  // brasileira nasce exatamente como nascia.
+  // `{ locale: "pt-BR" }`, o mesmo valor do default da coluna:
   const meta = user.user_metadata ?? {};
   const perfil = perfilDaEmpresaNova({
     idioma:
@@ -143,8 +107,7 @@ export async function ensureTenantForUser(
   });
 
   // ponytail: check-then-insert tem janela de corrida se o mesmo link for
-  // confirmado 2x em paralelo (pior caso: org duplicada órfã). Advisory lock
-  // por user_id se isso aparecer na prática.
+  // confirmado 2x em paralelo (pior caso: org duplicada órfã).
   let org: { id: string; slug: string } | null = null;
   let idReservado = intencao?.organization_id ?? null;
   for (let attempt = 0; attempt < 3 && !org; attempt++) {
@@ -169,8 +132,7 @@ export async function ensureTenantForUser(
       throw new Error(`signup provisioning: org insert failed: ${error.message}`);
     } else if (idReservado) {
       // O 23505 pode ser do UUID reservado, não do slug: a mesma intenção já
-      // criou esta empresa (vínculo que falhou depois, ou confirmação clicada
-      // duas vezes). Repetir o mesmo id esgotaria as tentativas.
+      // criou esta empresa (vínculo que falhou depois, ou confirmação clicada …
       const reservada = await empresaDoIdReservado(admin, idReservado, user.id);
       if (reservada.tipo === "ja_vinculada") return { provisioned: false, organizationId: idReservado };
       if (reservada.tipo === "adotar") org = reservada.org;
@@ -216,8 +178,7 @@ type EmpresaDoIdReservado =
 
 /**
  * Quem ocupa o UUID que a intenção assinada reservou. Só a empresa criada por
- * ESTA pessoa e sem ninguém mais vinculado é retomada; qualquer outro dono faz
- * o provisionamento seguir sem o id reservado.
+ * ESTA pessoa e sem ninguém mais vinculado é retomada;
  */
 async function empresaDoIdReservado(
   admin: ReturnType<typeof createAdminClient>,
@@ -259,15 +220,7 @@ type ExternalProvisionInput = {
   requestId?: string;
 };
 
-/**
- * O marcador que prova que a organização nasceu DESTE provisionamento.
- *
- * O slug é determinístico, mas slug é um espaço compartilhado com o cadastro
- * pela tela: uma organização criada à mão com o mesmo slug não é "replay" — é
- * outra empresa, e devolver uma chave dela seria entregar os dados de alguém a
- * um sistema de fora. Por isso o reencontro exige o marcador, e sem ele a
- * resposta é conflito.
- */
+/** O marcador que prova que a organização nasceu DESTE provisionamento. */
 type MarcadorDeProvisionamento = { integration: string; external_id: string };
 
 export class ProvisionConflictError extends Error {
@@ -278,9 +231,7 @@ export class ProvisionConflictError extends Error {
 
 /**
  * Slug determinístico por (integração, id externo). O id externo entra por
- * HASH e não por `slugify`: `slugify` corta em 32 caracteres e junta
- * pontuação, então dois ids diferentes podiam cair no mesmo slug e um virar
- * "replay" do outro.
+ * HASH e não por `slugify`:
  */
 export function slugDoProvisionamento(integration: string, externalId: string): string {
   const hash = createHash("sha256").update(externalId).digest("hex").slice(0, 16);
@@ -289,9 +240,7 @@ export function slugDoProvisionamento(integration: string, externalId: string): 
 
 /**
  * Lê o marcador de onde ele estiver gravado — `organizations.settings` ou o
- * `app_metadata` da conta do dono. É o MESMO formato nos dois lugares de
- * propósito: são as duas provas de "nasceu deste provisionamento", e duas
- * formas seriam duas verdades para manter em dia.
+ * `app_metadata` da conta do dono.
  */
 function marcadorDe(fonte: unknown): MarcadorDeProvisionamento | null {
   const m = (fonte as { provisioning?: unknown } | null)?.provisioning as
@@ -304,22 +253,7 @@ function marcadorDe(fonte: unknown): MarcadorDeProvisionamento | null {
 
 /**
  * Provisiona uma organização a partir de um sistema externo, via
- * `POST /api/v1/tenants/provision` — rota que só existe quando o DONO DA
- * INSTALAÇÃO define `TENANT_PROVISIONING_SECRET` (decisão do dono, doc 38 b).
- *
- * Diferente de `ensureTenantForUser` (signup self-service) e do fluxo de
- * `POST /api/v1/admin/tenants` (que convida o dono por e-mail): aqui o dono é
- * criado JÁ ATIVO, com senha aleatória e sem convite — quem opera usa o
- * sistema de fora, que fala com esta organização pela chave de API. O usuário
- * existe para `user_organizations`/`api_tokens.created_by` e para dar a um
- * humano um caminho de acesso por "esqueci minha senha".
- *
- * Idempotente por (integração, id externo), inclusive sob corrida: `23505` no
- * insert é relido e conferido pelo marcador. E inclusive depois de uma falha
- * TRANSITÓRIA no meio: a conta do dono nasce antes da organização, então um
- * INSERT que morre por timeout do pooler deixa a conta sozinha — a repetição a
- * reaproveita pelo marcador em `app_metadata` (ver `ensureExternalOwnerUser`)
- * em vez de bater num 409 permanente.
+ * `POST /api/v1/tenants/provision` — rota que só existe quando o DONO DA …
  */
 export async function provisionExternalTenant(
   input: ExternalProvisionInput,
@@ -335,23 +269,13 @@ export async function provisionExternalTenant(
   /**
    * Reencontra o provisionamento anterior — e SÓ conclui por replay sobre um
    * estado completo, completando o que faltar.
-   *
-   * ⚠️ O "e completar" não é zelo: era a MESMA falha do 409 eterno, com o
-   * desfecho pior. O INSERT do vínculo (logo abaixo) morrendo por timeout
-   * deixava a organização criada e sem admin nenhum; na repetição, este
-   * caminho achava a organização, devolvia `replay: true` e a rota respondia
-   * **200 afirmando que estava tudo certo**. Existia uma empresa, ela
-   * aparecia, e ninguém entrava nela — para sempre, porque o próprio caminho
-   * de recuperação era o que carimbava sucesso sobre o estado incompleto. No
-   * 409 pelo menos havia erro visível.
    */
   const reencontrarECompletar = async (): Promise<{
     organizationId: string;
     ownerId: string;
   } | null> => {
     // O erro do SELECT NÃO some: falha transitória do PostgREST lida como "não
-    // existe" manda o fluxo para o INSERT e o operador recebe `org insert
-    // failed` no lugar da causa real.
+    // existe" manda o fluxo para o INSERT e o operador recebe `org insert …
     const { data, error } = await admin
       .from("organizations")
       .select("id, created_by, settings")
@@ -420,8 +344,7 @@ export async function provisionExternalTenant(
   invalidarUsuario(ownerId);
 
   // Ator NULO: quem criou foi um sistema de fora, com o segredo da instalação
-  // (decisão do dono, doc 40, 19/09). O dono é dado da linha, não o autor da
-  // ação — creditá-lo afirmaria que uma pessoa fez o que uma máquina fez.
+  // (decisão do dono, doc 40, 19/09).
   void audit({
     action: "tenant.created_by_provisioning",
     actorUserId: null,
@@ -444,17 +367,6 @@ export async function provisionExternalTenant(
 /**
  * "Este vínculo está VIVO?" — a ÚNICA régua da pergunta, com ou sem
  * organização escolhida.
- *
- * Duas perguntas do provisionamento dependem dela: se a conta que o GoTrue
- * recusou é órfã (nenhum vínculo vivo com organização NENHUMA) e se o replay
- * está completo (vínculo vivo de admin com ESTA organização). Escrever o
- * predicado duas vezes é como as duas divergem — uma ganharia o filtro de
- * `revoked_at` que a outra perdeu, e o lado sem o filtro passaria a chamar de
- * vivo o que alguém revogou.
- *
- * Erro NÃO vira `null`: "não consegui ler" lido como "não há vínculo" faria a
- * órfã ser reaproveitada e o replay reinserir por cima de estado que ele não
- * enxergou.
  */
 async function vinculoVivo(
   admin: ReturnType<typeof createAdminClient>,
@@ -475,21 +387,7 @@ async function vinculoVivo(
   return data ? { organizationId: data.organization_id, role: data.role } : null;
 }
 
-/**
- * Completa o vínculo de admin que uma tentativa anterior não chegou a gravar.
- *
- * ⚠️ NÃO RESSUSCITA ACESSO QUE UMA PESSOA TIROU, e isso é decisão, não
- * acidente do INSERT. `user_organizations` tem `unique (user_id,
- * organization_id)` (baseline.sql:2441), então, quando existe linha revogada
- * — ou quando um humano rebaixou o dono para `viewer` —, o INSERT volta
- * `23505` e não muda nada. É o desfecho desejado: um sistema de FORA
- * devolvendo acesso que o administrador da empresa removeu seria porta nova.
- * Por isso o `23505` sai daqui em silêncio (nada mudou, nada a auditar) em vez
- * de virar `update`.
- *
- * O caso que ele conserta é o outro: linha nenhuma, porque o INSERT original
- * morreu no meio.
- */
+/** Completa o vínculo de admin que uma tentativa anterior não chegou a gravar. */
 async function garantirAdminDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
   p: {
@@ -523,9 +421,7 @@ async function garantirAdminDaOrganizacao(
   invalidarUsuario(p.ownerId);
 
   // O conserto DEIXA RASTRO. Sem esta linha, a organização que nasceu de uma
-  // tentativa partida não tem registro nenhum do que a completou: a
-  // `tenant.created_by_provisioning` nunca saiu (a primeira tentativa morreu
-  // antes dela) e o replay é mudo por natureza.
+  // tentativa partida não tem registro nenhum do que a completou:
   void audit({
     action: "tenant.provisioning_completed",
     actorUserId: null,
@@ -544,13 +440,7 @@ async function garantirAdminDaOrganizacao(
   });
 }
 
-/**
- * O admin mais antigo da organização — e admin MESMO.
- *
- * Sem o filtro de papel, o nome prometia admin e a consulta devolvia o primeiro
- * vínculo qualquer, `viewer` inclusive: o replay emitiria a chave com
- * `created_by` de quem não administra nada.
- */
+/** O admin mais antigo da organização — e admin MESMO. */
 async function findAdminMember(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -573,16 +463,6 @@ async function findAdminMember(
 /**
  * O e-mail já tem conta nesta instalação — decisão do dono (doc 40, item 8,
  * 19/09): recusar, e não reaproveitar.
- *
- * Reaproveitar fazia de uma pessoa que já usa a instalação admin de uma
- * empresa nova, com um aceite que ela nunca deu, e com o NOME dessa empresa
- * escolhido por um sistema de fora. Quem quer essa pessoa numa empresa a
- * convida pela tela da empresa, e ela aceita.
- *
- * A ÚNICA conta existente que não cai aqui é a que este mesmo provisionamento
- * criou e abandonou — marcador próprio em `app_metadata` e nenhum vínculo vivo.
- * Não é pessoa que usa a instalação: é lixo da tentativa anterior, e o critério
- * está no dado (ver `ensureExternalOwnerUser`).
  */
 export class EmailJaTemContaError extends Error {
   constructor() {
@@ -593,32 +473,6 @@ export class EmailJaTemContaError extends Error {
 /**
  * Cria a pessoa dona — ou REAPROVEITA a conta que uma tentativa anterior DESTE
  * mesmo provisionamento deixou para trás.
- *
- * ⚠️ POR QUE O REAPROVEITAMENTO PRECISOU EXISTIR. A conta nasce ANTES da
- * organização, e as duas escritas não são uma transação: o INSERT da
- * organização falhando com qualquer coisa que não seja `23505` (timeout do
- * pooler, rede) devolvia 500 com a conta já criada e organização nenhuma. Na
- * repetição do parceiro — o caminho NORMAL depois de um 500 — `reencontrar()`
- * não achava nada, `createUser` batia em `email_exists`, e a resposta virava
- * 409 `owner_email_ja_tem_conta` PARA SEMPRE, mandando "convide a pessoa pela
- * tela da empresa" sobre uma empresa que não existe. Só saía com cirurgia no
- * banco — o oposto do que o cabeçalho de `provisionExternalTenant` promete.
- *
- * ⚠️ E POR QUE ELE NÃO AFROUXA A RECUSA DO ITEM 8. Reaproveitar exige as DUAS
- * provas, no dado e não na presunção:
- *
- *  1. a conta carrega o marcador DESTE par (integração, id externo) em
- *     `app_metadata` — e `app_metadata` é escrita SÓ por service role
- *     (`AdminUserAttributes`); o que a própria pessoa pode mudar pelo
- *     `updateUser` é `data` → `raw_user_meta_data` (`UserAttributes`, que não
- *     tem o campo). Gravar o marcador em `user_metadata` deixaria qualquer
- *     usuário logado forjar a própria elegibilidade;
- *  2. a conta não tem vínculo vivo com organização nenhuma — é órfã de
- *     verdade, não alguém que já usa a instalação.
- *
- * Conta de pessoa real não tem o marcador, e continua recusada com o mesmo
- * `EmailJaTemContaError`. Conta de OUTRO provisionamento tem marcador de outro
- * par, e também é recusada.
  */
 async function ensureExternalOwnerUser(
   admin: ReturnType<typeof createAdminClient>,
@@ -655,23 +509,7 @@ const CONTAS_POR_PAGINA = 200;
  */
 const PAGINAS_DO_DIRETORIO = 50;
 
-/**
- * A conta que ESTE provisionamento deixou órfã, ou `null` quando não há uma.
- *
- * Varre o diretório paginado porque `listUsers` NÃO filtra por e-mail
- * (`@supabase/auth-js` 2.116.0 tipa só `page`/`perPage`; o repo já paga esse
- * preço em `app/api/v1/admin/users/route.ts` e em `useRecoveryCode`). O custo
- * fica no galho RARO: só roda quando o GoTrue já disse que o e-mail existe, e
- * nunca no caminho feliz.
- *
- * A varredura para na página vazia, e não usa `nextPage`: o auth-js o deriva do
- * header Link com `.substring(0, 1)`, então da página 10 em diante ele lê "1" e
- * a varredura andaria para trás.
- *
- * Erro do GoTrue ou do Postgres NÃO vira "não é órfã": seria trocar "não
- * consegui verificar" por uma recusa terminal de 409. Falha alto — o parceiro
- * recebe 500 e a repetição ainda tem conserto.
- */
+/** A conta que ESTE provisionamento deixou órfã, ou `null` quando não há uma. */
 async function donoOrfaoDesteProvisionamento(
   admin: ReturnType<typeof createAdminClient>,
   email: string,

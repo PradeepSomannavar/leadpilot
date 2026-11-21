@@ -1,19 +1,4 @@
-/**
- * Introspecção AO VIVO do MySQL. Mesmo contrato `TabelaExterna` do PostgreSQL.
- *
- * - A listagem fica PRESA ao banco da conexão (`table_schema = ?`, parâmetro,
- *   nunca concatenação): o catálogo do servidor (`information_schema`, `mysql`,
- *   `performance_schema`, `sys`) nunca aparece.
- * - `schema` da API = nome do banco; pedido com outro schema não existe.
- * - `SCHEMA` é palavra reservada no MySQL: o alias leva crase.
- * - Aliases em MINÚSCULA em todas as colunas (o MySQL 8 devolve MAIÚSCULA sem
- *   alias) e `coalesce(table_rows, 0)` porque view vem `NULL`.
- * - PK por `information_schema.statistics` (`index_name = 'PRIMARY'`), na ordem
- *   do índice, em UM `join` agrupado (não uma subconsulta por coluna).
- *
- * Fatos do servidor INFERIDOS (documentação): a Fatia 4a-2b os mede, inclusive o
- * custo num WordPress de verdade e se o catálogo respeita os privilégios (C1f, C1g).
- */
+/** Introspecção AO VIVO do MySQL. Mesmo contrato `TabelaExterna` do PostgreSQL. */
 import { consultarMysql, type PoolMysql } from "./conexao";
 import type { TabelaExterna } from "../../types";
 

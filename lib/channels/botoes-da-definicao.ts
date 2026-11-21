@@ -1,11 +1,6 @@
 /**
  * Os botões de um modelo aprovado, lidos do espelho (`meta_templates`) na hora
- * do envio — para a mensagem gravar o que o cliente recebeu
- * (`lib/messaging/botoes-do-modelo.ts`).
- *
- * Nunca lança e nunca barra: é dado de EXIBIÇÃO. Sem espelho, com erro de
- * leitura ou sem botões, o envio segue igual e a mensagem só não mostra as
- * opções. Quem confere a definição de verdade é `conferirDefinicao`.
+ * do envio — para a mensagem gravar o que o cliente recebeu …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

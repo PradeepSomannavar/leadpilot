@@ -1,18 +1,4 @@
-/**
- * O QUE FALTA NESTE DIA — issue 896, item (b).
- *
- * A grade do atendente abria num dia e dizia "Nenhum horário publicado neste
- * dia" para DUAS situações diferentes:
- *
- *   1. a pessoa publicou jornada e este dia está fora dela (folga, fim de
- *      semana, feriado) — quem lê espera o próximo dia útil;
- *   2. a pessoa nunca publicou jornada — nenhum dia abre, e nada acontece
- *      enquanto os horários não forem configurados.
- *
- * A mesma frase fazia a folga parecer configuração faltando, e mandava quem
- * publicou jornada conferir uma configuração que já estava certa. Os dois
- * textos são diferentes porque as duas saídas são diferentes.
- */
+/** O QUE FALTA NESTE DIA — issue 896, item (b). */
 export function mensagemDoDiaSemJanela(publicouHorarios: boolean): string {
   return publicouHorarios
     ? "This day is outside the published schedule (day off or no office hours)."

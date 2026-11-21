@@ -6,31 +6,7 @@ import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 
-/**
- * "CONFIAR NESTE DISPOSITIVO" — 30 dias sem pedir o código de 6 dígitos.
- *
- * O JWT de quem entra por um dispositivo confiável continua `aal1`: só o GoTrue
- * emite `aal2`, e só depois de um código. Por isso a confiança NÃO vive no app:
- * ela é uma linha de `mfa_trusted_devices` amarrada ao `session_id` do JWT, e
- * `fn_session_mfa_proven` (a mesma função que agenda, resposta, roteamento e
- * anonimização já chamam dentro do banco) passa a aceitá-la. O app pergunta a
- * essa função em `mfaEmDivida`, então banco e app não têm como discordar.
- *
- * O cookie carrega só um token aleatório; o banco guarda o SHA-256 dele, como
- * todo bearer desta casa. Sozinho ele não autentica ninguém — a senha (ou o
- * Google) continua obrigatória —, e é por isso que ele é `Lax` e não `Strict`:
- * a volta da entrada com Google é uma navegação iniciada em accounts.google.com,
- * e um cookie `Strict` não chegaria a `/auth/callback`.
- *
- * O que continua pedindo o código mesmo num dispositivo confiável: desligar a
- * própria verificação, gerar códigos de recuperação novos (eles desligam o fator
- * pela porta da recuperação), trocar a senha (o GoTrue exige `aal2`) e o poder de
- * PLATAFORMA — `/admin/**` e as telas da instalação (`mfaEmDividaEstrita`), e
- * o admin da plataforma agindo numa empresa onde não é admin (`mfaEmDivida`).
- *
- * A confiança é do FATOR, não só da pessoa: remover o fator por qualquer caminho
- * (desligar, código de recuperação, script de suporte) a invalida no banco.
- */
+/** "CONFIAR NESTE DISPOSITIVO" — 30 dias sem pedir o código de 6 dígitos. */
 
 export const COOKIE_DISPOSITIVO_CONFIAVEL = "mfa_dispositivo_confiavel";
 export const DIAS_DE_CONFIANCA = 30;
@@ -42,8 +18,7 @@ function hashDoToken(token: string): string {
 
 /**
  * O `session_id` de um access token que o GoTrue ACABOU de devolver a este
- * servidor (`signInWithPassword`, `exchangeCodeForSession`). Não é para token
- * vindo de cookie: aqui ele não é verificado, só lido.
+ * servidor (`signInWithPassword`, `exchangeCodeForSession`).
  */
 function sessionIdDoAccessToken(accessToken: string): string | null {
   try {
@@ -56,9 +31,7 @@ function sessionIdDoAccessToken(accessToken: string): string | null {
 
 /**
  * Emite a confiança: grava o hash e põe o token no cookie. Só pode ser chamada
- * logo depois de um código PROVADO (`verifyMfa`) — é isso que a autoriza.
- * Aproveita para apagar as confianças vencidas da pessoa, que é o único lugar
- * onde elas nasceriam e se acumulariam.
+ * logo depois de um código PROVADO (`verifyMfa`) — é isso que a autoriza. …
  */
 export async function confiarNesteDispositivo(
   userId: string,
@@ -87,10 +60,7 @@ export async function confiarNesteDispositivo(
 
 /**
  * Na entrada (senha ou Google): este navegador tem uma confiança válida DESTA
- * pessoa, emitida para o fator que ela tem HOJE? Se tem, amarra a sessão
- * recém-criada a ela e devolve `true` — e o banco passa a tratar a sessão como
- * provada. Sem cookie, cookie de outra pessoa, fator trocado ou confiança
- * vencida: `false`, e a entrada segue para o código.
+ * pessoa, emitida para o fator que ela tem HOJE? Se tem, amarra a sessão …
  */
 export async function reconhecerDispositivoConfiavel(
   userId: string,

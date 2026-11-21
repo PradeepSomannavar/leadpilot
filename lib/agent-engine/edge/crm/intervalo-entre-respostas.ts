@@ -1,19 +1,4 @@
-/**
- * Intervalo mínimo entre respostas da IA — "a pausa" configurável por agente.
- *
- * A janela de rajada (`debounce.ts`) junta as mensagens do cliente que chegam em
- * seguida, mas não impede a IA de responder de novo logo depois de responder.
- * Este módulo segura o PRÓXIMO turno até `última resposta da IA + intervalo`.
- *
- * Contrato:
- *   - `null`/ausente/0 = sem intervalo: o job nasce como sempre nasceu.
- *   - o intervalo só ADIA — nunca antecipa o `run_after` que a rajada já pediu;
- *   - o adiamento é por CONVERSA, medido pela última mensagem `sent_via = 'ai'`
- *     que não falhou: resposta de humano não conta, e a de IA que falhou também
- *     não (o cliente não a recebeu, não há o que espaçar);
- *   - o job adiado fica PENDING no futuro, então as mensagens que chegarem até lá
- *     entram de carona nele (`decidirRajada`) e são respondidas juntas.
- */
+/** Intervalo mínimo entre respostas da IA — "a pausa" configurável por agente. */
 import type pg from 'pg';
 
 /** Teto do intervalo (10 min): ninguém deixa o atendimento mudo sem querer. */
@@ -21,8 +6,7 @@ export const TETO_INTERVALO_ENTRE_RESPOSTAS_MS = 600_000;
 
 /**
  * Intervalo EFETIVO de um agente. `null`/`undefined`/inválido = 0 (sem
- * intervalo); o valor configurado é CLAMPADO em [0, teto] — dado sujo que
- * entrou por fora da validação cai no teto em vez de travar a conversa.
+ * intervalo);
  */
 export function intervaloEfetivo(configurado: number | null | undefined): number {
   if (configurado === null || configurado === undefined || !Number.isFinite(configurado)) return 0;
@@ -32,9 +16,6 @@ export function intervaloEfetivo(configurado: number | null | undefined): number
 /**
  * O `run_after` do próximo turno, respeitando o intervalo. `undefined` = job
  * imediato (nenhuma espera pedida por ninguém).
- *
- * `agora` é injetável: a conta é aritmética e o teste prende o número sem
- * depender do relógio.
  */
 export function runAfterComIntervalo(
   runAfter: Date | undefined,

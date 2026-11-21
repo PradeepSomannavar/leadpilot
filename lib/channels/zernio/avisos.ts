@@ -1,30 +1,4 @@
-/**
- * Avisos de CANAL — o que a plataforma decide sozinha e o operador precisa saber.
- *
- * ─── O que estava invisível ────────────────────────────────────────────────
- *
- * A plataforma revisa as definições aprovadas e mexe no número por conta
- * própria: reprova um template, suspende a linha por falta de pagamento, exige
- * KYC. Nada disso chegava a lugar nenhum. A descoberta acontecia no disparo que
- * não saiu — com a campanha montada e o cliente esperando.
- *
- * ─── Por que aviso, e não só gravar o estado ───────────────────────────────
- *
- * O estado do template já vive em `meta_templates.status` e é atualizado aqui.
- * Mas ninguém abre a tela de templates por acaso: o aviso é o EMPURRÃO para
- * olhar, e por isso mora na Central, onde o humano já procura o que está
- * errado. Gravar sem avisar seria a informação certa no lugar que ninguém vê.
- *
- * ─── Severidade: o que exige ação hoje ─────────────────────────────────────
- *
- * `critical` para o que INTERROMPE o envio (número suspenso, liberado, conta
- * desconectada) e para template reprovado, porque a campanha que dependia dele
- * não vai sair. `warn` para o que pede atenção sem parar nada. `info` para boa
- * notícia — aprovado, reativado —, que vale registrar e não vale interromper.
- *
- * Marcar tudo como crítico é o mesmo que não marcar nada: o operador aprende a
- * ignorar a cor.
- */
+/** Avisos de CANAL — o que a plataforma decide sozinha e o operador precisa saber. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { SaudeObservada } from "../health";
@@ -52,12 +26,7 @@ const GRAVIDADE_DO_TEMPLATE: Record<string, "info" | "warn" | "critical"> = {
   PENDING_DELETION: "warn",
 };
 
-/**
- * Eventos de número → o que significam para quem atende.
- *
- * `activated` e `reactivated` são boa notícia; o resto vai de "precisa fazer
- * algo" a "não dá mais para enviar".
- */
+/** Eventos de número → o que significam para quem atende. */
 const GRAVIDADE_DO_NUMERO: Record<string, { sev: "info" | "warn" | "critical"; texto: string }> = {
   "whatsapp.number.activated": { sev: "info", texto: "Number activated." },
   "whatsapp.number.reactivated": { sev: "info", texto: "Number reactivated." },
@@ -117,30 +86,7 @@ export function avisoDoEvento(payload: unknown): AvisoDeCanal | null {
   return null;
 }
 
-/**
- * O evento fala da CONEXÃO? Então ele é uma observação de saúde.
- *
- * ─── Por que isto não podia continuar sendo só um aviso ─────────────────────
- *
- * `registrarAviso` insere em `agent_inbox_items` SEM `ref_kind` nem `ref_id`, e
- * sem tocar em `channel_sessions` nem em `channel_session_health`. Três
- * consequências, todas medidas na leitura do código:
- *
- *   - o resolvedor de `lib/channels/health.ts` fecha avisos filtrando por
- *     `ref_kind` + `ref_id`. Sem esses campos ele nunca alcança este aviso, e o
- *     CRÍTICO fica `open` para sempre — mesmo depois da conta voltar;
- *   - o dedup de `registrarAviso` é por (kind, title, open), e o
- *     `account.connected` tem título DIFERENTE do `account.disconnected`. Então
- *     a volta abria um `info` novo em vez de fechar o crítico;
- *   - a faixa vermelha do topo lê `channel_sessions.status`, que ninguém
- *     escrevia aqui.
- *
- * Aviso que não se fecha sozinho ensina o operador a desconfiar da Central — é
- * a doutrina escrita no arquivo vizinho, e vale exatamente aqui.
- *
- * Devolve `null` para o que NÃO é conexão (revisão de modelo), porque esse
- * continua sendo aviso puro: não diz nada sobre o canal estar de pé.
- */
+/** O evento fala da CONEXÃO? Então ele é uma observação de saúde. */
 export function saudeDoEvento(payload: unknown): SaudeObservada | null {
   const p = obj(payload);
   if (!p) return null;
@@ -171,19 +117,11 @@ export function saudeDoEvento(payload: unknown): SaudeObservada | null {
   if (SUMIU.has(evento)) return { reachable: true, status: "STOPPED", detail: evento };
 
   // `verification_required` e `action_required` pedem ação mas NÃO derrubam o
-  // envio. Tratá-los como queda faria a faixa vermelha acender num canal que
-  // está mandando mensagem — e o operador aprenderia a ignorá-la.
+  // envio.
   return null;
 }
 
-/**
- * Grava o aviso, sem repetir o que já está aberto.
- *
- * A plataforma reentrega quando não recebe 200, e alguns desses eventos chegam
- * em rajada (uma revisão em lote mexe em vários templates). Sem a checagem, a
- * Central viraria uma lista do mesmo aviso — e uma Central ruidosa é uma
- * Central que ninguém lê.
- */
+/** Grava o aviso, sem repetir o que já está aberto. */
 export async function registrarAviso(
   admin: SupabaseClient,
   organizationId: string,
@@ -211,18 +149,7 @@ export async function registrarAviso(
   return "criado";
 }
 
-/**
- * O estado da definição também vai para o espelho local.
- *
- * O aviso empurra para olhar; esta linha é o que a tela de modelos mostra. Sem
- * ela o operador abriria a tela e veria o estado velho — pior que não avisar,
- * porque contradiz o aviso que acabou de ler.
- *
- * Não cria linha: se o template não está espelhado ainda, quem resolve isso é o
- * sync, que sabe montar a linha inteira. Inventar uma aqui, com o pouco que o
- * evento traz, criaria um registro incompleto que o sync depois teria de
- * consertar.
- */
+/** O estado da definição também vai para o espelho local. */
 export async function atualizarEspelhoDoTemplate(
   admin: SupabaseClient,
   organizationId: string,

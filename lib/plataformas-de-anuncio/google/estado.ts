@@ -1,19 +1,6 @@
 /**
  * O `state` do OAuth do Google Ads — assinado, com prazo, carregando quem
  * pediu a conexão.
- *
- * Mesma construção de `lib/agenda/google/estado.ts` (HMAC-SHA256, prazo
- * curto, comparação em tempo constante) — duplicada aqui em vez de
- * importada de propósito: são dois eixos sem relação (agenda de pessoa vs.
- * conta de anúncios de organização), e uma dependência cruzada entre eles
- * surpreenderia quem for mexer num sem saber que existe o outro. É a mesma
- * decisão que já separa `lib/nuvemshop/state.ts` do irmão da Agenda.
- *
- * A carga é só `organizationId` — a conexão de Ads é da ORGANIZAÇÃO, não da
- * pessoa (mesmo desenho de `ad_platform_connections`): duas pessoas admin da
- * mesma organização reconectando não criam duas linhas, sobrescrevem a mesma.
- * `userId` ainda entra, mas só para o audit log saber quem autorizou — não
- * para achar a linha certa no callback.
  */
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -74,8 +61,7 @@ export function emitirEstado(
 
 /**
  * Devolve o conteúdo do `state` quando ele é nosso e ainda vale; `null` em
- * qualquer outro caso — mesma disciplina do irmão: um `null` só, nunca o
- * motivo detalhado na resposta ao navegador.
+ * qualquer outro caso — mesma disciplina do irmão:
  */
 export function verificarEstado(
   token: string | null | undefined,

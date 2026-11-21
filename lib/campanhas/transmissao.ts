@@ -1,86 +1,6 @@
 /**
  * A CAMPANHA POR TRANSMISSÃO (migration 0712): a lista inteira entregue ao
- * provedor numa chamada, e o relatório dele trazido de volta, destinatário a
- * destinatário, a cada rodada.
- *
- * ═══ O caminho ═══
- *
- *  1. A primeira rodada com a campanha `running` confere a janela (a da campanha
- *     e a do número), revalida cada pessoa (bloqueio, opt-out, exclusão — como a
- *     rodada de sempre: a pessoa pode ter pedido para parar depois da
- *     preparação), cria a transmissão, grava o id NA CAMPANHA antes de qualquer
- *     telefone sair, reserva os destinatários (`sending`), entrega os telefones e
- *     manda.
- *  2. Cada rodada seguinte lê o relatório do provedor e leva a cada destinatário
- *     o que aconteceu: enviado, entregue, lido ou falhou, com o código. Quando o
- *     provedor termina e ninguém está pendente, a campanha conclui.
- *  3. O eco de cada mensagem chega pelo webhook com o id da transmissão: a
- *     ingestão acha aqui o destinatário (`ecoDaTransmissao`), grava a linha com o
- *     texto do modelo e a liga ao destinatário — daí em diante entrega e leitura
- *     chegam também pelo gatilho de ack, como em qualquer campanha.
- *
- * ═══ Por que o id é gravado antes dos telefones ═══
- *
- * Se a rodada cair entre criar e mandar, a seguinte encontra o id, lê o estado
- * (`draft`) e termina o serviço — os telefones repetidos o provedor ignora. Sem
- * o id gravado, ela criaria uma SEGUNDA transmissão, e a lista receberia em
- * dobro.
- *
- * ═══ Por que o rascunho é conferido antes de ser reaproveitado ═══
- *
- * O provedor só ACRESCENTA telefone: não existe tirar destinatário de um
- * rascunho, e `enviar` manda a quem estiver nele. Uma campanha pausada, ou uma
- * rodada que caiu, deixa no rascunho telefones que podem esperar por dias — e
- * quem pedir para sair nesse meio tempo sairia da nossa lista e continuaria na
- * dele. Por isso, com id existente, o rascunho é lido antes: se traz alguém fora
- * da lista revalidada agora, ou alguém que não dá para ler, ele é APAGADO e a
- * rodada seguinte cria outro, só com quem pode receber. Vale também para quem
- * sai da fila entre a leitura e a reserva: o telefone dele pode já estar lá.
- *
- * Subir uma lista longa leva tempo, então a conferência se repete depois de
- * `adicionar`, logo antes de `enviar`: o status de toda a lista, os vetos por
- * pessoa e o telefone, refeitos. Se alguém saiu, ou se o número que subiu já não é
- * o da pessoa, o rascunho é apagado e a fila devolvida. Entre
- * essa releitura e o `enviar` sobra uma janela que não dá para fechar daqui, porque
- * o provedor não aceita condição no envio: quem sair nela pode receber.
- *
- * ═══ Por que os valores do modelo são os do destinatário ═══
- *
- * O provedor recebe um valor por variável, o mesmo para todos. A rota só deixa
- * escolher a transmissão quando toda variável é texto fixo; mesmo assim, o valor
- * que sai é o CONGELADO na preparação, conferido igual em todos os destinatários
- * — o mesmo que a rodada de sempre mandaria a cada um. Se algum diferir, a
- * campanha pausa em vez de mandar a alguém um texto que não era o dele.
- *
- * ═══ Por que o teto do número é conferido ANTES de entregar ═══
- *
- * O broadcast não espaça mensagens nem manda em partes: a lista sai inteira, de
- * uma vez. Então o freio do número não pode ser o livro do ritmo
- * (`recordSends`) — ele registra o que saiu, depois que saiu. A lista só é
- * entregue se COUBER no que resta do teto diário do número e dos máximos da
- * campanha, descontado o que cada um já gastou (`tetoDaTransmissao`); se não
- * couber, a campanha pausa com a frase, antes de criar a transmissão. Revisão do
- * #3126: sem isto, o teto não era consultado, mas o volume era cobrado dele.
- *
- * ═══ Por que o volume é contado por lote, de novo a cada rodada ═══
- *
- * O envio e o livro não são a mesma transação. O livro pode falhar logo depois
- * do `enviar`, a rodada pode cair ali, e uma rodada sobreposta só vê a transmissão
- * já fora de rascunho. Sem repetir, esse volume nunca chegava ao teto do número, e
- * a campanha seguinte passava por ele. Então quem manda conta, e quem acompanha
- * conta de novo: o id de cada linha do livro deriva da transmissão, e a repetição
- * não soma (`recordSends`).
- *
- * ═══ Por que `sending` sem id não é reserva ═══
- *
- * A reserva do broadcast nasce depois do id. Sem id, `sending` é mensagem que a
- * rodada de sempre pode estar mandando: a campanha trocou de velocidade com ela
- * em voo. Entregá-la ao provedor seria mandar de novo, e deixá-la de lado não
- * basta, porque depois de criado o id ninguém mais distinguiria essa linha de uma
- * reserva. Por isso a transmissão só nasce sem `sending` nenhum.
- *
- * Nunca lança para o cron por falha do provedor: limite de velocidade espera a
- * próxima rodada; o resto pausa a campanha com a frase.
+ * provedor numa chamada, e o relatório dele trazido de volta, destinatário a …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -138,9 +58,7 @@ const POR_PAGINA = 1_000;
 const MAX_PAGINAS = 200;
 /**
  * O relatório do provedor vem de 100 em 100. O teto de páginas dele é medido
- * pelo tamanho da lista (`paginasDoRelatorio`), nunca fixo: com 200 fixas, uma
- * lista acima de 20.000 terminava a leitura pelo teto, e quem ficou de fora do
- * pedaço lido era fechado como falha — gente que o provedor entregou.
+ * pelo tamanho da lista (`paginasDoRelatorio`), nunca fixo:
  */
 const POR_PAGINA_DO_PROVEDOR = 100;
 /** Ids por filtro `in (...)`: a URL do PostgREST tem teto, e lista longa corta sem aviso. */
@@ -278,9 +196,7 @@ async function entregarAoProvedor(
       .select("id");
     if (error) {
       // Erro de banco NÃO é corrida perdida: tratado como corrida, a rodada
-      // seguinte criaria e descartaria outra transmissão, para sempre, sem log.
-      // A nossa é descartada (sem o id gravado, ela viraria uma segunda) e a
-      // campanha pausa com a frase.
+      // seguinte criaria e descartaria outra transmissão, para sempre, sem log. …
       logger.warn("[campanha] id da transmissão não gravado", { campanha: campanha.id, codigo: error.code ?? null });
       // Recém-criada e sem telefone: se o descarte falhar, sobra um rascunho vazio.
       await ops.descartar(criada.id).catch(() => false);
@@ -293,8 +209,7 @@ async function entregarAoProvedor(
     }
     if ((data ?? []).length === 0) {
       // Outra rodada chegou antes (ou a campanha saiu de `running`): a nossa
-      // transmissão fica vazia no rascunho, e é ela que se descarta. Sem telefone,
-      // um descarte que falhe não deixa nada para sair.
+      // transmissão fica vazia no rascunho, e é ela que se descarta.
       await ops.descartar(criada.id).catch(() => false);
       return { ...SO_O_CONTADOR, pulados, detalhe: "ja_entregue" };
     }
@@ -320,8 +235,7 @@ async function entregarAoProvedor(
     // esta releitura e o `enviar` não fecha: está declarada no cabeçalho.
     const relida = await revalidar(admin, campanha, agora, "sending");
     // Cancelar um rascunho no provedor não o trava (o `cancelar` dele responde
-    // 400), e subir uma lista longa leva tempo: quem cancelou ou pausou nesse
-    // meio tempo tem de vencer, porque depois do `enviar` a lista inteira saiu.
+    // 400), e subir uma lista longa leva tempo:
     const status = await statusDaCampanha(admin, campanha.id);
     if (status !== "running") {
       if (status === "cancelled") {
@@ -343,18 +257,14 @@ async function entregarAoProvedor(
     estado = (await ops.enviar(id)).estado;
   } catch (err) {
     // 400 é "não dá neste estado" — a mesma leitura que o `cancelar` já faz. Com
-    // duas rodadas sobrepostas, as duas leem `draft` e as duas mandam: a segunda
-    // recebe 400 porque a primeira JÁ mandou. Pausar aqui congelaria a campanha
-    // com o provedor entregando; quem decide é o estado relido.
+    // duas rodadas sobrepostas, as duas leem `draft` e as duas mandam:
     if (err instanceof ErroDaTransmissao && err.status === 400) {
       const relido = await ops.ler(id).catch(() => null);
       if (relido && relido.estado !== "draft") {
         return await acompanhar(admin, campanha, ops, id, relido.estado, agora);
       }
     }
-    // Nada saiu (ou não dá para saber): quem foi reservado volta à fila. Se o
-    // provedor tiver mandado mesmo assim, o relatório da próxima rodada corrige
-    // — `desfechoDaTransmissao` aceita `pending` como ponto de partida.
+    // Nada saiu (ou não dá para saber): quem foi reservado volta à fila.
     await devolverAFila(
       admin,
       reservados.map((d) => d.id),
@@ -363,9 +273,7 @@ async function entregarAoProvedor(
   }
 
   // Fora do `try` de propósito: a lista JÁ saiu. Uma falha ao contar no livro do
-  // ritmo não pode devolver à fila quem o provedor está entregando agora. Conta
-  // como disparo, e o teto que ela consome já foi conferido lá em cima
-  // (`tetoDaTransmissao`): o livro não freia nada, ele registra.
+  // ritmo não pode devolver à fila quem o provedor está entregando agora.
   await contarNoRitmoDoNumero(campanha, id, agora, lista.length);
   return {
     enviadas: lista.length,
@@ -379,8 +287,7 @@ async function entregarAoProvedor(
 
 /**
  * Leva o volume ao livro do ritmo do número. Repetir não soma: o lote é a
- * transmissão. Falha aqui não para nada, porque a lista já saiu e a rodada de
- * acompanhamento conta de novo.
+ * transmissão.
  */
 async function contarNoRitmoDoNumero(
   campanha: CampanhaDaTransmissao,
@@ -407,8 +314,7 @@ async function contarNoRitmoDoNumero(
 
 /**
  * Há `sending` numa campanha sem id de transmissão? Uma rodada sobreposta grava o
- * id ANTES de reservar: se ele está lá agora, o `sending` é dela. Se não está, é
- * de outra velocidade.
+ * id ANTES de reservar: se ele está lá agora, o `sending` é dela.
  */
 async function quemEstaSaindoSemId(
   admin: SupabaseClient,
@@ -434,10 +340,7 @@ async function quemEstaSaindoSemId(
 
 /**
  * O rascunho do provedor só tem gente da lista? Quem ele traz sem dar para ler
- * conta como fora, e o mesmo vale para um relatório que não acaba e para uma
- * última página cuja conta não fecha com o total do provedor, ou sem total: na
- * dúvida, o rascunho é refeito, que custa uma rodada; mandar a quem saiu não tem
- * conserto.
+ * conta como fora, e o mesmo vale para um relatório que não acaba e para uma …
  */
 async function rascunhoSoTemALista(ops: OpsDeTransmissao, id: string, lista: ReadonlySet<string>): Promise<boolean> {
   let pular = 0;
@@ -453,9 +356,7 @@ async function rascunhoSoTemALista(ops: OpsDeTransmissao, id: string, lista: Rea
 
 /**
  * Apaga o rascunho com gente que saiu da lista e esquece o id: a rodada seguinte
- * cria outro. O provedor primeiro, o banco depois: esquecer um id cujo envio já
- * saiu faria a lista sair em dobro. Quem estava reservado volta à fila, porque
- * `sending` sem id não existe (`encerrarTransmissao` conta com isso).
+ * cria outro. O provedor primeiro, o banco depois:
  */
 async function descartarRascunho(
   admin: SupabaseClient,
@@ -493,8 +394,7 @@ interface Pronto {
 
 /**
  * Os destinatários nesse status, com os vetos por PESSOA refeitos agora — os
- * mesmos da rodada de sempre (`rodarUmaCampanha`), em lote. Quem caiu num veto
- * sai com o motivo; o resto vai para o provedor.
+ * mesmos da rodada de sempre (`rodarUmaCampanha`), em lote.
  */
 async function revalidar(
   admin: SupabaseClient,
@@ -643,9 +543,7 @@ async function devolverAFila(admin: SupabaseClient, ids: string[]): Promise<void
 
 /**
  * A janela da campanha E a do número, como na rodada de sempre, e o que o
- * número já mandou hoje — para o teto, que `tetoDaTransmissao` confere com o
- * tamanho da lista. A transmissão não espaça mensagens: o que ela respeita é
- * QUANDO sair e QUANTO cabe.
+ * número já mandou hoje — para o teto, que `tetoDaTransmissao` confere com o …
  */
 async function janelaAberta(
   admin: SupabaseClient,
@@ -689,11 +587,7 @@ async function janelaAberta(
     knobs: k.knobs,
     state: estado,
     crmDailyLimit: linha.daily_message_limit ?? null,
-    // A transmissão só existe no número oficial: daqui sai a JANELA. O teto do
-    // dia não sai daqui porque este motor confere uma mensagem por vez — o
-    // broadcast precisa do teto contra a LISTA inteira (`tetoDaTransmissao`).
-    // O aquecimento e o espaçamento são do número por QR, como na rodada de
-    // sempre (`canalTemRiscoDeBanimento`).
+    // A transmissão só existe no número oficial: daqui sai a JANELA.
     banRisk: false,
   });
   if (!decisao.allow) return { aberta: false, motivo: `canal_${decisao.code}` };
@@ -715,17 +609,6 @@ export const DETALHE_ENVIO_EM_VOO =
 /**
  * A lista inteira cabe no que o número e a campanha deixam mandar agora? Pura,
  * para o teste.
- *
- * Os tetos são os que o CRM tem e que o operador vê: o diário do número
- * (`channel_sessions.daily_message_limit`, em Conexões › Proteção de envio),
- * descontado o que o número já mandou hoje; e os máximos da campanha, quando
- * ela tem, descontado o que ela já mandou hoje e na última hora. O nível de mensagens que a plataforma dá ao número oficial não chega
- * por aqui — o teto diário do número é onde o operador o declara, e a tela do
- * broadcast diz isso.
- *
- * Não cabe = não sai: o broadcast não tem como mandar só uma parte, e mandar
- * acima do nível da plataforma é a enxurrada de recusas que derruba a
- * qualidade do número.
  */
 export function tetoDaTransmissao(entrada: {
   tamanho: number;
@@ -847,8 +730,7 @@ const ORDEM: Record<string, number> = { pending: 0, queued: 0, sending: 0, sent:
 
 /**
  * O que o relatório do provedor muda num destinatário — puro, para o teste.
- * Nunca rebaixa: o relatório é lido a cada rodada, e uma leitura atrasada não
- * pode tirar o "lido" que o eco já trouxe.
+ * Nunca rebaixa:
  */
 export function desfechoDaTransmissao(
   atual: Pick<Nosso, "status" | "sent_at" | "delivered_at" | "read_at">,
@@ -890,17 +772,14 @@ async function acompanhar(
     id,
   );
   // A data do provedor, e não a desta rodada: ela não muda entre repetições, então
-  // o que o expurgo do livro já levou volta velho, fora do teto de hoje.
-  // ponytail: sem `enviadoEm` no relatório a data é a da rodada; só pesa com a
-  // transmissão parada em `pending` além dos 2 dias do expurgo.
+  // o que o expurgo do livro já levou volta velho, fora do teto de hoje. …
   await contarNoRitmoDoNumero(campanha, id, primeiroEnvio ?? agora, noRelatorio);
   if (!ESTADOS_FINAIS_DA_TRANSMISSAO.has(estado) || pendentesNoProvedor > 0) {
     return { ...SO_O_CONTADOR, detalhe: `transmissao:${estado}:${mudancas}` };
   }
   if (!completo) {
     // A leitura parou pelo teto de páginas com o provedor dizendo que havia
-    // mais: quem não apareceu no pedaço lido NÃO é "sem registro". Fechar agora
-    // marcaria como falha gente que o provedor entregou; a próxima rodada relê.
+    // mais: quem não apareceu no pedaço lido NÃO é "sem registro".
     logger.warn("[campanha] relatório da transmissão lido pela metade", { campanha: campanha.id, transmissao: id });
     return { ...SO_O_CONTADOR, detalhe: `transmissao:${estado}:${mudancas}:relatorio_incompleto` };
   }
@@ -921,8 +800,7 @@ async function acompanhar(
 
 /**
  * Ninguém recebeu e alguém falhou: a plataforma recusou todo mundo (teto,
- * qualidade, modelo pausado). Concluir isso como "Concluída" esconderia a única
- * notícia que o operador precisa ver sem abrir a lista.
+ * qualidade, modelo pausado).
  */
 async function ninguemRecebeu(admin: SupabaseClient, campanhaId: string): Promise<boolean> {
   const { count: recebidos } = await admin
@@ -1000,8 +878,7 @@ export async function sincronizarTransmissao(
 
 /**
  * Quantas páginas do relatório ler: a lista inteira, mais folga para o que o
- * provedor guarda além dela (repetidos, quem a retomada repôs). Exportada para
- * o teste.
+ * provedor guarda além dela (repetidos, quem a retomada repôs).
  */
 export function paginasDoRelatorio(destinatarios: number): number {
   return Math.ceil(destinatarios / POR_PAGINA_DO_PROVEDOR) + 10;
@@ -1042,10 +919,7 @@ async function destinatariosEntregues(admin: SupabaseClient, campanhaId: string)
 
 /**
  * O destinatário aponta para a linha da conversa quando o eco já chegou e a
- * ingestão não conseguiu ligar (o contato resolvido não era o da lista, por
- * exemplo). Com a ligação, entrega e leitura passam a vir também pelo gatilho de
- * ack — e a linha que nasceu com "[Template: nome]" ganha o texto que a pessoa
- * leu, que é o que o agente precisa quando ela responder.
+ * ingestão não conseguiu ligar (o contato resolvido não era o da lista, por …
  */
 async function ligarAsMensagens(
   admin: SupabaseClient,
@@ -1196,13 +1070,7 @@ async function estadoLido(ops: OpsDeTransmissao, campanhaId: string, id: string)
 const ehFinal = (estado: EstadoDaTransmissao | null): boolean =>
   estado !== null && ESTADOS_FINAIS_DA_TRANSMISSAO.has(estado);
 
-/**
- * Faz o provedor parar, e só dá por parado o que ele diz que terminou. Rascunho
- * é apagado, porque `cancelar` não o alcança e a lista ficaria lá, pronta para
- * sair por um clique no painel dele. O resto é cancelado e relido: o `cancelar`
- * também responde em silêncio a um 400, então a resposta dele não prova nada. Sem
- * confirmação, quem cancelou precisa saber, porque acha que parou.
- */
+/** Faz o provedor parar, e só dá por parado o que ele diz que terminou. */
 async function pararNoProvedor(
   admin: SupabaseClient,
   ops: OpsDeTransmissao,
@@ -1246,16 +1114,7 @@ async function pararNoProvedor(
 
 /**
  * Cancelar a campanha para o que o provedor ainda não mandou
- * (`pararNoProvedor`), traz o último retrato do relatório e fecha quem ficou.
- * Devolve quantos destinatários fechou — numa transmissão todos estão `sending`,
- * e é aqui que o cancelamento os alcança.
- *
- * A campanha já está cancelada no CRM quando isto roda, e uma falha do provedor
- * não a desfaz. Mas ela não pode dizer só "cancelada" enquanto o provedor segue
- * entregando: quando o provedor recusa, não confirma a parada (ou o número não
- * fala mais com ele), a campanha ganha a frase em «Último problema», para o
- * operador conferir no painel dele. Quem ficou `sending` é fechado nos dois
- * caminhos — antes, a conexão trocada deixava as linhas em `sending` para sempre.
+ * (`pararNoProvedor`), traz o último retrato do relatório e fecha quem ficou. …
  */
 export async function encerrarTransmissao(
   admin: SupabaseClient,
@@ -1269,8 +1128,7 @@ export async function encerrarTransmissao(
   agora: Date,
 ): Promise<number> {
   // Sem id, nada foi entregue ao provedor — e a reserva (`sending`) só nasce
-  // depois do id. Fechar `sending` aqui alcançaria a campanha de sempre, onde
-  // `sending` é mensagem que pode estar saindo neste instante.
+  // depois do id.
   const id = campanha.provider_broadcast_id;
   if (!id) return 0;
   // Sem número não há conexão a encerrar; o e-mail nem chega a ter broadcast.
@@ -1316,8 +1174,7 @@ export interface EcoDaTransmissao {
 
 /**
  * A campanha e o destinatário de uma mensagem que o provedor mandou por uma
- * transmissão — ou `null` quando a transmissão não é de campanha nenhuma (criada
- * no painel do provedor, por exemplo).
+ * transmissão — ou `null` quando a transmissão não é de campanha nenhuma (criada …
  */
 export async function ecoDaTransmissao(
   admin: SupabaseClient,

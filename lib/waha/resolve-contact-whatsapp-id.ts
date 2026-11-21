@@ -1,13 +1,4 @@
-/**
- * Resolve o wa_id canônico para cartão de contato (vcard).
- *
- * No WhatsApp BR o CRM grava +5531998966398 (13 dígitos) mas o wa_id registrado
- * pode ser 553198966398 (12, sem o nono). vCard com waid errado EXIBE o cartão,
- * porém o toque no app nativo não abre a conversa — exatamente o bug reportado.
- *
- * WAHA documenta `GET /api/contacts/check-exists` para isso; tentamos todas as
- * variantes de busca (phoneLookupVariants) antes de cair no número bruto.
- */
+/** Resolve o wa_id canônico para cartão de contato (vcard). */
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 
 import type { WahaClient } from "./client";
@@ -27,11 +18,7 @@ export function whatsappIdFromCheckResult(r: WahaCheckExistsResult): string | nu
   return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
-/**
- * Endereço de ENVIO que o WAHA devolveu. A doc manda usar `chatId` cru:
- * hoje costuma ser `@lid`, e mandar `pn@c.us` no lugar não entrega — o caso
- * de lead novo só com telefone, inclusive o nono dígito BR.
- */
+/** Endereço de ENVIO que o WAHA devolveu. A doc manda usar `chatId` cru: */
 export function sendChatIdFromCheckResult(r: WahaCheckExistsResult): string | null {
   if (!r.numberExists) return null;
   const jid = r.chatId?.trim() ?? "";
@@ -42,19 +29,7 @@ export function sendChatIdFromCheckResult(r: WahaCheckExistsResult): string | nu
   return id ? `${id}@c.us` : null;
 }
 
-/**
- * Memo do check-exists POSITIVO, por (sessão, dígitos).
- *
- * Sem ele, toda bolha a um celular BR faz 1–2 GET ao WAHA antes do envio — uma
- * resposta do agente em 3 bolhas pergunta 3 vezes a mesma coisa em segundos.
- *
- * - Só o positivo entra: negativo ou falha pode ser o WAHA engasgado, e
- *   memoizá-lo prenderia o envio no número bruto por 10 min.
- * - A sessão na chave isola os tenants: `waha_session_name` é UNIQUE e cada
- *   `channel_sessions` pertence a uma organização.
- * - 10 min limita o quanto um `@lid` trocado no WhatsApp fica velho aqui.
- * - Nada disto vai para `source_metadata.waha_lid` — ver `lib/waha/send.ts`.
- */
+/** Memo do check-exists POSITIVO, por (sessão, dígitos). */
 export const TTL_DO_MEMO_CHECK_EXISTS_MS = 10 * 60_000;
 export const TETO_DO_MEMO_CHECK_EXISTS = 5000;
 
@@ -111,13 +86,6 @@ async function consultarVariantes(
 /**
  * Dígitos do JID de TELEFONE que o check-exists devolveu — `null` quando o único
  * endereço é `@lid`.
- *
- * Existe separado de `whatsappIdFromCheckResult` porque aquele aceita o `@lid`
- * quando não há `pn`, e para um cartão de contato isso é tolerável. Para uma
- * LIGAÇÃO não é: o WaCalls monta o destino com `types.NewJID(dígitos,
- * DefaultUserServer)` (`internal/app/session/commands.go`), ou seja,
- * `<dígitos>@s.whatsapp.net` — dígitos de um lid viram um telefone que não
- * existe.
  */
 export function phoneJidDigitsFromCheckResult(r: WahaCheckExistsResult): string | null {
   if (!r.numberExists) return null;
@@ -134,8 +102,7 @@ export function phoneJidDigitsFromCheckResult(r: WahaCheckExistsResult): string 
 
 /**
  * O número, em dígitos, pelo qual o WhatsApp endereça este telefone — o que
- * uma ligação precisa discar. `null` = nenhuma grafia existe, só há `@lid`, ou
- * a consulta falhou; quem chama decide o fallback.
+ * uma ligação precisa discar.
  */
 export async function resolvePhoneJidDigitsForCall(
   client: WahaClient,
@@ -148,11 +115,7 @@ export async function resolvePhoneJidDigitsForCall(
 
 /**
  * O número tem conta no WhatsApp? Basta UMA grafia existir (o nono dígito no
- * Brasil). Diferente das funções acima, aqui FALHA não é "não": `false` só sai
- * quando TODAS as grafias foram respondidas e nenhuma existe; se alguma
- * consulta lançou e nenhuma existiu, a resposta é `null` ("não deu para
- * saber"). Sem memo: a prospecção pergunta uma vez por número e grava a
- * resposta, e o memo só guarda o positivo de outro uso.
+ * Brasil). Diferente das funções acima, aqui FALHA não é "não":
  */
 export async function numeroTemContaNoWhatsapp(
   client: WahaClient,
@@ -184,13 +147,7 @@ export async function resolveWhatsappIdForContactCard(
   return r ? whatsappIdFromCheckResult(r) : null;
 }
 
-/**
- * Destino de envio alinhado ao que o WhatsApp realmente endereça.
- *
- * Lead cadastrado só com telefone sai como `…@c.us`. O check-exists do WAHA
- * devolve o JID certo (nono dígito e, quando o número está em modo privacidade,
- * `@lid`). Grupo/`@lid` já resolvidos passam intactos.
- */
+/** Destino de envio alinhado ao que o WhatsApp realmente endereça. */
 export async function resolveCanonicalCusChatId(
   client: WahaClient,
   session: string,

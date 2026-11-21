@@ -1,24 +1,4 @@
-/**
- * As portas que uma extensão pode abrir, e o mapa que as traduz em destino.
- *
- * A propriedade que este módulo existe para preservar, e que vale mais que qualquer
- * conveniência aqui dentro:
- *
- *   **O pacote nunca fornece, compõe nem influencia um endereço.** Ele nomeia uma
- *   capacidade desta lista fechada, e o host traduz o nome num destino que é constante
- *   do código.
- *
- * Por que isso é escrito em vez de resolvido com um prefixo: a saída barata seria aceitar
- * qualquer `href` que comece com `/app/`. Ela alcançaria `/app/settings/api-tokens` e
- * `/app/ai/credentials` — as duas telas onde a instalação guarda segredo — e passaria por
- * todos os testes existentes, porque eles afirmam o destino de hoje e não a regra.
- * `tests/unit/extensoes-capacidade-nao-vem-do-pacote.test.ts` afirma a regra.
- *
- * Régua para incluir uma porta nova: é uma tela de TRABALHO, sujeita à autorização normal
- * de quem clica. Configuração, credencial, cobrança, webhook e administração da instalação
- * ficam fora — uma extensão orienta o trabalho, nunca leva alguém para onde se guarda segredo.
- * Contexto e o que foi recusado: `docs/adr/0003-perfil-declarativo-v2-portas-nomeadas-e-vitrine.md`.
- */
+/** As portas que uma extensão pode abrir, e o mapa que as traduz em destino. */
 
 /** A permissão é o que a tela mostra antes de alguém aceitar a extensão. */
 export const EXTENSION_PERMISSIONS = [
@@ -32,9 +12,7 @@ export const EXTENSION_PERMISSIONS = [
   // MESMA tela que lista as demais permissões antes de alguém aceitar a extensão.
   "theme.apply",
   // A concessão de um módulo de DADOS: ele guarda fichas próprias, declaradas no manifesto e
-  // compiladas pelo host. Entra na lista porque aparece na MESMA tela de consentimento das outras —
-  // um pacote de dados não pede porta de navegação, e dar-lhe uma que ele não usa só para caber na
-  // validação seria mentir para quem lê a tela (ADR-0005, D4).
+  // compiladas pelo host.
   "dados.proprios",
 ] as const;
 export type ExtensionPermission = (typeof EXTENSION_PERMISSIONS)[number];
@@ -83,11 +61,7 @@ export function ehPermissao(valor: unknown): valor is ExtensionPermission {
   return (EXTENSION_PERMISSIONS as readonly unknown[]).includes(valor);
 }
 
-/**
- * O único caminho para um destino. Recebe a capacidade JÁ validada pelo schema; um valor
- * fora da lista devolve `null`, e quem chama responde recusa — nunca um destino de reserva,
- * que seria exatamente o furo que este módulo evita.
- */
+/** O único caminho para um destino. Recebe a capacidade JÁ validada pelo schema; */
 export function destinoDaCapacidade(capacidade: unknown): string | null {
   return ehCapacidade(capacidade) ? PORTA_DA_CAPACIDADE[capacidade].destino : null;
 }

@@ -1,33 +1,9 @@
-/**
- * O RELATÓRIO "PERDAS" agregado (issue #1537) — a conta, sem rota nem tela.
- *
- * A issue existe porque "perdemos 40% por preço" e "perdemos 40% porque o
- * cliente não tinha o perfil" pedem ações diferentes: a primeira é perda, a
- * segunda é qualificação funcionando. Para separar, o agrupamento é por MOTIVO
- * e por CATEGORIA — e por ETAPA DE ONDE SAIU (`lost_from_stage_id`), que é o
- * que diz em que momento do funil o negócio morreu.
- *
- * ─── As duas regras que este arquivo não deixa errar ───────────────────────
- *
- * 1. MOEDA NÃO MISTURA: o valor é somado POR MOEDA (`porMoeda`), nunca num
- *    total só. R$ 1.200 e US$ 900 somados são um número que não significa
- *    nada, e um relatório que publica esse número é pior que não publicar.
- *    Lead sem moeda fica no seu próprio balde — ele não entra em moeda nenhuma.
- *
- * 2. CATEGORIA NÃO É COLUNA: ela sai do `settings.lost_reasons` do funil
- *    (`categoriaDoMotivo`). Quem não passa o resolvedor vê "Sem categoria" —
- *    honesto, porque sem configuração não há categoria a mostrar.
- */
+/** O RELATÓRIO "PERDAS" agregado (issue #1537) — a conta, sem rota nem tela. */
 
 import { MOTIVO_DA_TRANSFERENCIA } from "@/lib/leads/motivo-da-perda";
 import { SEM_CATEGORIA, categoriaDoMotivo } from "@/lib/leads/motivos-de-perda-do-funil";
 
-/**
- * O rótulo de "motivo sem categoria" VEM da régua do funil (#4437): é o mesmo
- * texto que o filtro do quadro usa como opção, e reexportá-lo daqui mantém os
- * consumidores antigos (`PerdasPanel`, testes) sem uma segunda cópia do literal.
- * Duas cópias do mesmo rótulo divergem no primeiro ajuste de tradução.
- */
+/** O rótulo de "motivo sem categoria" VEM da régua do funil (#4437): */
 export { SEM_CATEGORIA };
 
 export interface PerdaLinha {
@@ -37,8 +13,7 @@ export interface PerdaLinha {
   currency: string | null;
   /**
    * Do qual funil o lead veio (issue #1537) — a categoria do MESMO rótulo pode
-   * ser diferente funil a funil, então o resolvedor precisa saber de onde ele é.
-   * Ausente resolve pelo `settings` do contexto.
+   * ser diferente funil a funil, então o resolvedor precisa saber de onde ele é. …
    */
   pipeline_id?: string | null;
 }
@@ -83,13 +58,7 @@ function ordena(mapa: Map<string, number>): Contagem[] {
     .sort((a, b) => b.quantidade - a.quantidade || a.chave.localeCompare(b.chave, "pt-BR"));
 }
 
-/**
- * Agrupa as linhas de perda da janela.
- *
- * `settings` é o dos funis envolvidos: quando os leads vêm de funis DIFERENTES,
- * quem chama resolve a categoria por lead e passa `categoriaDo` — aí o
- * resolvedor do contexto é só o padrão para quem não passou nada.
- */
+/** Agrupa as linhas de perda da janela. */
 export function agruparPerdas(
   linhas: readonly PerdaLinha[],
   contexto: ContextoDaAgregacao & {
@@ -141,8 +110,7 @@ export function agruparPerdas(
     porCategoria: ordena(porCategoria),
     porEtapa: ordena(porEtapa),
     // As moedas reais em ordem, o balde "sem moeda" por último: ele não é uma
-    // moeda, é a ausência dela, e listá-lo no meio dos códigos ISO convida a
-    // lê-lo como uma.
+    // moeda, é a ausência dela, e listá-lo no meio dos códigos ISO convida a …
     porMoeda: [...moedas.values()].sort(
       (a, b) =>
         Number(a.moeda === SEM_MOEDA) - Number(b.moeda === SEM_MOEDA) ||

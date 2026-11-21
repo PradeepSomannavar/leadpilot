@@ -1,10 +1,6 @@
 /**
  * G.711 μ-law <-> PCM16 linear, implementação de referência bit-exata
- * (mesmo algoritmo usado em libsox/ffmpeg/Sun audio — tabela de bias+clip
- * padrão ITU-T G.711). Precisa disto pro caminho AudioSocket: Asterisk manda
- * áudio da chamada como PCM16 linear (SLIN, 8kHz) — a OpenAI Realtime já
- * está configurada pra audio/pcmu (μ-law), então a conversão acontece aqui,
- * não lá.
+ * (mesmo algoritmo usado em libsox/ffmpeg/Sun audio — tabela de bias+clip …
  */
 
 const BIAS = 0x84;

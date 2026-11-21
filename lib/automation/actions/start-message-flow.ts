@@ -2,35 +2,6 @@ import { serviceForAutomation } from "@/lib/atendimento/origem-automacao";
 /**
  * Ação `start_message_flow` — arma um fluxo publicado para o contato do
  * contexto. organization_id vem da regra, nunca do body.
- *
- * #2647: a ação alcança as DUAS superfícies, e cada uma pelo caminho do
- * PRODUTO — porque os dois caminhos são de fato diferentes:
- *
- *   * follow-up (padrão, `surface` ausente): `enrollFollowupFlow`, o mesmo
- *     caminho do POST de enrollments. Toda regra já gravada continua
- *     inscrevendo no MESMO fluxo; a única diferença é a guarda de opt-out,
- *     que vale para as duas superfícies.
- *   * atendimento (`surface: "atendimento"`): `iniciarFluxoDeAtendimento`, a
- *     MESMA entrada da palavra-gatilho e do roteador. Não dá para reusar o
- *     enroll aqui — ele recusa superfície `atendimento` (`flow_not_enrollable`)
- *     e o BANCO recusaria o status `active` que o enroll insere
- *     (`trg_enrollment_superficie_coerente`, 23514): roteiro de atendimento só
- *     existe como `coletando`, conduzido no turno do agente.
- *
- * Consequência declarada a quem lê o run: armar o roteiro não EMPURRA mensagem
- * nenhuma. O roteiro passa a valer no próximo turno de conversa do contato —
- * é assim que a palavra-gatilho e o roteador já funcionam.
- *
- * Enroll não emite event_log; requestId `rule:{id}` fica no audit se houver
- * actor humano. Conflito de inscrição viva (23505) falha de forma explícita.
- *
- * `replace_live_flow`: o contato só pode ter UMA inscrição viva
- * (`idx_followup_enrollments_one_live`), e sem a opção a regra perde para
- * qualquer fluxo que já estivesse andando. Medido em produção: o formulário
- * de pedido de uma loja não mandava a confirmação a quem já estava no
- * remarketing — justamente quem acabou de pedir. Com a opção, a regra encerra
- * a inscrição de OUTRO fluxo e inscreve neste. Nunca troca o mesmo fluxo
- * (recomeçaria a sequência) nem um fluxo pausado (uma pessoa está nele).
  */
 import { registerAction } from "@/lib/automation/actions";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
@@ -55,9 +26,7 @@ type Substituicao =
 
 /**
  * Encerra a inscrição viva do contato em OUTRO fluxo. O `.in("status", ...)` no
- * UPDATE é a trava contra a corrida com o motor (mesma de `gatilho-caso.ts`): se
- * o tick concluiu a inscrição entre a leitura e aqui, a linha não casa e nada
- * terminal é ressuscitado.
+ * UPDATE é a trava contra a corrida com o motor (mesma de `gatilho-caso.ts`):
  */
 async function substituirInscricaoViva(
   ctx: ActionCtx,
@@ -141,10 +110,6 @@ export async function executeStartMessageFlow(
   }
 
   // Quem pediu opt-out não é inscrito em fluxo nenhum, das DUAS superfícies.
-  // Sem esta guarda, o contato bloqueado ganhava roteiro (ou follow-up) vivo,
-  // a ficha mostrava o fluxo e o run dizia "Sucesso". O motor hidrata
-  // `context.contact` com a linha inteira do banco — a mesma fonte que
-  // `checarGuardasDeContato` lê nas ações que mandam mensagem.
   if ((ctx.context.contact as { is_blocked?: boolean } | undefined)?.is_blocked === true) {
     return { type: TYPE, status: "skipped", detail: { reason: "contact_blocked" } };
   }
@@ -227,13 +192,7 @@ export async function executeStartMessageFlow(
 
 /**
  * O roteiro de atendimento (#2647): entre no MESMO ponto em que entram
- * palavra-gatilho e roteador — `iniciarFluxoDeAtendimento` grava o enrollment
- * como `coletando`, sem relógio, e o próximo turno do agente conduz a lista de
- * perguntas.
- *
- * O pool do Postgres é o do próprio roteiro (o módulo fala `pg`, não
- * PostgREST). Sem `SUPABASE_DB_URL` instalado não há por onde começar — e a
- * frase diz isso, não culpa o lead do evento.
+ * palavra-gatilho e roteador — `iniciarFluxoDeAtendimento` grava o enrollment …
  */
 async function armarRoteiroDeAtendimento(
   ctx: ActionCtx,
@@ -270,9 +229,7 @@ async function armarRoteiroDeAtendimento(
     origem: "automacao",
   });
 
-  // `null` cobre, de propósito, o que a própria função recusa: fluxo não
-  // publicado ou de outra empresa, grafo que o motor não percorre, contato já
-  // com roteiro vivo (um por contato) e roteiro já concluído sem `pode_recomecar`.
+  // `null` cobre, de propósito, o que a própria função recusa:
   if (enrollmentId === null) {
     return { type: TYPE, status: "skipped", detail: { reason: "roteiro_nao_iniciado" } };
   }

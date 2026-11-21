@@ -1,15 +1,6 @@
 /**
  * Lê o `SHOW GRANTS` do usuário MySQL e diz, em português, se há motivo para
- * avisar (D5, camada 4 da spec). É uma AJUDA, não a garantia: a garantia são
- * `START TRANSACTION READ ONLY`, o `SELECT` gerado só por nós e o usuário só-leitura.
- *
- * Quem cola a senha do `wp-config` de um WordPress está colando um usuário com
- * todos os poderes; este aviso aparece em amarelo na tela depois do teste.
- *
- * O formato das linhas é o do MySQL (`GRANT <privilégios> ON <alvo> TO <usuário>`).
- * É conservador de propósito: tudo que NÃO for `SELECT`/`USAGE`/`SHOW VIEW`/`SHOW DATABASES`
- * conta como poder de escrita ou de administração — um falso aviso custa uma frase;
- * um aviso que faltou, um usuário com poder demais conectado ao assistente.
+ * avisar (D5, camada 4 da spec). É uma AJUDA, não a garantia:
  */
 export const AVISO_ESCRITA =
   "This database user can write. Create a read-only user (SELECT only) for the assistant.";

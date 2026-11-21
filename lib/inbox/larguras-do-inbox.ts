@@ -1,38 +1,4 @@
-/**
- * AS DIVISÓRIAS DO INBOX — limites, piso da conversa e memória por faixa (#2579).
- *
- * A largura das três colunas vivia fixa no CSS
- * (`md:grid-cols-[300px_1fr] xl:grid-cols-[272px_1fr_296px] 2xl:...`), e num
- * monitor grande sobrava conversa no meio enquanto a lista cortava nome e a
- * ficha quebrava campo. Este módulo é a REGRA do arraste, separada do React de
- * propósito: o componente só posiciona a alça e chama estas funções — quem
- * decide quanto vale cada coluna é este arquivo, e é ele que o teste prende.
- *
- * Três decisões, cada uma por um motivo medido:
- *
- *   1. LIMITE PRÓPRIO + PISO DA CONVERSA. Lista 240–520, ficha 260–560 (os
- *      valores que a issue propôs) e conversa com no mínimo ~420px. O piso da
- *      conversa não é uma quarta coluna: ele aperta o TETO das colunas laterais
- *      e nunca empurra nenhuma abaixo do próprio mínimo — quando a janela é
- *      estreita demais para cumprir as três medidas, valem os mínimos das
- *      colunas e a conversa encolhe o que sobrar (o `minmax(0,1fr)` do layout é
- *      quem impede estouro; sem piso nenhum a lista poderia crescer até
- *      empurrar a conversa para fora da tela).
- *
- *   2. MEMÓRIA POR FAIXA, não por breakpoint de CSS. `md`, `xl` e `2xl` têm
- *      padrões DIFERENTES (300/272/300 na lista), então uma largura só de
- *      "desktop" brigaria entre notebook e monitor: quem estica a lista no
- *      notebook a estica a 500px e, no 27", a mesma chave derrubaria a
- *      conversa. Cada faixa guarda a sua.
- *
- *   3. SEM BANCO. `localStorage` basta (decisão da issue): a largura é
- *      preferência de quem olha a tela, não dado do sistema — e a guarda de
- *      escrita silencia o quota cheio em vez de quebrar o arraste.
- *
- * Nada aqui lê `window` fora do argumento `storage` (injetado, tipado como o
- * recorte mínimo que usamos): é o que torna "grava e lê por faixa" testável
- * sem jsdom e sem mock de navegador.
- */
+/** AS DIVISÓRIAS DO INBOX — limites, piso da conversa e memória por faixa (#2579). */
 
 /** Faixa de viewport do Tailwind que define o FORMATO da grade. */
 export type FaixaId = "md" | "xl" | "2xl";
@@ -93,20 +59,7 @@ export function limitarFicha(valor: number): number {
   return limitar(Math.round(valor), LIMITES_FICHA.min, LIMITES_FICHA.max);
 }
 
-/**
- * A REGRA COMPLETA: limites próprios primeiro, depois o piso da conversa.
- *
- * A ordem importa. Prender cada coluna no seu próprio intervalo é
- * determinístico; o piso de 420px é quem desempata quando as três não cabem —
- * e ele só pode apertar o teto, nunca o piso (a lista não cai de 240 nem a
- * ficha de 260, mesmo custando conversa). Com a janela estreita demais até
- * para os três mínimos (`larguraContainer` menor que a soma deles), o piso é
- * desligado: aí vale não estourar o layout, e o `minmax(0,1fr)` da conversa
- * encolhe sozinho.
- *
- * `larguraContainer <= 0` (grade ainda não medida) desliga o piso da mesma
- * forma — os limites próprios continuam valendo.
- */
+/** A REGRA COMPLETA: limites próprios primeiro, depois o piso da conversa. */
 export function resolverLarguras(pedido: {
   lista: number;
   ficha: number;
@@ -138,9 +91,7 @@ export function resolverLarguras(pedido: {
 
 /**
  * O que a tecla faz: seta move a DIVISÓRIA no sentido da seta (padrão Window
- * Splitter do WAI-ARIA). A lista fica à esquerda da alça, então seta direita a
- * faz crescer; a ficha fica à DIREITA da alça, então seta direita a encolhe.
- * `null` = tecla que não ajusta largura, para o componente não comer o evento.
+ * Splitter do WAI-ARIA).
  */
 export function moverPorSeta(
   coluna: "lista" | "ficha",
@@ -167,8 +118,7 @@ export function chaveDaFaixa(faixa: FaixaId): string {
 
 /**
  * Lê a largura salva da faixa. Valor corrompido, tipo errado ou ausência
- * nenhum devolvem `null` — que o layout interpreta como "padrão de hoje",
- * nunca como zero.
+ * nenhum devolvem `null` — que o layout interpreta como "padrão de hoje" …
  */
 export function lerLarguras(
   storage: StorageLeve | null | undefined,
@@ -191,9 +141,7 @@ export function lerLarguras(
 
 /**
  * Grava (ou apaga, com `null`) a largura da faixa. Falha silenciosa de
- * propósito: sem permissão de `localStorage` (aba anônima, quota cheia) o
- * ajuste continua valendo nesta sessão — a alça não pode parar de arrastar
- * porque a memória falhou.
+ * propósito:
  */
 export function gravarLarguras(
   storage: StorageLeve | null | undefined,

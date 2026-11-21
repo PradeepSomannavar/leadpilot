@@ -1,31 +1,6 @@
 import { precoParaCentavos, type Produto } from "@/lib/schemas/produtos";
 
-/**
- * EDITAR O PRODUTO PELA TELA — o texto de quem digita vira o corpo do PATCH.
- *
- * ─── Por que isto mora FORA do componente ────────────────────────────────
- *
- * A tela só oferecia criar, importar, desativar e fotos: para corrigir um
- * preço era preciso reimportar a planilha (que de propósito não grava
- * `descricao` nem `ativo`). O `PATCH /api/v1/products/:id` já aceita mudanças
- * parciais desde sempre — faltava quem mandasse.
- *
- * Duas regras vivem aqui, e as duas precisam de teste sem DOM:
- *
- *  1. **Só o que mudou.** O PATCH é parcial, e a rota recusa corpo vazio com
- *     422 ("Nada para alterar."). Mandar o formulário inteiro a cada clique
- *     regravaria `updated_at` e geraria auditoria de mutação que não houve.
- *     Por isso o corpo é um DIFF contra a linha que está na tela — e a única
- *     coisa que não dá pra comparar é o preço em texto, que passa pela mesma
- *     régua fechada de sempre (`precoParaCentavos`).
- *
- *  2. **`origem` manda.** Vocabulário de `origem` é ABERTO (sem CHECK no
- *     banco): "manual" e "planilha" são escritos por quem opera este CRM,
- *     qualquer outra linha veio de uma integração que vai SOBRESCREVER o que
- *     for editado aqui na próxima sincronização. Então origem externa abre o
- *     formulário somente leitura com o aviso de que o lugar de editar é a
- *     origem — e as fotos continuam livres, porque a integração não as toca.
- */
+/** EDITAR O PRODUTO PELA TELA — o texto de quem digita vira o corpo do PATCH. */
 
 /** O formulário: texto na tela, centavos e booleanos no PATCH. */
 export interface RascunhoDaEdicao {
@@ -44,15 +19,7 @@ export interface RascunhoDaEdicao {
 /** Origens que ESTE CRM escreve. Todo o resto veio de fora. */
 const ORIGENS_DO_CRM = new Set(["manual", "planilha"]);
 
-/**
- * `true` quando a linha é de uma fonte externa e editar aqui não vale.
- *
- * Origem vazia NÃO conta: linha antiga sem `origem` não indica fonte nenhuma,
- * e trancar a edição de catálogo legado por causa de um campo em branco seria
- * pior que deixar editar. Já um valor desconhecido CONTA — vocabulário aberto
- * significa que alguém escreveu aquilo de propósito, e o conservador aqui é
- * não prometer edição que a sincronização apaga.
- */
+/** `true` quando a linha é de uma fonte externa e editar aqui não vale. */
 export function sincronizadoDeOrigem(origem: string): boolean {
   const valor = origem.trim().toLowerCase();
   if (valor === "") return false;
@@ -96,8 +63,7 @@ type Tradutor = (texto: string) => string;
 
 /**
  * O diff do formulário contra a linha. Só campos DIFERENTES entram — é o que
- * faz "sem mudança" virar `{}` (e a tela avisar) em vez de um PATCH que
- * regrava tudo igual.
+ * faz "sem mudança" virar `{}` (e a tela avisar) em vez de um PATCH que …
  */
 export function corpoDaEdicao(
   rascunho: RascunhoDaEdicao,

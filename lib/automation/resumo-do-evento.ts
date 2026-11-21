@@ -1,30 +1,4 @@
-/**
- * O resumo da equipe LIDO DO MUNDO, no momento do disparo (#2642).
- *
- * ─── Por que este arquivo existe, separado do texto ────────────────────────
- *
- * `resumo-para-a-equipe.ts` é a função PURA que monta o texto; este módulo é
- * quem LÊ o banco (pontuação, idioma) e entrega os fatos para ela.
- * A separação é a mesma de `texto-do-aviso` × `aviso-ao-suporte`: o texto é
- * testável sem rede, e a leitura é testável com o dublê de PostgREST.
- *
- * ─── Por que as DUAS ações usam o MESMO carregador ─────────────────────────
- *
- * O recorte do mantenedor no PR #2834 deixou uma coisa só em cada lugar: o
- * WhatsApp da equipe (`notify_team`, sem destinatário escolhido) e o e-mail
- * (`send_email`, com o destinatário "membro da equipe" e a variável
- * `{{resumo}}`). Se cada ação montasse o resumo por conta própria, a mesma
- * frase teria duas réguas de limpeza e dois jeitos de ler a pontuação — que é
- * exatamente o defeito que o recorte veio matar.
- *
- * ─── O resumo é LIDO AGORA, nunca gravado ─────────────────────────────────
- *
- * Nada de texto fixo na regra: `lead`, `contact` e a pontuação NUMÉRICA são
- * lidos no disparo. O que a IA escreveu a partir da conversa (motivo da
- * pontuação, checkpoint, descrição, motivo do ganho, título) NÃO é lido aqui —
- * decisão do dono, doc 176 (A): esse texto fica no registro do lead e não vai
- * na mensagem. Ver o cabeçalho de `resumo-para-a-equipe.ts`.
- */
+/** O resumo da equipe LIDO DO MUNDO, no momento do disparo (#2642). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
@@ -41,8 +15,7 @@ type Admin = SupabaseClient;
 
 /**
  * Contexto de um evento: o motor monta `lead` e `contact` (`buildContext`),
- * mas o tipo é `Record<string, unknown>` — então quem lê tem de estreitar com
- * as MESMAS colunas que o banco devolve, e só as de forma fixa.
+ * mas o tipo é `Record<string, unknown>` — então quem lê tem de estreitar com …
  */
 export function leadDoContexto(bruto: unknown): (LeadDoResumo & { id: string }) | null {
   if (typeof bruto !== "object" || bruto === null) return null;
@@ -86,14 +59,7 @@ async function pontuacaoDoLead(admin: Admin, organizationId: string, leadId: str
   return typeof numero === "number" ? numero : null;
 }
 
-/**
- * O resumo pronto, ou `null` quando o evento não traz negócio.
- *
- * `null` e não string vazia porque as duas coisas querem dizer coisas
- * diferentes na tela: sem lead é "este evento não tem negócio", e resumo vazio
- * seria "o negócio não tem nada a dizer" — quem opera conserta um cadastro, não
- * o outro.
- */
+/** O resumo pronto, ou `null` quando o evento não traz negócio. */
 export async function carregarResumoParaAEquipe(entrada: {
   admin: Admin;
   organizationId: string;

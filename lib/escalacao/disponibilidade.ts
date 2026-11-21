@@ -1,28 +1,4 @@
-/**
- * Quem pode assumir AGORA, do lado do motor — e a frase que o agente lê.
- *
- * ## O defeito que isto conserta (ACH-03)
- *
- * A capacidade `crm_list_available_attendants` existia, estava ligada e foi
- * montada no turno — e o agente escalou sem chamá-la. Medido num turno real:
- * ele abriu o chamado e disse ao cliente *"vou providenciar para que alguém da
- * equipe entre em contato"*, sem prazo e sem saber se havia alguém para receber.
- *
- * Capacidade que depende de o modelo LEMBRAR de usar é capacidade que não
- * existe metade das vezes. A doutrina do repo é explícita: não confiar na
- * disciplina do modelo para o que o sistema pode garantir. Então o próprio
- * caminho de escalação passa a consultar e a DEVOLVER a expectativa junto com a
- * confirmação — a promessa ao cliente nasce honesta sem ninguém precisar
- * lembrar de nada.
- *
- * ## Por que duplica a consulta de `atendentes.ts`
- *
- * Não duplica a REGRA: a elegibilidade é `isAttendantEligible`, a mesma função
- * pura que o worker de roteamento e a rota do painel usam. O que difere é o
- * CLIENTE — a API fala supabase-js e o motor fala `pg` (roda fora do request).
- * É o mesmo par que `emitLeadActivity` (supabase) e `emitAgentActivityForContact`
- * (pg) formam sobre `buildLeadActivityRow`: dois leitores, uma regra.
- */
+/** Quem pode assumir AGORA, do lado do motor — e a frase que o agente lê. */
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { isAttendantEligible, OPEN_LOAD_STATUSES } from "@/lib/routing/eligibility";
 import { availabilityScheduleSchema } from "@/lib/schemas/routing";
@@ -46,8 +22,7 @@ interface LinhaDeDisponibilidade {
 
 /**
  * Uma query só: roster agent+ ⟕ disponibilidade ⟕ carga (conversas abertas
- * atribuídas). A decisão de elegibilidade fica em TypeScript, na função pura
- * compartilhada — SQL que decidisse aqui seria a segunda regra.
+ * atribuídas).
  */
 export async function quemPodeAssumirAgora(
   db: Queryable,
@@ -81,9 +56,7 @@ export async function quemPodeAssumirAgora(
 
   const disponiveis = atendentes.filter((r) => {
     // capacity null = quem nunca configurou disponibilidade, ou está offline (o
-    // LEFT JOIN só traz a linha quando `is_available`). O worker de roteamento
-    // também não o escolhe; prometer com ele contado seria prometer o que o
-    // roteamento nunca vai entregar.
+    // LEFT JOIN só traz a linha quando `is_available`).
     if (r.capacity === null) return false;
     return isAttendantEligible(
       {
@@ -99,17 +72,7 @@ export async function quemPodeAssumirAgora(
   return { disponiveis, total: atendentes.length };
 }
 
-/**
- * A frase que vai para o MODELO junto com a confirmação da escalação.
- *
- * Pura e separada da leitura porque é ela que decide o que o cliente ouve — e
- * comparar frase é barato, comparar linha de banco é caro.
- *
- * Os três casos são diferentes de propósito. O terceiro é o da instalação
- * fresca: numa VPS recém-instalada NINGUÉM está em `attendant_availability`, e
- * sem esta frase o agente prometeria contato para o vazio na primeira conversa
- * do cliente — a pior primeira impressão possível num produto self-host.
- */
+/** A frase que vai para o MODELO junto com a confirmação da escalação. */
 export function fraseDeExpectativa(q: QuemPodeAssumir): string {
   if (q.total === 0) {
     return (
@@ -125,14 +88,7 @@ export function fraseDeExpectativa(q: QuemPodeAssumir): string {
   return `There are ${people} from the team who can take over now — you can tell the customer someone will continue the conversation shortly.`;
 }
 
-/**
- * Leitura + frase, com rede de segurança.
- *
- * Falha de leitura NÃO pode derrubar a escalação (o cliente está esperando), e
- * também não pode virar silêncio otimista: sem o dado, o agente recebe a
- * instrução conservadora — não prometer prazo. Errar para o lado de prometer
- * menos é recuperável; prometer o que não se cumpre, não.
- */
+/** Leitura + frase, com rede de segurança. */
 export async function expectativaDeAtendimento(
   db: Queryable,
   tenantId: string,

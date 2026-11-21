@@ -1,13 +1,6 @@
 /**
  * Defaults CONSERVADORES do motor anti-ban (F2-11) — a FONTE ÚNICA dos números
- * de pacing do daemon (blueprint 5.2: números anti-ban são fonte única e
- * inconsistente → knobs, nunca constantes). `scripts/lint-pacing.ts` reprova
- * literal de pacing em qualquer outro arquivo de daemon/src.
- *
- * Override por número/sessão: linha em `channel_knobs` (0010) — coluna NULL cai
- * aqui. O CAP DIÁRIO ABSOLUTO não mora aqui nem em channel_knobs: a fonte única
- * é `channel_sessions.daily_message_limit` (regra dura nº 3) — mesmo banco agora,
- * a cadeia de envio lê por query direta e injeta em `decidePacing` (`crmDailyLimit`).
+ * de pacing do daemon (blueprint 5.2:
  */
 
 /** Degrau de warm-up: a partir de `minAgeDays` de idade do número vale `cap` envios/dia; `cap: null` = formado (sem cap de warm-up — resta só o limite do CRM). */
@@ -23,9 +16,7 @@ export interface PacingKnobs {
   jitterMaxMs: number;
   /**
    * Parcela FIXA do atraso humano antes da 1ª bolha (ms): ver a notificação,
-   * abrir a conversa, ler o que o cliente escreveu. Existe separada do termo
-   * proporcional porque mesmo um "Sim!" tem esse custo (atraso-humano.ts).
-   * NULL em channel_knobs = este default.
+   * abrir a conversa, ler o que o cliente escreveu.
    */
   atrasoNotarMs: number;
   /** Taxa de digitação do atraso humano (ms por caractere) — default 22ms ≈ 45 c/s. NULL = default. */
@@ -36,55 +27,21 @@ export interface PacingKnobs {
   atrasoMaximoMs: number;
   /**
    * Janela horária de DISPARO [start, end) na hora local do tenant — vale para o
-   * disparo em massa (`lib/prospecting/worker.ts`) e para a retomada de conversa
-   * parada (`lib/automation/janela-do-canal.ts`).
+   * disparo em massa (`lib/prospecting/worker.ts`) e para a retomada de conversa …
    */
   windowStartHour: number;
   windowEndHour: number;
-  /**
-   * Janela horária da RESPOSTA do agente [start, end), na mesma hora local.
-   *
-   * ═══ Por que ela é separada ═══
-   *
-   * Responder e disparar são riscos diferentes. Disparar 50 mensagens de madrugada
-   * banina o número; responder UMA pessoa que escreveu às 3h é o serviço, e é o
-   * que o dono comprou. Com um knob só, abrir o atendimento para 24h abria
-   * junto o disparo — e o dono pediu exatamente para que NÃO abrisse.
-   *
-   * Por isso o `PacingInput` do gate tem `resposta_*` em vez de mexer na janela
-   * global: `insideWindow` do disparo continua lendo `window*`, e a RESPOSTA lê
-   * estes dois. Um canal que nunca gravou as colunas novas (`null` no banco)
-   * recebe `PACING_DEFAULTS.resposta*` — que espelham `window*` —, então nenhum
-   * clone muda de comportamento por omissão.
-   *
-   * ⚠️ `allowSunday` NÃO tem par aqui de propósito: domingo liberado é o default
-   * desde a 0010 e vale para as duas janelas. Se um dia domingo virar knob
-   * separado, ele pertence aqui, não em `PacingInput`.
-   */
+  /** Janela horária da RESPOSTA do agente [start, end), na mesma hora local. */
   respostaStartHour: number;
   respostaEndHour: number;
   /**
    * Enviar aos domingos. **Ligado por default** — a janela horária cala à noite,
-   * e o domingo inteiro mudo era cortesia demais: num CRM de atendimento, quem
-   * escreve no domingo espera resposta no domingo.
-   *
-   * Vale para resposta, disparo em massa e retomada — mas NÃO para a
-   * prospecção, que tem os dias próprios (`prospeccaoDias`, 0642). Desligar o
-   * domingo aqui não cala a prospecção de domingo (e vice-versa).
+   * e o domingo inteiro mudo era cortesia demais:
    */
   allowSunday: boolean;
   /**
    * Dias da semana em que a PROSPECÇÃO pode abordar (0=domingo … 6=sábado,
-   * convenção `getDay`). Só a prospecção lê isto (via `PacingInput.prospeccao`):
-   * resposta, disparo em massa e retomada seguem `allowSunday`.
-   *
-   * ═══ Por que não é o `allowSunday` ═══
-   *
-   * O domingo único valia para as duas janelas: quem faz prospecção ativa e
-   * desliga o domingo para não incomodar no fim de semana calava junto a
-   * RESPOSTA de domingo — e quem escreve no domingo espera resposta no
-   * domingo. Dias próprios desamarram as duas decisões; as HORAS da prospecção
-   * continuam as de disparo (`window*`).
+   * convenção `getDay`).
    */
   prospeccaoDias: number[];
   /** IANA timezone do tenant — a janela é avaliada NELA. */
@@ -95,9 +52,7 @@ export interface PacingKnobs {
 
 /**
  * Limites de SANIDADE da edição de knobs no Console (FU-14) — validação de entrada do
- * operador, não defaults de comportamento. Moram aqui porque a doutrina proíbe número de
- * pacing fora deste módulo (scripts/lint-pacing.ts); o Console os importa em vez de
- * cravar literais.
+ * operador, não defaults de comportamento.
  */
 export const KNOB_BOUNDS = {
   /** teto de intervalo/jitter aceito na UI (ms). */
@@ -115,9 +70,7 @@ export const KNOB_BOUNDS = {
 export const PACING_DEFAULTS: PacingKnobs = {
   throttleMs: 1200, // 1 msg / 1,2s
   jitterMaxMs: 800,
-  // Números do atraso humano antes da 1ª bolha (atraso-humano.ts). Espelham os
-  // valores que foram SEMPRE os literais do módulo — regressão zero para quem
-  // nunca configurou. Coluna em channel_knobs NULL cai aqui.
+  // Números do atraso humano antes da 1ª bolha (atraso-humano.ts).
   atrasoNotarMs: 900,
   msPorCaractere: 22,
   atrasoMinimoMs: 1200,
@@ -125,15 +78,12 @@ export const PACING_DEFAULTS: PacingKnobs = {
   windowStartHour: 7, // janela 7h-22h
   windowEndHour: 22,
   // Espelha a janela de disparo: quem nunca gravou as colunas `resposta_*`
-  // continua com o comportamento de sempre (a resposta espera fora da janela).
-  // O dono que QUER 24h grava 0 e 24 no `channel_knobs` — não neste arquivo,
-  // que é default de fallback, não configuração de instalação.
+  // continua com o comportamento de sempre (a resposta espera fora da janela). …
   respostaStartHour: 7,
   respostaEndHour: 22,
   allowSunday: true,
   // Todos os dias = o comportamento de antes (o default do `allowSunday` também
-  // é ligado). Quem tinha `allow_sunday = false` recebe seg–sáb no backfill da
-  // 0642, não aqui — default de fallback nunca reescreve escolha de ninguém.
+  // é ligado).
   prospeccaoDias: [0, 1, 2, 3, 4, 5, 6],
   timezone: 'America/Sao_Paulo',
   // Número sem linha em channel_knobs é tratado como idade 0 (o degrau mais

@@ -1,29 +1,6 @@
 /**
  * Watchdog de sessão (Fase 4A-2) — o pedaço do Vendaval que ficou de fora do
- * porte e cuja falta causou o incidente real das mensagens presas: o webhook
- * session.status se perde num restart e o espelho `channel_sessions` diverge do
- * WAHA real; como o envio exige WORKING no espelho, respostas ficam `queued`
- * para sempre.
- *
- * Três deveres, um tick:
- *   1. RECONCILIADOR: lê o status REAL das sessões na API do WAHA e corrige o
- *      espelho quando divergir (a fonte da verdade do status é o WAHA);
- *   2. RETOMA: sessão STOPPED que ainda é nossa (não arquivada) volta a subir.
- *      Restart de container, OOM e sono do Docker deixam a credencial no disco
- *      e a sessão parada — o envio exige WORKING, então inbound e auto-resposta
- *      morrem até alguém clicar Reconectar. FAILED não entra: pode ser banimento,
- *      e religar sozinho piora; SCAN_QR_CODE também não — tem gente no celular.
- *   3. REDRIVE: mensagens `sent_via in ('ai','automation','system')` presas em `queued` cuja sessão está
- *      WORKING são reenviadas pelo WAHA (com espaçamento anti-rajada) e marcadas
- *      `sent`. Só linhas ainda `queued` entram, então nada é reenviado duas vezes
- *      pelo mesmo caminho — e, desde 14/09/2026, o eco da mensagem reenviada não
- *      fica duplicado na conversa nem prende a mensagem em `queued` (ver
- *      `markRedriveSent` e `removeRedriveEcho`). Antes esta linha dizia "nunca
- *      duplicadas", e o eco provava o contrário.
- *
- * Regra dura nº 4 respeitada: message-plane nunca fala com o WAHA — este módulo
- * é o WATCHDOG (admin-plane), o único lugar do engine autorizado a falar com o
- * WAHA diretamente (o envio normal segue via sendMessageHandler).
+ * porte e cuja falta causou o incidente real das mensagens presas:
  */
 import type pg from 'pg';
 
@@ -52,11 +29,7 @@ interface WahaSession {
   status: string;
 }
 
-/**
- * Só STOPPED: a credencial no disco ainda vale e o start a reaproveita.
- * FAILED pode ser banimento — religar sozinho é o que o vigia de saúde recusa.
- * SCAN_QR_CODE tem alguém no celular; STARTING já está subindo.
- */
+/** Só STOPPED: a credencial no disco ainda vale e o start a reaproveita. */
 export function deveRetomarSessao(status: string): boolean {
   return status.toUpperCase() === 'STOPPED';
 }
@@ -111,14 +84,10 @@ export async function reconcileSessions(
     if (signal?.aborted) break;
     const wahaStatus = (s.status ?? '').toUpperCase();
     // Arquivada não é nossa: a exclusão desloga o aparelho. Uma sessão STOPPED
-    // órfã no transporte não pode voltar a receber mensagem num canal que a UI
-    // já não mostra.
+    // órfã no transporte não pode voltar a receber mensagem num canal que a UI …
     const { rows: nossas } = await pool.query<{ id: string; status: string }>(
       // `to_jsonb(cs) ->> 'archived_at'` em vez de `cs.archived_at`, como em
-      // `agent/followup-turn.ts:254` e pelo mesmo motivo: a coluna nasce na
-      // migration 0106 e, num clone que subiu o código sem aplicá-la,
-      // referenciá-la direto derruba o tick INTEIRO com 42703 — levando junto o
-      // redrive das mensagens em fila, que roda depois desta função.
+      // `agent/followup-turn.ts:254` e pelo mesmo motivo:
       `select cs.id, cs.status from channel_sessions cs
        where cs.waha_session_name = $1 and to_jsonb(cs) ->> 'archived_at' is null`,
       [s.name],
@@ -139,20 +108,12 @@ export async function reconcileSessions(
     }
 
     // ZERO LINHAS PARA ESCREVER NÃO É UMA ESCRITA (#3695). O `where` abaixo já
-    // traz `status is distinct from $2`, então o banco devolvia 0 linhas — mas a
-    // INSTRUÇÃO era emitida assim mesmo a cada tick de ~30 s (274 vezes em 2h19
-    // medidas na issue), com parse, plano e varredura para não mudar nada. A
-    // leitura acima já responde a mesma pergunta: `nossas` é EXATAMENTE o
-    // conjunto que o `where` alcança (mesmo `waha_session_name`, mesmo
-    // `archived_at is null`). O `is distinct from` continua no `where` como
-    // trava de corrida: outra instância pode ter mudado a linha entre o select
-    // e o update.
+    // traz `status is distinct from $2`, então o banco devolvia 0 linhas — mas a …
 
     if (nossas.every((nossa) => nossa.status === nextStatus)) continue;
 
     // Sem guarda de parada aqui: o start acima pode já ter religado a sessão, e
-    // parar agora deixaria o transporte STARTING com o espelho ainda STOPPED.
-    // O desligamento espera este laço antes de fechar o pool.
+    // parar agora deixaria o transporte STARTING com o espelho ainda STOPPED. …
     const { rows } = await pool.query<{ id: string; status: string }>(
       `update channel_sessions
           set status = $2, updated_at = now()
@@ -192,17 +153,7 @@ interface QueuedRow {
 
 /**
  * chatId do WAHA a partir da identidade do contato — MESMA REGRA de
- * `resolveWahaChatId` (lib/waha/send.ts), e as duas precisam continuar iguais:
- * este caminho reenvia o que aquele deixou preso, e divergir aqui faria o
- * redrive mandar a mensagem para um endereço diferente do envio original.
- *
- * `wa_lid` na frente pelo motivo da 0122: `wa_identity` é GERADA com o telefone
- * antes do lid, então o contato @lid que ganhou número passa a bater na linha do
- * `phone:` e a conversa mudaria de canal no reenvio.
- *
- * `ultimoRecebido` é o chat da última mensagem recebida, só quando a ficha tem
- * telefone extra (`ultimaRecebidaDaFicha`). Vem logo depois do grupo, como em
- * `resolveWahaChatId`: sem isso o reenvio sairia pelo principal.
+ * `resolveWahaChatId` (lib/waha/send.ts), e as duas precisam continuar iguais …
  */
 function chatIdOf(m: QueuedRow, ultimoRecebido: string | null): string | null {
   if (m.is_group && m.group_chat_id) return m.group_chat_id;
@@ -216,11 +167,7 @@ function chatIdOf(m: QueuedRow, ultimoRecebido: string | null): string | null {
 
 /**
  * O chat da última mensagem RECEBIDA da conversa, quando a ficha tem telefone
- * extra. MESMA REGRA de `chatIdDaUltimaRecebida` (lib/waha/ultima-recebida.ts),
- * em SQL, porque este processo tem só o `pg` cru. Ficha sem extra devolve null
- * depois de UMA consulta barata e a regra de sempre segue.
- *
- * Qualquer erro vira null com `warn`: o reenvio não pode parar por isso.
+ * extra.
  */
 async function ultimaRecebidaDaFicha(
   pool: pg.Pool,
@@ -258,25 +205,7 @@ async function ultimaRecebidaDaFicha(
   }
 }
 
-/**
- * Marca `sent` a mensagem que o WAHA acabou de aceitar.
- *
- * O id é gravado na FORMA CANÔNICA, a mesma que o eco grava
- * (`canonicalWahaExternalId`: a cauda em conversa individual, desde o #1855; o
- * id intacto em grupo): só assim o `unique (organization_id, external_id)`
- * enxerga a colisão e devolve `23505`. No NOWEB a resposta de envio já é a cauda e nada
- * muda; no WEBJS ela vem como `_serialized` e, gravada aqui, nunca colidia com
- * o eco — a segunda linha nascia sem que este tratamento chegasse a rodar.
- *
- * Devolve `true` quando o id NÃO pôde ser gravado porque o eco dela já o ocupa.
- * Antes, essa recusa caía no `catch` do laço como "erro transiente — mantida
- * queued", e o cliente recebia a mesma mensagem de novo a cada tick — a
- * armadilha medida na issue #196 do DeskcommCRM. Aqui a mensagem sai `sent` sem
- * o id, e quem o grava é `stampExternalIdAfterEcho`, depois que o eco sai.
- *
- * Qualquer outro erro sobe como antes: sem conseguir escrever no banco, não há
- * como marcar nada daqui.
- */
+/** Marca `sent` a mensagem que o WAHA acabou de aceitar. */
 async function markRedriveSent(
   pool: pg.Pool,
   m: QueuedRow,
@@ -306,19 +235,7 @@ async function markRedriveSent(
   }
 }
 
-/**
- * Apaga a linha que o webhook criou para o eco desta mensagem reenviada.
- *
- * O escopo é o mesmo, e deliberadamente estreito, da limpeza do envio normal:
- * mesma organização, mesma conversa, só o que veio do celular
- * (`external_device`) e nunca a própria linha. O id cru do WhatsApp pode colidir
- * entre mensagens diferentes; restringir à conversa mantém o estrago de uma
- * colisão no único lugar onde ela seria de fato esta mensagem.
- *
- * BLINDADO: a mensagem já saiu e já está `sent`. Não conseguir apagar deixa a
- * duplicata na tela, que é o mundo de antes desta função — deixar a exceção
- * subir faria o laço registrar como falha uma entrega que deu certo.
- */
+/** Apaga a linha que o webhook criou para o eco desta mensagem reenviada. */
 async function removeRedriveEcho(
   pool: pg.Pool,
   m: QueuedRow,
@@ -344,23 +261,7 @@ async function removeRedriveEcho(
   }
 }
 
-/**
- * Grava o id que o eco ocupava, agora que o eco saiu.
- *
- * Sem o id, o `message.ack` do webhook nunca encontra a linha e a mensagem trava
- * em `sent`: sem entregue, sem lida. `external_id is null` garante que isto nunca
- * sobrescreve um id que outro caminho já gravou.
- *
- * A FORMA É A CANÔNICA (`canonicalWahaExternalId`) pela mesma razão do carimbo
- * do envio: é a string que o eco grava, e só gravando a MESMA string é que o
- * `unique (organization_id, external_id)` recusa uma segunda linha quando outro
- * eco entra aqui. No NOWEB o id do envio já era a cauda — nada muda; no WEBJS o
- * `_serialized` gravado aqui nunca colidia com o eco.
- *
- * BLINDADO pelo mesmo motivo de `removeRedriveEcho`. Se o eco não saiu (a remoção
- * falhou), o unique recusa de novo e a mensagem fica `sent` sem id: sem ack e com
- * a duplicata na tela — mas sem reenvio.
- */
+/** Grava o id que o eco ocupava, agora que o eco saiu. */
 async function stampExternalIdAfterEcho(
   pool: pg.Pool,
   m: QueuedRow,
@@ -381,15 +282,7 @@ async function stampExternalIdAfterEcho(
   }
 }
 
-/**
- * Reenvia mensagens AI presas em queued com sessão WORKING.
- *
- * `signal` é o do desligamento (#2823) e é OPCIONAL: sem ele o lote anda inteiro
- * como andava antes. Com ele, o laço PARA ENTRE itens — nunca cancela um envio
- * já iniciado. Um `fetch` em voo termina e grava o recibo (`markRedriveSent`);
- * o que é recusado é abrir o PRÓXIMO item com o processo já de saída, que era o
- * caminho para o lote inteiro segurar o shutdown.
- */
+/** Reenvia mensagens AI presas em queued com sessão WORKING. */
 export async function redriveQueued(
   pool: pg.Pool,
   cfg: WatchdogConfig,
@@ -426,8 +319,7 @@ export async function redriveQueued(
   );
 
   // As que este resgate NÃO alcança. Não são reenviadas daqui — enviar em dobro
-  // é pior que não enviar, e este processo não tem como saber se o outro
-  // caminho já mandou. O que elas não podem continuar sendo é INVISÍVEIS.
+  // é pior que não enviar, e este processo não tem como saber se o outro …
   const { rows: foraDoAlcance } = await pool.query<{ n: string }>(
     `select count(*)::text as n
      from messages m
@@ -448,26 +340,17 @@ export async function redriveQueued(
   let sent = 0;
   for (const m of rows) {
     // PARA ENTRE itens (#2823): o shutdown não pode herdar o lote inteiro, mas
-    // também não se vira contra quem já saiu — quem está em voo termina e grava
-    // o recibo; só o próximo item é recusado, e a mensagem recusada continua
-    // `queued` para o tique do processo que subir depois.
+    // também não se vira contra quem já saiu — quem está em voo termina e grava …
     if (signal?.aborted) break;
     const chatId = chatIdOf(m, await ultimaRecebidaDaFicha(pool, m, log));
     if (chatId === null || m.body === null) {
       log.warn('watchdog: queued sem destino/corpo — pulada', { message_id: m.id });
       continue;
     }
-    // `jaSaiu` separa os dois desfechos que o `catch` de baixo confundia: a
-    // mensagem que nunca saiu (reenviar é certo) e a que JÁ chegou ao cliente
-    // (reenviar é mandar duas vezes). Declarado FORA do `try` porque é lá que o
-    // `catch` o lê — dentro, ele não existiria para o tratamento do erro, e foi
-    // exatamente isso que o `pnpm typecheck` pegou na primeira versão deste
-    // conserto (TS2304: Cannot find name 'jaSaiu').
+    // `jaSaiu` separa os dois desfechos que o `catch` de baixo confundia:
     let jaSaiu = false;
     try {
       // A lista pode mudar enquanto a mensagem espera ou entre itens do lote.
-      // Este redrive fala direto com o WAHA, portanto também precisa da guarda
-      // do sink. Falha de leitura cai no catch e NÃO envia.
       const { rows: acesso } = await pool.query<{ metadata: unknown; phone_number: string | null; operante: boolean }>(
         `select s.metadata, c.phone_number, public.fn_org_operante(m.organization_id) as operante
          from messages m
@@ -477,10 +360,7 @@ export async function redriveQueued(
         [m.id, m.organization_id],
       );
       // ABORT DURANTE a espera de elegibilidade (#2823): a releitura terminou e
-      // NADA foi enviado ainda, então parar aqui não larga envio no meio — é a
-      // mesma "para entre itens", no ponto em que o item ainda é barato de
-      // recusar. Sem esta linha o `fetch` de baixo rodava com o processo já de
-      // saída, e o lote continuaria até o fim.
+      // NADA foi enviado ainda, então parar aqui não larga envio no meio — é a …
       if (signal?.aborted) break;
       const atual = acesso[0];
       if (!atual) continue;
@@ -497,9 +377,6 @@ export async function redriveQueued(
         continue;
       }
       // Canal PAUSADO pelo operador: a fila de antes da pausa não sai por aqui.
-      // `failed` e não `queued`, o mesmo desfecho que o `messages/_handler`
-      // grava: deixá-la na fila faria o resgate mandar tudo de uma vez quando o
-      // operador retomasse o canal.
       if (canalDesativado(atual.metadata)) {
         await pool.query(
           `update messages set status = 'failed', error_code = 'channel_disabled',
@@ -537,15 +414,11 @@ export async function redriveQueued(
       const data = (await res.json().catch(() => null)) as unknown;
       const externalId = parseWahaMessageId(data);
       // Daqui em diante a mensagem JÁ SAIU para o cliente. Devolvê-la a `queued`
-      // é o pior desfecho possível: o `catch` de baixo a trata como falha
-      // transiente e o próximo tick a manda de novo — a cada tick, sem limite.
+      // é o pior desfecho possível:
       const idTakenByEcho = await markRedriveSent(pool, m, externalId);
       if (externalId !== null) {
         // O eco desta mensagem pode ter chegado pelo webhook ANTES de a linha
-        // acima gravar o id: não casou com nada e virou uma segunda linha com a
-        // mesma frase. Mesma limpeza que o envio normal faz
-        // (`removerEcoDoProprioEnvio` em `app/api/v1/messages/_handler.ts`), com
-        // a mesma lista de ids.
+        // acima gravar o id:
         await removeRedriveEcho(pool, m, externalId, chatId, log);
         if (idTakenByEcho) await stampExternalIdAfterEcho(pool, m, externalId, log);
       }
@@ -555,13 +428,7 @@ export async function redriveQueued(
       const erro = (err instanceof Error ? err.message : String(err)).slice(0, 120);
       if (jaSaiu) {
         // O comentário acima promete que a mensagem que já saiu não volta para
-        // `queued`. A promessa vale para o `23505` (tratado em
-        // `markRedriveSent`) e NÃO vale para qualquer outra falha de banco: ali
-        // a linha continua `queued` e o próximo tick reenvia ao cliente uma
-        // mensagem que ele já recebeu. Não há como consertar daqui — se o banco
-        // não aceita escrita, nenhuma marcação passa —, então o mínimo honesto é
-        // não chamar isso de transiente e dizer, no nível certo, o que está em
-        // risco.
+        // `queued`.
         log.error('watchdog: a mensagem SAIU para o cliente e o banco não registrou — o próximo tick pode reenviar', {
           message_id: m.id,
           error: erro,
@@ -573,10 +440,7 @@ export async function redriveQueued(
         });
       }
     }
-    // Espaçamento anti-rajada entre reenvios. ABORTÁVEL (#2823): dormir o
-    // intervalo inteiro com o processo já de saída é o shutdown herdando o ritmo
-    // do anti-rajada. O ouvinte é REMOVIDO no fim de cada espera, como no laço do
-    // drain — sem isso cada item deixa um ouvinte morto no mesmo signal.
+    // Espaçamento anti-rajada entre reenvios. ABORTÁVEL (#2823):
     await new Promise<void>((resolve) => {
       if (signal?.aborted) {
         resolve();
@@ -617,15 +481,10 @@ export async function runSessionWatchdogLoop(
       });
     }
     // (a) DEPOIS de cada await e ANTES da espera (#2823): o `addEventListener`
-    // de um signal JÁ abortado nunca dispara (o `abort` aconteceu antes), então
-    // entrar aqui com o sinal dado faria o laço dormir os 60 s do tick — e o
-    // `shutdown` do worker espera este promise ANTES de começar o próprio prazo,
-    // herdando o atraso inteiro no `docker stop`.
+    // de um signal JÁ abortado nunca dispara (o `abort` aconteceu antes), então …
     if (signal.aborted) break;
     await new Promise<void>((resolve) => {
-      // O ouvinte é REMOVIDO no fim de cada espera, como no laço do drain: sem
-      // isso um worker de dias acumula um ouvinte morto por tick no mesmo
-      // AbortSignal — vazamento que não aparece como erro, só como memória.
+      // O ouvinte é REMOVIDO no fim de cada espera, como no laço do drain:
       const finish = (): void => {
         clearTimeout(timer);
         signal.removeEventListener('abort', finish);

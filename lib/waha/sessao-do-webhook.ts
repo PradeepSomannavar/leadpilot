@@ -1,39 +1,6 @@
 /**
  * A conexão (e o segredo do HMAC) que um webhook do WAHA precisa — com memória
  * curta no processo.
- *
- * ═══ Por que existe ═══
- *
- * Todo evento do WAHA (mensagem, ack, mudança de estado) fazia DUAS chamadas ao
- * banco antes de qualquer trabalho: buscar `channel_sessions` pelo nome/token e
- * decifrar o segredo por `fn_decrypt_oauth`. Medido numa VPS em 06/10/2026, no
- * painel de logs do Supabase: `GET /rest/v1/channel_sessions?waha_session_name=…`
- * era a linha mais repetida — e a conta do plano grátis estourou a cota de
- * ingestão de logs em 14×. Pior no dia ruim: com o banco lento, o webhook falha,
- * o WAHA reentrega, e cada reentrega refaz as duas chamadas, empilhando carga
- * justamente quando o banco menos aguenta.
- *
- * ═══ O que pode ficar velho, e por quanto tempo ═══
- *
- * `TTL_MS` (30 s). Os campos lidos daqui mudam raramente (organização, nome,
- * segredo, flags de aquecimento). O pior caso de cada um:
- *   - segredo trocado: o próximo webhook falha o HMAC; a rota chama
- *     `esquecerSessaoDoWebhook` e o seguinte já lê do banco. O WAHA reentrega.
- *   - canal arquivado: até 30 s de eventos em voo ainda são ingeridos — o mesmo
- *     que já acontecia com evento que chegava logo antes do arquivamento.
- *
- * ═══ O que NÃO entra na memória ═══
- *
- * Erro de consulta, "não encontrado" e decifragem que LANÇOU. Guardar a ausência
- * faria um canal recém-criado ignorar seus primeiros eventos por 30 s; guardar o
- * erro estenderia uma falha passageira do banco.
- *
- * Segredo `null` com o RPC tendo RESPONDIDO entra, sim: é o estado permanente de
- * toda sessão WAHA, que nasce com `webhook_secret_encrypted = '\x00'` e que
- * `fn_decrypt_oauth` devolve como NULL de propósito (migration 0240). Sem guardar
- * esse caso, a memória nunca guardaria nada numa instalação criada pelo produto.
- * É seguro: o segredo só confere assinatura, e um evento assinado que falha já
- * chama `esquecerSessaoDoWebhook` — o seguinte relê do banco.
  */
 
 export const TTL_MS = 30_000;
@@ -65,10 +32,6 @@ const memoria = new Map<string, { valor: SessaoComSegredo; expiraEm: number }>()
 /**
  * Devolve a conexão + segredo da chave (`nome:<sessão>` ou `token:<token>`),
  * da memória quando ainda vale, do banco quando não.
- *
- * `carregar` e `decifrar` são injetados: a regra de cache fica testável sem
- * banco, e cada rota mantém a sua consulta (por nome ou por token). `decifrar`
- * devolve `null` quando não há credencial e LANÇA quando a decifragem falhou.
  */
 export async function sessaoDoWebhook<T extends LinhaDaSessao>(
   chave: string,

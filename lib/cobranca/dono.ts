@@ -1,11 +1,6 @@
 /**
  * Leituras e a reativação que as rotas do dono da cobrança compartilham
  * (`app/api/v1/admin/tenants/[id]/assinatura/**` e `app/api/v1/admin/tenants`).
- *
- * O cliente entra por parâmetro: é o de serviço, porque o painel de plataforma
- * opera várias empresas. O portão de escrita NÃO mora aqui, de propósito: a
- * cerca `admin-escrita-exige-scope-full` só enxerga `requirePlatformAdminEscrita`
- * chamado no próprio arquivo da rota.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -49,9 +44,7 @@ const KIND_DE_COBRANCA: TipoDeSuspensao = "cobranca";
 
 /**
  * "Dar prazo" e "Tornar isenta" reativam na hora quem a cobrança suspendeu
- * (D-6). Só chama a função se a suspensão é de cobrança. A própria função
- * recusa os outros tipos (`p_kind_exigido`), e a administrativa nunca sai por
- * aqui. `null` = a função falhou.
+ * (D-6). Só chama a função se a suspensão é de cobrança.
  */
 export async function reativarSeSuspensaPorCobranca(
   db: SupabaseClient,

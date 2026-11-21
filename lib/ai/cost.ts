@@ -1,23 +1,4 @@
-/**
- * Cost computation for AI invocations.
- *
- * Looks up `ai_pricing` (rarely changing global table) and converts token
- * usage to cost in *cents*, FRACIONADO — igual ao `costCents` do seam
- * (`lib/agent-engine/edge/llm/pricing.ts`) e às colunas `numeric` de
- * `llm_calls`/`ai_invocations`.
- *
- * Exceção: os ids com promoção datada (Gemini 3.6/3.7/3.8 Flash, migration
- * 0649; Gemini 4 Argon, migration 0703 — e o prefixo `provider/`) não usam a
- * linha. Ela já guarda a tarifa POSTERIOR à promo, para a lista mostrá-la. O
- * gasto sai de `costCentsComVirada`, o mesmo corte de `costCents`.
- *
- * Arredondava para cima até o centavo inteiro "para errar cobrando a mais".
- * Numa chamada de classificador (~250 tokens de entrada no gpt-5.6-luna, custo
- * real ≈ 0,01 centavo) isso gravava 1 centavo: 100× o real. Medido numa VPS em
- * set/2026: o `sentiment_classify` somava 5.278 de 5.714 centavos do mês — o
- * teto de orçamento via um gasto que não existiu, e ligado teria travado a IA
- * da organização por um número falso.
- */
+/** Cost computation for AI invocations. */
 
 import { costCentsComVirada } from "@/lib/agent-engine/edge/llm/pricing";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -84,21 +65,12 @@ export interface ComputeCostInput {
 /**
  * Preço do catálogo (`ai_models`), a tabela que o cron `sync-model-catalog`
  * mantém e a ÚNICA onde chega preço de modelo da OpenRouter.
- *
- * `ai_pricing` é uma lista curta e escrita à mão, com os ids SEM prefixo de
- * provider. Os workers consultam com prefixo (`anthropic/claude-…`,
- * `meta-llama/llama-3.3-70b-instruct`), então o `get` exato errava sempre e o
- * custo ia 0 para `bot_respond` e para todo modelo OpenRouter — a tela de Uso
- * e a de Execuções mostrando R$ 0,00 com o dinheiro saindo, que é literalmente
- * o sintoma citado pela 0130 como motivo da unificação.
  */
 async function precoDoCatalogo(
   modelo: string,
 ): Promise<{ prompt: number; completion: number } | null> {
   const admin = createAdminClient();
-  // Duas formas do mesmo id: como veio, e sem o prefixo de provider. O catálogo
-  // guarda `model_id` como o provedor o nomeia — com prefixo na OpenRouter, sem
-  // ele na Anthropic/OpenAI.
+  // Duas formas do mesmo id: como veio, e sem o prefixo de provider.
   const semPrefixo = modelo.includes("/") ? modelo.slice(modelo.indexOf("/") + 1) : modelo;
   const { data } = await admin
     .from("ai_models")
@@ -117,10 +89,7 @@ async function precoDoCatalogo(
   const linha = linhas.find((l) => l.model_id === modelo) ?? linhas[0];
   if (!linha) return null;
   // Catálogo que conhece o modelo mas não tem preço (as duas taxas null) não é
-  // melhor que ausência: devolver 0 aqui seria inventar "de graça". Já 0/0 é
-  // grátis DE VERDADE (`:free` da OpenRouter) — a mesma regra de
-  // `computeCostCents` (lib/ai/runtime/cost.ts). Olhar o valor CRU: `toNumber`
-  // transforma null em 0 e apagaria a diferença.
+  // melhor que ausência: devolver 0 aqui seria inventar "de graça".
   if (linha.input_price_per_million_cents == null && linha.output_price_per_million_cents == null) {
     return null;
   }
@@ -131,22 +100,16 @@ async function precoDoCatalogo(
 
 /**
  * Returns cost in **cents** (fracionado, sem arredondar). `null` quando nenhum
- * catálogo conhece o modelo, nunca 0: o 0 ia para `llm_calls` e dizia "grátis" à
- * tela de uso e ao teto, que somam `coalesce(cost_cents, 0)` — com o null o gasto
- * é o mesmo, e o sinal de gasto incompleto acende.
+ * catálogo conhece o modelo, nunca 0:
  */
 export async function computeCost(input: ComputeCostInput): Promise<number | null> {
   // Degrau do Haiku 5.5 (#4123): acima de 100 mil tokens de ENTRADA a chamada
-  // inteira (entrada, saída e cache) custa 5×. A regra mora num lugar só
-  // (`lib/ai/custo-escalonado.ts`) e é a MESMA que o runtime nativo aplica em
-  // `computeCostCents` — as duas rotas de custo do repo não podem divergir.
-  // Aplicada no fim, sobre o centavo fracionado: nenhuma parcela é arredondada.
+  // inteira (entrada, saída e cache) custa 5×.
   const comDegrau = (cents: number) =>
     cents * multiplicadorDoDegrau(input.model, input.promptTokens);
 
   // Ids com promoção datada guardam no catálogo a tarifa posterior à promo
-  // (0649, 0703). O gasto gravado em llm_calls tem de seguir `costCents`
-  // (promo estritamente antes do corte). Outro modelo segue a linha de ai_pricing.
+  // (0649, 0703).
   const pelaVirada = costCentsComVirada(
     input.model,
     {
@@ -161,8 +124,7 @@ export async function computeCost(input: ComputeCostInput): Promise<number | nul
   const row = pricing.get(input.model);
   if (!row) {
     // `ai_pricing` não conhece: tenta o catálogo, que é onde o cron grava e
-    // onde a OpenRouter chega. Embedding não passa por aqui — o catálogo não
-    // guarda preço de embedding —, e nesse caso o desfecho é o mesmo de antes.
+    // onde a OpenRouter chega.
     const doCatalogo = await precoDoCatalogo(input.model);
     if (!doCatalogo) return null;
     const cents =

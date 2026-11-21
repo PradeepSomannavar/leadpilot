@@ -1,23 +1,4 @@
-/**
- * O DESENHO da marca do produto — símbolo e logotipo — como geometria pura.
- *
- * Mora aqui, e não num `.svg` em `public/`, por duas razões que a doutrina de
- * marca própria já paga:
- *
- *  1. `public/` é servido a todo mundo, sempre. Um arquivo fixo ali seria a
- *     marca do PRODUTO na instalação de um revendedor que configurou a dele —
- *     é exatamente o vazamento que `tests/unit/branding.test.ts` vigia. Como
- *     geometria, o desenho só aparece onde um componente decide que a marca em
- *     vigor é a padrão (`marcaEhADoProduto`, em `lib/branding.ts`).
- *  2. O favicon (`app/icon.tsx`) é gerado em runtime pelo `ImageResponse`, que
- *     aceita SVG inline mas não lê arquivo do disco. Um único desenho alimenta
- *     a tela e o ícone — dois arquivos divergiriam na primeira revisão da marca.
- *
- * As cores NÃO estão aqui de propósito: quem desenha escolhe (a tela lê os
- * tokens do tema; o favicon lê a régua do produto). A fonte deste arquivo são
- * os SVGs em `docs/brand/`; ao trocar a arte, regenere os dois lados a partir
- * deles.
- */
+/** O DESENHO da marca do produto — símbolo e logotipo — como geometria pura. */
 
 /** Glifo com a transformação que o posiciona no `viewBox` do logotipo. */
 export type Glifo = { readonly transform: string; readonly d: string };
@@ -94,8 +75,7 @@ export const LOGOTIPO = {
 
 /**
  * As cores da marca do produto, por tema — os mesmos graus da régua
- * (`regua-do-produto.ts`): sálvia 600/400 para o símbolo, neutro 900/0 para
- * o nome e neutro 600/300 para o "CRM". Copiadas dos SVGs de `docs/brand/`.
+ * (`regua-do-produto.ts`):
  */
 export const CORES_DA_MARCA = {
   claro: { simbolo: "#506d48", nome: "#1c1a16", sufixo: "#5d594f" },

@@ -3,10 +3,7 @@ import { EscritaDePlatformAdminNegada, type RecusaDeEscritaDeAdmin } from "@/lib
 
 /**
  * `requirePlatformAdminEscrita()` para SERVER ACTION: a recusa volta como
- * `{ok:false, error}` em vez de lançar. Lançada, ela subia até o error boundary
- * e a pessoa via "algo deu errado" em vez de "seu acesso é somente leitura".
- * O resto (redirect de quem não é platform admin) segue lançando.
- * Rota de API usa o helper direto + `falhaDaEscritaDePlatformAdmin`.
+ * `{ok:false, error}` em vez de lançar.
  */
 export async function escritaDeAdminOuRecusa(): Promise<
   { ok: true; ctx: PlatformAdminContext } | RecusaDeEscritaDeAdmin

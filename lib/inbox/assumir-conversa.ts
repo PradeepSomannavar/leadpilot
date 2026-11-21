@@ -1,16 +1,4 @@
-/**
- * Assume pela sessão e conserva os efeitos do botão Assumir (#3479).
- *
- * Abrir uma conversa e assumir pelo botão passam pela MESMA regra: só quem
- * venceu o CAS audita, emite o evento e registra a timeline. Zero linhas
- * continua sendo no-op; a rota /claim decide se responde 409. Não muda seu
- * contrato nem reexecuta efeitos para o dono atual.
- *
- * #4019 — o negócio ABERTO do contato é decidido dentro da própria
- * `fn_conversation_assign`, na MESMA transação (migration 9208). Num `claim`
- * (Assumir e Iniciar conversa) ela só dá dono a negócio SEM responsável: nunca
- * tira o card de um colega (decisão do #3216, reafirmada no doc 267).
- */
+/** Assume pela sessão e conserva os efeitos do botão Assumir (#3479). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -72,8 +60,7 @@ export async function assumirConversaComEfeitos(
     });
 
   // A linha na TELA. O `emit_event` acima e o audit não são lidos por atendente
-  // nenhum; sem esta chamada, assumir uma conversa era invisível na timeline —
-  // grep por atividade nas três rotas de troca de dono devolvia zero.
+  // nenhum;
   await registrarTrocaDeComando({
     supabase,
     organizationId: conv.organization_id,

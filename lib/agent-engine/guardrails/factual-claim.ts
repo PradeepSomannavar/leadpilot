@@ -1,44 +1,6 @@
 /**
  * A CONFERÊNCIA DE FATO (#2231) — a TERCEIRA camada do `before_send`, depois
  * da F4-01 (promessa em tabela) e da F4-02 (promessa semântica).
- *
- * A F4-01/F4-02 proíbe o agente de PROMETER (retorno humano, prazo, gratuidade)
- * para não criar expectativa que o atendimento não cumpre. Esta camada é de
- * outra natureza: a afirmação de FATO sobre o negócio ("abrimos às 8h",
- * "check-in às 12h", "temos piscina") conferida contra a EVIDÊNCIA consultada
- * NESTE turno (`evidenciasComerciais.ler()`), a mesma que já alimenta a F4-02.
- *
- * A guarda de promessa NÃO muda: "abrimos às 8h" não é promessa para a F4-02
- * (o prompt dela diz que descrição de horário/empresa não promete nada) e aqui
- * cai SÓ quando o material consultado não a contém. Promessa e fato são duas
- * camadas — a de fato, esta, é quem sabe se o horário está escrito na base.
- *
- * ═══ O QUE ELA FAZ ═══
- *
- *  1. Separa a candidata em FRASES e tira por regra simples o que não afirma
- *     nada: pergunta, saudação e um link (um link é uma frase só — os pontos
- *     do endereço não podem fatiá-lo). Nada disso sai para a rede.
- *  2. Sem EVIDÊNCIA consultada no turno o agente respondeu de memória: a
- *     camada não roda e grava "não conferido" — a mesma postura do #2010
- *     (fail-open, com registro).
- *  3. Para cada frase, três perguntas Noul para o Jev (`claim_i`, `supported_i`,
- *     `contradicts_i`). `supported_i` diz "in any wording or format" de
- *     propósito: "14h" contra "14:00" é a mesma afirmação.
- *  4. A decisão é em CÓDIGO, pelos limiares fixos daqui, e combinada pelo
- *     MÁXIMO das frases — nunca pela média (uma frase ruim não se perdoa com
- *     dez frases certas).
- *
- * ═══ OS TRÊS ESTADOS ═══
- *
- *  - `observando` (como a tarefa nasce): a chamada sai, os rótulos vão para
- *    `jev_observacoes` e NADA é vetado — o cartão mostra quanto os dois
- *    concordaram antes de alguém deixar o Jev decidir.
- *  - `decidindo`: um `contradiz` ou `nao_esta_na_base` vira veto com erro de
- *    ensino, para o modelo reescrever a partir do material.
- *  - `desligada`: zero requisição, zero linha, o envio idêntico ao de hoje.
- *
- * `lib/ai/decisao/afirmacao-de-fato.ts` é quem conversa com o Jev e grava; o
- * que está aqui é puro (sem rede, sem banco) — é o que o gate lê.
  */
 import type { Resposta } from "@/lib/ai/decisao/cliente";
 
@@ -105,11 +67,7 @@ export function saiPorRegraSimples(frase: string): boolean {
   return ehPergunta(frase) || ehSaudacao(frase) || ehSomenteUmLink(frase);
 }
 
-/**
- * A candidata em frases conferíveis. A resposta inteira cabe aqui: sem limite
- * de frases (o teto da chamada é do fornecedor, não nosso), e o `scrubMessage`
- * quem corta dado de cliente antes — ver `./afirmacao-de-fato`.
- */
+/** A candidata em frases conferíveis. A resposta inteira cabe aqui: */
 export function frasesParaConferir(candidata: string): string[] {
   const links: string[] = [];
   const mascarada = candidata.replace(LINK, (link) => {
@@ -146,17 +104,7 @@ export interface ResultadoDoCalculo {
   frase: string | null;
 }
 
-// ── Degrau 3.5: a corroboração mecânica da paráfrase (#2582) ───────────────
-//
-// O `supported_i` do Jev casava com o texto LITERAL da evidência: quem junta
-// dois itens da mesma linha ("Flexível R$ 119,90 · Fosca R$ 119,90" →
-// "Flexível ou fosca: R$ 119,90") caía em `nao_esta_na_base` com o preço na
-// evidência (issue #2582, 1ª medição real). Antes de vetar por falta de base,
-// o gate confere o que é MECÂNICO, não opinião: o preço (normalizado — `R$
-// 119,90` ≡ `119,90` ≡ `119.90`) e o nome de CADA item existem na evidência.
-// É um piso, não um teto: `contradiz` não passa por aqui, frase sem número
-// não ganha nada, item que a base não tem com aquele preço continua vetado —
-// só `nao_esta_na_base` é resgatado, e só com prova mecânica na mão.
+// O `supported_i` do Jev casava com o texto LITERAL da evidência:
 
 /** Um valor no texto: `R$ 1.234,56` / `119.90` / `8h` — inteiro + decimais opcionais. */
 const VALOR = /(?<![\p{L}\p{N}])(?:r\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\p{L}\p{N}%])/giu;
@@ -241,12 +189,7 @@ function nomeBate(item: string, trecho: ReadonlySet<string>): boolean {
   return false;
 }
 
-/**
- * A frase tem BASE MECÂNICA na evidência? Exige, para CADA preço da frase:
- * o mesmo preço (canônico) num trecho da evidência e o nome de CADA item
- * daquele trecho — é o "todos os itens têm esse preço" da issue. Sem número
- * na frase não há o que conferir → `false` (a frase sem base continua vetada).
- */
+/** A frase tem BASE MECÂNICA na evidência? Exige, para CADA preço da frase: */
 export function temBaseNumerica(frase: string, evidencia: string): boolean {
   const alvos = valoresComRotulo(frase);
   if (alvos.length === 0) return false;
@@ -272,11 +215,7 @@ export function temBaseNumerica(frase: string, evidencia: string): boolean {
 
 /**
  * O máximo das frases: uma frase ruim veta a candidata inteira. Resposta fora
- * de probabilidade é `ilegivel` (fail-open, com `resposta_ilegivel`), nunca um
- * veto — quem não entendeu a resposta não pode proibir nada.
- *
- * `evidencia` (texto do turno, quem chama junta título + conteúdo) alimenta a
- * corroboração mecânica do #2582: sem ela o corte é o de sempre, literal.
+ * de probabilidade é `ilegivel` (fail-open, com `resposta_ilegivel`), nunca um …
  */
 export function decidirAfirmacoes(
   frases: readonly string[],
@@ -312,8 +251,7 @@ export function decidirAfirmacoes(
 
 /**
  * O erro de ensino devolvido AO MODELO quando o veto persiste — é o texto que
- * ele recebe na mensagem da cadeia, e que por isso pode conter a frase. Log,
- * trace e `jev_observacoes` ficam com rótulo curto só (ver teste).
+ * ele recebe na mensagem da cadeia, e que por isso pode conter a frase.
  */
 export function renderVetoDeAfirmacao(veredito: VereditoDaAfirmacao, frase: string | null): string {
   if (veredito === "contradiz") {

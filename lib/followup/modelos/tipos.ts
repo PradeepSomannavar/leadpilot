@@ -1,25 +1,6 @@
 /**
  * MODELO DE FOLLOW-UP — um fluxo pronto, com os textos já escritos, que uma
  * organização instala em vez de desenhar.
- *
- * ⚠️ POR QUE ISTO EXISTE. O motor de follow-up está inteiro (gatilhos, espera,
- * resposta, fila, dossiê), e mesmo assim uma clínica recém-instalada não tem
- * follow-up nenhum: para ter o primeiro é preciso abrir o construtor, entender
- * nó, ramo, prazo de graça e política de handoff, e escrever as mensagens. Quem
- * instala o produto numa VPS para atender pacientes não vai fazer isso na
- * primeira semana — e o resultado medido é a tela de Follow-ups vazia com o
- * texto "sem depender de alguém lembrar de mandar mensagem" em cima dela.
- *
- * O modelo é DADO, não código: um grafo que o `flowGraphSchema` valida e o
- * `validateFlowForPublish` aprova, mais o gatilho que ele arma. Ele nasce como
- * RASCUNHO na organização — quem publica é uma pessoa, depois de ler os textos.
- * Instalar não manda mensagem para ninguém.
- *
- * O que o modelo NÃO decide, de propósito:
- *   • **Publicar.** Texto de clínica é voz de clínica; o dono revisa antes.
- *   • **Armar no agente.** Gatilho automático só enrolla se um agente PUBLICADO
- *     tem o ponteiro em `followup.flow_pointer_ids` (`agent-followup-gate.ts`).
- *     O modelo não mexe no agente de ninguém — a tela diz que falta esse passo.
  */
 import type { TriggerConfig } from "@/lib/followup/api-schemas";
 import type { FlowGraph } from "@/lib/followup/graph-schema";
@@ -54,13 +35,7 @@ export interface ModeloDeFollowup {
   grafo: FlowGraph;
 }
 
-/**
- * Quantas mensagens o paciente recebe, no pior caso (ninguém respondeu nunca).
- *
- * CALCULADO do grafo, nunca declarado ao lado dele — doutrina DIRC, letra C. Um
- * campo `toques: 3` escrito à mão vira mentira no dia em que alguém tira um nó
- * de ação do grafo, e a tela mente para quem está decidindo se instala.
- */
+/** Quantas mensagens o paciente recebe, no pior caso (ninguém respondeu nunca). */
 export function toquesDoModelo(grafo: FlowGraph): number {
   return grafo.nodes.filter((n) => n.type === "action").length;
 }
@@ -68,11 +43,6 @@ export function toquesDoModelo(grafo: FlowGraph): number {
 /**
  * Por quanto tempo o fluxo acompanha o paciente, em ms — o caminho mais longo
  * do gatilho até um fim, somando espera fixa e prazo de resposta.
- *
- * DFS simples porque o grafo de um modelo é ACÍCLICO por construção (a escada
- * só anda para a frente) — e `modelos.test.ts` reprova o modelo que deixar de
- * ser. Num grafo com ciclo isto não terminaria; é por isso que a garantia é
- * testada, não comentada.
  */
 export function horizonteDoModeloMs(grafo: FlowGraph): number {
   const saidas = new Map<string, string[]>();
@@ -85,9 +55,7 @@ export function horizonteDoModeloMs(grafo: FlowGraph): number {
     const jaVisto = memo.get(id);
     if (jaVisto !== undefined) return jaVisto;
     // Cinto de segurança: um ciclo faria esta recursão não terminar, e quem paga
-    // seria a aba do navegador de quem só queria ver o catálogo. O ciclo é
-    // impossível por construção E reprovado no teste; aqui ele só devolve um
-    // número errado em vez de travar a tela.
+    // seria a aba do navegador de quem só queria ver o catálogo.
     if (emCurso.has(id)) return 0;
     emCurso.add(id);
     const no = porId.get(id);

@@ -1,8 +1,6 @@
 /**
  * "Pagar agora" no aviso da Central (pedido do dono: link de pagamento em TODO
- * aviso). O link vem da assinatura NA HORA da leitura — o do dia do aviso pode
- * ter vencido —, só para quem administra (a mesma régua de Plano e cobrança) e
- * só nos avisos da régua (`kind='cobranca'` sem referência).
+ * aviso).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 

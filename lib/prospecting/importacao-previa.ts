@@ -1,18 +1,6 @@
 import type { Prospect } from "@/lib/prospecting/schema";
 
-/**
- * A PRÉVIA DA IMPORTAÇÃO — quem entra na campanha e quem fica de fora, com o motivo escrito.
- *
- * A planilha do operador não é uma lista limpa: metade das linhas morre no caminho, e cada uma
- * morre por um motivo DIFERENTE. Devolver só "12 linhas recusadas" faz o operador reimportar o
- * mesmo arquivo três vezes atrás do problema; devolver o motivo de cada linha — com o número
- * que a pessoa vê no Excel — é a única versão da prévia que serve para consertar a planilha.
- *
- * Este arquivo é PURO de propósito: recebe os candidatos já lidos e os dois conjuntos de
- * telefones que o banco conhece (contatos do CRM e suprimidos por LGPD), e não sabe consultar
- * nada. Assim a mesma classificação roda na prévia (sem escrever) e na importação (dentro do
- * lock), sem duas versões da regra divergindo.
- */
+/** A PRÉVIA DA IMPORTAÇÃO — quem entra na campanha e quem fica de fora, com o motivo escrito. */
 
 /** Os motivos, na ordem em que o operador os lê. A lista é fechada: motivo novo entra AQUI. */
 export const MOTIVOS_DE_EXCLUSAO = [
@@ -26,13 +14,7 @@ export const MOTIVOS_DE_EXCLUSAO = [
 
 export type MotivoDeExclusao = (typeof MOTIVOS_DE_EXCLUSAO)[number];
 
-/**
- * O motivo em português, como sai na tela e no `api_audit_log`.
- *
- * `suprimido_lgpd` NÃO é um detalhe de qualidade de dado: é o pedido de um titular já atendido.
- * Ele aparece por último na lista por ser o único que vem de fora da planilha, mas é conferido
- * PRIMEIRO na classificação — quem pediu para sair não pode ser explicado como "já é contato".
- */
+/** O motivo em português, como sai na tela e no `api_audit_log`. */
 export const TEXTO_DO_MOTIVO: Record<MotivoDeExclusao, string> = {
   sem_nome: "No company name.",
   sem_telefone: "No phone.",
@@ -51,8 +33,7 @@ export interface LinhaExcluida {
   motivo: string;
   /**
    * O detalhe que NÃO cabe na frase-chave (hoje: a linha da primeira ocorrência do telefone
-   * repetido). Fica fora do motivo porque a tela traduz o motivo pelo dicionário e uma frase
-   * com número dentro nunca vai estar lá.
+   * repetido).
    */
   detalhe?: string;
 }
@@ -70,13 +51,7 @@ export interface LeituraComMotivos {
   erros: LinhaExcluida[];
 }
 
-/**
- * O que o banco já sabe sobre estes telefones.
- *
- * Os dois conjuntos usam o MESMO telefone normalizado dos candidatos (`Prospect.phone`), então
- * a comparação é de igualdade — as variantes do nono dígito são resolvidas na consulta, que é
- * quem tem `phoneLookupVariants` do lado de lá.
- */
+/** O que o banco já sabe sobre estes telefones. */
 export interface FontesDaPrevia {
   contatos: ReadonlySet<string>;
   suprimidos: ReadonlySet<string>;
@@ -104,17 +79,7 @@ export function motivosDe(linhas: LinhaExcluida[]): Record<MotivoDeExclusao, num
   return resumo;
 }
 
-/**
- * Classifica o que a planilha leu contra o que o banco já sabe.
- *
- * ORDEM DAS PERGUNTAS, e por que ela importa:
- *   1. o que a própria planilha já recusou (sem nome, sem telefone, inválido, repetido);
- *   2. **LGPD** — antes de "já é contato": um titular suprimido que também tem ficha no CRM
- *      aparece como "excluído a pedido do titular", nunca como duplicata. O motivo da saída
- *      é informação do titular, e trocá-lo por um motivo mais confortável esconde a supressão
- *      justamente de quem precisa vê-la;
- *   3. já é contato do CRM.
- */
+/** Classifica o que a planilha leu contra o que o banco já sabe. */
 export function montarPrevia(
   planilha: LeituraComMotivos,
   fontes: FontesDaPrevia,

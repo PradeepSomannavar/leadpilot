@@ -1,23 +1,6 @@
 /**
  * Os servidores MCP externos DE UM AGENTE (`ai_agent_mcp_servers`, migration
  * 9095) — o cadastro, a validação e a leitura que o turno e a tela fazem.
- *
- * ── Ao lado do servidor da organização, não no lugar dele ───────────────────
- *
- * O servidor de `organizations.settings.mcp_externo` (`../registro.ts`) segue
- * como o servidor COMPARTILHADO, disponível a todo agente, com os mesmos ids
- * de sempre (`mcp_externo:<marca>:<nome>`). Os do agente têm o id do servidor
- * no prefixo (`mcp_externo:<servidor_id>:<marca>:<nome>`) — escolha (b) do
- * documento da feature: nenhuma instalação precisa migrar dado para continuar
- * funcionando, e nenhum teste do servidor compartilhado muda de significado.
- *
- * ── A tabela é server-side only ─────────────────────────────────────────────
- *
- * Toda leitura daqui usa o service role e filtra `organization_id` E `agent_id`
- * à mão, com valores de fonte confiável (run, sessão). O segredo nunca sai
- * deste módulo aberto: `lerServidoresDoAgente` devolve a chave/`client_secret`
- * apenas para o chamador de servidor que pediu, e `paraATela` remove tudo que
- * não seja `last4`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -54,8 +37,7 @@ export const MetadadosOauthSchema = z.object({
   descoberto_em: z.string(),
   /**
    * O que um turno com token de contato já viu o servidor anunciar (só nome,
-   * descrição e `readOnlyHint` — nunca dado). É o que deixa o admin escolher
-   * ferramentas de um servidor que não lista nada sem token.
+   * descrição e `readOnlyHint` — nunca dado).
    */
   ferramentas_vistas: z
     .array(z.object({ name: z.string(), description: z.string().optional(), somenteLeitura: z.boolean().optional() }))
@@ -190,9 +172,7 @@ export function slugDoNome(nome: string): string {
 
 /**
  * O nome que o MODELO vê: `<slug>__<nome remoto>`, estável e sem colisão entre
- * servidores. `null` quando a concatenação sairia do formato do protocolo — a
- * ferramenta não monta (o log diz qual), em vez de virar nome truncado que
- * poderia colidir com outro.
+ * servidores.
  */
 export function nomeParaOModelo(slug: string, nomeRemoto: string): string | null {
   const nome = `${slug}__${nomeRemoto}`;
@@ -229,12 +209,7 @@ export const EntradaDoServidorSchema = z
   });
 export type EntradaDoServidor = z.infer<typeof EntradaDoServidorSchema>;
 
-/**
- * O endereço é seguro para cadastrar? Mesma régua do servidor da organização:
- * http(s), sem usuário/senha, SEM querystring nem fragmento (segredo no
- * endereço iria parar no audit log append-only), e a prova textual anti-SSRF.
- * Lança `unsafe_url:*`.
- */
+/** O endereço é seguro para cadastrar? Mesma régua do servidor da organização: */
 export function conferirEndpointDoServidor(endpoint: string): void {
   let url: URL;
   try {

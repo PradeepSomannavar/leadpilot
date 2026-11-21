@@ -1,27 +1,4 @@
-/**
- * O FECHAMENTO NA GRADE — a faixa fechada de "Dias fora da rotina" em INSTANTES.
- *
- * `calendar_availability_exceptions` guarda o fechamento em minutos de parede
- * (`exception_date` + `start_minute..end_minute`), e o motor de horários livres
- * os lê no fuso DA JORNADA DA PESSOA (`lerJornadaDoBanco(schedule).jornada.timezone`,
- * em `consulta.ts`). A grade desenha em outro eixo: instantes, posicionados no
- * fuso da ORGANIZAÇÃO. Alguém tem que fazer a travessia, e ela tem de ser a
- * MESMA do motor — senão a faixa cinza cairia numa hora e os horários deixariam
- * de ser oferecidos em outra, e a tela mentiria sobre o que o cliente vê.
- *
- * Por isso a conversão mora aqui, no servidor, com as peças do próprio motor
- * (`paredeDeMinutos` + `instanteDe`), e a tela só posiciona instantes prontos —
- * a mesma divisão de `GET /api/v1/agenda/horarios-livres`, em que a grade
- * "não recalcula jornada, exceção nem buffer: ela posiciona a resposta".
- *
- * ─── O fuso quando a pessoa não tem jornada legível ───────────────────────
- *
- * Sem jornada o motor não oferece horário nenhum, então o fechamento não muda
- * nada na oferta — mas ele continua sendo um dado que a pessoa cadastrou e que
- * a lista de "Dias fora da rotina" mostra. Desenhá-lo no fuso da organização é
- * o que a pessoa leu ao cadastrar; escondê-lo faria a grade e a lista
- * discordarem sobre o mesmo dia.
- */
+/** O FECHAMENTO NA GRADE — a faixa fechada de "Dias fora da rotina" em INSTANTES. */
 import { instanteDe } from "./fuso";
 import { paredeDeMinutos } from "./horarios-livres";
 import { lerJornadaDoBanco } from "./jornada";

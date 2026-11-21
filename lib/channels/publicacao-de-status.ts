@@ -1,59 +1,4 @@
-/**
- * lib/channels/publicacao-de-status.ts — o Status do WhatsApp PELO adapter (#3397).
- *
- * ─── O que havia antes ──────────────────────────────────────────────────────
- *
- * A ideia nasceu no #2668 como ferramenta MCP que publicava Status chamando o
- * cliente do provedor direto (`getWahaClient().sendStatusImage`). Três coisas
- * tornavam aquele caminho caro, e todas as três são de ARQUITETURA, não de
- * gosto:
- *
- *  1. **Nomeava o provedor fora do seam.** Era a única operação de saída que
- *     não passava pelo contrato do adapter — e o lint de canal
- *     (`scripts/lint-channels.ts`) existe justamente para impedir que uma
- *     feature saiba QUAL transporte está do outro lado.
- *  2. **Ligava o acervo do NOWEB em toda sessão.** A #999 decidiu o contrário:
- *     o acervo fica desligado por padrão e liga por conexão, na tela. Feature
- *     nenhuma liga sozinha.
- *  3. **Não reservava a idempotência antes do envio**, então um retry podia
- *     publicar em dobro — e Status é peça de marketing, onde a duplicata tem
- *     custo de imagem, não de mensagem.
- *
- * ─── O desenho de agora ─────────────────────────────────────────────────────
- *
- * Este módulo é o único caminho para publicar Status, e ele não conhece
- * provedor nenhum:
- *
- *  - a SESSÃO diz qual é o canal, e `capabilitiesOf` diz se ele publica Status
- *    (`statusUpdates`). Quem não publica responde `false` — não é erro, é a
- *    operação que não existe ali, e a mensagem da recusa diz isso em português;
- *  - quem executa é `adapter.publishStatus`, opcional no contrato: o adapter
- *    traduz o público (telefones em dígitos) para o dialeto do canal;
- *  - `canalDesativado()` é conferido antes, como nos demais envios: canal
- *    desligado pelo operador não publica;
- *  - o público é uma ESCOLHA declarada (`todos` ou lista), nunca deduzida de um
- *    array vazio — no transporte, lista vazia e "sem lista" são a mesma coisa;
- *  - quem pediu para sair, foi apagado a pedido ou é contato pessoal fica fora
- *    da lista (`semQuemSaiu`), e a resposta diz quantos saíram;
- *  - a lista é validada sobre os DÍGITOS, não sobre a string crua: `+55 (15)
- *    99999-9999` é um telefone, e recusá-lo por causa da máscara seria recusar
- *    o formato em que as pessoas escrevem número;
- *  - a chave de idempotência é RESERVADA antes do efeito (`comIdempotencia`),
- *    com o hash gravado no formato da coluna (`hashDaColuna`).
- *
- * ─── O acervo do histórico ──────────────────────────────────────────────────
- *
- * Quem depende do acervo é `todos`, não a lista. Na fonte do WAHA, na tag que o
- * kit fixa (2026.7.2, `prepareJidsForStatus` em `session.noweb.core.ts`), a
- * LISTA vira JID direto e não consulta nada; SEM lista ele busca os contatos no
- * acervo (`store.getContacts`), e com o `noweb.store` desligado essa busca
- * responde 400. Lido na fonte, não medido num número pareado.
- *
- * Este módulo lê a opção por conexão (`lerGuardarHistorico`, chave
- * `guardar_historico` do `metadata`) e, quando `todos` a encontra desligada,
- * EXPLICA o que falta em vez de ligar por conta própria: a decisão da #999 é que
- * quem liga é o operador, na tela. A lista segue valendo sem o acervo.
- */
+/** lib/channels/publicacao-de-status.ts — o Status do WhatsApp PELO adapter (#3397). */
 import { createHash } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -77,9 +22,7 @@ import type { ChannelProvider, PublicoDoStatus } from "./types";
 
 /**
  * O `endpoint` da chave de idempotência. É o MESMO nome da ferramenta MCP de
- * propósito: a chave que o chamador manda vale para a operação que ele chamou,
- * e um cliente que repete a chamada com a mesma chave recebe a publicação
- * anterior em vez de publicar de novo.
+ * propósito:
  */
 export const ENDPOINT_DA_PUBLICACAO_DE_STATUS = "mcp:crm_publish_whatsapp_status";
 
@@ -88,18 +31,11 @@ export const LEGENDA_MAXIMA = 1000;
 
 /**
  * O código gravado no recibo da publicação sem resposta do canal. Recibo, e não
- * erro: é a linha terminal em `idempotency_keys` que faz o retry com a mesma
- * chave saber que pode já ter saído, em vez de publicar de novo.
+ * erro:
  */
 const STATUS_INCERTO = 504;
 
-/**
- * Um telefone em dígitos: 8 a 15 (E.164 é até 15; 8 cobre fixo local com DDI).
- *
- * A validação roda sobre a string JÁ normalizada — é o que permite aceitar
- * `+55 (15) 99999-9999` sem aceitar `abc`. Aplicar o regex na string crua
- * recusaria o formato em que as pessoas escrevem telefone.
- */
+/** Um telefone em dígitos: 8 a 15 (E.164 é até 15; 8 cobre fixo local com DDI). */
 const Telefone = z.string().regex(/^\d{8,15}$/);
 
 /** Tira tudo que não é dígito — a máscara é de quem digita, não do canal. */
@@ -109,13 +45,7 @@ export function digitosDoTelefone(valor: string): string {
 
 /**
  * Valida a lista de público DEPOIS de normalizar. Devolve os dígitos na ordem
- * recebida e sem repetição (mandar o mesmo número duas vezes é ruído, não
- * público).
- *
- * Recusa dizendo QUAL entrada está errada pela POSIÇÃO, nunca pelo valor: quem
- * chama é outro sistema, e "lista inválida" não dá o que consertar, mas esta
- * mensagem vai para `metadata.error` da auditoria, e o valor recusado pode ser
- * um telefone com um dígito a menos ou o nome de alguém.
+ * recebida e sem repetição (mandar o mesmo número duas vezes é ruído, não …
  */
 export function lerPublico(contatos: readonly string[] | undefined): PublicoDoStatus {
   if (!contatos || contatos.length === 0) {
@@ -167,20 +97,7 @@ async function foiApagadoAPedido(
 
 /**
  * Tira da lista quem não pode ser alcançado, pelas duas grafias do número (nono
- * dígito) e também pelos telefones extras da ficha: contato bloqueado (pediu para
- * sair), anonimizado ou marcado como pessoal. A lista vem de fora, e essas regras
- * valem para qualquer saída do número. Em `todos` não há lista a filtrar: quem vê
- * é decidido pelo WhatsApp, e o interruptor do módulo diz isso.
- *
- * O apagado a pedido não aparece nas duas leituras: a cascata de LGPD zera
- * `contacts.phone_number` e apaga as linhas de `contact_phones`, então o número
- * deixa de casar com qualquer ficha. O que sobra dele é a marca da anonimização
- * (`lgpd_marcas_de_apagamento`, telefone principal e lid), e por isso a pergunta é
- * a `fn_titular_apagado_a_pedido`. A supressão de `lib/prospecting/store.ts` não
- * serve aqui: ela mora em `prospecting_candidates` e só existe para quem foi
- * candidato de prospecção.
- *
- * Falha fechada: sem saber quem saiu, nada é publicado.
+ * dígito) e também pelos telefones extras da ficha:
  */
 async function semQuemSaiu(
   db: SupabaseClient,
@@ -239,9 +156,7 @@ export interface PublicacaoDeStatusInput {
   idempotencyKey?: string;
   /**
    * O freio de quem chama, por DENTRO do efeito: depois das validações, e fora
-   * do alcance do replay. Quem repete uma publicação pronta recebe o recibo sem
-   * esperar vaga e sem contar outro envio, e o 429 de `segurar` libera a chave.
-   * `registrar` vale também para o desfecho incerto, porque pode ter saído.
+   * do alcance do replay.
    */
   freio?: { segurar(): Promise<void>; registrar(): Promise<void> };
 }
@@ -259,19 +174,10 @@ export interface PublicacaoDeStatusFeita {
   deduplicado: boolean;
 }
 
-/**
- * Publica a imagem no Status do número escolhido.
- *
- * Lança quando não pode publicar — e cada recusa diz em português o que falta:
- * canal inexistente/arquivado, canal desativado, canal que não publica Status,
- * WhatsApp desconectado, público ausente, inválido ou vazio depois do opt-out,
- * acervo desligado com `todos`, transporte recusando ou sem responder, choque de
- * chave de idempotência.
- */
+/** Publica a imagem no Status do número escolhido. */
 export async function publicarStatusDoWhatsapp(
   input: PublicacaoDeStatusInput,
 ): Promise<PublicacaoDeStatusFeita> {
-  // ── O público, ANTES de qualquer leitura ───────────────────────────────────
   // Validar primeiro é o que impede a chamada de gastar uma ida ao banco (e uma
   // reserva de idempotência) para recusar por entrada inválida.
   if (input.todos && input.contatos && input.contatos.length > 0) {
@@ -323,8 +229,7 @@ export async function publicarStatusDoWhatsapp(
 
   if (publico.tipo === "todos" && !lerGuardarHistorico(sessao.metadata)) {
     // O acervo NÃO é ligado aqui (#999). A ferramenta explica o que falta, e o
-    // operador decide: ligar na tela, ou informar a lista (que não depende do
-    // acervo).
+    // operador decide:
     throw new Error(
       "acervo_desligado: posting to all contacts depends on this number keeping WhatsApp history, and that option is turned off on this connection. Turn on \"Keep history\" in the Connections Hub, or provide the contact list.",
     );
@@ -393,9 +298,7 @@ export async function publicarStatusDoWhatsapp(
   }
 
   // O hash cobre o que IDENTIFICA a publicação: o número, o público, a legenda e
-  // os BYTES da imagem (por hash, não o base64 inteiro, que não caberia numa
-  // linha de recibo). Chave repetida com imagem diferente é conflito — e é o
-  // certo: a chave é a identidade da operação, não um "não poste nada hoje".
+  // os BYTES da imagem (por hash, não o base64 inteiro, que não caberia numa …
   const corpo = {
     canal: input.canalId,
     publico,

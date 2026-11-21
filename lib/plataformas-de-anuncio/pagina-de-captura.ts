@@ -1,13 +1,4 @@
-/**
- * As peças de NAVEGADOR das rotas públicas de captura de clique.
- *
- * As duas rotas (`/api/v1/anuncios/google/[org]` e `.../meta/[org]`) recebem
- * quem CLICOU no anúncio ou no botão da landing page, não o cliente do próprio
- * app: elas devolvem redirect ou HTML, nunca `ok`/`fail` de
- * `lib/api/wrappers.ts`. O que segue aqui é o que as duas fazem igual, e que
- * duplicado divergiria justamente no caminho de erro — o menos exercitado, e o
- * que custa o lead inteiro quando quebra.
- */
+/** As peças de NAVEGADOR das rotas públicas de captura de clique. */
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
@@ -21,12 +12,6 @@ export function clientIp(req: NextRequest): string | null {
 /**
  * O texto pré-preenchido quando NÃO há ref para embutir (hit sem o que
  * capturar, ou falha ao gravar a linha do clique).
- *
- * Tira o MARCADOR inteiro, não só o `{token}`: trocar o placeholder por vazio
- * deixava `Olá! Vim pelo site. [ref:]` na mensagem que o lead manda — um
- * colchete órfão que não casa com padrão nenhum na ingestão e que quem recebe
- * lê como defeito do link. O `replace` do `{token}` continua depois, para o
- * template que escreve o placeholder fora de colchetes.
  */
 export { textoSemRef } from "./texto-do-ref";
 
@@ -37,8 +22,7 @@ export function whatsAppUrl(whatsappE164: string, mensagem: string): string {
 
 /**
  * A página de saída para todo caminho que não é o feliz. Sem CSS de marca —
- * é intencionalmente neutra, porque o dono da organização é quem decide como
- * a própria landing se parece, e esta rota não é essa tela.
+ * é intencionalmente neutra, porque o dono da organização é quem decide como …
  */
 export function paginaDeSaida(destino: string | null): NextResponse {
   if (destino) {

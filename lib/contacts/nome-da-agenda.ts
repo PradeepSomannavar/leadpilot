@@ -1,12 +1,4 @@
-/**
- * O nome que o dono do número GRAVOU no celular — não o apelido do perfil.
- *
- * O webhook só traz o apelido (`pushName`). Quem está salvo na agenda e não
- * pôs nome no perfil chega na inbox como telefone. A agenda mora no canal;
- * esta função só decide o que dessa resposta é nome de gente, e em que ordem
- * perguntar (o celular brasileiro tem duas grafias, e a agenda pode estar
- * em qualquer uma das duas).
- */
+/** O nome que o dono do número GRAVOU no celular — não o apelido do perfil. */
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { ehIdentificadorTecnico, nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
@@ -42,8 +34,7 @@ export function nomeGravavel(bruto: string | null | undefined): string | null {
 
 /**
  * Onde perguntar, nesta ordem: as duas grafias do celular (com e sem o nono),
- * depois o identificador opaco. A agenda do aparelho é indexada pelo número,
- * não pelo id opaco — por isso o telefone vem primeiro.
+ * depois o identificador opaco.
  */
 export function idsParaConsultarAgenda(phone: string | null, lid: string | null): string[] {
   const ids: string[] = [];
@@ -65,9 +56,7 @@ export function idsParaConsultarAgenda(phone: string | null, lid: string | null)
 
 /**
  * Pergunta cada id até achar nome de agenda. `null` do leitor é "não respondeu"
- * e não encerra a lista — a outra grafia do nono dígito pode ser a que a
- * agenda conhece. `respondeu` separa "o canal calou" de "o canal disse que
- * não tem nome".
+ * e não encerra a lista — a outra grafia do nono dígito pode ser a que a …
  */
 export async function consultarNomeDaAgenda(
   ler: (contactId: string) => Promise<LeituraDeContato | null>,
@@ -91,16 +80,7 @@ export async function consultarNomeDaAgenda(
 
 /**
  * O que gravar. A agenda entra em `address_book_name`, o campo que SÓ A EQUIPE
- * vê — nunca em `name` nem em `display_name`. O nome da agenda é o rótulo que
- * alguém da empresa escreveu no celular ("João obra", "Maria caloteira"), e
- * `name`/`display_name` são o que o `{{nome}}` das automações e das campanhas
- * lê: gravado ali, o apelido interno chegaria ao cliente numa saudação
- * (decisão do mantenedor no PR #2439). Para usar o nome numa mensagem, alguém
- * o copia para o nome principal na ficha.
- *
- * O apelido do perfil só preenche `display_name` quando a tela hoje não tem
- * nome nenhum — é o mesmo dado que o webhook já grava ali. Nome já digitado no
- * CRM não é tocado.
+ * vê — nunca em `name` nem em `display_name`.
  */
 export function patchDoNome(
   atual: { name: string | null; display_name: string | null },

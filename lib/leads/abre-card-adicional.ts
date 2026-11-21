@@ -11,19 +11,6 @@ import {
 /**
  * Abre um SEGUNDO negócio do mesmo cliente em outro funil, sem tocar no de
  * origem — o contrário de `transfereParaOFunil`, que clona e ENCERRA a origem.
- *
- * É o caso de dois produtos distintos (consórcio e investimentos): o cliente
- * que já tem negócio num produto e passa a falar do outro não troca de funil,
- * ele ganha um card a mais.
- *
- * Só leva a IDENTIDADE do negócio de origem (título, contato e quem o trouxe).
- * Etiquetas, campos personalizados, valor e dono ficam para trás de propósito:
- * descrevem o OUTRO produto (`conta-nova` num card de consórcio seria mentira) e
- * o dono de um funil não é, por herança, o do outro.
- *
- * Devolve o erro em vez de lançar, como `transfereParaOFunil`; a exceção é a
- * régua de campos obrigatórios da etapa de destino (422 `required_fields_missing`
- * de `createLeadHandler`), que sobe intacta para o chamador tratar igual.
  */
 export async function abreCardAdicionalNoFunil(
   admin: SupabaseClient,

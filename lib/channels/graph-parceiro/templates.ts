@@ -1,21 +1,6 @@
 /**
  * Gestão das definições aprovadas pelo parceiro Graph-compatível — listar,
  * criar, editar e apagar.
- *
- * O parceiro expõe a MESMA Cloud API da Meta, então os endpoints de modelo são
- * os dela (`/{waba_id}/message_templates`), com o host e o token do parceiro.
- * Os `components` chegam prontos em MAIÚSCULA (`BODY`, `HEADER`…) — que é como a
- * Graph espera — e viajam crus, porque são a entrada de quem deriva o contrato.
- *
- * ─── Aqui só fica a PONTA ──────────────────────────────────────────────────
- *
- * As chamadas (navegar páginas, resolver o id da variante, mandar o `hsm_id` no
- * DELETE) moraram neste arquivo até a #3635. Quando o canal oficial direto
- * passou a gerenciar modelo pela tela, a escolha era copiar as ~200 linhas com
- * outro token — e a cópia envelhece: a primeira correção de variante/idioma
- * (#1734) valeria de um lado só. O cliente virou
- * `lib/channels/templates-graph.ts`, parametrizado por host/token; o que resta
- * aqui é o que é DESTE canal: de onde vêm a credencial e a base.
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 

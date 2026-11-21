@@ -2,31 +2,7 @@ import { currentExecutionBoundary, guardServiceEffect } from "@/lib/atendimento/
 import { TIPOS_DE_CASO, type TipoDeCaso } from "@/lib/ai/case-copy";
 /**
  * Casos humanos (spec 15) — o loop assíncrono IA↔humano quando o agente esbarra
- * num bloqueio que só um humano resolve (aprovar desconto, confirmar política,
- * decidir algo fora do playbook). Duas tools nativas do engine:
- *   - open_human_case: o agente abre um caso (status='awaiting_human') com o
- *     bloqueio explicado — vira item na inbox humana (wiring da Wave 3+).
- *   - provide_case_update: quando o caso está 'awaiting_lead' (humano pediu algo
- *     ao lead) e o lead responde, o agente repassa a info e o caso volta a
- *     'awaiting_human'.
- * As transições disparadas pela RESPOSTA do humano (resolver/pedir info ao
- * lead/escalar) são chamadas pela rota API da Wave 5 — aqui só a mecânica de
- * estado, sempre idempotente.
- *
- * Disciplina (mesma dos irmãos schedule-followup/human-handoff): ids SEMPRE do
- * closure/args confiáveis, nunca do payload do modelo; toda transição é UPDATE
- * condicional (WHERE status = <precondição>) que nunca pisa em estado terminal;
- * UPDATE + INSERT do(s) evento(s) na MESMA transação — aqui via um único
- * statement (WITH ... INSERT ... SELECT FROM <cte>), que é atômico por natureza
- * e dispensa BEGIN/COMMIT explícito, então funciona tanto com pg.Pool quanto
- * com pg.PoolClient (Queryable).
- *
- * `agent_cases.lead_id` é FK para `crm_leads` (o lead do pipeline do CRM) — uma
- * entidade DIFERENTE do `contact_id`/`leadId` usado no resto do agent-engine (ver
- * draft-reply.ts). O espelho de estágio (mirrorLeadStageToCrm) já resolve o
- * negócio do contato para MOVER o card, mas nada aqui lê esse id, então
- * `agent_cases.lead_id` fica NULL sempre — o caso ancora em `conversation_id`
- * (CaseIds não carrega o contact_id: nada aqui o lê).
+ * num bloqueio que só um humano resolve (aprovar desconto, confirmar política …
  */
 import { z } from 'zod';
 import type pg from 'pg';
@@ -39,15 +15,7 @@ export interface CaseIds {
   agentId?: string | null;
 }
 
-/**
- * O vocabulário de `agent_case_events.kind`, do lado do TypeScript.
- *
- * Existe para ser comparado com o CHECK do banco em
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` — é a única classe de
- * divergência que o compilador não enxerga, e o sintoma seria um `23514` num
- * INSERT de caminho pouco exercitado (o registro do agente no chamado é
- * exatamente um desses).
- */
+/** O vocabulário de `agent_case_events.kind`, do lado do TypeScript. */
 export type CaseEventKind =
   | 'opened'
   | 'human_replied'
@@ -64,8 +32,7 @@ export type CaseEventKind =
 
 /**
  * A tupla que o `z.enum` exige, derivada de `TIPOS_DE_CASO` — a fonte única do
- * vocabulário. Escrever a lista de novo aqui criaria a segunda cópia, e é assim
- * que o seletor da tela e o que a IA pode escolher divergem.
+ * vocabulário.
  */
 const TIPOS_DE_CASO_KEYS = Object.keys(TIPOS_DE_CASO) as [TipoDeCaso, ...TipoDeCaso[]];
 
@@ -76,9 +43,7 @@ export const openHumanCaseInputSchema = z.strictObject({
   blocker: z.string().min(1).max(1_000),
   /**
    * Do que o caso trata. OPCIONAL e com default: um modelo antigo, um clone com
-   * prompt diferente ou o fail-safe do guardrail continuam abrindo caso sem ele,
-   * e o caso cai em `outro` em vez de ser recusado. Classificação é conveniência
-   * de triagem — nunca pode ser motivo para o pedido do cliente não chegar.
+   * prompt diferente ou o fail-safe do guardrail continuam abrindo caso sem ele …
    */
   kind: z.enum(TIPOS_DE_CASO_KEYS).optional(),
 });
@@ -93,11 +58,7 @@ export type ProvideCaseUpdateInput = z.infer<typeof provideCaseUpdateInputSchema
 
 const OPEN_STATUSES = ['awaiting_human', 'awaiting_lead'] as const;
 
-/**
- * True se há um caso 'awaiting_human'|'awaiting_lead' aberto para a conversa.
- * Checa UMA conversa (conversation_id), não o contato inteiro — um contato pode
- * ter >1 conversa por channel_session; o caso pertence a uma conversa.
- */
+/** True se há um caso 'awaiting_human'|'awaiting_lead' aberto para a conversa. */
 export async function hasOpenCaseForContact(
   db: Queryable,
   tenantId: string,
@@ -118,11 +79,10 @@ export interface CaseAwaitingLead {
   id: string;
   eventId: string;
   title: string;
-  /** O que o HUMANO pediu ao lead (body do evento need_lead_info mais recente) —
-   * NÃO `agent_cases.blocker` (motivo original da IA travar; `markAwaitingLead`
-   * nunca o atualiza — usá-lo aqui daria ao modelo a pergunta ERRADA).
-   * `null` = o pedido é de outro atendimento (`fn_caso_na_fronteira_atual`) e não
-   * vai ao modelo; o caso segue achável para a resposta do cliente ficar nele. */
+  /**
+   * O que o HUMANO pediu ao lead (body do evento need_lead_info mais recente) —
+   * NÃO `agent_cases.blocker` (motivo original da IA travar;
+   */
   ask: string | null;
 }
 
@@ -141,14 +101,7 @@ There's an open case (case_id: ${caso.id}) waiting for information from them: "$
   );
 }
 
-/**
- * O caso 'awaiting_lead' da conversa (humano pediu algo ao lead), se houver.
- * Usado no turno normal (inbound_turn) para dar ao modelo o `case_id` real que
- * `provide_case_update` exige — sem isso o modelo nunca tem como chamar a tool
- * quando o lead simplesmente responde a mensagem (o caminho comum; case_reply_turn
- * só cobre a ação do HUMANO, não a resposta do lead). No máximo 1 por conversa
- * (mesma garantia de `openCase`/dedup).
- */
+/** O caso 'awaiting_lead' da conversa (humano pediu algo ao lead), se houver. */
 export async function getCaseAwaitingLead(
   db: Queryable,
   tenantId: string,
@@ -175,58 +128,11 @@ export type OpenCaseResult =
   | { ok: true; caseId: string }
   | { ok: false; error: { code: string; message: string } };
 
-/**
- * A FRASE AO CLIENTE quando o pedido novo cai num caso que JÁ está aberto (#3097).
- *
- * Ela existe porque a alternativa era a IA improvisar — e o que ela improvisava
- * era "já registrei com a equipe"/"a equipe foi acionada", que é FALSO neste
- * caminho. Medido no relato do defeito: `agent_noted` não gera `alert_sent` e
- * não nasce linha em `entregas_de_aviso_de_caso` — a única superfície desta
- * feature que avisa alguém. O cliente ficava esperando quem nunca foi chamado.
- *
- * A frase diz só o que é verdade em QUALQUER caso: o pedido foi anotado na
- * conversa. Ela não afirma o registro no caso aberto, porque o agente só consegue
- * registrar quando tem a ferramenta `crm_add_case_note`; sem ela, a frase ainda
- * seria verdadeira. Também não promete aviso novo, prazo, nem que uma pessoa vai
- * responder por causa dele.
- */
+/** A FRASE AO CLIENTE quando o pedido novo cai num caso que JÁ está aberto (#3097). */
 export const FRASE_AO_CLIENTE_EM_PEDIDO_SOBRE_CASO_ABERTO =
   'I noted your request here in our conversation; for now I can\'t give you a time frame.';
 
-/**
- * A RECUSA da guarda de caso aberto — com a instrução que impede a promessa.
- *
- * ## Por que INSTRUÇÃO, e não reenvio do aviso (issue #3097)
- *
- * O autor aceitava as duas saídas. Quando #3097 foi fechada, o reenvio do aviso à
- * equipe (opção a) esbarrava na `unique (organization_id, case_id, destino)` de
- * `entregas_de_aviso_de_caso` (migration 0292): com a entrega já `enviado`, nenhuma
- * linha nascia. A migration 9240 trocou essa chave por dois índices parciais, um
- * da abertura e um por `update_event_id`, para o retorno do cliente. A chave
- * deixou de ser o impedimento: `agent_noted` segue sem aviso porque o que falta
- * para o segundo pedido avisar é a decisão de produto do #3097, e a instrução
- * continua sendo a saída vigente.
- *
- * ## O que a instrução faz
- *
- * Devolve ao agente a verdade do caminho (`ninguém foi avisado agora`), proíbe a
- * promessa que o relato flagrou ("a equipe foi acionada", "já registrei para a
- * equipe", prazo, "alguém vai responder") e entrega a frase que o cliente PODE
- * ouvir — para a mensagem ao cliente mudar junto, sem depender de o modelo
- * adivinhar o que é honesto dizer.
- *
- * O registro do pedido novo no caso aberto é o destino certo quando o agente tem
- * a ferramenta `crm_add_case_note`: a nota entra na linha do tempo que quem
- * continuar o caso vai ler. A recusa não traz o `case_id`, e a única ferramenta
- * nativa que o recebe (`provide_case_update`, no caso `awaiting_lead`) trataria o
- * pedido novo como a resposta que o caso esperava; por isso a instrução veta esse
- * uso. O registro é condicional, e a frase ao cliente só afirma o registro se ele
- * aconteceu. O que não pode é o cliente ouvir que alguém foi ACIONADO.
- *
- * Pura e exportada de propósito: é o texto exato que o modelo lê no resultado da
- * tool `open_human_case` (o caminho `if (!res.ok) return res`), e é ele que o
- * teste de `aviso-de-pedido-novo-no-caso.test.ts` prende.
- */
+/** A RECUSA da guarda de caso aberto — com a instrução que impede a promessa. */
 export function recusaDeCasoAberto(): OpenCaseResult {
   return {
     ok: false,
@@ -240,13 +146,7 @@ export function recusaDeCasoAberto(): OpenCaseResult {
 
 /**
  * Abre o caso: INSERT agent_cases(status='awaiting_human') + INSERT
- * agent_case_events(kind='opened') em UM statement atômico. A guarda de dedup
- * (não abrir 2º caso pra mesma conversa) mora no `where not exists` do próprio
- * INSERT — sem essa condição haveria corrida entre a checagem e a escrita;
- * aqui checagem e escrita são a MESMA operação. Essa atomicidade check-and-write
- * vale DENTRO do statement; a garantia de não-duplicação entre transações
- * CONCORRENTES vem da serialização per-contact do job_queue
- * (uniq_job_queue_one_running_per_contact), não deste statement sozinho.
+ * agent_case_events(kind='opened') em UM statement atômico.
  */
 export async function openCase(
   db: pg.Pool,
@@ -300,8 +200,7 @@ export async function openCase(
   const caseId = rows[0]?.case_id;
   if (caseId === undefined) {
     // A recusa é uma INSTRUÇÃO (não só um erro): é o texto que o modelo lê no
-    // resultado da tool, e é ele que impede a promessa de que a equipe foi
-    // acionada quando ninguém foi avisado (#3097).
+    // resultado da tool, e é ele que impede a promessa de que a equipe foi …
     return recusaDeCasoAberto();
   }
   return { ok: true, caseId };
@@ -313,13 +212,7 @@ export type ProvideCaseUpdateResult =
 
 /**
  * awaiting_lead -> awaiting_human (o lead respondeu o que o humano pediu) +
- * evento 'lead_provided' (actor_kind='lead' — a info veio do lead, não do
- * agente nem do humano). De qualquer outro estado é no-op: {ok:false,
- * error.code:'invalid_case_state'}.
- *
- * O caso tem de ser DA CONVERSA do turno (`ids.conversationId`): o `case_id`
- * vem do modelo, e caso de outra conversa cai na mesma resposta de estado
- * errado — sem alterar nada e sem distinguir os dois.
+ * evento 'lead_provided' (actor_kind='lead' — a info veio do lead, não do …
  */
 export async function provideCaseUpdate(
   db: pg.Pool,
@@ -328,13 +221,6 @@ export async function provideCaseUpdate(
 ): Promise<ProvideCaseUpdateResult> {
   await guardServiceEffect();
   // A transição, o fato persistido e a outbox são um único efeito atômico.
-  // O id do pedido vem da fotografia do turno, nunca da saída do modelo.
-  // A fronteira do atendimento não barra esta escrita: ela decide o aviso e o
-  // comando (`fn_ler_retorno_de_caso`), nunca se a resposta do cliente fica no
-  // caso. Com ela vencida (conversa reaberta, próximo passo da demanda mudou), o
-  // caso volta a `awaiting_human` sem aviso, o evento fica marcado para a tela e
-  // o comando da abertura é recusado, porque não é o da última informação; a
-  // equipe responde pela tela do caso.
   const { rows } = await db.query<{ case_id: string; fora_da_fronteira: boolean }>(
     `with request as (
        select id from agent_case_events
@@ -390,21 +276,13 @@ export async function provideCaseUpdate(
 
 /**
  * As transições abaixo guardam o estado de entrada no próprio `where`, então o
- * statement insere os 2 eventos APENAS quando o update casou. `rowCount` é o
- * número de eventos inseridos: 0 = a corrida foi perdida (outro atendente já
- * respondeu) e nada mudou. Quem chama precisa saber disso para não reportar
- * sucesso de um no-op — daí o boolean em vez de void.
+ * statement insere os 2 eventos APENAS quando o update casou.
  */
 function transitioned(rowCount: number | null): boolean {
   return (rowCount ?? 0) > 0;
 }
 
-/**
- * awaiting_human -> resolved (closed_at=now). Dois eventos no mesmo statement:
- * 'human_replied' (human_action='resolved', o registro da AÇÃO do humano) e
- * 'resolved' (o registro da transição do CASO). De qualquer outro estado é
- * no-op — nunca pisa em caso já resolvido/escalado/cancelado.
- */
+/** awaiting_human -> resolved (closed_at=now). Dois eventos no mesmo statement: */
 export async function resolveCaseFromHuman(
   db: Queryable,
   tenantId: string,
@@ -457,8 +335,7 @@ export async function markAwaitingLead(
 
 /**
  * awaiting_human -> escalated (closed_at=now). Eventos: 'human_replied'
- * (human_action='escalate') + 'escalated'. O handoff humano em si (force_human
- * etc.) é acionado pela ROTA (Wave 5), não aqui — este só fecha o caso.
+ * (human_action='escalate') + 'escalated'.
  */
 export async function escalateCase(
   db: Queryable,
@@ -483,21 +360,7 @@ export async function escalateCase(
   return transitioned(rowCount);
 }
 
-/**
- * O AGENTE registrando o que aconteceu num chamado ABERTO.
- *
- * Ator `agent` e kind `agent_noted` (0100) porque a alternativa seria reusar
- * 'lead_provided'/'human_replied' — e aí a linha do tempo do chamado diria que
- * quem falou foi o lead ou a pessoa. Timeline que mente sobre o autor é pior que
- * timeline curta: ela é OBEDECIDA.
- *
- * A guarda de estado mora no `where exists` do próprio INSERT (mesma disciplina
- * do `openCase`): registrar em chamado já fechado seria escrever história depois
- * do fato, e checar antes num statement separado abriria corrida entre a
- * checagem e a escrita.
- *
- * @returns false quando o chamado não existe, é de outra organização ou já fechou.
- */
+/** O AGENTE registrando o que aconteceu num chamado ABERTO. */
 export async function registrarNotaDoAgente(
   db: Queryable,
   tenantId: string,
@@ -527,20 +390,7 @@ const EVENTO_DO_DESFECHO: Record<DesfechoDoChamado, CaseEventKind> = {
   sem_necessidade: 'cancelled',
 };
 
-/**
- * awaiting_human|awaiting_lead -> resolved|cancelled, pela mão do AGENTE.
- *
- * Separado de `resolveCaseFromHuman` de propósito: aquela grava
- * `actor_kind='human'` + `human_action='resolved'`, que é a afirmação de que uma
- * PESSOA decidiu. Chamá-la a partir do agente colocaria uma decisão humana
- * inventada no registro do chamado — e é desse registro que sai o resumo entregue
- * ao próximo atendente.
- *
- * Aceita os DOIS estados abertos (diferente das transições do humano, que só
- * saem de `awaiting_human`): o caso comum é o chamado ficar `awaiting_lead`, o
- * lead resolver sozinho, e ninguém ter como fechar aquilo — chamado imortal na
- * fila de outra pessoa.
- */
+/** awaiting_human|awaiting_lead -> resolved|cancelled, pela mão do AGENTE. */
 export async function encerrarChamadoPeloAgente(
   db: Queryable,
   tenantId: string,
@@ -555,30 +405,13 @@ export async function encerrarChamadoPeloAgente(
 
 /**
  * Quem assina o encerramento. `human` carrega o `auth.users.id`, porque a
- * timeline do chamado tem de dizer QUAL pessoa decidiu — `agent` não tem autor
- * humano (`actor_user_id` fica null, como sempre ficou).
- *
- * ⚠️ O valor do banco é `'human'`, não `'user'`: o CHECK de
- * `agent_case_events.actor_kind` aceita `('agent','human','system','lead')`
- * (supabase/baseline.sql:7887) e `fn_atrito_metrics` conta toque humano por
- * `actor_kind='human'` (migration 0281). Escrever `'user'` daria `23514` num
- * UPDATE que já teria fechado o caso — o pior desfecho possível, porque a
- * transição viaja no mesmo statement da nota.
+ * timeline do chamado tem de dizer QUAL pessoa decidiu — `agent` não tem autor …
  */
 type AutorDoEncerramento = { kind: 'agent' } | { kind: 'human'; userId: string };
 
 /**
  * O encerramento com AUTOR explícito — a mecânica única dos dois caminhos
  * (`crm_close_human_case` do agente e a porta da pessoa na rota API).
- *
- * Um statement por autor, e não um com o ator parametrizado: o caminho do
- * agente grava DOIS eventos (a nota em `agent_noted`, que a tela rotula "A IA
- * registrou o que aconteceu", e a transição), enquanto o da pessoa grava UM —
- * o `cancelled` com a nota no corpo. `agent_noted` assinado por gente faria a
- * timeline dizer que a IA agiu, e `human_replied` com `human_action` nulo
- * (o CHECK de `human_action` só conhece resolved/need_lead_info/escalate)
- * apareceria na tela como "Você respondeu" — mentira nos dois casos. A nota
- * continua em `agent_case_events`, que é o que o próximo atendente lê.
  */
 async function encerrarChamadoComAutor(
   db: Queryable,
@@ -632,29 +465,7 @@ async function encerrarChamadoComAutor(
   return transitioned(rowCount);
 }
 
-/**
- * A PORTA DA PESSOA para o caso que a vida já resolveu (#3810).
- *
- * Até aqui o único caminho humano era `POST .../reply`, e as TRÊS ações dele
- * mandam mensagem ao cliente: `resolved`/`need_lead_info` enfileiram
- * `case_reply_turn` (a IA volta a falar) e `escalate` chama o handoff. Um caso
- * que perdeu o objeto — o cliente comprou em outro lugar, o problema se
- * resolveu sozinho — só podia ser fechado MENTINDO para o cliente, ou ficava
- * imortal na fila de alguém.
- *
- * O desfecho certo já existia para o agente (`crm_close_human_case` com
- * `outcome: 'sem_necessidade'` grava `cancelled` e não enfileira nada). Esta
- * função é o MESMO caminho — a mesma `encerrarChamadoComAutor`, mudando só o
- * ator — mais o que a pessoa espera que aconteça quando fecha um caso: os
- * avisos do sino que apontam para ele deixam de existir.
- *
- * Não enfileira job, não faz handoff e não avisa o cliente de propósito: quem
- * escolhe "encerrar sem avisar" está dizendo que o cliente NÃO precisa de
- * mensagem. Qualquer efeito colateral aqui seria o defeito de volta.
- *
- * @returns false quando o caso não é da organização ou já não está aberto (a
- * corrida com outro atendente é perdida sem efeito nenhum).
- */
+/** A PORTA DA PESSOA para o caso que a vida já resolveu (#3810). */
 export async function encerrarChamadoPelaPessoa(
   db: Queryable,
   tenantId: string,
@@ -672,20 +483,7 @@ export async function encerrarChamadoPelaPessoa(
   return true;
 }
 
-/**
- * Fecha os avisos do sino (`agent_inbox_items`) que apontam para o caso.
- *
- * O fechamento normal passa pelo barramento (`ai.case_closed` →
- * `escalacao.caso-na-central`), que só resolve os itens `kind='other'` — e é
- * assíncrono: entre fechar o caso e o dreno rodar, o sino segue cobrando uma
- * decisão que já foi tomada. Os itens `case_stale` e
- * `aviso_de_caso_nao_entregue`, que também nascem com `ref_kind='agent_case'`,
- * nem passam por aquele consumidor. Aqui a pessoa vê o sino limpo no mesmo
- * commit em que fechou o caso.
- *
- * Casa por `ref_id` (o id do caso), que é o que o issue pede, e não por
- * `ref_kind`: o id é uuid de caso e nenhum outro aviso aponta para ele.
- */
+/** Fecha os avisos do sino (`agent_inbox_items`) que apontam para o caso. */
 export async function resolverAvisosDoCaso(
   db: Queryable,
   tenantId: string,

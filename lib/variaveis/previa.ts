@@ -1,15 +1,4 @@
-/**
- * OS VALORES DE EXEMPLO DA PRÉVIA — dado, não tela.
- *
- * A prévia do seletor mostra a frase já resolvida com um contato de mentira, para
- * o operador ver o EFEITO da variável antes de salvar. Usa o MESMO resolvedor da
- * tela: se a variável não existe naquela fonte, a prévia mostra `{{x}}` — que é
- * exatamente o que o cliente receberia.
- *
- * O contato daqui é genérico de propósito ("Ana Souza", loja de exemplo): nenhum
- * dado real de cliente entra em prévia, e ninguém precisa escolher um contato
- * para ver o exemplo.
- */
+/** OS VALORES DE EXEMPLO DA PRÉVIA — dado, não tela. */
 import { resolverVariaveis, type ContextoDeVariaveis } from "./resolvedor";
 import type { Resolvedor } from "./catalogo";
 

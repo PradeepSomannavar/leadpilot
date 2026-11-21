@@ -1,66 +1,4 @@
-/**
- * Ação `add_tag` — a junção das etiquetas acontece DENTRO do banco (issue #2888).
- *
- * ─── Por que a escrita saiu do aplicativo ──────────────────────────────────
- *
- * O PR #2864 fez esta ação reler `tags` antes de mesclar, e isso consertou o caso
- * que a correção pública jmpo/DeskcommCRM#89 descreve: o motor monta o contexto
- * UMA vez por evento, todas as regras daquele evento recebem a mesma foto, e a
- * segunda gravação apagava o que a primeira tinha acabado de gravar.
- *
- * O que a releitura NÃO fecha é o caso de dois EVENTOS DIFERENTES ao mesmo tempo
- * sobre a mesma linha. Eles não são hipótese: o `event_log` tem dois drenos
- * concorrentes (o laço do agent-worker e o cron `event-log-drain`) e o claim é
- * exclusivo por LINHA, não por negócio — dois eventos distintos do mesmo negócio
- * rodam um em cada dreno, em paralelo:
- *
- *     dreno A: select tags --> (janela) --> update lista_lida + etiqueta_A
- *     dreno B:       select tags --> update lista_lida + etiqueta_B
- *
- * As duas leem a MESMA lista; a última sobrescreve a coluna com a foto que leu
- * mais as suas etiquetas, e a etiqueta da outra some sem erro e sem log. Ler
- * "mais fresquinho" só estreita a janela; não a fecha.
- *
- * ─── O que passou a acontecer ──────────────────────────────────────────────
- *
- * A junção vai para dentro da instrução `UPDATE`, numa função SQL por tabela
- * (`fn_lead_adicionar_etiquetas` / `fn_contato_adicionar_etiquetas`, migration
- * 0682): `tags = tags || array(select unnest(p_etiquetas) except select
- * unnest(tags))` com `RETURNING tags`. Em READ COMMITTED quem chega depois
- * ESPERA o commit da linha e RECALCULA sobre a linha vigente — soma sobre o que
- * a outra gravou em vez de sobre o que leu antes. Mesma saída da 0502
- * (`custom_fields`) e da 0673 (excluir uma etiqueta preserva as outras).
- *
- * Por isso esta ação NÃO lê mais `tags` para montar a lista: não há lista
- * montada aqui. O que ela usa é o que o `RETURNING` devolveu — `data.tags` é o
- * que ficou gravado (o `tag_added` anunciado) e `data.adicionadas` é o que ESTA
- * chamada acrescentou de fato, que é o que decide se há evento (evitar evento à
- * toa é o mesmo cuidado de antes) e o que alimenta `event.added_tags`.
- *
- * ─── Nada de mudar o dreno, o claim nem o agendamento ──────────────────────
- *
- * A corrida é da escrita e é ali que ela se resolve; serializar a automação por
- * negócio custaria a fila inteira de toda instalação para pagar por um defeito
- * que a linha resolve. O anti-laço (`caused_by_rule`) e o tipo do evento não
- * mudam.
- *
- * ─── #2498 — `config.destino` é OPCIONAL ───────────────────────────────────
- *
- * `card` é o PADRÃO e é o alvo de sempre: lead manda, e sem lead o contato do
- * contexto. `contato` é a escolha nova, para a regra que etiqueta no
- * `lead.created` e quer a marca na CAIXA que o Inbox consulta — ali as duas
- * fontes divergiam: a ação marcava o card, a tela lia o contato.
- *
- * Em `contato` a linha alvo é `lead.contact_id`, com o contato do contexto como
- * segunda opção — e quem decide se ela existe é a própria função, que devolve
- * nulo para linha de outra organização. Sem contato resolvível a ação é
- * IGNORADA (`skipped`/`no_contact`): trocar de destino em silêncio para o card
- * seria repetir o defeito pelo lado contrário.
- *
- * Inalterado de propósito: autorização da IA, mensagens, gatilhos e as consultas
- * do Inbox (nenhum join novo — a tela continua lendo o que sempre leu, e é o
- * destino da escrita que escolhe a caixa certa).
- */
+/** Ação `add_tag` — a junção das etiquetas acontece DENTRO do banco (issue #2888). */
 import { originFromAutomationEvent } from "@/lib/atendimento/origem-automacao";
 import { registerAction } from "@/lib/automation/actions";
 import { etiquetasGoogleAds } from "@/lib/automation/etiquetas-google-ads";
@@ -137,8 +75,6 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
     return { type: "add_tag", status: "skipped", detail: { reason: "no_target" } };
   }
 
-  // ─── A escrita: UMA chamada, e nada dela é calculado aqui ────────────────
-  //
   // A junção acontece no `UPDATE` da função, sobre a linha vigente. Mandar a
   // lista pronta (como antes) é o que perdia a etiqueta do evento concorrente.
   const parametros =

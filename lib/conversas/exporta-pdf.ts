@@ -1,40 +1,4 @@
 // lib/conversas/exporta-pdf.ts
-//
-// O PDF DA CONVERSA — o histórico de UMA conversa virando documento legível,
-// datado e em ordem, para o operador/arquivamento baixar (issue #1982, F1).
-//
-// ─── O QUE ESTE ARQUIVO REUSA DA CASA ───────────────────────────────────────
-// O MESMO padrão de PDF de `lib/propostas/pdf-da-proposta.ts` e
-// `lib/propostas/documento/pdf-do-documento.tsx` (os testes lá são a régua):
-//
-//   - a MESMA biblioteca: `@react-pdf/renderer` com `renderToBuffer` → Buffer;
-//   - o MESMO contrato de `montarPdfDaProposta`: `{ ok, buffer }` ou
-//     `{ ok: false, motivo }` com o motivo JÁ traduzido — quem chama só escreve
-//     a recusa, nunca monta frase;
-//   - a marca da ORGANIZAÇÃO via `marcaDaOrganizacaoParaPdf` (nunca a camada de
-//     instalação/revendedor — a mesma régua do PDF de LGPD);
-//   - o rótulo do contato via `rotuloDoContato`: "como a pessoa se chama" é
-//     decisão de UM lugar, e a proposta já passa por ele.
-//
-// O renderizador da proposta em si NÃO é chamado, e a razão é o conteúdo: a
-// forma dele é de proposta — número/versão, tabela de itens e a linha de
-// "Total". Conversa não tem número nem total, e "Total: R$ 0,00" impresso num
-// histórico que serve de prova é mentira no documento. Daí o layout próprio,
-// com o mesmo vocabulário de estilo e o mesmo cabeçalho/rodapé.
-//
-// ─── POR QUE ISTO NÃO É O EXPORT LGPD ───────────────────────────────────────
-// O export de LGPD (`lib/lgpd/export-collector.ts` + `lib/lgpd/pdf-renderer.tsx`)
-// é devido ao TITULAR: segue o pedido dele, redige/anonimiza, engloba outras
-// tabelas e sai por e-mail. Este é iniciativa do OPERADOR sobre a conversa da
-// SUA organização, lido pelo client da SESSÃO: RLS +
-// `fn_can_view_conversation` decidem quem enxerga a linha, e o
-// `organization_id` filtrado aqui fecha o resto. Os dois convivem sem tocar um
-// no outro — o export LGPD não muda uma linha por causa deste.
-//
-// LGPD: o corpo da mensagem NUNCA entra em log (só id de conversa e contagem),
-// a mesma regra do coletor. E este documento NÃO inclui nota interna
-// (`conversation_notes`): nota é conversa de equipe, escopo do titular, não do
-// operador.
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import React from "react";
@@ -48,21 +12,7 @@ import { marcaDaOrganizacaoParaPdf, type MarcaDaOrganizacaoParaPdf } from "@/lib
 
 /**
  * Quantas mensagens cabem NUM ARQUIVO. PostgREST devolve 1000 linhas quando o
- * `limit` não vem escrito — truncar em silêncio e chamar isso de histórico seria
- * o defeito que este documento existe para evitar. Batido o limite, o PDF AVISA
- * no cabeçalho (`truncada`): prova incompleta declarada ainda serve para
- * orientar; prova incompleta achada não.
- *
- * O número sai da MEMÓRIA, não do tamanho da conversa: o render roda no mesmo
- * processo que serve o CRM (`mem_limit: 768m` do `app` no
- * `docker-compose.prod.yml`, pico próprio medido de 335 MiB). Medido na
- * vps-teste em 11/10/2026 (Node 22, `montarPdfDaConversa` real, mensagens de
- * 8 a 37 palavras), acréscimo de RSS durante o render:
- *   250 → 21 MB · 500 → 131 MB · 750 → 184 MB · 1000 → 411 MB · 2000 → 859 MB · 5000 → 1,8 GB
- * O custo não é linear (de 750 para 1000 mais que dobra) e o tempo também não
- * (500 → 1,9 s; 5000 → 177 s). 500 fica em ~17% do teto do contêiner e deixa
- * folga para mensagens mais longas. Duas exportações AO MESMO TEMPO no mesmo
- * processo não foram medidas, e o limite por minuto da rota não as impede.
+ * `limit` não vem escrito — truncar em silêncio e chamar isso de histórico seria …
  */
 export const LIMITE_DE_MENSAGENS = 500;
 
@@ -85,9 +35,7 @@ export interface ConversaParaPdf {
 
 /**
  * Uma linha de `messages` com o que o documento pergunta. Não é o `Message`
- * inteiro (mídia binária, ack, status de entrega não entram aqui) e não é o
- * `MessageRow` do coletor LGPD — aquele não traz `sent_via`/`sent_by_user_id`,
- * e sem os dois não há como dizer QUEM falou.
+ * inteiro (mídia binária, ack, status de entrega não entram aqui) e não é o …
  */
 export interface MensagemParaPdf {
   id: string;
@@ -121,8 +69,7 @@ export interface OpcoesDoPdfDaConversa {
   truncada?: boolean;
   /**
    * Idioma de quem está BAIXANDO — a data do documento segue quem lê, pela
-   * mesma camada de `lib/i18n/datas.ts` (nada escrito `"pt-BR"` aqui fora,
-   * que é o que a cerca `i18n-a-data-segue-o-idioma` guarda). Default pt-BR.
+   * mesma camada de `lib/i18n/datas.ts` (nada escrito `"pt-BR"` aqui fora …
    */
   idioma?: Idioma;
 }
@@ -172,8 +119,7 @@ function quebrarData(instante: number, fuso: string, idioma: Idioma): DataQuebra
 
 /**
  * `timezone` é coluna de tela: um valor torto não pode derrubar a exportação
- * inteira. Fuso inválido cai no padrão; data ilegível vira `null` (o "—" do
- * cabeçalho) em vez de estourar `RangeError` no meio do render.
+ * inteira. Fuso inválido cai no padrão;
  */
 function quebrar(
   iso: string | null | undefined,
@@ -197,8 +143,7 @@ function formatarDataHora(iso: string | null | undefined, fuso: string, idioma: 
 
 /**
  * O nome do arquivo. ASCII puro: `Content-Disposition` com acento depende de
- * RFC 5987 e de como o navegador decide decodificar — e um download que chega
- * com o nome corrompido é o primeiro defeito que a pessoa vê.
+ * RFC 5987 e de como o navegador decide decodificar — e um download que chega …
  */
 function nomeDeArquivo(
   conversa: ConversaParaPdf,
@@ -223,12 +168,6 @@ function nomeDeArquivo(
 /**
  * QUEM FALOU — a mesma leitura de `components/inbox/MessageBubble.tsx`, porque
  * o documento diz para o leitor o que a tela diz para quem lê na hora.
- *
- * Nada aqui faz join por nome: o nome de quem enviou vem em
- * `nomesDosUsuarios` (a rota resolve, uma leitura por id único). Sem nome
- * resolvido o rótulo cai para "Atendente", que continua dizendo o que
- * `sent_via` garante — humano, pelo CRM — sem afirmar identidade que o dado não
- * sustenta.
  */
 function autorDaMensagem(
   m: MensagemParaPdf,
@@ -262,8 +201,7 @@ function autorDaMensagem(
 
 /**
  * O QUE ESTA LINHA DIZ. Apagada pelo autor o texto NÃO entra (a linha fica,
- * como na tela: sumir com ela deixaria a resposta seguinte respondendo ao nada,
- * e mostrá-la seria expor o que a pessoa pediu para tirar do ar).
+ * como na tela:
  */
 function textoDaMensagem(m: MensagemParaPdf, t: (texto: string) => string): string {
   if (m.revoked_at) return t("Message deleted by the author.");
@@ -287,10 +225,7 @@ export function mensagensEmOrdemCronologica(
 
 /**
  * O HISTÓRICO EM ORDEM CRONOLÓGICA — a garantia do documento, e ela mora
- * AQUI, não na ordem em que o banco devolveu: a rota lê das mais recentes para
- * as mais antigas (é assim que o `limit` corta a conversa certa), e esta função
- * ordena pelo instante da mensagem. Em empate, o id desempata: a página não
- * pode trocar de ordem entre uma chamada e outra.
+ * AQUI, não na ordem em que o banco devolveu:
  */
 export function linhasDoHistorico(
   conversa: ConversaParaPdf,
@@ -431,15 +366,7 @@ function montarDocumento(d: DadosDoPdf): React.ReactElement<React.ComponentProps
   );
 }
 
-/**
- * Monta o PDF da conversa — o MESMO contrato de `montarPdfDaProposta`.
- *
- * Recusa aqui é o que o render não consegue desenhar (logo inalcançável, heap
- * estourado numa conversa gigante): o motivo vem traduzido e a rota só o
- * escreve. Consulta de autoria NÃO acontece aqui — quem resolve nome é quem
- * chama, para este módulo continuar puro de rede além do que a própria marca
- * já faz.
- */
+/** Monta o PDF da conversa — o MESMO contrato de `montarPdfDaProposta`. */
 export async function montarPdfDaConversa(
   db: SupabaseClient,
   orgId: string,

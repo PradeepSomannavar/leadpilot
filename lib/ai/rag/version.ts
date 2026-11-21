@@ -1,18 +1,4 @@
-/**
- * Ciclo de vida das versões de índice — agora POR FONTE (migration 0181).
- *
- * Antes, a versão era do AGENTE e havia uma ativa por agente. Duas rotinas
- * indexavam material diferente do mesmo agente e cada uma chamava
- * `activate_kb_version`, que DESATIVA as outras: a ingestão de conversas
- * derrubava a FAQ, o worker de FAQ derrubava as conversas, e quem indexou por
- * último apagava o acervo do outro em silêncio.
- *
- * Com a versão por fonte, a competição deixa de existir por construção. Ativar
- * o índice de um material não toca em nenhum outro.
- *
- * Todas as consultas usam o admin (service role) e filtram `organization_id`
- * explicitamente — service role bypassa RLS, então o isolamento é aqui.
- */
+/** Ciclo de vida das versões de índice — agora POR FONTE (migration 0181). */
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DIMENSOES_DO_EMBEDDING } from "@/lib/ai/embeddings/chave";
@@ -26,8 +12,7 @@ export interface CreateVersionParams {
   sourceType: string;
   /**
    * O modelo que VAI calcular os vetores desta versão (`modeloDeEmbedding`).
-   * Obrigatório: a busca filtra por ele, e gravar um padrão quando a indexação
-   * usou o Google faria a busca recusar os próprios trechos.
+   * Obrigatório:
    */
   embeddingModel: string;
 }
@@ -37,13 +22,7 @@ export interface CreateVersionResult {
   versionNumber: number;
 }
 
-/**
- * Cria uma `ai_knowledge_versions` em `status='building'` para UMA fonte.
- *
- * `version_number` é max+1 dentro da própria fonte — o número volta a significar
- * "a quantas indexações deste material" em vez de "quantas vezes esta
- * organização indexou qualquer coisa".
- */
+/** Cria uma `ai_knowledge_versions` em `status='building'` para UMA fonte. */
 export async function createKnowledgeVersion(
   params: CreateVersionParams,
 ): Promise<CreateVersionResult> {
@@ -137,11 +116,6 @@ export async function markVersionFailed(
 /**
  * Ativa a versão para a FONTE: aponta `ai_knowledge_sources.active_kb_version_id`
  * e desativa a anterior daquela fonte.
- *
- * Escrito em duas instruções e não numa RPC nova porque a única invariante que
- * o banco precisa garantir — uma ativa por fonte — já é o índice único
- * `ai_kbv_uma_ativa_por_fonte`. Desativar a anterior ANTES de ativar a nova é o
- * que impede o índice de recusar a troca.
  */
 export async function activateVersion(params: {
   organizationId: string;

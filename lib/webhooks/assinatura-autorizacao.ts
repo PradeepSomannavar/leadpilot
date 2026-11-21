@@ -1,17 +1,4 @@
-/**
- * Qual opção da fonte exige assinatura configurada, e está sendo ligada sem ela.
- *
- * As figuras que dependem de PROVA DE ORIGEM têm a mesma régua, e por isso
- * moram na mesma pergunta: conceder IA a partir do formulário, ATUALIZAR o
- * card de um envio que chegou depois (#2316) e REAPROVEITAR o card aberto do
- * contato (#3101). São integração entre sistemas — o formulário HTML público,
- * que qualquer um posta, não tem como assinar, e não é por ele que um card
- * pode ser reescrito.
- *
- * Devolver QUAL opção pediu a assinatura (e não um `true` seco) é o que permite
- * à rota dizer o motivo certo em cada caso — a mensagem genérica fazia a pessoa
- * procurar o problema na tela errada.
- */
+/** Qual opção da fonte exige assinatura configurada, e está sendo ligada sem ela. */
 export type OpcaoQueExigeAssinatura = "ai" | "update_lead" | "reuse_lead";
 
 export function opcaoSemAssinatura(
@@ -29,9 +16,7 @@ export function opcaoSemAssinatura(
   },
 ): OpcaoQueExigeAssinatura | null {
   // `secret: null` REMOVE a assinatura da fonte; ausente mantém a que existe.
-  // `patch.secret === undefined ? atual : patch` responde as duas perguntas com
-  // uma leitura só, e nunca com o segredo em claro (que o patch traz e o banco
-  // não devolve).
+  // `patch.secret === undefined ? atual :
   const assinatura =
     patch.secret === undefined ? Boolean(atual.secret_encrypted) : Boolean(patch.secret);
   if (assinatura) return null;

@@ -1,19 +1,4 @@
-/**
- * Credencial do bot do Telegram — **por sessão**, como os demais canais.
- *
- * O token do @BotFather vive cifrado em `channel_sessions.telegram_token_encrypted`
- * (migration 9342), pelas MESMAS RPCs de cifra do resto do repo
- * (`fn_encrypt_oauth`/`fn_decrypt_oauth`, ver `lib/webhooks/secrets.ts`). Não há
- * fallback por variável de ambiente: diferente do canal oficial, aqui o token é
- * a IDENTIDADE do bot — um `.env` compartilhado faria toda organização falar
- * pelo mesmo robô, que é exatamente o defeito que a issue #236 pagou caro para
- * descobrir num canal vizinho.
- *
- * A busca leva a ORGANIZAÇÃO junto e LANÇA quando a consulta falha, pelo motivo
- * escrito em `../meta/credentials.ts`: com o client de service role não há RLS
- * segurando nada, e um `null` por erro de leitura viraria "canal não
- * configurado" em cima de um canal que existe.
- */
+/** Credencial do bot do Telegram — **por sessão**, como os demais canais. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
@@ -32,13 +17,7 @@ export interface TelegramCredsLookup {
   botId: string;
 }
 
-/**
- * A URL de um método da Bot API.
- *
- * O token vai no CAMINHO (`/bot<token>/<método>`), que é o desenho da
- * plataforma. Por isso esta função mora aqui e não numa feature: montar a URL
- * fora daqui espalharia o segredo por call sites que ninguém revisa.
- */
+/** A URL de um método da Bot API. */
 export function telegramApiUrl(token: string, method: string): string {
   return `${telegramApiBase()}/bot${token}/${method}`;
 }
@@ -52,15 +31,7 @@ interface TelegramEnvelope<T> {
   parameters?: { retry_after?: number };
 }
 
-/**
- * Chama um método da Bot API e devolve o `result`.
- *
- * LANÇA com o código e a descrição da plataforma quando ela recusa. O
- * `description` do Telegram é o único lugar que distingue "chat não encontrado"
- * de "bot bloqueado pelo usuário" de "token revogado", e sem ele o operador lê
- * "falhou". O TOKEN nunca entra na mensagem de erro: ela é gravada em
- * `messages.error_message` e em log.
- */
+/** Chama um método da Bot API e devolve o `result`. */
 export async function telegramRequest<T>(
   token: string,
   method: string,
@@ -138,8 +109,7 @@ export interface TelegramBotInfo {
 
 /**
  * Confere o token com `getMe` ANTES de gravar — mesma decisão da conexão
- * oficial: gravar primeiro e descobrir depois é o que faz o operador achar que
- * conectou e só entender que não na primeira mensagem que não sai.
+ * oficial:
  */
 export async function telegramGetMe(token: string): Promise<TelegramBotInfo> {
   const me = await telegramRequest<{

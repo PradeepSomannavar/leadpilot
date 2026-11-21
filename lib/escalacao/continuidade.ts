@@ -1,22 +1,4 @@
-/**
- * A VOLTA: o que a pessoa fez, num formato que o agente consegue ler.
- *
- * `buildHandoffSummary` (lib/agent-engine/agent/human-handoff.ts) já resolve a ida
- * — quando a IA para, o humano recebe um resumo em vez da conversa crua. A volta
- * não existia: o agente abria o chamado e ficava cego. Reassumir sem saber o que
- * foi decidido não é continuidade, é o cliente repetindo tudo para a máquina
- * depois de já ter combinado com uma pessoa.
- *
- * Este módulo LÊ (nunca escreve) as três superfícies onde o humano deixa rastro:
- *   - `agent_case_events` — a decisão explícita (resolveu / pediu algo ao cliente
- *     / escalou), com o texto que a pessoa escreveu;
- *   - `conversation_notes` — a nota interna, que nunca vai ao cliente;
- *   - `agent_cases` — o estado de cada chamado.
- *
- * E devolve DUAS coisas de propósito diferentes: os campos estruturados (para
- * quem for programar em cima) e `resumo`, um texto em português corrido — é o
- * `resumo` que entra no ritual de abertura do turno, porque é lá que o modelo lê.
- */
+/** A VOLTA: o que a pessoa fez, num formato que o agente consegue ler. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { textoLegivelDeMencao } from "@/lib/notifications/mentions";
@@ -54,9 +36,7 @@ export interface ContinuidadeHumana {
   chamados: ChamadoResumido[];
   /**
    * O que ficou PENDENTE com o cliente — só existe quando a pessoa pediu algo a
-   * ele (`need_lead_info`). Vira a próxima ação do agente ao retomar; nos outros
-   * casos fica null em vez de adivinhar, porque próxima ação inventada faz o
-   * agente cobrar o cliente por algo que ninguém combinou.
+   * ele (`need_lead_info`). Vira a próxima ação do agente ao retomar;
    */
   pendenciaComOCliente: string | null;
   /** O texto que o agente lê. Vazio quando não houve atendimento humano. */
@@ -102,12 +82,7 @@ interface NoteRow {
   created_at: string;
 }
 
-/**
- * Lê o rastro humano de UMA conversa.
- *
- * Service role bypassa RLS, então `organization_id` entra explícito em toda
- * query — nunca vem do input do modelo.
- */
+/** Lê o rastro humano de UMA conversa. */
 export async function lerContinuidadeHumana(
   supabase: SupabaseClient,
   organizationId: string,
@@ -187,8 +162,7 @@ export async function lerContinuidadeHumana(
 
 /**
  * O texto que entra no prompt. Separado da leitura porque é o que os testes
- * conseguem prender: comparar frase montada é barato, comparar linha de banco é
- * caro — e é a FRASE que decide se o agente cita ou não o que a pessoa fez.
+ * conseguem prender:
  */
 export function montarResumo(input: {
   decisoes: DecisaoHumana[];

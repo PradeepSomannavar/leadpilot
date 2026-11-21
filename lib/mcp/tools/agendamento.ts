@@ -1,22 +1,4 @@
-/**
- * As ferramentas de AGENDA — a IA consulta horário e (adiante) marca compromisso.
- *
- * ⚠️ FACHADA FINA. Nenhuma regra nasce aqui: o cálculo é de
- * `lib/agenda/horarios-livres.ts` e a coleta é de `lib/agenda/consulta.ts` — a
- * MESMA que `GET /api/v1/agenda/horarios-livres` usa. Duas coletas dariam à IA e
- * à tela respostas diferentes sobre o mesmo horário, e o sintoma seria a IA
- * oferecendo um horário que a tela não mostra.
- *
- * ⚠️ COMPROMISSO NÃO É RETORNO, e o catálogo tem as duas famílias com os MESMOS
- * verbos (`crm_schedule_followup` × marcar consulta). A `description` de cada
- * lado abre pelo discriminante — *a outra pessoa combinou e sabe?* e *isso ocupa
- * o tempo de alguém?* — antes de dizer o que a ferramenta faz. Contrato inteiro
- * em `cal-briefings/CONTRATO-MCP-agenda.md`.
- *
- * ⚠️ `ctx.supabase` É SERVICE ROLE e bypassa a RLS: `horariosLivresDaOrg` recebe
- * `ctx.organizationId` e filtra `organization_id` em toda query. Está escrito lá
- * dentro, e é o que separa esta chamada de um vazamento entre organizações.
- */
+/** As ferramentas de AGENDA — a IA consulta horário e (adiante) marca compromisso. */
 import { z } from "zod";
 
 import {
@@ -43,28 +25,13 @@ import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 /** Teto do horizonte pedido — espelha o da rota, e o excesso é erro de chamada. */
 const DIAS_PADRAO = 14;
 
-/**
- * Quantos horários voltam ao modelo, e por que existe um teto.
- *
- * ⚠️ NÃO HAVIA NENHUM. Medido no formato atual, a chamada PADRÃO de 14 dias
- * devolve 177 horários — cerca de 3.600 tokens de lista, todos entrando inteiros
- * no contexto do turno; no teto de 62 dias são 788. Isso é caro e é pior que
- * caro: um modelo que recebe 177 opções escolhe mal, e a lista empurra para fora
- * do contexto o que a pessoa disse.
- *
- * A irmã `crm_list_appointments` já tinha teto (`limite`, máx. 50). Esta não —
- * a assimetria era descuido, não decisão.
- */
+/** Quantos horários voltam ao modelo, e por que existe um teto. */
 const HORARIOS_PADRAO = 24;
 const HORARIOS_MAX = 50;
 
 /**
  * ⚠️ CORTAR PELA CABEÇA ENVIESA. 24 horários numa grade de 30 minutos sobre um
- * expediente de 9h são um dia e meio: um pedido de "semana que vem" voltaria só
- * com amanhã, e o modelo concluiria que não há vaga na semana que vem.
- *
- * Espalhar pega os primeiros de CADA dia até o teto, o que preserva a forma da
- * janela pedida — a pessoa vê opções ao longo do período que ela citou.
+ * expediente de 9h são um dia e meio:
  */
 function espalhaPorDia(
   slots: readonly { inicio: Date; fim: Date }[],
@@ -96,9 +63,7 @@ function espalhaPorDia(
 
 /**
  * ⚠️ SEM INPUT, e o precedente é `crm_list_team_members` (`operacao.ts`). Um
- * filtro aqui só criaria como errar: o modelo passaria o nome que o paciente
- * disse ("botox") e receberia lista vazia de uma organização que atende
- * exatamente isso sob outro nome ("HOF e Botox").
+ * filtro aqui só criaria como errar:
  */
 const tiposShape = {};
 
@@ -118,8 +83,7 @@ export const crmListEventTypes: McpToolDefinition<typeof tiposShape> = {
     return {
       tipos: r.tipos.map((t) => ({
         // O SLUG vem primeiro, e o `id` NÃO vem: o slug existe para dar à IA um
-        // handle que ela não alucina, e devolver o uuid ao lado convidaria o
-        // modelo a mandá-lo onde slug é esperado.
+        // handle que ela não alucina, e devolver o uuid ao lado convidaria o …
         slug: t.slug,
         nome: t.nome,
         descricao: t.descricao,
@@ -127,12 +91,7 @@ export const crmListEventTypes: McpToolDefinition<typeof tiposShape> = {
         // Traduzido: `in_person` é vocabulário de banco e o modelo repassa o que
         // recebe. `rotuloDoLocal` é o MESMO tradutor que a tela usa.
         onde: rotuloDoLocal(t.localKind, t.localDetalhes) ?? null,
-        // O preço que a RECEPÇÃO cobra por este tipo, em CENTAVOS e cru: é a
-        // MESMA coluna (`calendar_event_types.default_price_cents`) que a
-        // comanda lê para sugerir o valor. Formatar em reais aqui faria o
-        // modelo repassar o texto formatado e errar a conta em qualquer
-        // reajuste; `null` é "a clínica não definiu preço", e zero seria um
-        // preço — grátis — que ninguém cadastrou.
+        // O preço que a RECEPÇÃO cobra por este tipo, em CENTAVOS e cru:
         preco_padrao_cents: t.precoPadraoCents ?? null,
         precisa_confirmacao: t.precisaConfirmacao,
         ...(t.servico ? { servico: t.servico } : {}),
@@ -148,9 +107,7 @@ const horariosLivresShape = {
     .describe("the readable identifier of the service type (e.g.: 'initial-consultation')"),
   /**
    * ⚠️ O MODELO NÃO SABE QUE DIA É HOJE — medido neste repo, num turno real: pedido
-   * "daqui a três dias", ele mandou a data do treino dele. Por isso o caminho
-   * PADRÃO é relativo, e a data absoluta é a exceção de quem realmente a conhece.
-   * Mesma decisão de `crm_schedule_followup` (`lib/mcp/tools/retencao.ts`).
+   * "daqui a três dias", ele mandou a data do treino dele.
    */
   dias_a_frente: z
     .number()
@@ -161,12 +118,7 @@ const horariosLivresShape = {
     .describe(
       `how many days to look from now (default ${DIAS_PADRAO}). Use THIS field if you don't know today's date. If 'dia' is also provided, the period starts on 'dia' and covers THIS number of days.`,
     ),
-  /**
-   * A data civil é deliberadamente diferente de um ISO com offset. O modelo sabe
-   * que o cliente pediu "dia 13", mas não sabe onde começa esse dia no fuso da
-   * agenda. Receber `de`/`ate` em UTC fez 13/09 terminar às 19:59 em Manaus e
-   * descartou um horário das 21h que a própria ferramenta tinha oferecido.
-   */
+  /** A data civil é deliberadamente diferente de um ISO com offset. */
   dia: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "dia deve estar em YYYY-MM-DD")
@@ -187,13 +139,7 @@ const horariosLivresShape = {
 /** O ramo BOM da coleta — o que as DUAS ferramentas de agenda publicam. */
 type ConsultaOk = Extract<Awaited<ReturnType<typeof horariosLivresDaOrg>>, { ok: true }>;
 
-/**
- * A faixa UTC LARGA que CONTÉM um dia civil em qualquer fuso.
- *
- * Existe como função porque as DUAS ferramentas que OLHAM a agenda precisam
- * perguntar a mesma coisa: o dia que o cliente nomeou, sem converter "13/09" em
- * meia-noite UTC e perder a noite de Manaus (é isto que `-14h/+38h` cobre).
- */
+/** A faixa UTC LARGA que CONTÉM um dia civil em qualquer fuso. */
 function faixaAmplaDoDia(dia: string): { de: Date; ate: Date } {
   const inicioDoDiaUtc = new Date(`${dia}T00:00:00.000Z`);
   return {
@@ -217,20 +163,13 @@ function normalizarHorario(horario: string): string {
 /**
  * O que uma resposta de CONSULTA publica — usado por `crm_find_free_slots` E pela
  * ferramenta que consulta e marca numa chamada só (issue #831).
- *
- * Está aqui, e não copiado em cada handler, pela MESMA razão de a coleta ser uma
- * só: duas cópias divergem, e a divergência apareceria como a IA oferecendo um
- * horário que `quando`/`fuso_da_regra` desmentem.
  */
 function payloadDeHorarios(
   consulta: ConsultaOk,
   slotsDoPeriodo: ConsultaOk["slots"],
   limite: number,
 ) {
-  // O fuso é o DA REGRA (a jornada do atendente), nunca o da organização: é nele
-  // que os horários foram calculados, e é o que esta resposta já publica.
-  // Rotular com outro faria `quando` discordar de `fuso_da_regra` na mesma
-  // resposta.
+  // O fuso é o DA REGRA (a jornada do atendente), nunca o da organização:
   const escolhidos = espalhaPorDia(slotsDoPeriodo, consulta.fusoDaRegra, limite);
   return {
     horarios: escolhidos.map((s) => ({
@@ -242,8 +181,7 @@ function payloadDeHorarios(
       quando: rotuloLocal(s.inicio, consulta.fusoDaRegra),
     })),
     // Sem estes dois, uma lista cortada é indistinguível de uma agenda que
-    // acabou — o mesmo modo de falha que `publicou_horarios` existe para
-    // evitar.
+    // acabou — o mesmo modo de falha que `publicou_horarios` existe para …
     total_de_horarios: slotsDoPeriodo.length,
     ha_mais: slotsDoPeriodo.length > escolhidos.length,
     fuso_da_regra: consulta.fusoDaRegra,
@@ -256,14 +194,6 @@ function payloadDeHorarios(
     /**
      * NENHUMA conexão viva jamais sincronizou — a lista de ocupados pode estar
      * vazia porque ninguém perguntou, não porque a agenda está livre.
-     *
-     * O campo existia em `ResultadoDaConsulta` desde sempre e chegava SÓ à rota
-     * REST (`app/api/v1/agenda/horarios-livres`): as duas tools MCP publicavam
-     * `fontes_defasadas` e engoliam este, que é o mais grave dos dois. O próprio
-     * comentário que o declara (lib/agenda/consulta.ts) diz que quem mais precisa
-     * dele é a IA — "um agente que o oferece MARCA por cima da cirurgia e confirma
-     * ao cliente" —, e com a ferramenta conjunta da #831 isso deixou de ser uma
-     * segunda decisão do modelo: virou escrita na mesma chamada.
      */
     agenda_externa_nunca_lida: consulta.agendaExternaNuncaLida,
     ...(consulta.servico ? { servico: { modo: consulta.servico.booking_mode, revisao: consulta.servico.revision,
@@ -293,23 +223,9 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
     const agora = new Date();
     // Toleramos os dois campos juntos sem recusa silenciosa (#1436). Com os dois,
     // o período COMEÇA em `dia` e anda `dias_a_frente` dias (#2889).
-    //
-    // O caso da issue: modelos tipo GPT (OpenRouter) mandaram `dia = HOJE` junto
-    // com `dias_a_frente` (auditoria `mcp.tool_called`), e a precedência do dia
-    // colapsava a janela em HOJE só — resposta VAZIA, e o agente repetia a
-    // chamada até desistir. Ignorar o `dia` também não serve: "tem vaga dia 05?"
-    // com `dias_a_frente` pequeno não alcançaria o dia 05. `dia` SOZINHO segue
-    // recortando naquele dia civil — o caminho de "o cliente pediu dia 13".
 
     // A faixa larga contém o dia civil em QUALQUER fuso. Depois de a coleta
-    // revelar o fuso da regra, filtramos pelo mesmo dia local. Assim a IA não
-    // converte "13/09" em meia-noite UTC e não perde a noite de Manaus.
-    //
-    // A aritmética é a de `faixaAmplaDoDia`, e é ELA que roda aqui: o helper
-    // nasceu declarando que existe porque "as DUAS ferramentas que OLHAM a
-    // agenda precisam perguntar a mesma coisa" e ficou com um chamador só,
-    // enquanto esta cópia seguia inline — duas fontes para a mesma janela, que
-    // divergem no primeiro ajuste.
+    // revelar o fuso da regra, filtramos pelo mesmo dia local.
     const DIA_MS = 86_400_000;
     const comPeriodo = input.dias_a_frente !== undefined;
     const janela = input.dia === undefined ? null : faixaAmplaDoDia(input.dia);
@@ -320,8 +236,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
       ate = janela.ate;
     } else if (janela !== null && input.dias_a_frente !== undefined) {
       // Começa no dia pedido (nunca antes de agora) e cobre `dias_a_frente` dias
-      // CIVIS inteiros a partir dele: o fim da faixa larga do dia mais N−1 dias.
-      // O `max` com `de + N` só pesa quando `dia` é hoje e `agora` já passou dele.
+      // CIVIS inteiros a partir dele:
       de = new Date(Math.max(janela.de.getTime(), agora.getTime()));
       ate = new Date(
         Math.max(de.getTime() + input.dias_a_frente * DIA_MS, janela.ate.getTime() + (input.dias_a_frente - 1) * DIA_MS),
@@ -348,13 +263,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
       };
     }
 
-    // O fuso é o DA REGRA (a jornada do atendente), nunca o da organização: é
-    // nele que os horários foram calculados, e é o que esta resposta já publica.
-    // Rotular com outro faria `quando` discordar de `fuso_da_regra` na mesma
-    // resposta.
-    // `dia` sozinho recorta naquele dia local; com `dias_a_frente`, recorta só o
-    // que vem ANTES dele (a faixa larga alcança a véspera em fusos a leste).
-    // YYYY-MM-DD compara como string na ordem do calendário.
+    // O fuso é o DA REGRA (a jornada do atendente), nunca o da organização:
     const diaPedido = input.dia;
     const slotsDoPeriodo =
       diaPedido === undefined
@@ -370,8 +279,7 @@ export const crmFindFreeSlots: McpToolDefinition<typeof horariosLivresShape> = {
 
 const listarShape = {
   // As duas descrições existem porque o modelo escolhia entre os dois campos no
-  // escuro — nenhum tinha `.describe()`, e a única pista era o nome do campo no
-  // contexto do turno, que chama o CONTATO de `lead_id`. (issue #509)
+  // escuro — nenhum tinha `.describe()`, e a única pista era o nome do campo no …
   contact_id: z
     .string()
     .uuid()
@@ -393,12 +301,7 @@ const listarShape = {
     .describe(
       "a calendar day, in the YYYY-MM-DD format, counted IN THE ORGANIZATION'S TIME ZONE — 10pm in New York belongs to that day. For a range with an exact time, prefer `de` + `ate`.",
     ),
-  /**
-   * ⚠️ `de`/`ate` são INSTANTES, e é isso que resolve o fuso na origem: quem
-   * chama calcula os limites no fuso em que está olhando e manda o instante,
-   * sem o servidor precisar adivinhar. Mesma escolha do `GET` da grade
-   * (`app/api/v1/agenda/agendamentos/route.ts`) — duas portas, uma régua.
-   */
+  /** ⚠️ `de`/`ate` são INSTANTES, e é isso que resolve o fuso na origem: */
   de: z
     .string()
     .datetime({ offset: true })
@@ -422,9 +325,7 @@ const listarShape = {
   owner_user_id: z.string().uuid().optional(),
   /**
    * ⚠️ A constante, NUNCA os literais. `SITUACOES_DO_AGENDAMENTO` é a fonte
-   * (`lib/agenda/tipos.ts`), e o invariante `vocabulario-banco-x-typescript` existe
-   * para impedir a terceira lista. Escrevi `scheduled|done|cancelled` no contrato antes
-   * de ler a fonte, e estava errado nos três.
+   * (`lib/agenda/tipos.ts`), e o invariante `vocabulario-banco-x-typescript` existe …
    */
   situacao: z.enum(SITUACOES_DO_AGENDAMENTO).optional(),
   limite: z.number().int().min(1).max(50).optional(),
@@ -439,15 +340,8 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // ── A AGENDA, DURANTE UM TURNO, É A DO CONTATO DESTA CONVERSA ───────────
-    //
     // Com `ctx.contatoDoTurno` (contexto de confiança do runtime), o contato é
-    // forçado na consulta — `dia`, `owner_user_id` e `de+ate` seguem valendo,
-    // mas só dentro dele. `contact_id` de outro e `lead_id` cujo dono não é o
-    // do turno (inexistente e sem contato inclusive) caem na MESMA recusa.
-    // `lead_id` igual ao contato do turno é a confusão contato × negócio que o
-    // runtime não conseguiu traduzir: o contato já cobre a pergunta. Sem
-    // contato do turno (integrador, pessoa), nada muda.
+    // forçado na consulta — `dia`, `owner_user_id` e `de+ate` seguem valendo …
     const doTurno = ctx.contatoDoTurno;
     const leadId = doTurno && input.lead_id === doTurno ? undefined : input.lead_id;
     if (doTurno) {
@@ -489,11 +383,7 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
       return { compromissos: [], motivo: r.codigo, mensagem: r.motivoParaCliente };
     }
 
-    // O NOME DO RESPONSÁVEL segue a mesma regra de exposição de #1528: sai pelo
-    // helper (`lib/users/nome-do-atendente.ts`), que devolve SÓ o `full_name` — nunca
-    // e-mail, telefone ou o `user_metadata` inteiro — e é não-crítico: falha de
-    // lookup devolve `null`, não derruba a leitura. Montar nome à mão aqui seria
-    // uma segunda fonte de verdade sobre quem é uma pessoa.
+    // O NOME DO RESPONSÁVEL segue a mesma regra de exposição de #1528:
     const nomes = await nomesDosAtendentesCom(
       ctx.supabase,
       ctx.organizationId,
@@ -513,11 +403,7 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
         meet_state: a.meetingState,
         meeting_url: a.meetingState === "ready" ? a.meetingUrl : null,
         // O RÓTULO DO CONTATO nunca é montado aqui: vem de `nomeDoContato` por
-        // `contatoDoEmbed` (`lib/contacts/rotulo-do-contato.ts`), a mesma decisão
-        // de nome que a tela do produto usa.
-        // `contato_id`/`atendente_id` ficam AO LADO dos objetos: são a forma que
-        // esta ferramenta devolvia antes da #1744, e um integrador que já as lê
-        // não pode passar a receber `undefined` em silêncio.
+        // `contatoDoEmbed` (`lib/contacts/rotulo-do-contato.ts`), a mesma decisão …
         contato_id: a.contatoId,
         atendente_id: a.donoId,
         contato: { id: a.contatoId, nome: a.contatoNome },
@@ -535,18 +421,7 @@ export const crmListAppointments: McpToolDefinition<typeof listarShape> = {
 };
 
 
-// ─────────────────────────────────────────────────────────────────────────────
 // AS ESCRITAS
-//
-// ⚠️ OS HANDLERS LANÇAM `ApiError`, E EXCEÇÃO MATA O TURNO. Numa rota HTTP isso é
-// certo — o wrapper traduz em status. Numa ferramenta MCP não: exceção sobe pela
-// ponte e o assistente EMUDECE na frente do cliente, no meio de uma conversa sobre
-// marcar consulta. Por isso toda escrita aqui captura e devolve `{ motivo, mensagem }`,
-// que é a regra do repo para limite de negócio (`pesquisa/repo-mcp.md` §7.5).
-//
-// A tradução é por CÓDIGO, e o texto é a face do CLIENTE: o `message` do ApiError é
-// escrito para o operador e pode nomear campo e pessoa (DECISÃO 20).
-// ─────────────────────────────────────────────────────────────────────────────
 
 /** O que o modelo ouve em cada recusa — e cada uma diz o que FAZER, não só o que não deu. */
 const ENSINO_POR_CODIGO: Record<string, string> = {
@@ -590,16 +465,6 @@ async function semDerrubarOTurno<T>(
 /**
  * Quem pode entrar no convite do Google pela mão do agente: só quem é USUÁRIO
  * ATIVO desta organização (decisão do mantenedor no #2077, issue #2062).
- *
- * O agente escreve o que o cliente dita. Um e-mail de cliente ou de terceiro no
- * convite faria o Google mandar, em nome do negócio, um convite a quem o
- * negócio nunca escolheu. O caso que a issue pede — o consultor que conduz a
- * reunião — é sempre alguém da equipe. (Convidado externo com confirmação
- * humana ficou como pedido futuro.)
- *
- * A conferência é contra os membros da organização do TURNO
- * (`ctx.organizationId`), nunca do input, e nunca olha outras organizações: a
- * recusa é a mesma para e-mail desconhecido e para membro de outra empresa.
  */
 const DESCRICAO_DO_CONVIDADO =
   "email of someone FROM THE TEAM (a user of this company) who also takes part in the appointment — for example, the consultant running the meeting. A customer's or third party's email is REFUSED: the contact being served already goes into the invite via the profile's email, when there is one.";
@@ -721,25 +586,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
           ...(input.expected_service_revision !== undefined ? { expected_service_revision: input.expected_service_revision } : {}),
         },
       );
-      /**
-       * ⚠️ MARCADO NÃO É CONFIRMADO, e o modelo precisa ouvir isso em voz alta.
-       *
-       * Um tipo com `requires_confirmation` nasce `pending`: o horário fica
-       * RESERVADO (some da lista de livres, e outra marcação no mesmo horário é
-       * recusada), mas alguém da equipe ainda precisa dizer sim. É o arranjo de
-       * quem quer que uma pessoa aprove cada atendimento.
-       *
-       * Até aqui, a única pista disso era `status: "pending"` enterrado dentro
-       * de `compromisso` — enquanto a descrição desta tool diz "o cliente conta
-       * com ele" e o bloco de sistema da agenda manda o modelo dizer que está
-       * confirmado depois de marcar. O produto ENSINAVA o modelo a afirmar
-       * "está marcado!" num compromisso que ainda podia ser recusado, e o
-       * cliente ouviria uma confirmação que ninguém deu.
-       *
-       * Os dois "pending" deste retorno são coisas diferentes e coincidem no
-       * nome: `status` é o do compromisso, `meeting_state` é o do link do Meet.
-       * Por isso as mensagens são separadas e nomeadas.
-       */
+      /** ⚠️ MARCADO NÃO É CONFIRMADO, e o modelo precisa ouvir isso em voz alta. */
       const aguardaConfirmacao = r.status === "pending";
       const avisos = [
         aguardaConfirmacao
@@ -764,14 +611,7 @@ export const crmBookAppointment: McpToolDefinition<typeof marcarShape> = {
 
 /**
  * O caminho de MARCAÇÃO de quem já TEM a hora na mão — usado pela ferramenta que
- * só marca (`crm_book_appointment`) e pela que consulta E marca numa chamada só
- * (`crm_find_and_book_appointment`, issue #831).
- *
- * ⚠️ Delega para o handler REGISTRADO de `crm_book_appointment` em vez de repetir
- * as chamadas: é a MESMA marcação, com a mesma reserva de horário, o mesmo
- * `aguarda_confirmacao` e a mesma recusa de negócio. Uma segunda implementação
- * aqui divergiria da primeira na primeira mudança, e o sintoma seria o mesmo
- * horário marcar de um jeito numa ferramenta e de outro na outra.
+ * só marca (`crm_book_appointment`) e pela que consulta E marca numa chamada só …
  */
 async function marcarHorario(
   ctx: McpContext,
@@ -833,24 +673,7 @@ const consultarEMarcarShape = {
     .describe(DESCRICAO_DO_CONVIDADO),
 };
 
-/**
- * CONSULTA E MARCAÇÃO NUMA CHAMADA SÓ (issue #831).
- *
- * O sintoma que esta ferramenta existe para matar: o cliente diz "quinta às 14h",
- * o modelo chama `crm_find_free_slots`, recebe a lista e encerra o turno achando
- * que combinou — ninguém marcou nada. Consultar e marcar são a MESMA decisão
- * quando o cliente já disse dia E hora: separá-las em duas idas ao modelo cria a
- * chance (e a prática) de parar no meio.
- *
- * Duas promessas do contrato:
- *  1. NADA é marcado sem estar livre — a lista de livres decide, não a palavra do
- *     modelo. O horário que a ferramenta marca é `inicio` do slot encontrado, não
- *     o que o modelo digitou.
- *  2. Recusa NUNCA volta como exceção (e nada fica pela metade): se o horário não
- *     está livre, a resposta traz `marcado: false` MAIS os horários daquele dia,
- *     para o modelo oferecer as alternativas reais no mesmo turno em vez de pedir
- *     outro dia no escuro.
- */
+/** CONSULTA E MARCAÇÃO NUMA CHAMADA SÓ (issue #831). */
 export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarcarShape> = {
   name: "crm_find_and_book_appointment",
   description:
@@ -872,8 +695,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
     });
 
     // A recusa de NEGÓCIO da própria consulta (tipo desconhecido, atendente sem
-    // jornada, agenda ilegível) volta como RESPOSTA: exceção mataria o turno e o
-    // cliente ficaria sem ninguém (`repo-mcp.md` §7.5).
+    // jornada, agenda ilegível) volta como RESPOSTA:
     if (!consulta.ok) {
       return {
         marcado: false,
@@ -889,9 +711,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
     );
     const pedido = normalizarHorario(input.horario);
     // A comparação é entre o RÓTULO que a consulta publica e a hora que o cliente
-    // falou — a mesma régua, o mesmo fuso. Comparar `Date` contra texto, ou usar
-    // o fuso do processo, é o defeito que faria a ferramenta recusar 14:00 numa
-    // agenda que tem 14:00.
+    // falou — a mesma régua, o mesmo fuso.
     const achado = slotsDoDia.find(
       (s) => horaLocalDoRotulo(rotuloLocal(s.inicio, consulta.fusoDaRegra)) === pedido,
     );
@@ -930,15 +750,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
 
     if (recusado) {
       // A marcação foi recusada depois de o horário estar livre (aprovação
-      // interna, conflito de última hora, erro de negócio). O turno continua, e
-      // a resposta junta a recusa ao que estava livre no dia: é o material que o
-      // modelo precisa para não encerrar a conversa com o cliente na mão.
-      //
-      // ⚠️ A lista vai SEM o horário recusado: ele acabou de ser recusado, e
-      // oferecê-lo de volta ao cliente é o começo de um laço. Exceção: a recusa
-      // do CONVIDADO (#2077) não é do horário — ele segue livre, e a instrução é
-      // marcar de novo sem `guest_email`; tirá-lo da lista empurraria o agente a
-      // oferecer outro horário ao cliente.
+      // interna, conflito de última hora, erro de negócio).
       const motivoDaRecusa = (resultado as { motivo?: unknown }).motivo;
       const payload = payloadDeHorarios(
         consulta,
@@ -948,15 +760,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
         HORARIOS_PADRAO,
       );
       // ⚠️ E o ensino só é REESCRITO quando a recusa é o horário que ficou
-      // indisponível e SOBROU opção no dia. O texto de `ENSINO_POR_CODIGO` para
-      // esse código é o da marcação avulsa — "chame `crm_find_free_slots` de
-      // novo" —, que aqui é um laço: a lista do dia já está nesta resposta.
-      //
-      // Reescrever SEMPRE, como uma versão anterior fazia, apagava o ensino
-      // certo das outras recusas: `agenda_disponibilidade_invalida` diz "não
-      // ofereça horários", `agenda_tipo_desativado` diz "pergunte que outro
-      // atendimento serve" — e as duas passavam a mandar oferecer um horário da
-      // lista. E sem opção no dia, consultar outro dia é mesmo o próximo passo.
+      // indisponível e SOBROU opção no dia.
       const ofereceDaLista =
         motivoDaRecusa === "agenda_horario_indisponivel" && payload.horarios.length > 0;
       return {
@@ -978,11 +782,7 @@ export const crmFindAndBookAppointment: McpToolDefinition<typeof consultarEMarca
       inicio: achado.inicio.toISOString(),
       quando: rotuloLocal(achado.inicio, consulta.fusoDaRegra),
       agenda_externa_nunca_lida: consulta.agendaExternaNuncaLida,
-      // ⚠️ A ressalva vai JUNTO da confirmação, e concatenada — não por cima. O
-      // texto que `resultado` traz é o da marcação ("marquei tal dia"), e é ele
-      // que o modelo repete ao cliente; sobrescrever perderia o que foi marcado.
-      // Recusar a marcação nesse estado é decisão do dono do produto, não um
-      // ajuste de consistência: hoje a ferramenta marca.
+      // ⚠️ A ressalva vai JUNTO da confirmação, e concatenada — não por cima.
       ...(consulta.agendaExternaNuncaLida
         ? { mensagem: comRessalvaDeAgendaNuncaLida(resultado) }
         : {}),
@@ -1026,11 +826,7 @@ export const crmRescheduleAppointment: McpToolDefinition<typeof remarcarShape> =
 
 const cancelarShape = {
   appointment_id: z.string().uuid(),
-  /**
-   * OBRIGATÓRIO, e não é burocracia: é o que a equipe lê ao ver o horário vago.
-   * Se você não tiver de onde tirar, escreva o que o cliente disse — melhor uma
-   * frase sua que um campo vazio.
-   */
+  /** OBRIGATÓRIO, e não é burocracia: é o que a equipe lê ao ver o horário vago. */
   reason: z.string().min(3).max(500),
 };
 

@@ -1,26 +1,4 @@
-/**
- * OS TIPOS DE MATERIAL QUE O AGENTE SABE LER — a lista que substituiu o CHECK.
- *
- * A migration 0181 removeu `ai_knowledge_sources_source_type_check` pelo mesmo
- * motivo da 0127 (que derrubou os CHECKs de `provider`): o CHECK tinha seis
- * valores com DOIS pares de sinônimos (`conversation`/`conversations`,
- * `catalog`/`nuvemshop_catalog`), nenhum valor para "documento avulso" — a
- * categoria que o produto mais precisa — e cada categoria nova viraria uma
- * migration. Com a coluna aberta, a garantia de que a tela não oferece valor
- * inválido passa a morar aqui.
- *
- * A defesa continua dupla, e é importante saber de onde vem cada metade:
- *
- *  - **Esta lista** é o que a tela OFERECE e o que a rota ACEITA.
- *  - **O indexador** (`workers/rag-indexer.ts`) é quem EXECUTA. Um tipo que
- *    chegue lá sem caminho de ingestão correspondente falha com motivo escrito
- *    na própria linha da fonte, e não com uma violação de constraint que o dono
- *    do negócio leria como bug do produto.
- *
- * A coluna fica FORA de `tests/invariants/vocabulario-banco-x-typescript.test.ts`
- * de propósito: aquele invariante cobre apenas colunas que JÁ têm CHECK, e
- * acrescentar esta ali recriaria pelo teste a constraint que a migration tirou.
- */
+/** OS TIPOS DE MATERIAL QUE O AGENTE SABE LER — a lista que substituiu o CHECK. */
 
 /** Como o material entra no sistema. É o que decide o caminho de ingestão. */
 export type ComoSePreenche =
@@ -45,11 +23,7 @@ export interface TipoDeFonte {
   /** O que é, em uma frase, para quem não é engenheiro. */
   oQueE: string;
   comoSePreenche: ComoSePreenche;
-  /**
-   * Frase que a tela mostra no cartão vazio de um tipo `automatico`. Existe
-   * porque "sem conteúdo" e "esperando a rotina" são estados diferentes e
-   * pareciam o mesmo.
-   */
+  /** Frase que a tela mostra no cartão vazio de um tipo `automatico`. */
   comoChega?: string;
 }
 
@@ -87,8 +61,7 @@ export const TIPOS_DE_FONTE = [
   },
 ] as const satisfies readonly TipoDeFonte[];
 // `as const satisfies` e não anotação de tipo: a anotação apagaria os literais e
-// `TipoDeFonteId` viraria `string`, deixando o compilador aceitar qualquer texto
-// como tipo de material — que é a garantia que esta lista existe para dar.
+// `TipoDeFonteId` viraria `string`, deixando o compilador aceitar qualquer texto …
 
 export type TipoDeFonteId = (typeof TIPOS_DE_FONTE)[number]["id"];
 
@@ -102,14 +75,7 @@ export const TIPO_DE_FONTE_POR_ID: ReadonlyMap<string, TipoDeFonte> = new Map(
   TIPOS_DE_FONTE.map((t) => [t.id, t]),
 );
 
-/**
- * Traduz os valores legados para o vocabulário de hoje.
- *
- * A migration 0181 já converteu o banco, mas um clone pode ter linha antiga
- * (`update.sh` roda sem `ON_ERROR_STOP` e pode ter parado antes), e a rota
- * continua ACEITANDO os nomes velhos de quem integrou por API. Traduzir na
- * borda é mais barato que espalhar `if` por seis arquivos.
- */
+/** Traduz os valores legados para o vocabulário de hoje. */
 export function canonizarTipoDeFonte(bruto: string): TipoDeFonteId | null {
   const t = bruto.trim().toLowerCase();
   switch (t) {

@@ -1,42 +1,6 @@
 /**
  * O AVISO NA CENTRAL quando a transferência do ROTEADOR DE INTENÇÃO é recusada
  * (#2297, caminho 1).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Com a régua na criação (#1710/#2295), `transfereParaOFunil` lança quando a
- * etapa de destino exige um campo que o negócio de origem não tem. A exceção
- * era engolida pelo `catch` de `inbound-turn.ts` — que faz certo em NÃO derrubar
- * a resposta ao lead — e virava só um `runLog.warn("destino da intenção não
- * aplicado")`. O negócio de origem continua aberto (nada se perde), mas NINGUÉM
- * fica sabendo: nem o log é lido por quem opera o funil.
- *
- * Onde o aviso nasce: em `destino-da-intencao.ts`, que é onde o id do negócio
- * de ORIGEM é conhecido — o `catch` de `inbound-turn` só tem o id do CONTATO.
- * Ali a recusa também é capturada quando `transfereParaOFunil` devolve
- * `{ok:false}` em vez de lançar, para que todo `status: "recusado"` tenha o
- * mesmo sinal.
- *
- * ─── As escolhas ────────────────────────────────────────────────────────────
- *
- * `kind = "other"` + `ref_kind = "lead"`: mesmo par do aviso de etapa
- * (`./aviso-de-etapa.handler.ts`), que já tem destino "Abrir negócio" na
- * Central (`POLITICAS_DE_AVISO.other` em `lib/ai/inbox-destino.ts`) sem
- * mexer no CHECK de `agent_inbox_items` — sem migration.
- *
- * Título SEM dado pessoal: o título do negócio costuma ser nome ou telefone do
- * cliente, e a Central mostra o texto como gravado. O aviso aponta para o
- * negócio; quem abre vê o resto com a permissão que tem.
- *
- * Dedup por (kind, ref, título, aberto): o roteador reprocessa a mesma mensagem
- * a cada turno, e empilhar o mesmo aviso transformaria um recado em ruído.
- *
- * Idioma da ORGANIZAÇÃO, como o aviso de etapa (`lib/leads/aviso-de-etapa.handler.ts`):
- * a Central mostra título e corpo como foram gravados. A dedup compara o título
- * já traduzido.
- *
- * NUNCA LANÇA: a resposta ao lead não pode morrer por causa do aviso que pede
- * atenção — a aviso-de-etapa.handler tem a mesma regra.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -77,13 +41,7 @@ export interface EntradaDoAvisoDeDestino {
   motivo: string;
 }
 
-/**
- * Abre (se ainda não houver um aberto) o aviso da recusa na Central.
- *
- * Falha ABERTA em log e silenciosa no retorno: o aviso é acessório — sem ele a
- * recusa continua sendo um `runLog.warn`, que é exatamente o defeito, mas derrubar
- * o turno do lead por causa dele seria trocar um recudo invisível por uma pane.
- */
+/** Abre (se ainda não houver um aberto) o aviso da recusa na Central. */
 export async function abreAvisoDeDestinoRecusado(
   admin: SupabaseClient,
   entrada: EntradaDoAvisoDeDestino,

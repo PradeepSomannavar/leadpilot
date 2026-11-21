@@ -1,13 +1,6 @@
 /**
  * Template de disclosure "assistente virtual" versionado com carga por ponteiro (F4-05;
- * blueprint 5.7 — disclosure by design; CLAUDE.md regra dura nº 10). ESPELHA o padrão de
- * `promise/table.ts`: conteúdo em `disclosure_template_versions` (imutável — trigger no
- * banco veta UPDATE; mudança = versão nova); ponteiro ativo em
- * `disclosure_template_pointers`; trocar versão/rollback = mover o ponteiro, sem restart.
- *
- * O template é por ORG e carregado de fonte confiável (organization_id do contexto do turno,
- * nunca do body — regra dura nº 1). Sem ponteiro = org não configurou disclosure (o gate
- * vira no-op) — opt-in por publicar um template.
+ * blueprint 5.7 — disclosure by design; CLAUDE.md regra dura nº 10).
  */
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
@@ -40,8 +33,7 @@ export async function insertDisclosureTemplateVersion(
 
 /**
  * Move o ponteiro da org para uma versão — é O deploy e O rollback (sem restart). A
- * org vem DA VERSÃO no próprio SQL (fonte confiável): apontar para versão de outra org
- * é impossível por construção.
+ * org vem DA VERSÃO no próprio SQL (fonte confiável):
  */
 export async function setDisclosureTemplatePointer(
   db: pg.Pool,
@@ -63,8 +55,7 @@ export async function setDisclosureTemplatePointer(
 
 /**
  * Resolve o ponteiro da org. Chamada sob o lock de cada tentativa de envio (sem cache de
- * processo): ponteiro movido = próxima tentativa já vê a versão nova. Sem ponteiro → null
- * (org não configurou disclosure; o gate vira no-op).
+ * processo): ponteiro movido = próxima tentativa já vê a versão nova.
  */
 export async function loadDisclosureTemplate(db: Queryable, tenantId: string): Promise<LoadedDisclosureTemplate | null> {
   const { rows } = await db.query<{ version_id: string; body: string }>(
@@ -81,15 +72,7 @@ export async function loadDisclosureTemplate(db: Queryable, tenantId: string): P
 
 /**
  * "PRIMEIRO outbound ao contato": envios `accepted` prévios (send_ledger, F2-06) deste
- * contato. 0 → é o primeiro (o disclosure precisa estar na mensagem). Só sends CONFIRMADOS
- * contam: um 'queued'/'failed' não alcançou o lead, então a próxima tentativa ainda é a
- * primeira e leva o disclosure. organization_id/contact_id de fonte confiável (row do job — regra dura nº 1).
- *
- * Devolve 0 ou 1, nunca o total: os chamadores só comparam com 0, e um `count(*)` por
- * envio contava todas as linhas casadas para responder "existe?"; o `exists` para na
- * primeira. ponytail: o nome
- * ficou `count` para não abrir conflito em `before-send.ts`; vira `hasPriorAcceptedSend`
- * quando aquela região estiver livre.
+ * contato. 0 → é o primeiro (o disclosure precisa estar na mensagem).
  */
 export async function countPriorAcceptedSends(db: Queryable, tenantId: string, leadId: string): Promise<number> {
   const { rows } = await db.query<{ existe: boolean }>(
@@ -104,9 +87,7 @@ export async function countPriorAcceptedSends(db: Queryable, tenantId: string, l
 
 /**
  * O corpo candidato JÁ contém o disclosure? Match por substring normalizada (lowercase +
- * colapso de espaços): no modo veto o modelo cola o template ensinado (casa); no modo inject
- * evita duplicar quando o modelo já se apresentou. ponytail: substring do template inteiro —
- * suficiente no MVP; upgrade path é matching semântico se o modelo parafrasear o disclosure.
+ * colapso de espaços): no modo veto o modelo cola o template ensinado (casa);
  */
 export function bodyContainsDisclosure(body: string, template: string): boolean {
   return normalize(body).includes(normalize(template));

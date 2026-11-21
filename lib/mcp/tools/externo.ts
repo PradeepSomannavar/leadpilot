@@ -1,40 +1,4 @@
-/**
- * Ferramentas de um servidor MCP EXTERNO virando tools do turno (#2147).
- *
- * ── Por que elas passam pelo MESMO wrapMcpTool ──────────────────────────────
- *
- * Não existe um caminho paralelo para a ferramenta remota. Ela vira uma
- * `McpToolDefinition` comum — `category: "read"`, `requiresRole: "agent"`,
- * `requiresScope: "mcp:read"` — e é montada pelo mesmo `wrapMcpTool` das
- * compiladas, então herda de graça auditoria (`auditMcpToolCall`), papel,
- * escopo, higiene de uuid de aterro e o tratamento de erro que devolve texto em
- * vez de matar o turno. Um segundo caminho seria uma porta dos fundos onde
- * nada disso valeria.
- *
- * ── Como uma remota é classificada (item 8) ────────────────────────────────
- *
- * Duas metades, e as duas são necessárias:
- *
- * 1. o servidor anuncia `annotations.readOnlyHint === true` (declaração dele,
- *    capturada em `somenteLeitura` por `listarFerramentasDoServidor`);
- * 2. quem administra marcou a ferramenta como LEITURA no `tool_ids` do agente
- *    (`mcp_externo:leitura:<nome>`), que é a escolha do item 6.
- *
- * Só com as duas a ferramenta sai com `category: "read"`. O resto sai como
- * `write`, e uma escrita num turno com contato cai na conferência de escopo de
- * `pickToolsFromMcp` — recusada com `escrita_sem_escopo_do_turno` — em vez de
- * passar por fora dela. `readOnlyHint` sozinho não basta: um servidor que se
- * diga "readOnly" num `cancelar_pedido` estaria escolhendo sozinho atravessar
- * a regra da conversa.
- *
- * ── Por que o nome colide com o compilado e o remoto perde ──────────────────
- *
- * Se o ERP anunciar `crm_search_contacts`, o catálogo COMPILADO continua sendo
- * a fonte daquilo que o produto já sabe fazer: o remoto é descartado com o
- * motivo no log. O inverso — o remoto por cima — seria um servidor alheio
- * se passando por ferramenta interna, e o admin que registrou o endereço não
- * estaria trocando a implementação de um nada.
- */
+/** Ferramentas de um servidor MCP EXTERNO virando tools do turno (#2147). */
 import { z } from "zod";
 
 import {
@@ -58,16 +22,7 @@ import {
 import type { McpToolDefinition } from "@/lib/mcp/types";
 import { logger } from "@/lib/logger";
 
-/**
- * O esqueleto do JSON Schema que o MCP exige (`type: object`) em Zod.
- *
- * Tipos primitivos viram os equivalentes; o resto (objeto aninhado, união,
- * formato) vira `unknown`, que aceita o que o servidor mandar. É de propósito:
- * transformar JSON Schema em Zod em profundidade é um conversor inteiro, e a
- * fatia registra e CHAMA — a validação fina do argumento remoto continua sendo
- * do servidor que conhece o próprio dado. O que não se converte aqui não é
- * recusado, é aceito como está.
- */
+/** O esqueleto do JSON Schema que o MCP exige (`type: object`) em Zod. */
 function campoZod(bruto: unknown): z.ZodTypeAny {
   const tipo = (bruto as { type?: unknown } | null)?.type;
   switch (tipo) {
@@ -104,12 +59,7 @@ function shapeDaFerramenta(ferramenta: FerramentaRemota): Record<string, z.ZodTy
   return shape;
 }
 
-/**
- * LEITURA só com as duas metades do item 8 — ver o cabeçalho deste arquivo.
- * Uma regra só para o servidor da instalação e para os servidores do agente:
- * quem precisa saber se uma remota é leitura lê a `category` da definição que
- * sai daqui, nunca recalcula.
- */
+/** LEITURA só com as duas metades do item 8 — ver o cabeçalho deste arquivo. */
 function remotaMontaComoLeitura(
   escolha: EscolhaRemota,
   ferramenta: Pick<FerramentaRemota, "somenteLeitura">,
@@ -117,32 +67,18 @@ function remotaMontaComoLeitura(
   return escolha.leitura && ferramenta.somenteLeitura === true;
 }
 
-/**
- * As ferramentas remotas ESCOLHIDAS pelo agente, já convertidas.
- *
- * `nomesOcupados` é o catálogo COMPILADO inteiro (`allTools`), não só o que
- * está montado neste turno: a comparação é "isto já existe no produto?", e
- * quem não foi montado agora continua existindo amanhã.
- *
- * `escolhas` vem de `tool_ids` (`item 6`): sem escolha não há ferramenta
- * remota, mesmo com servidor registrado e anunciando dez (item 7, desligado
- * por padrão). Uma escolha cujo servidor não anuncia mais aquele nome é
- * registrada no log e ignorada — trocar de ERP não pode virar tool fantasma.
- */
+/** As ferramentas remotas ESCOLHIDAS pelo agente, já convertidas. */
 export function definirFerramentasRemotas(
   servidor: ServidorMcpExterno,
   ferramentas: readonly FerramentaRemota[],
   nomesOcupados: ReadonlySet<string>,
   escolhas: readonly EscolhaRemota[],
   // JUNTA DE TESTE, mesmo sentido do `fetchImpl` de `allowlistedFetch`: o stub
-  // do ERP mora em `127.0.0.1`, faixa que o guard anti-SSRF recusa. Quem chama
-  // em produção NÃO passa isto, e a saída é `fetchDeSaida` (item 4).
+  // do ERP mora em `127.0.0.1`, faixa que o guard anti-SSRF recusa.
   opcoes?: OpcoesDeChamada,
   /**
    * Os nomes liberados para ESCRITA nesta conexão (#4445), já resolvidos pela
-   * carga (`escritasLiberadas`) — a definição só carrega o veredito. Sem a
-   * lista, toda escrita remota sai `escritaLiberada: false` e a ponte a recusa
-   * com `escrita_nao_liberada`.
+   * carga (`escritasLiberadas`) — a definição só carrega o veredito.
    */
   escritasLiberadas: readonly string[] = [],
 ): McpToolDefinition[] {
@@ -171,25 +107,21 @@ export function definirFerramentasRemotas(
     definicoes.push({
       name: ferramenta.name,
       // O sufixo diz de ONDE o dado vem: o modelo não pode tratar preço vindo
-      // do ERP como se viesse do catálogo do CRM, e o leitor do turno tem o
-      // direito de saber que aquilo é consulta a outro sistema.
+      // do ERP como se viesse do catálogo do CRM, e o leitor do turno tem o …
       description: `${ferramenta.description ?? ferramenta.name} (external MCP server)`,
       inputSchema: shapeDaFerramenta(ferramenta),
       category: ehLeitura ? "read" : "write",
       requiresRole: "agent",
       requiresScope: ehLeitura ? "mcp:read" : "mcp:write",
       // #4445: a escrita desta conexão só roda no atendimento se a organização
-      // liberou ESTE nome (`escrita-liberada.ts`). A marca vai na definição
-      // porque é a ponte que decide — e ela precisa do nome da conexão para a
-      // recusa nomeada e para `metadata.conexao` na auditoria.
+      // liberou ESTE nome (`escrita-liberada.ts`).
       remotoExterno: {
         conexao: CONEXAO_COMPARTILHADA,
         escritaLiberada: !ehLeitura && escritaLiberada(escritasLiberadas, ferramenta.name),
       },
       handler: async (input) => {
         // O ORÇAMENTO DO TURNO, aqui e não no cliente: a mesma chamada feita
-        // pelo cadastro ("Testar conexão") pode esperar 15 s, quem está na
-        // conversa não. Ver `tempos-do-turno.ts`.
+        // pelo cadastro ("Testar conexão") pode esperar 15 s, quem está na …
         const resultado = await chamarFerramentaRemota(
           servidor,
           ferramenta.name,
@@ -210,24 +142,7 @@ export function definirFerramentasRemotas(
 
 /**
  * As remotas escolhidas de UM servidor do agente, com o nome NAMESPACED que o
- * modelo vê (`<slug>__<nome>`) — dois servidores anunciando `buscar_pedido`
- * viram duas ferramentas distintas, e nenhuma colide com o catálogo compilado.
- *
- * ── Classificação ───────────────────────────────────────────────────────────
- *
- * Leitura: as duas metades de sempre (marca `leitura` do admin + `readOnlyHint`
- * do servidor). Escrita DELEGADA (`escritaDelegadaAoContato`): só quando o
- * cadastro ligou `escrita_delegada`, o servidor é `oauth_por_contato`, a
- * credencial montada é do CONTATO DO TURNO e o admin marcou `escrita`. Fora
- * disso a escrita monta como sempre, para a ponte recusá-la em turno com
- * contato (`escrita_sem_escopo_do_turno`).
- *
- * ── Falhas de autorização na chamada ────────────────────────────────────────
- *
- * 401 com token do contato: renova UMA vez e repete; caiu de novo, devolve ao
- * modelo a orientação de pedir acesso (nunca o motivo técnico do terceiro).
- * 403 `insufficient_scope`: orienta o step-up por `solicitar_acesso_<slug>`,
- * com os escopos exigidos (limitados aos do cadastro na hora de gerar o link).
+ * modelo vê (`<slug>__<nome>`) — dois servidores anunciando `buscar_pedido` …
  */
 export function definirFerramentasDoServidorDoAgente(
   montado: ServidorDoAgenteProntoNoTurno,
@@ -266,8 +181,7 @@ export function definirFerramentasDoServidorDoAgente(
       requiresScope: ehLeitura ? "mcp:read" : "mcp:write",
       ...(delegada ? { escritaDelegadaAoContato: true as const } : {}),
       // #4445 — a mesma marca do servidor compartilhado, com o id DESTE
-      // servidor como conexão: nome igual em dois servidores do agente é
-      // liberação diferente (a régua de `ids.ts`).
+      // servidor como conexão:
       remotoExterno: {
         conexao: servidor.id,
         escritaLiberada: !ehLeitura && escritaLiberada(montado.escritasLiberadas ?? [], escolha.nome),
@@ -322,13 +236,6 @@ export function definirFerramentasDoServidorDoAgente(
 /**
  * A ferramenta SINTÉTICA `solicitar_acesso_<slug>` de um servidor
  * `oauth_por_contato`, montada só em turno com contato.
- *
- * `category: "read"` de propósito: ela não escreve em registro do CRM nem no
- * terceiro — cria um pedido de autorização de uso único AMARRADO ao contato e
- * à conversa do turno (que vêm do runtime, não de argumento) e devolve o link.
- * O único argumento é `escopos` (step-up), e ele é limitado aos escopos do
- * cadastro por `escoposDoPedido`. O link é o curto da instalação; o modelo o
- * envia pelo fluxo normal de resposta, com os guardrails de sempre.
  */
 export function ferramentaDeSolicitarAcesso(
   montado: ServidorDoAgenteNoTurno,

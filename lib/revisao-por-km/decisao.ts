@@ -1,29 +1,6 @@
 /**
  * A decisão de ARMAR a próxima revisão: quando projetar, o que gravar e o que
  * deixar como está (issue #4376).
- *
- * A conta mora em `conta.ts` e não fala com o banco. Aqui fica a
- * camada que decide se a projeção VIRA ESCRITA — e é a única, para que a regra
- * não divirja entre o card, a API, o MCP e a captura do roteiro.
- *
- * ═══ A ESCRITA É A QUE JÁ EXISTE ═══
- *
- * Quem grava é `fn_lead_anotar_campos` (migration 0502) — a MESMA função que a
- * ação `set_lead_date_field` (#3727) usa. Não há caminho paralelo: o valor cai
- * em `crm_leads.custom_fields` e a varredura do gatilho `lead.date_field_due`
- * (#989) o lê no dia certo. Como a chave de disparo leva o VALOR da data
- * (#1540), projetar de novo REARMA o aviso sem nada novo no cron.
- *
- * ═══ O QUE NÃO SE GRAVA ═══
- *
- *   - funil sem a configuração: a régua não foi pedida ali (`sem_configuracao`);
- *   - configuração torta, km ausente, sem data de retirada, leitura no mesmo
- *     dia: motivo NOMEADO no retorno, para quem chama registrar em vez de
- *     deixar o card vazio sem explicação;
- *   - km menor que o anterior: a data já gravada CONTINUA valendo — regredir
- *     apagaria a projeção por causa de um dedo no teclado;
- *   - a data projetada é igual à que já está no card: nada a fazer (idempotente
- *     — é o que impede um PATCH de título rearmar o aviso).
  */
 import {
   type ConfigDeRevisaoPorKm,
@@ -49,13 +26,7 @@ export interface ContextoDaArmacao {
   hoje: string;
 }
 
-/**
- * O km (ou a revisão anterior) mudou nesta escrita? Só assim a conta é refeita.
- *
- * Sem esta guarda, QUALQUER edição de campo do card recalcularia a data — e um
- * PATCH de título rearmaria o aviso de quem já foi avisado. Recalcular é evento
- * de LEITURA de quilometragem, não de edição de card.
- */
+/** O km (ou a revisão anterior) mudou nesta escrita? Só assim a conta é refeita. */
 export function mexeuNaQuilometragem(
   config: ConfigDeRevisaoPorKm,
   anteriores: Record<string, unknown> | undefined,
@@ -76,8 +47,7 @@ export function mexeuNaQuilometragem(
 
 /**
  * A decisão completa. `gravar` é a porta da escrita (a função do banco, por
- * qualquer cliente) — devolve `true` quando o negócio ainda existe e é da
- * organização.
+ * qualquer cliente) — devolve `true` quando o negócio ainda existe e é da …
  */
 export async function armarProximaRevisao(
   contexto: ContextoDaArmacao,

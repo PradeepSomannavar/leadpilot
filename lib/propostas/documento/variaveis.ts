@@ -32,9 +32,7 @@ function formatarValor(valor: unknown): string {
 
 /**
  * Substitui `{{caminho}}` pelo valor resolvido em `dados` (spec §7 item 1).
- * Valor ausente vira "[a definir]" e entra em `faltantes` (item 2); `0` e
- * outros valores falsy que não são "vazios" (string vazia/array vazio/
- * null/undefined) NÃO contam como ausentes.
+ * Valor ausente vira "[a definir]" e entra em `faltantes` (item 2);
  */
 export function substituirVariaveis(
   texto: string,

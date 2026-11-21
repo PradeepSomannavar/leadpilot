@@ -28,8 +28,7 @@ export const historyAnalysisPayloadSchema = z.object({
 
 /**
  * Pergunta à régua única do banco (`fn_historico_analise_motivo_para_pular`,
- * migration 9350) se este contato pode ser lido: quem recusou IA nunca é lido,
- * e quem já tem estado mais novo que o histórico nunca é sobrescrito.
+ * migration 9350) se este contato pode ser lido:
  */
 async function motivoParaPular(
   db: Queryable,
@@ -76,8 +75,7 @@ export function createHistoryAnalysisHandler(deps: InboundTurnDeps) {
     if (recibos.length > 0) return;
 
     // Antes de LER a conversa e de gastar a chamada de IA. O estado pode ter
-    // mudado desde o enfileiramento (o contato pediu para sair, o agente ao vivo
-    // escreveu algo mais novo): o job termina sem ler e sem gravar.
+    // mudado desde o enfileiramento (o contato pediu para sair, o agente ao vivo …
     const contactId = job.contact_id;
     const motivoAntes = await motivoParaPular(pool, job.organization_id, contactId, payload.importacao_id);
     if (motivoAntes !== null) {

@@ -1,30 +1,4 @@
-/**
- * O NEGÓCIO DO CONTATO NO TURNO DE IA DE UM FLUXO DE FOLLOW-UP.
- *
- * O passo `action` em modo `ai_message` escreve a mensagem com o contexto do
- * CONTATO (`get_lead_context`: nome, tags, origem, histórico). O card do
- * negócio — título, etapa, descrição e campos do funil — nunca chegava ao
- * modelo. Medido numa instalação real: o card trazia "fiz a visita na obra,
- * são 2 casas, o construtor é o Carlão, preciso falar do INSS da obra", a
- * instrução do passo mandava "leia o card do negócio", e a mensagem saiu com
- * "aquela obra que conversamos" — o modelo preencheu o vazio com generalidade,
- * porque não havia o que ler.
- *
- * QUAL NEGÓCIO: o mais recente por `updated_at`, a MESMA regra de
- * `loadRenderContext`/`loadLeadFacts` (`lib/followup/engine.ts`) e de
- * `dadosParaVariaveis` (`followup-turn.ts`). Duas regras dariam ao texto fixo e
- * à IA negócios diferentes para o mesmo contato. Mover o card de etapa carimba
- * `updated_at`, então no gatilho por etapa o negócio movido é o escolhido.
- *
- * QUAIS CAMPOS: só os do NEGÓCIO declarados no funil (`escopo` ausente ou
- * `negocio`), com o rótulo que a organização deu, e só os preenchidos. Chave de
- * `custom_fields` que o funil não declara fica de fora — sem rótulo não há como
- * o modelo saber o que o valor significa. Arquivo fica de fora: é URL de
- * storage, não contexto.
- *
- * NUNCA DERRUBA O TURNO: o bloco é ACRÉSCIMO. Falhou a leitura, o turno segue
- * exatamente como era antes deste arquivo existir (ver `carregarBlocoDoNegocio`).
- */
+/** O NEGÓCIO DO CONTATO NO TURNO DE IA DE UM FLUXO DE FOLLOW-UP. */
 import type pg from 'pg';
 
 import { camposDoFunil, camposPorEscopo } from '@/lib/leads/campos-do-funil';

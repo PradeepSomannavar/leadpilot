@@ -1,16 +1,4 @@
-/**
- * Capacidades de FUNIL — oportunidades de venda e as etapas por onde passam.
- *
- * ESTE ARQUIVO FALA COM O HUMANO que configura o agente — `rotulo`,
- * `explicacao` e `oQueToca`. O texto que vai ao MODELO é a `description` do
- * HANDLER (`lib/mcp/tools/<dominio>.ts`), e ela NÃO tem cópia aqui: até
- * 2026-08-07 tinha, ninguém lia essa cópia, e 48 das 51 divergiam do que o
- * modelo realmente recebia. O campo foi removido em vez de sincronizado —
- * duplicata que ninguém lê não é documentação, é armadilha: um script de
- * medição de vazamento chegou a montar o prompt com o texto errado, sob um
- * comentário dizendo "a ferramenta como o modelo a vê".
- * Ver `docs/handoffs/BRIEFING-ia-360.md` §4.
- */
+/** Capacidades de FUNIL — oportunidades de venda e as etapas por onde passam. */
 import { declararTools } from "./tipos";
 
 export const TOOLS_FUNIL = declararTools([
@@ -52,10 +40,7 @@ export const TOOLS_FUNIL = declararTools([
       "Shows how much should come in and when: open deals by currency and by month, with the win probability each step has — and with the one-time value (setup) and the new recurrence (monthly fee) in SEPARATE parts, never added together. Separately, what doesn't have a date or a probability set yet.",
     oQueToca: "Sales funnel",
     risco: "seguro",
-    // Leitura GERENCIAL (quanto entra e quando), não passo de venda: o agente
-    // que atende não precisa dela para mover o cliente, e no pacote padrão do
-    // onboarding ela ocupava a vaga que deixa uma segunda jornada caber no teto
-    // (tests/unit/pacote-reserva-vaga-da-critica.test.ts).
+    // Leitura GERENCIAL (quanto entra e quando), não passo de venda:
     pacotes: ["organizar"],
   },
   {
@@ -97,8 +82,7 @@ export const TOOLS_FUNIL = declararTools([
     oQueToca: "Sales funnel",
     risco: "atencao",
     // "reter", como `crm_propose_reactivation`: é o cliente que voltou depois
-    // de uma perda. Em "vender" ela entraria no agente que nasce no onboarding
-    // e estouraria o teto dos outros pacotes (pacote-reserva-vaga-da-critica).
+    // de uma perda.
     pacotes: ["reter"],
   },
   {
@@ -110,8 +94,7 @@ export const TOOLS_FUNIL = declararTools([
     oQueToca: "Sales funnel",
     risco: "atencao",
     // Pós-venda (o funil "Experiência do Cliente" da issue): quem atende depois
-    // da compra é o agente de retenção, não o de aquisição — em "vender" ela
-    // entraria no agente que nasce no onboarding (pacote-reserva-vaga-da-critica).
+    // da compra é o agente de retenção, não o de aquisição — em "vender" ela …
     pacotes: ["reter"],
   },
 ]);

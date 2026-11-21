@@ -1,17 +1,6 @@
 /**
  * A junção entre o que o servidor SABE EXECUTAR (os handlers) e o que o humano
  * PRECISA LER para decidir (a camada de apresentação do catálogo).
- *
- * As duas metades vivem separadas por um motivo: `lib/mcp/tools/index.ts`
- * importa zod, supabase e os handlers — nada disso pode entrar num Client
- * Component. A tela consome esta junção pela rota `/api/v1/mcp/tools`.
- *
- * Por que falhar alto em vez de servir o que der: uma capacidade sem rótulo
- * chega à tela como um `crm_archive_lead` em fonte monoespaçada dentro de um
- * card de pacote. O leigo não configura o que não entende, e o defeito é
- * invisível para quem escreveu a tool — ele vê o `name`, que sempre existe.
- * Divergência entre as metades é erro de programação, não estado do usuário:
- * lança na primeira leitura, em qualquer ambiente.
  */
 import type { McpToolCatalogEntry } from "./catalogo";
 import type { ToolBundle, ToolRisk } from "./pacotes";
@@ -41,10 +30,6 @@ export interface CapacidadeServida {
   /**
    * `false` = a capacidade é do harness: a tela MOSTRA (o humano precisa saber
    * que aquilo existe e já acontece sozinho) e não deixa marcar.
-   *
-   * A tela marcava, o dono salvava, o engine descartava — e o único sinal era
-   * um `log.warn` no log do worker. O campo existe para que o descarte nunca
-   * mais seja invisível para quem configura.
    */
   marcavel: boolean;
   /** Por que não é marcável, em pt-BR para a tela. `null` quando é marcável. */

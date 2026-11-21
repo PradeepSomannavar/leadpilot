@@ -1,36 +1,6 @@
 /**
  * A MÍDIA QUE ACOMPANHA LEGENDA nos passos automáticos (ação `send_whatsapp_message`
  * das automações e passo de mensagem do follow-up).
- *
- * Aqui mora só a DECISÃO do que pode sair: imagem, vídeo, áudio ou documento —
- * e nada além de um arquivo identificável. O envio em si é o caminho de sempre —
- * `sendMessageHandler` (`app/api/v1/messages/_handler.ts`), o mesmo que o Inbox e
- * as campanhas usam. Este módulo não fala com canal nenhum: existe para que a
- * regra de tipo seja UMA, e não uma cópia por ação.
- *
- * ═══ Por que o tipo sai do MIME e, sem MIME, da EXTENSÃO URL ═══
- *
- * O campo do editor é uma URL (o upload pela tela é fatia seguinte), e a URL
- * raramente carrega o MIME. Sem uma pista do tipo, o envio teria de escolher
- * entre dois erros — mandar tudo como `octet-stream` (o que o WhatsApp entrega
- * como arquivo genérico, não como imagem) ou mandar tudo como imagem (o que
- * quebra o PDF). A extensão é a pista que o operador já dá ao colar o link; o
- * MIME declarado, quando existe, tem precedência porque é o dado mais forte.
- *
- * ═══ O recorte ampliado (#2972) ═══
- *
- * O #2734 aceitava imagem e PDF. A #2972 pede áudio (como mensagem de voz), vídeo
- * e documento QUALQUER — porque um `.xlsx` de preços ou um `.docx` de contrato
- * "recusado" é o operador voltando ao script externo que a issue quer aposentar.
- * O destino de cada tipo é o do transporte, decidido no plano de envio de mídia
- * do adapter do canal (nota de voz com conversão para áudio, vídeo para vídeo,
- * arquivo para documento) — este módulo só diz QUAL dos tipos é, e o caminho de
- * envio segue sendo o de sempre.
- *
- * Tipo que NÃO é identificável segue RECUSADO, nunca rebaixado a documento: sem
- * extensão conhecida e sem MIME declarado, escolher um tipo seria adivinhar. Um
- * `.webm` cai nesse caso de propósito — a MESMA extensão serve a áudio e a vídeo,
- * e mandar um como o outro é o envio errado que ninguém vê.
  */
 import { kindFromMime } from "./upload-validation";
 
@@ -64,8 +34,7 @@ const MIME_POR_EXTENSAO: Record<string, string> = {
   amr: "audio/amr",
   wav: "audio/wav",
   // documento — a lista é a MESMA que o upload do Inbox aceita
-  // (`DOCUMENT_MIMES`, em `./upload-validation.ts`): o que a tela deixa subir
-  // tem de poder sair pelo passo automático.
+  // (`DOCUMENT_MIMES`, em `./upload-validation.ts`):
   pdf: "application/pdf",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -96,10 +65,6 @@ function extensaoDaUrl(url: string): string | null {
 /**
  * Classifica a mídia de um passo automático. `mime` é opcional e, quando dado,
  * vence a extensão — quem declarou o tipo sabe mais que o nome do arquivo.
- *
- * Um MIME declarado que a allowlist do upload não nomeia (um tipo que a tela
- * ainda não conhece) sai como `document`: é um arquivo, e `sendFile` é o que
- * entrega um arquivo. Sem MIME e sem extensão conhecida, recusa.
  */
 export function classificarMidiaComLegenda(
   url: string,
@@ -119,7 +84,6 @@ export function classificarMidiaComLegenda(
   // `kind` já cobre imagem, vídeo, áudio e os documentos da allowlist.
   if (kind) return { ok: true, type: kind, mime: efetivo };
   // Tipo declarado que a allowlist do upload não nomeia: ainda é um arquivo, e
-  // a entrega que não mente é `sendFile` — recusar um tipo que o operador
-  // declarou de propósito seria barrar o envio dele.
+  // a entrega que não mente é `sendFile` — recusar um tipo que o operador …
   return { ok: true, type: "document", mime: efetivo };
 }

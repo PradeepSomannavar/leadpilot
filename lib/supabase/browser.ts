@@ -1,58 +1,10 @@
-/**
- * Supabase client para Client Components (browser).
- *
- * Use este em qualquer arquivo com "use client". NUNCA em Server Components,
- * Route Handlers, ou middleware — eles devem usar `lib/supabase/server.ts`.
- *
- * Sessão persiste via cookie SameSite=Strict gerenciado pelo @supabase/ssr.
- */
+/** Supabase client para Client Components (browser). */
 
 import { createBrowserClient } from "@supabase/ssr";
 
 let _client: ReturnType<typeof createBrowserClient> | null = null;
 
-/**
- * QUEM DIZ AO SOCKET DO REALTIME QUAL É O TOKEN.
- *
- * O cookie de sessão é httpOnly (CLAUDE.md), então o supabase-js do browser não
- * enxerga a sessão — `auth.getSession()` devolve null. A callback PADRÃO do
- * supabase-js nesse caso é `_getAccessToken()`, e ela termina em
- * `?? this.supabaseKey`: **o socket assina com a anon key**. Canal anônimo
- * responde SUBSCRIBED, a RLS filtra do outro lado, e nada é entregue — morte
- * silenciosa, porque todo sinal disponível diz "saudável".
- *
- * ⚠️ POR QUE AQUI E NÃO EM `setAuth()`, QUE ERA A CORREÇÃO ANTERIOR. O repo
- * corrigia isto chamando `supabase.realtime.setAuth(token)` antes de assinar.
- * Isso PAROU DE FUNCIONAR num bump de dependência, sem uma linha de código
- * nossa mudar: a partir do realtime-js 2.112.x a callback passou a vencer o
- * token manual, o que a própria biblioteca documenta em `setAuth` —
- *
- *   "the callback is the source of truth: the client remains in callback mode
- *    and continues to refresh from it on heartbeat, even after a
- *    bootstrap/override `setAuth(token)` call"
- *
- * — e o `_manuallySetToken` que protegia o token manual virou sempre `false`,
- * porque o SupabaseClient SEMPRE instala uma callback. Medido: o token do
- * usuário sobrevivia ~2ms ao `setAuth`, e o heartbeat seguinte (~30s) o
- * substituía pela anon key de qualquer forma.
- *
- * A callback resolve a RENOVAÇÃO. O primeiro join ainda exige bootstrap:
- * medido no SDK 2.112.4, connect() inicia a busca mas subscribe() pode montar
- * o join antes dela. prepareRealtimeAuthentication aguarda a mesma fonte e
- * setAuth(token), sem remover a callback. Não é a antiga segunda autoridade.
- *
- * Substituir a callback é a via suportada, e ela é melhor que só `setAuth` por
- * uma razão que independe do bug: o socket a chama de novo a cada heartbeat e
- * em cada reconexão. Um token de 1h deixa de ser uma bomba-relógio — quem
- * ficava com o inbox aberto por mais de uma hora perdia o tempo real e nada
- * avisava.
- *
- * `settings.realtime` sobrescreve a callback padrão porque entra depois no
- * spread do SupabaseClient (`_initRealtimeClient({...defaults}, settings.realtime)`),
- * e `accessToken` é opção pública de `RealtimeClientOptions`. Não tocamos em
- * `supabase.auth`: passar `accessToken` no nível do CLIENT (e não do realtime)
- * transformaria `.auth` num Proxy que lança.
- */
+/** QUEM DIZ AO SOCKET DO REALTIME QUAL É O TOKEN. */
 const MARGEM_DE_RENOVACAO_MS = 60_000;
 
 let tokenEmCache: { valor: string; expiraEm: number } | null = null;
@@ -98,10 +50,7 @@ async function tokenDoRealtime(): Promise<string | null> {
       return null;
     } finally {
       // ⚠️ NUNCA memoizar a promessa além da requisição: uma falha transitória
-      // (sessão estabelecendo, cookie em renovação) condenaria o carregamento
-      // inteiro a canais anônimos. O que se guarda é o token BOM, com prazo;
-      // o que não se guarda é a falha. O critério não é "deu erro?" — é "o
-      // resultado guardado é o resultado DESEJADO?".
+      // (sessão estabelecendo, cookie em renovação) condenaria o carregamento …
       if (epoch === authEpoch) buscaEmVoo = null;
     }
   })();
@@ -123,9 +72,7 @@ export function createClient() {
   if (_client) return _client;
 
   // Self-host (imagem genérica): valores injetados em runtime pelo
-  // <PublicEnvScript/>. Vercel/dev: fallback pro process.env.NEXT_PUBLIC_*
-  // (baked em build). Ler a URL do Supabase daqui é o que permite uma única
-  // imagem servir qualquer projeto Supabase sem rebuild.
+  // <PublicEnvScript/>. Vercel/dev:
   const runtime =
     typeof window !== "undefined" ? window.__PUBLIC_ENV__ : undefined;
   const url = runtime?.NEXT_PUBLIC_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -1,37 +1,4 @@
-/**
- * O MODELO APROVADO QUE LEVA O AVISO À EQUIPE — a regra, num lugar só.
- *
- * ## O defeito que este módulo fecha
- *
- * Fora da janela de 24 h, o número oficial só fala por modelo aprovado. O aviso
- * à equipe (de caso, de teste e a ação "Mensagem para a equipe") era texto
- * livre, e a tela "Aviso no WhatsApp" só oferecia conexão que manda texto livre
- * a qualquer hora. Uma organização cujo único número estável é o oficial nunca
- * conseguia avisar ninguém: o switch travava, a ação pulava e o aviso de caso
- * era condenado. A migration 9094 pôs `config_aviso_de_caso.modelo_id`; este
- * arquivo diz QUAL modelo serve e COMO o texto entra nele.
- *
- * ## Qual modelo serve
- *
- * Aprovado (`isStatusSendable`), desta organização e DESTA conexão (a regra de
- * `linhaDoEspelho`: a linha da conexão ou, no número oficial direto, a linha
- * sem conexão da conta dele) e com UMA variável só, de texto, no corpo. Uma
- * variável porque o aviso é um texto pronto (`montarAvisoDeCaso`, o resumo do
- * negócio): não há como repartir esse texto entre `{{1}}`, `{{2}}`… sem
- * inventar uma ordem que o modelo não declarou. Variável no cabeçalho ou em
- * botão também recusa — ninguém teria o que pôr nela.
- *
- * A mesma regra responde à rota (antes de gravar), à tela (o que oferecer) e
- * ao envio (de novo, porque o status muda na plataforma sem passar por aqui).
- *
- * ## Por que o texto vira UMA linha
- *
- * A plataforma recusa valor de variável com quebra de linha, tabulação ou mais
- * de quatro espaços seguidos (erro 132018). O aviso tem várias linhas; cada uma
- * vira um trecho separado por " · ". O teto existe porque o corpo inteiro do
- * modelo, com a variável dentro, tem limite — e o link, quando há, é o que NÃO
- * pode ser cortado: sem ele o aviso não leva a lugar nenhum.
- */
+/** O MODELO APROVADO QUE LEVA O AVISO À EQUIPE — a regra, num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { linhaDoEspelho, modelosDaConexao } from "@/lib/channels/linha-do-espelho";
@@ -43,8 +10,7 @@ import type { ModeloOferecido } from "./estado-do-aviso";
 
 /**
  * O teto do valor da variável. O corpo inteiro do modelo tem 1024 caracteres na
- * plataforma, e o texto fixo dele divide esse espaço com o aviso: 700 deixa
- * mais de 300 para o texto fixo, que é muito mais do que um modelo de aviso usa.
+ * plataforma, e o texto fixo dele divide esse espaço com o aviso:
  */
 export const TETO_DO_VALOR_DO_MODELO = 700;
 
@@ -88,14 +54,7 @@ export type AvaliacaoDoModelo =
   | { ok: true; modelo: ModeloDoAviso }
   | { ok: false; motivo: MotivoDoModeloRecusado };
 
-/**
- * O texto do aviso numa linha só, dentro do teto, sem cortar o link.
- *
- * Pura. Os trechos com link entram sempre e inteiros; os outros entram na
- * ordem enquanto couberem, e o que transborda é cortado com reticências. Um
- * link sozinho maior que o teto é cortado também — é o único caso em que não
- * há escolha.
- */
+/** O texto do aviso numa linha só, dentro do teto, sem cortar o link. */
 export function umaLinhaParaOModelo(texto: string, teto: number = TETO_DO_VALOR_DO_MODELO): string {
   const trechos = texto
     .split(/\r?\n/)
@@ -163,15 +122,7 @@ export function avaliarModeloDoAviso(linha: LinhaDoModelo): AvaliacaoDoModelo {
   };
 }
 
-/**
- * O modelo `modeloId` serve para avisar pela conexão `channelSessionId`?
- *
- * O id aponta uma linha, mas quem vale é a definição DA CONEXÃO
- * (`linhaDoEspelho`, a mesma regra do passo de modelo do fluxo): dois números
- * podem espelhar o mesmo nome, e mandar a definição de outra conta é recusa
- * certa. `organization_id` filtrado à mão — quem chama pode estar com o client
- * de serviço.
- */
+/** O modelo `modeloId` serve para avisar pela conexão `channelSessionId`? */
 export async function carregarModeloDoAviso(
   db: SupabaseClient,
   entrada: { organizationId: string; channelSessionId: string; modeloId: string },
@@ -199,8 +150,7 @@ export async function carregarModeloDoAviso(
 
 /**
  * O modelo EM VIGOR para avisar por esta conexão: o que está gravado em
- * `config_aviso_de_caso`, se a conexão gravada é esta e se ele ainda serve.
- * `null` em qualquer outro caso — quem chama decide o que a ausência significa.
+ * `config_aviso_de_caso`, se a conexão gravada é esta e se ele ainda serve. …
  */
 export async function modeloDoAvisoEmVigor(
   db: SupabaseClient,
@@ -223,13 +173,7 @@ export async function modeloDoAvisoEmVigor(
   return avaliacao.ok ? avaliacao.modelo : null;
 }
 
-/**
- * Os modelos que a tela oferece para esta conexão: só os que servem.
- *
- * Falha de leitura vira lista VAZIA, com log: a tela então diz que não há
- * modelo, o que é verdade sobre o que ela conseguiu ver — e o switch fica
- * travado, que é o lado seguro.
- */
+/** Os modelos que a tela oferece para esta conexão: só os que servem. */
 export async function modelosDoAvisoDaConexao(
   db: SupabaseClient,
   organizationId: string,

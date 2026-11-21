@@ -1,39 +1,4 @@
-/**
- * A DATA DE UMA MENSAGEM no formato de quem lê — e no fuso da organização.
- *
- * ─── O defeito que este arquivo fecha (#4339) ──────────────────────────────
- *
- * O campo de data de um negócio é gravado em ISO (`2026-11-16`) e chegava assim
- * à mensagem da automação. Para quem escreveu a regra o valor está "certo"; para
- * o cliente brasileiro que recebe o WhatsApp é um número que ele lê como
- * `16/11` ou `11/16`, dependendo do hábito — ou simplesmente não lê.
- *
- * ─── Por que a ORDEM dos campos vem do `Intl`, e não de uma tabela ─────────
- *
- * Uma tabela `pt-BR → dd/mm/aaaa` resolveria o Brasil e erraria o resto: o
- * produto serve espanhol e a organização pode ter sido instalada com uma
- * etiqueta herdada (`en-US`) que o seletor de interface não oferece mais. A
- * ordem (`dia/mês/ano` × `mês/dia/ano`) é uma pergunta que o runtime já sabe
- * responder por idioma — medindo com uma data de controle e lendo a ORDEM das
- * partes, o formato nasce do idioma em vez de uma lista que envelhece.
- *
- * ─── Por que a hora NÃO escorrega ──────────────────────────────────────────
- *
- * `2026-11-17T02:30:00Z` é 23:30 de 16/11 em São Paulo. Formatar em UTC daria
- * `17/11` — um dia a mais na reserva do cliente, que é o erro mais caro que uma
- * mensagem de agenda pode cometer. Valor COM fuso declarado é resolvido no fuso
- * da organização (`partesNoFuso`, a mesma camada da agenda); valor SÓ com data
- * (`2026-11-16`) é um dia de calendário e não passa por conversão nenhuma —
- * converter um dia sem hora é justamente como se ganha e se perde um dia.
- *
- * ─── O que ele nunca faz ───────────────────────────────────────────────────
- *
- * Inventar. Valor que não é data ISO válida (`amanhã`, `16/11/2026`,
- * `2026-02-31`) volta EXATAMENTE como veio: "Invalid Date" numa mensagem é pior
- * que a data crua, e um `31/02` corrigido em silêncio seria dado errado com
- * aparência de certo. Formato explícito que não se entende também devolve o
- * valor intacto.
- */
+/** A DATA DE UMA MENSAGEM no formato de quem lê — e no fuso da organização. */
 import { partesNoFuso } from "@/lib/agenda/fuso";
 import { fusoUtilizavel } from "@/lib/tempo/fusos";
 
@@ -56,35 +21,15 @@ interface OrdemDaData {
   separador: string;
 }
 
-/**
- * A ordem dos campos por idioma, medida uma vez.
- *
- * `formatToParts` de uma data de controle (3 de fevereiro de 2001, sem
- * ambiguidade nenhuma entre dia e mês) devolve as partes na ordem em que aquele
- * idioma as escreve — junto com o separador literal que ele usa.
- */
+/** A ordem dos campos por idioma, medida uma vez. */
 const ORDENS = new Map<string, OrdemDaData>();
 const AMOSTRA = new Date(Date.UTC(2001, 1, 3));
 
-/**
- * O idioma que vai medir a ordem — SEMPRE um dos que o produto serve.
- *
- * Não se pergunta ao `Intl` se a tag é válida: o ICU decide isso de forma
- * diferente entre ambientes (tag desconhecida lança `RangeError` num build e
- * resolve para a raiz noutro, e a raiz escreve `MM/DD/AAAA`). O CI pegou
- * exatamente essa divergência (#4347): o mesmo teste passava local e reprovava
- * no runner. Quem diz o que o produto serve é `normalizarIdioma`, que é puro e
- * não depende de ICU — idioma fora da lista cai no padrão do produto.
- */
+/** O idioma que vai medir a ordem — SEMPRE um dos que o produto serve. */
 function tagDoIdioma(bruto: string | null | undefined): string {
   const candidato = (bruto ?? "").trim();
   const primario = candidato.toLowerCase().split("-")[0] ?? "";
   // A régua de "o produto conhece esta língua?" é o REGISTRO, não o `Intl`:
-  // o ICU aceita e recusa tags de formas diferentes por ambiente e, quando
-  // aceita uma tag que não conhece, escreve `MM/DD/AAAA`. Foi essa divergência
-  // que fez o mesmo teste passar aqui e reprovar no runner (#4347). O registro
-  // inclui os idiomas em construção de propósito: a coluna `locale` da
-  // organização já guardou `en-US` antes de existir tradução.
   const conhecido =
     primario !== "" &&
     REGISTRO_DE_IDIOMAS.some((idioma) =>
@@ -161,12 +106,7 @@ function dataValida(ano: number, mes: number, dia: number): boolean {
   return mes >= 1 && mes <= 12 && dia >= 1 && dia <= diasNoMes(ano, mes);
 }
 
-/**
- * As três partes de uma data ISO — ou `null` quando o valor não é data.
- *
- * Sem hora declarada, a data é o próprio dia (nada de conversão); com fuso
- * declarado, o instante é resolvido no fuso da organização.
- */
+/** As três partes de uma data ISO — ou `null` quando o valor não é data. */
 function partesDaDataIso(valor: string, fuso: string): { ano: number; mes: number; dia: number } | null {
   const texto = valor.trim();
 
@@ -192,13 +132,7 @@ function partesDaDataIso(valor: string, fuso: string): { ano: number; mes: numbe
   return { ano: noFuso.ano, mes: noFuso.mes, dia: noFuso.dia };
 }
 
-/**
- * O valor com o modificador de data aplicado — ou o valor INTACTO.
- *
- * `modificador` é o que veio depois da barra: `data` ou `data:dd/mm/aaaa`.
- * Devolve o próprio `valor` sempre que não houver o que formatar, que é o que
- * garante o "sai como está hoje" das regras de borda.
- */
+/** O valor com o modificador de data aplicado — ou o valor INTACTO. */
 export function formatarValorComModificadorDeData(
   valor: string,
   modificador: string,

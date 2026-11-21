@@ -1,10 +1,6 @@
 /**
  * Ler o estado de elegibilidade de uma conversa via pool `pg` (o transporte do
- * agent-engine). Uma query, três tabelas: o modo do gate do canal, as travas do
- * contato, o silêncio da conversa.
- *
- * O drain (decide ENFILEIRAR) e o turno (decide RODAR) chamam isto e passam o
- * resultado para `decidirElegibilidade` — a MESMA regra pura.
+ * agent-engine). Uma query, três tabelas:
  */
 import type pg from "pg";
 

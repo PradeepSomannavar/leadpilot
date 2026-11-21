@@ -1,28 +1,4 @@
-/**
- * Os SONS dos avisos da Central, escolhidos pela organização.
- *
- * Dois momentos pedem a atenção de quem opera, e cada um tem seu som:
- *
- *   - `venda`  — um negócio entrou numa etapa marcada para avisar (migration
- *                 0440; `lib/leads/aviso-de-etapa.ts`). O nome vem do caso que
- *                 motivou a marca: a venda confirmada de quem vende com
- *                 pagamento na entrega. É a chave gravada em
- *                 `settings.sons_de_aviso` — renomeá-la apagaria o som de quem
- *                 já escolheu um;
- *   - `pessoa` — a IA precisa de alguém: passou a conversa para uma pessoa
- *                 (`handoff`), ficou sem saldo no provedor e as respostas
- *                 estão esperando a recarga (`espera-de-saldo.ts`), ou rascunhou
- *                 uma proposta que só uma pessoa pode revisar e enviar
- *                 (`lib/propostas/aviso-de-revisao.ts`).
- *
- * O arquivo vive no bucket PRIVADO `org-sounds` (migration 0441), em
- * `<organization_id>/<tipo>-<uuid>.<ext>`; o caminho fica em
- * `organizations.settings.sons_de_aviso`. A tela recebe URL assinada.
- * Sem arquivo, toca o bipe do produto — o aviso nunca fica mudo por falta de
- * configuração.
- *
- * Módulo sem banco: roda no navegador (a campainha) e no servidor (a rota).
- */
+/** Os SONS dos avisos da Central, escolhidos pela organização. */
 import { ehAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
 
 import type { SoundId } from "./sounds";
@@ -60,17 +36,11 @@ export function extensaoDoAudio(tipo: TipoDeAudio): string {
   return tipo === "audio/mpeg" ? "mp3" : tipo === "audio/ogg" ? "ogg" : "wav";
 }
 
-/**
- * Qual som um aviso da Central pede — `null` = aviso sem som próprio.
- *
- * É A regra de quais avisos pedem gente: o resto da Central (modelo revisado,
- * promessa sem dono, tarefa que morreu) fica só na tela.
- */
+/** Qual som um aviso da Central pede — `null` = aviso sem som próprio. */
 export function somDoAviso(aviso: { kind: string; ref_kind: string | null; title?: string | null }): TipoDeSom | null {
   if (aviso.kind === "handoff") return "pessoa";
   // A IA preparou uma proposta e só uma pessoa pode revisar e enviar: conferir
-  // o modelo, os itens e os preços é decisão de quem responde ao cliente. Sem
-  // este som o rascunho ficava esperando, e o aviso não existia fora da Central.
+  // o modelo, os itens e os preços é decisão de quem responde ao cliente.
   if (aviso.kind === "proposta_pronta_para_revisao") return "pessoa";
   if (ehAvisoDeEtapa(aviso)) return "venda";
   // A IA ficou sem saldo no provedor (`espera-de-saldo.ts`): as respostas estão
@@ -79,13 +49,7 @@ export function somDoAviso(aviso: { kind: string; ref_kind: string | null; title
   return null;
 }
 
-/**
- * Os sons a tocar para os avisos que apareceram DESDE a última leitura.
- *
- * `vistos === null` é a primeira leitura da página: marca tudo como visto e não
- * toca nada — abrir o CRM com três avisos antigos não pode disparar três sons.
- * Um som por tipo, mesmo com vários avisos iguais de uma vez.
- */
+/** Os sons a tocar para os avisos que apareceram DESDE a última leitura. */
 export function sonsNovos(
   vistos: ReadonlySet<string> | null,
   avisos: ReadonlyArray<{ id: string; kind: string; ref_kind: string | null; title?: string | null }>,

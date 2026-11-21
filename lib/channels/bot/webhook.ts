@@ -1,34 +1,4 @@
-/**
- * O que o webhook do Telegram TRAZ e como se prova que é dele — módulo puro.
- *
- * A divisão é a mesma do canal intermediado (`../zernio/webhook.ts` ×
- * `../zernio/ingest.ts`): o que DECIDE dá para provar sem banco, e o que ESCREVE
- * mora no vizinho.
- *
- * ─── A exceção de protocolo à regra "webhook com HMAC" ──────────────────────
- *
- * O Telegram não assina o corpo (é a pergunta 1 da issue #3440, respondida pela
- * própria plataforma): quem prova a origem é o `secret_token` que a instalação
- * inventa e entrega no `setWebhook`, e que volta no cabeçalho
- * `X-Telegram-Bot-Api-Secret-Token` de todo update. A exceção foi aceita pelo
- * mantenedor para ESTE fornecedor, nas condições abaixo:
- *
- *   1. o segredo é NOSSO, aleatório e por sessão — não é um literal de
- *      documentação que todo mundo conhece;
- *   2. ele é comparado em TEMPO CONSTANTE (`timingSafeEqual`), porque um `===`
- *      vaza o prefixo certo pelo tempo de resposta.
- *
- * Somado ao `webhook_path_token` do caminho (que resolve a sessão e a
- * organização ANTES de qualquer leitura do corpo), o par autentica a REQUISIÇÃO:
- * sem os dois, ela não chega ao `ingest`. Isto NÃO equivale a um HMAC — o
- * segredo não está amarrado aos bytes do corpo, e quem o tiver em mãos (no
- * transporte TLS ou no banco) consegue mandar um corpo qualquer. É uma exceção
- * de protocolo, não uma equivalência criptográfica.
- *
- * `timingSafeEqual` EXIGE buffers do mesmo tamanho — comparar tamanhos antes com
- * `===` é o caminho normal e não vaza nada de útil (o tamanho do segredo não é
- * segredo; ele está no `.sql` que criou a linha).
- */
+/** O que o webhook do Telegram TRAZ e como se prova que é dele — módulo puro. */
 import { timingSafeEqual } from "node:crypto";
 
 /** O cabeçalho que o Telegram devolve com o `secret_token` do `setWebhook`. */
@@ -37,28 +7,13 @@ export const TELEGRAM_SECRET_HEADER = "x-telegram-bot-api-secret-token";
 /**
  * O host da Bot API. Público e um só para o mundo — por isso o padrão é o real,
  * e a instalação que não configura nada continua falando com ele.
- *
- * O override por `TELEGRAM_API_BASE_URL` existe pela mesma razão do
- * `META_GRAPH_BASE_URL` e do `ZERNIO_API_BASE_URL`: sem um host apontável não
- * há prova em tela do canal (receptor local), e o caminho de envio fica
- * coberto só por dublê de `fetch`. É decisão da INSTALAÇÃO, não da organização —
- * o token vai no CAMINHO de cada chamada (`/bot<token>/<método>`), então deixá-lo
- * por tenant mandaria o segredo de um pelo host que o outro escolheu.
  */
 const BASE_PADRAO_DA_BOT_API = "https://api.telegram.org";
 
 /** A variável que aponta a base para outro lugar (prova em tela, homólogo). */
 const CHAVE_DA_BASE = "TELEGRAM_API_BASE_URL";
 
-/**
- * A base da Bot API **desta instalação**, sem barra no fim.
- *
- * `||` e não `??`, com o `trim()` junto — a diferença é o bug inteiro: o
- * `.env.example` entrega a chave VAZIA, e string vazia é valor para o `??`.
- * Valor sem esquema absoluto (`api.telegram.org`) montaria `/bot<token>/…` sem
- * host e o `fetch` lançaria `TypeError: Failed to parse URL`; os dois casos caem
- * no host real em vez de virar exceção.
- */
+/** A base da Bot API **desta instalação**, sem barra no fim. */
 export function telegramApiBase(): string {
   const daVariavel = process.env[CHAVE_DA_BASE]?.trim();
   if (!daVariavel) return BASE_PADRAO_DA_BOT_API;
@@ -89,13 +44,7 @@ function baseAceita(valor: string): string | null {
   return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
 }
 
-/**
- * O update veio do Telegram DESTA sessão?
- *
- * Falha fechado em todos os caminhos: sem segredo gravado, sem cabeçalho, ou com
- * tamanho diferente, a resposta é `false`. Segredo curto demais é lixo de
- * decifra/placeholder e também não vale — o mesmo piso do `inbound.ts`.
- */
+/** O update veio do Telegram DESTA sessão? */
 export function verifyTelegramSecretToken(header: string | null, secret: string | null): boolean {
   if (!header || !secret || secret.length < 16) return false;
   const a = Buffer.from(header, "utf8");
@@ -125,15 +74,7 @@ export type TelegramRead =
   | { ok: false; motivo: "sem_interesse"; detalhe: string }
   | { ok: false; motivo: "json_invalido"; detalhe: string };
 
-/**
- * O id canônico de uma mensagem: `tg:<robô>:<conversa>:<mensagem>`.
- *
- * O ROBÔ na chave não é enfeite: o `message_id` é único DENTRO de uma conversa
- * de um bot, e não na instalação. Sem ele, duas organizações (ou dois bots da
- * mesma organização) que recebessem a mensagem 42 do mesmo `chat_id` colidiriam
- * no `unique (organization_id, external_id)` e a segunda seria descartada como
- * duplicata — mensagem de um cliente sumindo com o carimbo de "já estava aqui".
- */
+/** O id canônico de uma mensagem: `tg:<robô>:<conversa>:<mensagem>`. */
 export function telegramExternalId(
   botId: string,
   chatId: string,
@@ -142,13 +83,7 @@ export function telegramExternalId(
   return `tg:${botId}:${chatId}:${messageId}`;
 }
 
-/**
- * `contacts.social_identity` do Telegram: `telegram:<robô>:<usuário>`.
- *
- * Mesmo molde da 0368 (redes sociais nativas): a identidade é opaca, não é
- * telefone, e vive num campo próprio — nunca em `wa_identity`, que o resto do
- * sistema lê como WhatsApp.
- */
+/** `contacts.social_identity` do Telegram: `telegram:<robô>:<usuário>`. */
 export function telegramIdentity(botId: string, userId: string): string {
   return `telegram:${botId}:${userId}`;
 }
@@ -162,25 +97,9 @@ function idDe(valor: unknown): string | null {
   return texto(valor);
 }
 
-/**
- * Lê um update do Telegram.
- *
- * ─── O que a v1 atende, e por que o resto é `sem_interesse` ──────────────────
- *
- * Só `message` de conversa PRIVADA com texto. Grupo e canal estão fora da v1
- * (`groups: "none"` na capability) e ingeri-los criaria uma conversa que o
- * produto não sabe atender; mídia é a T2; `edited_message`/`callback_query` são
- * correção/interação, não mensagem nova.
- *
- * Recusar AQUI, e não no `ingest`, é o que faz a rota responder 200 com motivo
- * em vez de 500: o Telegram REENTREGA o que não recebe 200 — um grupo que
- * entrasse em laço de reentrega seria uma tempestade por um evento que nunca
- * vamos querer.
- */
+/** Lê um update do Telegram. */
 export function readTelegramUpdate(payload: unknown, botId: string): TelegramRead {
   // Array também é `typeof === "object"`, e nenhum update do Telegram é lista:
-  // tratar `[]` como envelope faria o caminho seguir com campos undefined em vez
-  // de recusar o corpo na porta.
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return { ok: false, motivo: "json_invalido", detalhe: "body isn't an object" };
   }
@@ -209,9 +128,7 @@ export function readTelegramUpdate(payload: unknown, botId: string): TelegramRea
   const messageId = idDe(m.message_id);
   if (!messageId) return { ok: false, motivo: "json_invalido", detalhe: "message.message_id" };
 
-  // Mídia (foto, documento, áudio, voz) chega com `caption` ou sem nada. A v1
-  // não a persiste, e fingir que a legenda é a mensagem inteira perderia o
-  // anexo em silêncio. Fica para a T2, declarado.
+  // Mídia (foto, documento, áudio, voz) chega com `caption` ou sem nada.
   const text = texto(m.text);
   if (!text) {
     const tipoDeMidia = [

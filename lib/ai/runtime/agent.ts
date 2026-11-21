@@ -1,26 +1,6 @@
 /**
- * @deprecated Fase 0 da convergência (spec 2026-07-23): fora do caminho quente.
  * O runtime canônico é lib/agent-engine (workers/agent-worker). Remoção física
  * planejada após um ciclo de estabilidade. Não adicionar features aqui.
- *
- * `runAgent({ runId, override? })` — heart of EPIC-13 (S-13.08).
- *
- * Sequence (Spec 10 §6):
- *   1. Load run + version + decrypt credential
- *   2. Sentinel keyword check on inbound → finalizeHandoff('keyword_match')
- *   3. Mint ephemeral api_token + setup MCP context
- *   4. Build tool set (in-process bridge to lib/mcp/tools)
- *   5. Load history sliding window
- *   6. generateText with stopWhen=[stepCountIs(maxSteps), budgetGuard]
- *   7. Detect handoff signal → finalizeHandoff('agent_invoked_tool')
- *   8. !dry_run → outbound message via sendMessageHandler (canal da sessão)
- *   9. finalizeRun
- *  10. revoke ephemeral token (always)
- *
- * Robustness:
- *   - Try/catch global: any throw → finalizeRun('failed', error_message=...).
- *   - Dry-run path bypasses concurrency unique guard, channel dispatch, outbound row.
- *   - Plaintext API keys are never logged.
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -146,29 +126,14 @@ function buildSentinelRegex(keywords: string[]): RegExp | null {
 /**
  * Builds the LM directly against the provider's own API using the org's BYOK
  * credential (`ai_provider_credentials`, decrypted by `loadCredential`).
- *
- * NOT routed through Vercel AI Gateway (`createGateway`): the Gateway
- * authenticates the CALLER with a Vercel-issued `AI_GATEWAY_API_KEY`, then
- * uses Vercel's own configured provider keys — it does not accept a tenant's
- * raw Anthropic/OpenAI/Google key as a substitute credential. Passing
- * `credentialApiKey` to `createGateway({ apiKey })` always failed with
- * "Unauthenticated. Configure AI_GATEWAY_API_KEY or use a provider module.",
- * which is exactly what this does — a direct provider module per `provider`.
  */
 /**
  * Exportada por causa do invariante: este switch é o SEGUNDO lugar que precisa
- * conhecer um provedor novo (o primeiro é `createDefaultRegistry`, em
- * `lib/agent-engine/edge/llm/providers.ts`), e ficou três casos atrás dele.
- * `tests/unit/provedores-x-registry.test.ts` chama esta função para cada id de
- * `IDS_DE_PROVEDOR` — sem export, a única guarda possível seria procurar
- * `case "..."` no texto do arquivo, que passa com um switch que compila e não
- * executa.
+ * conhecer um provedor novo (o primeiro é `createDefaultRegistry`, em …
  */
 /**
  * A chave de plataforma do provedor — as mesmas variáveis que
- * `llmEdgeConfigFromEnv` lê no turno de produção. Google não tem: o runtime
- * real também não tem ramo de fallback para ele, e prometer aqui um caminho que
- * lá não existe faria o ensaio passar e a mensagem real falhar.
+ * `llmEdgeConfigFromEnv` lê no turno de produção. Google não
  */
 export function chaveDePlataforma(provider: string): string | null {
   const nome = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
@@ -186,12 +151,7 @@ export function buildModel(
   baseUrl?: string | null,
 ): LanguageModel {
   // O PAR ANTES DE INSTANCIAR (issue #2377): o ensaio ("Teste" na aba do
-  // agente), o runtime do run e o onboarding passam todos por aqui, e este
-  // switch era o único que não conferia nada. Um `agent_versions` gravado com
-  // `{provider: 'openai', model: 'claude-sonnet-5'}` chegava ao
-  // `createOpenAI(...)(claude-sonnet-5)` e só o 400 do provedor dizia o que
-  // acontecia — depois de a tela ter prometido que o ensaio rodava. A recusa
-  // é anterior à instância, com provedor, modelo e motivo na mensagem.
+  // agente), o runtime do run e o onboarding passam todos por aqui, e este …
   const par = validarParProvedorModelo(provider, modelId);
   if (!par.valido) throw new ParProvedorModeloInvalidoError(provider, modelId, par.motivo);
   switch (provider) {
@@ -199,41 +159,26 @@ export function buildModel(
       return createAnthropic({ apiKey })(modelId);
     case "openai":
       return createOpenAI({ apiKey })(modelId);
-    // A ASSINATURA (#1639): mesma fábrica da OpenAI, API pública de Responses. O
-    // `apiKey` que chega por aqui é o `access_token` do login por PKCE — quem
-    // o monta é o leitor próprio (`lerLoginCodexRenovandoSeProxima`), nunca a
-    // tela de chave. Sem este caso o ensaio responderia `unsupported_provider`
-    // enquanto o worker atenderia a mensagem real.
-    // A lista da conta vem de GET /v1/models, conforme o contrato oficial
-    // Sign in with ChatGPT; a inferência usa a API pública de Responses abaixo.
+    // A ASSINATURA (#1639): mesma fábrica da OpenAI, API pública de Responses.
     case PROVEDOR_POR_ASSINATURA:
       return createOpenAI({ apiKey, baseURL: OPENAI_CODEX_ENDPOINT })(modelId);
     case "google":
       return createGoogleGenerativeAI({ apiKey })(modelId);
     // O ensaio precisa alcançar o mesmo provedor que o turno real alcança.
-    // Sem este caso, o dono que instalou pela opção [1] do instalador publica
-    // o agente, clica em "Teste" para conferir antes de confiar, e recebe
-    // `unsupported_provider` — enquanto a mensagem de verdade seria respondida
-    // normalmente pelo worker. Erro no ensaio lê-se como produto quebrado.
     case "openrouter":
       return createOpenAI({
         apiKey,
         baseURL: OPENROUTER_ENDPOINT,
         headers: cabecalhosDeAtribuicaoOpenRouter(),
       }).chat(modelId); // chat/completions: a OpenRouter não serve /responses para todo modelo (#1130)
-    // Mesma fábrica OpenAI-compatível que o registry de produção usa. Sem este
-    // caso, o dono que publicou em DeepSeek receberia `unsupported_provider` no
-    // ensaio enquanto o worker responderia a mensagem real — ensaio mais
-    // rígido que a produção mente sobre o que está quebrado.
+      // Mesma fábrica OpenAI-compatível que o registry de produção usa.
     case "deepseek":
       return createOpenAI({ apiKey, baseURL: DEEPSEEK_ENDPOINT })(modelId);
     // Requesty: roteador OpenAI-compatível, pelo mesmo `.chat()` do registry.
     case "requesty":
       return createOpenAI({ apiKey, baseURL: REQUESTY_ENDPOINT }).chat(modelId);
     // Provedor personalizado (#1642): o endereço vem da credencial, junto da
-    // chave. SEM endereço a chamada é RECUSADA — ensaio que fosse para a
-    // OpenAI com a chave de um gateway privado diria que o produto não
-    // funciona enquanto a produção funcionaria (pelo caminho errado).
+    // chave.
     case "custom":
       if (!baseUrl) {
         throw new Error(
@@ -241,8 +186,7 @@ export function buildModel(
         );
       }
       // Endereço escolhido pela empresa: mesma régua de destino do turno do
-      // agente (`providers.ts`), senão o ensaio seria a porta para a rede interna.
-      // Accept: application/json — ver o provedor `custom` de `providers.ts`.
+      // agente (`providers.ts`), senão o ensaio seria a porta para a rede interna. …
       return createOpenAI({
         apiKey,
         baseURL: baseUrl,
@@ -331,13 +275,6 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       .from("ai_agent_versions")
       .select(
         // `pipeline_ids` e `knowledge_source_ids` ENTRAM no SELECT.
-        //
-        // A linha 445 lia `version.pipeline_ids` de um objeto que este SELECT
-        // nunca trouxe: o `?? []` do call site absorvia o `undefined` e o escopo
-        // ficava SEMPRE vazio neste runtime — a marcação da tela existia e não
-        // valia aqui. Coluna lida que o SELECT não pede é o defeito que
-        // `agent-version-columns-drift.test.ts` existe para pegar nas cópias
-        // vigiadas; esta não é uma delas.
         "id, organization_id, agent_id, system_prompt, provider, model, credential_id, tool_ids, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, created_by, pipeline_ids, knowledge_source_ids",
       )
       .eq("id", run.agent_version_id)
@@ -357,33 +294,17 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
     const agent = agentRaw as AgentRow | null;
 
     // 4) Load credential. Plaintext lives only in this scope.
-    //
-    // Duas origens, na MESMA ordem que `resolveOrgLlmConfig` aplica no turno de
-    // produção: a credencial cadastrada pela tela vence, e na falta dela vale a
-    // chave de plataforma que veio na instalação.
-    //
-    // Sem o segundo caminho, o ensaio recusava com "version has no credential"
-    // justamente na instalação mais comum — a que rodou o `install.sh`, colou a
-    // chave no `.env` e nunca abriu a tela de Credenciais. O agente atendia um
-    // cliente de verdade normalmente, e o botão de testar dizia que não dava.
-    // Ensaio mais rígido que a produção não é cautela: é dizer que está
-    // quebrado o que está funcionando.
     let credentialApiKey: string;
     /** O endereço do provedor personalizado (#1642) — nasce junto da credencial. */
     let credentialBaseUrl: string | null = null;
     /**
      * Quem RESPONDE este turno. É o provider da versão, exceto quando a
-     * assinatura não tem login utilizável e a reserva assume: aí a chave é a
-     * `openai` da empresa, e montar o modelo com o provider da versão mandaria
-     * essa chave de API ao endpoint do Codex — que não a aceita. Chave e
-     * provider andam juntos, como no `resolveOrgLlmConfig` do motor.
+     * assinatura não tem login utilizável e a reserva assume:
      */
     let providerDoTurno: string = version.provider;
     /**
      * A RESERVA DA ASSINATURA (#1639), na MESMA escada que o resolvedor do
-     * turno usa: a chave `openai` mais recente, ativa e validada da EMPRESA,
-     * e na falta dela a chave de plataforma da instalação. Sem nenhuma, `null`
-     * — e quem chama responde com o `failRun` de sempre.
+     * turno usa:
      */
     const reservaDaAssinatura = async () => {
       try {
@@ -411,12 +332,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
 
     if (version.provider === PROVEDOR_POR_ASSINATURA) {
       // A ASSINATURA NÃO É CHAVE: o par de tokens mora na linha de login da
-      // empresa e é lido pelo leitor próprio, que ainda renova antes de
-      // devolver (janela de 8 dias, `userId: null`). `loadCredential` recusa
-      // este provider de propósito — mandaria o JSON dos tokens como chave.
-      //
-      // Sem linha utilizável → a RESERVA, e sem ela o `failRun` de sempre:
-      // nenhum erro novo, só o caminho que já existia.
+      // empresa e é lido pelo leitor próprio, que ainda renova antes de …
       const tokens = await lerLoginCodexRenovandoSeProxima({
         admin: createAdminClient(),
         orgId: run.organization_id,
@@ -519,10 +435,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       }
 
       // GATE DE ELEGIBILIDADE — este runtime legado (@deprecated, hoje só o
-      // dispatcher aposentado o alcança com envio real) TAMBÉM não pode
-      // responder uma conversa que uma origem elegível não autorizou. Mesma
-      // regra pura do drain/turno. Fail-closed: erro de leitura → falha o run
-      // antes de qualquer custo de LLM.
+      // dispatcher aposentado o alcança com envio real) TAMBÉM não pode …
       try {
         const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
           organizationId: run.organization_id,
@@ -572,12 +485,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       };
     }
 
-    // O contato do turno sai da CONVERSA quando a linha do run não o traz: o
-    // dispatcher antigo gravava o contato da mensagem, que pode vir vazio com a
-    // conversa tendo dono. As ferramentas restringem a leitura por ele
-    // (`contatoDoTurno`); um turno de conversa sem ele lê como integrador.
-    // Sem contato nenhum, o turno não roda — a mesma recusa do motor
-    // (`turn_without_contact` em `runAgentTurn`).
+    // O contato do turno sai da CONVERSA quando a linha do run não o traz:
     let contatoDoTurno = run.contact_id;
     if (!contatoDoTurno && run.conversation_id) {
       const { data: dono } = await admin
@@ -607,11 +515,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       actor: {
         type: "ai_agent",
         // `id` é o RUN — é o que correlaciona a chamada de tool com o turno no
-        // audit. `agent_id` é a linha em `ai_agents`, e é a única que pode ir
-        // para `crm_lead_activities.actor_agent_id` (FK). Enquanto só existia
-        // `id`, toda tool de escrita chamada por este runtime perdia a atividade
-        // na FK: o lead mudava e a timeline não registrava. Ver `Actor` em
-        // lib/api/handlers/types.ts.
+        // audit.
         id: run.id,
         agent_id: run.agent_id,
         role: "ai_operator",
@@ -635,12 +539,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       supabase: admin,
     };
     const handoffSignal: RuntimeHandoffSignal = { triggered: false };
-    // #2147 — servidor MCP externo que o dono da instalação registrou. `null`
-    // SEM REDE quando a versão não escolheu nenhuma remota (item 7) ou o TURNO
-    // TEM CONTATO sem a opção `mcp_externo_no_atendimento` do agente (item 8,
-    // escolha (b)). Ligada, o servidor recebe a identidade do contato em
-    // cabeçalho (ver `carregar.ts`). `null` também sem registro ou com o
-    // servidor calado.
+    // #2147 — servidor MCP externo que o dono da instalação registrou.
     const servidorExterno = await carregarServidorMcpExternoDoTurno(
       admin,
       run.organization_id,
@@ -660,8 +559,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
       },
     );
     // Servidores MCP DO AGENTE (migration 9095). `[]` sem rede quando a versão
-    // não escolheu ferramenta de nenhum deles. OAuth por contato só carrega
-    // com contato do turno; os de chave seguem a mesma opção do agente acima.
+    // não escolheu ferramenta de nenhum deles.
     const servidoresDoAgente = await carregarServidoresDoAgenteNoTurno(
       admin,
       run.organization_id,
@@ -723,10 +621,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunAgentResult> {
         inputTokens: usage.inputTokens,
         outputTokens: usage.outputTokens,
       });
-      // Preço desconhecido (`null`) não estoura o limite por chamada: sem
-      // número não se compara contra o teto — e também não é contado como 0
-      // (grátis), o custo segue `null` para quem reporta. Semântica do seam
-      // `pricing.ts`: coalesce(null, 0) no somatório.
+      // Preço desconhecido (`null`) não estoura o limite por chamada:
       if (cost !== null && cost > version.cost_budget_cents) {
         abortReason = "cost_budget_exceeded";
         return true;

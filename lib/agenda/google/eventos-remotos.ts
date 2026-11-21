@@ -1,29 +1,4 @@
-/**
- * A listagem de eventos de um calendário do Google — a metade da VOLTA.
- *
- * ─── A paginação não é detalhe, e o que se perde nela é horário ───────────
- *
- * `events.list` devolve página. Quem lê só a primeira perde os eventos do FIM
- * da lista — e o que se perde vira horário oferecido em cima de compromisso
- * real, que é o mesmo desfecho da DECISÃO 3.2 por outra porta. Por isso o laço
- * percorre `nextPageToken` até acabar.
- *
- * E o `nextSyncToken` só vem na ÚLTIMA página. Guardá-lo antes do fim
- * congelaria a sincronização num ponto intermediário: as páginas seguintes
- * nunca chegariam, e as ausências pareceriam "não há mais eventos".
- *
- * ─── `singleEvents: true` faz parte do contrato do token ──────────────────
- *
- * Ele manda o Google expandir série em instâncias — que é o que a leitura
- * espera, e o motivo de `doEventoDoGoogle` RECUSAR um evento-mestre. Mudá-lo
- * entre a chamada inicial e as incrementais invalida o `syncToken`, então ele é
- * constante aqui e não parâmetro.
- *
- * ─── A janela só existe no primeiro sync ──────────────────────────────────
- *
- * Mandar `timeMin`/`timeMax` JUNTO com `syncToken` devolve 400: o token já
- * codifica a janela. Por isso os dois nunca vão juntos.
- */
+/** A listagem de eventos de um calendário do Google — a metade da VOLTA. */
 
 import type { EventoDoGoogle } from "./evento";
 
@@ -94,8 +69,7 @@ export async function listarEventos(
 
     if (!resposta.ok) {
       // O corpo CRU vai inteiro para quem classifica — é assim que o
-      // `410 fullSyncRequired` chega reconhecível. Passar só o status faria ele
-      // virar "evento sumiu", que é o caminho que apaga linha.
+      // `410 fullSyncRequired` chega reconhecível.
       return { ok: false, erro: bruto, detalhe: `HTTP ${resposta.status}` };
     }
 

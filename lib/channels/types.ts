@@ -1,8 +1,5 @@
 // `OutboundMedia` é reusado, não redefinido: um segundo tipo com os mesmos 4
-// campos diverge em silêncio na primeira vez que um lado ganhar um campo. Só o
-// TIPO atravessa (`import type` some na compilação) — o seam não carrega código
-// do provider. Quando a Fase 3 absorver `lib/waha/`, este é o único ponteiro a
-// mudar de casa.
+// campos diverge em silêncio na primeira vez que um lado ganhar um campo.
 import type { SendMessageInput } from "@/lib/schemas";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 import type { OutboundMedia } from "@/lib/waha/media-send";
@@ -11,9 +8,7 @@ import type { ContatoDoAparelho } from "@/lib/waha/client";
 import type { DefeitoDoNumero } from "./defeito-do-numero";
 
 // O tipo do contato do aparelho ATRAVESSA o seam como tipo só (o import some na
-// compilação), do mesmo jeito do `OutboundMedia` acima: quem fora daqui precisa
-// tipar a lista que o canal devolve importa DESTE módulo, não de `lib/waha/` —
-// e o lint de canal reprovaria o caminho.
+// compilação), do mesmo jeito do `OutboundMedia` acima:
 export type { OutboundMedia, ContatoDoAparelho };
 
 export type ChannelProvider =
@@ -34,17 +29,6 @@ export type ChannelProvider =
 /**
  * Os providers que transportam MENSAGEM — o subconjunto sobre o qual a matriz
  * de capabilities, os adapters e as fontes de template fazem sentido.
- *
- * `wacalls` (spec 18) mora em `channel_sessions` porque o que ele tem é
- * exatamente o que aquela tabela modela — pareamento por QR, `status`,
- * `archived_at`, jid, uma linha por organização — e porque `voice_calls` já
- * aponta para ela. O que ele NÃO é: um canal por onde texto entra ou sai.
- *
- * Distinguir os dois no TIPO, e não numa condicional espalhada, é o que faz o
- * compilador cobrar a decisão em cada lugar que perguntava "qual canal é este?"
- * presumindo que a resposta sempre sabe mandar recado. Antes disto o CHECK do
- * banco já aceitava `'wacalls'` enquanto este union não — e uma organização que
- * pareasse voz derrubava `getAdapter` com `unknown_channel_provider`.
  */
 export type ProviderDeMensagem = Exclude<ChannelProvider, "wacalls">;
 
@@ -56,27 +40,13 @@ export interface ChannelCapabilities {
   /**
    * O canal permite CRIAR e EDITAR essas definições pela API — ou só lê as que
    * já existem?
-   *
-   * Distinta de `requiresTemplates`, e a diferença não é sutil: um canal pode
-   * exigir template (e portanto travar o envio fora da janela) e ainda assim
-   * não deixar ninguém criar um sem entrar no painel da plataforma. Quem só lê
-   * precisa mandar o operador para fora do CRM; quem escreve não. É a pergunta
-   * que a tela faz para decidir se mostra o botão "criar", e sem ela a tela
-   * teria que perguntar QUAL canal é — que é o que o invariante 1 proíbe.
    */
   canManageTemplates: boolean;
   /** Há risco de banimento por volume/padrão → arma throttle, warm-up e cap. */
   banRisk: boolean;
   /** Intervalo mínimo imposto PELA PLATAFORMA entre msgs ao mesmo destinatário (ms). */
   minIntervalMs: number | null;
-  /**
-   * O que o canal faz com a NOTA DE VOZ que sai daqui:
-   *   - 'server-convert' = o canal converte áudio (recebe mp3);
-   *   - 'opus-only' = precisamos entregar ogg/opus mono;
-   *   - 'none' = este canal não entrega nota de voz nossa — o agente responde
-   *     em texto, e a tela do agente diz isso. Existe para não mentir com um
-   *     dos dois de cima num canal onde todo envio de áudio é recusado.
-   */
+  /** O que o canal faz com a NOTA DE VOZ que sai daqui: */
   voiceNote: "server-convert" | "opus-only" | "none";
   groups: "full" | "limited" | "none";
   /** Mensagem entregue gera custo → decisões de envio precisam considerar orçamento. */
@@ -87,62 +57,23 @@ export interface ChannelCapabilities {
   podeReagir: boolean;
   /**
    * O PROVEDOR faz a transmissão: recebe a lista inteira e um modelo, e manda a
-   * todos de uma vez, com o relatório por destinatário (migration 0712). É o que
-   * liga a terceira velocidade da campanha. Os valores do modelo são os mesmos
-   * para todos — o provedor não recebe valor por destinatário.
+   * todos de uma vez, com o relatório por destinatário (migration 0712).
    */
   transmissao: boolean;
   /**
    * O canal deixa LER, em bloco e paginado, a AGENDA DE CONTATOS do aparelho
    * pareado — o que o número da empresa salvou no celular?
-   *
-   * Nasce de uma diferença física entre os canais: só quem conversa com um
-   * aparelho de verdade tem uma agenda do aparelho para devolver; um canal
-   * expõe os contatos que já passaram por ele, não a lista salva no celular.
-   *
-   * É a pergunta que a tela faz para decidir se OFFERECE o gesto ("Sincronizar
-   * agenda do celular", #2736) — declarativa porque a tela não tem adapter em
-   * mãos, e perguntar QUAL provider é justamente o que o invariante 1 da
-   * doutrina proíbe. Quem executa o gesto confirma do mesmo jeito, pela
-   * presença do método `listPhonebook` no adapter.
    */
   phonebook: boolean;
-  /**
-   * O canal publica STATUS (o recado de imagem que some em 24 horas)?
-   *
-   * Nasce de uma diferença de plataforma, não de gosto: o Status é do app do
-   * WhatsApp, e só quem fala com um APARELHO pareado tem o endpoint que publica
-   * nele. A API oficial (a Meta e os intermediários que a espelham) não tem o
-   * gesto — não é restrição de janela nem de template, é ausência de rota.
-   *
-   * É a resposta declarativa que a tela e a ferramenta consultam ANTES de
-   * oferecer a publicação; quem executa confirma de novo pela presença de
-   * `publishStatus` no adapter. Canal que responde `false` não é erro: é o
-   * canal dizendo que a operação não existe ali.
-   */
+  /** O canal publica STATUS (o recado de imagem que some em 24 horas)? */
   statusUpdates: boolean;
-  /**
-   * O canal devolve a VENDA à plataforma de anúncios (Meta) pela conversa?
-   *
-   * É a pergunta que a tela de Conversões faz antes de oferecer "Enviar vendas
-   * pelo canal da conversa": a chave só tem efeito quando alguma conexão da
-   * organização responde `true`. Quem conversa por QR Code ou pela API oficial
-   * direta não tem a ponte — a venda sai pela conexão direta (conjunto de dados
-   * e token), e ligar a chave ali seria uma promessa que nada cumpre.
-   *
-   * A resposta declarativa é a da tela; quem executa confirma de novo pela
-   * presença de `reportConversion` no adapter, e o teste de matriz reprova
-   * qualquer divergência entre as duas, nos dois sentidos.
-   */
+  /** O canal devolve a VENDA à plataforma de anúncios (Meta) pela conversa? */
   reportaConversao: boolean;
 }
 
 /**
  * O vocabulário de tipo de mensagem de saída tem UMA fonte: o schema de entrada
- * da API. A Task 3 escreveu aqui uma lista à mão de 5 valores, mas o handler
- * passa `input.type`, que tem 8 (`document`, `sticker`, `location`, `contact`
- * também chegam) — a lista curta não compilava contra o chamador real. Derivar
- * evita a divergência silenciosa na próxima vez que o schema crescer.
+ * da API.
  */
 export type OutboundKind = SendMessageInput["type"];
 
@@ -155,16 +86,12 @@ export interface RecipientInput {
   waIdentity: string | null | undefined;
   /**
    * `contacts.wa_lid` (0122). Separado de `waIdentity` porque esta é GERADA com
-   * o telefone na frente: contato @lid que ganha número deixa de casar em
-   * `waIdentity.startsWith("lid:")` — justo o caso que a regra protege.
+   * o telefone na frente:
    */
   waLid?: string | null | undefined;
   /**
    * Endereço (chat) da última mensagem RECEBIDA na conversa, só quando a ficha
-   * tem telefone extra. Com dois números na mesma ficha, responder pelo principal
-   * sairia por número que a pessoa não usou nesta conversa; a resposta vai, então,
-   * pelo número que ela escreveu. Vem preenchido só nesse caso: ficha sem extra
-   * segue pela regra de sempre (`waLid`, depois o principal).
+   * tem telefone extra.
    */
   ultimoRecebidoChatId?: string | null;
 }
@@ -183,25 +110,7 @@ export interface ChannelGroup {
   subject: string | null;
 }
 
-/**
- * A organização em nome de quem a operação de canal acontece.
- *
- * Existe porque `sessionRef` sozinho NÃO identifica uma linha: ele é um
- * identificador do PROVIDER (número da Cloud API, conta do intermediado), e nada
- * impedia duas organizações de terem o mesmo. Quem resolvia credencial por ele
- * fazia `.eq("<ref>", ...)` num client de service role — que bypassa RLS — e o
- * `maybeSingle()` com duas linhas devolve `data: null` **com erro**
- * (`PGRST116`), não a linha errada. Como o erro era descartado, o desfecho era o
- * fallback do env: a mensagem saía pela conta do `.env`, não pela da organização
- * (issue #236).
- *
- * O campo é OBRIGATÓRIO de propósito. Opcional deixaria o chamador esquecê-lo em
- * silêncio, que é exatamente a classe de defeito que ele fecha — assim o
- * typecheck cobra em todo call site.
- *
- * O valor vem de FONTE CONFIÁVEL (sessão do cookie, linha já escopada, token do
- * webhook), **nunca do corpo** de um payload externo.
- */
+/** A organização em nome de quem a operação de canal acontece. */
 export interface ChannelTenantScope {
   organizationId: string;
 }
@@ -221,47 +130,13 @@ export interface OutboundEnvelope extends ChannelTenantScope {
   /**
    * Id que o PROVIDER dá a esta thread, quando ele endereça por thread própria
    * em vez de por telefone (`conversations.provider_conversation_id`).
-   *
-   * OPCIONAL porque a maioria dos canais não precisa: quem deriva o
-   * destinatário do contato (chatId, E.164) ignora este campo, e os adapters
-   * existentes não mudam uma linha por causa dele.
-   *
-   * Existe porque `resolveRecipient` recebe o CONTATO, e há provider cujo
-   * endereço não sai do contato: é um id que ele mesmo inventa e entrega pelo
-   * webhook. Sem carregá-lo aqui, o adapter teria que ir ao banco buscá-lo — e
-   * adapter que consulta banco deixa de ser tradutor de formato, que é a única
-   * coisa que `docs/doctrine/restricao-de-canal.md` permite que ele seja.
-   *
-   * `undefined` = não há id conhecido para esta thread. Não é erro: é o estado
-   * normal antes do primeiro contato, e o adapter que precisa dele decide o que
-   * fazer (tipicamente, abrir a conversa com template).
    */
   providerConversationId?: string | null;
-  /**
-   * A mensagem que ESTA responde, pelo id que o PROVIDER conhece.
-   *
-   * É o `external_id` da linha citada (para WhatsApp, o `wamid`) — não o `id`
-   * da nossa tabela, que o provider nunca viu. Quem monta o envelope resolve
-   * essa tradução; o adapter só repassa.
-   *
-   * OPCIONAL, e canal que não sabe citar simplesmente ignora: a citação é
-   * enfeite da conversa, nunca condição de envio. Um canal recusar a mensagem
-   * inteira porque não sabe citar seria trocar a mensagem pelo enfeite.
-   *
-   * `undefined` = envio solto, que é o caso comum.
-   */
+  /** A mensagem que ESTA responde, pelo id que o PROVIDER conhece. */
   replyToExternalId?: string | null;
 }
 
-/**
- * Quem vê a publicação de Status — e a omissão é o desenho.
- *
- * `todos` precisa ser dito (`{ tipo: "todos" }`), nunca deduzido de uma lista
- * vazia: no transporte, lista vazia e "sem lista" são a MESMA coisa, e o
- * acidente que isso cria é a peça de marketing aparecendo para o número
- * inteiro sem ninguém ter pedido. Forçar a escolha explícita deixa o default
- * do produto fora do alcance de um array que veio vazio por engano.
- */
+/** Quem vê a publicação de Status — e a omissão é o desenho. */
 export type PublicoDoStatus =
   | { tipo: "contatos"; /** Só dígitos, E.164 sem `+` (oito a quinze). */ numeros: string[] }
   | { tipo: "todos" };
@@ -282,9 +157,7 @@ export interface PublishStatusInput extends ChannelTenantScope {
 
 /**
  * Uma conversão no vocabulário neutro que o canal traduz — ver
- * `ChannelAdapter.reportConversion`. A venda (`Purchase`) e os eventos de ETAPA
- * da Meta que o canal sabe repassar (`InitiateCheckout`, `LeadSubmitted`,
- * `AddToCart`, `QualifiedLead`, `ViewContent`), que saem sem valor.
+ * `ChannelAdapter.reportConversion`.
  */
 export interface ChannelConversionInput extends ChannelTenantScope {
   sessionRef: string;
@@ -307,30 +180,21 @@ export type ChannelConversionResult =
   | { outcome: "retry"; detail: string; retryInMs?: number }
   | { outcome: "rejected"; detail: string };
 
-/**
- * O tradutor de formato de UM canal — e nada mais.
- *
- * Adapter NÃO decide se pode enviar: janela de 24h, cap diário, horário
- * comercial, retry e throttle são da cadeia `before_send`. Um `if` de negócio
- * aqui dentro é o defeito que `docs/doctrine/restricao-de-canal.md` existe para
- * evitar — quem quiser saber o que o canal permite pergunta a `capabilitiesOf`.
- */
+/** O tradutor de formato de UM canal — e nada mais. */
 export interface ChannelAdapter {
   provider: ChannelProvider;
   /** null = não há endereço possível para este contato neste canal. */
   resolveRecipient(input: RecipientInput): string | null;
   /**
    * O canal tem credencial para enviar? Perguntado ANTES de `send` porque
-   * `{externalId: null}` colapsa "não tentei" com "tentei e a resposta não
-   * trouxe id" — desfechos que o chamador grava de forma diferente.
+   * `{externalId:
    */
   isConfigured(): boolean;
   /** externalId null = canal não configurado (noop) ou resposta sem id reconhecível. */
   send(envelope: OutboundEnvelope): Promise<{ externalId: string | null }>;
   /**
    * Códigos que o chamador grava em `metadata`/`error_code`. Vivem NO ADAPTER
-   * porque carregam nome de provider, e o lint da Task 7 proíbe esse nome fora
-   * de `lib/channels/`. Quem chama escreve o que o adapter disser.
+   * porque carregam nome de provider, e o lint da Task 7 proíbe esse nome fora …
    */
   readonly codes: {
     notConfigured: string;
@@ -338,11 +202,7 @@ export interface ChannelAdapter {
     unknownError: string;
     /**
      * O canal pediu para DESACELERAR — não é falha da mensagem: muitas para a
-     * mesma pessoa (~10 por minuto, 131056 da plataforma) ou a conta limitada
-     * (429 com `Retry-After`). O handler de envio trata como `queued` e pede a
-     * nova tentativa (`lib/messaging/reenvio-desacelerado.ts`) para a mensagem
-     * sem outro dono; falhar uma mensagem que sairia daqui a um minuto é perder
-     * venda por pressa. Opcional: canal que não distingue segue `failed`.
+     * mesma pessoa (~10 por minuto, 131056 da plataforma) ou a conta limitada …
      */
     throttled?: string;
   };
@@ -350,13 +210,6 @@ export interface ChannelAdapter {
   /**
    * URL da foto de perfil do contato, ou null quando não há (sem foto,
    * privacidade fechada, canal fora do ar).
-   *
-   * OPCIONAL de propósito: nem todo canal expõe isso. Quem chama testa a
-   * presença do método antes de usar, em vez de perguntar QUAL provider é —
-   * que é justamente o que o lint de canal proíbe fora daqui.
-   *
-   * A URL devolvida costuma ser ASSINADA E TEMPORÁRIA (no WhatsApp, ~9 dias
-   * medidos). Quem chama deve BAIXAR e persistir, nunca guardar a URL.
    */
   fetchProfilePictureUrl?(input: ChannelTenantScope & {
     sessionRef: string;
@@ -365,70 +218,22 @@ export interface ChannelAdapter {
 
   /**
    * Todas as formas sob as quais ESTE canal pode ter registrado a MESMA mensagem
-   * que acabou de ser enviada — para reconhecer o eco do próprio envio quando ele
-   * volta pelo webhook.
-   *
-   * Existe porque alguns canais são assimétricos: a resposta do envio e o
-   * webhook do eco trazem pontas diferentes do mesmo identificador, e comparar
-   * as duas strings direto nunca casa. Que formas são essas é conhecimento do
-   * canal, não de quem envia — por isso mora aqui e não no handler, que é
-   * justamente o que o lint de canal impede.
-   *
-   * OPCIONAL: um canal simétrico (mesmo id nos dois lados) não implementa, e
-   * quem chama cai no próprio `externalId`.
+   * que acabou de ser enviada — para reconhecer o eco do próprio envio quando ele …
    */
   echoExternalIds?(input: { externalId: string; recipient: string }): string[];
 
   /**
    * A forma CANÔNICA de gravar `messages.external_id` de uma mensagem que este
-   * canal acabou de aceitar — a mesma que o `unique (organization_id,
-   * external_id)` usa para recusar a segunda linha.
-   *
-   * Existe porque a resposta de envio e o webhook do eco podem devolver PONTAS
-   * DIFERENTES do mesmo id (a cauda × o id completo, no WhatsApp). Gravar um
-   * lado numa forma e o outro noutra é o defeito da issue #196: os dois lados
-   * escrevem strings diferentes do mesmo identificador, o unique fica mudo e a
-   * janela entre o `SELECT` do dedup e o `INSERT` nasce a segunda linha com a
-   * mesma frase. Normalizar no PONTO DE ESCRITA fecha a janela sem migration e
-   * sem backfill — quem lê (`handleAck`, `echoExternalIds`) já procura as duas
-   * formas.
-   *
-   * É conhecimento do CANAL, não de quem envia — por isso mora aqui e não no
-   * handler, que é justamente o que o lint de canal impede.
-   *
-   * OPCIONAL: um canal cujo id já é único e simétrico não implementa, e quem
-   * chama grava o `externalId` exatamente como veio.
+   * canal acabou de aceitar — a mesma que o `unique (organization_id …
    */
   canonicalExternalId?(externalId: string): string;
 
-  /**
-   * O telefone por trás de um identificador opaco, quando o canal souber.
-   *
-   * OPCIONAL: nem todo canal tem identidade opaca, e nem todo que tem sabe
-   * traduzir. `null` significa "ainda não sei" — não "não existe" —, então quem
-   * chama pode tentar de novo depois sem tratar como erro.
-   *
-   * Existe porque um contato identificado só por id opaco fica sem número na
-   * tela, e o atendente não sabe para quem está falando. Quem pergunta não
-   * precisa saber QUAL canal traduz: testa a presença do método.
-   */
+  /** O telefone por trás de um identificador opaco, quando o canal souber. */
   resolvePhoneForIdentity?(
     input: ChannelTenantScope & { sessionRef: string; identity: string },
   ): Promise<string | null>;
 
-  /**
-   * O nome salvo na agenda do aparelho ligado a este canal, e o apelido do perfil.
-   *
-   * OPCIONAL: nem todo canal tem agenda. `null` significa que a pergunta nem
-   * saiu (transporte fora, canal sem o método). Um objeto com os dois campos
-   * nulos significa que o canal respondeu e não tinha nome — quem chama
-   * carimba e tenta de novo depois, em vez de perguntar a mesma pessoa para
-   * sempre.
-   *
-   * `agenda` é o nome que o dono do número GRAVOU no celular. `perfil` é o
-   * apelido que a própria pessoa pôs no WhatsApp. Quem chama não precisa saber
-   * QUAL canal guarda a agenda: testa a presença do método.
-   */
+  /** O nome salvo na agenda do aparelho ligado a este canal, e o apelido do perfil. */
   resolveAddressBookName?(
     input: ChannelTenantScope & {
       sessionRef: string;
@@ -439,16 +244,7 @@ export interface ChannelAdapter {
 
   /**
    * O número, em dígitos, pelo qual este canal REGISTRA um telefone — `null`
-   * quando não souber, quando o número não existir ou quando só houver
-   * identidade opaca.
-   *
-   * Existe porque o cadastro guarda o celular brasileiro COM o nono dígito e o
-   * WhatsApp registra muito deles SEM. Quem precisa do endereço exato fora do
-   * envio de mensagem — a chamada de voz, que disca por dígitos e não pergunta
-   * nada a ninguém — pede aqui, testando a presença do método em vez de
-   * perguntar QUAL provider é.
-   *
-   * OPCIONAL: só implementa quem consegue perguntar à plataforma.
+   * quando não souber, quando o número não existir ou quando só houver …
    */
   resolveRegisteredPhone?(
     input: ChannelTenantScope & { sessionRef: string; phone: string },
@@ -457,93 +253,28 @@ export interface ChannelAdapter {
   /**
    * O telefone TEM conta nesta plataforma? Pergunta sem enviar nada — a
    * prospecção a faz antes de abordar uma empresa (`lib/prospecting/whatsapp.ts`).
-   *
-   * TRÊS respostas, e a terceira é a que importa: `true`/`false` é o que a
-   * plataforma disse; `null` é "não deu para saber" (transporte fora, sessão
-   * caindo). Quem chama NUNCA lê `null` como "não tem" — descartaria uma empresa
-   * porque o servidor piscou. É por isso que não reaproveita
-   * `resolveRegisteredPhone`, que devolve `null` também para "não existe" e para
-   * quem só tem identidade opaca (que TEM conta).
-   *
-   * OPCIONAL: só implementa quem consegue perguntar à plataforma; quem chama
-   * testa a presença (ou usa `provedoresQueConferemNumero`), nunca o nome.
    */
   numeroTemConta?(
     input: ChannelTenantScope & { sessionRef: string; phone: string },
   ): Promise<boolean | null>;
 
-  /**
-   * Gestão das definições aprovadas — criar, editar, apagar.
-   *
-   * OPCIONAL pelo mesmo motivo dos dois métodos acima: nem todo canal expõe
-   * isso, e quem chama testa a presença em vez de perguntar QUAL provider é.
-   * A capability `canManageTemplates` é a resposta declarativa da mesma
-   * pergunta, para quem precisa decidir ANTES de ter um adapter em mãos (uma
-   * tela, por exemplo).
-   *
-   * O adapter continua burro: traduz formato e devolve o que a plataforma
-   * disse. Ele NÃO decide se um template é válido, não espelha no banco e não
-   * conhece `contract_hash` — isso é de quem sincroniza.
-   */
+  /** Gestão das definições aprovadas — criar, editar, apagar. */
   templates?: ChannelTemplateOps;
 
   /**
    * Reporta uma venda à plataforma de anúncios PELO CANAL, quando o canal
-   * intermediado já tem a ponte configurada do lado dele (o conjunto de dados
-   * da plataforma ligado ao número, na tela do provedor).
-   *
-   * Existe porque, nesse arranjo, quem guarda o vínculo com o anúncio é o
-   * canal: o CRM não precisa de token nem de dataset próprios para a venda
-   * chegar. Quem chama (`lib/conversoes/`, via `conversao-pelo-canal.ts`) testa
-   * a presença do método em vez de perguntar QUAL provider é — o lint de canal
-   * proíbe o nome fora daqui.
-   *
-   * NUNCA lança: devolve o desfecho classificado. A diferença entre "tente de
-   * novo" e "precisa de gente" é do canal, que é quem lê a resposta crua.
+   * intermediado já tem a ponte configurada do lado dele (o conjunto de dados …
    */
   reportConversion?(input: ChannelConversionInput): Promise<ChannelConversionResult>;
 
-  /**
-   * Acende o "digitando…" na conversa do cliente.
-   *
-   * Existe porque o agente de IA responde no instante em que o modelo termina,
-   * e isso é inconfundivelmente robótico do lado de quem recebe. O conserto tem
-   * duas metades — esperar um tempo proporcional ao texto (que é de quem envia,
-   * e vale em qualquer canal) e MOSTRAR que está digitando (que é do canal, e é
-   * esta). Ver `lib/agent-engine/agent/atraso-humano.ts`.
-   *
-   * OPCIONAL como os demais: canal que não sabe sinalizar presença não
-   * implementa, e quem chama testa a presença do método em vez de perguntar
-   * QUAL provider é. Sem ele o cliente ainda ganha a espera — que é a parte do
-   * conserto que carrega o valor.
-   *
-   * LANÇA quando o transporte recusa, e é de propósito: a decisão de engolir é
-   * de quem chama (o indicador é decoração; a mensagem é o produto), e engolir
-   * aqui esconderia de todo chamador futuro que a chamada nem chega.
-   *
-   * `inboundExternalId` é o `messages.external_id` da última mensagem que o
-   * cliente mandou nesta conversa, ou `null` quando não há. Há canal que não
-   * acende presença por conversa, e sim "respondendo a esta mensagem" — o
-   * oficial é assim, e sem o id ele não tem o que sinalizar. Quem não precisa
-   * ignora o campo.
-   */
+  /** Acende o "digitando…" na conversa do cliente. */
   signalTyping?(input: ChannelTenantScope & {
     sessionRef: string;
     recipient: string;
     inboundExternalId: string | null;
   }): Promise<void>;
 
-  /**
-   * Troca o texto de uma mensagem que o próprio atendente já enviou.
-   *
-   * `externalId` é o que o CRM gravou (`messages.external_id`); `recipient` é o
-   * endereço de `resolveRecipient`, ou `null` quando não há. Como o canal monta
-   * o id completo a partir dos dois é conhecimento dele, não da rota. Lança
-   * `recipient_unavailable` quando não dá para endereçar a mensagem.
-   *
-   * OPCIONAL como os demais: a tela pergunta `alteraMensagemEnviada` e a rota
-   * testa a presença do método em vez de perguntar QUAL provider é.
-   */
+  /** Troca o texto de uma mensagem que o próprio atendente já enviou. */
   editMessage?(input: ChannelTenantScope & {
     sessionRef: string;
     recipient: string | null;
@@ -569,63 +300,15 @@ export interface ChannelAdapter {
   /**
    * Publica uma IMAGEM no Status do número (#3397) — o recado que some em 24h,
    * visível só para o público escolhido.
-   *
-   * Existe porque Status NÃO é mensagem: não tem destinatário, não abre
-   * conversa, não entra no histórico de ninguém e não aceita texto solto. Quem
-   * publica escolhe um PÚBLICO — a lista de telefones ou o número inteiro —, e
-   * quem sabe montar esse endereço é o canal, não a feature. Antes disto a
-   * publicação existia como chamada direta ao provedor, fora do seam, e por
-   * isso (a) só funcionava no transporte que ela nomeava e (b) não passava
-   * pelas mesmas travas dos outros envios.
-   *
-   * OPCIONAL como os demais: o Status é do WhatsApp, não do produto. Quem não
-   * publica Status não implementa e a capability `statusUpdates` responde
-   * `false` — quem chama pergunta a ela (ou testa a presença deste método) em
-   * vez de perguntar QUAL provider é, que é o que o lint de canal proíbe.
-   *
-   * LANÇA quando o transporte recusa: aqui não há mensagem de cliente para
-   * salvar, então falha silenciosa seria pior — o operador acharia que a peça
-   * foi ao ar.
-   *
-   * `incerto: true` é o terceiro desfecho, e não cabe em "saiu" nem em "recusou":
-   * o transporte não deu resposta legível, e a publicação pode estar em curso do
-   * outro lado. Lançar aqui liberaria a chave de idempotência, e o retry
-   * publicaria em dobro.
    */
   publishStatus?(input: PublishStatusInput): Promise<{ externalId: string | null; incerto?: true }>;
 
-  /**
-   * A conexão está de pé AGORA? Pergunta feita ao transporte, não ao banco.
-   *
-   * Existe porque o banco guarda o último estado que alguém CONTOU, e a falha
-   * que mais dói é justamente a que ninguém conta: o transporte cai, para de
-   * mandar evento, e a coluna segue dizendo `WORKING` para sempre. Silêncio e
-   * saúde ficam idênticos — foi assim que uma desconexão real passou horas
-   * despercebida, descoberta só quando o dono foi olhar por conta própria.
-   *
-   * `reachable: false` NÃO é o mesmo que o canal estar desconectado: significa
-   * que não deu para perguntar (transporte fora do ar, rede caída). A diferença
-   * importa porque a ação é outra — reiniciar o serviço, não escanear um QR — e
-   * porque sobrescrever o status com um erro de rede transitório trocaria uma
-   * informação boa por ruído.
-   *
-   * OPCIONAL como os demais: canal sem sessão para consultar não implementa, e
-   * quem chama testa a presença em vez de perguntar QUAL provider é.
-   */
+  /** A conexão está de pé AGORA? Pergunta feita ao transporte, não ao banco. */
   checkHealth?(input: ChannelTenantScope & { sessionRef: string }): Promise<ChannelHealth>;
 
   /**
    * Uma PÁGINA da agenda de contatos do APARELHO pareado — o que o número da
-   * empresa salvou no celular (`limit`/`offset`, com ordenação fixa lá dentro
-   * para o offset não pular nem repetir linha).
-   *
-   * Existe porque a agenda mora no APARELHO, não no CRM: ler pede um endpoint
-   * do transporte, e quem não conversa com um aparelho de verdade não tem o
-   * que ler. A tela pergunta a capability `phonebook` antes de oferecer o
-   * gesto; quem executa testa a presença do método em vez de perguntar QUAL
-   * provider é — o que o lint de canal proíbe fora daqui.
-   *
-   * OPCIONAL como os demais: canal sem agenda não implementa.
+   * empresa salvou no celular (`limit`/`offset`, com ordenação fixa lá dentro …
    */
   listPhonebook?(input: ChannelTenantScope & {
     sessionRef: string;
@@ -642,39 +325,8 @@ export interface ChannelAdapter {
   /**
    * Envia uma DEFINIÇÃO APROVADA — o único caminho de volta quando a janela de
    * 24h fechou.
-   *
-   * Existe porque o envio de template não passava pelo seam: `_handler.ts`
-   * desviava `type:'template'` para uma função que lê `META_PHONE_NUMBER_ID` e
-   * `META_SYSTEM_USER_TOKEN` do ambiente e fala com a Graph API. Medido: com os
-   * três canais configurados, template de QUALQUER um saía pelo número da Meta,
-   * com o token da Meta. Para o canal intermediado isso não é "falha de envio":
-   * é a mensagem saindo pelo número ERRADO, para o cliente certo.
-   *
-   * `providerConversationId` vem junto porque alguns canais abrem a conversa e
-   * mandam o template no MESMO pedido quando ainda não há thread — e reaproveitam
-   * a thread quando já há.
-   *
-   * OPCIONAL como os demais: quem não implementa continua pelo caminho antigo,
-   * e quem chama testa a presença em vez de perguntar QUAL provider é.
    */
-  /**
-   * Baixa a mídia que o cliente MANDOU, para persistir os bytes.
-   *
-   * Existe porque `workers/media-persist-worker.ts` chamava `fetchWahaMedia`
-   * fixo: a mídia recebida por qualquer outro canal era gravada como linha SEM
-   * bytes, e o atendente via "imagem" sem imagem. Medido em produção: 423
-   * persistências no canal por QR, ZERO no intermediado.
-   *
-   * O worker não pode perguntar QUAL canal é — o invariante 1 proíbe, e o
-   * `lint:channels` reprova. Ele pede o adapter e chama isto.
-   *
-   * A URL é ponteiro para algo que EXPIRA e quase nunca é pública: um canal
-   * assina com Bearer, outro resolve host próprio. O que cada um faz é
-   * conhecimento do canal, não de quem persiste.
-   *
-   * OPCIONAL: canal sem mídia de entrada não implementa, e quem chama testa a
-   * presença em vez de perguntar quem é.
-   */
+  /** Baixa a mídia que o cliente MANDOU, para persistir os bytes. */
   fetchInboundMedia?(input: ChannelTenantScope & {
     sessionRef: string;
     /** A URL como o provider a anunciou. Cada canal sabe o que fazer com ela. */
@@ -694,9 +346,7 @@ export interface ChannelAdapter {
     values: Record<string, string>;
     /**
      * O contrato que o pré-voo conferiu (`conferirDefinicao`), quando o espelho
-     * tem a definição. O transporte que precisa ORDENAR os valores — modelo
-     * nomeado, texto do cabeçalho, sufixo de link de botão — lê a ordem daqui.
-     * `null`/ausente: modelo fora do espelho, e vale a ordem numérica das chaves.
+     * tem a definição.
      */
     contrato?: TemplateContract | null;
   }): Promise<{ externalId: string | null }>;
@@ -745,30 +395,19 @@ export interface ChannelTemplateOps {
   ): Promise<ChannelTemplate>;
   /**
    * Edição é PARCIAL e limitada pela plataforma: nome, idioma e categoria de um
-   * template já aprovado normalmente não mudam — o que se edita é o corpo, e a
-   * edição joga o template de volta para revisão. Quem chama não precisa saber
-   * disso; a plataforma recusa e o erro sobe com o código dela.
+   * template já aprovado normalmente não mudam — o que se edita é o corpo, e a …
    */
   update(input: ChannelTenantScope & {
     sessionRef: string;
     name: string;
     /**
      * OBRIGATÓRIO: com variantes de idioma, o PATCH por nome do provedor
-     * intermediado exige `language` no corpo (changelog de 28/08/2026) — sem ele
-     * a chamada falha, ou pior, edita a variante errada. Um modelo sem variantes
-     * aceita o idioma que ele tem, então mandar sempre é o caminho sem armadilha.
+     * intermediado exige `language` no corpo (changelog de 28/08/2026) — sem ele …
      */
     language: string;
     patch: Partial<Pick<ChannelTemplateDraft, "components" | "category">>;
   }): Promise<ChannelTemplate>;
-  /**
-   * ⚠️ `language` é OBRIGATÓRIO aqui por segurança, não por exigência da API:
-   * no provedor intermediado, DELETE por nome SEM idioma apaga TODAS as
-   * variantes (changelog de 28/08/2026). A assinatura obriga quem chama (a
-   * gestão de modelos da tela, `lib/channels/gestao-de-modelos.ts`) a dizer
-   * QUAL variante morre — apagar todas de uma vez é decisão que merece um
-   * método próprio, não um parâmetro esquecido.
-   */
+  /** ⚠️ `language` é OBRIGATÓRIO aqui por segurança, não por exigência da API: */
   remove(
     input: ChannelTenantScope & { sessionRef: string; name: string; language: string },
   ): Promise<void>;

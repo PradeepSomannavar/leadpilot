@@ -2,19 +2,7 @@ export type NotificationPermissionState = NotificationPermission | "unsupported"
 
 const ALERTS_ENABLED_KEY = "alerts.enabled";
 
-/**
- * ASSINATURA DA PERMISSÃO — para `useSyncExternalStore`.
- *
- * Existe porque `Notification.permission` é um valor externo ao React que só o
- * CLIENTE conhece, e ler isso num `useEffect` cria uma janela: o primeiro render
- * usa um chute (`"default"`), o efeito corrige depois do paint, e entre os dois
- * a tela mostra um controle habilitado que vai desabilitar sozinho.
- *
- * `useSyncExternalStore` lê no próprio render e reconcilia logo após a
- * hidratação — sem o chute, e sem a janela. Ele exige um `subscribe`, e é o que
- * estas duas funções são: a permissão não emite evento próprio confiável em
- * todos os navegadores, então quem a muda (`requestPermission`) avisa.
- */
+/** ASSINATURA DA PERMISSÃO — para `useSyncExternalStore`. */
 type OuvinteDePermissao = () => void;
 const ouvintes = new Set<OuvinteDePermissao>();
 

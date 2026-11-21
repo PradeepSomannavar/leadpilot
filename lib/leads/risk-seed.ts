@@ -9,52 +9,9 @@ import { sinceDoBucket } from "@/lib/leads/risk-since";
 /**
  * A ESTREIA do estado de risco: grava o que JÁ existe, sem mentir sobre quando
  * aconteceu e sem deixar o acervo absolvido por decreto de migração.
- *
- * Três decisões, e cada uma responde a um jeito específico de errar:
- *
- *  1. ZERO ATIVIDADE DE TIMELINE. Os negócios do acervo esfriaram há dias;
- *     emitir "esfriou agora" para cada um encheria a linha do tempo de eventos
- *     falsos, e falso na superfície que promete contar a vida do negócio é pior
- *     que ausência. Da estreia em diante, só TRAVESSIA REAL emite.
- *
- *  2. `since` NO PASSADO (ver `risk-since.ts`). Com `since = now`, o histórico
- *     diria para sempre que cinquenta negócios esfriaram no mesmo minuto.
- *
- *  3. UM item de caixa agregado, com dono e AÇÃO NOMEADA — não cinquenta itens,
- *     e não zero. O `event_log` sozinho é rastro de máquina: registra que
- *     aconteceu e não coloca ninguém para agir. Cinquenta itens seriam ruído
- *     equivalente a nenhum. "Revise os N e decida quais encerrar" é trabalho.
- *
- * ⚠️ A CLASSIFICAÇÃO VEM DE `classifyRisk`, nunca de SQL reescrito aqui. O radar
- * (`/api/v1/leads/at-risk`), o card e este seed têm de dizer a MESMA coisa sobre
- * o mesmo negócio; uma segunda definição de "esfriando" começaria idêntica e
- * divergiria no primeiro ajuste de janela — e a divergência apareceria como
- * "o card diz uma coisa e o radar diz outra", que ninguém consegue depurar.
  */
 
-/**
- * ⚠️ `detected_at` NÃO É ENVIADO — vem do default `now()` do BANCO.
- *
- * ⚠️ DOIS RELÓGIOS NA MESMA DECISÃO É DEFEITO, e este custou uma quebra real: o
- * `since` deriva de `last_activity_at`, que o trigger carimba com o `now()` do
- * BANCO; o `detected_at` vinha de `new Date()`, que é o relógio do PROCESSO.
- * Medido nesta máquina: o banco está 2 SEGUNDOS à frente. Um negócio tocado no
- * instante anterior à passada do worker produzia `since > detected_at` e o
- * INSERT morria em `crm_lead_risk_states_since_no_passado` — o worker inteiro
- * abortava por causa de dois segundos.
- *
- * A constraint estava CERTA: ela pegou a incoerência que eu não teria visto.
- * O conserto é ancorar os dois no MESMO relógio, e ele é o do banco, porque é o
- * banco que carimba os fatos com que a decisão é tomada. `since` já era do
- * banco (deriva de `last_activity_at`); `detected_at` passa a ser também, por
- * omissão.
- *
- * O relógio do processo continua CLASSIFICANDO (o `now` de `classifyRisk`), e
- * isso é aceitável por uma razão que vale escrever: a classificação compara
- * JANELAS DE HORAS, onde segundos não mudam bucket. O `CHECK` compara INSTANTES,
- * onde mudam. Grandezas diferentes toleram precisões diferentes — e confundir as
- * duas foi exatamente o defeito.
- */
+/** ⚠️ `detected_at` NÃO É ENVIADO — vem do default `now()` do BANCO. */
 /** Um negócio classificado AGORA — o que o seed grava e o worker compara. */
 export interface EstadoCalculado {
   leadId: string;
@@ -80,19 +37,7 @@ interface LeadRow {
   created_at: string | null;
 }
 
-/**
- * O estado de risco de cada negócio aberto da org, AGORA.
- *
- * Compartilhada entre o seed (que grava tudo, uma vez) e o observador de
- * travessia (que compara com o gravado). Extraída e não copiada porque uma
- * segunda definição de "esfriando" começaria idêntica e divergiria no primeiro
- * ajuste de janela — e a divergência apareceria para o usuário como "o card diz
- * uma coisa e o radar diz outra", que ninguém consegue depurar.
- *
- * Devolve também `semRelogio`: negócio sem `last_activity_at` E sem `created_at`
- * fica de FORA e é CONTADO. Chutar `now` o marcaria como recém-tocado e o
- * esconderia do radar para sempre — buraco silencioso no lugar de buraco visível.
- */
+/** O estado de risco de cada negócio aberto da org, AGORA. */
 export async function calculaBucketsAtuais(
   admin: SupabaseClient,
   organizationId: string,
@@ -129,8 +74,7 @@ async function coletaEClassifica(
   }
 
   // "em voo" = a IA prometeu voltar. Sem isto, um negócio com follow-up agendado
-  // entraria como `critico` na estreia e apareceria como abandono — o oposto do
-  // que ele é. A fonte é a mesma que o radar usa.
+  // entraria como `critico` na estreia e apareceria como abandono — o oposto do …
   const contactIds = [...new Set(leads.map((l) => l.contact_id).filter((c): c is string => !!c))];
   const followupPorContato = new Set<string>();
   if (contactIds.length > 0) {
@@ -179,8 +123,7 @@ async function coletaEClassifica(
       contactId: l.contact_id,
       bucket,
       // O MESMO `now` que classificou. Um `new Date()` aqui seria um segundo
-      // relogio dentro da mesma passada, e a diferenca entre os dois e
-      // exatamente o tipo de deriva que ja violou a constraint antes.
+      // relogio dentro da mesma passada, e a diferenca entre os dois e …
       since: sinceDoBucket(bucket, lastActivityAt, window, now),
       coldHours: window.coldHours,
     });
@@ -206,8 +149,7 @@ export async function semeiaEstadosDeRisco(
 
   if (linhas.length > 0) {
     // `upsert` e não `insert`: a estreia tem de poder ser re-executada sem
-    // duplicar nem quebrar — quem rodar duas vezes por engano não pode ficar
-    // com metade do acervo gravado e um erro na tela.
+    // duplicar nem quebrar — quem rodar duas vezes por engano não pode ficar …
     const { error } = await admin
       .from("crm_lead_risk_states")
       .upsert(linhas, { onConflict: "lead_id" });
@@ -228,16 +170,6 @@ export async function semeiaEstadosDeRisco(
 
   // E o item humano. Só nasce se houver o que revisar (caixa com item de zero
   // negócios é a definição de ruído) e SÓ SE JÁ NÃO HOUVER UM ABERTO.
-  //
-  // A segunda guarda não é teórica: a primeira versão era idempotente nos
-  // ESTADOS (upsert por lead) e não no ITEM, então rodar o seed duas vezes —
-  // que o script permite e a doutrina exige — criava dois agregados. Um item
-  // que se duplica ao ser reprocessado é a mesma praga que ele existe para
-  // evitar: a caixa vira lista de avisos repetidos e o operador para de abrir.
-  //
-  // A checagem é por `status = 'open'`: item já resolvido NÃO bloqueia um novo.
-  // Se o operador revisou o acervo e fechou o item, um acervo novo merece
-  // convite novo — bloquear por item fechado esconderia trabalho real.
   let itemDeCaixaId: string | null = null;
   const { data: jaAberto } = await admin
     .from("agent_inbox_items")

@@ -1,9 +1,4 @@
-/**
- * Zod schema for `GET /api/v1/audit` query params (EPIC-10 wave 1).
- *
- * Cursor format: base64url(`{created_at}|{id}`) — keyset pagination over
- * (created_at DESC, id DESC). Opaque to clients.
- */
+/** Zod schema for `GET /api/v1/audit` query params (EPIC-10 wave 1). */
 import { z } from "zod";
 
 export const auditQuerySchema = z.object({

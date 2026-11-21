@@ -1,14 +1,6 @@
 /**
  * Leitura paginada do MySQL. A montagem do SELECT e o vocabulário de filtros são
- * os de `lib/external-db/montagem.ts` (comuns aos motores); aqui só a sintaxe do
- * MySQL, o `execute` e o formato do binário (`0x…`).
- *
- * `executarReceitaMysql` roda o SQL já montado pela receita (placeholders `?`),
- * dentro da mesma armadura do `lerTabelaMysql`: transação `START TRANSACTION
- * READ ONLY` + timeouts refeitos a cada empréstimo (`consultarMysql`,
- * `dialetos/mysql/conexao.ts:143`), serialização com prefixo `0x`, corte em
- * `limiteMax` e teto de bytes da conexão (`max_response_bytes`, com
- * `truncado: true` quando corta).
+ * os de `lib/external-db/montagem.ts` (comuns aos motores);
  */
 import { LeituraInvalidaError, SINTAXE_MYSQL, montarConsultaCom, serializarLinha } from "../../montagem";
 import type { ResultadoDeLeitura } from "../../leitura";
@@ -36,8 +28,7 @@ export async function lerTabelaMysql(
 
 /**
  * Executa uma receita pronta: o SQL já vem montado com placeholders `?` e os
- * valores ligados. Não monta nada — só executa, serializa, corta e trunca por
- * bytes da conexão.
+ * valores ligados.
  */
 export async function executarReceitaMysql(
   pool: PoolMysql,

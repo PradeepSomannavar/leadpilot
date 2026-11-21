@@ -146,8 +146,7 @@ function projetarEvidencia(row: LinhaDeAgendamento): EvidenciaDeAgendamento {
 
 /**
  * Confere o recibo atual antes da revisão (inclusive replay de idempotência).
- * A leitura usa service role: filtra organização/contato E o tipo relacionado.
- * Mudança de estado, horário ou revisão descarta o recibo inteiro; nunca regrava.
+ * A leitura usa service role:
  */
 export async function conferirRecibosDeAgendamento(
   db: SupabaseClient,
@@ -199,11 +198,6 @@ export interface AgendaDaRevisao {
 /**
  * Reserva feita em turno anterior não deixa recibo neste turno. Com evidência
  * comercial na revisão, a confirmação fiel dela era vetada (21 de 24 no #3205).
- *
- * O motor lê pelo `pool`, que ignora RLS: os filtros de organização e contato
- * deste SQL são a guarda, e `comprovaReserva` os confere de novo em cada linha.
- * Revisão e datas saem como JSON: o driver devolveria bigint como texto e
- * timestamptz como Date, e `linhaSchema` descartaria toda linha em silêncio.
  */
 export async function lerReservasConfirmadasDoContato(
   db: Queryable,
@@ -240,15 +234,7 @@ export async function lerReservasConfirmadasDoContato(
   return { evidencias, parcial: rows.length > MAXIMO_DE_RESERVAS_NA_REVISAO };
 }
 
-/**
- * Uma fonte por revisão, nunca as duas.
- *
- * O turno que tocou na agenda fica só com o recibo: a mutação começa antes de
- * aparecer no banco, e uma leitura em voo comprovaria a reserva que está sendo
- * cancelada. Sem evidência comercial o prompt padrão não veta a confirmação
- * (0 de 6 no #3205), e levar a agenda trocaria o prompt de toda conversa de quem
- * tem reserva.
- */
+/** Uma fonte por revisão, nunca as duas. */
 export async function lerAgendaDaRevisao(
   admin: SupabaseClient,
   db: Queryable,

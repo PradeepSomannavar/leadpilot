@@ -1,31 +1,4 @@
-/**
- * ENDEREÇO NO MEIO DO TEXTO — o que é link e o que é texto (#4576).
- *
- * ─── Por que existe ─────────────────────────────────────────────────────────
- * O corpo da mensagem do Inbox sempre foi UMA string dentro de um `<p>`: no
- * WhatsApp o endereço é clicável, aqui não era. A saída óbvia — montar HTML e
- * jogar em `dangerouslySetInnerHTML` — está proibida: o corpo vem do cliente
- * (e do provedor), é o dado mais hostil que a tela recebe. Este módulo NÃO
- * produz marcação: devolve PEDAÇOS, e quem monta a âncora é o React, com o
- * `href` que passou pela régua de protocolo abaixo. Texto que não é endereço
- * sai byte a byte como entrou — espaço, quebra de linha e `<b>` inclusive.
- *
- * ─── A régua de protocolo é a segurança ────────────────────────────────────
- * Só `http:` e `https:` viram âncora. `javascript:`, `data:`, `vbscript:`,
- * `file:` e qualquer outro esquema não casam no candidato e, mesmo que
- * casassem, o `href` é revalidado por `new URL` — duas barreiras, porque a
- * segunda continua valendo se alguém afrouxar a primeira.
- *
- * ─── Formas aceitas ────────────────────────────────────────────────────────
- *   1. `https://…` / `http://…`      → href igual ao texto;
- *   2. `www.…` sem protocolo         → href com `https://`;
- *   3. domínio solto com TLD conhecido (`loja.exemplo.com.br`) → `https://`.
- *
- * A forma 3 tem lista FECHADA de TLD: sem ela, `contrato.pdf`, `v1.2.3` e
- * `reunião.amanhã` virariam link — o relato é sobre endereço, e falso link é
- * pior que link faltando. E-mail (`contato@empresa.com`) não casa porque a
- * fronteira recusa o `@` colado à esquerda.
- */
+/** ENDEREÇO NO MEIO DO TEXTO — o que é link e o que é texto (#4576). */
 
 /** Um pedaço do texto: literal, ou endereço já com o `href` resolvido. */
 export interface ParteDoTexto {
@@ -73,12 +46,7 @@ const TLDS = [
   "xyz",
 ].join("|");
 
-/**
- * Candidato a endereço. As três alternativas estão em ordem de especificidade:
- * quem começa com esquema ou `www.` é consumido pela primeira, e a terceira só
- * pega domínio solto cujo TLD está na lista — com caminho opcional, porque
- * `loja.exemplo.com.br/pedido/9` é um endereço inteiro, não só o host.
- */
+/** Candidato a endereço. As três alternativas estão em ordem de especificidade: */
 const CANDIDATO = new RegExp(
   `(?:https?:\\/\\/|www\\.)[^\\s<>"'\`]+` +
     `|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:${TLDS})(?![a-z0-9.-])` +
@@ -101,11 +69,7 @@ function contar(texto: string, alvo: string): number {
   return total;
 }
 
-/**
- * Devolve o endereço sem a pontuação que pertence à FRASE, não a ele:
- * `https://x.com/a.` → `https://x.com/a`, `(https://x.com/a)` → sem o `)`,
- * mas `.../Foo_(bar)` mantém o parêntese porque ele está aberto dentro do link.
- */
+/** Devolve o endereço sem a pontuação que pertence à FRASE, não a ele: */
 function semPontuacaoDaFrase(bruto: string): string {
   let fim = bruto.length;
   while (fim > 0) {
@@ -127,14 +91,7 @@ function semPontuacaoDaFrase(bruto: string): string {
   return bruto.slice(0, fim);
 }
 
-/**
- * `href` do endereço, ou `null` quando ele não é navegável.
- *
- * `www.` e domínio solto ganham `https://`. O valor devolvido é o TEXTO
- * original (com o esquema acrescentado), não o `URL.toString()` — o `toString`
- * acrescenta `/` no fim e a bolha passaria a mostrar um endereço que ninguém
- * escreveu.
- */
+/** `href` do endereço, ou `null` quando ele não é navegável. */
 export function hrefDoEndereco(endereco: string): string | null {
   const comEsquema =
     /^(?:www\.|[a-z0-9-]+\.)/i.test(endereco) && !/^https?:\/\//i.test(endereco)
@@ -156,8 +113,7 @@ export function hrefDoEndereco(endereco: string): string | null {
 
 /**
  * Parte o texto em pedaços de texto e endereços. O que não é endereço sai
- * intacto e na ordem original; a concatenação de `parte.texto` é SEMPRE igual
- * ao texto de entrada (é o que garante que a bolha não reformata nada).
+ * intacto e na ordem original;
  */
 export function partesComLinks(texto: string): ParteDoTexto[] {
   if (!texto) return [];

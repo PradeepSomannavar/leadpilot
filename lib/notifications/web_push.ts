@@ -48,8 +48,7 @@ async function membrosAtivos(
 
 /**
  * As inscrições da organização que calaram este tipo de aviso
- * (`push_subscriptions.tipos_calados`). Falha de leitura devolve o conjunto
- * vazio: um aviso a mais incomoda, um a menos deixa cliente sem resposta.
+ * (`push_subscriptions.tipos_calados`).
  */
 async function inscricoesQueCalaram(
   admin: Admin,
@@ -70,14 +69,7 @@ async function inscricoesQueCalaram(
 
 /**
  * O FUNIL: todo push do produto sai daqui, e só daqui (vigiado por
- * `tests/unit/push-sai-so-pelo-funil.test.ts`). Só sai para inscrições de quem
- * tem vínculo ativo na organização (e o papel mínimo, quando pedido), e só para
- * serviço de push conhecido (`servicos-de-push.ts`). Aparelho que calou o tipo
- * do aviso (`payload.tipo`) não recebe. A regra de host mora no
- * envio, não só na rota de inscrição: vale para toda linha gravada, qualquer
- * que seja a origem. O conteúdo segue a opção da empresa sobre o que aparece
- * com a tela bloqueada (`./tela-bloqueada.ts`). Inscrição morta (404/410) é
- * apagada.
+ * `tests/unit/push-sai-so-pelo-funil.test.ts`).
  */
 async function enviarAsInscricoes(
   admin: Admin,
@@ -172,16 +164,7 @@ export async function enviarPushAoUsuario(
   return enviarPushDaOrg(organizationId, payload, { soUsuario: userId });
 }
 
-/**
- * Push de mensagem recebida: só às inscrições de quem PODE VER a conversa.
- *
- * Quem decide é `fn_can_view_conversation` (a RLS de `conversations`), avaliada
- * para cada inscrito por `fn_push_inscricoes_que_veem_a_conversa` — a regra não
- * é repetida aqui. Falha na leitura não envia a ninguém.
- *
- * `soUsuarios` é a lista de quem DEVE ser avisado (`./destinatarios-da-mensagem.ts`);
- * ela só estreita o conjunto, nunca alarga além de quem pode ver.
- */
+/** Push de mensagem recebida: só às inscrições de quem PODE VER a conversa. */
 export async function enviarPushAQuemVeAConversa(
   organizationId: string,
   conversationId: string,
@@ -220,25 +203,7 @@ export type TextosDaEtapa = {
   semValor: PushPayload;
 };
 
-/**
- * Push da etapa que avisa, decidido por DESTINATÁRIO (#3981).
- *
- * O aviso vai à mesma audiência de sempre (todo membro ativo que alcança
- * `papelMinimo`), mas não com o mesmo texto: quem decide é `fn_can_view_lead`,
- * avaliada por inscrito em `fn_push_inscricoes_que_veem_o_negocio` — a régua de
- * negócio que a RLS de `crm_leads` já usa. Nenhuma cópia dela mora aqui.
- *
- *   - quem VÊ o negócio e vê a organização inteira (gestão) → `ampla`, com o
- *     valor e a soma do dia, que é um número da organização;
- *   - quem VÊ o negócio mas só a própria carteira (o dono fora do «Todos veem
- *     tudo») → `daCarteira`, com o valor do negócio e sem a soma do dia. A soma
- *     organizacional que ele não veria na tela não vai no bolso dele;
- *   - quem NÃO vê o negócio → `semValor`, a frase fixa de antes. O aviso
- *     continua chegando (alguém precisa atender), sem a carteira alheia.
- *
- * Falha ao perguntar quem vê: o aviso sai como antes da #3981 — `semValor` para
- * todos, valor para ninguém. Na dúvida o push diz menos, nunca mais.
- */
+/** Push da etapa que avisa, decidido por DESTINATÁRIO (#3981). */
 export async function enviarPushDaEtapaAQuemVeONegocio(
   organizationId: string,
   leadId: string,

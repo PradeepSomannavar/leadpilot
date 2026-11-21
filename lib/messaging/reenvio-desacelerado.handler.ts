@@ -1,44 +1,4 @@
-/**
- * A NOVA TENTATIVA DA MENSAGEM QUE O CANAL MANDOU DESACELERAR — na mesma linha.
- *
- * O porquê de existir está em `./reenvio-desacelerado.ts`: o envio grava `queued`
- * quando o canal pede para ir devagar (`adapter.codes.throttled`), e nada mandava
- * de novo. Este consumidor manda, pelo MESMO caminho do envio
- * (`sendMessageHandler` com `internalMessageId`, o mesmo do `POST
- * /messages/{id}/retry`): a linha `queued` é reaproveitada, todas as guardas do
- * envio rodam de novo — contato bloqueado, canal pausado ou arquivado, modo de
- * teste, janela de 24h para quem não é pessoa — e nenhuma bolha nova nasce.
- *
- * ─── O que impede o envio em dobro ──────────────────────────────────────────
- *
- * 1. Só age enquanto a linha ainda é `queued` COM o motivo do pedido. Quem
- *    reenviou antes (a pessoa pelo botão, que tira o motivo; a própria cadeia)
- *    já mudou isso.
- * 2. A trava é a da rota de reenvio: um UPDATE que tira o motivo e só pega se a
- *    linha estiver exatamente como foi lida (`updated_at`). Dois consumidores,
- *    ou o consumidor e o botão, produzem um envio só — e sem motivo a regra do
- *    botão (`./reenvio.ts`) lê a linha como "em voo".
- * 3. Só para quem não tem outro dono de nova tentativa
- *    (`reenvioDesaceleradoAtende`). A pessoa (`user`) e o agente (`ai`) não
- *    têm. Campanha, automação e integração (`automation`, `system`) têm o
- *    próprio laço — e o envio nem grava `queued` para elas —, e dois donos são
- *    duas mensagens.
- * 4. Mensagem do agente cujo turno ainda está na fila ou rodando espera: o
- *    turno é dono enquanto vive (o livro-razão dele reenvia a mesma linha).
- *
- * ─── O ritmo ────────────────────────────────────────────────────────────────
- *
- * - espera o que o canal pediu (`Retry-After`), entre 30 s e 5 min; sem pedido,
- *   1 min — o limite por destinatário da plataforma é de ~10 por minuto;
- * - mensagens da mesma conversa saem na ORDEM em que foram escritas: a de trás
- *   espera a da frente que também espera o canal — nunca uma presa por outro
- *   motivo, e no máximo `TETO_DA_ESPERA_DA_FILA_MS`;
- * - no máximo `MAX_REENVIOS` tentativas; depois, `failed` com o motivo, e a
- *   falha segue o caminho de toda falha de envio (`message.failed`). Cada nova
- *   desaceleração emite o seu próprio pedido, então a contagem mora na linha.
- *
- * Organização parada: pula — reenviar é falar para fora.
- */
+/** A NOVA TENTATIVA DA MENSAGEM QUE O CANAL MANDOU DESACELERAR — na mesma linha. */
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
 import { ApiError } from "@/lib/api/types";
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -118,8 +78,7 @@ function corpoDoReenvio(organizationId: string, m: LinhaDaMensagem): SendMessage
     } as SendMessageInput;
   }
   // Mídia só da pasta desta conversa — a mesma regra do handler e do botão de
-  // reenvio. A de fora seria recusada lá, e a recusa marcaria `failed` uma
-  // mensagem que só estava esperando.
+  // reenvio.
   if (
     TIPOS_DE_MIDIA.has(m.type) &&
     m.media_storage_path &&
@@ -173,9 +132,6 @@ async function turnoAindaEDono(admin: SupabaseClient, organizationId: string, me
 /**
  * Há, na mesma conversa, uma mensagem escrita ANTES desta que também espera o
  * canal desacelerar (com o motivo, ou travada por outra nova tentativa)?
- *
- * Só essa segura a de trás. Uma `queued` por outro motivo (canal fora, sem
- * credencial) não tem previsão de sair, e esperá-la travaria a conversa.
  */
 async function haUmaNaFrente(
   admin: SupabaseClient,
@@ -323,8 +279,7 @@ export async function tratarReenvioDesacelerado(
   } catch (err) {
     if (err instanceof ApiError) {
       // Recusa ANTES de tocar o canal (contato bloqueado, canal arquivado, janela
-      // fechada…): a mensagem não vai sair, e dizer isso é melhor que deixá-la
-      // esperando para sempre sem motivo.
+      // fechada…):
       await marcarFalha(admin, org, m, { codigo: err.code, mensagem: err.message }, travadaEm);
       return resultado("ok", `recusado_${err.code}`);
     }

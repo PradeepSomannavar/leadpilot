@@ -1,21 +1,4 @@
-/**
- * GERAR A PRÉVIA DE UM CANDIDATO — a morada única (B2).
- *
- * Duas portas chegam aqui: o CLIQUE do operador (rota `prever_abordagem`) e o
- * PREPARO AUTOMÁTICO (`preparo.ts`, a cada minuto, sem ninguém olhando). As duas
- * precisam entregar ao modelo EXATAMENTE os mesmos argumentos para o mesmo
- * candidato — se escrevessem cada uma o seu, a copy que o operador revisa na tela
- * e a que o sistema guardou sozinho seriam de autores diferentes. Prova em par:
- * `app/api/v1/prospecting/previa-em-par.test.ts`.
- *
- * Fica FORA daqui, de propósito, o que é de cada porta: a gravação
- * (`gravarPrevia`) e a auditoria. A rota audita `prospecting.preview_saved` por
- * clique; o preparo audita `prospecting.previews_generated` uma vez por rodada.
- *
- * A prévia gera DO ZERO: `montarDadosDeAbordagem(data, site)` sem o rascunho
- * guardado. Mandar o rascunho de volta ao modelo faria cada clique reescrever em
- * cima do anterior, e o operador nunca veria uma copy nova.
- */
+/** GERAR A PRÉVIA DE UM CANDIDATO — a morada única (B2). */
 import type pg from "pg";
 
 import { gerarAbordagemDeFormulario } from "@/lib/agent-engine/agent/abordagem-de-formulario";
@@ -73,8 +56,7 @@ export async function gerarPreviaDoCandidato(
   } = {},
 ): Promise<ResultadoDaPrevia> {
   // A prévia usa o MESMO veredito que a tela mostra. Quem não tem site próprio
-  // já tem `sem-site` derivado (sem rede); o "pendente" fica só para quem tem
-  // site na web e ainda espera a auditoria.
+  // já tem `sem-site` derivado (sem rede);
   const site = siteEfetivo(linha.data, new Date().toISOString());
   if (!site) return { ok: false, motivo: "auditoria_pendente" };
   // Config parcial salva pelo meio (sem `agent_id`) não é campanha configurada.
@@ -83,8 +65,7 @@ export async function gerarPreviaDoCandidato(
 
   const ofertas = (cfg.data.ofertas ?? ["site"]) as OfertaDaCampanha[];
   // Mesmos fios do envio (voz + vocabulário da org + estratégia): a prévia só
-  // vale se for byte a byte o que o tick mandaria. A estratégia vem da MESMA
-  // fonte que o worker usa (`estrategiaDoCandidato`).
+  // vale se for byte a byte o que o tick mandaria.
   const personalizacao = opcoes.personalizacao ?? (await personalizacaoDaOrganizacao(pool, org));
   const estrategia = estrategiaDoCandidato(linha.data, site, {
     ofertas,

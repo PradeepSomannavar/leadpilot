@@ -1,14 +1,6 @@
 /**
  * Substitui `{{variavel}}` pelo dado REAL do lead — a versão de produção de
  * `renderizarExemplo` (`variaveis.ts`, que usa dado fictício pra prévia).
- *
- * `empresa` e `cargo` NÃO têm coluna própria em `contacts` hoje (schema: id,
- * name, display_name, email, phone_number, tags...) — ficam com o placeholder
- * VISÍVEL quando não resolvidos, o mesmo comportamento de uma variável que não
- * existe: `{{empresa}}` aparecendo no e-mail é um sinal de dado faltando, e é
- * menos enganoso que um espaço em branco silencioso ("Vi que a  atua em...").
- * `segmento` resolve pela tag da PRÓPRIA cadência (`configuracao.tagDoSegmento`),
- * que é dado real e já existe — não precisa de coluna nova.
  */
 const PADRAO = /\{\{\s*([a-z_]+)\s*\}\}/g;
 

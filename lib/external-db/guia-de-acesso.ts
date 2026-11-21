@@ -1,11 +1,4 @@
-/**
- * Comandos que o guia "Como criar um acesso só de leitura" mostra para MySQL.
- *
- * É texto de CÓDIGO, não de interface: não passa por t(). O formato (usuário novo
- * + view + GRANT SELECT só na view) é o que foi medido num MySQL 8 com
- * WordPress/WooCommerce (Spec 23, C1): o usuário só enxerga a view e é recusado
- * em wp_users. Nunca ensinar GRANT no banco inteiro (`banco.*`) nem ALL PRIVILEGES.
- */
+/** Comandos que o guia "Como criar um acesso só de leitura" mostra para MySQL. */
 export const SQL_MYSQL_CRIAR_USUARIO =
   "CREATE USER 'crm_leitura'@'%' IDENTIFIED BY 'TROQUE_POR_UMA_SENHA_FORTE';";
 

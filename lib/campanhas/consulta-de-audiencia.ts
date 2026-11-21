@@ -1,15 +1,6 @@
 /**
  * O recorte virando linhas — a única peça do módulo de audiência que fala com o
  * banco.
- *
- * Fica separada de `audiencia.ts` (que é o filtro, puro) porque a prévia e o
- * snapshot chamam AS DUAS, e é o par que garante que os dois caminhos vejam o
- * mesmo recorte. Se um dia a prévia e o envio divergirem, a divergência estará
- * aqui, num arquivo só.
- *
- * `organization_id` entra em TODA consulta, explicitamente: o client admin
- * ignora RLS, e é ele que este módulo recebe (a prévia roda numa rota com papel
- * conferido; o snapshot roda no worker, que não tem usuário).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -19,12 +10,7 @@ import { recusouMarketing, type CandidatoDaAudiencia } from "./elegibilidade";
 import { camposUsadosNoTexto, type CamposPersonalizados } from "./renderizador";
 import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 
-/**
- * O teto de linhas por resposta do PostgREST (`max_rows` em `supabase/config.toml`).
- *
- * É a página dos DOIS caminhos: os negócios de `{{lead.x}}` e a consulta de
- * contatos sem recorte de negócio (que pagina até juntar `filtro.limite`).
- */
+/** O teto de linhas por resposta do PostgREST (`max_rows` em `supabase/config.toml`). */
 const PAGINA_DO_POSTGREST = 1000;
 
 /** Teto de ids que um filtro de negócio devolve antes de virar `in (...)`. */
@@ -38,8 +24,7 @@ interface CursorDeLeitura {
 
 /**
  * O filtro `.or()` do PostgREST para "depois (ou antes) deste cursor", na ordem
- * (`created_at`, `id`) — o mesmo desenho de `lib/agenda/protecao-followup.ts` e
- * dos cursores de `app/api/v1/campaigns/[id]/recipients`.
+ * (`created_at`, `id`) — o mesmo desenho de `lib/agenda/protecao-followup.ts` e …
  */
 function filtroDepoisDoCursor(cursor: CursorDeLeitura, ordem: "asc" | "desc"): string {
   const op = ordem === "asc" ? "gt" : "lt";
@@ -48,8 +33,7 @@ function filtroDepoisDoCursor(cursor: CursorDeLeitura, ordem: "asc" | "desc"): s
 
 /**
  * O cursor AVANÇOU? Se não, a página repetiu linhas e a leitura entraria em
- * laço — melhor falhar alto que servir audiência duplicada em silêncio.
- * (Molde: `agenda_page_did_not_advance`.)
+ * laço — melhor falhar alto que servir audiência duplicada em silêncio. …
  */
 function avancou(anterior: CursorDeLeitura, novo: CursorDeLeitura, ordem: "asc" | "desc"): boolean {
   const passo = ordinal(novo.created_at, anterior.created_at) || ordinal(novo.id, anterior.id);
@@ -77,17 +61,7 @@ interface LinhaDeContato {
 const COLUNAS_DO_CONTATO =
   "id, name, display_name, phone_number, email, is_blocked, is_personal, is_anonymized, consent";
 
-/**
- * Os candidatos do recorte, e o recibo de truncamento.
- *
- * A linha lida carrega TELEFONE e E-MAIL: quem escolhe o endereço do canal é a
- * classificação (`classificarAudiencia`), e ela precisa dos dois porque os dois
- * canais de campanha existem agora (#3441).
- *
- * `truncado` só é verdadeiro quando o recorte bate o teto de
- * `TETO_DE_IDS_DE_NEGOCIO` E há pelo menos uma linha além dele — a prévia
- * avisa o operador em vez de cortar calada (#2404).
- */
+/** Os candidatos do recorte, e o recibo de truncamento. */
 export async function buscarCandidatos(
   admin: SupabaseClient,
   entrada: {
@@ -109,20 +83,13 @@ export async function buscarCandidatos(
   const camposDoTexto = { ...doTexto, lead: doTexto.lead || entrada.lerCamposDoNegocio === true };
   const colunasDeContato = camposDoTexto.contato ? ", custom_fields" : "";
 
-  // ─── Os contatos que têm negócio no recorte ───
   // Consulta separada, e não `join` embutido do PostgREST: o mesmo contato tem N
-  // negócios, e o embed devolveria o contato N vezes — contagem de prévia
-  // inflada, que é exatamente o número que o operador confere antes de apertar.
+  // negócios, e o embed devolveria o contato N vezes — contagem de prévia …
   let idsPorNegocio: string[] | null = null;
   let truncado = false;
   if (usaNegocio(filtro)) {
     // A consulta pede até `TETO_DE_IDS_DE_NEGOCIO` LINHAS e o PostgREST corta
-    // TODA resposta em `max_rows` (cuja config da instalação pode ser MENOR que
-    // `PAGINA_DO_POSTGREST`). Paginar por `range` tinha dois defeitos: parar
-    // cedo quando o `max_rows` era menor (a primeira página já volta "curta") e
-    // repetir/perder linha quando um negócio muda de etapa no meio da leitura
-    // (#2404). Por isso o laço é KEYSEET em (`created_at`, `id`), e só a página
-    // VAZIA prova o fim.
+    // TODA resposta em `max_rows` (cuja config da instalação pode ser MENOR que …
     const consultaDeNegocios = () => {
       let consulta = admin
         .from("crm_leads")
@@ -157,8 +124,7 @@ export async function buscarCandidatos(
       linhasDeNegocio.push(...lidas);
       if (linhasDeNegocio.length >= TETO_DE_IDS_DE_NEGOCIO) {
         // O teto é por LINHA: corta o excesso da última página e sonda UMA
-        // linha além do teto — o aviso da prévia não pode mentir num recorte
-        // de exatamente 20.000.
+        // linha além do teto — o aviso da prévia não pode mentir num recorte …
         linhasDeNegocio.length = TETO_DE_IDS_DE_NEGOCIO;
         const ultimaDoTeto = linhasDeNegocio[linhasDeNegocio.length - 1]!;
         const { data: sobra, error: erroSobra } = await consultaDeNegocios()
@@ -175,15 +141,7 @@ export async function buscarCandidatos(
     if (idsPorNegocio.length === 0) return { candidatos: [], truncado };
   }
 
-  // ─── A consulta de contatos ───
-  // Dois filtros deste módulo crescem com a organização e não cabem na URL: os
-  // ids de negócio do recorte (até 20.000) e a lista de excluídos (até 5.000).
-  // O gateway na frente do PostgREST devolve `414` acima de ~8.192 B (#2358, a
-  // mesma família do #2357 em `leadsMaisRecentes`). Por isso:
-  //   * a exclusão sai da URL e vira filtro em MEMÓRIA, ANTES do corte — é o
-  //     que o `.not("id","in",…)` fazia no servidor;
-  //   * com recorte de negócio, a consulta é fatiada por `buscaEmLotes`;
-  //   * sem ele, a consulta é única e paginada por `max_rows`, parando cedo.
+  // Dois filtros deste módulo crescem com a organização e não cabem na URL:
   const excluidos = new Set(filtro.excluir_contatos);
   const consultaDeContatos = () => {
     let consulta = admin
@@ -206,8 +164,7 @@ export async function buscarCandidatos(
     if (filtro.sem_interacao_ha_dias !== null) {
       const limite = limiteDeSilencio(filtro.sem_interacao_ha_dias, agora).toISOString();
       // Quem nunca interagiu ENTRA no recorte de silêncio: `last_activity_at` nulo
-      // é o silêncio mais longo que existe, e deixá-lo de fora tiraria justamente
-      // a lista fria — que é o caso de uso principal da campanha.
+      // é o silêncio mais longo que existe, e deixá-lo de fora tiraria justamente …
       consulta = consulta.or(`last_activity_at.is.null,last_activity_at.lt.${limite}`);
     }
     if (filtro.com_interacao_ha_dias !== null) {
@@ -222,15 +179,11 @@ export async function buscarCandidatos(
   };
 
   // O select é DINÂMICO (a coluna `custom_fields` só entra quando o texto pede),
-  // então o PostgREST não infere as colunas e devolve o tipo genérico: o `unknown`
-  // é o preço, e `LinhaDeContato` continua sendo conferido por quem monta a linha.
+  // então o PostgREST não infere as colunas e devolve o tipo genérico:
   let linhas: LinhaDeContato[];
   if (idsPorNegocio) {
     // Cada lote traz no MÁXIMO 100 linhas (um id por contato, e os lotes do
-    // `buscaEmLotes` têm 100 ids), então a união é o recorte inteiro — a
-    // exclusão e o corte global acontecem UMA vez, no fim. Um `.limit` por lote
-    // cortaria a união antes da exclusão em memória: um lote com muitas linhas
-    // excluídas empurraria para fora quem deveria entrar.
+    // `buscaEmLotes` têm 100 ids), então a união é o recorte inteiro — a …
     const { data, error } = await buscaEmLotes<LinhaDeContato>(idsPorNegocio, async (lote) => {
       const { data: pagina, error: erro } = await consultaDeContatos().in("id", lote);
       return { data: (pagina ?? null) as unknown as LinhaDeContato[] | null, error: erro };
@@ -238,16 +191,11 @@ export async function buscarCandidatos(
     if (error) throw new Error(`audience: contacts — ${error.message}`);
     linhas = data.filter((l) => !excluidos.has(l.id));
     // Comparação ORDINAL, não `localeCompare`: a colação ICU põe `.` antes de
-    // `+`, e um `…56+00:00` (segundo exato) cairia DEPOIS de um `…56.5+00:00`,
-    // o contrário do `ORDER BY` do Postgres. Com timestamp em UTC no formato do
-    // PostgREST e uuid em hex minúsculo, a ordem de bytes é a do banco.
+    // `+`, e um `…56+00:00` (segundo exato) cairia DEPOIS de um `…56.5+00:00` …
     linhas.sort((a, b) => ordinal(a.created_at, b.created_at) || ordinal(a.id, b.id));
   } else {
     // Sem recorte de negócio não há por onde fatiar: uma consulta, por keyset em
-    // (`created_at`, `id`) — a página CURTA não prova nada quando o `max_rows`
-    // da instalação é menor que `PAGINA_DO_POSTGREST`; só a VAZIA prova
-    // (#2404). O cursor é a última linha LIDA, não a última guardada: a
-    // exclusão acontece depois da leitura.
+    // (`created_at`, `id`) — a página CURTA não prova nada quando o `max_rows` …
     linhas = [];
     let cursorContatos: CursorDeLeitura | null = null;
     for (;;) {
@@ -269,7 +217,6 @@ export async function buscarCandidatos(
   }
   if (linhas.length > filtro.limite) linhas = linhas.slice(0, filtro.limite);
 
-  // ─── Os incluídos à mão ───
   // Entram mesmo fora do recorte, e por isso vêm em consulta própria; os vetos
   // por pessoa continuam valendo para eles (incluir à mão não fura opt-out).
   const jaTem = new Set(linhas.map((l) => l.id));
@@ -294,10 +241,8 @@ export async function buscarCandidatos(
     linhas.push(...(extras ?? []));
   }
 
-  // ─── Os campos personalizados que o TEXTO usa ───
   // Uma consulta só, e só quando o corpo tem `{{lead.x}}`: o PostgREST não
-  // devolve "o mais novo de cada contato", então a ordem decrescente resolve —
-  // o primeiro visto de cada contato é o negócio mais recente dele.
+  // devolve "o mais novo de cada contato", então a ordem decrescente resolve …
   const leads = camposDoTexto.lead
     ? await leadsMaisRecentes(admin, organizationId, linhas.map((l) => l.id))
     : null;
@@ -308,8 +253,7 @@ export async function buscarCandidatos(
       nome: nomeDoContato(l),
       telefone: l.phone_number,
       // O e-mail entra SEMPRE na linha lida: custa uma coluna escalar, e a
-      // prévia de uma campanha de e-mail precisa dele para contar quem fica de
-      // fora. O recorte de WhatsApp simplesmente não olha para ele.
+      // prévia de uma campanha de e-mail precisa dele para contar quem fica de …
       email: l.email,
       bloqueado: l.is_blocked,
       pessoal: l.is_personal === true,
@@ -322,12 +266,7 @@ export async function buscarCandidatos(
   };
 }
 
-/**
- * O negócio de UM destinatário, o mais recente — a mesma régua da prévia.
- *
- * Caminho do envio de TESTE (`acoes.ts`), que lê um contato por vez: teste que
- * renderiza por outro caminho que o envio não testa nada.
- */
+/** O negócio de UM destinatário, o mais recente — a mesma régua da prévia. */
 export async function camposDoDestinatario(
   admin: SupabaseClient,
   entrada: { organizationId: string; contactId: string; corpo: string; lerCamposDoNegocio?: boolean },
@@ -353,25 +292,7 @@ export async function camposDoDestinatario(
   return saida;
 }
 
-/**
- * O negócio mais recente de cada contato.
- *
- * `{{lead.gancho}}` é do lead mais NOVO do contato — o que o operador vê
- * quando abre a ficha. Contato sem negócio devolve SEM linha no mapa, e aí o
- * renderizador marca FALTA: a pessoa sai da lista com `variavel_ausente`,
- * visível na prévia, em vez de receber o texto pela metade.
- *
- * Os ids viajam NA URL (`contact_id=in.(…)`), e o gateway na frente do
- * PostgREST (Kong 2.8.1 no stack Supabase e no kit single-server) devolve `414`
- * acima de ~8.192 B — ver `tests/unit/busca-do-inbox-nao-estoura-a-url.test.ts`.
- * Todos de uma vez, a audiência padrão de 500 contatos dava ~19,7 KB e a
- * preparação INTEIRA caía. Por isso `buscaEmLotes` (100 uuids ≈ 3,7 KB por URL).
- *
- * Dentro do lote vêm TODAS as linhas, paginadas pelo `max_rows`: um `.limit`
- * global cortava quem tem o negócio mais antigo, e o contato saía da lista com
- * o campo preenchido. Cada contato cai num lote só, então a ordem decrescente
- * dele sobrevive à concatenação.
- */
+/** O negócio mais recente de cada contato. */
 async function leadsMaisRecentes(
   admin: SupabaseClient,
   organizationId: string,
@@ -386,9 +307,7 @@ async function leadsMaisRecentes(
       created_at: string;
       id: string;
     }> = [];
-    // Keyset em (`created_at`, `id`) DECRESCENTE, como a ordem pedida: a página
-    // curta não prova nada quando o `max_rows` da instalação é menor que
-    // `PAGINA_DO_POSTGREST`; só a VAZIA prova (#2404).
+    // Keyset em (`created_at`, `id`) DECRESCENTE, como a ordem pedida:
     let cursor: CursorDeLeitura | null = null;
     for (;;) {
       let consulta = admin
@@ -429,13 +348,7 @@ function mapaDeJson(valor: unknown): CamposPersonalizados | null {
 }
 
 
-/**
- * Quem já está em campanha VIVA desta organização.
- *
- * Opcionalmente ignora uma campanha (a que está sendo preparada): sem isso, uma
- * preparação repetida excluiria como "já em campanha" os destinatários que ela
- * mesma gravou na tentativa anterior.
- */
+/** Quem já está em campanha VIVA desta organização. */
 export async function contatosJaEmCampanha(
   admin: SupabaseClient,
   organizationId: string,
@@ -473,14 +386,7 @@ function citar(valor: string): string {
 
 /**
  * Quem já desligou o marketing desta empresa NA PLATAFORMA (erro `131050` num
- * envio anterior de campanha). A plataforma não avisa por webhook à parte: o
- * único rastro é a falha. Mandar de novo não entrega, não é cobrado e só
- * aumenta a conta de falhas do número — então a pessoa sai da lista com
- * `recusou_marketing`, o mesmo motivo de quem recusou pelo cadastro.
- *
- * Os dois formatos do rastro: o oficial direto grava o código em
- * `last_error_code`; o parceiro grava o rótulo dele ali e o código no começo
- * do detalhe (`"131050 — …"`).
+ * envio anterior de campanha). A plataforma não avisa por webhook à parte:
  */
 export async function contatosQueRecusaramMarketingNaPlataforma(
   admin: SupabaseClient,

@@ -1,17 +1,4 @@
-/**
- * A recusa do `PATCH settings/task-plans`, em frase de quem preenche a tela.
- *
- * A rota devolve 422 com `details` = `{ "<caminho>": "<mensagem do zod>" }`,
- * onde o caminho é o índice na LISTA de planos ("0.descricao",
- * "2.passos.1.titulo"; "raiz" para a lista inteira). A tela mostrava só
- * "Dados inválidos.", e quem passava do limite da descrição não tinha como
- * saber o que corrigir.
- *
- * Só o CAMPO decide a frase, nunca a mensagem do zod (que é inglês e muda de
- * versão). Os campos vazios a tela barra antes de enviar, então o que chega
- * aqui é teto — e o teto vem de `LIMITES_DO_PLANO`, o mesmo do schema.
- * Caminho desconhecido devolve `null`: quem chama mostra a mensagem genérica.
- */
+/** A recusa do `PATCH settings/task-plans`, em frase de quem preenche a tela. */
 import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
 
 /** Também usada pela tela antes de enviar, para as duas portas falarem igual. */

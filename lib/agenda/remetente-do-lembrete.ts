@@ -26,10 +26,7 @@ export type RemetenteDoLembrete =
       motivo: MotivoSemRemetente;
       /**
        * Só com `canal_fora_da_janela_24h`, e só quando o remetente seria UM número
-       * certo (o indicado, ou o único que a preferência deixa): é por ele que um
-       * modelo aprovado ainda pode sair (`reminder_meta_template_id` do tipo,
-       * `lib/agenda/lembrete-por-modelo.ts`). Texto livre continua proibido — este
-       * campo não autoriza nada sozinho.
+       * certo (o indicado, ou o único que a preferência deixa):
        */
       foraDaJanela?: CanalDoLembrete;
     };
@@ -55,9 +52,7 @@ export function decidirRemetenteDoLembrete(
   }
 
   // #2594: o canal do próprio contato — com telefone, o de telefone; sem, o
-  // social. A preferência só desempata: se nenhum da lista é do tipo preferido,
-  // a lista vale como antes. Telefone não informado (undefined) não inventa
-  // preferência.
+  // social. A preferência só desempata:
   const preferir = (lista: CanalDoLembrete[]) => {
     if (telefoneDoContato === undefined) return lista;
     const temTelefone = Boolean(telefoneDoContato?.trim());
@@ -75,8 +70,7 @@ export function decidirRemetenteDoLembrete(
   if (candidatos.length === 1 && unico) return { canal: unico, motivo: null };
   if (operantes.length === 0) return { canal: null, motivo: "sem_canal" };
   // Todos os operantes estão fora da janela. Se a mesma preferência deixa UM
-  // número, é por ele que um modelo aprovado ainda pode sair; com dois, nenhum é
-  // "o" remetente — e o modelo também não escolhe.
+  // número, é por ele que um modelo aprovado ainda pode sair;
   const foraDaJanela = preferir(operantes);
   return foraDaJanela.length === 1 && foraDaJanela[0]
     ? { canal: null, motivo: "canal_fora_da_janela_24h", foraDaJanela: foraDaJanela[0] }

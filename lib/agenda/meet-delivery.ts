@@ -26,9 +26,7 @@ const policySchema = z.discriminatedUnion("current", [
     ai_authorized_at: z.string().nullable(), assignee_kind: z.string().nullable(), bot_silenced_until: z.string().nullable(),
     /**
      * O modo "IA com o dono" (#3967). OPCIONAL porque a política de hoje
-     * (`fn_meet_delivery_current`) ainda não o devolve: ausente = não ligado,
-     * que é o comportamento de hoje (dono humano bloqueia a entrega de agenda).
-     * Quando a função passar a carregar o campo, este lado já o honra.
+     * (`fn_meet_delivery_current`) ainda não o devolve:
      */
     ai_com_dono: z.boolean().optional(),
   }),
@@ -46,13 +44,11 @@ function requirePolicy(raw: unknown): { humanCommand: boolean; contactId: string
   if (p.human_command === true) return { humanCommand: true, contactId: p.contact_id, channelSessionId: p.channel_session_id };
   const result = decidirElegibilidade(montarEstadoDeElegibilidade({
     // `current: true` só sai de `fn_meet_delivery_current`, que já exige a
-    // organização operante (join organizations status='active'): quando a
-    // política chega aqui, a org ESTAVA operante na mesma leitura.
+    // organização operante (join organizations status='active'):
     orgStatus: STATUS_OPERANTE,
     aiGate: p.ai_gate, forceHuman: p.force_human,
     // `ai_opt_out` lido do contato pela própria política (migration 0676), e não
-    // deduzido de `force_human`: outro escritor que zere `force_human` não pode
-    // liberar para a IA um contato marcado "sempre atendimento humano".
+    // deduzido de `force_human`:
     aiOptOut: p.ai_opt_out, assigneeKind: p.assignee_kind ?? null,
     metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: p.ai_com_dono === true },
     botSilencedUntil: p.bot_silenced_until, aiAuthorizedAt: p.ai_authorized_at,

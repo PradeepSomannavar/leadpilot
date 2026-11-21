@@ -1,14 +1,4 @@
-/**
- * Avança um horário em N dias úteis, preservando a HORA (não só a data).
- *
- * Diferente de `lib/lgpd/sla.ts#computeDueAt` (que normaliza pra meia-noite UTC
- * porque um prazo de LGPD é "até o FIM do dia N"): aqui o passo "espera" da
- * cadência precisa do instante exato — um lead inscrito às 14h que espera 2 dias
- * úteis deve valer a partir das 14h do 2º dia útil seguinte, não da meia-noite.
- * A janela de envio (`configuracao.janela`) é quem decide se aquele instante
- * está dentro do horário de disparo — isso é responsabilidade do worker, não
- * desta função.
- */
+/** Avança um horário em N dias úteis, preservando a HORA (não só a data). */
 import { HOLIDAYS_BR_ISO } from "../lgpd/holidays-br";
 import { instanteDe, partesNoFuso } from "@/lib/agenda/fuso";
 

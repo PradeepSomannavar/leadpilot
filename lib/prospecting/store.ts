@@ -67,29 +67,10 @@ export interface Campaign {
   next_send_at: Date;
   created_at: Date;
   error: string | null;
-  /**
-   * O NÚMERO DE WHATSAPP DESTA CAMPANHA (issue #3896).
-   *
-   * Saiu do jsonb `config` e virou coluna porque é a CHAVE do produto: a
-   * unicidade da prospecção é "uma campanha `running` por (organização,
-   * número)", e índice único parcial não se faz sobre `config->>'...'` sem
-   * deixar escapar a linha de `config` nulo (chave NULL não colide).
-   *
-   * Nulo só em campanha antiga que nunca foi iniciada (o `config` nasce nulo e
-   * o backfill da migration 9221 copiou o que havia). Quem inicia grava.
-   */
+  /** O NÚMERO DE WHATSAPP DESTA CAMPANHA (issue #3896). */
   channel_session_id: string | null;
 
-  /**
-   * DESDE QUANDO ESTA CAMPANHA ESPERA O CANAL VOLTAR AO `WORKING` (issue #3073).
-   *
-   * `null` = não está esperando. É gravado no primeiro adiamento por reconexão
-   * (`coalesce(channel_down_since, now())`) e LIMPO quando o tick observa o canal
-   * em `WORKING` (ou ao iniciar/retomar a campanha). É esta a régua do teto do
-   * adiamento — `channel_sessions.last_status_change_at` não serve: a ingestão a
-   * regrava a cada evento, então um canal que alterna `STARTING`↔`STOPPED`
-   * reiniciaria o relógio a cada volta.
-   */
+  /** DESDE QUANDO ESTA CAMPANHA ESPERA O CANAL VOLTAR AO `WORKING` (issue #3073). */
   channel_down_since: Date | null;
 }
 export interface Candidate {
@@ -114,8 +95,7 @@ export async function withProspectingLock<T>(
 ): Promise<T> {
   const db = await pool.connect();
   // #2624: um cliente que falhou aqui NÃO pode voltar ao pool — sem erro, o
-  // pg-pool o reempresta com o pg_advisory_unlock pendente e o lock fica preso
-  // na conexão reaproveitada (o problema apontado na issue).
+  // pg-pool o reempresta com o pg_advisory_unlock pendente e o lock fica preso …
   let erroNaTransacao: Error | undefined;
   let locked = false;
   try {
@@ -142,8 +122,7 @@ export async function withProspectingLock<T>(
         await db.query("select pg_advisory_unlock(hashtextextended($1,0))", [`prospecting:${org}`]);
     } catch (unlockErr) {
       // #2624: o unlock falhou. O lock de sessão só morre junto com a conexão,
-      // então o cliente é liberado COM erro — o pg-pool chama _remove e o
-      // client.end() derruba a conexão (e o lock) em vez de reemprestá-la.
+      // então o cliente é liberado COM erro — o pg-pool chama _remove e o …
       erroNoUnlock = unlockErr instanceof Error ? unlockErr : new Error(String(unlockErr));
     }
     db.release(erroNaTransacao ?? erroNoUnlock);
@@ -171,13 +150,10 @@ export async function configureCredential(
   key: string,
 ) {
   // A régua é a DO PROVEDOR ESCOLHIDO (#1758). Sem escolha nenhuma, `apify`
-  // responde com a MESMA validação de sempre — `users/me`, mesma URL, mesmo
-  // erro — então quem não pediu nada não muda de comportamento.
+  // responde com a MESMA validação de sempre — `users/me`, mesma URL, mesmo …
   await validarCredencialDaOrganizacao(pool, org, key);
   // #2942: o `local-http` NÃO tem segredo por organização — a URL do engine
-  // vem da INSTALAÇÃO (`PROSPECTING_LOCAL_HTTP_URL`). Nessa escolha o
-  // `configure` é só o gatilho de validação (o health check do engine) e o
-  // valor recebido é IGNORADO: não é gravado nem usado.
+  // vem da INSTALAÇÃO (`PROSPECTING_LOCAL_HTTP_URL`).
   if (!(await provedorExigeCredencialDaOrganizacao(pool, org))) return;
   const encrypted = await encryptWebhookSecret(admin, key);
   if (!encrypted)
@@ -201,13 +177,9 @@ export async function createSearch(
     );
     if (prior.rows[0]) return prior.rows[0];
     // O provedor é ESCOLHA desta organização (#1758) e resolve-se ANTES de
-    // qualquer escrita: escolha desconhecida falha fechado sem deixar campanha
-    // órfã no banco. As outras organizações resolvem as suas próprias — a
-    // escolha de uma não vaza para a outra.
+    // qualquer escrita:
     const provedor = await provedorDaOrganizacao(db, org);
-    // A credencial só é exigida de quem tem segredo POR ORGANIZAÇÃO: o
-    // `local-http` da #2942 lê a URL do engine da INSTALAÇÃO
-    // (`PROSPECTING_LOCAL_HTTP_URL`) e não tem o que buscar aqui.
+    // A credencial só é exigida de quem tem segredo POR ORGANIZAÇÃO:
     const key = (await provedorExigeCredencialDaOrganizacao(db, org))
       ? await credential(db, admin, org)
       : "";
@@ -248,12 +220,6 @@ export async function createSearch(
 /**
  * O ÚNICO lugar onde um candidato entra na base — a busca do provedor e a planilha passam
  * por aqui, para não nascer a segunda verdade sobre "como um candidato é gravado".
- *
- * Fase pura do enriquecimento (spec 24, sem rede): agregador e sem-site já nascem
- * resolvidos em `data.site`. O `website` cru é preservado — é a URL que a fase de rede vai
- * buscar. O `on conflict do nothing` e o gatilho de supressão da LGPD (`return null`) são
- * indistinguíveis por `rowCount`: quem chama conta "não entrou", sem separar o motivo.
- * Não abre transação: quem chama decide.
  */
 export async function gravarCandidatos(
   db: pg.PoolClient,
@@ -285,10 +251,7 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
   // mas o tipo da união exige o guard para ler `limit`.
   if ("origem" in c.search) return;
   // A escolha ATUAL desta organização (#1758), relida a cada tick — e não
-  // necessariamente o provedor que lançou esta execução: nada aqui guarda quem
-  // lançou. Trocar de provedor com uma busca em andamento faz o novo ler um id
-  // que não é dele. Rotear pelo provedor que lançou fica para a fatia que
-  // trouxer um provedor real (#2174).
+  // necessariamente o provedor que lançou esta execução:
   const provedor = await provedorDaOrganizacao(db, c.organization_id);
   // Como em `createSearch`: só quem tem segredo POR ORGANIZAÇÃO busca a
   // credencial aqui (#2942, `local-http` lê a URL da instalação).
@@ -341,8 +304,7 @@ export async function synchronizeSearch(db: pg.PoolClient, admin: SupabaseClient
     throw error;
   }
   // Funil de descarte (spec 24): inválidos + duplicados (já na base) + classes
-  // puras do enriquecimento. Uma vez por busca, no fechamento — a transição
-  // para `succeeded` acima é o efeito que autoriza o audit.
+  // puras do enriquecimento.
   if (items.length > 0) {
     void audit({
       action: "prospecting.search_completed",
@@ -385,14 +347,7 @@ type Consulta = {
   ): Promise<pg.QueryResult<R>>;
 };
 
-/**
- * OS TELEFONES DA PLANILHA QUE JÁ SÃO CONTATO DO CRM — nas duas tabelas e nas duas grafias.
- *
- * "Já é contato" tem de valer para quem entrou à mão, para quem veio de outra campanha e para
- * quem está em `contact_phones` (ficha com vários telefones). A comparação passa por
- * `phoneLookupVariants` porque o MESMO celular está gravado com e sem o nono dígito em caminhos
- * diferentes: comparar a string crua faz o operador abordar de novo alguém que já é cliente.
- */
+/** OS TELEFONES DA PLANILHA QUE JÁ SÃO CONTATO DO CRM — nas duas tabelas e nas duas grafias. */
 async function telefonesQueSaoContato(
   db: Consulta,
   org: string,
@@ -417,19 +372,7 @@ async function telefonesQueSaoContato(
   return new Set(phones.filter((p) => phoneLookupVariants(p).some((v) => conhecidos.has(v))));
 }
 
-/**
- * OS TELEFONES QUE FORAM APAGADOS A PEDIDO DO TITULAR (supressão da LGPD).
- *
- * A comparação é o MESMO hmac do gatilho `prospecting_refuse_erased`
- * (`20260921030200_0370_prospeccao_anonimizacao.sql`): o token é pseudônimo, salgado por linha,
- * e só o servidor consegue reproduzi-lo. Não há tabela de supressão para "esquecer" de consultar —
- * a fonte é a própria linha anonimizada em `prospecting_candidates`.
- *
- * Por que perguntar antes de inserir, se o gatilho já recusa: o gatilho é a garantia (fila
- * nenhuma recebe quem pediu para sair), mas ele devolve `null` em silêncio. Sem esta consulta o
- * operador vê o número na planilha, o número não entra e a tela diz "já estava na base" — a
- * supressão some justamente de quem precisa vê-la.
- */
+/** OS TELEFONES QUE FORAM APAGADOS A PEDIDO DO TITULAR (supressão da LGPD). */
 async function telefonesSuprimidos(
   db: Consulta,
   org: string,
@@ -450,14 +393,7 @@ async function telefonesSuprimidos(
   return new Set(rows.map((r) => r.phone));
 }
 
-/**
- * A PRÉVIA: o que entra e o que fica de fora, com o motivo de cada exclusão.
- *
- * Não escreve nada e não abre transação — é o mesmo cálculo que a importação faz dentro do
- * lock (`importarPlanilha`), chamado por fora só para mostrar antes de confirmar. As duas
- * chamadas usam `montarPrevia`, então a prévia não pode prometer um número que a escrita
- * não cumpre.
- */
+/** A PRÉVIA: o que entra e o que fica de fora, com o motivo de cada exclusão. */
 export async function previaDaPlanilha(
   db: Consulta,
   org: string,
@@ -471,19 +407,7 @@ export async function previaDaPlanilha(
   return montarPrevia(planilha, { contatos, suprimidos });
 }
 
-/**
- * Cria a campanha a partir da planilha já lida e validada (`lerPlanilhaDeProspeccao`).
- *
- * A campanha nasce `succeeded`, sem `run_id`: não há busca a sincronizar, e daí em diante é o
- * caminho de sempre (seleção, auditoria de site, prévia, agente, fila). Repetir o envio com o
- * mesmo `request_id` devolve a campanha que já existe e não grava nada. Tudo numa transação:
- * ou entram campanha e candidatos, ou nenhum dos dois.
- *
- * A classificação (contatos do CRM e supressão da LGPD) roda AQUI DENTRO, sob o lock da
- * organização: entre a prévia que o operador viu e o clique em "Importar" alguém pode ter
- * cadastrado o telefone ou pedido a exclusão. Só o que `montarPrevia` deixou entrar vai para a
- * tabela — e o gatilho do banco continua sendo a segunda barreira de quem pediu para sair.
- */
+/** Cria a campanha a partir da planilha já lida e validada (`lerPlanilhaDeProspeccao`). */
 export async function importarPlanilha(
   pool: pg.Pool,
   org: string,
@@ -548,70 +472,20 @@ export async function importarPlanilha(
     }
   });
 }
-/**
- * A SESSÃO VAI VOLTAR SOZINHA?
- *
- * `STARTING` é a reconexão em curso — é o estado que a linha assume no instante
- * da queda, e a tela o rotula "Conectando…" (`lib/channels/estado.ts`). `STOPPED`
- * é a sessão parada que o vigia religa sem ninguém (`deveRetomarSessao`,
- * `session-reconciler.ts`). Desses dois a sessão volta por conta própria — e é
- * por isso que eles ADIAM o envio em vez de pausar a campanha.
- *
- * `SCAN_QR_CODE` e `FAILED` ficam DE FORA de propósito: são os dois estados de
- * ESCALADA (alguém precisa ler o QR no celular, ou o número caiu de vez — pode
- * ser banimento, e religar sozinho piora). Neles a recusa de configuração
- * continua valendo, como antes.
- */
+/** A SESSÃO VAI VOLTAR SOZINHA? */
 function canalReconectando(status: string): boolean {
   return status === "STARTING" || status === "STOPPED";
 }
 
-/**
- * A FRASE DA ATIVAÇÃO E DA RETOMADA — UMA SÓ, porque a origem é uma só (issue #3073).
- *
- * Quem recusa a ativação (`activateCampaign`) e quem recusa a retomada
- * (`POST /api/v1/prospecting` ação `resume`) passa pela MESMA `validateConfig`,
- * então a tela dos dois caminhos recebe esta mensagem. Ela substituiu "o envio
- * sai quando ela voltar", que era FALSA ali: a ativação/retomada foi RECUSADA e
- * nada sai sozinho — o operador é que tenta de novo. No caminho do tick (onde a
- * campanha de fato ADIA), a mesma frase nunca chega à tela: só é logada, e o
- * envio sai sozinho quando `next_send_at` vencer com o canal de volta.
- */
+/** A FRASE DA ATIVAÇÃO E DA RETOMADA — UMA SÓ, porque a origem é uma só (issue #3073). */
 export const MSG_CANAL_RECONECTANDO =
   "The outgoing connection is reconnecting. Try again in a moment.";
 
-/**
- * A RECUSA DO CANAL QUE NÃO VOLTA SOZINHO — e o motivo do TETO do adiamento.
- *
- * Fonte única: é lançada para `SCAN_QR_CODE`/`FAILED` (as escaladas) logo abaixo
- * e é o motivo gravado quando a espera pela reconexão estoura
- * `TETO_DO_ADIAMENTO_MS` (`worker.ts`): passado o teto, o canal "reconectando há
- * tempo demais" cai exatamente nesta recusa, e a campanha pausa com a frase — a
- * mesma que o operador já conhece do canal caído de vez.
- */
+/** A RECUSA DO CANAL QUE NÃO VOLTA SOZINHO — e o motivo do TETO do adiamento. */
 export const MSG_CANAL_DESCONECTADO =
   "The outgoing connection is disconnected and needs to be reconnected before the campaign continues.";
 
-/**
- * AS DUAS CAUSAS DO "O AGENTE AINDA NÃO SERVE" — SEPARADAS (issue #4118).
- *
- * A recusa existia numa frase só: "Publique o agente com a ferramenta de mover
- * negócios e acesso ao funil escolhido." Uma frase para DUAS condições
- * independentes (`tool_ids` sem `crm_move_lead_stage`, `pipeline_ids` sem o funil
- * da campanha), nenhuma delas nomeada, e nenhuma pista de ONDE corrigir — a
- * configuração fica em outra aba (`Organiza o sistema`), e as duas valem só para
- * a versão PUBLICADA. Quem ligou o pacote "Vender e mover o funil" inteiro e viu
- * a frase de novo não tinha como saber qual das duas faltava.
- *
- * Aqui a decisão é uma função pura sobre a linha que o banco devolve: cada falta
- * vira uma frase com o nome do controle que a pessoa vê na tela ("Mover
- * oportunidade de etapa", "Em que negócios ele pode mexer") e, no caso do funil,
- * com o NOME do funil da campanha — o id não diz nada a quem configura.
- *
- * As duas podem faltar ao mesmo tempo: a lista devolve as duas, e a mensagem
- * mostra as duas (parar na primeira faria o operador publicar, tentar de novo e
- * bater na segunda).
- */
+/** AS DUAS CAUSAS DO "O AGENTE AINDA NÃO SERVE" — SEPARADAS (issue #4118). */
 export type FaltaDoAgentePublicado = { causa: "ferramenta" | "funil"; frase: string };
 
 /** O id da ferramenta que a campanha precisa para mover o negócio de etapa. */
@@ -638,14 +512,7 @@ export function faltasDoAgentePublicado(
   return faltas;
 }
 
-/**
- * O FECHO QUE FALA DA VERSÃO PUBLICADA — uma vez, depois das faltas.
- *
- * `validateConfig` lê `ai_agent_versions` pela `published_version_id`, então o
- * rascunho não conta: quem liga a capacidade e salva vê a tela do agente mudada
- * e a campanha continuar recusando. O fecho diz por que, sem repetir a instrução
- * de publicar em cada frase.
- */
+/** O FECHO QUE FALA DA VERSÃO PUBLICADA — uma vez, depois das faltas. */
 export const FECHO_DA_VERSAO_PUBLICADA =
   "The campaign uses the agent's published version: the adjustment only applies after publishing.";
 
@@ -655,20 +522,7 @@ export function mensagemDoAgenteIncompleto(
   return [...faltas.map((f) => f.frase), FECHO_DA_VERSAO_PUBLICADA].join(" ");
 }
 
-/**
- * O TEXTO DA SAÍDA NO IDIOMA DA INSTALAÇÃO (#4370).
- *
- * O schema já recusa o texto sem NENHUMA palavra de saída, e o texto grande ou
- * com link. Falta a parte que só existe onde o locale é conhecido: a palavra
- * certa DESTA instalação. Um texto com PARAR numa organização em espanhol
- * passaria na régua genérica e ofereceria uma palavra que ninguém ali responde —
- * a pessoa escreveria "PARAR" e o detector, que exige a palavra sozinha, até
- * bloquearia; mas o rodapé da plantilla em espanhol promete BAJA, e as duas
- * redações convivendo na mesma campanha é o tipo de incoerência que o dono não vê.
- *
- * A recusa é da CAMPANHA (422, escopo `campanha`): é o mesmo escopo das outras
- * recusas de configuração, e o operador conserta o campo e tenta de novo.
- */
+/** O TEXTO DA SAÍDA NO IDIOMA DA INSTALAÇÃO (#4370). */
 async function validarTextoDaSaidaNoIdioma(
   db: pg.PoolClient,
   org: string,
@@ -699,12 +553,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   const config = campaignConfigSchema.parse(input);
   await validarTextoDaSaidaNoIdioma(db, org, config.texto_da_saida);
   // A MÍDIA DA ABORDAGEM (#4581) é um arquivo que JÁ EXISTE — e tem de ser DESTA
-  // organização. Tipo e tamanho já foram conferidos pelo schema (regra pura, sem
-  // organização); a posse do caminho só pode ser conferida aqui, onde a
-  // organização é conhecida. Sem esta linha, uma configuração gravada à mão
-  // (PostgREST) apontaria para o arquivo de outro cliente, e a abordagem sairia
-  // com a mídia alheia — a mesma classe de furo que `midiaPertenceAoTemplate`
-  // fecha no upload de resposta rápida.
+  // organização.
   const midia = config.midia_da_abordagem;
   if (midia && !isMediaPathInOrganization(midia.storage_path, org))
     throw new ProspectingError(
@@ -720,8 +569,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
   ).rows[0];
   if (!agent) throw new ProspectingError("Choose a published agent in automatic operation.");
   // O NOME do funil só é buscado quando ele é a causa: o operador lê "Clínicas de
-  // Sorocaba", não um uuid — e a frase é a única coisa que ele tem para achar a
-  // caixa certa em "Em que negócios ele pode mexer".
+  // Sorocaba", não um uuid — e a frase é a única coisa que ele tem para achar a …
   const funilDaCampanha = agent.pipeline_ids?.includes(config.pipeline_id)
     ? null
     : ((
@@ -740,8 +588,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
       422,
       "campanha",
       // O código de wire: a tela usa `details.agent_id` para oferecer o link
-      // direto do agente. Sem ele, o aviso era só texto e o caminho da correção
-      // ficava a cargo de quem lê.
+      // direto do agente.
       "prospecting_agent_incompleto",
       {
         agent_id: config.agent_id,
@@ -756,9 +603,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     )
   ).rows[0];
   // TRÊS MOTIVOS MUITO DIFERENTES, TRÊS RECUSAS DIFERENTES. Antes os três caíam
-  // na MESMA mensagem e no MESMO escopo `campanha` — que é o escopo que o tick
-  // lê para PAUSAR a fila. Foi assim que uma reconexão de segundos parou a
-  // campanha (issue #3073): o canal voltou a `WORKING` e a campanha não.
+  // na MESMA mensagem e no MESMO escopo `campanha` — que é o escopo que o tick …
   if (!channel)
     throw new ProspectingError(
       "The chosen connection doesn't exist in this organization or was archived. Choose an active connection for this campaign.",
@@ -772,9 +617,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     throw new CanalReconectandoError(MSG_CANAL_RECONECTANDO);
   if (channel.status !== "WORKING")
     // Fora dos estados que voltam sozinhos (reconexão em curso / sessão parada
-    // que o vigia religa) e fora das escaladas: o canal está desconectado e
-    // alguém precisa reconectá-lo. A recusa continua valendo — falhar fechado é
-    // o certo para o que não se sabe explicar.
+    // que o vigia religa) e fora das escaladas:
     throw new ProspectingError(MSG_CANAL_DESCONECTADO);
   const router = await loadActiveRouter(db as unknown as pg.Pool, org, config.channel_session_id);
   if (router) {
@@ -805,19 +648,7 @@ export async function validateConfig(db: pg.PoolClient, org: string, input: Camp
     );
   return config;
 }
-/**
- * TRIAGEM DE UMA EMPRESA: ela merece virar contato? Decide só olhando; não escreve nada.
- *
- * Mora fora de `activateCampaign` porque agora há DOIS momentos em que a pergunta é
- * feita: ao iniciar (sempre — a contagem da fila precisa ser honesta desde o primeiro
- * minuto) e, no modo `on_send`, de novo na hora do envio, porque entre uma coisa e
- * outra o telefone pode ter virado contato do CRM por outro caminho. Atendimento que
- * já existe nunca é atropelado por prospecção.
- *
- * `contatoDaCampanha` é o contato que ESTA campanha já criou numa execução
- * interrompida (mesma origem, mesma campanha, mesmo lugar) — reaproveitado em vez de
- * duplicado, que é o que torna a preparação idempotente.
- */
+/** TRIAGEM DE UMA EMPRESA: ela merece virar contato? Decide só olhando; não escreve nada. */
 export async function triarCandidato(
   db: pg.PoolClient,
   org: string,
@@ -834,8 +665,7 @@ export async function triarCandidato(
     [org, phoneLookupVariants(p.phone)],
   );
   // Sem principal com o número, conta como existente a ficha que o tem como EXTRA
-  // (`contact_phones`, forma canônica). Sem isto, a prospecção criava um contato
-  // novo por cima de um atendimento que já existe no CRM.
+  // (`contact_phones`, forma canônica).
   if (known.rows.length === 0) {
     known = await db.query(
       "select cp.contact_id as id from contact_phones cp join contacts c on c.id = cp.contact_id and c.organization_id = cp.organization_id where cp.organization_id=$1 and cp.phone_number=$2 and c.is_merged_into is null limit 1",
@@ -853,9 +683,7 @@ export async function triarCandidato(
   if (known.rows.length && !contactId)
     return { motivo: "Contact already exists in the CRM; conversation kept." };
   // `p.contact_id` preenchido não é passe livre: ele precisa ser o MESMO contato
-  // que o telefone acha. Antes bastava vir preenchido para pular a recusa — e
-  // um telefone que virou atendimento de OUTRO contato depois da pegada seguia
-  // para a abordagem fria por cima dele.
+  // que o telefone acha.
   if (contactId && known.rows.some((r: { id: string }) => r.id !== contactId))
     return { motivo: "Contact already exists in the CRM; conversation kept." };
   return { contatoDaCampanha: contactId };
@@ -863,11 +691,7 @@ export async function triarCandidato(
 
 /**
  * Põe as etiquetas da campanha no contato, pela MESMA junção atômica que a ação `add_tag`
- * usa (`fn_contato_adicionar_etiquetas`, migration 0682), e anuncia `contact.tag_added` só
- * quando alguma etiqueta é de fato nova — o mesmo critério da ação.
- *
- * Falha aqui NÃO derruba a abordagem: a empresa segue para o envio e a skill ainda pode
- * entrar pela palavra-chave. A falha vai para o log, sem o texto da conversa.
+ * usa (`fn_contato_adicionar_etiquetas`, migration 0682), e anuncia `contact.tag_added` só …
  */
 export async function marcarEtiquetasDaCampanha(
   admin: SupabaseClient,
@@ -888,12 +712,7 @@ export async function marcarEtiquetasDaCampanha(
     if (!adicionadas.length) return;
     const tags = Array.isArray(retorno.tags) ? retorno.tags.map(String) : [];
     // `service_origin: null` DE PROPÓSITO. A ação add_tag preenche esta chave com
-    // `originFromAutomationEvent(ctx, contactId)` (lib/atendimento/origem-automacao.ts), que
-    // só devolve `{ kind: "event", event_id: ctx.event.id, … }` a partir do evento raiz da
-    // execução de uma automação (`ctx.event`). A campanha não roda dentro de automação e não
-    // tem evento raiz: não há `event_id` a registrar, e inventar um quebraria o contrato do
-    // evento. O `observeServiceOrigin` (lib/atendimento/origem.ts) é outra origem (comando
-    // observado), que a add_tag não usa; trazê-la aqui mudaria o contrato do evento.
+    // `originFromAutomationEvent(ctx, contactId)` (lib/atendimento/origem-automacao.ts), que …
     const { error: erroDoEvento } = await admin.rpc("emit_event", {
       p_event_type: "contact.tag_added",
       p_entity_kind: "contact",
@@ -915,16 +734,7 @@ export async function marcarEtiquetasDaCampanha(
 
 /**
  * Os `link_<tipo>` que o contato NOVO já nasce carregando (Spec 26 §3.2), mais o
- * `segmento` do diagnóstico da ficha, copiado da categoria da busca
- * (`lib/contacts/diagnostico-do-contato.ts`). Fail-open: o mapeador não deveria lançar,
- * mas se algo escapar o contato nasce sem esses campos e a criação segue. Devolve
- * `undefined` quando não há nada, para não mandar `custom_fields` vazio.
- *
- * O segmento só entra se a organização NÃO tem campo de contato próprio chamado
- * `segmento`: o `createContactHandler` confere o `custom_fields` contra o padrão desses
- * campos e recusa com 422, e uma categoria do Maps fora do padrão derrubaria a criação
- * de todo contato da campanha. A leitura das definições só acontece quando há
- * categoria, e é fail-open (`defsDoPadraoDaOrg` devolve lista vazia se falhar).
+ * `segmento` do diagnóstico da ficha, copiado da categoria da busca …
  */
 async function camposDoContatoNovo(
   admin: SupabaseClient,
@@ -949,19 +759,7 @@ async function camposDoContatoNovo(
   }
 }
 
-/**
- * A PEGADA DE UMA EMPRESA NO CRM: contato, negócio no funil e conversa.
- *
- * Era o corpo do laço de `activateCampaign`, que criava isso para TODA a fila no
- * instante de "Iniciar". Foi separada para o modo `on_send` poder criar a pegada de
- * uma empresa só quando chega a vez dela de ser abordada. Medido numa campanha real:
- * 47 empresas esperando, todas na etapa de entrada do funil há dois dias sem uma
- * mensagem enviada — o funil dizia "Abordado" de quem ninguém tinha abordado.
- *
- * Idempotente por construção (contato da campanha reaproveitado, negócio procurado
- * por `external_id`): uma execução que caiu no meio recomeça sem duplicar nada.
- * Devolve a linha do candidato já `queued`, com contato, negócio, conversa e fronteira.
- */
+/** A PEGADA DE UMA EMPRESA NO CRM: contato, negócio no funil e conversa. */
 export async function criarPegadaDoCandidato(
   db: pg.PoolClient,
   admin: SupabaseClient,
@@ -974,23 +772,15 @@ export async function criarPegadaDoCandidato(
   // A triagem já recusou quem não tem telefone; esta guarda só diz isso ao compilador,
   // que não enxerga a triagem daqui (no laço original o `continue` já estreitava o tipo).
   if (!p.phone) throw new ProspectingError("No valid Brazilian phone number.", 422, "candidato");
-  // ─── O CARIMBO DO PEDIDO (#3072) ─────────────────────────────────────────
-  //
   // Este `requestId` vai parar em `metadata.request_id` do `lead.created` que o
-  // `createLeadHandler` emite (`app/api/v1/leads/_handler.ts`). Era
-  // `rule:${c.id}` — a marca que o motor RESERVA para a ação de regra —, e por
-  // isso o motor pulava o negócio aberto pela campanha como se fosse laço de
-  // regra: nenhuma regra de "negócio criado" rodava para a empresa abordada.
-  // A campanha não é regra; o carimbo dela é próprio e o anti-laço das regras
-  // fica intacto.
+  // `createLeadHandler` emite (`app/api/v1/leads/_handler.ts`).
   const ctx = {
     organization_id: org,
     actor: { type: "webhook_source" as const, id: c.id },
     requestId: pedidoDaProspeccao(c.id),
   };
   // O negócio é VALIDADO antes de qualquer escrita: `normalizeProspect` aceita um nome de
-  // uma letra, e o negócio exige duas. Sem isto o contato nascia, o negócio recusava, e a
-  // empresa ficava com um contato sem negócio nem conversa.
+  // uma letra, e o negócio exige duas.
   const negocioBase = createLeadSchema.parse({
     pipeline_id: config.pipeline_id,
     stage_id: config.stage_id,
@@ -998,18 +788,6 @@ export async function criarPegadaDoCandidato(
     owner_agent_id: config.agent_id,
     source: "prospecting",
     // #4586 — AS MESMAS ETIQUETAS DO CONTATO VÃO PARA O CARD.
-    //
-    // A condição "Etiqueta do contato" do follow-up (tela em `lib/followup/vocabulario.ts`)
-    // lê `crm_leads.tags` — a etiqueta do CARD —, e `loadLeadFacts` do motor
-    // (`lib/followup/engine.ts`, `lib/followup/turn-bridge.ts`) confirma: é a lista do
-    // negócio, não `contacts.tags`. A campanha só etiquetava o CONTATO (logo abaixo, por
-    // `marcarEtiquetasDaCampanha`), então o par que a própria tela oferece com o nicho da
-    // campanha nunca casava: a pessoa montava o fluxo certo e ele nunca disparava.
-    //
-    // A saída é a da issue: a campanha também etiqueta o card. Nada muda no motor nem no
-    // significado de `crm_leads.tags`; o rótulo do vocabulário fica como está porque ele
-    // descreve o que o motor lê. `contact_tags` já chega normalizada (minúscula, sem
-    // repetida) pelo `campaignConfigSchema`; ausente/vazio cai no `[]` do schema.
     tags: [...(config.contact_tags ?? [])],
     description: `Campaign: ${c.name}
 Qualification: ${config.qualification}`.slice(0, 2000),
@@ -1017,9 +795,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
   let contactId = contatoDaCampanha ?? p.contact_id;
   if (!contactId) {
     const linksDoNovo = await camposDoContatoNovo(admin, org, p);
-    // Porta `prospeccao`: a conversa abre logo abaixo, no canal da CAMPANHA. Pela
-    // porta `manual` o cadastro abria antes outra, no telefone mais antigo da
-    // organização, e cada empresa abordada aparecia duas vezes na caixa.
+    // Porta `prospeccao`: a conversa abre logo abaixo, no canal da CAMPANHA.
     const contact = await createContactHandler(
       admin,
       ctx,
@@ -1042,15 +818,7 @@ Qualification: ${config.qualification}`.slice(0, 2000),
     );
   }
   // Contato que já existe (criado antes, ou reaproveitado da campanha) NÃO é tocado aqui.
-  // Decisão do dono (spec 26 §7.1): ficha que já existe só recebe links pelo botão
-  // "Completar fichas"; preencher sozinho a cada envio traria de volta um link que a pessoa
-  // apagou. O contato novo, acima, continua nascendo com os links.
-  // As etiquetas do ramo ficam no CONTATO antes da primeira mensagem: a skill que entra pela
-  // etiqueta precisa delas já no primeiro turno (spec 27, fatia 1). Ausente = nada muda.
-  // Diferente dos links acima, roda TAMBÉM no contato reaproveitado da campanha: a gravação é
-  // fail-open, e o reenvio é o que recupera uma primeira tentativa que falhou. A junção não
-  // duplica etiqueta. O custo conhecido: etiqueta que um humano apagou volta no próximo envio
-  // da MESMA campanha.
+  // Decisão do dono (spec 26 §7.1):
   if (config.contact_tags?.length)
     await marcarEtiquetasDaCampanha(admin, org, c.id, contactId, config.contact_tags);
   let leadId = p.lead_id;
@@ -1092,12 +860,6 @@ Qualification: ${config.qualification}`.slice(0, 2000),
 /**
  * Modo `on_send`: prepara a empresa NA HORA de abordá-la. Devolve a linha pronta, ou
  * `null` quando ela saiu da fila (pulada ou falhada) e o envio deve passar à próxima.
- *
- * O erro de uma empresa é DELA: uma recusa 4xx dos cadastros (telefone que o CRM não
- * aceita, por exemplo) marca só essa empresa como `failed`, com o motivo. Sem isso o
- * candidato continuaria `queued` e travaria a fila rodada após rodada — e o `catch` do
- * envio só sabe marcar quem já está `sending`. Falha de infraestrutura (banco, rede)
- * continua subindo: ela pausa a campanha com o motivo, como sempre pausou.
  */
 export async function prepararCandidatoNoEnvio(
   db: pg.PoolClient,
@@ -1141,15 +903,7 @@ export async function prepararCandidatoNoEnvio(
     return null;
   }
 }
-/**
- * Põe na fila as empresas que sobraram da busca, no instante de iniciar.
- *
- * Primeiro a escolha do operador (desmarcada nunca entra), depois a triagem (sem
- * telefone, ou já é contato do CRM). O que acontece com quem passa depende de
- * `config.funnel_entry`: `on_start` cria contato, negócio e conversa AGORA, para a fila
- * inteira; `on_send` só enfileira, e cada empresa nasce no CRM na vez dela de ser
- * abordada (`prepararCandidatoNoEnvio`).
- */
+/** Põe na fila as empresas que sobraram da busca, no instante de iniciar. */
 export async function enfileirarCandidatos(
   db: pg.PoolClient,
   admin: SupabaseClient,
@@ -1180,8 +934,7 @@ export async function enfileirarCandidatos(
     }
     if (config.funnel_entry === "on_send") {
       // O contato, o negócio e a conversa NASCEM NO ENVIO (`prepararCandidatoNoEnvio`):
-      // aqui a empresa só entra na fila. O funil mostra quem foi abordado, e desmarcar
-      // uma empresa que ainda não foi abordada não deixa nada para desfazer.
+      // aqui a empresa só entra na fila.
       await db.query(
         "update prospecting_candidates set status='queued',error=null,updated_at=now() where organization_id=$1 and id=$2",
         [org, p.id],
@@ -1191,12 +944,7 @@ export async function enfileirarCandidatos(
     await criarPegadaDoCandidato(db, admin, org, c, config, p, triagem.contatoDaCampanha);
   }
 }
-/**
- * O NÚMERO DE UMA CAMPANHA e a TRAVA "uma campanha running por número".
- * A implementação mora em `canal-da-campanha.ts` (sem banco) porque o worker e
- * o teste do worker também precisam dela; aqui fica reexportada para quem já
- * importa a loja.
- */
+/** O NÚMERO DE UMA CAMPANHA e a TRAVA "uma campanha running por número". */
 import { assertCanalLivre, canalDaCampanha } from "./canal-da-campanha";
 export { assertCanalLivre, canalDaCampanha };
 
@@ -1226,13 +974,10 @@ export async function activateCampaign(
         409,
       );
     // A TRAVA É DO NÚMERO, não da organização (#3896). Duas campanhas em
-    // números diferentes convivem; a segunda no MESMO número é recusada com o
-    // código `prospecting_channel_busy` e o nome de quem ocupa a conexão.
+    // números diferentes convivem;
     await assertCanalLivre(db, org, id, config.channel_session_id);
     if (c.config) {
       // Config PARCIAL salva pelo meio (sem `agent_id`) não pode ser comparada:
-      // o `parse` cru estourava ZodError antes de qualquer comparação e a
-      // campanha ficava sem como ser iniciada (medido na VPS: 3 rascunhos).
       const salva = campaignConfigSchema.safeParse(c.config);
       if (salva.success && JSON.stringify(salva.data) !== JSON.stringify(config))
         throw new ProspectingError(
@@ -1245,8 +990,7 @@ export async function activateCampaign(
       [org, id, config, config.channel_session_id],
     );
     // Activation is the authorized origin. In `on_start` the service boundary of every company
-    // is captured here; in `on_send` each company's is captured when its turn comes
-    // (`prepararCandidatoNoEnvio`), still under this campaign's own authority.
+    // is captured here;
     const candidates = (
       await db.query<Candidate>(
         "select * from prospecting_candidates where organization_id=$1 and campaign_id=$2 and status='new' order by created_at,id",
@@ -1261,11 +1005,7 @@ export async function activateCampaign(
       );
     } catch (error) {
       // O ÍNDICE ÚNICO PARCIAL é a última linha de defesa: quem chegar aqui sem
-      // o bloqueio da organização (processo antigo, escrita fora da rota) bate
-      // em `prospecting_one_running_canal` com 23505. Sem esta tradução, o
-      // conflito saía como 500 genérico (`failure()` só conhece
-      // `ProspectingError`), e a tela não tinha o que oferecer. A releitura
-      // abaixo dá o NOME de quem ocupa o número.
+      // o bloqueio da organização (processo antigo, escrita fora da rota) bate …
       if ((error as { code?: string }).code === "23505") {
         await assertCanalLivre(db, org, id, config.channel_session_id);
       }
@@ -1278,26 +1018,13 @@ export async function activateCampaign(
 /**
  * DESMARCAR UMA EMPRESA QUE JÁ ESTÁ NA FILA: ela vira "Não abordado", com o motivo do
  * operador, e o envio (que só pega `queued`) nunca mais a alcança.
- *
- * Só `queued`: `sending`, `sent` e `failed` já tiveram tentativa e não voltam atrás por
- * um clique. Em `on_send` a empresa ainda nem existe no CRM, então não há nada a desfazer;
- * em `on_start` o contato e o negócio já foram criados ao iniciar e FICAM onde estão — o
- * produto não tem como ocultar nem apagar negócio, e inventar isso aqui seria escrever
- * código irreversível por conta do botão de uma tela.
  */
 export const FILA_DESMARCAR_SQL =
   "update prospecting_candidates set selected=false,status='skipped',error=$4,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='queued' returning id";
 
 /**
  * MARCAR DE NOVO: só devolve à fila quem o OPERADOR tirou (`selected=false`, `skipped` e o
- * motivo exato dele). "Sem telefone brasileiro válido" e "Contato já existe no CRM" são
- * `skipped` por outra razão e NÃO voltam por aqui — marcar a caixa não pode ressuscitar
- * quem o produto recusou de propósito.
- *
- * `$5` é "a campanha cria a empresa só no envio": nesse modo qualquer desmarcada pode voltar
- * (será preparada na vez dela); no modo antigo só volta quem JÁ tem conversa criada, porque
- * a empresa desmarcada antes de iniciar nunca ganhou contato nem negócio, e criá-los num
- * clique de "marcar" seria refazer a ativação por baixo da tela.
+ * motivo exato dele).
  */
 export const FILA_REMARCAR_SQL =
   "update prospecting_candidates set selected=true,status='queued',error=null,updated_at=now() where organization_id=$1 and campaign_id=$2 and id=any($3::uuid[]) and status='skipped' and selected=false and error=$4 and ($5::boolean or conversation_id is not null) returning id";
@@ -1342,17 +1069,6 @@ export async function selecionarNaFila(
 /**
  * EXCLUIR AS DESMARCADAS: apaga a LINHA DA BUSCA de quem o operador tirou, para a lista não
  * crescer com quem ele nunca vai abordar.
- *
- * Três guardas, todas no `where`:
- * - sem contato, negócio nem conversa: o que já virou registro do CRM não é daqui;
- * - `suppression_salt is null`: a linha de quem exerceu opt-out ou exclusão é a TOMBA que o
- *   gatilho `prospecting_refuse_erased` consulta para barrar a reimportação — apagá-la
- *   reabriria a porta que a anonimização fechou;
- * - só o que o operador marcou: `new` desmarcada (rascunho) ou `skipped` com o motivo dele.
- *
- * O telefone dessas linhas é o que impede a mesma empresa de reaparecer como "nova" numa
- * busca futura (índice único por organização + `on conflict do nothing`). Excluir é decidir
- * que ela PODE voltar — por isso a tela pede confirmação e diz isso.
  */
 export const DESCARTAR_DESMARCADAS_SQL =
   "delete from prospecting_candidates where organization_id=$1 and campaign_id=$2 and selected=false and (status='new' or (status='skipped' and error=$3)) and contact_id is null and lead_id is null and conversation_id is null and suppression_salt is null returning id";
@@ -1380,38 +1096,11 @@ export async function descartarDesmarcadas(pool: pg.Pool, org: string, campaignI
 /**
  * O ajuste do ritmo é UM `update`, e as três guardas moram na própria cláusula
  * `where`, não só no `if` que vem antes dela:
- *
- * - `organization_id = $1`: a organização vem da sessão, nunca do corpo;
- * - `status = 'paused'`: com a campanha rodando, o envio pode estar no meio de uma
- *   abordagem, e trocar o intervalo ali seria trocar a régua no meio da medida;
- * - `config is not null`: `null || jsonb` é `null`, e o merge apagaria a
- *   configuração inteira de uma campanha que ainda não foi iniciada.
- *
- * `||` entre jsonb troca só as duas chaves e preserva as demais — conexão, agente,
- * funil, base legal e instrução não são tocados, por construção e não por cuidado.
- *
- * `next_send_at = least(next_send_at, now())` existe porque a hora do próximo envio
- * foi gravada com o ritmo ANTIGO — ou com o fim da janela de 24 horas, quando o
- * limite do dia estourou — e o envio sai cedo enquanto ela está no futuro. Sem isto,
- * baixar o intervalo (ou subir o limite) só valeria depois de esperar o ritmo velho,
- * que é o contrário do que a tela promete. Antecipar é seguro: janela, ritmo do
- * canal, teto da esteira fria, limite do dia e intervalo desde o último envio são
- * RECALCULADOS a cada rodada do envio, e quem não puder enviar só reagenda.
- * Aumentar o intervalo também vale na hora, porque o envio compara com o último envio.
  */
 export const AJUSTE_DE_RITMO_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('daily_limit', $3::int, 'interval_minutes', $4::int), next_send_at = least(next_send_at, now()), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
-/**
- * Troca o limite por dia e o intervalo de uma campanha PAUSADA.
- *
- * O envio lê `campaignConfigSchema.parse(c.config)` a cada rodada, então o valor
- * novo vale já na próxima rodada depois de "Retomar", que revalida a configuração
- * gravada.
- * Devolve também o ritmo ANTERIOR, para a auditoria dizer "de quanto para quanto":
- * lido cru, sem `parse`, para que uma campanha cuja configuração antiga já não
- * passa no schema atual ainda possa ser consertada por aqui.
- */
+/** Troca o limite por dia e o intervalo de uma campanha PAUSADA. */
 export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: CampaignPace) {
   return withProspectingLock(pool, org, async (db) => {
     const c = (
@@ -1444,9 +1133,7 @@ export async function adjustPace(pool: pg.Pool, org: string, id: string, pace: C
 
 /**
  * Troca as etiquetas de contato de uma campanha PAUSADA (spec 27). A nova lista vale para os
- * próximos envios: o contato criado daqui em diante a recebe, e o que a campanha já criou a
- * recebe de novo no reenvio (a junção é idempotente e é a única recuperação se a primeira
- * gravação falhou). O `where` repete a régua de `adjust_pace` (organização, id, pausada, com configuração) e o `||` troca só a chave.
+ * próximos envios:
  */
 export const AJUSTE_DE_ETIQUETAS_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('contact_tags', $3::jsonb), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
@@ -1478,39 +1165,7 @@ export async function adjustTags(pool: pg.Pool, org: string, id: string, etiquet
   });
 }
 
-/**
- * Troca a INSTRUÇÃO, os CRITÉRIOS e as OFERTAS de uma campanha PAUSADA (#4570).
- *
- * O TEXTO NOVO VALE SÓ PARA QUEM AINDA NÃO FOI ABORDADO (decisão do dono, 15/11,
- * doc 358 › 1A). O contexto do turno é montado da `config` a cada turno
- * (`context.ts`), então trocar a `config` sozinha mudaria a oferta no meio de uma
- * conversa que já andou. Por isso, na MESMA transação:
- *
- * 1. quem já foi abordado (`sending`/`sent`) e ainda não tem o seu, ganha em
- *    `data.briefing` o texto com que começou — o texto ANTERIOR à edição. O turno
- *    lê esse congelado antes da `config`. Só esta função troca o briefing, e ela
- *    congela todo abordado antes de trocar: quem foi abordado entre duas edições
- *    recebe o texto da primeira na segunda, e o `not ?` mantém o primeiro;
- * 2. a prévia guardada de quem ainda está na fila (`data.previa`) é descartada.
- *    Ela foi escrita com o texto velho e entraria no envio como "Rascunho"; sem
- *    ela, o preparo escreve outra com o texto novo;
- * 3. a `config` ganha `briefing_editado_em`. A prévia carrega o carimbo da
- *    `config` com que nasceu, e o envio só usa a que tem o carimbo atual
- *    (`previaDoAgente`): uma prévia que o preparo estava gerando com o texto velho
- *    durante a edição (ele não toma este bloqueio) nasce vencida.
- *
- * O histórico não é tocado: mensagens, candidatos e negócios ficam como estão.
- *
- * Mesma régua de `adjust_pace`/`adjust_tags`, nas duas camadas de propósito: o `if`
- * dá o 409 com a mensagem certa, e o `where` repete organização, id, `paused` e
- * `config is not null` — se alguém retomar entre a leitura e a escrita, quem recusa
- * é o banco. `||` troca só as três chaves; conexão, agente, funil, base legal e
- * ritmo seguem intactos por construção.
- *
- * Devolve o `previous` CRU (sem `parse`, como as irmãs) para a auditoria dizer de
- * que texto para que texto — uma configuração antiga que já não passa no schema
- * atual ainda pode ser consertada por aqui.
- */
+/** Troca a INSTRUÇÃO, os CRITÉRIOS e as OFERTAS de uma campanha PAUSADA (#4570). */
 export const EDICAO_DO_BRIEFING_SQL =
   "update prospecting_campaigns set config = config || jsonb_build_object('instruction', $3::text, 'qualification', $4::text, 'ofertas', $5::jsonb, 'briefing_editado_em', $6::text), updated_at = now() where organization_id = $1 and id = $2 and status = 'paused' and config is not null returning id";
 
@@ -1577,37 +1232,15 @@ export async function editBriefing(
   });
 }
 
-/**
- * ARQUIVAR UMA CAMPANHA (#4359) — some da lista, NADA é apagado.
- *
- * O pedido é de quem tem a lista entupida de campanha que falhou ou veio zerada. O
- * gesto NÃO pode ser exclusão: os negócios, as conversas, os candidatos e o custo
- * daquela campanha ficam onde estão — quem já foi abordado continua no funil. Por
- * isso o único `update` é na própria campanha, e só em duas coisas:
- *
- *   - `config.arquivada_em` — o marcador que a lista lê (sem coluna nova);
- *   - `status` — e AQUI está a regra dura: campanha `running` vira `paused` no
- *     mesmo `update` que a esconde. O tick relê a campanha exigindo
- *     `status='running'` antes de cada envio (`worker.ts`, "RELÊ A CAMPANHA ANTES
- *     DE ENVIAR"), então arquivar um clique depois do operador pausar teria o
- *     mesmo efeito. Campanha invisível continuando a disparar mensagem seria o
- *     pior desfecho possível.
- *
- * Idempotente pela guarda do `where` (`arquivada_em` vazio): clicar duas vezes, ou
- * dois operadores ao mesmo tempo, não reescreve o marcador nem mexe no `status`.
- */
+/** ARQUIVAR UMA CAMPANHA (#4359) — some da lista, NADA é apagado. */
 export const ARQUIVAR_CAMPANHA_SQL =
   "update prospecting_campaigns set config = coalesce(config, '{}'::jsonb) || jsonb_build_object('arquivada_em', $3::text), status = case when status='running' then 'paused' else status end, updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') = '' returning id,status";
 
 /**
  * DESARQUIVAR (#4359): tira o marcador e a campanha volta para a lista — PAUSADA,
- * como estava quando foi arquivada. Retomar é outro clique, de propósito: voltar a
- * enviar sozinha porque alguém desarquivou para conferir o histórico seria enviar
- * sem ninguém ter pedido.
+ * como estava quando foi arquivada. Retomar é outro clique, de propósito:
  */
-// O `nullif` devolve `null` ao rascunho que não tinha configuração: o arquivar
-// gravou `{arquivada_em}` sobre `null`, e um `{}` no lugar faria a tela tomá-lo como
-// configuração gravada e perder os padrões do rascunho (#4430).
+// O `nullif` devolve `null` ao rascunho que não tinha configuração:
 export const DESARQUIVAR_CAMPANHA_SQL =
   "update prospecting_campaigns set config = nullif(coalesce(config, '{}'::jsonb) - 'arquivada_em', '{}'::jsonb), updated_at=now() where organization_id=$1 and id=$2 and coalesce(config->>'arquivada_em','') <> '' returning id,status";
 

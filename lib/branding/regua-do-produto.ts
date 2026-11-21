@@ -1,25 +1,4 @@
-/**
- * A régua do design system, congelada em módulo — a fonte da derivação em RUNTIME.
- *
- * POR QUE ESTE ARQUIVO EXISTE, e não um `readFileSync("app/globals.css")`:
- *
- * A imagem de produção é `output: "standalone"` (next.config.ts) e o Dockerfile
- * copia para o runner apenas `.next/standalone`, `.next/static` e `public/`. O
- * `app/globals.css` NÃO existe no contêiner que o self-hoster roda. Um
- * `readFileSync` no caminho de render do `app/layout.tsx` daria ENOENT — 500 em
- * todas as telas, na VPS de quem a feature existe para servir, e verde em dev,
- * em teste e na Vercel. É o mesmo modo de falha que `lib/branding.ts` documenta
- * para o `NEXT_PUBLIC_*`.
- *
- * A separação também é a certa conceitualmente: a RÉGUA é do produto e nasce
- * congelada no build; a COR é da instalação e só existe em runtime. Só a segunda
- * precisa ser lida do ambiente.
- *
- * ESTE ARQUIVO É GERADO. Não edite à mão: ele é o `extrairRegua()` aplicado ao
- * `app/globals.css`. `tests/unit/branding-regua-do-produto.test.ts` compara os
- * dois a cada run e imprime o literal novo na mensagem de falha — mexeu na
- * paleta, o teste reprova e entrega o texto para colar aqui.
- */
+/** A régua do design system, congelada em módulo — a fonte da derivação em RUNTIME. */
 
 import type { Regua } from "./contraste";
 

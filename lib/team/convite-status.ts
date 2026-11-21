@@ -1,10 +1,6 @@
 /**
  * A regra de STATUS de um convite de time, isolada e SEM dependência de
- * servidor — para o client (`TeamInvitesClient`) e os testes importarem sem
- * arrastar `issueInvite`/`resend`/`audit` para o bundle.
- *
- * Status é derivado, nunca coluna (doutrina DIRC: Calcular): `revoked_at` e
- * `accepted_at` são fatos, `expires_at` é o relógio.
+ * servidor — para o client (`TeamInvitesClient`) e os testes importarem sem …
  */
 export type StatusConvite = "pendente" | "aceito" | "expirado" | "revogado";
 

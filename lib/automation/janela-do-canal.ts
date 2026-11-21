@@ -1,32 +1,4 @@
-/**
- * A JANELA DE ENVIO DA AUTOMAÇÃO É A MESMA QUE O OPERADOR CONFIGUROU.
- *
- * ═══ As duas réguas que existiam ═══
- *
- * O produto tem um motor de pacing anti-ban completo — `lib/agent-engine/pacing`
- * — com janela horária no FUSO DO TENANT, domingo opcional, warm-up por idade do
- * número e throttle com jitter. Ele é editável por número na tela de Conexões
- * (`POST /api/v1/ai/pacing` → tabela `channel_knobs`) e é o que rege o agente.
- *
- * A automação tinha uma segunda régua, escrita à parte: `withinSendWindow()`,
- * 7h–22h fixas, avaliadas com `new Date().getHours()` — a hora do RELÓGIO DO
- * SERVIDOR. Duas consequências, e a segunda é pior:
- *
- *  1. Num contêiner Docker o relógio é UTC por padrão. "7h–22h" vira 4h–19h de
- *     Brasília: uma automação disparada às 19h30 do horário comercial ficava
- *     represada até as 4h da manhã, sem nada na tela dizendo isso.
- *  2. Quem abriu Conexões, mudou a janela do número e salvou, viu a mudança
- *     valer para o agente e NÃO valer para a automação. Controle que não
- *     controla é pior que controle nenhum: gasta a confiança de quem clicou.
- *
- * ═══ Por que este arquivo em vez de importar o store do pacing ═══
- *
- * `loadChannelKnobs` fala `pg.Pool`; a automação roda dentro do Next (drain do
- * `event_log`) e fala Supabase. A REGRA — que é a parte que não pode divergir —
- * é importada de lá, pura: `janelaDeEnvioAberta` e `proximaAberturaDaJanela`.
- * Só a leitura da linha é reescrita, contra a MESMA tabela e com os MESMOS
- * defaults. É a ponte mínima, no mesmo espírito de `lib/ai/gateway-binding.ts`.
- */
+/** A JANELA DE ENVIO DA AUTOMAÇÃO É A MESMA QUE O OPERADOR CONFIGUROU. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PACING_DEFAULTS, type PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
@@ -51,8 +23,7 @@ interface LinhaDeKnobs {
 
 /**
  * Os knobs em vigor para este número. Sem linha em `channel_knobs` — o caso de
- * quem nunca abriu a tela — devolve os defaults do pacing (7h–22h) no fuso da
- * ORGANIZAÇÃO: a mesma escada de `fusoDaJanela` que o motor usa.
+ * quem nunca abriu a tela — devolve os defaults do pacing (7h–22h) no fuso da …
  */
 export async function knobsDoCanal(
   admin: SupabaseClient,

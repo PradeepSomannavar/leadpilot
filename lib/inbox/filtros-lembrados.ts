@@ -1,19 +1,4 @@
-/**
- * OS FILTROS QUE O INBOX LEMBRA — número e "Não lidos", por organização.
- *
- * Quem atende um setor só (cada setor com o seu número) abria o
- * Inbox e tinha de escolher o número e ligar "Não lidos" a cada recarga: os
- * dois eram estado local da sessão. Aqui eles passam a ficar no `localStorage`,
- * como as larguras das colunas — preferência de quem olha a tela, não dado do
- * sistema.
- *
- * Por ORGANIZAÇÃO: o id do número só existe na organização dele. Lembrado sem a
- * org, trocar de organização abriria a lista filtrada por um número que ali não
- * existe — vazia, sem motivo aparente.
- *
- * Só estes dois. Busca e etiqueta continuam valendo para a visita: a busca é
- * pergunta do momento, e a etiqueta já tem o deep-link `?tag=`.
- */
+/** OS FILTROS QUE O INBOX LEMBRA — número e "Não lidos", por organização. */
 
 export interface FiltrosLembrados {
   channel_session_id?: string;

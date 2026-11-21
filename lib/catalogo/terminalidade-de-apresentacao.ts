@@ -13,8 +13,7 @@ export function apresentacaoEncerraTurno(result: unknown): boolean {
 
 /**
  * O SDK pode executar várias tools do mesmo passo em paralelo. Serializar as
- * execuções preserva a ordem em que ele as iniciou e impede qualquer efeito
- * de uma chamada irmã depois que a apresentação assume o turno.
+ * execuções preserva a ordem em que ele as iniciou e impede qualquer efeito …
  */
 export function terminalizarApresentacaoNoTurno(
   tools: ToolSet,

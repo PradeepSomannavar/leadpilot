@@ -2,24 +2,6 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 /**
  * Motor de regras: consome eventos-gatilho do event_log e executa as
  * automation_rules ativas do tenant. Registrado no registry via engine.handler.
- *
- * Anti-loop: eventos com metadata.caused_by_rule OU metadata.request_id
- * prefixado "rule:" não reprocessam (profundidade 1 no v1 — cadeia
- * regra→regra fica pra v2/Task 9, que estampa esse metadata nos eventos que
- * uma ação do motor emite).
- *
- * entity_kind guard: o trigger legado `fn_emit_event_on_lead_change` emite
- * lead.created/lead.stage_changed com entity_kind='lead' (derivado por
- * split_part do event_type), enquanto os handlers desta feature emitem com
- * entity_kind='crm_lead'. Sem este filtro o motor rodaria a regra 2x por
- * mudança de lead (uma vez por linha de event_log duplicada).
- *
- * A exceção de #1528: os quatro gatilhos de encerramento/reabertura/atribuição
- * SÓ existem como linha do trigger, portanto SÓ existem com entity_kind='lead'.
- * Para eles `'lead'` vale como `'crm_lead'` (`entidadeDoEvento`) — sem isso a
- * regra nunca roda, ou roda sem o objeto `lead` no contexto. O `lead.stage_changed`
- * legado continua recusado: é o mesmo fato que o moveLeadHandler já emite com
- * `crm_lead`, e aceitá-lo entregaria o webhook duas vezes.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
@@ -50,15 +32,7 @@ const EXPECTED_ENTITY_KIND: Record<string, string> = ENTIDADE_ESPERADA_POR_GATIL
 /** Os gatilhos que o trigger do banco grava com `entity_kind='lead'` (#1528). */
 const GATILHOS_DO_TRIGGER = new Set<string>(GATILHOS_DO_TRIGGER_DE_LEAD);
 
-/**
- * A entidade que a REGRA enxerga — nem sempre a que está gravada na linha.
- *
- * Para os quatro gatilhos do trigger do banco, `'lead'` (o que o `fn_log_event`
- * deriva do `split_part` do event_type) é o MESMO fato que `'crm_lead'`
- * (o que os handlers da feature emitem, e o que `buildContext` sabe hidratar).
- * Só para eles: em qualquer outro evento, o `entity_kind` gravado segue
- * mandando, que é a anti-duplicação de sempre.
- */
+/** A entidade que a REGRA enxerga — nem sempre a que está gravada na linha. */
 function entidadeDoEvento(row: Pick<EventRow, "event_type" | "entity_kind">): string {
   if (row.entity_kind === "lead" && GATILHOS_DO_TRIGGER.has(row.event_type)) return "crm_lead";
   return row.entity_kind;
@@ -72,14 +46,7 @@ interface RuleRow {
   trigger_config?: Record<string, unknown> | null;
 }
 
-/**
- * QUAL DAS DUAS RÉGUAS DE CONTATO BARROU a regra neste evento (#2974).
- *
- * É o código que vai nas ações `skipped` e no `detail` do evento consumido —
- * dois nomes, um por régua, porque a tela precisa dizer à pessoa qual opção
- * dela está agindo (e qual N ajustar). Um código único para as duas seria mais
- * curto e inútil.
- */
+/** QUAL DAS DUAS RÉGUAS DE CONTATO BARROU a regra neste evento (#2974). */
 type MotivoDoBloqueio = "uma_vez_por_contato" | "intervalo_por_contato";
 
 /** Hidrata o contexto avaliado pelas condições/ações a partir do entity do evento. */
@@ -89,8 +56,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
   // (doutrina multi-tenant; um FK cross-org corrompido nunca vaza pro contexto).
   const org = row.organization_id;
   // O idioma e o fuso da EMPRESA vão no contexto porque o interpolador é função
-  // pura (#4339): `{{campo|data}}` formata a data no idioma de quem lê e resolve
-  // a hora no fuso da organização. Uma leitura por evento, pela PK.
+  // pura (#4339):
   const { data: organizacao } = await admin
     .from("organizations")
     .select("locale, timezone")
@@ -100,10 +66,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
     idioma: (organizacao as { locale?: string | null } | null)?.locale,
     fuso: (organizacao as { timezone?: string | null } | null)?.timezone,
   });
-  // `lead` ≡ `crm_lead` para os gatilhos do trigger do banco (#1528): sem
-  // isto, `lead.won`/`lead.lost`/`lead.reopened`/`lead.assigned` chegavam com a
-  // entidade que o `fn_log_event` deriva e a regra rodava SEM o objeto `lead`
-  // — um webhook de ganho sem o negócio dentro, que é pior que webhook nenhum.
+  // `lead` ≡ `crm_lead` para os gatilhos do trigger do banco (#1528):
   const entidade = entidadeDoEvento(row);
   if (entidade === "crm_lead") {
     // O id vem da linha (o `fn_log_event` grava `entity_id` = payload.lead_id);
@@ -130,9 +93,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
         if (contact) context.contact = contact;
       }
       // O rótulo das opções (#3605): o card guarda `paris-franca`, e é a
-      // DEFINIÇÃO do funil que diz o que o cliente deve ler. Vai no contexto
-      // porque quem renderiza (`lib/automation/template.ts`) é função pura — e
-      // porque o mesmo contexto serve às condições e às ações.
+      // DEFINIÇÃO do funil que diz o que o cliente deve ler.
       await hidratarCamposDoFunil(context, admin, org);
     }
   } else if (row.entity_kind === "contact" && row.entity_id) {
@@ -153,8 +114,7 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
     if (appointment) {
       context.appointment = appointment;
       // O contato sai do COMPROMISSO, não do payload: quem escreve a regra vai
-      // querer `contact.name` no texto da mensagem, e a linha do banco é a
-      // versão de agora — o payload é a de quando o evento nasceu.
+      // querer `contact.name` no texto da mensagem, e a linha do banco é a …
       if (appointment.contact_id) {
         const { data: contact } = await admin
           .from("contacts")
@@ -175,21 +135,8 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
         .eq("organization_id", org)
         .maybeSingle();
       if (contact) context.contact = contact;
-      // ── O NEGÓCIO DO CONTATO NA MENSAGEM RECEBIDA (#3974) ──────────────────
-      //
       // Até aqui o evento de mensagem hidratava só `contact`, e a regra de
-      // "mensagem recebida" não tinha card nenhum para mover: chamada no ramo
-      // de CONTATO do `create_or_move_lead`, ela procura o negócio aberto no
-      // funil de destino e, quando não acha, CRIA um novo — ou seja, "quando o
-      // cliente responder, tira o card da etapa" era impossível de montar sem
-      // abrir um card fantasma.
-      //
-      // A escolha com VÁRIOS negócios abertos é a mesma de
-      // `negocioAbertoDoContato` (o card é do contato; o mais recente é o que a
-      // operação está tocando), mas SEM o recorte por funil: aqui não há etapa
-      // de destino que diga qual funil interessa, e inventar um seria escolher
-      // pelo usuário. Sem negócio aberto, `context.lead` simplesmente não
-      // existe — condição que dependa dele continua falsa, como antes.
+      // "mensagem recebida" não tinha card nenhum para mover:
       const { data: lead } = await admin
         .from("crm_leads")
         .select("*")
@@ -208,14 +155,6 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
 /**
  * Grava a linha do adiamento — a única evidência de que a regra casou e está
  * esperando.
- *
- * Um run por adiamento, e não um por tique do drain: o evento só volta na hora
- * marcada por `retry_at`, então não há repetição a cada minuto. Se a janela
- * seguir fechada quando ele voltar, sai outra linha — e aí a repetição É a
- * informação (a automação está presa há três dias).
- *
- * Fire-and-forget quanto a erro: perder o registro não pode impedir o
- * adiamento, que é o que protege o número.
  */
 async function registrarAdiamento(
   admin: SupabaseClient,
@@ -253,18 +192,7 @@ async function registrarAdiamento(
   }
 }
 
-/**
- * AS DECISÕES DE PULAR CONGELADAS NAS ESPERAS DESTE EVENTO.
- *
- * Quando uma regra adia o evento, a vizinha `nao_enviar` só executa na volta —
- * e aí o compromisso pode ter passado (ou sido concluído), a agenda diz "sem
- * compromisso" e ela ENVIARIA. Por isso a decisão de pular é tomada na
- * pré-checagem e gravada na linha de espera (`pular_por_agenda`); na volta ela
- * vale sem reler a agenda. Regra → `appointment_id` do compromisso que decidiu.
- *
- * Se a gravação da espera falhou (`registrarAdiamento` não lança), a marca não
- * existe e a regra reavalia a agenda na volta — o comportamento de antes.
- */
+/** AS DECISÕES DE PULAR CONGELADAS NAS ESPERAS DESTE EVENTO. */
 async function pulosCongeladosNoEvento(
   admin: SupabaseClient,
   row: EventRow,
@@ -314,36 +242,12 @@ async function contatoDoEvento(
   return (data as { contact_id?: string } | null)?.contact_id ?? null;
 }
 
-/**
- * A REGRA PEDIU "NO MÁXIMO UMA VEZ POR CONTATO"? (#2974)
- *
- * Chave do `trigger_config`, booleana (o schema da API recusa o resto). Ausente
- * ou `false` = o comportamento de sempre — a regra roda em todo evento que casa
- * —, e é isso que faz esta entrega não mexer com quem não ligou a opção.
- */
+/** A REGRA PEDIU "NO MÁXIMO UMA VEZ POR CONTATO"? (#2974) */
 export function regraRodaUmaVezPorContato(rule: Pick<RuleRow, "trigger_config">): boolean {
   return rule.trigger_config?.uma_vez_por_contato === true;
 }
 
-/**
- * O INTERVALO MÍNIMO POR CONTATO (#2974, fatia 2).
- *
- * `repetir_apos_horas` — inteiro de 1 a 720 (30 dias). Ausente, `null` ou valor
- * torto = SEM intervalo, e aí vale o que já existia (a regra roda em todo evento
- * que casa, ou uma vez por contato se aquele booleano estiver ligado).
- *
- * A leitura mora em `lib/automation/limite-por-contato.ts` porque a TELA lê a
- * mesma chave: duas leituras divergem no primeiro conserto que só um lado
- * recebe.
- *
- * ⚠️ QUANDO AS DUAS VIÊM, O INTERVALO VENCE (ver `barreiraPorContato`). A tela
- * não deixa configurar as duas — o campo do intervalo desabilita com "uma vez
- * por contato" ligado —, mas a API aceita `trigger_config` cru, e uma regra que
- * diga as duas coisas precisa de UMA resposta. A do intervalo é a mais
- * específica ("não repetir por N horas") e é a que continua fazendo sentido
- * depois da janela; o desfecho registra `intervalo_por_contato`, que é como a
- * aba Atividade mostra qual régua barrou.
- */
+/** O INTERVALO MÍNIMO POR CONTATO (#2974, fatia 2). */
 export function intervaloPorContatoHoras(
   rule: Pick<RuleRow, "trigger_config">,
 ): number | null {
@@ -353,39 +257,13 @@ export function intervaloPorContatoHoras(
 /**
  * O contato hidratado no CONTEXTO — o do lead do evento, do compromisso, do
  * aniversário.
- *
- * É o segundo caminho, e existe porque `contatoDoEvento` só olha o payload
- * (`contact_id`/`conversation_id`): um `lead.created` traz o contato PELO LEAD,
- * e sem este fallback a opção seria silenciosamente inútil justamente no
- * gatilho de contato novo, que é o caso da issue.
  */
 function contatoDoContexto(context: Record<string, unknown>): string | null {
   const id = (context.contact as { id?: unknown } | undefined)?.id;
   return typeof id === "string" ? id : null;
 }
 
-/**
- * O ESTADO PERSISTIDO: esta regra já tem execução registrada para este contato?
- *
- * A pergunta vai ao BANCO, nunca a uma memória do processo — é o que faz a
- * decisão sobreviver a reinício do worker (e a decisão de um evento alcançar o
- * próximo, que chega numa execução nova). Qualquer linha da regra com este
- * `contact_id` conta: a opção é "no máximo UMA VEZ", não "até conseguir".
- * Quem quer "de novo depois de um tempo" usa o INTERVALO
- * (`repetir_apos_horas`), que é a segunda fatia da issue e tem régua própria
- * (`regraRodouNasUltimasHoras`).
- *
- * FAIL-OPEN na leitura: se a consulta falhar, a regra roda como sempre rodou.
- * Negar por erro de leitura esconderia automação legítima sem deixar rastro do
- * porquê; o erro sai no log.
- *
- * Ela é o CAMINHO RÁPIDO, não o árbitro da corrida: o caso comum é o contato que
- * JÁ executou, e aí a regra morre aqui, sem tocar no banco de novo. Quem decide a
- * corrida entre dois drenos simultâneos é a RESERVA
- * (`reservarExecucaoPorContato`), tomada depois das condições e antes de
- * executar — consultar e depois executar são dois passos, e entre eles cabia
- * outro dreno.
- */
+/** O ESTADO PERSISTIDO: esta regra já tem execução registrada para este contato? */
 async function regraJaRodouParaOCntato(
   admin: SupabaseClient,
   organizationId: string,
@@ -414,32 +292,7 @@ async function regraJaRodouParaOCntato(
   return Array.isArray(data) && data.length > 0;
 }
 
-/**
- * O INTERVALO MÍNIMO: esta regra já rodou para este contato nas últimas N horas?
- *
- * Mesma doutrina da pergunta de uma-vez — o BANCO é a memória, nunca o processo
- * —, com uma diferença que decide a fatia inteira: a janela é MÓVEL, e a linha
- * que a move é só a de uma execução que DE FATO aconteceu.
- *
- * ═══ Por que `status in (success, partial)` e não "qualquer linha" ═══
- *
- * O bloqueio por limite também grava linha (`failed`, todas as ações `skipped`).
- * Se ela contasse, cada tentativa barrada ROLARIA a janela para frente: o
- * contato que volta ao anúncio toda hora — exatamente o caso da issue — nunca
- * mais receberia nada, e "não repetir por 24 h" viraria "uma vez para sempre"
- * por um caminho que ninguém vê na tela. É a mesma armadilha que faz um
- * `while` com `continue` não terminar.
- *
- * `adiado` também não conta, e por um motivo diferente: nada chegou ao cliente
- * e o PRÓPRIO evento volta (`retry_at`) — contar a linha do adiamento barraria
- * a retomada dela mesma.
- *
- * `failed` de verdade (todas as ações tentaram e falharam) não conta pelo mesmo
- * espírito: nada saiu, e a próxima entrada do contato pode tentar de novo.
- *
- * FAIL-OPEN na leitura, como a de uma-vez: erro de consulta não cala automação,
- * e o log diz que foi isso.
- */
+/** O INTERVALO MÍNIMO: esta regra já rodou para este contato nas últimas N horas? */
 async function regraRodouNasUltimasHoras(
   admin: SupabaseClient,
   organizationId: string,
@@ -471,32 +324,7 @@ async function regraRodouNasUltimasHoras(
   return Array.isArray(data) && data.length > 0;
 }
 
-/**
- * A RESERVA NO BANCO — a chave (regra, contato) tomada ANTES de executar (#2974).
- *
- * A leitura acima é o CAMINHO RÁPIDO, e não o árbitro: ela responde "esta regra
- * já rodou para este contato?" sobre o estado que EXISTE, e o caso comum (o
- * contato que já executou) morre ali, sem chegar aqui. O que ela não faz é
- * RESERVAR: consultar e depois executar são dois passos, e entre eles cabe
- * outro dreno. O laço do worker e o cron drenam o `event_log` em paralelo e,
- * numa instalação sem worker, o dreno roda dentro da própria requisição de
- * captação — dois `lead.created` do MESMO contato (o "reenviou porque demorou"
- * da issue) chegam aos dois drenos ao mesmo tempo, os dois leem "nunca rodou",
- * os dois executam, e a sequência sai duas vezes.
- *
- * Aqui a decisão é ATÔMICA: `insert ... on conflict do nothing` sobre a chave
- * única `(organization_id, rule_id, contact_id)` — que é o que
- * `.upsert(…, { ignoreDuplicates: true })` manda no fio (`on_conflict=` +
- * `resolution=ignore-duplicates`). Quem consegue o insert
- * executa; quem não consegue não executa e só registra o bloqueio. Não há
- * janela entre decidir e executar, porque a decisão É a escrita.
- *
- * FAIL-OPEN no erro que NÃO é a chave tomada (banco fora do ar, por exemplo):
- * negar por erro de escrita esconderia automação legítima sem deixar rastro do
- * porquê — a mesma doutrina da leitura acima, e o log diz que foi isso. A chave
- * já tomada NÃO é erro: com `ignoreDuplicates` o PostgREST responde 201 com
- * lista vazia, e é por aí que "não reservei" chega.
- */
+/** A RESERVA NO BANCO — a chave (regra, contato) tomada ANTES de executar (#2974). */
 async function reservarExecucaoPorContato(
   admin: SupabaseClient,
   row: EventRow,
@@ -528,28 +356,7 @@ async function reservarExecucaoPorContato(
   return data !== null;
 }
 
-/**
- * A DECISÃO DE NÃO RODAR, gravada com a razão (#2974).
- *
- * Duas réguas podem decidir isto — "no máximo uma vez por contato" e "não
- * repetir por N horas" —, e `motivo` é qual delas: vai nas ações (`skipped`) e
- * no agregador, que é o que a tela lê para dizer POR QUE a regra não rodou.
- * Inventar um código só para as duas ("limite_por_contato") perderia a única
- * informação de que quem montou a regra precisa para ajustar o N.
- *
- * Mesmo desenho de `registrarAdiamento`: um run que registra o que aconteceu em
- * vez de o evento sumir sem deixar linha. Aqui nada foi tentado e nada vai
- * chegar — por isso as ações saem como `skipped` com `error:
- * uma_vez_por_contato`, e o agregador (`statusDoRun`, o MESMO do run normal)
- * fecha o estado como `failed`: a doutrina do motor é que `skipped` conta junto
- * de `failed`, porque as duas significam "não saiu, e a fila não resolve
- * sozinha". Sem esta linha, "não apareceu nada na Atividade" e "a regra não
- * rodou" voltariam a ser a mesma tela — o defeito que originou o `adiado`
- * (migration 0175).
- *
- * Não mexe em `run_count`/`last_run_at`: a regra NÃO rodou, e o contador
- * informativo não pode dizer que sim.
- */
+/** A DECISÃO DE NÃO RODAR, gravada com a razão (#2974). */
 async function registrarBloqueioPorLimite(
   admin: SupabaseClient,
   row: EventRow,
@@ -579,13 +386,7 @@ async function registrarBloqueioPorLimite(
   }
 }
 
-/**
- * O estado do run a partir do desfecho de cada ação.
- *
- * Esta função é a única fonte da regra: o run normal e o registro da decisão de
- * bloqueio por contato passam os dois por ela. A doutrina inteira está no
- * comentário do call site, em `runAutomationForEvent`.
- */
+/** O estado do run a partir do desfecho de cada ação. */
 export function statusDoRun(
   results: readonly ActionResultDetail[],
 ): "success" | "partial" | "failed" | "adiado" {
@@ -600,13 +401,7 @@ export function statusDoRun(
       : "success";
 }
 
-/**
- * Verdadeiro quando o evento é de um contato pessoal (spec 21, caminho 8).
- *
- * Fail-open de propósito: sem conseguir resolver o contato, a regra segue o
- * caminho de sempre — calar por falta de leitura esconderia automação legítima
- * sem deixar rastro do porquê.
- */
+/** Verdadeiro quando o evento é de um contato pessoal (spec 21, caminho 8). */
 async function eventoEhDeContatoPessoal(
   admin: SupabaseClient,
   row: EventRow,
@@ -626,15 +421,7 @@ async function eventoEhDeContatoPessoal(
   }
 }
 
-/**
- * O desfecho gravado no evento consumido quando a LEITURA barrou por contato.
- *
- * Um evento pode casar várias regras, e cada uma pode ser barrada por uma régua
- * diferente. O `detail` é um só: quando o intervalo está entre os motivos, ele
- * é o que sai — é a régua mais estreita, e é a que diz quando a regra volta a
- * valer. As linhas de bloqueio (a aba Atividade) continuam dizendo, regra por
- * regra, qual foi a de cada uma.
- */
+/** O desfecho gravado no evento consumido quando a LEITURA barrou por contato. */
 function detailDoBloqueio(motivos: readonly MotivoDoBloqueio[]): string {
   if (!motivos.length) return "no_match";
   return motivos.includes("intervalo_por_contato") ? "intervalo_por_contato" : "uma_vez_por_contato";
@@ -680,17 +467,6 @@ export async function runAutomationForEvent(
   }
 
   // ═══ EVENTO DIRIGIDO: A REGRA QUE O RELÓGIO APONTOU ═══
-  //
-  // O gatilho de data do funil (`lead.date_field_due`) não nasce de uma ação de
-  // ninguém: quem o emite é a varredura `cron/lead-date-field-due`, e ela sabe
-  // PARA QUAL REGRA — o payload traz `rule_id`. Sem este recorte, duas regras do
-  // mesmo gatilho com `dias` diferentes (240 dias antes do casamento e 60
-  // depois dele) rodariam as duas no mesmo evento, porque aqui só se casa
-  // `event_type`: a confirmação de entrega sairia junto com o aviso de 240 dias.
-  //
-  // Todo outro gatilho emite payload sem `rule_id`, então `regraDoEvento`
-  // devolve `null` e a seleção segue exatamente como sempre foi: todas as
-  // regras ativas daquele tipo.
   const regraApontada = regraDoEvento(row.payload);
   const matched = regraApontada ? todas.filter((r) => r.id === regraApontada) : todas;
   if (!matched.length) {
@@ -699,9 +475,6 @@ export async function runAutomationForEvent(
 
   const context = await buildContext(admin, row);
   // O pré-check acima só acha o contato pelo payload (`contact_id`/`conversation_id`).
-  // O aniversário (`contact.birthday`) traz o contato em `entity_id`, e o evento de
-  // negócio ou de compromisso traz o contato pelo lead/compromisso: o contexto
-  // hidratado é quem os alcança.
   if ((context.contact as { is_personal?: boolean } | undefined)?.is_personal === true) {
     return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "skipped", detail: "contato_pessoal" };
   }
@@ -711,28 +484,9 @@ export async function runAutomationForEvent(
   const webhookSourceId = lead?.source_metadata?.webhook_source_id;
 
   // ═══ "NO MÁXIMO UMA VEZ POR CONTATO" (#2974) ═══
-  //
-  // O contato do evento vem do PAYLOAD (`contatoDoEvento`) e, se o payload não
-  // o traz, do contexto hidratado — o lead, o compromisso, o aniversário. Sem
-  // contato resolvível não há o que contar, e aí a regra segue como sempre foi
-  // (fail-open, declarado no gate abaixo): calar por falta de leitura
-  // esconderia automação legítima, e é o mesmo desfecho do evento de contato
-  // pessoal indisponível.
   const contatoIdDoEvento = (await contatoDoEvento(admin, row)) ?? contatoDoContexto(context);
 
   // ═══ OS FATOS DO CONTATO, UMA LEITURA POR AVALIAÇÃO (#3814) ═══
-  //
-  // As condições "contato tem follow-up vivo" e "contato tem horário marcado"
-  // não moram no evento: são estado de `followup_enrollments` e de
-  // `calendar_appointments`. A leitura é feita AQUI, uma vez, e entregue pronta
-  // ao avaliador — que continua síncrono. Dentro do laço de regras seria uma
-  // consulta por regra (o N+1 que a condição existe para evitar), e no laço de
-  // condições uma por condição.
-  //
-  // Só se pergunta quando alguma regra casada USA estas condições: uma
-  // instalação sem nenhuma regra assim não ganha duas idas ao banco por evento.
-  // Sem contato resolvível não há o que perguntar — e o avaliador trata a
-  // ausência como "não sei" (falso), nunca como "não tem".
   const fatosDoContato =
     contatoIdDoEvento && matched.some((rule) => usaFatosDoContato(rule.conditions ?? []))
       ? await carregarFatosDoContato(admin, row.organization_id, contatoIdDoEvento)
@@ -740,14 +494,6 @@ export async function runAutomationForEvent(
 
   // A pergunta ao banco é feita UMA vez por regra, antes do filtro (o filtro é
   // síncrono e não pode esperar): quem já rodou para este contato está aqui.
-  //
-  // ═══ QUAL DAS DUAS RÉGUAS VALE, POR REGRA (#2974) ═══
-  //
-  // O INTERVALO tem precedência: regra que diga `repetir_apos_horas` E
-  // `uma_vez_por_contato` é medida pela janela (a tela nem deixa configurar as
-  // duas; a API aceita as duas). A pergunta muda com a régua — "já rodou alguma
-  // vez?" versus "rodou nas últimas N horas?" —, e a resposta é gravada como
-  // MOTIVO, para a tela poder dizer qual delas barrou.
   const motivoDoBloqueio = new Map<string, MotivoDoBloqueio>();
   for (const rule of matched) {
     if (!contatoIdDoEvento) continue;
@@ -779,8 +525,7 @@ export async function runAutomationForEvent(
       regraRodaUmaVezPorContato(rule) || intervaloPorContatoHoras(rule) !== null;
     if (temLimite && !contatoIdDoEvento) {
       // FAIL-OPEN: sem contato resolvível a regra segue como hoje e o run
-      // grava `contact_id` nulo — que é o rastro de que a conferência não
-      // pôde ser feita.
+      // grava `contact_id` nulo — que é o rastro de que a conferência não …
       logger.warn(
         "[automation.engine] regra com limite por contato sem contato resolvível — segue como sempre (fail-open)",
         {
@@ -816,12 +561,6 @@ export async function runAutomationForEvent(
 
   // Pré-checagem de postpone (throttle etc.): all-or-nothing ANTES de executar
   // qualquer ação — reexecução parcial no retry seria pior que atraso.
-  //
-  // O tudo-ou-nada adia também a regra `nao_enviar` vizinha, e ela não pode
-  // decidir só na volta (ver `pulosCongeladosNoEvento`): por isso, depois do
-  // primeiro adiamento, só ela ainda é consultada — as demais seguem como
-  // sempre, sem pergunta nenhuma. A regra adiada por conta própria não congela
-  // nada: sozinha, ela também reavaliaria na volta.
   let adiamento: { rule: RuleRow; actionType: string; until: string } | null = null;
   const puladasPelaAgenda = new Map<string, string | null>();
   for (const rule of applicable) {
@@ -849,17 +588,13 @@ export async function runAutomationForEvent(
   }
   if (adiamento) {
     // A ESPERA É UM ESTADO, e um estado que ninguém vê é indistinguível de
-    // morte. Sem esta linha o evento sumia até a janela reabrir e a aba
-    // Atividade não mostrava NADA — para quem montou a regra, "não apareceu
-    // nada" e "não rodou" são a mesma tela (migration 0175).
+    // morte.
     await registrarAdiamento(admin, row, adiamento.rule, adiamento.actionType, adiamento.until, puladasPelaAgenda);
     return { consumer_key: AUTOMATION_CONSUMER_KEY, status: "retry", retry_at: adiamento.until };
   }
 
   // Só a regra `nao_enviar` pode ter decisão congelada; sem ela, nenhuma leitura
-  // a mais. Falha de leitura é `error` — executar às cegas poderia enviar o que
-  // a regra mandou não enviar. Vem ANTES da reserva: um `error` depois dela
-  // deixaria a chave do contato tomada, e o retry se barraria sozinho.
+  // a mais.
   let pulosCongelados = new Map<string, string | null>();
   if (applicable.some(regraPulaPelaAgenda)) {
     const lidos = await pulosCongeladosNoEvento(admin, row);
@@ -868,25 +603,11 @@ export async function runAutomationForEvent(
   }
 
   // ═══ A RESERVA ANTES DE EXECUTAR (#2974) ═══
-  //
-  // A pré-checagem de adiamento acima vem ANTES de propósito: o adiamento devolve
-  // o evento para a hora marcada (`retry_at`), e reservar antes disso consumiria
-  // a única execução do contato sem nada ter saído — a regra esperaria a janela
-  // e, quando ela reabrisse, encontraria a própria reserva e não rodaria nunca.
-  //
-  // Daqui para baixo a chave (regra, contato) está tomada, e o SEGUNDO dreno do
-  // mesmo contato não executa: ele registra o bloqueio e o evento segue sem nada
-  // sair. Sem contato resolvível não há chave a tomar, e aí não há o que reservar
-  // (fail-open já declarado no filtro acima).
   const barradasPelaReserva: RuleRow[] = [];
   if (contatoIdDoEvento) {
     for (const rule of applicable) {
       // O INTERVALO não tem reserva, e é de propósito: a chave da tabela de
-      // reservas não se solta (é isso que faz "uma vez" valer), enquanto a do
-      // intervalo PRECISA soltar quando a janela termina. Quem decide ali é a
-      // leitura acima; o preço é que dois drenos simultâneos do mesmo contato
-      // podem executar os dois dentro da janela — a corrida que a reserva fecha
-      // para "uma vez" fica aberta aqui, e está declarada no PR.
+      // reservas não se solta (é isso que faz "uma vez" valer), enquanto a do …
       if (intervaloPorContatoHoras(rule) !== null) continue;
       if (!regraRodaUmaVezPorContato(rule)) continue;
       if (!(await reservarExecucaoPorContato(admin, row, rule, contatoIdDoEvento))) {
@@ -901,10 +622,7 @@ export async function runAutomationForEvent(
   const paraExecutar = applicable.filter((rule) => !barradasPelaReserva.includes(rule));
   if (!paraExecutar.length) {
     // Toda regra que casou perdeu a corrida pela chave do contato. O desfecho é o
-    // MESMO do bloqueio decidido na leitura (`detail: uma_vez_por_contato`) — a
-    // diferença é só onde a corrida foi decidida: lá, sobre o estado gravado;
-    // aqui, no próprio insert. O que a Atividade mostra são as linhas de bloqueio
-    // gravadas acima.
+    // MESMO do bloqueio decidido na leitura (`detail:
     return {
       consumer_key: AUTOMATION_CONSUMER_KEY,
       status: "ok",
@@ -923,8 +641,7 @@ export async function runAutomationForEvent(
         continue;
       }
       // Defesa em profundidade do veto de #1528: a regra pode ter chegado por
-      // outra porta que não o schema (SQL, import). Regravar o lead aqui
-      // reemitiria o próprio gatilho, sem marca de anti-laço.
+      // outra porta que não o schema (SQL, import).
       if (acoesQueFechamLaco(row.event_type, [action]).length) {
         results.push({ type: action.type, status: "skipped", error: "acao_fecharia_laco" });
         continue;
@@ -962,41 +679,6 @@ export async function runAutomationForEvent(
     }
 
     // ═══ O AGREGADOR TAMBÉM PRECISA DIZER A VERDADE ═══
-    //
-    // `failed === 0 ? "success"` fazia uma ação `postponed` — mensagem que ficou
-    // em `queued` e NÃO chegou ao cliente — virar "Sucesso" verde na tela. É o
-    // MESMO defeito que `desfecho-do-envio.ts` existe para matar, ressurgindo
-    // um nível acima: a ação passou a ser honesta e quem soma continuava
-    // mentindo. Conserto por instância, não por classe.
-    //
-    // Achado por revisão adversarial, com o cenário alcançável: instalação sem
-    // o transporte de WhatsApp configurado (o caso de TODA instalação nova), a
-    // janela aberta, `postponeUntil` devolve null, a ação executa, e o envio
-    // termina em `queued` com `queued_reason`. É exatamente o estado congelado
-    // em `tests/invariants/automation-send-whatsapp.test.ts` caso 2.
-    //
-    // A MESMA mentira reapareceu de novo, um degrau abaixo: `status ===
-    // "skipped"` (guarda-do-contato.ts — sem contato, bloqueado, sem telefone,
-    // OU sem consentimento) também não era `failed` nem `postponed`, então caía
-    // no `else` e virava "Sucesso" — pra uma mensagem que nunca foi NEM
-    // TENTADA. Achado pelo e2e `tests/e2e/automacao-diz-a-verdade.spec.ts`: um
-    // lead de webhook genérico (sem Respondi, sem pergunta de consentimento)
-    // nunca tem `consent.marketing.granted_at`, então TODO envio automático
-    // pra um lead assim batia no gate de consentimento — e a tela dizia
-    // "Sucesso" pra um envio que nem chegou a discar o WhatsApp. Pior que o
-    // defeito original: aquele pelo menos tinha TENTADO.
-    //
-    // `skipped` entra junto de `failed` na contagem: as duas significam "não
-    // saiu, e não é a fila que vai resolver sozinha" — a diferença entre elas
-    // (uma tentou e não conseguiu, a outra nem tentou) é o `reason`/`error` que
-    // a ação já registra, não o status agregado.
-    //
-    // A ordem importa: falha (+ skip) vence adiamento. Uma regra em que uma
-    // ação falhou/pulou e outra ficou esperando é `partial` — quem lê precisa
-    // saber que algo quebrou, não que está tudo a caminho.
-    // (A regra em si vive em `statusDoRun`, porque o registro da decisão de
-    // bloqueio por contato — #2974 — também precisa dela: duas cópias da mesma
-    // régua divergem no primeiro conserto que só um lado recebe.)
     const status = statusDoRun(results);
     const { data: runRow, error: runErr } = await admin
       .from("automation_rule_runs")
@@ -1005,8 +687,7 @@ export async function runAutomationForEvent(
         rule_id: rule.id,
         event_id: row.id,
         // O contato da execução (#2974): é esta linha que barra a segunda
-        // passagem do MESMO contato por esta regra. Nulo quando o evento não
-        // deixa resolvê-lo — e nulo não casa com nada, que é o fail-open.
+        // passagem do MESMO contato por esta regra.
         contact_id: contatoIdDoEvento,
         status,
         actions_result: resultadosParaRecibo(results),

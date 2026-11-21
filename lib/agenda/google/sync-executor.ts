@@ -49,11 +49,7 @@ const OPERACAO_POR_METODO: Record<PendingWrite["method"], OperacaoNoGoogle> = {
 const MENSAGEM_DA_VERSAO_ATUAL =
   "The appointment changed. Sync will reread the current version.";
 
-/**
- * A agenda de destino que o CRM marcou `available=false` (#4448). É a MESMA
- * frase que o `claim` grava em `google_sync_error` quando recusa o compromisso
- * — duas camadas, um vocabulário só.
- */
+/** A agenda de destino que o CRM marcou `available=false` (#4448). */
 const MENSAGEM_DA_AGENDA_INDISPONIVEL =
   'The destination calendar no longer appears in the Google account. Sync resumes on its own if it reappears; to speed it up, use "Refresh list and sync" in the calendar settings.';
 
@@ -63,8 +59,7 @@ const MENSAGEM_DO_ERRO_PERMANENTE =
 
 /**
  * O SQLSTATE de um erro de banco, quando há um. `PT409` é versão vencida (o
- * único caso em que reler resolve); `42501` é guarda de autoridade/
- * disponibilidade; `P0002`/`22023` são estado inválido.
+ * único caso em que reler resolve);
  */
 function codigoDoBanco(erro: unknown): string | null {
   if (!(erro instanceof Error)) return null;
@@ -74,32 +69,7 @@ function codigoDoBanco(erro: unknown): string | null {
   return codigo === undefined || codigo === null || codigo === "" ? null : String(codigo);
 }
 
-/**
- * A frase que o caminho de publicação PERSISTE quando o Google recusa (#950).
- *
- * Antes disto a escrita persistia `erro.message`, que fora do 412 era apenas
- * `"Google HTTP 400"`: o Google já tinha dito o motivo (`errors[].reason`) e a
- * frase exibida não dizia o que consertar.
- *
- * O corpo cru da resposta NUNCA entra aqui — a frase é persistida e mostrada, e
- * o corpo carrega nome e e-mail de convidado. `classificarErroDoGoogle` monta a
- * frase a partir dos identificadores (status e `errors[].reason`), e é ele que
- * lê o corpo guardado no `GoogleHttpError`.
- *
- * O 412 fica de fora de propósito: o transporte tem frase própria e acionável
- * para ele ("O evento mudou no Google. Releia antes de publicar."), enquanto o
- * classificador não tem caso para 412 — cairia em `permanente`, "repetir não
- * muda o resultado", que é o oposto do que resolve uma pré-condição vencida.
- *
- * ⚠️ ERRO DE BANCO NÃO É RECUSA DO GOOGLE, e a frase tem de dizer o que ele
- * significa (#4448). Antes, TODO erro com `code` virava "O compromisso mudou.
- * A sincronização vai reler a versão atual." — verdade para o `PT409`
- * (`google_stale`, que nasce de uma versão vencida e se resolve relendo) e
- * MENTIRA para o `42501` (`google_connection_unavailable`): os oito
- * compromissos do relato ficaram meses voltando a cada 15 min porque a frase
- * mandava tentar de novo um compromisso que nada tinha de novo. Guarda que
- * recusa por autoridade/disponibilidade não se conserta repetindo.
- */
+/** A frase que o caminho de publicação PERSISTE quando o Google recusa (#950). */
 export function mensagemDaRecusaDePublicacao(
   erro: unknown,
   metodo: PendingWrite["method"],
@@ -118,14 +88,7 @@ export function mensagemDaRecusaDePublicacao(
   return MENSAGEM_DO_ERRO_PERMANENTE;
 }
 
-/**
- * E-mail da ficha do contato, para o convite do Google.
- *
- * A falta do e-mail (contato sem ficha, stub de teste sem `.from`, falha de
- * leitura, titular anonimizado) NÃO é falha de sincronização: o compromisso
- * continua indo para a agenda do atendente. Quem não tem e-mail é o caso
- * comum — lead que chegou pelo WhatsApp.
- */
+/** E-mail da ficha do contato, para o convite do Google. */
 export async function emailDoContato(
   db: SupabaseClient,
   org: string,
@@ -178,9 +141,7 @@ export async function tokenForConnection(db: SupabaseClient, org: string, connec
 
 /**
  * O gate de #2063: a reunião nasce aberta SÓ quando a organização ligou a opção
- * (off por padrão) E a conexão tem o escopo opcional. Ler opção + escopo é um
- * caminho frio (sem o gate, nada muda); erro de leitura vale como "desligado"
- * — falha fechada, mesma disciplina do resto do executor.
+ * (off por padrão) E a conexão tem o escopo opcional.
  */
 export async function decidirEspacoAberto(
   db: SupabaseClient,
@@ -190,9 +151,7 @@ export async function decidirEspacoAberto(
   if (!connectionId) return false;
   try {
     // As DUAS leituras vêm no envelope do PostgREST (`{data, error}`), não a
-    // linha crua: ler `scopes` do envelope achava `undefined` sempre, o gate
-    // ficava falso para TODO organização e a opção nunca abria espaço nenhum.
-    // Medido no executor de mentira de `agenda-google-meet-aberto-no-corpo`.
+    // linha crua:
     const [{ data: orgRow, error: erroOrg }, { data: connRow, error: erroConexao }] = await Promise.all([
       db.from("organizations").select("settings").eq("id", org).maybeSingle(),
       db
@@ -254,9 +213,7 @@ export async function reconcileAppointment(
     return true;
   };
   // Qual método estava em voo quando o Google recusou. O `catch` está FORA do
-  // `send`, então o parâmetro dele não alcança a frase persistida — e o método
-  // muda o significado da recusa (404 e 410 querem dizer coisas opostas em
-  // `apagar` e em `criar`).
+  // `send`, então o parâmetro dele não alcança a frase persistida — e o método …
   let metodoEmVoo: PendingWrite["method"] = "PATCH";
   try {
     if (!a.google_event_id && a.status === "cancelled") {
@@ -264,21 +221,12 @@ export async function reconcileAppointment(
       return "processed";
     }
     const contato = await emailDoContato(db, org, a.contact_id);
-    /**
-     * OS DOIS ACRÉSCIMOS DO #4006, resolvidos ANTES da projeção local.
-     *
-     * `local` é montado por `localProjection` → `paraEventoDoGoogle`, e é dele
-     * que saem os hashes comparados com o Google. Se os convidados da equipe e
-     * o bloco do negócio entrassem só na hora do POST/PATCH, o hash local
-     * ficaria diferente do publicado e TODA passada acharia que há algo a
-     * escrever — um PATCH a cada 15 minutos por compromisso.
-     */
+    /** OS DOIS ACRÉSCIMOS DO #4006, resolvidos ANTES da projeção local. */
     const convidadosDaEquipe = await emailsDosConvidadosDaEquipe(db, org, a.team_guest_user_ids);
     const blocoDoNegocio = await blocoDoNegocioDoEvento(db, org, a);
     /**
      * O compromisso com o que é resolvido aqui (não é coluna): a lista de
-     * convidados já com e-mail, os ids que vão para `deskcomm_guests` e o bloco
-     * que a descrição leva no fim.
+     * convidados já com e-mail, os ids que vão para `deskcomm_guests` e o bloco …
      */
     const comEquipe = <T extends object>(x: T) => ({
       ...x,
@@ -302,18 +250,7 @@ export async function reconcileAppointment(
     };
     /**
      * O espaço aberto do Meet (#2063): cria o espaço pela API do Meet e grava o
-     * link como `ready`. Devolve `false` em QUALQUER recusa — API desativada,
-     * cota, 403, escopo que o Google ignora.
-     *
-     * ⚠️ É chamado ANTES de o corpo ser finalizado (`send`), e não depois: a
-     * primeira publicação do caminho aberto sai JÁ com o link no `location`.
-     * O corpo é (re)montado da projeção que o link acabou de mudar, nunca
-     * injetado campo a campo — a montagem fica num lugar só, `localDoEvento`.
-     *
-     * ⚠️ A recusa NÃO segura a publicação: quem cai no Meet "confiável" do
-     * Calendar é o chamador — um link com "pedir para participar" é melhor que
-     * nenhum link, e um erro da API do Meet não pode deixar a reunião sem
-     * evento nenhum nessa passada.
+     * link como `ready`.
      */
     const criarEspacoAberto = async (): Promise<boolean> => {
       try {
@@ -335,23 +272,6 @@ export async function reconcileAppointment(
     /**
      * O marcador PERSISTENTE do espaço aberto (#2063, caminho 2 do review de
      * 08/10): o `location` que mandamos ao Google é o link do espaço aberto.
-     *
-     * Não há coluna nova nem migration: a prova está num registro que já
-     * existe, em um dos DOIS momentos em que o link pode estar. Depois de
-     * publicado, `google_base_projection.local.location` é o hash do
-     * `location` publicado, igual ao hash do `meeting_url` de hoje SÓ quando o
-     * link publicado é este. Enquanto a escrita que carrega o link ainda não
-     * foi reconhecida pelo commit (em voo, ou recusada pelo Google), a mesma
-     * prova está na intenção gravada em `google_pending_write.desired` — ver
-     * `espacoAbertoNaIntencao` abaixo. `meeting_url` sozinho não distingue: o
-     * link "confiável" do Calendar também mora ali.
-     *
-     * As duas regras da main valem por construção. Compromisso publicado com
-     * Meet do Calendar: `base.local.location` é o hash dos `location_details`,
-     * nunca o do link — sem marcador, `localDoEvento` devolve os detalhes e a
-     * projeção não muda. E ainda que mudasse por acaso (a pessoa escreveu o
-     * próprio link nos detalhes), o hash publicado e o do link seriam do MESMO
-     * texto: nada sai do lugar, nenhum PATCH.
      */
     const espacoAbertoPublicado = () =>
       Boolean(a.meeting_url?.trim() && base?.local.location === hash(a.meeting_url));
@@ -359,22 +279,6 @@ export async function reconcileAppointment(
     /**
      * O outro momento do MESMO marcador: o link do espaço aberto que AINDA
      * PRECISA ENTRAR (#2063 — o caso que o review de 09/10 mediu com um 503).
-     *
-     * A janela é esta: o `spaces.create` gravou `ready`, o `prepare` gravou a
-     * intenção da escrita em `google_pending_write.desired` com o link no
-     * `location`, e o Google recusou o corpo (429/5xx/rede). `fn_google_appointment`
-     * NÃO limpa o `google_pending_write` no `error`, então a intenção
-     * sobrevive à recusa: `desired.outbound.location === hash(meeting_url)`
-     * prova que a escrita que levava o link foi preparada e ainda não teve o
-     * resultado reconhecido. É UM marcador só para o POST e para o PATCH —
-     * regra única, não duas — e ele mora num registro que já existe: sem
-     * coluna nova, sem migration, e sem derivar do que o Google recebeu (no
-     * caminho do Meet do Calendar, o `desired` carrega o hash dos detalhes,
-     * nunca o do link, porque é este marcador quem o põe na projeção).
-     *
-     * Capturado ANTES do bloco que reconcilia escritas pendentes: esse bloco
-     * limpa o `google_pending_write` ao reconhecer a escrita, e o marcador
-     * tem de valer para a escrita que esta passada ainda vai refazer.
      */
     const espacoAbertoNaIntencao = Boolean(
       a.meeting_url?.trim() &&
@@ -393,8 +297,7 @@ export async function reconcileAppointment(
       linked?.[`${PREFIXO_PROPRIEDADE}_appointment`] === id;
     /**
      * Quem ERA convidado da equipe e não fica (#4006). O evento guarda os ids
-     * publicados em `deskcomm_guests`; os e-mails deles é que permitem DESconvidar.
-     * Só vale em evento que é deste compromisso: nos outros, a lista não é nossa.
+     * publicados em `deskcomm_guests`;
      */
     const quemSaiu = association
       ? await emailsDeQuemSaiuDoEvento(
@@ -406,9 +309,7 @@ export async function reconcileAppointment(
       : [];
     /**
      * Os e-mails que NÓS gerenciamos no evento, a lista que o `attendees` filtra.
-     * Quem saiu entra aqui: sem ele a leitura do Google não enxergaria a saída, e
-     * uma lista de 2 ou mais pessoas nunca mandaria o PATCH que o tira (só saída
-     * convergia em silêncio; saída com entrada virava conflito).
+     * Quem saiu entra aqui:
      */
     const convidadosGerenciados = () => [
       a.guest_email,
@@ -635,8 +536,7 @@ export async function reconcileAppointment(
     }
     if (!remote) throw new Error("Event without a valid projection.");
     // O e-mail da ficha vai junto de uma alteração, nunca sozinho — ver
-    // `comConviteDaFicha` (decisão do dono, doc 36: sem convite em massa na
-    // 1ª sincronização depois da atualização).
+    // `comConviteDaFicha` (decisão do dono, doc 36:
     const decision = comConviteDaFicha(compare(base, local, remote), {
       temEmail: Boolean(contato?.email),
       eventoJaTemOEmail: Boolean(contato?.email && event && eventoTemEmail(event, contato.email)),
@@ -732,9 +632,7 @@ export async function reconcileAppointment(
       shared: boolean,
     ) {
       let conferenceRequestId: string | undefined;
-      // O grupo `location` pode entrar AQUI, depois da decisão: quando o
-      // espaço aberto nasce nesta passada, a projeção nova manda o link e o
-      // `delta` tem de levá-lo. Fora disto `campos` é `fields`, sem mudança.
+      // O grupo `location` pode entrar AQUI, depois da decisão:
       let campos = fields;
       if (
         method !== "DELETE" &&
@@ -752,15 +650,7 @@ export async function reconcileAppointment(
           });
         } else {
           // #2063 — o espaço aberto SÓ quando a organização ligou a opção E a
-          // conexão tem o escopo opcional; o link nasce via `spaces.create`
-          // (accessType OPEN) e entra no `location` pela projeção
-          // (`localDoEvento`, com o marcador `meet_aberto`) — nunca injetado
-          // campo a campo.
-          //
-          // Qualquer recusa da API do Meet (desativada, escopo ausente, 403,
-          // cota) cai no Meet "confiável" do Calendar: um link com "pedir para
-          // participar" é melhor que nenhum link, e a recusa não segura a
-          // publicação do evento nesta passada.
+          // conexão tem o escopo opcional;
           espacoAbertoAgora =
             (await decidirEspacoAberto(db, org, a.google_connection_id)) && (await criarEspacoAberto());
           if (!espacoAbertoAgora) {
@@ -779,13 +669,7 @@ export async function reconcileAppointment(
       }
       if (method !== "DELETE" && (espacoAbertoAgora || espacoAbertoNaIntencao)) {
         // O espaço nasceu ANTES do envio — ou a escrita que levava o link foi
-        // recusada e a intenção dela sobreviveu (`espacoAbertoNaIntencao`) —,
-        // então esta escrita já sai com o link: o convidado recebe UM convite
-        // com a sala, nunca um convite sem link e um "alterado" cinco minutos
-        // depois (#2063, item 3, e o 503 medido pelo review de 09/10).
-        //
-        // O corpo é remontado da projeção nova — o mesmo `localDoEvento` de
-        // sempre, agora com o marcador ligado —, nunca montado à mão aqui.
+        // recusada e a intenção dela sobreviveu (`espacoAbertoNaIntencao`) …
         local = localProjection(comEquipe({ ...a, meet_aberto: true }));
         if (method === "POST") {
           body = paraEventoDoGoogle(
@@ -819,15 +703,7 @@ export async function reconcileAppointment(
       }
       // Se só faltava conferência e a capacidade foi recusada, nenhum PATCH vazio.
       if (method === "PATCH" && !shared && !campos.length && !conferenceRequestId) return;
-      /**
-       * QUANDO NÃO SE MANDA E-MAIL A NINGUÉM (#4006).
-       *
-       * Ajuste SÓ de descrição — o bloco do negócio que mudou de proposta, por
-       * exemplo — não é notícia para o cliente: `sendUpdates=all` faria um
-       * e-mail por compromisso futuro cada vez que a proposta mudasse de
-       * situação. Criar, remarcar, cancelar e mexer em convidado continuam
-       * `all`: esses SIM são notícia, e é o convite que a issue pede.
-       */
+      /** QUANDO NÃO SE MANDA E-MAIL A NINGUÉM (#4006). */
       const soDescricao =
         method === "PATCH" && !shared && campos.length > 0 && campos.every((c) => c === "description");
       const pending: PendingWrite = {

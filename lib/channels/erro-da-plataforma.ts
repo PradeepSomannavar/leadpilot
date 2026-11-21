@@ -1,34 +1,4 @@
-/**
- * O QUE UMA FALHA DE ENVIO PELO NÚMERO OFICIAL QUER DIZER — E DE QUEM ELA É.
- *
- * Uma campanha manda o mesmo modelo para centenas de pessoas. Uma falha pode ser
- * DA PESSOA (ela desligou o marketing da empresa, não tem WhatsApp, a plataforma
- * limitou quantas promoções ela recebe) — e aí a campanha segue para a próxima —
- * ou do ENVIO INTEIRO (o modelo foi pausado, o número foi restringido, falta o
- * pagamento da conta) — e aí cada envio seguinte é a mesma falha repetida, com o
- * número perdendo qualidade a cada uma. A segunda pausa a campanha.
- *
- * O código vem de dois lugares, e os dois chegam aqui:
- *   - do webhook de status: o oficial direto grava o número em `error_code`
- *     (`"131050"`); o parceiro grava `error_code = <rótulo do adapter>` e o
- *     número no começo de `error_message` (`"131050 — título — explicação"`);
- *   - da recusa síncrona do envio: o adapter marca `[plataforma:131050]` no
- *     texto, ou o envio de modelo põe o código depois do prefixo do canal
- *     (`<canal>_132000: …`, `meta/send-template-for-session.ts`), ou o código
- *     do próprio parceiro (`INVALID_TEMPLATE_PARAMS`,
- *     `message_allowance_exceeded`), ou a recusa do pré-voo deste sistema
- *     (`template_not_approved`).
- *
- * Fontes (lidas em 15/10/2026):
- *   https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
- *   https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/marketing-templates/per-user-limits
- *   https://docs.zernio.com/messages/create-inbox-conversation
- *
- * Nada aqui re-tenta: mandar duas vezes é pior que não mandar (doutrina do
- * `recover-stuck-messages`). A frase diz quando vale tentar de novo.
- *
- * Puro e sem I/O — a tela e o despacho importam daqui.
- */
+/** O QUE UMA FALHA DE ENVIO PELO NÚMERO OFICIAL QUER DIZER — E DE QUEM ELA É. */
 
 /** Códigos que valem para o ENVIO INTEIRO: insistir só repete a falha. */
 const DO_ENVIO_INTEIRO = new Set([
@@ -65,13 +35,7 @@ const CODIGO_DO_PARCEIRO =
   /\b(INVALID_TEMPLATE_PARAMS|INVALID_TEMPLATE_HEADER|INVALID_TEMPLATE_BUTTON_PARAM|TEMPLATE_REQUIRED|message_allowance_exceeded)\b/;
 const CODIGO_DO_PRE_VOO = /^(template_not_approved|template_missing_values)\b/;
 
-/**
- * O código que explica a falha, ou `null` quando ela não traz nenhum.
- *
- * A ordem importa: o marcador explícito ganha de um número solto, porque a
- * recusa síncrona começa pelo status HTTP (`400 …`) e ler esse 400 como código
- * da plataforma seria ler o envelope em vez da carta.
- */
+/** O código que explica a falha, ou `null` quando ela não traz nenhum. */
 export function codigoDaPlataforma(
   errorCode: string | null | undefined,
   errorMessage: string | null | undefined,
@@ -94,20 +58,7 @@ export function codigoDaPlataforma(
 
 /**
  * A recusa do envio como o adapter oficial a grava, debaixo do código genérico
- * dele: `<prefixo do canal>_<código>: <texto do provedor>`. Vale para o ENVIO DE
- * MODELO (`meta/send-template-for-session.ts`, o `api_error`) e também para o
- * TEXTO LIVRE (`adapters/meta-cloud.ts`, `send`), que grava o mesmo prefixo — o
- * nome da função é do primeiro caso, o leitor serve aos dois. O código tem de 1 a
- * 6 dígitos: a plataforma tem códigos de um dígito (`4`, limite de pedidos).
- * `erro` é a recusa SEM código, e só nasce de um defeito NOSSO ao montar os
- * parâmetros do modelo (`buildComponents` em `meta/send-template.ts`) — nada saiu.
- * E `template_missing:` / `template_stale:` são a conferência contra o espelho.
- *
- * O texto do provedor sai cortado em 300 caracteres, o mesmo teto de `fraseDaFalha`.
- *
- * `codigoDaPlataforma` não lê este prefixo — e ensiná-lo mudaria também quando a
- * campanha pausa (`falhaDoEnvioInteiro`), que é decisão de outro conserto. Quem
- * só quer a FRASE (a tela da conversa) lê os dois.
+ * dele: `<prefixo do canal>_<código>: <texto do provedor>`.
  */
 const RECUSA_DO_MODELO = /^(?:[a-z]+_(\d{1,6}|erro)|(template_missing|template_stale)):\s*/;
 
@@ -128,13 +79,6 @@ export function falhaDoEnvioInteiro(codigo: string | null): boolean {
 /**
  * O provedor ou a plataforma pediram para DESACELERAR: a mensagem não saiu e
  * não tem defeito nenhum — sai de novo daqui a pouco.
- *
- *   - `130429`: a plataforma, no limite de mensagens por segundo do número;
- *   - `429` do provedor intermediado (`rate_limited`): a janela de requisições
- *     por minuto da equipe (60, 600 ou 1.200, pelo número de contas).
- *
- * `131056` (muitas para a MESMA pessoa) não entra: é por destinatário, e o
- * adaptador já o devolve como fila (`zernio_throttled`).
  */
 export function ehLimiteDeVelocidade(codigo: string | null, mensagem: string | null | undefined): boolean {
   if (codigo === "130429") return true;
@@ -144,11 +88,7 @@ export function ehLimiteDeVelocidade(codigo: string | null, mensagem: string | n
 
 /**
  * A frase para quem opera, por código. Em português: a tela traduz na borda
- * (`t()`), como todo texto do produto. Código sem frase própria cai no texto
- * cru que a plataforma mandou — melhor que um "erro desconhecido".
- *
- * Exportada para a tela escrever `t(FRASES_DA_PLATAFORMA[codigo] as string)`: é a
- * forma que a cerca de i18n desembrulha para cobrar o espanhol de cada frase.
+ * (`t()`), como todo texto do produto.
  */
 export const FRASES_DA_PLATAFORMA: Record<string, string> = {
   "131050": "The person turned off this company's marketing messages on WhatsApp. Don't try again.",
@@ -198,16 +138,7 @@ export function fraseDaFalha(codigo: string | null, textoCru: string | null | un
   return cru === "" ? null : cru.slice(0, 300);
 }
 
-/**
- * A ESPERA QUE O CANAL PEDIU antes de tentar de novo.
- *
- * O provedor intermediado responde `429` com `Retry-After` quando a plataforma
- * limita a conta (changelog de 25/09/2026; OpenAPI v1.370.0, `sendInboxMessage`:
- * "Seconds until the upstream quota resets"). O adapter carimba os segundos no
- * texto do erro (`[espera:30s]`), como já carimba `[plataforma:NNN]`, e quem
- * reagenda o envio lê daqui — o número atravessa o seam sem que o envio precise
- * saber de qual canal veio.
- */
+/** A ESPERA QUE O CANAL PEDIU antes de tentar de novo. */
 const MARCA_DE_ESPERA = /\[espera:(\d{1,6})s\]/;
 
 export function marcaDeEspera(segundos: number | null): string {

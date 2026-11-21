@@ -10,11 +10,6 @@ import { normalizeProspectPhone, safePublicLink } from "@/lib/prospecting/schema
 /**
  * A PLANILHA DE PROSPECÇÃO — a lista própria do operador como segunda porta de entrada
  * dos candidatos (a primeira é a busca no Google Maps).
- *
- * Este arquivo só LÊ e valida: devolve candidatos no mesmo formato `Prospect` que a busca
- * produz, para que a gravação, a triagem, a auditoria de site e a fila sejam o caminho que
- * já existe. Recusar é a função: linha sem nome ou sem telefone válido volta ao operador
- * com o número da linha e o motivo, nunca vira chute.
  */
 
 /** Dez dias de fila no teto de 50 por dia; a tela de candidatos já lista até 5.000. */
@@ -55,8 +50,7 @@ function campoDaColuna(cabecalho: string): Campo | null {
 
 /**
  * O site como a pessoa digita na planilha: quase sempre sem protocolo ("www.padaria.com.br").
- * Sem protocolo ganha `https://`; o que não vira URL `http(s)` (um `javascript:`, um texto
- * solto) fica nulo em vez de ser gravado — o mesmo `safePublicLink` que guarda as redes.
+ * Sem protocolo ganha `https://`;
  */
 function siteDaCelula(bruto: string): string | null {
   if (!bruto) return null;
@@ -117,8 +111,7 @@ export function lerPlanilhaDeProspeccao(sheet: SheetMatrix): LeituraDaPlanilhaDe
     }
 
     // Telefone EM BRANCO e telefone preenchido que não vira E.164 são dois problemas
-    // diferentes: o primeiro é a linha incompleta, o segundo é o número digitado errado
-    // (ou um "11 9999" sem o nono). O operador conserta um e o outro de formas distintas.
+    // diferentes:
     const brutoTelefone = primeiro(bruto, "phone");
     const phone = normalizeProspectPhone(brutoTelefone);
     if (!phone) {

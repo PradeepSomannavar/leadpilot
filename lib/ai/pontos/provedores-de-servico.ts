@@ -1,27 +1,6 @@
 /**
  * OS PROVEDORES DE SERVIÇO QUE O SISTEMA SABE USAR — irmã de
  * `lib/ai/pontos/provedores.ts`, para quem NÃO conversa com o cliente.
- *
- * `PROVEDORES` (o arquivo irmão) é a lista de quem responde um turno de chat —
- * e está casada, por `tests/unit/provedores-x-registry.test.ts`, com o registry
- * que executa modelo de conversa. ElevenLabs (voz: ouvir e falar) não executa
- * turno nenhum, então colocá-lo naquela lista faria o primeiro assert daquele
- * teste reprovar com razão: a tela ofereceria um provedor que toda chamada de
- * CONVERSA recusaria com `llm_provider_unknown` — porque não é disso que ele
- * trata.
- *
- * A credencial em si usa a MESMA tabela (`ai_provider_credentials`), a mesma
- * cifra AES-GCM, o mesmo audit e a mesma view segura — DIRC (CLAUDE.md) diz
- * não duplicar isso por uma lista de provedores diferente. O que precisa ser
- * SEPARADO é só o vocabulário que a tela oferece e o validador que prova a
- * chave, porque o executor de voz não é um `LanguageModel` da AI SDK.
- *
- * Mesma defesa em profundidade do arquivo irmão:
- *  - **Esta lista** é o que a tela OFERECE como serviço de voz.
- *  - **O validador** (`lib/ai/provider-validators.ts`) é quem PROVA a chave.
- *  - **O executor de cada ponto** (transcrição, síntese) é quem de fato chama
- *    a API — cada um na sua Onda, não um registry genérico como o de chat,
- *    porque STT e TTS não compartilham a mesma forma de chamada.
  */
 
 import type { PaisDaSede, PaisDoProvedor } from "@/lib/ai/pontos/provedores";
@@ -43,8 +22,7 @@ export interface ProvedorDeServico {
   sede: PaisDaSede | null;
   /**
    * A declaração do provedor sobre a região de processamento, `null` quando
-   * ele não publica essa informação (#4588). Só vem preenchida com
-   * `fonteDoPais`, como no catálogo de conversa.
+   * ele não publica essa informação (#4588).
    */
   paisDeclarado: PaisDaSede | null;
   /** Uma frase sobre quando escolher este, para quem não acompanha o mercado. */
@@ -55,9 +33,7 @@ export interface ProvedorDeServico {
   prefixoDaChave: string;
   /**
    * De onde veio a declaração de processamento (#4519), no mesmo vocabulário
-   * do catálogo irmão: URL do documento público e data da consulta, ou `null`
-   * quando o provedor não publica a região — e sempre `null` para
-   * `desconhecido`/`operador`, que não têm documento a citar.
+   * do catálogo irmão:
    */
   fonteDoPais: { url: string; consultadoEm: string } | null;
 }
@@ -67,9 +43,7 @@ export const PROVEDORES_DE_SERVICO = [
     id: "elevenlabs",
     rotulo: "ElevenLabs (voz)",
     // NÃO DECLARADO, como a Requesty: a sede da empresa que responde a API não
-    // está numa fonte que este repo possa citar com data. A cláusula diz "não
-    // declara o país; consulte a política do provedor" em vez de omitir o
-    // serviço que recebe o áudio do cliente.
+    // está numa fonte que este repo possa citar com data.
     pais: "desconhecido",
     // Sem sede citável e sem declaração de região: o áudio sai, e o contrato
     // diz o que se sabe — que não se sabe (#4588).

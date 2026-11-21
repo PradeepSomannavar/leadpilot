@@ -1,26 +1,4 @@
-/**
- * Gatilho CLIENTE VOLTOU (`trigger_config.kind='inbound_after_silence'`).
- *
- * EVENT-DRIVEN, irmão de `gatilho-etapa.ts`: o fato É um evento
- * (`message.received`). O que o diferencia do silêncio é o instante — aqui o
- * cliente ACABOU de escrever, depois de X sem falar.
- *
- * ⚠️ UMA VOZ SÓ. O drain do agente (`ai_agent.dispatch_requested`) também
- * acorda neste inbound. Sem o skip em `ceder-turno-ao-retorno.ts`, o cliente
- * recebe a mensagem deste fluxo E a resposta do agente. O predicado
- * (`gapQualificaRetorno`) é o mesmo nos dois lados.
- *
- * ⚠️ O BURACO NÃO É `conversations.last_inbound_at`. Quando o handler roda, o
- * carimbo já é "agora". A inbound ANTERIOR vive em `messages`, excluindo a
- * mensagem corrente. DIRC: referenciar, não duplicar.
- *
- * Regras que este produtor respeita:
- *   - um follow-up vivo por contato (`23505` → skip);
- *   - gate do agente só quando o grafo pede IA (`decidirAgenteDoEnrollmentAutomatico`);
- *   - conversa com humano no comando não dispara;
- *   - primeiro inbound da vida não é retorno;
- *   - trigger Postgres nunca faz HTTP.
- */
+/** Gatilho CLIENTE VOLTOU (`trigger_config.kind='inbound_after_silence'`). */
 import { serviceForEvent } from "@/lib/atendimento/origem";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -71,9 +49,7 @@ export interface GatilhoRetornoDb {
   carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
   /**
    * Canal (`conversations.channel_session_id`) da conversa em que o lead VOLTOU
-   * — o número em que a persona vai falar (#3852). `null` = desconhecido, e a
-   * decisão do agente volta a ser por organização (comportamento de sempre).
-   * OPCIONAL: os dublês implementam só o que medem.
+   * — o número em que a persona vai falar (#3852).
    */
   carregaCanalDaConversa?(orgId: string, conversationId: string): Promise<string | null>;
   insereEnrollment(input: {

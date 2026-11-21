@@ -15,22 +15,7 @@ import {
 
 /**
  * Move o card do lead para a etapa do funil que o tenant marcou como destino
- * de handoff, sempre que o orquestrador (`lib/ai/handoff/orchestrator.ts`)
- * decide que um atendimento precisa de humano.
- *
- * ⚠️ OPT-IN POR PIPELINE, via `slug`, não `requires_human`. `requires_human`
- * já é usado por `checkG4Stage` no sentido INVERSO (lead JÁ está numa etapa
- * assim → dispara handoff) e mais de uma etapa pode carregar essa flag no
- * mesmo pipeline (ex.: "Repassado para o Fulano", que é atribuição a uma
- * PESSOA, não "precisa de humano agora"). `slug` é estável, único por
- * pipeline (`uniq_crm_stages_pipeline_slug`) e é exatamente o campo que este
- * schema já tem para apontar sem ambiguidade — different de `name`, que o
- * tenant pode renomear a qualquer momento.
- *
- * Pipeline SEM essa etapa (todo clone novo, por padrão) não muda de
- * comportamento nenhum: `sem_etapa_de_handoff` é resposta legítima, igual ao
- * `sem_mapeamento` de `agent-stage-sync.ts` — não inventamos etapa que o
- * tenant não criou.
+ * de handoff, sempre que o orquestrador (`lib/ai/handoff/orchestrator.ts`) …
  */
 export const SLUG_ETAPA_HANDOFF = "chamar-humano";
 
@@ -153,15 +138,8 @@ export async function moverLeadParaEtapaDeHandoff(
     return { moveu: false, motivo: "ja_esta_la" };
   }
 
-  // ── A RÉGUA DE CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────
-  //
   // O handoff também grava `stage_id`, então também passa pela régua — sem ela,
-  // este seria um dos caminhos que movem sem exigir nada e "uma rota exige,
-  // outra não" voltaria a ser o defeito da #917. A recusa segue o desenho do
-  // resto do arquivo: o card não anda, `motivo` diz a verdade e `detalhe` leva
-  // a frase com o que falta. O rastro é o warn DESTE módulo: o orquestrador
-  // não lê o retorno.
-  // Fail-open de `settingsDoFunil` vale aqui como em todos os caminhos.
+  // este seria um dos caminhos que movem sem exigir nada e "uma rota exige …
   const settings = await settingsDoFunil(admin, leadRow.pipeline_id);
   const vereditoDeCampos = validaCamposExigidos({
     lead: leadRow as unknown as Record<string, unknown>,
@@ -241,8 +219,7 @@ export async function moverLeadParaEtapaDeHandoff(
   }
 
   // Mesmo evento que `agent-stage-sync.ts` emite ao mover pelo agente — para
-  // que regras de automação e follow-up que escutam `lead.stage_changed`
-  // reajam igual, tenha o card se movido pela mão, pelo agente ou por handoff.
+  // que regras de automação e follow-up que escutam `lead.stage_changed` …
   const { error: erroEvento } = await admin.rpc("emit_event" as never, {
     p_event_type: "lead.stage_changed",
     p_entity_kind: "crm_lead",

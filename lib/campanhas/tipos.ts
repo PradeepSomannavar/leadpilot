@@ -1,10 +1,6 @@
 /**
  * O vocabulário do módulo de Campanhas — os dois conjuntos de estado e os
  * motivos de exclusão, num lugar só.
- *
- * Os valores são os mesmos do CHECK da migration 0375, estendido pela 0563
- * (`personal`). Quem mudar um lado muda o outro: `tests/invariants/vocabulario-banco-x-typescript.test.ts` varre as
- * colunas que têm CHECK e reprova divergência.
  */
 
 export const STATUS_DA_CAMPANHA = [
@@ -23,10 +19,7 @@ export type StatusDaCampanha = (typeof STATUS_DA_CAMPANHA)[number];
 
 /**
  * O que a campanha manda (migrations 0710 e 9334). `text` = corpo livre em
- * `message_body`, para número por QR; `template` = modelo aprovado, para número
- * oficial, que só aceita texto livre dentro das 24 horas da última mensagem do
- * cliente — e campanha fala justamente com quem não escreveu; `email` = assunto
- * em `email_subject` mais corpo em `message_body`, sem número nenhum (#3441).
+ * `message_body`, para número por QR;
  */
 export const MODOS_DA_MENSAGEM = ["text", "template", "email"] as const;
 
@@ -34,13 +27,7 @@ export type ModoDaMensagem = (typeof MODOS_DA_MENSAGEM)[number];
 
 /**
  * Em que velocidade a campanha sai (migration 0711). `gradual` = uma mensagem
- * por número a cada rodada do cron (uma por minuto) — a proteção do número por
- * QR e o mais seguro para a qualidade de qualquer número. `rapida` = rajada de
- * várias por segundo, só com modelo aprovado: o número oficial não é banido por
- * volume, quem limita ali é a plataforma (nível diário e mensagens por segundo).
- * `transmissao` (migration 0712) = a lista inteira entregue ao PROVEDOR numa
- * chamada, que manda a todos e devolve o relatório por destinatário — só no
- * número cujo provedor faz transmissão, e só com variáveis de texto fixo.
+ * por número a cada rodada do cron (uma por minuto) — a proteção do número por …
  */
 export const VELOCIDADES_DA_CAMPANHA = ["gradual", "rapida", "transmissao"] as const;
 
@@ -68,14 +55,7 @@ export const STATUS_DO_DESTINATARIO = [
 
 export type StatusDoDestinatario = (typeof STATUS_DO_DESTINATARIO)[number];
 
-/**
- * Estados dos quais o despacho não tira mais ninguém.
- *
- * `sent` está aqui e continua evoluindo para `delivered`/`read`/`replied`: a
- * campanha conclui quando não há mais o que DESPACHAR, não quando todo mundo
- * leu — esperar leitura deixaria campanha aberta para sempre por causa de quem
- * nunca abre o WhatsApp.
- */
+/** Estados dos quais o despacho não tira mais ninguém. */
 export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set([
   "sent",
   "delivered",
@@ -88,12 +68,7 @@ export const TERMINAIS_DE_DESPACHO: ReadonlySet<StatusDoDestinatario> = new Set(
   "personal",
 ]);
 
-/**
- * Por que alguém do recorte não vai receber.
- *
- * Código, não frase: a frase é traduzida na borda (`TEXTO_DA_EXCLUSAO`), e
- * gravar frase no banco impede contar "quantos por motivo" sem `like`.
- */
+/** Por que alguém do recorte não vai receber. */
 export const MOTIVOS_DE_EXCLUSAO = [
   "sem_telefone",
   "telefone_invalido",
@@ -107,11 +82,7 @@ export const MOTIVOS_DE_EXCLUSAO = [
   "suprimido",
   /** Spec 21: o contato virou pessoal e saiu da campanha com a saída própria. */
   "contato_pessoal",
-  /**
-   * Campanha de e-mail (#3441): o recorte é o mesmo, o ENDEREÇO muda. Contato
-   * sem e-mail não recebe e-mail — o telefone dele não serve para nada aqui, e
-   * reaproveitar `sem_telefone` faria a tela mentir sobre o motivo.
-   */
+  /** Campanha de e-mail (#3441): o recorte é o mesmo, o ENDEREÇO muda. */
   "sem_email",
   "email_invalido",
 ] as const;

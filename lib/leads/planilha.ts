@@ -1,49 +1,9 @@
 import { normalizaTelefone, parseCsv } from "@/lib/contacts/csv";
 import { precoParaCentavos } from "@/lib/schemas/produtos";
 
-/**
- * A PLANILHA DE LEADS — da lista que a empresa já tem para dentro do funil.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). O que muda é ONDE a
- * leitura acontece e COM O QUE ela é feita.
- *
- * ─── Por que não veio o `xlsx` que o original usava ────────────────────────
- *
- * O #418 lê `.xlsx` no NAVEGADOR com `xlsx@0.18.5`. Essa é a última versão
- * publicada no npm da SheetJS, e ela carrega CVE-2023-30533 (prototype
- * pollution, alta) e CVE-2024-22363 (ReDoS) — a biblioteca saiu do npm e as
- * correções vivem só no CDN próprio deles. Num produto que se instala na VPS
- * de terceiros, entrar com uma dependência nessa situação é dívida que o
- * cliente paga.
- *
- * E não era preciso: `parseCsv` já existe aqui, é RFC 4180, sem dependência,
- * detecta o delimitador (o Excel em português exporta com `;`) e já tem
- * `decodificarCsv` para o arquivo em Latin-1 que o Excel gera. É o mesmo
- * caminho por onde os CONTATOS e o CATÁLOGO já entram — copiá-lo criaria a
- * segunda verdade sobre o que é uma planilha, e a segunda envelhece sozinha.
- *
- * ─── Por que a leitura é no SERVIDOR ───────────────────────────────────────
- *
- * O original montava as linhas no browser e disparava um `POST /api/v1/leads`
- * por linha, em lotes de 20 com `Promise.allSettled`. Três consequências: 500
- * requisições autenticadas para uma planilha de 500 nomes; nenhuma auditoria
- * do gesto "importei uma planilha", só 500 `lead.created` soltos; e o resultado
- * dependendo da aba ficar aberta — fechar o navegador no meio deixa metade
- * dentro e metade fora, sem ninguém saber qual metade.
- *
- * ─── A planilha vem suja, e recusar é a função ─────────────────────────────
- *
- * "R$ 1.200,00" e "1200", telefone com máscara, linha em branco no meio,
- * coluna com acento. Nada disso é erro de quem mandou — é o formato real. O
- * que NÃO se aceita em silêncio é o ambíguo: valor que não dá para ler vira
- * linha recusada com o motivo, nunca um chute.
- */
+/** A PLANILHA DE LEADS — da lista que a empresa já tem para dentro do funil. */
 
-/**
- * Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere.
- * As de espanhol (`nombre`, `teléfono`, `correo`…) cumprem o que a tela promete
- * a quem a usa nesse idioma; a comparação tira acento e caixa dos dois lados.
- */
+/** Como cada coluna pode vir escrita. A primeira forma é a que a gente sugere. */
 const COLUNAS: Record<string, readonly string[]> = {
   titulo: [
     "nome", "titulo", "título", "lead", "negocio", "negócio", "oportunidade", "empresa", "assunto",
@@ -152,8 +112,7 @@ export function lerPlanilhaDeLeads(
 
     const nomeDoContato = valor("contato").replace(/\s+/g, " ");
     // Sem coluna de título, o nome do contato NOMEIA o card. O original punha
-    // "Lead importado" nesse caso, e uma planilha de 300 nomes virava 300 cards
-    // com o mesmo título — indistinguíveis no funil, que é onde eles vivem.
+    // "Lead importado" nesse caso, e uma planilha de 300 nomes virava 300 cards …
     const title = (valor("titulo").replace(/\s+/g, " ") || nomeDoContato).slice(0, 200);
     if (title.length < 2) {
       erros.push({ linha: numeroNaPlanilha, motivo: _t("no deal name and no contact name") });
@@ -176,8 +135,7 @@ export function lerPlanilhaDeLeads(
     const telefone = telefoneTexto === "" ? null : normalizaTelefone(telefoneTexto);
     if (telefoneTexto !== "" && telefone === null) {
       // Telefone ilegível NÃO derruba a linha: o negócio entra sem contato, e a
-      // pessoa corrige um card em vez de reimportar a planilha inteira. Mas o
-      // aviso fica, senão o número some sem ninguém saber.
+      // pessoa corrige um card em vez de reimportar a planilha inteira.
       erros.push({
         linha: numeroNaPlanilha,
         motivo:

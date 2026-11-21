@@ -1,41 +1,6 @@
 /**
  * "ENVIAR AVISO DE TESTE" — a prova de que a configuração funciona, mandando de
  * verdade.
- *
- * ## Por que reusar o motor a partir do passo 8, e não escrever um envio novo
- *
- * O que quebra o aviso não é o envio: é a fila de condições ANTES dele — canal
- * arquivado, canal que só manda modelo aprovado, canal parado, endereço público
- * ausente, transporte fora do ar, teto do aquecimento, destino que o canal não
- * sabe endereçar. Um "teste" que pulasse essa fila ficaria verde exatamente nas
- * instalações em que o aviso nunca vai sair — que é o pior desfecho possível
- * para um botão que existe para dar certeza.
- *
- * Por isso este arquivo repete a ORDEM do motor (`aviso-ao-suporte.ts`, passos
- * 8 → 15, inclusive o 11b — o destino que voltou a ser número de uma conexão
- * ativa da organização) e reusa as MESMAS portas (`AvisoDb`, `TransporteDoAviso`,
- * `PacingDoAviso`). O que ele não repete são os dois passos que só fazem
- * sentido com um caso: a reivindicação da entrega e a linha do tempo.
- *
- * ## O que ele NÃO escreve, e o que ele escreve
- *
- * **Não** grava em `entregas_de_aviso_de_caso`. A `unique` de lá é
- * `(organization_id, case_id, destino)` e `case_id` é FK para `agent_cases`:
- * não existe caso sintético que caiba ali sem inventar uma linha em
- * `agent_cases` ou queimar a entrega de um caso real. As deps deste módulo
- * sequer expõem as funções de escrita da entrega — a impossibilidade é
- * estrutural, não disciplinar.
- *
- * **Grava** no `pacing_ledger`. A mensagem saiu pelo número da organização e
- * gastou uma do dia; num número em aquecimento o teto é 20. Cinco conferências
- * não contadas somem do teto e represam o 21º aviso REAL por uma conta que o
- * produto não fez. O preço aparece na tela antes do clique.
- *
- * ## Nenhum desfecho lança
- *
- * A rota precisa transformar cada recusa numa frase de gente. Um `throw` aqui
- * viraria 500 com stack, e quem opera leria "erro inesperado" sobre a única
- * coisa que ele queria saber — por que o aviso não sai.
  */
 import type { AvisoDb, CanalDoAviso, PacingDoAviso, TransporteDoAviso } from "./aviso-ao-suporte";
 import { mascara } from "./aviso-ao-suporte";
@@ -44,14 +9,7 @@ import { montarAvisoDeTeste } from "./texto-do-aviso";
 import { urlPublicaUsavel } from "./url-publica";
 import type { ErroDaEntregaDeAviso } from "./vocabulario-do-aviso";
 
-/**
- * As deps são um RECORTE de `AvisoDeps`, e o recorte é a prova.
- *
- * `db` traz só as três leituras que o teste precisa. Passar o `AvisoDb`
- * completo devolveria a garantia de "não escreve na entrega" ao terreno do
- * "confia que ninguém vai chamar" — e o caso de teste que mede isso mede as
- * CHAVES deste objeto, não a ausência de uma linha.
- */
+/** As deps são um RECORTE de `AvisoDeps`, e o recorte é a prova. */
 export interface DepsDoAvisoDeTeste {
   db: Pick<
     AvisoDb,
@@ -64,16 +22,7 @@ export interface DepsDoAvisoDeTeste {
   urlPublica: string;
 }
 
-/**
- * Por que o motivo do teste NÃO é exatamente `ErroDaEntregaDeAviso`.
- *
- * `espacamento` não existe naquela tupla de propósito: no motor ele vira
- * `retry` e some, porque não é uma entrega que falhou — é o anti-ban pedindo
- * 1,2 s. Aqui ele precisa de nome, porque há alguém olhando a tela esperando
- * uma resposta. Acrescentá-lo ao vocabulário da tabela seria pior: aquele
- * conjunto espelha o CHECK do banco, é guardado por invariante, e um valor que
- * nenhuma linha jamais grava é vocabulário morto.
- */
+/** Por que o motivo do teste NÃO é exatamente `ErroDaEntregaDeAviso`. */
 export type MotivoDoTeste = ErroDaEntregaDeAviso | "espacamento";
 
 export type ResultadoDoAvisoDeTeste =
@@ -104,16 +53,12 @@ export async function enviarAvisoDeTeste(
     respostaWhatsappHabilitada?: boolean;
     /**
      * O modelo aprovado SALVO na configuração (migration 9094). Só é lido quando
-     * a conexão não manda texto livre — é com ele que o teste prova o caminho
-     * que o aviso real vai usar.
+     * a conexão não manda texto livre — é com ele que o teste prova o caminho …
      */
     modeloId?: string | null;
     /**
      * O texto de OUTRO aviso que reusa esta mesma fila de condições — hoje, o
-     * aviso de agendamento (`lib/agenda/aviso-de-agendamento.ts`). Esse texto
-     * não leva link, então o passo 9 (endereço público) não se aplica a ele:
-     * recusar por falta de domínio um aviso que não mostra domínio seria um
-     * "não" sem razão.
+     * aviso de agendamento (`lib/agenda/aviso-de-agendamento.ts`).
      */
     corpo?: (marca: Awaited<ReturnType<AvisoDb["marcaDaOrganizacao"]>>) => string;
   },
@@ -148,9 +93,7 @@ export async function enviarAvisoDeTeste(
     }
     if (!modelo) return recusa("canal_nao_aceita_aviso_livre");
   }
-  // No motor, canal parado vira `retry` por até ~30 min. Aqui não: há alguém
-  // esperando a resposta na tela, e "vou tentar de novo em 5 minutos" não é
-  // resposta para quem clicou um botão chamado "enviar agora".
+  // No motor, canal parado vira `retry` por até ~30 min. Aqui não:
   if (canal.status !== "WORKING") return recusa("canal_desconectado");
 
   // ── 9. O link precisa abrir no celular de outra pessoa ───────────────────
@@ -167,10 +110,8 @@ export async function enviarAvisoDeTeste(
     });
   }
 
-  // ── 11b. O destino ainda é de fora? — a mesma pergunta do motor ─────────
   // Sem ela, depois de reativar a conexão cujo número é o destino, o teste
-  // mandaria para um número da própria conta e apareceria verde enquanto o
-  // aviso real é recusado — o desfecho que este módulo existe para evitar.
+  // mandaria para um número da própria conta e apareceria verde enquanto o …
   let destinoProprio: boolean;
   try {
     destinoProprio = await deps.db.destinoEhDaPropriaOrganizacao(orgId, telefone);
@@ -204,7 +145,6 @@ export async function enviarAvisoDeTeste(
     return recusa("falha_no_envio", { detalhe: causa.slice(0, 300) });
   }
 
-  // ── 15. Saiu: o número pagou por ela ─────────────────────────────────────
   // Falha ABERTA, como no motor: a mensagem já está no celular de alguém, e
   // derrubar a rota depois do envio faria a pessoa clicar de novo.
   await deps.pacing.registraEnvio(orgId, channelSessionId, agora);

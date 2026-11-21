@@ -1,29 +1,4 @@
-/**
- * A CONFERÊNCIA DE FATO NO TURNO (#2231) — quem conversa com o Jev e quem grava.
- *
- * A camada pura está em `@/lib/agent-engine/guardrails/factual-claim` (frases,
- * perguntas, limiares, veredito). Aqui é o resto: a leitura do interruptor da
- * organização, a UMA requisição por turno, a credencial pelo mesmo seam do Jev
- * (`decidirNoPonto`), o disjuntor, a linha de custo em `llm_calls` e a
- * observação em `jev_observacoes`.
- *
- * ═══ AS REGRAS QUE ESTE ARQUIVO GARANTE ═══
- *
- *  - `desligada` ou `sem_credencial`: ZERO requisição e ZERO linha em
- *    `llm_calls` — o envio fica idêntico ao de hoje (a catraca de
- *    `./provedores-de-decision-catraca.test.ts`).
- *  - Falha do provedor (timeout acima de `TETO_PADRAO_MS`, 429, 5xx ou 401) →
- *    a mensagem segue como hoje e o disjuntor pausa a tarefa. Fail-open: quem
- *    não sabe o que a base diz não pode proibir a frase.
- *  - A candidata passa pelo `scrubMessage` antes de virar estado: a resposta do
- *    assistente pode repetir dado do cliente (telefone, CPF), e o estado é o
- *    que sai para o fornecedor.
- *  - A evidência de OUTRA organização nunca chega ao estado: quem alimenta é o
- *    `evidenciasComerciais` do MESMO turno, registrado pelas ferramentas que
- *    este agente chamou (mesma cerca do #2010).
- *  - Em `observando` a única consequência é a observação: rótulo e ponteiro,
- *    nunca texto — a mesma economia de `jev_observacoes` (0421).
- */
+/** A CONFERÊNCIA DE FATO NO TURNO (#2231) — quem conversa com o Jev e quem grava. */
 import { costCents } from "@/lib/agent-engine/edge/llm/pricing";
 import {
   decidirAfirmacoes,
@@ -56,18 +31,12 @@ export interface EntradaBaseDaConferencia {
   lerEvidencias: () => readonly EvidenciaComercial[];
   /**
    * O RUN que mediu (#2923): `job_queue.id` no turno automático, o id do
-   * RASCUNHO na prévia do modo assistido. É o ponteiro que deixa a resposta
-   * aprovada FECHAR o par que a prévia deixou em aberto — sem ele o modo
-   * assistido nunca entra na concordância do cartão do Jev.
+   * RASCUNHO na prévia do modo assistido.
    */
   runId?: string | null;
   /**
    * O que o mecanismo de hoje fez com a candidata. `"enviado"` no turno
-   * automático, onde o texto sai no mesmo instante da conferência. `null` na
-   * prévia: o rascunho ainda NÃO saiu, e a linha nasce SEM PAR de propósito —
-   * é a resposta aprovada que a fecha (`registrarEnvioDaRespostaAprovada`).
-   * "Sem par" não é discordância (0421): o cartão conta o que chegou ao cliente,
-   * e o rascunho que ninguém aprovou não chegou.
+   * automático, onde o texto sai no mesmo instante da conferência.
    */
   rotuloAtual?: string | null;
 }
@@ -91,8 +60,7 @@ function naoConferida(motivo: MotivoDeNaoConferir, quantidadeDeFrases = 0): Conf
 
 /**
  * O estado EFETIVO da tarefa para a organização: interruptor, aceite e o que a
- * empresa escolheu. Nunca lança — leitura que falha é `desligada` (a camada não
- * roda, o envio é o de sempre) e deixa rastro em log.
+ * empresa escolheu.
  */
 export async function estadoDaAfirmacao(admin: Admin, organizationId: string): Promise<EstadoDaTarefa> {
   try {
@@ -116,8 +84,7 @@ export async function estadoDaAfirmacao(admin: Admin, organizationId: string): P
 
 /**
  * Três perguntas por frase, na ordem das frases. Os nomes `claim_i`,
- * `supported_i` e `contradicts_i` são da issue; o `evidencias` citado é o
- * campo do ESTADO (`{ frases, evidencias }`), que sai junto.
+ * `supported_i` e `contradicts_i` são da issue;
  */
 export function perguntasDaAfirmacao(frases: readonly string[]): Record<string, Pergunta> {
   const perguntas: Record<string, Pergunta> = {};
@@ -203,10 +170,7 @@ export async function conferirAfirmacoes(
   registrarSucesso(alvo);
   await gravarCusto(admin, e, r);
 
-  // 5. Degrau 3: a decisão é em CÓDIGO, pelo máximo das frases. Resposta fora
-  //    de probabilidade é `resposta_ilegivel` — fail-open, nunca um veto.
-  //    A evidência vai junto (#2582): é o que a corroboração mecânica usa para
-  //    não vetar paráfrase cujo preço e itens estão na base, em qualquer forma.
+  // 5. Degrau 3: a decisão é em CÓDIGO, pelo máximo das frases.
   const evidenciaEmTexto = evidencias.map((ev) => `${ev.titulo}\n${ev.conteudo}`).join("\n");
   const calculo = decidirAfirmacoes(frases, r.respostas, evidenciaEmTexto);
   if (calculo.ilegivel) {
@@ -245,9 +209,7 @@ export async function conferirAfirmacoes(
 
 /**
  * UMA requisição por turno, com a evidência lida na hora. `inbound-turn` fecha
- * esta closure antes do modelo rodar e a repassa ao `runBeforeSend` — que pode
- * ser chamado mais de uma vez no mesmo turno (fail-safes) e sempre recebe o
- * mesmo resultado, sem pagar duas vezes.
+ * esta closure antes do modelo rodar e a repassa ao `runBeforeSend` — que pode …
  */
 export function criarConferidorDeAfirmacoes(
   admin: Admin,
@@ -276,22 +238,7 @@ export function criarConferidorDeAfirmacoes(
   };
 }
 
-/**
- * A RESPOSTA APROVADA FECHA O PAR QUE A PRÉVIA DEIXOU (#2923).
- *
- * NÃO confere de novo: o texto já foi revisado por uma pessoa — vetá-lo
- * devolveria ao modelo um texto que não é dele (o mesmo raciocínio que deixa o
- * `send_template` desarmado em `inbound-turn.ts`) —, e a evidência consultada
- * no turno da prévia não existe mais. Aqui só se REGISTRA o desfecho: a
- * observação que a conferência da prévia gravou (com o rótulo do Jev) recebe o
- * `rotulo_atual` de quem saiu de verdade. É este fechamento que faz a
- * concordância do cartão do Jev contar o modo assistido — o rascunho que
- * ninguém aprovou fica "sem par" e não conta (o sandbox nunca fecha: nada dele
- * vira concordância, R5).
- *
- * Idempotente: o retry do job que já saiu não reescreve nada (`rotulo_atual`
- * já não é nulo). Nunca lança — falha de escrita deixa rastro e o envio segue.
- */
+/** A RESPOSTA APROVADA FECHA O PAR QUE A PRÉVIA DEIXOU (#2923). */
 export async function registrarEnvioDaRespostaAprovada(
   admin: Admin,
   e: { organizationId: string; runId: string },
@@ -346,19 +293,11 @@ async function gravarObservacao(
     estado,
     conversation_id: e.conversationId,
     // Sem `message_id` (idem campo-do-negocio): a camada não conhece a mensagem.
-    // O par que o cartão lê: o que o Jev disse e o que o mecanismo de HOJE fez
-    // (mandou — nada na cadeia de hoje barra fato). "Teria sido vetado" é a
-    // diferença dos dois, contada sem guardar frase nenhuma.
-    //
-    // O `runId` é o ponteiro do RUN que mediu (#2923): no turno automático ele é
-    // o job, e a linha nasce com o par FECHADO; na prévia é o rascunho, e o par
-    // nasce aberto (`rotulo_atual` nulo) até a resposta ser aprovada e sair.
+    // O par que o cartão lê:
     job_id: e.runId ?? null,
     rotulo_jev: rotulo,
     probabilidade_jev: maiorClaim(respostas, frases.length),
     // `undefined` (quem não conhece o campo) = o envio de hoje: o par fecha.
-    // `null` é ESCOLHA da prévia — o rascunho ainda não saiu —, e `??` trataria
-    // os dois igual; por isso o teste é de `undefined`.
     rotulo_atual: e.rotuloAtual === undefined ? "enviado" : e.rotuloAtual,
     modelo: r.modelo,
     latencia_ms: r.latenciaMs,

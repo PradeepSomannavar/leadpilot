@@ -1,10 +1,4 @@
-/**
- * Text chunker for the RAG indexing pipeline.
- *
- * Semantic-aware: splits by paragraphs first, then by sentence boundaries
- * for oversized chunks. Applies overlap between consecutive chunks to preserve
- * cross-boundary context for retrieval.
- */
+/** Text chunker for the RAG indexing pipeline. */
 
 import { createHash } from "node:crypto";
 
@@ -15,15 +9,7 @@ export interface ChunkOptions {
   overlapChars?: number;
 }
 
-/**
- * Splits `text` into overlapping chunks suitable for embedding.
- *
- * Strategy:
- *   1. Split by double-newline (paragraph boundaries).
- *   2. If any paragraph exceeds `maxChars`, sub-split by `. ` (sentence boundaries).
- *   3. Add `overlapChars` of the previous chunk's tail to the next chunk's head.
- *   4. Trim and remove empty results.
- */
+/** Splits `text` into overlapping chunks suitable for embedding. */
 export function chunkText(text: string, opts?: ChunkOptions): string[] {
   const maxChars = opts?.maxChars ?? 1500;
   const overlapChars = opts?.overlapChars ?? 200;
@@ -83,9 +69,7 @@ export function chunkText(text: string, opts?: ChunkOptions): string[] {
   return chunks.filter((c) => c.length > 0);
 }
 
-/**
- * Computes a SHA-256 hex digest of `content` for change detection / dedup.
- */
+/** Computes a SHA-256 hex digest of `content` for change detection / dedup. */
 export function computeContentHash(content: string): string {
   return createHash("sha256").update(content, "utf8").digest("hex");
 }

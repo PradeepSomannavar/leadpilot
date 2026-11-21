@@ -10,12 +10,6 @@ export const PUSH_PAYLOAD_MAX = 140;
 /**
  * O contrato com o funil (`./web_push.ts`), que decide o que aparece com a
  * tela bloqueada (`./tela-bloqueada.ts`):
- *
- * - `title` é QUEM (nome do contato, título do negócio) ou uma frase fixa —
- *   nunca o conteúdo;
- * - `body` é o conteúdo;
- * - `corpoSemPrevia` é o corpo que pode aparecer no modo "só quem mandou".
- *   Ausente = corpo vazio nesse modo. Nunca sai do servidor.
  */
 export const pushPayloadSchema = z.object({
   title: z.string().min(1),
@@ -26,8 +20,7 @@ export const pushPayloadSchema = z.object({
   corpoSemPrevia: z.string().optional(),
   /**
    * O tipo do aviso, para o funil não mandar a aparelho que o calou
-   * (`push_subscriptions.tipos_calados`). Ausente = chega sempre. Nunca sai do
-   * servidor.
+   * (`push_subscriptions.tipos_calados`). Ausente = chega sempre.
    */
   tipo: z.enum(NOTIFY_UI_CATEGORIES).optional(),
 });
@@ -56,8 +49,7 @@ const NOVA_MENSAGEM = "New message";
 
 /**
  * O corpo do aviso de uma mensagem recebida, com e sem a prévia. Texto mostra
- * o começo; os outros tipos dizem o tipo com a palavra do balão
- * (`ROTULO_DO_TIPO`) — a legenda de mídia fica de fora, como sempre ficou.
+ * o começo;
  */
 export function corpoDoAvisoDeMensagem(
   tipo: string,

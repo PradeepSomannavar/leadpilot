@@ -4,13 +4,7 @@ import { dayStartInTz } from "@/lib/agent-engine/pacing/engine";
 
 import type { EstadoDoEnvio } from "./ritmo";
 
-/**
- * Quantas saíram hoje e na última hora, mais o último envio — o estado do ritmo.
- *
- * Conta com `count`, não pelo tamanho da resposta: o PostgREST corta a resposta
- * em `max_rows` (1.000 em `supabase/config.toml`), e a conta pelo tamanho parava
- * ali, deixando passar qualquer teto acima de 1.000.
- */
+/** Quantas saíram hoje e na última hora, mais o último envio — o estado do ritmo. */
 export async function estadoDeEnvio(
   admin: SupabaseClient,
   campanhaId: string,

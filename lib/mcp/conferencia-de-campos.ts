@@ -1,28 +1,4 @@
-/**
- * A PORTA DA CONFERÊNCIA (#2234) — onde `crm_update_lead` e `crm_create_lead` decidem se conferem.
- *
- * Três decisões moram aqui, e nenhuma é regra inventada: são as da issue,
- * postas no ponto em que elas valem.
- *
- *  1. **ORIGEM.** A conferência só existe para o AGENTE DE IA: papel
- *     `ai_operator` E contato do turno (`ctx.contatoDoTurno`, injetado só pela
- *     ponte do turno, `lib/ai/runtime/tools.ts`). Tela, API de terceiros e
- *     automação não passam por aqui — e não fazem NENHUMA leitura extra
- *     (catraca por origem, provada em `tests/unit/conferencia-de-campo-personalizado.test.ts`).
- *  2. **AS MENSAGENS.** As pendentes do turno = o último bloco de inbound,
- *     depois de pular as outbound do FIM — 1 a 3 mensagens, em geral. Pular o
- *     fim é o que serve aos dois papéis: o Conversador chama antes de responder
- *     (ou depois de já ter mandado algo no mesmo turno), e o Operador roda
- *     depois de a resposta sair (`operator-turn.ts`).
- *     Todas passam pelo `scrubMessage` ANTES de sair daqui: o texto que segue é
- *     o que o aceite cobre, e o que a linha em `jev_observacoes` nem vê.
- *  3. **RÓTULO DO FUNIL.** `campo.nome` é o label que o dono deu em
- *     `pipeline.settings.fields`; sem leitura (falhou, ou lead sem funil) vale a
- *     própria chave — nunca é motivo para não conferir.
- *
- * Tudo isto é fail-open por desenho: qualquer leitura que falhe devolve o
- * `custom_fields` intacto, sem conferência, com `estado` dizendo o porquê.
- */
+/** A PORTA DA CONFERÊNCIA (#2234) — onde `crm_update_lead` e `crm_create_lead` decidem se conferem. */
 import { conferirCamposDoNegocio, type CampoPersonalizado, type CampoRecusado } from "@/lib/ai/decisao/campo-do-negocio";
 import { lerConfigDoJev } from "@/lib/ai/decisao/config";
 import { estadoEfetivoDaTarefa, TAREFA_DA_CONFERENCIA_DE_CAMPO } from "@/lib/ai/decisao/tarefas";
@@ -43,9 +19,7 @@ import type { McpContext } from "./types";
 
 /**
  * A origem é o AGENTE DE IA? Os dois juntos: o papel do turno (tela e token de
- * terceiro nunca são `ai_operator` sem serem o agente) e o contato do turno,
- * que só a ponte do atendimento injeta. Um token de API com papel de agente, vindo
- * de fora, não tem contato do turno — e sem contato não há conversa para conferir.
+ * terceiro nunca são `ai_operator` sem serem o agente) e o contato do turno …
  */
 export function origemEhAgenteDeIa(ctx: Pick<McpContext, "role" | "contatoDoTurno">): boolean {
   return ctx.role === "ai_operator" && ctx.contatoDoTurno !== undefined;
@@ -61,16 +35,7 @@ interface MensagemDoTurno {
 /** Quantas mensagens recentes a leitura alcança — o turno cabe nelas com folga. */
 const MENSAGENS_LIDAS = 50;
 
-/**
- * As mensagens do cliente deste turno, passadas pelo `scrubMessage`: do mais
- * novo para trás, pula as outbound do fim (a resposta deste turno, que o
- * Operador já encontra enviada) e junta as inbound até a outbound anterior (a
- * resposta do turno de antes). A leitura é das `MENSAGENS_LIDAS` mais recentes:
- * em ordem crescente e sem limite, o PostgREST cortaria em 1000 linhas e as
- * "pendentes" de uma conversa longa sairiam das antigas. Falha de leitura
- * devolve lista vazia, e a conferência transforma isso em fail-open
- * (`sem_mensagens_do_turno`), nunca em veto.
- */
+/** As mensagens do cliente deste turno, passadas pelo `scrubMessage`: */
 export async function mensagensPendentesDoTurno(
   ctx: McpContext,
 ): Promise<{ conversationId: string | null; mensagens: string[] }> {
@@ -115,17 +80,13 @@ export async function mensagensPendentesDoTurno(
 
 /**
  * De onde sai o funil: o negócio que já existe (`crm_update_lead`) ou o funil
- * em que ele vai nascer (`crm_create_lead`, #2297 — ainda não há linha em
- * `crm_leads` para ler).
+ * em que ele vai nascer (`crm_create_lead`, #2297 — ainda não há linha em …
  */
 export type AlvoDaConferencia = { leadId: string } | { pipelineId: string };
 
 /**
  * O funil da conferência: rótulos (a #2234) e DEFINIÇÕES (o `padrao` da #2730),
- * das duas leituras de sempre — negócio (`crm_update_lead`) ou funil de
- * nascimento (`crm_create_lead`, #2297). Um só descer às linhas, porque as
- * duas coisas saem do MESMO `settings`, e descer duas vezes seria pagar o
- * custo da leitura por nada.
+ * das duas leituras de sempre — negócio (`crm_update_lead`) ou funil de …
  */
 interface FunilDaConferencia {
   rotulos: Map<string, string>;
@@ -136,9 +97,7 @@ async function funilDaConferencia(ctx: McpContext, alvo: AlvoDaConferencia): Pro
   try {
     let settings: unknown;
     if ("pipelineId" in alvo) {
-      // O id vem do ARGUMENTO do modelo, não de uma linha da organização: o
-      // filtro de organização aqui é o que impede o rótulo de um funil alheio
-      // de voltar no erro de ensino (o client do turno é service-role).
+      // O id vem do ARGUMENTO do modelo, não de uma linha da organização:
       const { data, error } = await ctx.supabase
         .from("crm_pipelines")
         .select("settings")
@@ -182,9 +141,7 @@ const SEM_CONFERENCIA = (estado: string): ConferenciaDeCampos => ({ recusados: [
 
 /**
  * Uma recusa do turno (#2730): a MESMA forma da `CampoRecusado` para quem
- * consome (`campo` + `mensagem` vai para o prompt em `tools/leads.ts`), com o
- * motivo do PRÓPRIO domínio — o union da #2234 (`cliente_nao_disse` /
- * `cliente_disse_o_contrario`) é do degrau 2 e não muda por causa disto.
+ * consome (`campo` + `mensagem` vai para o prompt em `tools/leads.ts`), com o …
  */
 export interface RecusaDePadraoNoTurno {
   campo: string;
@@ -197,9 +154,7 @@ export type RecusaDoTurno = CampoRecusado | RecusaDePadraoNoTurno;
 
 /**
  * A frase do ERRO DE ENSINO de um campo fora do padrão: a do CAMPO (o que o
- * dono escreveu) mais a ordem que o modelo precisa — PERGUNTAR DE NOVO em vez
- * de gravar torto. É para o modelo ler, como todo texto de conferência da casa;
- * o que a PESSOA vê na tela vem de `mensagemDaRecusa`, sem esta costura.
+ * dono escreveu) mais a ordem que o modelo precisa — PERGUNTAR DE NOVO em vez …
  */
 function mensagemDeErroDePadrao(recusa: RecusaDePadrao): string {
   const ordem =
@@ -225,13 +180,6 @@ function paraTurno(recusa: RecusaDePadrao): RecusaDePadraoNoTurno {
 /**
  * Confere os `custom_fields` da chamada, se a origem for o agente de IA.
  * Nunca lança: falha aberto, com o campo gravado como hoje.
- *
- * Antes de TUDO (depois só da origem), roda o DEGRAU 0 — o padrão do campo
- * (#2730). Ele é determinístico e INDEPENDENTE do interruptor da conferência
- * (#2234, que nasce desligada): se o `padrao` dependesse do Jev, toda
- * organização que nunca ligou aquilo gravaria torto, que é o estado padrão do
- * produto. Ler o funil antes do degrau 2 custa a mesma linha que o rótulo já
- * custava — e quando a tarefa está desligada é a única leitura a mais.
  */
 export async function conferirCamposPersonalizados(
   ctx: McpContext,

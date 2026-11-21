@@ -1,19 +1,4 @@
-/**
- * Convite de time como REGISTRO, não só como token.
- *
- * O token HMAC (`lib/auth/invite-token.ts`) continua sendo o que viaja no
- * e-mail e o que o aceite verifica. `team_invites` (migration 0238) é a linha
- * que espelha esse convite enquanto ele está pendente — é o que a tela de
- * Equipe lista, o que diz se o e-mail saiu, e o que torna possível REVOGAR
- * (cancelar um token stateless exige algo contra o que verificar no aceite).
- *
- * O `id` da linha É o `invite_id` que vai dentro do token. Reconvidar um e-mail
- * que já tem convite pendente RENOVA a mesma linha (o índice único parcial
- * garante no máximo um pendente por e-mail por organização).
- *
- * STATUS é derivado, nunca coluna: `statusConvite()` decide a partir de
- * `revoked_at` / `accepted_at` / `expires_at`.
- */
+/** Convite de time como REGISTRO, não só como token. */
 import type { EmailDeliveryError } from "@/lib/email/roteador";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -56,9 +41,7 @@ export interface ConviteDeTime {
 
 /**
  * Reconstrói o link de aceite de uma linha pendente. O token é stateless — não
- * o guardamos —, então re-assinamos com os campos da linha. Qualquer token
- * válido com o mesmo `invite_id` serve; o aceite verifica assinatura, validade,
- * e-mail e revogação.
+ * o guardamos —, então re-assinamos com os campos da linha.
  */
 export function linkDeAceite(row: ConviteDeTime): string {
   const token = signInviteToken({
@@ -91,9 +74,7 @@ export interface ResultadoEmissao {
   email_dispatched: boolean;
   /**
    * Por que o e-mail não saiu, quando não saiu. Vocabulário de
-   * `lib/email/roteador.ts`. NÃO é gravado na linha do convite: é o desfecho
-   * desta emissão, e a linha guarda o estado (`email_dispatched`), não o
-   * motivo da última tentativa.
+   * `lib/email/roteador.ts`. NÃO é gravado na linha do convite:
    */
   email_error?: EmailDeliveryError;
   /** true = renovou uma linha pendente que já existia (reenvio). */
@@ -102,9 +83,7 @@ export interface ResultadoEmissao {
 
 /**
  * Emite (ou renova) um convite: assina o token, dispara o e-mail, audita
- * `member.invited` (tudo dentro de `issueInvite`) e grava/atualiza a linha em
- * `team_invites`. Requer o client service-role — a linha é escrita ignorando
- * RLS e filtrando `organization_id` da fonte confiável (nunca do body).
+ * `member.invited` (tudo dentro de `issueInvite`) e grava/atualiza a linha em …
  */
 export async function emitirConvite(
   admin: SupabaseClient,
@@ -179,13 +158,7 @@ export async function emitirConvite(
 
 /**
  * Reenvia um convite que já existe: re-assina o token com o `invite_id` da
- * linha, dispara o e-mail de novo, audita `member.invited` (via `issueInvite`)
- * pelo ator que clicou reenviar, e renova `expires_at` / `last_sent_at` /
- * `resend_count`. Preserva `invited_by` — o convite continua sendo de quem o
- * abriu; reenviar é só re-entrega.
- *
- * Retorna `null` se a linha deixou de estar em aberto entre a leitura e a
- * escrita (corrida com um aceite ou uma revogação).
+ * linha, dispara o e-mail de novo, audita `member.invited` (via `issueInvite`) …
  */
 export async function reenviarConvite(
   admin: SupabaseClient,

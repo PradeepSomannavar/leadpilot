@@ -60,10 +60,7 @@ export type CatalogPresentationResumeResult =
       handled: true;
       /**
        * Um gate de envio barrou a sequência fixa sem dar hora para tentar de
-       * novo (ex.: `mass_identical`, o mesmo texto já foi a outros clientes).
-       * O snapshot sai do job e o turno volta ao modelo, que responde com as
-       * próprias palavras pelo mesmo gate. `nextSeq` é a seq vetada, ainda livre
-       * no send_ledger; as `sent` anteriores já saíram.
+       * novo (ex.:
        */
       disposition: "vetoed";
       code: string;
@@ -76,11 +73,7 @@ export type CatalogPresentationResumeResult =
 /** A mídia do produto foi trocada ou apagada e a cópia da conversa também não existe. */
 export const CODIGO_MIDIA_DA_APRESENTACAO_INDISPONIVEL = "catalog_presentation_media_unavailable";
 
-/**
- * O que a ferramenta devolve ao modelo quando a apresentação é vetada. O motivo
- * é o do veto real (o mesmo erro instrutivo que o send_message devolveria),
- * nunca um texto fixo: cada código pede uma resposta diferente.
- */
+/** O que a ferramenta devolve ao modelo quando a apresentação é vetada. */
 export function respostaAoVetoDaApresentacao(
   enviadas: number,
   veto: { code: string; message: string },
@@ -159,9 +152,6 @@ export async function resumePersistedCatalogPresentation(
   if (!claim) throw new CatalogPresentationResumeError("catalog_presentation_claim_missing");
   await requireCurrentAutonomousTurn(pool, job);
   // Recoloca no escopo interno somente a identidade original protegida.
-  // A operação vigente é CONFERIDA, nunca usada para substituir a original —
-  // salvo a revisão, quando o único passo desde o snapshot foi pausar e
-  // despausar e a capacidade segue ligada (despausar soma operation_revision).
   let operation = await operacaoDepoisDaPausa(
     pool,
     snapshot.agent_operation,
@@ -265,9 +255,7 @@ export async function resumePersistedCatalogPresentation(
   let sentBefore = 0;
   if (!materialized.ok && materialized.error.code === "source_unavailable") {
     // A origem sumiu (mídia trocada ou apagada com a apresentação adiada) e a
-    // cópia da conversa também. Só então se mede o prefixo que o cliente já
-    // recebeu, pela mesma regra de seq do executor: mídia entregue não é
-    // reenviada, então não depende da origem.
+    // cópia da conversa também.
     const prepared = prepareCatalogPresentationPayloads(snapshot.plan);
     const alreadySent = new Set<string>();
     if (prepared.ok) {
@@ -454,8 +442,7 @@ export async function resumePersistedCatalogPresentation(
       return { handled: true, disposition: "settled" };
     }
     // Repetir a mesma sequência não muda o veredito do gate, então 5
-    // tentativas só calavam o cliente até o job morrer. Sem isentar o gate:
-    // o snapshot é limpo sob o lease e a resposta passa a ser do modelo.
+    // tentativas só calavam o cliente até o job morrer.
     await clearSnapshot();
     deps.log.warn("apresentacao do catalogo vetada; o modelo responde no lugar", {
       job_id: job.id,

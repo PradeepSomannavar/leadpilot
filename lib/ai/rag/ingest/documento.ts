@@ -1,22 +1,4 @@
-/**
- * DE ARQUIVO A TEXTO — a metade que faltava do caminho de documento.
- *
- * O que existia (`ingest/policy.ts`) baixava o blob, extraía, chunkava, **logava
- * a contagem e devolvia `{ chunkCount }` sem persistir nada**. Nem chunk, nem
- * item, nem texto: o material subia, a fonte nascia com `status='ready'`, e não
- * havia caminho nenhum que transformasse aquele PDF em trecho buscável — o
- * indexador só sabia ler `ai_faq_items`.
- *
- * Este módulo faz só a extração. Quem chunka, embeda e grava é o indexador
- * (`workers/rag-indexer.ts`), no mesmo lugar em que faz isso para os outros
- * tipos de material — porque o custo de embedar pertence ao worker, não à
- * requisição HTTP de quem clicou em "enviar".
- *
- * O bucket continua se chamando `ai-policy`. O nome é histórico e ficou de
- * propósito: renomeá-lo invalidaria o `blob_path` de todo arquivo já enviado em
- * qualquer instalação, e trocar um nome feio por uma migração de dados em disco
- * de cliente é péssimo negócio.
- */
+/** DE ARQUIVO A TEXTO — a metade que faltava do caminho de documento. */
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -29,24 +11,13 @@ import { extractCsvText, CsvExtractError } from "@/lib/ai/rag/extractors/csv";
 /** Bucket privado onde os arquivos de conhecimento vivem (nome histórico). */
 export const BUCKET_DE_CONHECIMENTO = "ai-policy";
 
-/**
- * Extensões que o produto sabe ler hoje.
- *
- * `xlsx`/`xls` NÃO entram de propósito — mesma decisão de `lib/contacts/csv.ts`:
- * todo Excel exporta CSV, e a mensagem de recusa em `extrairTextoDoArquivo`
- * ensina esse caminho em vez de carregar SheetJS/exceljs para o produto inteiro.
- */
+/** Extensões que o produto sabe ler hoje. */
 export const EXTENSOES_ACEITAS = ["pdf", "md", "txt", "csv"] as const;
 export type ExtensaoAceita = (typeof EXTENSOES_ACEITAS)[number];
 
 /**
  * Falha de extração com motivo LEGÍVEL — ela vai direto para a linha da fonte e
  * para a Central de avisos, onde quem lê é o dono do negócio.
- *
- * `message` é também uma CHAVE DE UI: a rota de upload passa esse texto por
- * `traduzir()`. Por isso ele precisa ser estável, nunca conter extensão, texto
- * de exceção ou outro dado de runtime. `detalhe` preserva esse diagnóstico sem
- * misturá-lo ao texto que a pessoa vê.
  */
 export class ErroDeExtracao extends Error {
   readonly code = "extracao_falhou";
@@ -72,13 +43,7 @@ export function resolverExtensao(
   return null;
 }
 
-/**
- * Baixa o arquivo do Storage e devolve o texto puro.
- *
- * Lança `ErroDeExtracao` com frase de gente em toda falha — inclusive na do PDF
- * só-imagem, que é a mais comum e a que mais confunde: o arquivo abre
- * perfeitamente no leitor da pessoa e não tem uma letra selecionável.
- */
+/** Baixa o arquivo do Storage e devolve o texto puro. */
 export async function extrairTextoDoArquivo(
   blobPath: string,
   extensaoDeclarada?: string,
@@ -87,8 +52,7 @@ export async function extrairTextoDoArquivo(
   if (!extensao) {
     const extBruta = (extensaoDeclarada ?? blobPath.split(".").pop() ?? "?").toLowerCase();
     // Excel (.xlsx/.xls) tem instrução própria — a genérica ("envie PDF...") não
-    // ensina o caminho de saída, que é exportar como CSV (mesma decisão de
-    // `lib/contacts/csv.ts`, nunca carregar SheetJS/exceljs pra ler o binário).
+    // ensina o caminho de saída, que é exportar como CSV (mesma decisão de …
     if (extBruta === "xlsx" || extBruta === "xls") {
       throw new ErroDeExtracao(
         "I don't read Excel directly — in Excel, use \"Save as\" → \"CSV UTF-8 (comma delimited)\" and send the CSV.",
@@ -96,9 +60,7 @@ export async function extrairTextoDoArquivo(
     }
     throw new ErroDeExtracao(
       // As DUAS intenções ficam: a chave é FIXA (só chave fixa tem tradução — é o
-      // ponto do #1049 e da issue #1046) e o texto é o da main, que passou a
-      // aceitar CSV. A extensão recusada sai da frase e vai para o `detalhe`,
-      // que é quem leva a causa ao log e à linha da fonte.
+      // ponto do #1049 e da issue #1046) e o texto é o da main, que passou a …
       "I can't read this type of file. Send a PDF, Markdown (.md), CSV (.csv), or text (.txt) file.",
       extBruta || extensaoDeclarada || blobPath.split(".").pop() || "unknown extension",
     );
@@ -123,15 +85,7 @@ export async function extrairTextoDoArquivo(
     } catch (err) {
       if (err instanceof PdfExtractError) {
         // A mensagem que chega à pessoa é SEMPRE a de "só imagens escaneadas" —
-        // é a única frase que faz sentido pra quem não sabe o que é pdfjs-dist.
-        // Mas isso também apaga o diagnóstico de falha de INFRAESTRUTURA (pacote
-        // ausente no build standalone, binário nativo faltando) que
-        // `extractPdfText` já constrói com cuidado — e nem `documento.ts` nem
-        // a rota de upload logavam `ErroDeExtracao` em lugar nenhum. Medido numa
-        // instalação real em 2026-09-17: "Cannot find package 'pdfjs-dist'"
-        // (pacote inteiro fora do tracing do `next build standalone`) virava
-        // "só imagens escaneadas" pro operador, sem rastro nenhum em log.
-        // A distinção é pelo `motivo`, nunca pela frase: a frase é traduzível.
+        // é a única frase que faz sentido pra quem não sabe o que é pdfjs-dist. …
         if (err.motivo !== "sem_texto") {
           console.error("[extracao-pdf] falha de infraestrutura, não de conteúdo:", err.message);
         }
@@ -149,8 +103,7 @@ export async function extrairTextoDoArquivo(
       texto = extractCsvText(buffer);
     } catch (err) {
       // Mesma regra, e ela não é estilo: esta mensagem chega à tela pela rota de
-      // upload, que a passa por `t()`. Texto montado em tempo de execução nunca
-      // casa no dicionário e sai em português para quem usa em espanhol.
+      // upload, que a passa por `t()`.
       if (err instanceof CsvExtractError) {
         throw new ErroDeExtracao("Failed to process the file upload.", err.message);
       }
@@ -161,8 +114,7 @@ export async function extrairTextoDoArquivo(
     }
   } else {
     // `.txt` e `.md` seguem o mesmo caminho: a limpeza de frontmatter é inócua
-    // num texto puro, e a decodificação é a MESMA para os dois — um segundo
-    // extractor só duplicaria a regra de charset (ver `extractMarkdownText`).
+    // num texto puro, e a decodificação é a MESMA para os dois — um segundo …
     try {
       texto = extractMarkdownText(buffer);
     } catch (err) {

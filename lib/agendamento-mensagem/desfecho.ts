@@ -1,10 +1,4 @@
-/**
- * O que a linha do Relatório diz sobre um agendamento que já teve desfecho.
- *
- * `encaminhada` NÃO é "enviada": o cron entregou ao envio, e a mensagem pode
- * estar em `queued`/`sending` esperando o canal. Quando há mensagem, é o status
- * DELA que manda (doc 314, pendência 2).
- */
+/** O que a linha do Relatório diz sobre um agendamento que já teve desfecho. */
 export type TomDoDesfecho = "success" | "warning" | "error" | "neutral";
 
 export interface AgendamentoComMensagem {

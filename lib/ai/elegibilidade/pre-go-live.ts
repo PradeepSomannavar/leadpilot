@@ -5,14 +5,7 @@ import { parseDialablePhone } from "@/lib/messaging/contact-card";
 
 /**
  * O pré-go-live é uma especialização do gate `allowlist`, não um terceiro
- * motor de autorização. O marcador existe para separar duas intenções que
- * usam o mesmo gate:
- *
- * - allowlist comum: origens do negócio autorizam o contato por prazo;
- * - pré-go-live: somente os números escolhidos para teste podem passar.
- *
- * Sem esta distinção, uma campanha ou automação poderia autorizar um contato
- * real enquanto o operador ainda acredita que o canal está fechado ao público.
+ * motor de autorização.
  */
 export const AI_GATE_PRE_GO_LIVE = "pre_go_live" as const;
 export const AI_TEST_PHONE_NUMBERS_KEY = "ai_test_phone_numbers" as const;

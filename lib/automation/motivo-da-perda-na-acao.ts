@@ -1,29 +1,4 @@
-/**
- * A AÇÃO `create_or_move_lead` QUE APONTA PARA UMA ETAPA DE PERDA PRECISA DO MOTIVO — NA PORTA.
- *
- * ─── O defeito que este arquivo fecha (#4297) ────────────────────────────────
- *
- * O arrasto, o lote, a IA e a automação movem etapa pelo MESMO decisor
- * (`decideMotivoDaPerda`, lib/leads/motivo-da-perda.ts, issue #917): etapa de
- * perda sem motivo é recusada com 422 `lost_reason_required`. A ação de
- * automação não tinha ONDE informar o motivo — a config dela era só
- * `pipeline_id` + `stage_id` —, então toda regra que apontava para a etapa de
- * perda falhava em execução (medido: 165 execuções `failed` numa passada de
- * `lead.stage_stale`).
- *
- * A recusa certa é no CADASTRO: quem monta a regra vê o campo, escolhe o motivo
- * e a regra nasce capaz de fazer o que promete. Deixar para a execução
- * significaria uma regra "salva" que produz um card parado por evento.
- *
- * ─── O que este arquivo NÃO decide ──────────────────────────────────────────
- *
- * Não decide se falta motivo em TEMPO DE EXECUÇÃO — isso continua sendo do
- * `decideMotivoDaPerda`, dentro do `moveLeadHandler`. Aqui só se responde a
- * pergunta da PORTA: "alguma ação desta regra aponta para uma etapa de perda
- * declaradamente sem motivo?". Regra antiga (gravada antes deste campo) passa
- * pela porta como sempre passou e falha em execução com o código real — o
- * recibo mostra `lost_reason_required`, nunca `internal_error`.
- */
+/** A AÇÃO `create_or_move_lead` QUE APONTA PARA UMA ETAPA DE PERDA PRECISA DO MOTIVO — NA PORTA. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { traduzir } from "@/lib/i18n/dicionario";
@@ -55,15 +30,7 @@ export function motivoDaPerdaDaAcao(config: unknown): string {
   return typeof valor === "string" ? valor.trim() : "";
 }
 
-/**
- * As ações `create_or_move_lead` que apontam para etapa de perda SEM motivo.
- *
- * `etapas` são as etapas CITADAS pelas ações (quem chama lê do banco, uma vez).
- * Etapa que não está na lista é etapa de outro tenant/inexistente: quem recusa
- * isso é a execução, com o código dela — aqui o silêncio é o certo, porque
- * inventar uma recusa de perda para um id que não é etapa de perda seria mentir
- * sobre o motivo.
- */
+/** As ações `create_or_move_lead` que apontam para etapa de perda SEM motivo. */
 export function acoesDePerdaSemMotivo(
   acoes: readonly AcaoDaRegra[] | undefined,
   etapas: readonly EtapaParaOMotivo[],
@@ -94,13 +61,7 @@ export function etapasCitadasPelasAcoes(
   return [...ids];
 }
 
-/**
- * As etapas citadas pelas ações, lidas na organização da regra.
- *
- * Erro de banco sobe como `{ erro }`: tratar a falha da leitura como "não há
- * etapa de perda" deixaria passar exatamente a regra que a porta existe para
- * recusar.
- */
+/** As etapas citadas pelas ações, lidas na organização da regra. */
 export async function lerEtapasDasAcoes(
   supabase: SupabaseClient,
   orgId: string,

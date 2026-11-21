@@ -34,15 +34,7 @@ export async function requireExtensionPlatform(): Promise<PlatformCheck> {
   return requireExtensionPlatformFor(user);
 }
 
-/**
- * O que a REGRA devolve: o usuário, ou o CÓDIGO que a resposta de API traduz.
- *
- * A regra é separada da `Response` de propósito (#2147, item 1): a mesma
- * conferência serve quem responde JSON e quem responde Server Action, e uma
- * `Response` não atravessa fronteira de Server Action. Quem chama a regra não
- * reimplementa `is_platform_admin`, escopo `full`, recusa de sessão de suporte
- * nem `aal2` — ele só traduz o código no próprio vocabulário.
- */
+/** O que a REGRA devolve: o usuário, ou o CÓDIGO que a resposta de API traduz. */
 export type RegraPlatformAdmin =
   | { ok: true; user: AuthUser }
   | { ok: false; codigo: "forbidden" | "upstream_unavailable" | "mfa_required" };
@@ -109,8 +101,7 @@ export function operationKey(request: Request): string {
 
 /**
  * Precondição da tela, nunca autoridade. A organização continua vindo do
- * resolvedor canônico; uma aba antiga não pode gravar usando um cookie que
- * outra aba mudou desde a última leitura.
+ * resolvedor canônico;
  */
 export function requireExtensionOrganization(request: Request, organizationId: string): void {
   const expected = z.string().uuid().safeParse(request.headers.get("X-Expected-Organization-Id"));

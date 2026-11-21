@@ -1,45 +1,4 @@
-/**
- * Previsão ponderada do funil — A REGRA PURA (issue #1535).
- *
- * Quem gere uma equipe comercial pergunta toda semana: **quanto deve entrar, e
- * quando?** O funil guarda os ingredientes (valor + moeda, data prevista de
- * fechamento, etapa) e não faz a conta. Este módulo faz.
- *
- * Três decisões que não são detalhe:
- *
- * 1. **NUNCA SOMA MOEDAS DIFERENTES.** R$ 10 mil e € 4 mil não viram R$ 14 mil
- *    nem "14 mil de alguma coisa". Toda saída é agrupada por moeda, e os totais
- *    são por moeda — separar é o critério de aceite, não um extra.
- *
- * 2. **"SEM PROBABILIDADE" NUNCA É ZERO SILENCIOSO.** Um lead em etapa sem
- *    probabilidade calibrada não entra no ponderado como 0 (que sumiria com o
- *    valor da tela sem avisar) nem como bruto (que inflaria a promessa). Ele é
- *    reportado À PARTE, com o próprio valor, para o gestor ver o que falta
- *    calibrar.
- *
- * 3. **"SEM DATA" TAMBÉM É BALDE, NÃO EXCEÇÃO.** Sem `expected_close_date` não
- *    há mês para onde projetar; o valor continua visível, só sem cronograma.
- *
- * 4. **DUAS PARCELAS, NUNCA UM TOTAL.** Quem vende setup + mensalidade guarda o
- *    setup em `value_cents` e a mensalidade em `recurring_value_cents` (fatia 1
- *    da #3602). Cada balde projeta as DUAS, lado a lado e com o mesmo peso:
- *    `unico` (o valor único, como sempre foi) e `recorrente_mensal` (a
- *    mensalidade nova). Nenhum campo desta resposta soma as duas: somar é o
- *    defeito que a issue descreve. Os campos planos `bruto_cents` e
- *    `ponderado_cents` continuam existindo e continuam sendo SÓ o único — é o
- *    contrato de quem já lê esta resposta e a comparação com o que a tela
- *    mostrava antes. O vocabulário (`unico` / `recorrente_mensal`) é o mesmo de
- *    `lib/metrics/valores-do-periodo.ts`: a previsão é o futuro do que aquela
- *    régua mede no passado.
- *
- * A fonte da probabilidade é escolhida por funil em
- * `crm_pipelines.settings.previsao.fonte`:
- *   - `"etapa"` (padrão): a calibração do gestor em `crm_stages.win_probability`;
- *   - `"ia_quando_houver"`: `crm_lead_scores.ai_probability` quando existe,
- *     caindo para a etapa quando não.
- * Etapas `is_won` e `is_lost` valem implicitamente 100 e 0 — na regra, não
- * gravado (migration 0426).
- */
+/** Previsão ponderada do funil — A REGRA PURA (issue #1535). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -79,13 +38,7 @@ export interface LeadDaPrevisao {
   ai_probability?: number | null;
 }
 
-/**
- * Uma das duas parcelas de um balde — o MESMO par bruto/ponderado, duas vezes.
- *
- * Não existe campo com a soma das parcelas, e é de propósito: `unico` e
- * `recorrente_mensal` entram em meses diferentes do caixa (o setup uma vez, a
- * mensalidade todo mês) e somá-las produziria um número que não acontece.
- */
+/** Uma das duas parcelas de um balde — o MESMO par bruto/ponderado, duas vezes. */
 export interface ParcelaDoBalde {
   bruto_cents: number;
   ponderado_cents: number;
@@ -96,8 +49,7 @@ export interface Balde {
   moeda: string;
   /**
    * ⚠️ SÓ A PARCELA ÚNICA (`unico.bruto_cents`). O nome é o de antes da #3602 e
-   * continua igual de propósito: quem já lê esta resposta não pode passar a
-   * receber um número com a mensalidade embutida sem saber.
+   * continua igual de propósito:
    */
   bruto_cents: number;
   /** ⚠️ SÓ A PARCELA ÚNICA (`unico.ponderado_cents`), pela mesma razão. */
@@ -112,11 +64,7 @@ export interface Balde {
 
 /**
  * Recorrência que a projeção MENSAL não soma: periodicidade que este build não
- * projeta por mês (hoje o CHECK do banco só aceita `monthly`, mas o vocabulário
- * é aberto e um build mais novo pode gravar outra).
- *
- * Fica reportada à parte, com o valor, em vez de sumir: o defeito da #3602 é
- * exatamente dinheiro que existe e não aparece em número nenhum.
+ * projeta por mês (hoje o CHECK do banco só aceita `monthly`, mas o vocabulário …
  */
 export interface RecorrenciaForaDoMes {
   moeda: string;
@@ -162,13 +110,7 @@ const baldeVazio = (moeda: string): Balde => ({
   recorrente_mensal: parcelaVazia(),
 });
 
-/**
- * Soma UM negócio no balde, nas duas parcelas.
- *
- * Os campos planos recebem só a parcela única: é a retrocompatibilidade
- * declarada no cabeçalho deste módulo, e o teste `previsao.test.ts` fixa que
- * nenhum deles carrega a mensalidade.
- */
+/** Soma UM negócio no balde, nas duas parcelas. */
 function somar(alvo: Balde, unico: ParcelaDoBalde, recorrenteMensal: ParcelaDoBalde): void {
   alvo.unico.bruto_cents += unico.bruto_cents;
   alvo.unico.ponderado_cents += unico.ponderado_cents;
@@ -190,14 +132,7 @@ function dentroDe0a100(valor: number | null | undefined): number | null {
   return Math.max(0, Math.min(100, Math.round(valor)));
 }
 
-/**
- * Centavos que uma coluna de valor pode somar.
- *
- * Coluna nula soma zero (negócio sem valor é estado legítimo), e valor negativo
- * ou não-finito entra como zero em vez de DIMINUIR a projeção — a mesma régua
- * de `lib/metrics/valores-do-periodo.ts`, para o passado e o futuro da mesma
- * carteira não se lerem por dois critérios.
- */
+/** Centavos que uma coluna de valor pode somar. */
 function centavos(valor: number | null | undefined): number {
   if (typeof valor !== "number" || !Number.isFinite(valor)) return 0;
   return Math.max(0, Math.round(valor));
@@ -206,16 +141,6 @@ function centavos(valor: number | null | undefined): number {
 /**
  * A recorrência de UM negócio, separada no que esta projeção soma e no que ela
  * reporta à parte.
- *
- * `mensal` é a parcela `recorrente_mensal` do balde. Periodicidade ausente é
- * mensal (regra 2 da fatia 1: o default é do produto, não do formulário) — e
- * periodicidade que este build NÃO conhece não é somada como se fosse mensal:
- * inventaria um número. Ela vai para `foraDoMes` e continua visível em
- * `recorrencia_nao_mensal`, com o valor real.
- *
- * A duração (`recurring_months`) NÃO multiplica nada aqui: a previsão é do mês
- * em que o negócio fecha, não do contrato inteiro. "Valor do contrato =
- * único + mensalidade × meses" seria outro número, de outro recorte.
  */
 function recorrenciaDoLead(lead: LeadDaPrevisao): { mensal: number; foraDoMes: number } {
   const valor = centavos(lead.recurring_value_cents);
@@ -226,12 +151,7 @@ function recorrenciaDoLead(lead: LeadDaPrevisao): { mensal: number; foraDoMes: n
     : { mensal: 0, foraDoMes: valor };
 }
 
-/**
- * A probabilidade de UM negócio, em 0–100, ou `null` quando não há calibração.
- *
- * `null` é o caso que o balde "sem probabilidade" existe para mostrar — ele não
- * vira 0 em nenhum ponto desta função.
- */
+/** A probabilidade de UM negócio, em 0–100, ou `null` quando não há calibração. */
 export function probabilidadeDoLead(
   lead: LeadDaPrevisao,
   etapa: EtapaDaPrevisao | undefined,
@@ -259,18 +179,7 @@ function acumular(baldes: Map<string, Balde>, moeda: string): Balde {
 
 const DATA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * A previsão de um funil: negócios ABERTOS agrupados por moeda × mês.
- *
- * Ordem das saídas dentro de `meses`: moeda, depois mês crescente — é a ordem
- * que a tela lê e a única estável (o Map preserva a ordem de inserção, mas a
- * ordenação explícita não depende da ordem de chegada dos leads).
- *
- * Todo balde (mês, total, "sem data", "sem probabilidade") traz as duas
- * parcelas de cada negócio: `unico` e `recorrente_mensal`. A recorrência que
- * não é mensal não entra em nenhuma delas — sai em `recorrencia_nao_mensal`,
- * com valor, para não sumir.
- */
+/** A previsão de um funil: negócios ABERTOS agrupados por moeda × mês. */
 export function previsao(
   leadsAbertos: readonly LeadDaPrevisao[],
   etapas: readonly EtapaDaPrevisao[],
@@ -298,9 +207,7 @@ export function previsao(
     );
 
     // RECORRÊNCIA QUE A PROJEÇÃO MENSAL NÃO SOMA: reportada com o valor, antes
-    // de qualquer `continue`, para não sumir com o negócio que a carrega. Sem
-    // probabilidade ela entra com ponderado 0 — o mesmo critério do balde
-    // "sem probabilidade", de que este negócio também faz parte.
+    // de qualquer `continue`, para não sumir com o negócio que a carrega.
     if (foraDoMes > 0) {
       const baldeFora = recorrenciaNaoMensal.get(moeda) ?? {
         moeda,
@@ -315,8 +222,7 @@ export function previsao(
     }
 
     // SEM PROBABILIDADE: não pesa e não some. Vem antes da data de propósito —
-    // um negócio sem probabilidade e sem data é incerto nos DOIS eixos, e
-    // contá-lo duas vezes sugeriria que são problemas separados.
+    // um negócio sem probabilidade e sem data é incerto nos DOIS eixos, e …
     if (prob === null) {
       somar(
         acumular(semProbabilidade, moeda),
@@ -327,8 +233,7 @@ export function previsao(
     }
 
     // AS DUAS PARCELAS, e a MESMA probabilidade nas duas: o que muda entre elas
-    // é o que o cliente paga de uma vez e o que ele passa a pagar todo mês, não
-    // o quanto se acredita no fechamento.
+    // é o que o cliente paga de uma vez e o que ele passa a pagar todo mês, não …
     const unico = { bruto_cents: bruto, ponderado_cents: Math.round((bruto * prob) / 100) };
     const recorrenteMensal = {
       bruto_cents: mensal,
@@ -366,13 +271,7 @@ export function previsao(
   };
 }
 
-/**
- * A fonte declarada no funil, com o padrão quando não há nada declarado.
- *
- * Valor torto vira o padrão, não erro: `settings` é jsonb escrito por várias
- * superfícies e uma configuração corrompida não pode derrubar a leitura do
- * funil inteiro.
- */
+/** A fonte declarada no funil, com o padrão quando não há nada declarado. */
 export function fontePrevisao(settings: unknown): FonteDeProbabilidade {
   const previsaoSettings =
     typeof settings === "object" && settings !== null
@@ -385,28 +284,10 @@ export function fontePrevisao(settings: unknown): FonteDeProbabilidade {
   return fonte === "ia_quando_houver" ? "ia_quando_houver" : FONTE_PADRAO;
 }
 
-/**
- * A previsão de um funil como `carregarPrevisao` a entrega.
- *
- * `truncado` aparece SÓ quando a leitura não conseguiu provar o fim da carteira
- * (mais que o teto de páginas de `lib/supabase/pagina.ts`): a soma é então de um
- * recorte e quem a mostra tem de dizer. Ausente quando o fim foi provado — a
- * resposta de um funil comum não ganha campo nenhum.
- */
+/** A previsão de um funil como `carregarPrevisao` a entrega. */
 export type PrevisaoCarregada = Previsao & { pipeline_id: string; truncado?: true };
 
-/**
- * Carrega e calcula a previsão de UM funil.
- *
- * ⚠️ O CLIENTE É O QUE O CHAMADOR PASSAR. Na rota REST ele é o de SESSÃO, e
- * isso é o que faz valer `visibility_mode = "own"` (migration 0036): um
- * cliente admin furaria o isolamento e devolveria a previsão dos outros
- * atendentes. Este módulo não escolhe o cliente — só o usa, com o filtro
- * explícito de organização por convenção do repo.
- *
- * Lança `ApiError(404)` quando o funil não é desta organização — mesma resposta
- * de um funil inexistente, porque dizer "existe, mas não é seu" já vaza.
- */
+/** Carrega e calcula a previsão de UM funil. */
 export async function carregarPrevisao(
   supabase: SupabaseClient,
   entrada: { organizationId: string; pipelineId: string; requestId: string },
@@ -424,13 +305,8 @@ export async function carregarPrevisao(
 
   const fonte = fontePrevisao(funil.settings);
 
-  // ─── LEITURA PAGINADA (#4322) ──────────────────────────────────────────────
   // O PostgREST corta TODA resposta em `max_rows` (1000, `supabase/config.toml`)
-  // sem erro: sem `.range()` a previsão somava um pedaço arbitrário da carteira
-  // e a tela a apresentava como inteira. `lerPaginado` lê por páginas, prova o
-  // fim pelo `count` exato e devolve `truncado` quando não consegue — mesmo
-  // padrão do quadro do funil (#4321). A ordem é estável (`id` desempata) para
-  // uma linha não trocar de página entre uma leitura e a seguinte.
+  // sem erro:
   const [etapasRes, leadsLidos, scoresLidos] = await Promise.all([
     supabase
       .from("crm_stages")
@@ -454,10 +330,7 @@ export async function carregarPrevisao(
         .range(inicio, fim),
     ),
     // Os scores são lidos SÓ para a fonte `ia_quando_houver`, e SÓ os dos
-    // negócios abertos DESTE funil: `crm_lead_scores` não tem `pipeline_id`, então
-    // o filtro passa pelo embed `crm_leads!inner` (FK `lead_id`, 1:1). Sem ele a
-    // leitura trazia a organização inteira — outros funis gastavam as páginas e o
-    // corte caía sobre os scores que a previsão precisa.
+    // negócios abertos DESTE funil:
     fonte === "ia_quando_houver"
       ? lerPaginado<{ lead_id: string; ai_probability: number | null }>((inicio, fim, contar) =>
           supabase

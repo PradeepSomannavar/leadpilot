@@ -1,18 +1,4 @@
-/**
- * O link de pagamento da assinatura (spec da cobrança do revendedor §7b, §7g).
- * Chamado pelo "Assinar" da empresa e pelo "Gerar link de pagamento" do dono.
- * Três fases, e nenhuma chamada ao provedor dentro de transação:
- *   1. reserva curta (compare-and-set em `checkout_expira_em`): link ainda
- *      válido é devolvido de novo; outro clique em curso → 409;
- *   2. fora de transação: assinatura já viva no provedor → 409 com o link;
- *      ajuste proporcional em aberto morre no provedor antes (sem cobrança dupla);
- *      senão cliente (nome legal e o e-mail que a rota passa; o documento não é
- *      guardado) e checkout hospedado, com o teste grátis que ainda resta;
- *   3. grava provedor, modo, cliente e link. Falha na fase 2 libera a reserva.
- * O retry do mesmo clique cai na fase 1 e recebe o MESMO link: a idempotência
- * é do estado, e a `Idempotency-Key` segue ao provedor como chave dele.
- * A org vem de quem chama, sempre de fonte confiável (sessão ou path).
- */
+/** O link de pagamento da assinatura (spec da cobrança do revendedor §7b, §7g). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -115,8 +101,7 @@ export async function gerarLinkDePagamento(
   }
 
   // Fase 1: a reserva. Quem chegar junto perde o compare-and-set. O ISO dela é a
-  // "posse": liberar e gravar o link filtram por ele, para uma requisição lenta
-  // não soltar nem sobrescrever a reserva de outra.
+  // "posse":
   const reserva = new Date(agora.getTime() + RESERVA_MS).toISOString();
   const { data: reservada, error: erroDaReserva } = await admin
     .from("cobranca_assinaturas")
@@ -229,8 +214,7 @@ async function gerarCheckout(
   }
   if (lida.troca_id) {
     // Ajuste proporcional em aberto e nenhuma assinatura viva (o Asaas cancela na
-    // hora): o checkout cheio por cima seria cobrança dupla. O ajuste morre no
-    // provedor ANTES; já pago, recusa — o plano pago está sendo aplicado.
+    // hora): o checkout cheio por cima seria cobrança dupla.
     const desistencia = await desistirDoAjuste(admin, orgId, lida, () => ad, new Date());
     if (desistencia && !desistencia.ok) return { recusa: desistencia };
   }
@@ -245,10 +229,7 @@ async function gerarCheckout(
     lida.provedor_cliente_id ??
     (await ad.garantirCliente({ id: orgId, nome: nomes?.legal_name || nomes?.display_name || orgId, email: quem.email, documento: quem.documento }));
   if (provedor === "asaas" && lida.provedor_cliente_id === null) {
-    // O Asaas manda o SUBSCRIPTION_CREATED DURANTE o POST /subscriptions: sem o
-    // cliente gravado antes, o aviso não acha a empresa (cliente_desconhecido) e a
-    // Visão geral acusa um problema que não existe. A Stripe só cria a assinatura
-    // depois do pagamento, e nela a fase 3 basta. Mesmo compare-and-set da reserva.
+    // O Asaas manda o SUBSCRIPTION_CREATED DURANTE o POST /subscriptions:
     const { data: comCliente, error: erroDoCliente } = await admin
       .from("cobranca_assinaturas")
       .update({ provedor, modo: await modoDoProvedor(provedor), provedor_cliente_id: clienteRef, updated_at: new Date().toISOString() })
@@ -274,9 +255,7 @@ async function gerarCheckout(
       provedor,
       modo,
       provedor_cliente_id: clienteRef,
-      // O Asaas cria a assinatura no Assinar (ACTIVE, à espera do 1º pagamento): sem a
-      // referência, a troca de plano no teste grátis não chegaria a ele (troca.ts).
-      // A Stripe devolve null, e a escrita dela fica como era.
+      // O Asaas cria a assinatura no Assinar (ACTIVE, à espera do 1º pagamento):
       ...(inicio.assinaturaRef ? { provedor_assinatura_id: inicio.assinaturaRef } : {}),
       checkout_url: inicio.url,
       checkout_expira_em: (inicio.expiraEm ?? new Date(Date.now() + VALIDADE_PADRAO_MS)).toISOString(),

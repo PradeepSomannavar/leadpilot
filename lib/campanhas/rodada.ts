@@ -1,36 +1,6 @@
 /**
  * Uma RODADA de campanha: no máximo um envio por NÚMERO, e só se o ritmo
  * permitir.
- *
- * ═══ Por que um por número, e não um lote ═══
- *
- * O ritmo é o produto. Quem dispara 500 de uma vez queima o número, e número
- * queimado não volta em dias — volta em semanas de warm-up, com o cliente sem
- * canal. A rodada pergunta ao motor de pacing (o MESMO do agente, não um espelho)
- * se pode enviar AGORA, envia um, registra no `pacing_ledger`, e acabou. A
- * cadência real é a do cron × a do throttle, o que for mais lento.
- *
- * Um por NÚMERO e não um por instalação: duas conexões diferentes não disputam
- * ritmo entre si — o `pacing_ledger` é por `channel_session_id` —, e serializar
- * tudo faria a campanha de um cliente esperar a do outro.
- *
- * ═══ Por que o motor de pacing do AGENTE ═══
- *
- * `lib/automation/throttle.ts` espaça por um `Map` de módulo (não sobrevive a
- * restart nem a dois processos) e o cap diário dele lê `channel_session_warmup`,
- * tabela sem escritor — o ramo nunca dispara (medido; está escrito no cabeçalho
- * de lá). Campanha é exatamente o caso que estoura número: precisa do contador
- * real (`pacing_ledger`) e do mesmo lock por número que a cadeia de envio usa,
- * para campanha e agente não furarem o ritmo um do outro.
- *
- * ═══ Por que a rodada vazia não audita ═══
- *
- * Regra do `CLAUDE.md`: rodada de cron que não fez nada NÃO é mutação. Numa
- * instalação sem campanha rodando, auditar cada tique encheria o audit log — foi
- * o achado 17 do mapa de jornadas (95% do audit log de uma VPS era batida de
- * cron vazia).
- *
- * Nunca lança para o cron: uma campanha quebrada não pode derrubar a rodada.
  */
 import { randomUUID } from "node:crypto";
 
@@ -89,48 +59,17 @@ export const NUMEROS_POR_RODADA = 10;
 
 /**
  * Campanhas por PÁGINA da varredura — o mesmo 3× o teto de números que a janela
- * única lia de uma vez. O que muda (#4495) é que a página deixou de ser a
- * varredura inteira: quem não ocupa número não pode consumir a vez de quem vem
- * depois.
+ * única lia de uma vez.
  */
 export const CAMPANHAS_POR_PAGINA = NUMEROS_POR_RODADA * 3;
 
 /**
  * Orçamento de varredura: páginas lidas por rodada, no máximo, quando as
- * anteriores não preenchem o teto de números. Cada campanha lida custa as
- * leituras dela (ritmo, fila) — sem este teto, uma instalação com centenas de
- * campanhas paradas no próprio ritmo transformaria o tique de um minuto numa
- * varredura sem fim, e o custo cairia justamente em quem tem fila grande.
- *
- * 10 × 30 = 300 campanhas por tique. Saúde normal nem chega à segunda página
- * (a primeira preenche os 10 números e a rodada sai); quem chega ao teto ganha
- * `varredura:orcamento` no detalhe, para o operador saber que a fila foi lida
- * até o limite — e não que acabou.
+ * anteriores não preenchem o teto de números.
  */
 export const PAGINAS_POR_RODADA = 10;
 
-/**
- * O CURSOR ENTRE TIQUES (#4495, a segunda metade).
- *
- * O orçamento de páginas é o custo máximo de UM tique; sem memória, ele também
- * é o fim da fila para quem está depois dele: a varredura recomeçava sempre na
- * campanha mais antiga, então a 301ª (com 300 paradas no próprio ritmo) não era
- * lida em tique nenhum — o mesmo defeito da janela de 30, só 10× mais longe.
- *
- * Quem para no orçamento grava aqui o cursor `(started_at, id)` da última linha
- * lida, e o tique seguinte continua dali. Quem para por qualquer outro motivo —
- * fim da lista (página vazia), teto de números preenchido — APAGA o cursor, e o
- * tique seguinte volta a começar pela mais antiga: a antiguidade manda sempre
- * que há número para atender, e a rotação só existe enquanto a janela inteira
- * está parada no ritmo dela. A volta completa em `ceil(campanhas / 300)` tiques.
- *
- * A tabela é a `watchdog_cursors` — cursor durável de plataforma, par
- * (`timestamptz`, `uuid`), RLS sem policy (só service role), que este repo já
- * tem e nenhum TS consumia. Duas colunas de cursor não pagam uma tabela nova; a
- * chave `consumer` é que separa quem escreve. Falha de leitura ou de escrita é
- * ABERTA: a varredura recomeça pela mais antiga (o comportamento anterior) em
- * vez de a rodada inteira cair.
- */
+/** O CURSOR ENTRE TIQUES (#4495, a segunda metade). */
 const CONSUMIDOR_DO_CURSOR = "campanha:rodada";
 /** `epoch` + uuid zero = "começa do início": é o default da tabela e o que se grava ao fechar a volta. */
 const CURSOR_DO_COMECO = "1970-01-01T00:00:00.000Z";
@@ -180,11 +119,7 @@ const COLUNAS_DA_CAMPANHA =
 
 /**
  * O status da organização embutido com `!inner` no `select`, e filtrado na
- * própria consulta (`organizations.status`): o corte sai no banco, ANTES do
- * `limit`. Filtrar só em memória deixaria a campanha da org parada ocupar a
- * janela — ela nunca conclui, e a ordem por `started_at` a mantém no topo. Nunca
- * se trafega a lista de ids das paradas numa `in (...)` da URL: ela cresce sem
- * teto e corta em `max_rows` sem aviso (issue #2015).
+ * própria consulta (`organizations.status`):
  */
 const COLUNAS_DA_CAMPANHA_COM_EMBED = `${COLUNAS_DA_CAMPANHA}, organizations:organization_id!inner(status)`;
 
@@ -204,8 +139,7 @@ async function lerCursorDaVarredura(admin: SupabaseClient): Promise<CursorDaVarr
   const linha = data as { last_created_at?: string | null; last_event_id?: string | null } | null;
   if (!linha?.last_created_at || !linha.last_event_id) return null;
   // `epoch` é o "começa do início": default da coluna e o que se grava ao fechar
-  // a volta. Comparar por data, e não por string: o PostgREST devolve o fuso
-  // como `+00:00` e o default do schema pode vir sem o `.000`.
+  // a volta. Comparar por data, e não por string:
   if (new Date(linha.last_created_at).getTime() <= 0) return null;
   return { startedAt: linha.last_created_at, id: linha.last_event_id };
 }
@@ -236,33 +170,11 @@ export async function rodarUmaRodadaDeCampanha(
   agora: Date = new Date(),
 ): Promise<ResultadoDaRodada> {
   // Organização que não OPERA (suspensa, redigida ou arquivada) não dispara
-  // campanha: disparo em massa custa ao dono da instalação e sai para fora. A
-  // régua é a única do produto, `lib/organizacao/operante.ts`. O comentário que
-  // morava aqui dizia que `= 'suspended'` era "a mesma decisão da fila do
-  // agente"; a fila nunca filtrou status (o `CLAIM_SQL` de
-  // `lib/agent-engine/queue/queue.ts` não olha `organizations`), e quem fecha a
-  // fila é `fn_suspender_organizacao`, que falha os jobs pendentes.
+  // campanha: disparo em massa custa ao dono da instalação e sai para fora.
   const promovidas = await promoverAgendadas(admin, agora);
 
-  // ─── A varredura: PÁGINAS, e não uma janela única (#4495) ───
-  //
   // A leitura era `order(started_at asc).limit(30)`, e a decisão `ocupaONumero`
-  // vinha DEPOIS do corte. Trinta campanhas paradas no próprio ritmo (teto
-  // diário, janela, intervalo) não ocupam número nenhum — mas consumiam a janela
-  // inteira, e a 31ª não era lida em tique nenhum: nem para despachar, nem para
-  // revalidar o contato que pediu bloqueio.
-  //
-  // A paginação é por CURSOR `(started_at, id)`, não por `range()`: campanha que
-  // conclui ou é pausada sai do conjunto DURANTE a varredura, e um deslocamento
-  // numérico deslizaria e pularia a seguinte. A varredura para em três lugares:
-  // no teto de números (o anti-ban de sempre), na página VAZIA (fim provado) e
-  // no orçamento de páginas, que é o custo máximo por tique.
-  //
-  // O cursor atravessa o TIQUE (ver `CONSUMIDOR_DO_CURSOR`): quem para no
-  // orçamento deixa gravado onde parou, e o tique seguinte continua dali em vez
-  // de reler as mesmas 300 e nunca chegar à 301ª. Quem para no teto de números
-  // ou no fim da lista apaga o cursor, e a próxima rodada volta a começar pela
-  // campanha mais antiga.
+  // vinha DEPOIS do corte.
   const principaisOcupados = new Set<string>();
   const numerosQueFalaram = new Set<string>();
   const total: ResultadoDaRodada = { ...VAZIA, promovidas, detalhe: "" };
@@ -294,15 +206,13 @@ export async function rodarUmaRodadaDeCampanha(
       return { ...VAZIA, promovidas, detalhe: "busca_falhou" };
     }
     // `as unknown as`: a lista de colunas é montada por concatenação, e o tipo
-    // gerado do PostgREST só sabe inferir literal — o mesmo caminho que
-    // `lib/asaas/*` já usa para tabela que ainda não está em `database.types.ts`.
+    // gerado do PostgREST só sabe inferir literal — o mesmo caminho que …
     const linhas = (campanhas ?? []) as unknown as Array<
       CampanhaRow & { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null }
     >;
     if (linhas.length === 0) {
       // Fim provado por página VAZIA — o mesmo critério de `lib/supabase/pagina.ts`.
-      // Página curta não serve: se `max_rows` for menor que a página, ela vem
-      // curta sem que a tabela tenha acabado.
+      // Página curta não serve:
       ultimaPaginaCheia = false;
       break;
     }
@@ -319,10 +229,7 @@ export async function rodarUmaRodadaDeCampanha(
       // Um número, uma mensagem por rodada. A campanha mais antiga do número ganha
       // a vez: sem isso, a última criada poderia monopolizar a fila para sempre.
       if (principaisOcupados.has(campanha.channel_session_id)) continue;
-      // O teto conta os principais, não a união com `numerosQueFalaram`: toda
-      // campanha que fala ocupa o principal dela (e eles são distintos), então
-      // |numerosQueFalaram| <= |principaisOcupados|. A união contava 2 por campanha
-      // que sai pelo vinculado e matava de fome a 6ª em diante.
+      // O teto conta os principais, não a união com `numerosQueFalaram`:
       if (principaisOcupados.size >= NUMEROS_POR_RODADA) break;
 
       try {
@@ -337,9 +244,7 @@ export async function rodarUmaRodadaDeCampanha(
         detalhes.push(`${campanha.id.slice(0, 8)}:${r.detalhe}`);
         if (ocupaONumero(r)) principaisOcupados.add(campanha.channel_session_id);
         // O número que FALOU nesta rodada, que no rodízio pode não ser o principal
-        // (#3112): sem isto, outra campanha que divide o vinculado mandava por ele
-        // de novo no mesmo tique. A rajada fala em vários envios, e pode ter saído
-        // por mais de um número: entram todos.
+        // (#3112):
         for (const numero of numerosQueAFalaUsou(r)) numerosQueFalaram.add(numero);
       } catch (err) {
         const motivo = err instanceof Error ? err.message : String(err);
@@ -366,9 +271,7 @@ export async function rodarUmaRodadaDeCampanha(
   }
 
   // Quem continua de onde parou: só quem parou no orçamento E tem chave para a
-  // próxima página. Qualquer outro desfecho (teto de números, fim da lista,
-  // última linha sem `started_at`) devolve a varredura à campanha mais antiga no
-  // tique seguinte — é assim que a antiguidade volta a mandar.
+  // próxima página.
   const proximoCursor = parouNoOrcamento && cursor ? cursor : null;
   if (proximoCursor?.startedAt !== cursorLido?.startedAt || proximoCursor?.id !== cursorLido?.id) {
     await gravarCursorDaVarredura(admin, proximoCursor);
@@ -380,12 +283,7 @@ export async function rodarUmaRodadaDeCampanha(
 
 /**
  * `scheduled` cuja hora chegou vira `running` — só de org operante, em dois
- * passos limitados. O PostgREST filtra por recurso EMBUTIDO, e um `update` não
- * embute: `organizations.status` ali ou dá erro ou não corta nada. Por isso:
- * (a) escolhe os ids no banco, com o embed `!inner` e o corte antes do
- * `limit`; (b) promove só esses ids, e só se ainda estão `scheduled` (outra
- * rodada concorrente não promove duas vezes). A lista que vai na URL é a das
- * campanhas a promover, com teto — nunca a das orgs paradas, que não tem teto.
+ * passos limitados.
  */
 async function promoverAgendadas(
   admin: SupabaseClient,
@@ -437,20 +335,7 @@ interface DestinatarioRow {
   } | null;
 }
 
-/**
- * A campanha avaliada nesta rodada ocupa o número para as seguintes?
- *
- * Só ocupa quem usou o número (enviou, ou pulou um destinatário no caminho) ou
- * foi vetado pelo CANAL: a seguinte do mesmo número receberia o mesmo veto, e
- * ocupar economiza a consulta. NÃO ocupa quem parou pelo ritmo DELA (`ritmo:*`
- * — teto diário/horário, intervalo, janela da campanha), quem só está
- * esperando `next_attempt_at` (`aguardando`) nem quem concluiu: nesses casos o
- * número segue livre, e a campanha seguinte tem o próprio ritmo.
- *
- * Até a #3102 a regra era `concluidas === 0`, e o comentário já dizia isto:
- * a campanha mais antiga batia o teto do dia às 9h37 e a seguinte do mesmo
- * número não mandava nada até a primeira terminar — dias depois.
- */
+/** A campanha avaliada nesta rodada ocupa o número para as seguintes? */
 export function ocupaONumero(r: { concluidas: number; detalhe: string }): boolean {
   if (r.concluidas > 0) return false;
   if (r.detalhe.startsWith("ritmo:")) return false;
@@ -500,11 +385,6 @@ function emTransmissao(campanha: CampanhaRow): boolean {
 /**
  * A rodada de uma campanha RÁPIDA: o envio de sempre, repetido em rajada no
  * prazo da rodada. As regras (ritmo, lotes, quando parar) estão em `rajada.ts`.
- *
- * `numerosJaUsados` são os números por onde OUTRAS campanhas já falaram nesta
- * rodada (#3112): saem do rodízio de cada envio da rajada. Os que a própria
- * rajada usa não entram ali durante ela — senão ela parava no segundo envio —, e
- * voltam no desfecho (`numeros`), para as campanhas seguintes da rodada.
  */
 async function rodarCampanhaEmRajada(
   admin: SupabaseClient,
@@ -536,9 +416,7 @@ async function rodarUmaCampanha(
   escolhido?: DestinatarioRow,
 ): Promise<{ enviadas: number; pulados: number; concluidas: number; detalhe: string; numero?: string }> {
   // Campanha com modelo: uma falha que vale para o ENVIO INTEIRO (modelo
-  // pausado, número restringido, pagamento) chega pelo webhook, depois do envio.
-  // Cada envio seguinte seria a mesma falha, e o número perde qualidade a cada
-  // uma — a campanha para aqui, com o motivo, antes do próximo.
+  // pausado, número restringido, pagamento) chega pelo webhook, depois do envio. …
   if (campanha.message_mode === "template") {
     const parada = await falhaQueParaACampanha(admin, campanha);
     if (parada) {
@@ -573,11 +451,8 @@ async function rodarUmaCampanha(
     };
   }
 
-  // ─── Os vetos por PESSOA, revalidados ───
   // Vêm ANTES do ritmo de propósito: pular não gasta janela de envio, e uma fila
-  // cheia de bloqueados não pode consumir o teto diário do número. E são
-  // revalidados porque entre a preparação e agora a pessoa pode ter pedido para
-  // parar — honrar o pedido com um dia de atraso é o mesmo que não honrar.
+  // cheia de bloqueados não pode consumir o teto diário do número.
   const contato = alvo.contacts;
   const motivo = motivoParaExcluir({
     contactId: alvo.contact_id,
@@ -625,12 +500,8 @@ async function rodarUmaCampanha(
     }
   }
 
-  // ─── O ritmo da CAMPANHA, que vale para ela inteira ───
-  //
   // Antes do rodízio de propósito: o intervalo e o teto da campanha somam TODOS
-  // os números dela. Quem quer que o rodízio aumente o volume deixa o ritmo da
-  // campanha em branco e herda o de cada número; quem põe 60s aqui manda uma a
-  // cada 60s no total, com um número ou com cinco.
+  // os números dela.
   const pool = getRequestPool();
   const ritmo: RitmoDaCampanha = {
     // Na rápida o intervalo não vale: a rajada tem o próprio espaçamento, e um
@@ -643,15 +514,10 @@ async function rodarUmaCampanha(
   };
   const numeros = await numerosDaCampanha(admin, campanha);
   // O fuso da janela da campanha é o do número PRINCIPAL: ela é uma decisão da
-  // campanha, e precisa de um relógio só — três números em fusos diferentes
-  // fariam a mesma campanha abrir e fechar a janela três vezes.
+  // campanha, e precisa de um relógio só — três números em fusos diferentes …
   const knobsDoPrincipal = await loadChannelKnobs(pool, campanha.organization_id, campanha.channel_session_id);
   // ⚠️ O estado do ritmo é lido DEPOIS dos knobs porque precisa do MESMO fuso
-  // que a janela usa. Com `setUTCHours`, o "dia" virava 21h no horário de
-  // Brasília — DENTRO da janela de envio —, e uma campanha que já tinha batido
-  // o teto diário voltava a enviar com uma hora de janela pela frente.
-  // Sem intervalo nem teto, o estado não decide nada — e na rajada lê-lo seria
-  // reler todos os enviados do dia a cada mensagem.
+  // que a janela usa.
   const usaEstado = ritmo.intervaloSegundos !== null || ritmo.tetoDiario !== null || ritmo.tetoHorario !== null;
   const estado = usaEstado
     ? await estadoDeEnvio(admin, campanha.id, agora, knobsDoPrincipal.knobs.timezone)
@@ -672,8 +538,7 @@ async function rodarUmaCampanha(
   }
 
   // Quantos balões esta pessoa vai receber, medido no texto congelado (a
-  // saudação do render não cria parágrafo). O teto do número é conferido para
-  // TODOS eles antes de começar: parar no meio por teto entregaria meia mensagem.
+  // saudação do render não cria parágrafo).
   const comModelo = campanha.message_mode === "template";
   const dividir = !comModelo && campanha.split_messages === true;
   const congelado = alvo.rendered_body ?? campanha.message_body ?? "";
@@ -713,8 +578,7 @@ async function rodarUmaCampanha(
       state: { ...estadoDoNumero, sentToday: estadoDoNumero.sentToday + baloesPrevistos - 1 },
       crmDailyLimit: linha.daily_message_limit ?? null,
       // Aquecimento e teto anti-ban são do número por QR. O oficial não é banido
-      // por volume — quem limita ali é a plataforma (nível de mensagens) —, e o
-      // ritmo próprio da campanha (intervalo, janela, tetos) continua valendo.
+      // por volume — quem limita ali é a plataforma (nível de mensagens) —, e o …
       banRisk: canalTemRiscoDeBanimento(linha.provider),
     });
     disponiveis.push({
@@ -724,9 +588,6 @@ async function rodarUmaCampanha(
           ? null
           : Math.max(0, linha.daily_message_limit - estadoDoNumero.sentToday),
       // `allow` com `waitMs > 0` é "ainda não": falta o intervalo do número.
-      // A rodada não espera dentro do tique (o `before-send` do agente espera;
-      // a prospecção reagenda) — o número fica de fora e volta no próximo. E o
-      // número que já falou nesta rodada, por outra campanha, também (#3112).
       podeAgora: decisao.allow && decisao.waitMs === 0 && !numerosJaUsados.has(sessionId),
       ultimoEnvio: estadoDoNumero.lastSentAt,
     });
@@ -741,11 +602,8 @@ async function rodarUmaCampanha(
   const sessionEscolhida = escolha.sessionId;
   const knobs = knobsPorNumero.get(sessionEscolhida)!.knobs;
 
-  // ─── O envio ───
   // O id da mensagem nasce AQUI, e não do insert: com ele, o destinatário já
-  // aponta para a mensagem antes de ela existir, e o trigger de ack sempre
-  // encontra a linha. É também a chave de idempotência do `sendMessageHandler` —
-  // uma repetição depois de queda relê a linha em vez de mandar de novo.
+  // aponta para a mensagem antes de ela existir, e o trigger de ack sempre …
   const messageId = randomUUID();
   const reserva = await reservarDestinatario(admin, alvo.id, agora);
   if (!reserva.reservado) {
@@ -758,12 +616,7 @@ async function rodarUmaCampanha(
   }
 
   // O corpo é montado DEPOIS do ritmo: a saudação ("bom dia" × "boa tarde") tem
-  // de ser a do instante em que a mensagem SAI, no fuso do canal. Montá-la na
-  // preparação produziria "bom dia" numa mensagem enviada à tarde — foi o
-  // defeito do primeiro piloto.
-  //
-  // Com modelo não há saudação: o texto é o do modelo aprovado com os valores
-  // congelados na preparação, e é ele que fica na conversa para o agente ler.
+  // de ser a do instante em que a mensagem SAI, no fuso do canal.
   const valoresDoModelo = comModelo ? valoresCongelados(alvo.variables) : null;
   if (comModelo && valoresDoModelo === null) {
     await admin
@@ -799,9 +652,7 @@ async function rodarUmaCampanha(
       .eq("id", alvo.id);
 
     // O 1º balão leva as chaves de sempre (id da mensagem, requestId,
-    // idempotência): com a divisão desligada o envio é byte a byte o de antes.
-    // Os seguintes ganham o índice nas chaves, para uma repetição não os fundir.
-    // `maxBaloes = baloesPrevistos`: o teto foi conferido para esse número.
+    // idempotência):
     const baloes = comModelo ? [corpo] : baloesDaCampanha(corpo, dividir, baloesPrevistos);
     const relogioDosBaloes = Date.now();
     const { primeira, desfecho: mensagem, indiceDoDesfecho } = await enviarEmBaloes(baloes, {
@@ -830,10 +681,7 @@ async function rodarUmaCampanha(
           } as Parameters<typeof sendMessageHandler>[2],
         ),
       // Cada balão entra no ledger no instante em que SAIU: o throttle do próximo
-      // envio do número conta a partir do último registro, e gravar todos com o
-      // `agora` da rodada deixava o destinatário seguinte sair a menos de
-      // `throttleMs` do último balão (medido na prova de tela: 941 ms). O 1º
-      // balão segue com `agora`, como o envio único de antes.
+      // envio do número conta a partir do último registro, e gravar todos com o …
       registrar: (i) =>
         recordSend(
           pool,
@@ -847,19 +695,14 @@ async function rodarUmaCampanha(
     });
 
     // O desfecho vem do ESTADO da mensagem, nunca da ausência de exceção — o
-    // handler marca `failed` e devolve normalmente. Com balões, o desfecho é o
-    // do primeiro que falhou (ou o do último, se todos saíram).
+    // handler marca `failed` e devolve normalmente.
     const status = mensagem.status;
     const falhou = status === "failed";
     const erro = mensagem;
     const codigoDaFalha = falhou ? codigoDaPlataforma(erro.error_code, erro.error_message) : null;
 
     // O provedor ou a plataforma pediram para DESACELERAR (429 do parceiro,
-    // 130429 da plataforma). A mensagem não saiu e não tem nada de errado: o
-    // destinatário volta para a fila e sai na próxima rodada. Falhá-lo tiraria
-    // a pessoa da campanha por pressa nossa — o risco que a rajada cria.
-    // Só no 1º balão: se um balão seguinte foi o barrado, a pessoa já recebeu o
-    // começo, e voltar à fila reenviaria esse começo.
+    // 130429 da plataforma). A mensagem não saiu e não tem nada de errado:
     if (falhou && indiceDoDesfecho === 0 && ehLimiteDeVelocidade(codigoDaFalha, erro.error_message)) {
       await admin
         .from("campaign_recipients")
@@ -875,8 +718,6 @@ async function rodarUmaCampanha(
       return { enviadas: 0, pulados: 0, concluidas: 0, detalhe: `limite:${codigoDaFalha ?? "429"}` };
     }
     // `.eq("status","sending")` porque o ack pode ter chegado ANTES desta linha:
-    // o trigger já teria avançado o destinatário para `sent`/`delivered`, e
-    // escrever por cima o rebaixaria.
     await admin
       .from("campaign_recipients")
       .update({
@@ -887,9 +728,7 @@ async function rodarUmaCampanha(
         last_error_code: falhou ? (codigoDaFalha ?? "send_failed") : null,
         last_error_detail: falhou ? (erro.error_message ?? null) : null,
         // O `message_id` só pode ser gravado AQUI: a coluna tem FK para
-        // `messages`, e a linha da mensagem só existe depois do envio. Gravá-lo
-        // antes — que era o desenho original, para o trigger de ack sempre achar
-        // o destinatário — viola a FK e a reserva falha inteira.
+        // `messages`, e a linha da mensagem só existe depois do envio.
         message_id: primeira.id ?? messageId,
       })
       .eq("id", alvo.id)
@@ -927,13 +766,7 @@ async function rodarUmaCampanha(
 
 /**
  * O que a exceção do envio faz com o destinatário já reservado (`sending`).
- * Exportada para o teste: o caminho inteiro da rodada precisa de ritmo, canal
- * e pool.
- *
- * Organização parada entre a leitura da rodada e o envio (`OrgNaoOperanteError`
- * da porta de saída) NÃO é falha do destinatário: ele volta a `pending` e sai
- * na reativação, no ritmo da campanha. Marcar `send_exception` o tiraria da
- * campanha para sempre por algo que não é dele.
+ * Exportada para o teste:
  */
 export async function registrarExcecaoDoEnvio(
   admin: SupabaseClient,
@@ -964,15 +797,6 @@ export async function registrarExcecaoDoEnvio(
 /**
  * Reserva o destinatário para ESTA rodada: `pending` → `sending`, em
  * compare-and-set.
- *
- * ═══ Por que o erro é devolvido, e não engolido ═══
- *
- * A primeira versão lia só o `data` do update. Qualquer falha dura — e houve
- * uma, a FK de `message_id` — virava "zero linhas", que o chamador lia como
- * "outro worker ganhou a corrida". Resultado medido em produção: a campanha
- * ficava `running` para sempre, o destinatário `pending` com zero tentativas, e
- * o cron respondia `ja_reservado` a cada minuto. Um erro disfarçado de
- * concorrência é a pior espécie: ele descreve um sistema saudável.
  */
 export async function reservarDestinatario(
   admin: SupabaseClient,
@@ -1000,13 +824,7 @@ export async function reservarDestinatario(
   return { reservado: (data ?? []).length > 0 };
 }
 
-/**
- * Os números que esta campanha pode usar: o principal mais os vinculados.
- *
- * Falha ABERTA no principal: se a consulta dos vinculados quebrar, a campanha
- * segue falando pelo número principal em vez de parar. Rodízio é otimização;
- * parar de enviar por causa dela seria o remédio pior que a doença.
- */
+/** Os números que esta campanha pode usar: o principal mais os vinculados. */
 async function numerosDaCampanha(admin: SupabaseClient, campanha: CampanhaRow): Promise<string[]> {
   const { data, error } = await admin
     .from("campaign_channel_sessions")
@@ -1026,12 +844,7 @@ async function numerosDaCampanha(admin: SupabaseClient, campanha: CampanhaRow): 
   );
 }
 
-/**
- * O número em que esta pessoa JÁ conversa, se houver.
- *
- * A conversa mais recente ganha: se ela falou com dois números da empresa, o
- * último é o que ela tem na cabeça.
- */
+/** O número em que esta pessoa JÁ conversa, se houver. */
 async function numeroDoHistorico(
   admin: SupabaseClient,
   campanha: CampanhaRow,
@@ -1066,9 +879,7 @@ function valoresCongelados(variables: unknown): Record<string, string> | null {
 
 /**
  * A falha que vale para o envio inteiro, chegada DEPOIS do envio (webhook), desde
- * que a campanha começou ou foi retomada. "Desde a retomada" importa: quem
- * corrigiu o modelo e retomou não pode ver a campanha parar de novo pela falha
- * velha que causou a primeira pausa.
+ * que a campanha começou ou foi retomada. "Desde a retomada" importa:
  */
 export async function falhaQueParaACampanha(
   admin: SupabaseClient,
@@ -1098,8 +909,7 @@ export async function falhaQueParaACampanha(
 
 /**
  * Pausa por falha do envio inteiro, com o motivo em `failure_code`/`failure_detail`
- * — a tela de detalhe mostra a frase, e retomar é decisão de quem opera, depois
- * de corrigir (o modelo, o pagamento, a qualidade do número).
+ * — a tela de detalhe mostra a frase, e retomar é decisão de quem opera, depois …
  */
 async function pausarPorFalha(
   admin: SupabaseClient,

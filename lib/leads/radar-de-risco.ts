@@ -1,22 +1,7 @@
 import { protecaoAgendaSupabase, type ProtecaoAgenda } from "@/lib/agenda/protecao-followup";
 import { buscaEmLotes } from "@/lib/supabase/em-lotes";
 import type { Role } from "@/lib/auth/types";
-/**
- * O RADAR DE RISCO, montado — a lista de demandas abertas que esfriaram.
- *
- * ⚠️ EXTRAÍDO de `app/api/v1/leads/at-risk/route.ts`, não reescrito. A tela do
- * humano e a capacidade da IA precisam responder a MESMA coisa sobre o mesmo
- * negócio; uma segunda montagem do radar começaria idêntica e divergiria no
- * primeiro ajuste — e a divergência apareceria como "o agente diz que está em
- * risco e a tela diz que não", que ninguém consegue depurar.
- *
- * A classificação em si continua sendo de `classifyRisk` (lógica pura, testada à
- * parte). Aqui é só a coleta: quem esfriou, quem é o dono, se há retorno em voo e
- * por onde se chega até a conversa.
- *
- * Admin client bypassa RLS: TODA query filtra `organization_id`, sempre resolvido
- * de fonte confiável pelo chamador (JWT ou contexto do agente), nunca do body.
- */
+/** O RADAR DE RISCO, montado — a lista de demandas abertas que esfriaram. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { nomeDoContato, type ContatoNomeavel } from "@/lib/contacts/rotulo-do-contato";
 
@@ -29,8 +14,7 @@ import {
 } from "@/lib/leads/risk-radar";
 
 // ponytail: teto do pool varrido (leads abertos mais frios primeiro). Escala do
-// tenant-alvo (~centenas de leads abertos) cabe nisso; se um tenant estourar, vira
-// query paginada com índice (organization_id, status, last_activity_at).
+// tenant-alvo (~centenas de leads abertos) cabe nisso;
 const SCAN_CAP = 500;
 
 // Quantos ids cabem numa consulta `in (...)` sem a lista estourar a linha de
@@ -65,10 +49,6 @@ export interface AtRiskLead {
 /**
  * Demanda ABERTA sem próximo passo — o invariante 4 da doutrina em forma de
  * linha acionável (passo 4 do cap. 5: migrar os consumidores).
- *
- * O índice de atrito já publica a CONTAGEM ("7 demandas abertas sem próximo
- * passo"). Contagem sem lugar para agir viola o invariante 5: todo dado
- * responde "e daí?". É esta lista que responde.
  */
 export interface DemandaSemProximoPasso {
   id: string;
@@ -79,16 +59,14 @@ export interface DemandaSemProximoPasso {
   origem: string;
   /**
    * Conversa VIGENTE da demanda (via `demanda_conversas`) — o deep-link que a
-   * tela abre para `#parte1` da #2035. `null` quando a demanda não tem conversa
-   * (o item cai na ficha do contato).
+   * tela abre para `#parte1` da #2035.
    */
   conversation_id: string | null;
 }
 
 /**
  * N3 — negócio com proposta VENCIDA e sem proposta mais nova na cadeia. Lista
- * paralela (como `sem_proximo_passo`), sem misturar com `items`: o radar
- * classifica esfriamento, isto aqui é desfecho de proposta.
+ * paralela (como `sem_proximo_passo`), sem misturar com `items`:
  */
 export interface PropostaVencidaSemRetomada {
   lead_id: string;
@@ -98,11 +76,7 @@ export interface PropostaVencidaSemRetomada {
   valid_until: string | null;
 }
 
-/**
- * C6 — rascunho com aviso `proposta_pronta_para_revisao` ABERTO. Lista
- * paralela (como `propostas_vencidas_sem_retomada`), sem misturar com
- * `items`: o radar classifica esfriamento, isto aqui é espera de revisão.
- */
+/** C6 — rascunho com aviso `proposta_pronta_para_revisao` ABERTO. */
 export interface PropostaEsperandoRevisao {
   proposal_id: string;
   lead_id: string;
@@ -136,8 +110,7 @@ export interface OpcoesDoRadar {
   humanRole?: Role;
   /**
    * Só este contato — o escopo do turno do agente. Vai no WHERE de cada
-   * consulta que carrega dado de cliente (negócios, demandas, propostas), antes
-   * do `SCAN_CAP`.
+   * consulta que carrega dado de cliente (negócios, demandas, propostas), antes …
    */
   contactId?: string;
 }
@@ -153,17 +126,7 @@ export async function carregaRadarDeRisco(
   const nowIso = now.toISOString();
 
   // Funil ARQUIVADO não é trabalho ativo. Arquivar só marca
-  // `crm_pipelines.is_archived`: os leads seguem `open`, e sem este corte o
-  // radar (e a IA, que lê esta mesma função) cobrava negócio de um funil que a
-  // organização tirou de uso (issue #940). O corte vai na consulta, antes do
-  // `SCAN_CAP`, para lead arquivado não ocupar a vaga de um ativo.
-  //
-  // Esta leitura é INCONDICIONAL: roda mesmo para organização sem nenhum funil
-  // arquivado, e a lista de ids viaja na querystring do PostgREST (~37 bytes por
-  // funil). CONDIÇÃO DE SAÍDA: passando de ~150 funis arquivados num tenant, a
-  // forma a investigar é o join embutido — `crm_pipelines!inner(is_archived)` com
-  // `.eq("crm_pipelines.is_archived", false)` —, que não carrega ids na URL. Não
-  // medida: com ~50 funis arquivados são ~2 KB, dentro de qualquer limite.
+  // `crm_pipelines.is_archived`:
   const { data: arquivados, error: arquivadosErr } = await admin
     .from("crm_pipelines")
     .select("id")
@@ -191,10 +154,7 @@ export async function carregaRadarDeRisco(
   const rows = leads ?? [];
 
   // Dono AGENTE (0070). Sem isto, um lead que a IA trabalha há dezenas de turnos
-  // aparece no radar como "Sem dono" e um humano vai resgatar o que já está sendo
-  // tocado. Resolvido SEM filtrar is_active/archived_at, pelo mesmo motivo do
-  // board: exibir quem é o dono é obrigatório mesmo com o agente desligado —
-  // quem filtra inativo é o picker de atribuição, não a exibição.
+  // aparece no radar como "Sem dono" e um humano vai resgatar o que já está sendo …
   const agentIds = [
     ...new Set(rows.map((l) => l.owner_agent_id).filter((a): a is string => a !== null)),
   ];
@@ -211,8 +171,7 @@ export async function carregaRadarDeRisco(
   }
 
   // Janela de esfriamento POR ESTÁGIO (decisão §3.3): "sem resposta há 2 dias" é
-  // normal numa negociação e é abandono num agendamento. Uma fonte só —
-  // resolveStageWindow — para o radar e o card nunca discordarem do mesmo lead.
+  // normal numa negociação e é abandono num agendamento.
   const stageIds = [...new Set(rows.map((l) => l.stage_id).filter(Boolean))];
   const windowByStage = new Map<string, ReturnType<typeof resolveStageWindow>>();
   if (stageIds.length > 0) {
@@ -240,8 +199,7 @@ export async function carregaRadarDeRisco(
 
   if (contactIds.length > 0) {
     // `.in()` em lotes: a lista cresce com a base (o quadro quebrou com 415
-    // leads, e aqui são os contatos de todos os negócios abertos). Um `.in()`
-    // único com 430 uuids já passa do teto de header do Node.
+    // leads, e aqui são os contatos de todos os negócios abertos).
     const [followups, convs, contacts] = await Promise.all([
       buscaEmLotes(contactIds, (lote) =>
         admin
@@ -269,8 +227,7 @@ export async function carregaRadarDeRisco(
       ),
     ]);
     // "Em voo" decide o balde do negócio: leitura que falhou NÃO é "sem
-    // follow-up", senão um negócio que a IA prometeu retomar entra como
-    // abandono. Nome e conversa são cosméticos e seguem como antes.
+    // follow-up", senão um negócio que a IA prometeu retomar entra como …
     if (followups.error) throw new Error(`radar_followups_indisponiveis: ${followups.error.message}`);
 
     for (const f of followups.data) {
@@ -336,10 +293,7 @@ export async function carregaRadarDeRisco(
   );
 
   // PASSO 4 do cap. 5 — o Radar passa a conhecer `demandas`. Incremental de
-  // propósito: a lógica de leads acima é COMPARTILHADA com a capacidade que a
-  // IA usa (lib/mcp/tools/retencao.ts), e a tela e o agente têm de dizer a
-  // mesma coisa sobre o mesmo negócio. Reescrevê-la agora arriscaria essa
-  // paridade sem necessidade; acrescentar não arrisca nada.
+  // propósito:
   let consultaDeDemandas = admin
     .from("demandas")
     .select("id, lead_id, contact_id, aberta_em, origem, contacts(name, display_name)")
@@ -354,29 +308,11 @@ export async function carregaRadarDeRisco(
   let demandasVisiveis = semPasso ?? [];
   // Mesmo corte dos leads: demanda presa a lead de funil arquivado sai.
   // Demanda sem lead não tem funil e fica.
-  //
-  // ESCOPO — este corte é PÓS-`SCAN_CAP`, ao contrário do dos leads. Demanda de
-  // funil arquivado ainda ocupa vaga na janela de 500, e como a ordem é da mais
-  // ANTIGA para a mais nova — e funil arquivado é justamente onde moram as mais
-  // velhas — elas ocupam a cabeça da janela: numa org com mais de 500 demandas
-  // abertas sem próximo passo, uma ativa pode ficar de fora.
-  //
-  // A assimetria é deliberada, e a simetria seria um DEFEITO: `demandas.lead_id`
-  // é nullable (`references crm_leads(id) on delete set null`), e `not in` em SQL
-  // descarta a linha NULL — apagaria exatamente a "demanda sem lead" que a linha
-  // acima diz que tem de ficar. Por isso NÃO vira `.not("lead_id", "in", ...)`.
   if (funisArquivados.length > 0) {
     const idsDeLead = [...new Set(demandasVisiveis.flatMap((d) => (d.lead_id ? [d.lead_id as string] : [])))];
     const fora = new Set<string>();
     // EM LOTES DE `IDS_POR_CONSULTA`, e não numa consulta só: esta lista vai na
-    // QUERYSTRING do PostgREST. Um uuid custa ~37 bytes na URL e o teto da
-    // leitura acima é `SCAN_CAP` (500), então a linha de request passaria de
-    // ~18 KB numa organização carregada. O limite dos proxies que ficam na
-    // frente é uma ordem de grandeza menor (8 KB é o default de buffer de
-    // cabeçalho do nginx), e estourá-lo NÃO devolve um resultado menor: devolve
-    // 414/400, e o radar inteiro vira 500 justamente para quem tem mais
-    // demandas abertas — quem mais precisa dele. Não medido contra o proxy
-    // deste produto; o lote existe para a pergunta não precisar ser feita.
+    // QUERYSTRING do PostgREST.
     for (let i = 0; i < idsDeLead.length; i += IDS_POR_CONSULTA) {
       const fatia = idsDeLead.slice(i, i + IDS_POR_CONSULTA);
       const { data: deArquivado, error: deArquivadoErr } = await admin
@@ -417,16 +353,7 @@ export async function carregaRadarDeRisco(
   }
 
   // #2035 (Parte 1) — o deep-link do item. A conversa VIGENTE da demanda sai
-  // de `demanda_conversas` (mesma fonte da visibilidade acima); sem conversation,
-  // o item cai na ficha do contato. Prefere uma conversa ABERTA (qualquer uma
-  // serve para o link do inbox); sem nenhuma aberta, a última linha que achou
-  // (a conversa arquivada ainda é o lugar onde o atendimento aconteceu).
-  // #2294 — o invariante que encolhe esta lista de verdade:
-  // `tests/invariants/caso-encerrado-marca-o-proximo-passo-da-demanda.test.ts`
-  // prova no Postgres real que a 0505 preenche o `proximo_passo` da demanda
-  // aberta sem passo — e só dela, a mesma `agent_case_id` noutra organização
-  // fica intocada —, é o que tira o item da seção sem reescrever o passo que
-  // uma pessoa já marcou.
+  // de `demanda_conversas` (mesma fonte da visibilidade acima);
   const STATUS_ABERTOS_DA_CONVERSA = new Set(["open", "pending", "claimed", "ai_handling"]);
   const conversaPorDemanda = new Map<string, { id: string; aberta: boolean }>();
   if (demandasVisiveis.length > 0) {
@@ -464,9 +391,6 @@ export async function carregaRadarDeRisco(
   });
 
   // N3 — negócio com proposta VENCIDA e sem proposta mais nova na cadeia.
-  // Consulta paralela (como `sem_proximo_passo`), sem misturar com `items`.
-  // Órfã (lead_id nulo) é descartada no JS abaixo, junto da ordenação
-  // defensiva: sem negócio, não há linha do radar para ela.
   let consultaDePropostas = admin
     .from("crm_proposals")
     .select("id, lead_id, contact_id, titulo, status, numero, ano, valid_until, versao, created_at")
@@ -478,14 +402,10 @@ export async function carregaRadarDeRisco(
     .limit(SCAN_CAP);
   if (propostasErr) throw new Error(`radar_propostas_failed: ${propostasErr.message}`);
   // A "mais recente por lead" é por `created_at` desc — monotônico em
-  // QUALQUER proposta nova (cadeia nova ou versão nova dentro da mesma),
-  // ao contrário de `versao`, que só ordena dentro da mesma cadeia.
-  // O cruzamento com `crm_leads` reaproveita o `rows` já buscado (zero query
-  // extra): negócio perdido/ganho ou de funil arquivado não entra no radar.
+  // QUALQUER proposta nova (cadeia nova ou versão nova dentro da mesma) …
   const leadsValidos = new Set(rows.map((l) => l.id as string));
   // Ordenação refeita em JS de propósito (não só confiada ao ORDER BY do
-  // fio): se alguém mexer nos `.order()` acima, a classificação continua
-  // certa — o preço é um sort sobre um array pequeno.
+  // fio):
   const ordenadas = [...(todasAsPropostas ?? [])].sort((a, b) => {
     const porLead = String(a.lead_id).localeCompare(String(b.lead_id));
     if (porLead !== 0) return porLead;
@@ -504,12 +424,7 @@ export async function carregaRadarDeRisco(
     .map((p) => ({ lead_id: p.lead_id as string, proposal_id: p.id as string, numero: p.numero as number | null, ano: p.ano as number | null, valid_until: p.valid_until as string | null }));
 
   // C6 — "Propostas esperando revisão": RASCUNHO com aviso
-  // `proposta_pronta_para_revisao` ABERTO. Cruza o aviso com as propostas JÁ
-  // lidas acima (zero query extra de proposta) — órfã (lead_id nulo) é
-  // descartada aqui, sem negócio não há linha do radar para ela. O nome do
-  // contato segue o MESMO padrão das outras listas: o mapa `nameByContact`
-  // resolvido acima, complementado em um lote só para os contatos das
-  // propostas que ele ainda não conhece.
+  // `proposta_pronta_para_revisao` ABERTO.
   const { data: avisosDeRevisao, error: avisosErr } = await admin
     .from("agent_inbox_items")
     .select("ref_id")
@@ -519,14 +434,12 @@ export async function carregaRadarDeRisco(
   if (avisosErr) throw new Error(`radar_avisos_failed: ${avisosErr.message}`);
   const comAvisoAberto = new Set((avisosDeRevisao ?? []).map((a) => a.ref_id as string));
   // Com `contactId` (turno do agente), o negócio da proposta também tem de ser
-  // do contato: a proposta guarda o contato de quando foi feita, e o negócio
-  // pode ter mudado de dono depois. Mesmo cruzamento de `leadsValidos` acima.
+  // do contato:
   const candidatosARevisao = (todasAsPropostas ?? []).filter(
     (p) => p.status === "rascunho" && p.lead_id != null && comAvisoAberto.has(p.id as string),
   );
   // `rows` é cortado em SCAN_CAP pelos negócios mais PARADOS: o negócio recém-
-  // ativo de uma org com mais de 500 abertos não está nele. Fora de `rows` não
-  // quer dizer encerrado — confirma no banco, com o mesmo corte de `rows`.
+  // ativo de uma org com mais de 500 abertos não está nele.
   const negociosAbertosDaRevisao = new Set(leadsValidos);
   const leadsAConfirmar = [
     ...new Set(candidatosARevisao.map((p) => p.lead_id as string).filter((id) => !leadsValidos.has(id))),

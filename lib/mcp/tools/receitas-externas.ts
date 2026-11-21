@@ -1,24 +1,6 @@
 /**
  * Tool do agente `crm_consultar_receita`: descobrir as instâncias de receita de
  * uma conexão e executar uma delas com parâmetros de busca.
- *
- * Duas ações:
- *  - `listar`: instâncias ATIVAS da conexão (id, rotulo, descricao, o formato dos
- *    parâmetros de busca em português).
- *  - `executar`: `instancia_id` + parâmetros de busca, validados pelo Zod da
- *    receita; devolve as linhas já serializadas e truncadas.
- *
- * `organization_id` SEMPRE do `ctx` (nunca do argumento) — como `resolverConexao`
- * em `dados-externos.ts`. Uma instância de outra organização ou inexistente →
- * "não encontrada" (Spec 25, Isolamento), com teste.
- *
- * Mensagens de vazio seguem `motivoDoVazioExterno`/`semFontesLiberadas`:
- * sem instância ativa → `sem_receitas_ativas`; fonte não liberada →
- * `sem_fontes_liberadas`/`fonte_nao_liberada`; módulo desligado →
- * `modulo_desligado`. Nunca silêncio (Living System, item 1).
- *
- * Auditoria da execução sem valores: `redigirParaAuditoria` usa a mesma redação
- * do rastro (`redigirArgsReceita`) — a busca entra só com os nomes das chaves.
  */
 import { z } from "zod";
 
@@ -52,8 +34,7 @@ const consultaReceitaShape = {
 
 /**
  * O tipo de um campo do Zod 4 (`number`, `string`, `boolean`, `array`…), sem o
- * embrulho de optional/default/nullable. No Zod 4 o tipo mora em `def.type`; o
- * `_def.typeName` do Zod 3 não existe mais, e por isso todo campo saía "desconhecido".
+ * embrulho de optional/default/nullable. No Zod 4 o tipo mora em `def.type`;
  */
 const EMBRULHOS_DO_ZOD = new Set(["optional", "default", "prefault", "nullable", "readonly", "catch", "nonoptional"]);
 
@@ -83,11 +64,7 @@ function resolverConexaoReceita(
   connectionId?: string,
 ): { ok: true; connectionId: string } | { ok: false; resposta: Record<string, unknown> } {
   // A resolução da conexão não é feita aqui (não temos a lista de conexões sem
-  // abrir acesso); a conexão vem do contexto do turno. O model pode passar
-  // connection_id; sem ele, assumimos a única ativa — mas não temos como saber
-  // quantas há sem consultar o banco. Para não vazar organização, a chamada
-  // exige connection_id quando há dúvida. Na prática, o agente usa a conexão
-  // que já conhece do describe.
+  // abrir acesso); a conexão vem do contexto do turno.
   if (!connectionId) {
     return {
       ok: false,
@@ -150,11 +127,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof consultaReceitaShape>
         conexao: { id: conexoes.id, motor: conexoes.db_type },
         receitas: ativas.map((i) => {
           const receita = receitaDe(i.receita);
-          // Os FILTROS que ESTA instância aceita, derivados dos fixos dela. A
-          // receita genérica do WordPress filtra por chave, e o conjunto de
-          // chaves depende do que a pessoa mapeou: o mesmo id de receita filtra
-          // "ano" numa instância de veículos e "bairro" numa de imóveis. Sem
-          // esta linha o agente chuta o nome do filtro.
+          // Os FILTROS que ESTA instância aceita, derivados dos fixos dela.
           const filtros = receita?.descreverFiltros?.(i.fixos);
           return {
             id: i.id,
@@ -231,8 +204,7 @@ export const crmConsultarReceita: McpToolDefinition<typeof consultaReceitaShape>
       valores = montada.valores;
     } catch (err) {
       // A busca bate com o mapeamento da instância? Se não bater, é ERRO
-      // LEGÍVEL — devolver a lista inteira como se o filtro tivesse sido
-      // aplicado entrega ao cliente o que ele pediu para NÃO ver.
+      // LEGÍVEL — devolver a lista inteira como se o filtro tivesse sido …
       if (err instanceof Error && err.name === "ErroDeFiltroDesconhecido") {
         return { erro: "filtro_invalido", mensagem: err.message };
       }

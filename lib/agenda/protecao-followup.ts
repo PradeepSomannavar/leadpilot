@@ -81,37 +81,18 @@ function avisoDeIndisponivel(contexto?: Record<string, unknown>): void {
   else logger.warn("[agenda] proteção indisponível; cobrança adiada");
 }
 
-/**
- * Quantos contatos entram em cada `.in("contact_id", …)`.
- *
- * O PostgREST devolve a URL INTEIRA no header `Content-Location`, e o Node
- * derruba a resposta acima de 16.384 B (`--max-http-header-size`, o padrão) com
- * `UND_ERR_HEADERS_OVERFLOW`; o gateway na frente do Supabase responde 414
- * acima de 8.192 B de URL. O teto menor é o que manda.
- *
- * Medido com o construtor do próprio supabase-js: um uuid dentro de `in.(…)`
- * pesa 39 B (36 do uuid + 3 do `%2C` que separa) e a parte fixa desta consulta
- * pesa 249 B. O teto por bytes seria (8.192 − 249) / 39 = 203 ids; 100 é o
- * `IDS_POR_LOTE` que `lib/supabase/em-lotes.ts` já usa no resto do repo e deixa
- * a URL em 4.149 B — metade do teto do gateway, um quarto do teto de header.
- */
+/** Quantos contatos entram em cada `.in("contact_id", …)`. */
 const CONTATOS_POR_LOTE = IDS_POR_LOTE;
 
 /**
  * Lotes da agenda em voo ao mesmo tempo. São `ceil(contatos / 100)` consultas
- * (50 numa instalação de 5.000): disparar todas de uma vez transforma um
- * soluço do PostgREST na perda da rodada inteira, e uma por contato seria N+1.
+ * (50 numa instalação de 5.000):
  */
 const LOTES_EM_PARALELO = 4;
 
 type LeituraDoLote = { ok: true; compromissos: CompromissoProtetor[] } | { ok: false };
 
-/**
- * Todas as páginas de UM lote de contatos.
- *
- * Keyset estável: uma resposta bem-sucedida pode ter sido truncada pelo
- * max_rows do PostgREST. Só página VAZIA prova que a leitura terminou.
- */
+/** Todas as páginas de UM lote de contatos. */
 async function compromissosDoLote(
   db: SupabaseClient,
   org: string,

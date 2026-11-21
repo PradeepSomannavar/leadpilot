@@ -1,28 +1,12 @@
 /**
  * Links do CONTATO (Instagram, site, Google Meu Negócio…) — o que o funil
  * mostra ao lado de telefone e e-mail.
- *
- * ── Onde ficam guardados ──────────────────────────────────────────────────────
- *
- * Em `contacts.custom_fields`, sob chaves `link_<tipo>`. Sem coluna nova de
- * propósito: coluna exige migration + apêndice no baseline, e o baseline é o
- * arquivo que mais muda a cada atualização do produto. O `custom_fields` já é
- * lido e gravado pela API de contatos (`PATCH` troca o objeto inteiro — por isso
- * `aplicarLinks` devolve o objeto COMPLETO, preservando o que não é link).
- *
- * ── Por que só http/https ────────────────────────────────────────────────────
- *
- * O valor vira `<a href>`. `javascript:` e `data:` num href são execução de
- * código a um clique de distância, e o campo é preenchido por gente e por
- * agentes (MCP, webhook). A regra mora AQUI, na leitura, e não só no formulário:
- * um valor gravado por outro caminho passa pelo mesmo funil antes de virar link.
  */
 
 export const TIPOS_DE_LINK = [
   { id: "instagram", rotulo: "Instagram", curto: "IG" },
   // O endereço que a empresa põe na bio do perfil (uma página de links, um
-  // catálogo, a agenda). Não é "Site": quem prospecta lê os dois de jeitos
-  // diferentes, e a bio costuma ser a porta de agendamento ou de pedido.
+  // catálogo, a agenda). Não é "Site":
   { id: "bio", rotulo: "Link in bio", curto: "Bio" },
   { id: "site", rotulo: "Website", curto: "Website" },
   { id: "google_meu_negocio", rotulo: "Google Business Profile", curto: "Google" },
@@ -37,8 +21,7 @@ export type TipoDeLink = (typeof TIPOS_DE_LINK)[number]["id"];
 
 /**
  * Um único exemplo, sem nome de rede nenhuma: o código que embarca na imagem do
- * cliente não hardcoda host de terceiro (`tests/unit/branding.test.ts`), e o
- * exemplo por rede seria exatamente isso. Quem cola o link cola o endereço todo.
+ * cliente não hardcoda host de terceiro (`tests/unit/branding.test.ts`), e o …
  */
 export const EXEMPLO_DE_LINK = "https://…";
 
@@ -57,14 +40,7 @@ export function chaveDoLink(tipo: TipoDeLink): string {
   return `${PREFIXO_DA_CHAVE}${tipo}`;
 }
 
-/**
- * O que o usuário digitou → uma URL http(s) segura, ou `null`.
- *
- * `@usuario` NÃO é aceito: transformá-lo em endereço exigiria hardcodar o host
- * de cada rede aqui, e o código que embarca não nomeia host de terceiro. Pior
- * que recusar seria aceitar por engano — `@loja.exemplo` casaria como o
- * domínio `loja.exemplo` — por isso o `@` é recusado ANTES do resto.
- */
+/** O que o usuário digitou → uma URL http(s) segura, ou `null`. */
 export function normalizarLink(bruto: string | null | undefined): string | null {
   const texto = (bruto ?? "").trim();
   if (!texto || texto.length > TAMANHO_MAXIMO_DO_LINK) return null;
@@ -118,12 +94,7 @@ export function tiposInvalidos(links: LinksDoContato): TipoDeLink[] {
 
 /**
  * O `custom_fields` NOVO: tudo o que não é link fica como estava; os links vêm
- * de `links`. Vazio apaga a chave (não grava string vazia — o payload do
- * quadro não deve engordar, e "sem link" tem que ser ausência).
- *
- * Só as chaves `link_<tipo>` DO CATÁLOGO são tocadas: um campo personalizado
- * da organização que por acaso comece com `link_` e não seja um tipo nosso
- * continua intacto.
+ * de `links`.
  */
 export function aplicarLinks(
   customFields: Record<string, unknown> | null | undefined,
@@ -143,14 +114,7 @@ export function aplicarLinks(
 
 /**
  * O `custom_fields` NOVO tocando SÓ o link cujo texto mudou de `inicial` para
- * `editado`. Todo o resto, inclusive um `link_<tipo>` do catálogo que a tela
- * não soube ler (um número, um objeto gravado pela API ou por um campo da
- * organização com o mesmo nome), volta como estava.
- *
- * `aplicarLinks` regrava o catálogo inteiro a partir do formulário, e por isso
- * apaga o valor que `lerLinks` não leu. Quem edita em cima de uma cópia RELIDA
- * na hora de salvar (a aba Diagnóstico da ficha) usa esta: o que outra pessoa
- * gravou num link que ESTA pessoa não tocou sobrevive.
+ * `editado`.
  */
 export function aplicarLinksAlterados(
   customFields: Record<string, unknown> | null | undefined,

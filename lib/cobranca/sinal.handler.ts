@@ -1,14 +1,4 @@
-/**
- * O CONSUMIDOR DE `cobranca.sinal` (spec da cobrança do revendedor §7c, §8).
- *
- * Roda com a empresa suspensa (`naOrgParada: "roda"`): é o caminho por onde
- * quem pagou volta sozinho. Coalescer: leitura aplicada há menos de 30 s →
- * `retry` para depois dela. A rajada de avisos de um checkout (a Stripe manda
- * três) vira UMA releitura, e um sinal forjado por um membro via `emit_event`
- * custa no máximo o mesmo que o botão "Já paguei". O `retry` do dreno não
- * conta tentativa; `error` conta, faz backoff e, no teto, vira `event_dead` na
- * Central — a reconciliação do cron cura o resto.
- */
+/** O CONSUMIDOR DE `cobranca.sinal` (spec da cobrança do revendedor §7c, §8). */
 import type { EventHandler, EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,9 +29,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   }
   const r = await sincronizar(admin, row.organization_id);
   // Só o transitório vale retry. Chave quebrada ou leitura inválida não se curam
-  // repetindo, e no teto o dreno abriria `event_dead` na Central DA EMPRESA por um
-  // problema do dono (§2.5). O `ultimo_erro` já ficou gravado: a Visão geral o
-  // mostra ao dono, e a reconciliação de 6 h relê quando ele consertar.
+  // repetindo, e no teto o dreno abriria `event_dead` na Central DA EMPRESA por um …
   if (r.tipo === "falhou") {
     return r.transitorio
       ? resultado("error", `reading the provider failed: ${r.erro}`)

@@ -1,25 +1,4 @@
-/**
- * O ritmo PRÓPRIO da campanha, por cima do ritmo do canal.
- *
- * ═══ Por que existe um ritmo a mais ═══
- *
- * O canal protege o número no dia a dia (`channel_knobs`: throttle de 1,2 s,
- * janela, warm-up, e o teto de `channel_sessions.daily_message_limit`). Isso
- * basta para atendimento, onde cada mensagem responde alguém que escreveu. Não
- * basta para lista FRIA: 30 mensagens em 30 minutos, do mesmo número, para quem
- * nunca falou com a empresa, é o padrão que o WhatsApp bane — e número banido
- * não volta em dias, volta em semanas de warm-up.
- *
- * ═══ Por que não há tabela nova (Spec 13 §4.1) ═══
- *
- * A "proteção de envio por conexão" que a Spec 13 desenha já existe neste repo,
- * com tela (`AntiBanSheet`) e motor (`decidePacing` + `pacing_ledger`). Este
- * módulo é só o OVERRIDE da campanha, e ele só sabe ir mais devagar: o efetivo é
- * o mais restritivo entre os dois, sempre. Campos `null` herdam o canal.
- *
- * Puro de propósito: "pode mandar agora?" é a decisão mais fácil de errar em
- * silêncio, e a mais cara quando erra.
- */
+/** O ritmo PRÓPRIO da campanha, por cima do ritmo do canal. */
 
 import { horaNoFuso } from "./relogio";
 
@@ -49,17 +28,7 @@ export type VetoDeRitmo =
 /** A hora local (0-23) do instante, no fuso dado. Reexportada por conveniência. */
 export { horaNoFuso as horaLocal };
 
-/**
- * Pode mandar agora?
- *
- * A ordem dos vetos é a do mais barato para o mais caro de descobrir, mas também
- * a da mensagem mais útil: "faltam 4 min" é diferente de "hoje acabou" e de
- * "fora do horário".
- *
- * Nada aqui é falha: ritmo é ESPERA. O destinatário continua pendente e a rodada
- * seguinte tenta de novo — marcar `failed` por ritmo faria a campanha perder
- * gente por estar funcionando como projetada.
- */
+/** Pode mandar agora? */
 export function podeMandarAgora(
   ritmo: RitmoDaCampanha,
   estado: EstadoDoEnvio,
@@ -104,13 +73,7 @@ export function podeMandarAgora(
   return { pode: true };
 }
 
-/**
- * Quando faz sentido tentar de novo — o `next_attempt_at` do destinatário.
- *
- * Não é precisão de relógio: é para a fila não ser varrida a cada tique por uma
- * campanha que só volta amanhã. Erra sempre para MENOS (tenta um pouco antes),
- * porque quem tenta cedo recebe outro veto barato; quem tenta tarde perde janela.
- */
+/** Quando faz sentido tentar de novo — o `next_attempt_at` do destinatário. */
 export function proximaTentativa(veto: VetoDeRitmo, agora: Date): Date | null {
   if (veto.pode) return null;
   const ms = agora.getTime();

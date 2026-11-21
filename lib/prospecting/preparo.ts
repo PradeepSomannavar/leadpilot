@@ -1,45 +1,4 @@
-/**
- * O PREPARO AUTOMÁTICO DA PROSPECÇÃO (B2).
- *
- * Verificar o site de cada empresa e escrever a prévia da abordagem eram dois
- * gestos manuais — um botão e um clique POR LINHA. Com 100 empresas isso é
- * inviável, e o operador só descobria que faltava algo na hora de iniciar. Aqui o
- * sistema faz sozinho, aos poucos, em segundo plano, sempre que existe candidato
- * (campanha em rascunho, pausada ou rodando); a lista mostra o andamento.
- *
- * ═══ Por que FORA do bloqueio da organização ═══
- *
- * O bloqueio `prospecting:<org>` (`withProspectingLock`) serializa busca, início,
- * pausa e ENVIO. A verificação de site fazia fetch de até 30 sites seguida de
- * minutos de espera dentro dele, e a tela inteira respondia 409 ("operação em
- * andamento") — medido na VPS. Prévia é pior: cada uma é uma chamada de modelo.
- * Nenhum dos dois pode segurar a fila de envio. E nenhum dos dois precisa dela:
- * cada gravação é um merge de UMA chave de `data` (`site` / `previa`), atômico.
- *
- * ═══ O bloqueio PRÓPRIO ═══
- *
- * Fora do bloqueio da organização, dois ticks que se sobrepõem (o cron roda a
- * cada minuto e um tick pode durar até 180 s) prepararam a mesma organização ao
- * mesmo tempo e gastariam IA em dobro. Daí um `pg_try_advisory_lock` de CHAVE
- * DIFERENTE (`prospecting:<org>:preparo`), não-bloqueante: quem não consegue,
- * devolve `{pulou:true}` sem fazer nada. Ele vive num cliente dedicado do pool
- * (advisory lock é da SESSÃO) e é solto no `finally`.
- *
- * ═══ O que limita o gasto ═══
- *
- * - `TETO_PREVIAS_POR_RODADA` (8) por organização por rodada: o gasto máximo de
- *   uma organização é 8 prévias por minuto, qualquer que seja o tamanho da lista;
- * - no máximo 3 chamadas de modelo em paralelo, e o `deadline` é conferido antes
- *   de cada lote;
- * - cada candidato é tentado UMA vez por rodada; 3 falhas na rodada interrompem a
- *   geração (modelo fora do ar, agente despublicado: não adianta repetir 8 vezes
- *   a cada minuto);
- * - só gera para quem tem veredito de site DEFINITIVO (`previaPorGerar`):
- *   provisório ainda pode mudar e a copy escrita nele seria jogada fora.
- *
- * FAIL-OPEN: nada aqui derruba o tick. Falha vira log (sem o texto) e a próxima
- * rodada tenta de novo.
- */
+/** O PREPARO AUTOMÁTICO DA PROSPECÇÃO (B2). */
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -105,8 +64,7 @@ const chaveDoBloqueio = (org: string) => `prospecting:${org}:preparo`;
 
 /**
  * Pré-filtro em SQL do que `previaPorGerar` decide em TS. Sem ele, os primeiros
- * `limit` candidatos da fila podiam ser todos "ainda sem veredito" e a fila de
- * prévia ficava parada atrás deles; a decisão final continua sendo a do TS.
+ * `limit` candidatos da fila podiam ser todos "ainda sem veredito" e a fila de …
  */
 const SQL_CANDIDATOS_PARA_PREVIA =
   "select id, data, status, selected, contact_id from prospecting_candidates " +
@@ -161,8 +119,7 @@ export async function prepararCandidatos(
         await db.query("select pg_advisory_unlock(hashtextextended($1,0))", [chaveDoBloqueio(org)]);
     } catch (unlockErr) {
       // Como em `withProspectingLock` (#2624): o lock de sessão só morre com a
-      // conexão. Devolver o cliente COM erro faz o pool derrubá-la em vez de
-      // reemprestá-la com o bloqueio ainda preso.
+      // conexão.
       erroNoUnlock = unlockErr instanceof Error ? unlockErr : new Error(String(unlockErr));
     }
     db.release(erroNoUnlock);
@@ -182,9 +139,7 @@ async function trabalhar(
 ): Promise<void> {
   if (Date.now() >= deadline) return;
   // Campanha ARQUIVADA (#4359) fica fora do preparo automático: ela saiu da lista
-  // porque falhou ou veio zerada, e continuar gastando auditoria de site e prévia de
-  // IA nela seria cobrar por uma campanha que a pessoa não vê mais. `status` cobre o
-  // ENVIO (arquivar campanha rodando a pausa); este filtro cobre o TRABALHO de fundo.
+  // porque falhou ou veio zerada, e continuar gastando auditoria de site e prévia de …
   const campanhas = (
     await db.query<CampanhaDoPreparo>(
       "select id, config, search from prospecting_campaigns where organization_id=$1 and status in ('draft','running','paused') and coalesce(config->>'arquivada_em','') = '' order by created_at desc",
@@ -193,12 +148,7 @@ async function trabalhar(
   ).rows;
 
   // Passo 0 — o WhatsApp: o telefone da empresa tem WhatsApp? Vem ANTES de tudo
-  // porque decide quem sai da lista — e quem sai não deve gastar verificação de
-  // site nem, sobretudo, prévia de IA. Pela conexão da campanha, se ela escolheu uma
-  // (senão qualquer uma conectada que saiba perguntar); sem ela, o passo não faz nada
-  // e o resto segue igual.
-  // Só com o módulo `conferir_whatsapp` ligado: quem pergunta é o número do cliente,
-  // e consulta em massa é risco de banimento que ninguém mediu (#3887).
+  // porque decide quem sai da lista — e quem sai não deve gastar verificação de …
   const conferir = campanhas.length > 0 && (await deps.conferirWhatsapp(admin));
   let restanteDeWhatsapp = conferir ? TETO_DE_WHATSAPP_POR_RODADA : 0;
   const consultas = new Map<string, ConsultaWhatsapp | null>();
@@ -236,10 +186,7 @@ async function trabalhar(
   }
 
   // Passo 1 — a rede: verifica os sites. De TODAS as campanhas, com ou sem agente
-  // (o veredito serve à decisão de quem abordar, e a prévia só vem depois dele).
-  // A campanha MAIS NOVA vem primeiro (`order by created_at desc` acima): é a que a pessoa
-  // está olhando. Com as antigas na frente, uma busca nova esperava na fila atrás de
-  // centenas de candidatos velhos (medido na VPS: 8 prévias/rodada, 370 pendentes).
+  // (o veredito serve à decisão de quem abordar, e a prévia só vem depois dele). …
   let restanteDeSites = TETO_DE_SITES_POR_RODADA;
   for (const c of campanhas) {
     if (restanteDeSites <= 0 || Date.now() >= deadline) break;
@@ -259,10 +206,7 @@ async function trabalhar(
     }
   }
 
-  // Passo 2 — a IA: uma prévia por candidato. A campanha com agente usa o DELA; a que
-  // ainda não escolheu (busca nova) usa o agente PADRÃO da organização — a prévia sai
-  // junto com a avaliação, e o envio só a aproveita se o agente for o mesmo. Sem
-  // nenhum dos dois, não há quem escreva: nada é gerado.
+  // Passo 2 — a IA: uma prévia por candidato. A campanha com agente usa o DELA;
   let padrao: ConfigPadrao | null | undefined;
   const personalizacao = await personalizacaoDaOrganizacao(db, org);
   let vagas = TETO_PREVIAS_POR_RODADA;

@@ -1,55 +1,4 @@
-/**
- * AS DUAS PARCELAS DO PERÍODO — a fatia 2, item 1, da issue #3602.
- *
- * ─── O número que os painéis não sabiam dizer ───────────────────────────────
- *
- * Quem vende setup + mensalidade (agência, clínica, escola, software) guarda o
- * setup em `value_cents` e a mensalidade em `recurring_value_cents` (fatia 1,
- * migration 9028). Até aqui os painéis liam só a primeira coluna: o contrato de
- * R$ 3.000 + R$ 500/mês aparecia como R$ 3.000, seis vezes menor, e a
- * mensalidade nova do mês não aparecia em número NENHUM.
- *
- * ─── O que este módulo decide ───────────────────────────────────────────────
- *
- * O período devolve DUAS parcelas, separadas e nomeadas:
- *
- *   `unico`              — soma de `value_cents` dos negócios ganhos na janela;
- *   `recorrente_mensal`  — soma de `recurring_value_cents` desses mesmos
- *                          negócios, quando `recurring_period` é mensal
- *                          (ausente = mensal, a régua da fatia 1);
- *   `negocios_com_recorrencia` — quantos ganhos têm recorrência preenchida.
- *
- * Não existe `total` neste objeto, e é de propósito: somar as duas parcelas é
- * o defeito que a issue descreve ("tudo num número, e ninguém sabe quanto entra
- * todo mês"). A régua da fatia 1 (`lib/leads/valor-recorrente.ts`) já decidiu
- * que duas parcelas visíveis são o produto; este módulo só transporta a mesma
- * decisão para os painéis.
- *
- * ─── Quem entra na conta ────────────────────────────────────────────────────
- *
- * `status = 'won'` E `closed_at` em `[from, to)` — o mesmo par que as rotas
- * irmãs chamam de venda. Negócio ganho fora da janela não conta em nenhuma das
- * duas parcelas (nem no numerador, nem no denominador de ninguém), e negócio
- * aberto ou perdido não conta mesmo que tenha recorrência preenchida: previsão
- * e carteira são outras fatias.
- *
- * ─── Valor só por moeda (Régua 3) ──────────────────────────────────────────
- *
- * Somar dólar com real produz um número que não existe. `por_moeda` sempre traz
- * o corte honesto. No topo, `moeda` é a moeda ÚNICA da janela; quando a janela
- * mistura moedas, `moeda` sai `null`, `moeda_mista` sai `true` e
- * `unico.centavos` / `recorrente_mensal.centavos` saem `null` — ausência de
- * número, não zero. A moeda do negócio é a dele; a da organização é a reserva
- * (o mesmo critério do rótulo da fatia 1).
- *
- * ─── Truncado é PISO, não total ─────────────────────────────────────────────
- *
- * `truncado: true` significa que a rota parou no teto de páginas e as parcelas
- * somam o que foi lido. A nota viaja junto para a tela não apresentar um piso
- * como se fosse o mês inteiro.
- *
- * Módulo PURO: recebe linhas, devolve números. Quem lê o banco é a rota.
- */
+/** AS DUAS PARCELAS DO PERÍODO — a fatia 2, item 1, da issue #3602. */
 import { PERIODICIDADE_PADRAO } from "@/lib/leads/valor-recorrente";
 
 /** A linha do negócio como os painéis precisam dela — nada além disso. */
@@ -101,14 +50,7 @@ export interface ValoresDoPeriodo {
   nota: string | null;
 }
 
-/**
- * Centavos que uma coluna pode somar.
- *
- * Coluna nula soma zero (não é erro: negócio sem valor é estado legítimo), e
- * valor negativo ou não-finito entra como zero em vez de DIMINUIR a parcela —
- * venda negativa não existe, e um `-500` numa coluna estragada não pode fazer o
- * mês aparecer menor do que as vendas que existiram.
- */
+/** Centavos que uma coluna pode somar. */
 function centavos(valor: number | null | undefined): number {
   if (typeof valor !== "number" || !Number.isFinite(valor)) return 0;
   return Math.max(0, Math.round(valor));
@@ -156,17 +98,13 @@ export function separarValoresDoPeriodo(entrada: {
     balde.unico_centavos += centavos(negocio.value_cents);
 
     // `null` é "não há recorrência"; qualquer outra coisa é "há" — inclusive
-    // zero, que é recorrência preenchida com valor zero (dado esquisito, mas
-    // que existe e não pode sumir da contagem).
+    // zero, que é recorrência preenchida com valor zero (dado esquisito, mas …
     const temRecorrencia =
       negocio.recurring_value_cents !== null && negocio.recurring_value_cents !== undefined;
     if (temRecorrencia) {
       balde.negocios_com_recorrencia += 1;
       negociosComRecorrencia += 1;
-      // A periodicidade ausente nasce MENSAL (regra 2 da fatia 1). Uma
-      // periodicidade que este build não conhece não entra na parcela mensal —
-      // somá-la como se fosse mensal inventaria um número, e ignorá-la em
-      // silêncio seria pior: ela continua visível em `negocios_com_recorrencia`.
+      // A periodicidade ausente nasce MENSAL (regra 2 da fatia 1).
       const periodicidade = negocio.recurring_period?.trim() || PERIODICIDADE_PADRAO;
       if (periodicidade === PERIODICIDADE_PADRAO) {
         balde.recorrente_mensal_centavos += centavos(negocio.recurring_value_cents);

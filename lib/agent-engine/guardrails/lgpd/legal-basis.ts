@@ -1,26 +1,6 @@
 /**
  * Conformidade LGPD como gate de release (F4-09; edge-contract §5.5 achado 5.6 +
- * §6 "Metadado legal_basis + data_origin por contato"). Duas checagens de base legal,
- * ambas de fonte confiável (tabelas canônicas do CRM, lidas no turno — nunca do body,
- * regra dura nº 1):
- *
- *   (a) is_anonymized — contato anonimizado (anonimização é IRREVERSÍVEL): NENHUMA
- *       escrita/envio pode ir a ele, nunca (não é só o 1º toque). Veto `lgpd_anonymized`.
- *   (b) 1º toque de PROSPECÇÃO sem base legal válida (legitimate_interest com
- *       legal_basis_ref/LIA, OU consent concedido; origem 'import' SEM prova é sempre
- *       inválida) → veto `lgpd_missing_legal_basis`. "Prospecção" = envio que NÃO
- *       responde a um inbound do lead (cold touch): responder a quem te procurou não é
- *       prospecção e não exige base legal de prospecção — do contrário todo 1º reply de
- *       inbound (o MVP inteiro) seria vetado. O cold first-touch é pós-MVP (edge-contract §6),
- *       então em MVP isProspecting é sempre false e este ramo é inócuo para inbound/follow-up.
- *
- * Fonte dos sinais pós-fusão: `contacts.consent` (jsonb de consentimento POR FINALIDADE
- * do Deskcomm — `{marketing: {granted_at, source, version}, transactional: ..., profiling: ...}`),
- * `contacts.source` (data_origin) e `contacts.is_anonymized` — tudo no mesmo banco, sem gap
- * de MCP. Consentimento de PROSPECÇÃO = finalidade `marketing` concedida (`granted_at`
- * não-vazio). LIA = leitura DEFENSIVA de `consent.legitimate_interest.ref` (chave que o
- * default do CRM não cria — presente só quando o operador a registra); campo ausente =
- * sem base legal.
+ * §6 "Metadado legal_basis + data_origin por contato").
  */
 import type pg from 'pg';
 import type { Logger } from '../../obs/logger';
@@ -50,11 +30,7 @@ function hasProof(lb: LegalBasis): boolean {
   return (lb.basis === 'consent' && lb.consentGranted) || (lb.legalBasisRef !== null && lb.legalBasisRef.trim() !== '');
 }
 
-/**
- * Base legal VÁLIDA para prospecção? consent concedido, OU legitimate_interest com LIA.
- * Origem 'import' sem prova NUNCA é válida (achado 5.6 — listas compradas/raspadas).
- * Função pura — reusada pelo gate e pelo relatório de conformidade (mesma régua).
- */
+/** Base legal VÁLIDA para prospecção? consent concedido, OU legitimate_interest com LIA. */
 export function isLegalBasisValid(lb: LegalBasis): boolean {
   if (lb.dataOrigin === 'import' && !hasProof(lb)) return false;
   if (lb.basis === 'consent') return lb.consentGranted;
@@ -78,10 +54,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /**
  * Deriva o LgpdInput de uma linha de `contacts`. `isProspecting` NÃO vem do contato — é do
- * fluxo (o caller decide se é cold touch); em MVP é sempre false (resposta a inbound).
- * Consent por FINALIDADE do Deskcomm: prospecção usa `marketing.granted_at` (string
- * não-vazia = concedido). LIA em `legitimate_interest.ref` (leitura defensiva — a chave só
- * existe quando registrada). Sem nenhum dos dois → basis null (sem base legal).
+ * fluxo (o caller decide se é cold touch);
  */
 export function deriveLgpdFromContact(c: LgpdContactFields, isProspecting: boolean): LgpdInput {
   const consent = c.consent ?? {};
@@ -104,12 +77,7 @@ export function deriveLgpdFromContact(c: LgpdContactFields, isProspecting: boole
 
 /**
  * Escala um veto de LGPD à inbox do RUNTIME (regra dura nº 13; tabela `agent_inbox_items`).
- * Dedup por episódio aberto (mesmo padrão do escalateJailbreakPromise/handoff): 2× no mesmo
- * contato com item aberto → 1. `kind='other'` + `ref_kind='lgpd_escalation'` evita mexer no
- * check de `kind` (sem migration de constraint). ref_id = contact_id de fonte confiável (row
- * do job). Corpo SEM PII: só o código do veto e o que o DPO precisa checar no CRM. Falha aqui
- * vira log.error, nunca derruba o veto (o gate já barrou o envio — a inbox é o alerta, não o
- * enforcement).
+ * Dedup por episódio aberto (mesmo padrão do escalateJailbreakPromise/handoff):
  */
 export async function escalateLgpdVeto(
   db: pg.Pool,

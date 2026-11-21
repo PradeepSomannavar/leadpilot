@@ -1,14 +1,4 @@
 // lib/propostas/briefing-universal.ts
-//
-// O briefing que vale para QUALQUER produto — site, automação ou projeto
-// especial sem modelo. São sete categorias, e a IA formula a pergunta do
-// caso (em site, "o que o cliente tem" vira domínio/hospedagem/logo; em
-// automação, acesso às contas e APIs). Resposta válida: um texto, ou a
-// marca explícita "cliente não sabe" / "não se aplica" (para a conversa
-// nunca travar).
-//
-// Puro, sem banco: quem lê/escreve é a ferramenta MCP (`crm_draft_proposal`
-// recusa sem criar nada quando falta categoria ou confirmação).
 import { z } from "zod";
 
 export interface CategoriaDoBriefing {
@@ -102,8 +92,7 @@ function nucleoDe(briefing: unknown): Record<string, unknown> {
 
 /**
  * As chaves do núcleo ausentes ou vazias. "cliente_nao_sabe" e "nao_se_aplica"
- * contam como preenchidas — são a saída para a conversa nunca travar. Nunca
- * lança: briefing ausente ou malformado devolve as 7.
+ * contam como preenchidas — são a saída para a conversa nunca travar.
  */
 export function categoriasFaltando(briefing: unknown): string[] {
   const nucleo = nucleoDe(briefing);
@@ -125,8 +114,7 @@ export function normalizar(texto: string): string {
 
 /**
  * A frase confere quando é IGUAL a uma mensagem inteira recebida, ou quando
- * tem 12+ caracteres e está contida numa delas (tudo normalizado). Um "sim"
- * solto nunca casa dentro de "assim que puder" — trecho curto só vale inteiro.
+ * tem 12+ caracteres e está contida numa delas (tudo normalizado).
  */
 export function fraseConfere(frase: unknown, mensagensRecebidas: string[]): boolean {
   if (typeof frase !== "string") return false;

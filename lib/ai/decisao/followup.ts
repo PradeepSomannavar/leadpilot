@@ -1,34 +1,6 @@
 /**
  * A RESPOSTA AO FOLLOW-UP, PERGUNTADA AO JEV — a sexta tarefa dele, a primeira
- * no turno do follow-up (`lib/agent-engine/agent/followup-turn.ts`, ramo
- * `classify`).
- *
- * Num fluxo de follow-up, o passo "Classificar (IA)" lê a resposta do cliente à
- * mensagem do fluxo e escolhe por qual das saídas que a empresa criou o fluxo
- * segue (`classifyFollowupReply`, ponto `followup_classify`). O Jev responde a
- * MESMA pergunta, entre as MESMAS saídas, ao mesmo tempo.
- *
- * ═══ SÓ OBSERVA ═══
- *
- * Nesta versão a tarefa só observa (`soObserva`, `./tarefas.ts`): a saída que
- * move o fluxo é SEMPRE a da IA de sempre, e ninguém espera pelo Jev — o turno
- * conclui o passo, e a observação é gravada quando as duas respostas chegarem.
- * Por isso aqui não há `decidindo`, cobertura nem reserva: não há nada que o
- * Jev decida para alguém cobrir.
- *
- * ═══ O QUE SAI DA MÁQUINA ═══
- *
- * Só o que o cliente DIGITOU na resposta (sem mídia, sem transcrição nem texto
- * lido dela), passado pelo `scrubMessage`, e as saídas do passo com a dica dele —
- * textos da empresa, não do cliente. As saídas vão como critérios SEM
- * descrição: o nome da saída é a definição inteira, como na IA de sempre. Sem
- * "nenhuma": a IA de sempre não tem essa saída, e a comparação é de igual para
- * igual. A pergunta é dinâmica e vai em chamada PRÓPRIA (R6).
- *
- * ═══ NUNCA LANÇA ═══
- *
- * Falha de leitura, do fornecedor ou da gravação vira `null` ou um aviso no
- * log, sem o texto da mensagem: o follow-up é o atendimento do cliente.
+ * no turno do follow-up (`lib/agent-engine/agent/followup-turn.ts`, ramo …
  */
 import type pg from "pg";
 
@@ -46,12 +18,7 @@ import { saidasCabemNaPergunta, TAREFA_DO_FOLLOWUP } from "./tarefas";
 const INSTRUCAO =
   "Which of these follow-up flow outcomes does the customer's reply to the follow-up message fit? It decides where the flow goes next.";
 
-/**
- * A pergunta, ou `null` quando as saídas não cabem (`saidasCabemNaPergunta`):
- * uma só (não há escolha — a concordância seria certa por construção), mais do
- * que o fornecedor aceita, uma em branco ou duas iguais. É a MESMA regra que o
- * cartão usa para dizer se a tarefa roda.
- */
+/** A pergunta, ou `null` quando as saídas não cabem (`saidasCabemNaPergunta`): */
 export function perguntaDoFollowup(classes: readonly string[], dica?: string): Pergunta | null {
   if (!saidasCabemNaPergunta(classes)) return null;
   const comDica = dica?.trim() ? `${INSTRUCAO} Dica de quem montou o fluxo: ${dica.trim()}` : INSTRUCAO;
@@ -87,19 +54,12 @@ export interface EntradaDoFollowup {
   dica?: string;
   /**
    * O id da resposta em `messages`: é ele que o índice único de
-   * `jev_observacoes` usa para o retry do job não contar em dobro. Chamado só
-   * com a tarefa rodando; sem ele, não se pergunta — a resposta não teria onde
-   * ficar.
+   * `jev_observacoes` usa para o retry do job não contar em
    */
   idDaMensagem: () => Promise<string | null>;
 }
 
-/**
- * Pergunta ao Jev com a tarefa já lida (`estado`). `null` quando ele não opina:
- * disjuntor aberto, sem chave, falha do fornecedor, resposta que não é uma
- * escolha, ou uma saída que o passo não tem — sem par para comparar, e uma
- * saída inventada contaria como discordância.
- */
+/** Pergunta ao Jev com a tarefa já lida (`estado`). `null` quando ele não opina: */
 async function perguntar(
   pool: pg.Pool,
   entrada: EntradaDoFollowup,
@@ -157,16 +117,7 @@ async function perguntar(
 
 /**
  * Uma linha em `jev_observacoes` (o par) e uma em `llm_calls` (o custo, em
- * Execuções — R8), no MESMO comando: uma sem a outra contaria uma resposta que
- * não custou, ou um custo sem resposta. Sem texto do cliente em nenhuma das
- * duas. `classeDaIa` nula: a IA de sempre não classificou (ou o passo não foi
- * concluído com a dela), o job vai ser repetido, e a linha fica sem par (fora
- * da concordância) — a repetição do MESMO job, que esbarra no índice único, só
- * preenche o lado que faltava. Outro job sobre a mesma mensagem (outro passo
- * "Classificar", outro fluxo do mesmo contato) não completa o par: ele
- * perguntou entre OUTRAS saídas, e a classe dele contra a do Jev seria uma
- * concordância que não mede nada. A resposta do Jev que fica é sempre a
- * primeira. Nunca lança.
+ * Execuções — R8), no MESMO comando:
  */
 export async function registrarFollowupDoJev(
   pool: pg.Pool,
@@ -230,8 +181,7 @@ export interface JevNoFollowup {
   escolha: Promise<EscolhaDoJev | null>;
   /**
    * Grava a escolha, quando houver, ao lado da saída da IA de sempre — `null`
-   * quando ela não classificou —, sem que ninguém espere: o passo já foi
-   * concluído pela dela. Nunca lança.
+   * quando ela não classificou —, sem que ninguém espere:
    */
   observar(classeDaIa: string | null): void;
 }

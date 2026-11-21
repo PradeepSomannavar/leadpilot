@@ -18,31 +18,13 @@ export interface AgentActivityInput {
   /** O QUE SUSTENTA. Sem isto a linha entra como 'system' (constraint 0071). */
   evidence?: ActivityEvidence | null;
   agentId?: string | null;
-  /**
-   * A PESSOA que agiu, quando houve uma.
-   *
-   * Existe porque nem tudo que o worker registra é ato de máquina. Uma chamada
-   * de voz é atendida por um atendente de carne e osso, e a ponte de eventos
-   * (`lib/wacalls/events-bridge.ts`) sabe quem — o WaCalls devolve, em `owner`,
-   * o `clientId` que NÓS mandamos, que é o `auth.users.id` de quem atendeu.
-   *
-   * Sem este campo a linha caía em `webhook_source` → `actor_kind='system'`, e a
-   * linha do tempo do negócio dizia "Sistema" onde havia um nome. Precede
-   * `agentId` na decisão: quando os dois vierem, quem agiu foi a pessoa.
-   */
+  /** A PESSOA que agiu, quando houve uma. */
   usuarioId?: string | null;
-  /**
-   * Negócio apontado pelo modelo no retorno nativo (`lead_id`). Só vale se for
-   * negócio PRINCIPAL deste contato — a lista abaixo já vem filtrada pela
-   * organização e pelo contato — E num funil de `escopoDoNegocioEscolhido`;
-   * senão roteia como sempre.
-   */
+  /** Negócio apontado pelo modelo no retorno nativo (`lead_id`). */
   negocioEscolhido?: string | null;
   /**
    * Os funis do agente (`pipelineIds`). A escolha explícita passa pelo mesmo
-   * `podeOperarNoFunil` que trava `crm_schedule_followup` na ponte: sem ele, o
-   * modelo gravaria "Retorno agendado" no card de um funil que não é dele.
-   * Ausente ou vazio = NENHUM funil, e o `lead_id` é ignorado (roteamento de hoje).
+   * `podeOperarNoFunil` que trava `crm_schedule_followup` na ponte:
    */
   escopoDoNegocioEscolhido?: readonly string[] | null;
   payload?: Record<string, unknown>;
@@ -52,25 +34,14 @@ export type AgentActivityResult =
   | { routed: true; leadId: string }
   | { routed: false; reason: "no_open_lead" | "ambiguous_open_leads" };
 
-/**
- * O motor do agente escrevendo no barramento da vida do lead.
- *
- * Roda fora do request (pg.Pool, não client do Supabase), mas a LINHA é montada
- * pela mesma `buildLeadActivityRow` que a API usa — a regra de lastro vive num
- * lugar só. E o roteamento contato→negócio é o `resolveActiveLeadForContact`:
- * quando o alvo é ambíguo ou inexistente, NÃO adivinha, registra
- * `agent.activity_unrouted` no event_log. Não-roteado é barulho auditável;
- * roteado errado move o card do cliente errado.
- */
+/** O motor do agente escrevendo no barramento da vida do lead. */
 export async function emitAgentActivityForContact(
   input: AgentActivityInput,
 ): Promise<AgentActivityResult> {
   const { pool, organizationId, contactId } = input;
 
   // Os negócios em que o contato é o principal E os em que ele é pessoa
-  // relacionada (#3669; vínculo da #3083). Quem desempata é
-  // `resolveActiveLeadForContact`: o principal sempre vence, e o relacionado
-  // só conta quando não há negócio aberto próprio.
+  // relacionada (#3669; vínculo da #3083).
   const { rows } = await pool.query<LeadCandidate>(
     `select l.id, l.organization_id, l.pipeline_id, l.status,
             l.last_activity_at, l.created_at, 'principal' as via

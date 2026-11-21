@@ -1,20 +1,7 @@
 import { guardServiceTools } from "@/lib/atendimento/fronteira-server";
 /**
  * SEAM ÚNICO de chamada de modelo: TODA chamada de LLM do harness passa por
- * runModelCall — agente, classificadores auxiliares e compaction usam esta MESMA
- * função (nenhum call site instancia provider).
- *
- * Por chamada: resolve a config da org no DB (BYOK em ai_provider_credentials +
- * knobs em organizations.settings->'llm'; troca de modelo/provider = UPDATE na
- * config, vale no run seguinte, sem restart) → checa o budget mensal ANTES de
- * sair byte para o provider → generateText do AI SDK → grava usage/custo em
- * llm_calls. A chave da org nunca entra em prompt, tool result ou log — ela só
- * cruza a fronteira na instância do provider.
- *
- * Shape do usage: `LanguageModelUsage` (node_modules/ai/dist/index.d.ts):
- * inputTokens/outputTokens totais + inputTokenDetails.{cacheReadTokens,
- * cacheWriteTokens}. Validado no ai@7 via scripts/smoke-llm.sh (modelo real) —
- * upgrade de major re-valida esses paths pelo mesmo gate (regra dura 16).
+ * runModelCall — agente, classificadores auxiliares e compaction usam esta MESMA …
  */
 import { createHash } from 'node:crypto';
 
@@ -29,8 +16,6 @@ import { renovarAssinaturaNoTurno, lerLoginCodex } from '@/lib/ai/credenciais/lo
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PONTO_POR_ID } from '@/lib/ai/pontos/registro';
 // O par (provedor, modelo) é a mesma régua em TODOS os caminhos de execução:
-// este seam, a resolução dos pontos, a mídia, o embedding e o runtime do agente
-// importam daqui — não cada um a sua (issue #2377).
 import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from '@/lib/ai/par-provedor-modelo';
 import { decidirQuedaDoProvedor, decidirQuedaDoModeloDeReserva } from '@/lib/ai/pontos/reserva-da-assinatura';
 import { scrubMessage } from '@/lib/sentry/scrub';
@@ -78,8 +63,7 @@ import {
 } from './prazo-do-endereco-proprio';
 
 // Call sites FORA da camada importam os tipos daqui — nunca de 'ai' direto
-// (o seam é a única porta). `tool` idem: é como o agente define ToolSet sem
-// tocar no SDK.
+// (o seam é a única porta). `tool` idem:
 export { tool } from 'ai';
 export type { ModelMessage, ToolSet } from 'ai';
 export type { LlmEdgeConfig } from './credentials';
@@ -91,12 +75,6 @@ export class LlmBudgetExceededError extends Error {
   /**
    * Veto PERMANENTE de negócio, não incidente de sistema — tentar de novo daqui
    * a um minuto dá o mesmo resultado, porque o gasto não diminui sozinho.
-   *
-   * Quem lê isto é a fila (`workers/agent-worker/main.ts`), para mandar o job
-   * ao `cancelJob` em vez do `failJob`: sem isso, um bloqueio produz N conversas
-   * × `max_attempts` tentativas e N alertas CRÍTICOS `job_dead` sem dedup,
-   * afogando o único `budget_exceeded` — que é o alerta que explica. O
-   * REPONTAMENTO da fila é da onda seguinte; o rótulo entra aqui, com o erro.
    */
   readonly terminal = true;
   /** `motivo` só muda no teto do PLANO (`MOTIVO_TETO_DO_PLANO`); o padrão é o do orçamento da org. */
@@ -126,21 +104,6 @@ export class LlmModelNotEnabledError extends Error {
 /**
  * Endereço próprio escolhido pela ORGANIZAÇÃO + chave da INSTALAÇÃO: a chamada
  * é recusada antes de sair byte (decisão 22-a do dono do produto).
- *
- * A mensagem é a instrução, numa linha só, porque é ela que chega a quem opera
- * por três caminhos: a tela de Execuções (via `llm_calls.error_message`), o
- * ensaio do agente (que mostra o erro na tela) e o `job_dead` da fila, que
- * guarda a primeira linha de `last_error` no corpo do aviso.
- *
- * NÃO é `terminal`, e isso é escolha: `terminal` manda a fila cancelar o job
- * sem retry, e a fila só pode fazer isso com segurança porque o orçamento tem
- * a escolta de handoff em `runAgentTurn` — este erro não tem. Sem a escolta, o
- * job cancelado deixaria a conversa sem resposta e sem ninguém. Como erro
- * comum, ele segue o mesmo caminho dos irmãos de configuração
- * (`LlmNotConfiguredError`, `LlmModelNotEnabledError`): a fila tenta de novo
- * com espera crescente — quem corrigir a configuração nesse intervalo tem a
- * conversa respondida — e, esgotadas as tentativas, o `job_dead` leva esta
- * frase como motivo.
  */
 export class LlmEnderecoExigeChaveDaEmpresaError extends Error {
   override readonly name = 'llm_endereco_exige_chave_da_empresa';
@@ -160,9 +123,7 @@ export const TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA =
 
 /**
  * O título da fase de AVISO — antes do prazo, a chamada SEGUE, e dizer
- * "recusou" seria falso na tela de quem administra. Título diferente também
- * separa a dedup: o aviso do prazo e a recusa de depois são dois itens, e é
- * assim que a Central conta a história em vez de sobrescrevê-la.
+ * "recusou" seria falso na tela de quem administra.
  */
 export const TITULO_ENDERECO_SEM_CHAVE_PRAZO =
   `The AI will stop using this company's custom address without its key on ${prazoLegivel()}`;
@@ -203,11 +164,7 @@ const paramsSchema = z
 
 /**
  * Teto de saída quando nem a organização (`settings.llm.params.maxOutputTokens`)
- * nem a chamada dizem um. Sem teto o pedido sai sem `max_tokens`, e o OpenRouter
- * reserva o MÁXIMO do modelo (64000 no Haiku 4.5) contra o saldo da chave: uma
- * chave com crédito para milhares de respostas curtas recusava todas com
- * "You requested up to 64000 tokens, but can only afford 7978" — medido em
- * produção. Uma resposta de WhatsApp com ferramentas cabe com folga em 4096.
+ * nem a chamada dizem um.
  */
 export const TETO_DE_SAIDA_PADRAO = 4096;
 
@@ -218,9 +175,7 @@ export function tetoDeSaida(daOrganizacao: number | undefined, daChamada: number
 
 /**
  * O `maxOutputTokens` de `settings.llm.params`, para quem chama o provedor fora
- * deste seam (a visão de mídia). Quem sobe esse teto costuma ter um modelo de
- * raciocínio, em que o raciocínio conta no teto; ignorá-lo cortaria a resposta.
- * Valor com forma errada vale como ausente: aqui não há turno para recusar.
+ * deste seam (a visão de mídia).
  */
 export function tetoDeSaidaDaOrganizacao(params: Record<string, unknown>): number | undefined {
   const lido = paramsSchema.shape.maxOutputTokens.safeParse(params.maxOutputTokens);
@@ -237,25 +192,10 @@ export interface RunModelCallInput {
   variantId?: string | null;
   /**
    * De QUEM é esta execução — `ai_agents.id` do agente publicado que está no
-   * turno. Vai para `llm_calls.agent_id`, a coluna que existia com FK e nunca
-   * era escrita (medido em produção: 0 de 130 linhas de `agent_turn`).
-   *
-   * Sem ela a aba "Execuções" da tela do agente não tem como filtrar o que
-   * mostrar — e era por isso que ela dizia "Nenhuma execução ainda" enquanto o
-   * agente respondia. Opcional porque a maioria dos chamadores é auxiliar
-   * (classificador, compaction, flywheel) e não pertence a um agente.
+   * turno.
    */
   agentId?: string | null;
-  /**
-   * O run de PRÉVIA (`ai_agent_runs.id`) que causou esta chamada (#4426).
-   *
-   * Nulo em toda execução real — o turno de verdade é chaveado por `job_id`. Na
-   * prévia é o único elo entre a linha de `llm_calls` (custo, tokens, latência,
-   * o que a aba "Execuções" lê) e o `ai_agent_runs` que guarda a pergunta e a
-   * resposta do teste. Sem ele, a aba teria de adivinhar por horário qual run
-   * gerou qual chamada — e dois testes simultâneos do mesmo agente trocariam o
-   * texto entre si.
-   */
+  /** O run de PRÉVIA (`ai_agent_runs.id`) que causou esta chamada (#4426). */
   previewRunId?: string | null;
   /** atribuição de custo: 'agent_turn' (default) | 'classifier' | 'compaction' | 'connection_test' */
   purpose?: string;
@@ -264,40 +204,19 @@ export interface RunModelCallInput {
   tools?: ToolSet;
   /**
    * Override do modelo default da org — é como classificador/compaction usam um
-   * modelo pequeno pela MESMA camada. Sujeito a enabled_models quando a lista
-   * não é vazia. NUNCA um id hardcoded: o valor vem de config de quem chama.
+   * modelo pequeno pela MESMA camada.
    */
   model?: string;
-  /**
-   * Teto do loop de tool-calls do generateText (vira stopWhen: stepCountIs). Sem
-   * ele o SDK para no 1º step (default stepCountIs(1)) — tools executam mas o
-   * modelo não vê o resultado. Quem chama passa o knob (ex.: AGENT_MAX_STEPS do
-   * agente), nunca constante.
-   */
+  /** Teto do loop de tool-calls do generateText (vira stopWhen: stepCountIs). */
   maxSteps?: number;
   /**
    * Encerra o loop quando o predicado for verdadeiro ao fim de uma etapa (além
-   * do teto de `maxSteps`). É predicado, e não nome de tool, de propósito: o
-   * rascunho assistido para quando há resposta ACEITA, não quando o modelo
-   * chamou `send_message` — um envio vetado devolve o erro ao modelo para ele
-   * reescrever na etapa seguinte, e parar ali entregava rascunho vazio.
-   *
-   * Recebe os `steps` do SDK: a parada depois do envio final declarado
-   * (`agent/parada-apos-envio.ts`) lê o resultado e o argumento de cada envio.
+   * do teto de `maxSteps`). É predicado, e não nome de tool, de propósito:
    */
   pararQuando?: StopCondition<ToolSet>;
   /** Teto por chamada auxiliar; nunca aumenta o limite configurado pela organização. */
   maxOutputTokens?: number;
-  /**
-   * Raciocínio pedido NESTA chamada, na opção portátil do AI SDK (`reasoning`).
-   * Cada provedor traduz para o seu campo — a Anthropic desliga o `thinking` (ou
-   * baixa o esforço no modelo que não deixa desligar), a OpenAI manda
-   * `reasoning.effort` — então quem chama não nomeia provedor.
-   *
-   * `'none'` é de quem devolve uma palavra (as classificações): o modelo que
-   * pensa antes dela cobra a espera do cliente e os tokens sem ganho. Ausente =
-   * o padrão do modelo, como sempre foi.
-   */
+  /** Raciocínio pedido NESTA chamada, na opção portátil do AI SDK (`reasoning`). */
   reasoning?: 'none';
   /** Cancelamento propagado pelo chamador; a falha continua registrada em llm_calls. */
   abortSignal?: AbortSignal;
@@ -308,17 +227,14 @@ export interface RunModelCallInput {
   llmOverride?: import('./credentials').LlmResolveOverride;
   /**
    * Só o fechamento do turno: repete no modelo do agente depois de duas recusas
-   * de formato no modelo do ponto (`fecharOTurno`, em `agent/abertura/checkpoint.ts`).
-   * Passa por cima do binding do ponto, e por isso é recusada em qualquer outro
-   * purpose ou sem o modelo e o override do agente.
+   * de formato no modelo do ponto (`fecharOTurno`, em `agent/abertura/checkpoint.ts`). …
    */
   reservaDeFormato?: true;
 }
 
 /**
  * A decisão da reserva de formato: o modelo, o provedor e a credencial do
- * agente — os mesmos três que a herança daria sem binding —, com origem própria
- * para Execuções mostrar POR QUE o binding não valeu nesta chamada.
+ * agente — os mesmos três que a herança daria sem binding —, com origem própria …
  */
 function decisaoDaReservaDeFormato(
   input: RunModelCallInput,
@@ -341,16 +257,11 @@ function decisaoDaReservaDeFormato(
 export interface RunModelCallDeps {
   registry?: ProviderRegistry;
   log?: Logger;
-  /**
-   * O relógio, injetável por causa do degrau de `./prazo-do-endereco-proprio`:
-   * sem ele a virada do prazo nunca é exercitada em teste e o dia do corte vira
-   * surpresa em produção.
-   */
+  /** O relógio, injetável por causa do degrau de `./prazo-do-endereco-proprio`: */
   agora?: Date;
   /**
    * A espera entre as espiadas da renovação EM CURSO (#4361). Injetável pelo
-   * mesmo motivo do `agora`: sem isto, o teste do `em_curso` custaria segundos
-   * reais por espiada. O default é o timer; o teste entrega um no-op.
+   * mesmo motivo do `agora`:
    */
   dormir?: (ms: number) => Promise<void>;
 }
@@ -358,14 +269,6 @@ export interface RunModelCallDeps {
 /**
  * O subconjunto do `GenerateTextResult` que o motor deste seam CONSUME — e a
  * régua que o ramo da assinatura tem de satisfazer campo a campo.
- *
- * Existe por causa do defeito da #2657: o ramo da assinatura monta à mão um
- * objeto com cara de resultado de generateText (o SIWC exige streamText), e o
- * cast duplo do SDK escondia do compilador o campo responseMessages que
- * faltava — o motor lê esse campo em `inbound-turn.ts` e o turno quebrava com
- * `TypeError: e is not iterable` logo depois de a resposta já ter saído. Com o
- * `satisfies` aqui, tirar (ou jamais adicionar) qualquer campo que o motor lê
- * vira erro de tipo NA HORA, não um turno mudo em produção.
  */
 export type ResultadoDoModeloDoSeam = Pick<
   Awaited<ReturnType<typeof generateText>>,
@@ -374,8 +277,7 @@ export type ResultadoDoModeloDoSeam = Pick<
 
 /**
  * O `usage` cru do provedor em cada passo do laço de ferramentas — é onde mora a
- * divisão da gravação de cache por TTL. Sem passos (resposta de um passo só),
- * vale o `usage` do resultado.
+ * divisão da gravação de cache por TTL.
  */
 export function usosCrusDosPassos(result: { usage: { raw?: unknown }; steps?: ReadonlyArray<{ usage?: { raw?: unknown } }> }): unknown[] {
   const dosPassos = (result.steps ?? []).map((s) => s.usage?.raw).filter((r) => r !== undefined);
@@ -384,14 +286,7 @@ export function usosCrusDosPassos(result: { usage: { raw?: unknown }; steps?: Re
 
 /**
  * Texto do aviso de limiar. É PONTEIRO, não retrato: manda ver os números na
- * tela em vez de congelar um "80%" que envelhece no mesmo minuto em que o gasto
- * sobe. O statement do gate insere este item de dentro do banco, junto com a
- * leitura, e por isso os números do momento ainda não existem em JS quando o
- * texto é montado — a escolha do ponteiro transforma essa limitação em acerto.
- *
- * A cópia mora em `./orcamento` porque o caminho legado
- * (`workers/ai-response-worker.ts`) abre os MESMOS dois itens e não pode
- * importar este arquivo (ele arrastaria `pg` e o SDK para o bundle do Next).
+ * tela em vez de congelar um "80%" que envelhece no mesmo minuto em que o gasto …
  */
 
 /** Só o que a linha de recusa em `llm_calls` grava — quem chama de fora do seam não tem mensagens. */
@@ -411,34 +306,7 @@ interface LinhaDoOrcamento {
   avisado_antes: boolean | null;
 }
 
-/**
- * O GATE — lê o estado, deixa `decidirOrcamento` decidir, e executa o veredito.
- *
- * ═══ POR QUE ELE NÃO DECIDE NADA POR CONTA PRÓPRIA ═══
- *
- * A regra inteira mora em `./orcamento.ts`, pura e testável sem banco. Aqui só
- * há I/O: uma query, um insert quando bloqueia, um log. As duas condições
- * repetidas abaixo (`modo === 'off'` e `chave === 'off'`) NÃO são uma segunda
- * cópia da regra — são um atalho de CUSTO, e o que as autoriza é que a função
- * pura devolve `seguir` para as duas sob qualquer outro valor de entrada. Essa
- * concordância é cobrada por teste; se alguém mudar a função e não o atalho, o
- * teste vermelhece antes do cliente.
- *
- * ═══ O CUSTO NO CAMINHO QUENTE ═══
- *
- * Com `enforcement_mode = 'off'` — 100% das organizações no dia do upgrade,
- * porque a coluna nasce assim por DEFAULT — o gate volta ANTES de qualquer
- * query. É estritamente menos trabalho que o `assertBudget` de antes, que ia ao
- * banco somar `llm_calls` sempre que o jsonb tivesse um número.
- *
- * ═══ FALHA ABERTA NA AÇÃO, ABERTA NA INFORMAÇÃO ═══
- *
- * Erro na leitura do orçamento NUNCA bloqueia: o cliente não pode perder o
- * agente porque uma query falhou. Mas a causa vai para o log, nomeada — a frase
- * tranquilizadora sozinha é o que faz um defeito viver meses.
- *
- * Ordem (spec da cobrança §5): chave de emergência → teto do PLANO → orçamento da org.
- */
+/** O GATE — lê o estado, deixa `decidirOrcamento` decidir, e executa o veredito. */
 /** O que o gate recebe do seam. */
 export interface EntradaDoGate {
   db: pg.Pool;
@@ -459,29 +327,20 @@ export interface EntradaDoGate {
 
 /**
  * Exportado para o worker de mídia: a visão de imagem chama o provedor fora
- * deste seam (`workers/media-derive-worker.ts`) e precisa da MESMA recusa —
- * mesmo veredito, mesmo item na Central, mesma linha `orcamento_esgotado` em
- * `llm_calls`. Uma segunda cópia do gate seria uma segunda régua.
+ * deste seam (`workers/media-derive-worker.ts`) e precisa da MESMA recusa …
  */
 export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
   const comum = { organization_id: d.organizationId, purpose: d.purpose };
   const inicio = Date.now();
 
   // (1) A alavanca de emergência vem antes dos DOIS tetos. Decisão D-9 da
-  // cobrança do revendedor: o interruptor único do dono da instalação desliga
-  // também o teto do plano — é o bolso dele que os dois protegem.
+  // cobrança do revendedor:
   if (d.chave === 'off') {
     return;
   }
 
   // (2) O TETO DO PLANO, antes do orçamento da org: o `modo 'off'` dela não
-  // desliga o que o dono da instalação vende. Só a chave da instalação consulta
-  // (a chave própria é paga pela empresa). Consulta PRÓPRIA, e não pendurada em
-  // `SQL_CONFIG_COM_ORCAMENTO`: o catch de lá troca para a query legada em
-  // qualquer erro e desliga o orçamento de toda org — a função nova falhando
-  // levaria junto o orçamento que já existe.
-  // Com a cobrança desligada — a instalação de empresa única, quase todas —
-  // o statement nem sai: a chave vem do memo de módulos (MEMO_DO_MODULO_MS).
+  // desliga o que o dono da instalação vende.
   if (d.origemDaChave === 'chave_da_instalacao' && (await cobrancaLigadaComMemo(d.db))) {
     const plano = await lerTetoDoPlano(d.db, d.organizationId);
     if ('indisponivel' in plano) {
@@ -587,12 +446,6 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
 /**
  * Executa a recusa de UM dos dois tetos: item na Central, linha de erro em
  * `llm_calls`, log e o `throw`.
- *
- * `ref_kind`/`ref_id` existem para que ALGUÉM possa fechar o item: o insert de
- * antes não gravava ref nenhum, e nenhum auto-resolvedor o alcançava. E o dedup
- * olha o `ref_kind` (spec da cobrança §5): sem ele, o item aberto do plano
- * calaria o do orçamento da org, e vice-versa. `refKind` é uma união fechada,
- * por isso entra literal no SQL.
  */
 async function recusarPorTeto(
   d: EntradaDoGate,
@@ -625,8 +478,7 @@ async function recusarPorTeto(
     [d.organizationId, r.titulo, r.corpo],
   );
   // A recusa vira LINHA em llm_calls: a tela /app/ai/runs nasceu porque
-  // "llm_calls só registrava sucesso", e o único caso em que o agente para DE
-  // PROPÓSITO continuava invisível.
+  // "llm_calls só registrava sucesso", e o único caso em que o agente para DE …
   await registrarFalha(d.db, {
     input: d.input,
     purpose: d.purpose,
@@ -654,26 +506,7 @@ async function recusarPorTeto(
 
 /**
  * Deixa o rastro da recusa por endereço da empresa com chave da instalação e
- * DEVOLVE o erro — quem chama o lança (`throw await …`), para a recusa ficar
- * visível no ponto em que acontece.
- *
- * Três rastros, cada um para um leitor:
- *
- *  - **Aviso na Central**, para quem administra a empresa, com a instrução.
- *    `kind='other'` sem referência, e não um kind próprio: kind novo exige
- *    reconstruir o CHECK de `agent_inbox_items.kind` (migration + bloco único do
- *    baseline), o mesmo custo que `pacing/aviso-de-janela.ts` recusou pelo mesmo
- *    motivo. SEM referência de propósito: com `ref_kind` fora da política de
- *    `other`, a Central mostraria "Este contexto não está disponível para
- *    você", frase falsa aqui; sem referência ela mostra a orientação do kind. A
- *    dedup é pelo TÍTULO aberto — uma rajada de conversas vira UM aviso.
- *  - **Linha em `llm_calls`**, para a tela de Execuções dizer o que fazer
- *    (`error_code='endereco_exige_chave_da_empresa'`). A tabela que explica o
- *    silêncio não pode ficar vazia justamente numa recusa nossa.
- *  - **Log**, para quem lê o contêiner.
- *
- * Nenhum dos três pode impedir a recusa: falha ao gravar vira log, e o erro
- * devolvido é sempre o da recusa.
+ * DEVOLVE o erro — quem chama o lança (`throw await …`), para a recusa ficar …
  */
 async function registrarRecusaDeEnderecoSemChave(d: {
   db: pg.Pool;
@@ -723,8 +556,7 @@ async function registrarRecusaDeEnderecoSemChave(d: {
 
   if (d.degrau === 'avisa') {
     // A chamada SEGUE até o prazo: gravar uma linha de FALHA em `llm_calls`
-    // para uma chamada que vai acontecer seria mentira na tela de Execuções —
-    // ela vira a linha normal da chamada, logo abaixo, como qualquer outra.
+    // para uma chamada que vai acontecer seria mentira na tela de Execuções …
     d.log?.warn(
       'llm: endereço da empresa com a chave da instalação — a chamada SEGUE até o prazo',
       { ...comum, recusa_a_partir_de: RECUSA_A_PARTIR_DE },
@@ -748,23 +580,7 @@ async function registrarRecusaDeEnderecoSemChave(d: {
   return erro;
 }
 
-/**
- * A CAUDA DO LAÇO DE TOOLS TAMBÉM VAI PARA O CACHE (só Anthropic, só laço).
- *
- * O prefixo estável (tools + system) já tem breakpoints de 1 h. Mas numa resposta
- * com laço de tools cada passo reenvia a abertura (checkpoint, contexto do lead,
- * histórico, mensagem) e os resultados dos passos anteriores — e isso ficava
- * DEPOIS do último breakpoint, cobrado a preço cheio em todo passo. Medido numa
- * instalação real (27/09/2026): ~3,5 passos por resposta, ~12 mil tokens sem
- * cache por passo, 46% do custo da resposta.
- *
- * `cache_control` no nível do pedido põe um breakpoint automático no fim da
- * conversa: o passo 2 em diante lê do cache o que o passo anterior já mandou. TTL
- * de 5 min: os passos de uma resposta são segundos, e 5 min custa menos para
- * escrever que 1 h. É o 3º de 4 breakpoints, e o de 1 h vem antes do de 5 min,
- * como a API exige. Fora do laço (um passo só) não entra: escrever sem reler
- * só encarece.
- */
+/** A CAUDA DO LAÇO DE TOOLS TAMBÉM VAI PARA O CACHE (só Anthropic, só laço). */
 export function cacheDaCauda(
   provider: string,
   maxSteps: number | undefined,
@@ -778,12 +594,7 @@ export function haLacoDeFerramentas(maxSteps: number | undefined): boolean {
   return maxSteps !== undefined && maxSteps > 1;
 }
 
-/**
- * O corpo da resposta fica no resultado SÓ na OpenRouter oficial: é lá que mora
- * `usage.cost`, o valor que ela cobrou — o schema do SDK descarta o campo, e o
- * `include.responseBody` do `ai` nasce desligado. Não muda o pedido. Gateway do
- * operador não entra: o critério é o mesmo `ehOpenRouterOficial` da fábrica.
- */
+/** O corpo da resposta fica no resultado SÓ na OpenRouter oficial: */
 export function corpoDaOpenRouterNoResultado(
   provider: string,
   baseUrl: string | undefined,
@@ -802,9 +613,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   const padrao = await resolveOrgLlmConfig(db, cfg, input.tenantId, input.llmOverride);
 
   // O painel de provedores entra AQUI, e é o que faz `purpose` deixar de ser
-  // só um rótulo de custo e virar decisão. Sem binding configurado, `decisao`
-  // reproduz exatamente o comportamento anterior — a origem volta como
-  // 'variavel_de_ambiente' ou 'padrao_da_organizacao'.
+  // só um rótulo de custo e virar decisão.
   const decisao = input.reservaDeFormato ? decisaoDaReservaDeFormato(input, purpose, padrao) : await decidirParaOSeam(db, {
     organizationId: input.tenantId,
     purpose,
@@ -822,16 +631,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   }, deps.log ? { log: deps.log } : {});
 
   // Só re-resolve a credencial quando a decisão aponta para OUTRA que não a já
-  // carregada — decifrar duas vezes a mesma chave é custo puro no caminho
-  // quente, e cada decifragem é mais um instante com plaintext em memória.
-  //
-  // A condição olha para o QUE FOI DECIDIDO, nunca para o rótulo da origem. Ela
-  // já foi `decisao.origem === 'binding' && (…)`, e amarrar a correção a um
-  // rótulo é o que permite decisão e execução divergirem: qualquer ramo que
-  // devolvesse um provider fora do já resolvido saía com a chave do outro —
-  // silenciosamente, porque `factory` usa `config.provider` e não
-  // `decisao.provider`. `padrao` foi resolvido com `input.llmOverride`, então
-  // comparar contra ele é comparar contra o que de fato está carregado.
+  // carregada — decifrar duas vezes a mesma chave é custo puro no caminho …
   const credencialJaCarregada = input.llmOverride?.credentialId ?? null;
   const precisaOutraCredencial =
     decisao.provider !== padrao.provider ||
@@ -855,14 +655,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   let model: string = modeloDecidido;
   let origem = decisao.origem;
   // ═══ O PAR (PROVEDOR, MODELO) ANTES DE QUALQUER BYTE ═══
-  //
-  // `config.provider` é quem de fato recebe a requisição (`registry` é lido por
-  // ele, não por `decisao.provider`), e é contra ele que o modelo é conferido.
-  // Sem esta linha, um `settings.llm` legado mandava `claude-sonnet-5` para o
-  // endpoint da OpenAI e o primeiro aviso era o 400 do provedor — dentro do
-  // try, na fila, com retry (issue #2377). Aqui a recusa é anterior a tudo: o
-  // log sai com provedor, modelo, propósito e origem da configuração, e o erro
-  // carrega o motivo pronto para a tela de Execuções.
   const par = validarParProvedorModelo(config.provider, model);
   if (!par.valido) {
     deps.log?.error('llm: provider+model pair refused before a single byte went out', {
@@ -889,28 +681,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   const { temperature, topP, topK, maxOutputTokens } = parsedParams.data;
 
   // ═══ A CHAVE DA INSTALAÇÃO NÃO VAI PARA O ENDEREÇO DA EMPRESA ═══
-  //
-  // `decisao.baseUrl` só existe quando o ponto tem endereço próprio, e ele vem
-  // de `ai_purpose_bindings` — tabela POR ORGANIZAÇÃO, editada por quem a
-  // administra. `config.origemDaChave` diz se a chave carregada é dela ou é o
-  // `.env` que paga a conta de todas as empresas do servidor. Juntos, os dois
-  // mandariam a chave da instalação para um endereço que UMA empresa escolheu.
-  // Decisão 22-a do dono do produto: endereço próprio exige chave própria.
-  //
-  // A condição olha para o que foi DECIDIDO e CARREGADO, nunca para o rótulo
-  // `decisao.origem` — mesma regra de `precisaOutraCredencial` acima. E vem
-  // antes do teto: é recusa de configuração, e consultar gasto para uma chamada
-  // que não vai sair seria custo à toa. O mesmo corte vale no worker de mídia
-  // (`workers/media-derive-worker.ts`), pela mesma fonte.
-  //
-  // ═══ EM DOIS TEMPOS, E O SEGUNDO ENTRA SOZINHO ═══
-  //
-  // Recusar no instante da atualização obrigaria quem opera a agir ANTES de
-  // atualizar — o que, pela régua de versionamento, é major, e major só sai
-  // quando o dono do produto pede (decisão dele, 19/09/2026, doc 40). Então
-  // até `RECUSA_A_PARTIR_DE` a chamada SEGUE e o aviso na Central traz a DATA;
-  // a partir dela, a recusa entra sem ninguém precisar reabrir o assunto.
-  // A regra e o relógio injetável moram em `./prazo-do-endereco-proprio.ts`.
   if (decisao.baseUrl && config.origemDaChave === 'chave_da_instalacao') {
     const erroOuNulo = await registrarRecusaDeEnderecoSemChave({
       db,
@@ -927,18 +697,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   }
 
   // ═══ O TETO, LOGO ANTES DE SAIR BYTE ═══
-  //
-  // Fica DEPOIS da resolução de modelo/provider, e não antes como o
-  // `assertBudget` de origem, por uma razão de informação: a recusa agora vira
-  // linha em `llm_calls`, e aquela tabela tem `model text not null`. Chamado no
-  // ponto antigo, o gate teria de inventar um nome de modelo para gravar — e um
-  // valor inventado numa tabela de auditoria é pior que a linha faltando.
-  // Continua ANTES de qualquer byte ao provedor, que é a propriedade que
-  // importa: bloqueio custa zero token.
-  // O mesmo gate, para QUALQUER provedor que vá falar nesta chamada —
-  // inclusive a reserva que a assinatura pode acionar mais abaixo (mesma
-  // organização, mesmo purpose, mesmo teto: recusar na assinatura e deixar a
-  // reserva passar seria o mesmo furo de antes, com outro nome).
   const gateDeOrcamento = async (cfgUsada: OrgLlmConfig): Promise<void> =>
     aplicarOrcamento({
       db,
@@ -946,10 +704,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       orcamentoDaConfig: cfgUsada.orcamento,
       orcamentoIndisponivelPorque: cfgUsada.orcamentoIndisponivelPorque,
       // A chave EFETIVA da instalação: a linha escrita na tela de admin vence, e
-      // o valor do `.env` (que veio na config) é o PISO. A leitura é feita AQUI,
-      // a cada chamada, porque é aqui que a decisão acontece — um snapshot no
-      // boot faria o kill switch da tela só valer depois de reiniciar o worker
-      // (issue #1034). Sem banco lido nesta vida do processo, isto é o de hoje.
+      // o valor do `.env` (que veio na config) é o PISO.
       chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? 'on'),
       // Teto do PLANO só vale para a chave da instalação (PR 2 da cobrança): a de cada uso decide.
       origemDaChave: cfgUsada.origemDaChave,
@@ -963,9 +718,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   await gateDeOrcamento(config);
 
   // Disciplina de cache: o prefixo estável org-wide (system do playbook + tools
-  // em ordem determinística) ganha os breakpoints AQUI, no seam — call sites
-  // passam system/tools crus. Tudo por-lead vive em input.messages, DEPOIS do
-  // breakpoint. TTL: knob LLM_CACHE_TTL; '1h' é a doutrina.
+  // em ordem determinística) ganha os breakpoints AQUI, no seam — call sites …
   const prefix = buildStablePrefix({
     system: input.system,
     tools: input.tools,
@@ -977,14 +730,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   let result: Awaited<ReturnType<typeof generateText>>;
 
   // A MESMA chamada, em qualquer config: separar em função é o que permite a
-  // assinatura ser refeita com a reserva SEM copiar o corpo (duas cópias do
-  // `generateText` são duas cópias que um dia divergem — e a divergência seria
-  // invisível, porque só uma delas rodaria).
-  // O endereço da ÚLTIMA chamada que saiu — a que produziu `result`, inclusive
-  // quando a reserva rodou. É ele que decide, lá embaixo, se o custo informado
-  // no corpo da resposta vale: só a OpenRouter oficial fala por si. Um gateway
-  // do operador cadastrado como `openrouter` poderia devolver `usage.cost` 0 e
-  // furar o teto mensal e a cota do plano.
+  // assinatura ser refeita com a reserva SEM copiar o corpo (duas cópias do …
   let baseUrlDaChamadaEfetiva: string | undefined;
   const chamarCom = async (
     cfgUsada: OrgLlmConfig,
@@ -992,23 +738,13 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     opcoes: { soOEnderecoDaCredencial?: boolean } = {},
   ) => {
     // `decisao.baseUrl` só é preenchido quando o painel apontou um endpoint
-    // (gateway OpenAI-compatível, ou modelo local). Providers canônicos
-    // ignoram o terceiro argumento e vão ao endpoint intrínseco.
-    // `config.baseUrl` é o da PRÓPRIA credencial e só o provedor personalizado
-    // (#1642) tem um: o endereço nasce junto da chave, então o agente
-    // publicado nele alcança o mesmo gateway que a tela testou ao salvar.
-    // A MESMA constante decide o cache na fábrica, o corpo da resposta abaixo e
-    // o custo informado: as decisões sobre "é a OpenRouter oficial?" não podem divergir.
-    // A reserva de modelo fala com o endereço do PRÓPRIO provedor: o endereço
-    // do ponto pertence ao principal, e é dele que a reserva está fugindo.
+    // (gateway OpenAI-compatível, ou modelo local).
     const baseUrlDaChamada = opcoes.soOEnderecoDaCredencial
       ? (cfgUsada.baseUrl ?? undefined)
       : (decisao.baseUrl ?? cfgUsada.baseUrl ?? undefined);
     baseUrlDaChamadaEfetiva = baseUrlDaChamada;
     const opcoesBase = {
-      // O 4º argumento só é lido pela fábrica `openrouter`, com o knob ligado. A
-      // sessão é um hash — nenhum id de organização sai no corpo — e leva o
-      // modelo, porque a fixação de provedor de origem é por modelo.
+      // O 4º argumento só é lido pela fábrica `openrouter`, com o knob ligado.
       model: fabrica(cfgUsada.apiKey, model, baseUrlDaChamada, {
         ttl: cfg.cacheTtl ?? '1h',
         cauda: haLacoDeFerramentas(input.maxSteps),
@@ -1034,13 +770,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
 
     if (cfgUsada.provider === PROVEDOR_POR_ASSINATURA) {
       // SIWC exige Responses API em streaming e store:false. A assinatura
-      // também não aceita opções de amostragem/teto de saída que generateText
-      // adiciona ao payload. Consumimos o stream completo aqui para preservar
-      // o contrato síncrono do motor e capturar responseMessages dos tool calls.
-      // O AI SDK devolve um `NoOutputGeneratedError` genérico quando o stream
-      // só contém um erro. Guardamos o evento original para preservar status e
-      // mensagem do provedor — a classificação e a reserva precisam reconhecer
-      // 401/429, e a tela de Execuções precisa explicar a falha real.
+      // também não aceita opções de amostragem/teto de saída que generateText …
       let erroOriginalDoStream: unknown = null;
       const streamed = streamText({
         ...opcoesBase,
@@ -1055,10 +785,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       let steps: Awaited<typeof streamed.steps>;
       let responseMessages: Awaited<typeof streamed.responseMessages>;
       let toolCalls: Awaited<typeof streamed.toolCalls>;
-      // `finishReason` ('stop' | 'length' | 'tool-calls' | ...). O
-      // ramo da assinatura monta o resultado à mão, então sem ele aqui o campo
-      // FALTARIA no runtime (generateText devolve sozinho) e a detecção de
-      // saída truncada ('length') cegaria exatamente no provedor de assinatura.
+      // `finishReason` ('stop' | 'length' | 'tool-calls' | ...).
       let finishReason: Awaited<typeof streamed.finishReason>;
       try {
         [text, usage, response, steps, responseMessages, toolCalls, finishReason] = await Promise.all([
@@ -1075,12 +802,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
         throw erroOriginalDoStream ?? erroDoSdk;
       }
       // `responseMessages` NO NÍVEL DE CIMA, e não só dentro de `response`
-      // (#2657): o motor lê o campo em inbound-turn.ts
-      // (`turn.result.responseMessages`) e é ele que a chamada de fechamento
-      // re-serializa. Sem ele o turno quebrava com `e is not iterable` 100 ms
-      // DEPOIS de a resposta já ter saído — o modelo respondia, o cliente não
-      // recebia. O satisfies é a régua: o compilador passa a cobrir cada campo
-      // que o motor consome, que é o que o cast anterior escondia.
+      // (#2657):
       const resultadoDoStream = {
         text,
         usage,
@@ -1102,55 +824,26 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       // Só aqui, e não em `opcoesBase`: o stream da assinatura não fala com a OpenRouter.
       ...corpoDaOpenRouterNoResultado(cfgUsada.provider, baseUrlDaChamada),
       // Só onde o `'none'` foi aceito pela API real (#2904). Nos de Chat Completions
-      // (OpenRouter, Requesty, personalizado) o SDK manda `reasoning_effort` para
-      // qualquer modelo; no Gemini 2.5 Pro vira `thinkingBudget: 0`, que o Google
-      // documenta como recusado, e no 3.x Pro, `thinkingLevel: "minimal"`. Uma recusa
-      // derrubaria a classificação em todo turno. Entram com a medição deles.
+      // (OpenRouter, Requesty, personalizado) o SDK manda `reasoning_effort` para …
       ...(input.reasoning !== undefined && PROVEDORES_COM_RACIOCINIO_NENHUM_MEDIDO.has(cfgUsada.provider)
         ? { reasoning: input.reasoning }
         : {}),
     });
   };
 
-  /**
-   * O 401 DO TURNO RENOVE ANTES DE CAIR (#3371, fatia 4).
-   *
-   * `chamarComRetryUnicoEm401` existia em `lib/ai/pontos/renovacao-da-assinatura.ts`
-   * e **não tinha chamador de produção** — só os testes dele. Consequência medida
-   * em produção (cliente Obralivre): o access_token vencia, todo turno recebia
-   * `401 · Provided authentication token is expired`, a chamada caía na política
-   * de reserva e o cliente ficou ~26 h sem resposta, com cota sobrando.
-   *
-   * Agora, no caminho REAL do provedor de assinatura: um 401 → renova UMA vez pelo
-   * mesmo caminho do botão de revalidar (`renovarAssinaturaNoTurno`, com a trava
-   * de banco) → tenta UMA vez. Segundo 401 é devolvido como está e cai na política
-   * de reserva que já existe — nada de laço aqui: o único lugar onde este seam
-   * insiste é o degrau econômico do classificador, que é outro assunto.
-   *
-   * `recusaDaRenovacao` guarda o PORQUÊ da recusa (fatia 3): é ele que vira o
-   * aviso único na Central (fatia 2) quando a conta precisa ser reconectada.
-   */
+  /** O 401 DO TURNO RENOVE ANTES DE CAIR (#3371, fatia 4). */
   // Objeto e não `let`: o valor é escrito dentro do callback da renovação e lido
   // depois, no catch — e é a leitura DEPOIS que decide o aviso da Central.
   const renovacaoDoTurno: { recusa: string | null } = { recusa: null };
 
   // A espera do `em_curso`: a trava de banco vale `JANELA_DA_TRAVA_MS` (30 s) e
-  // UMA troca de refresh_token leva poucos segundos. Espiar a credencial a cada
-  // segundo, até 20 espiadas, cobre a rotação do vencedor sem amarrar o turno
-  // por uma janela inteira. #4361.
+  // UMA troca de refresh_token leva poucos segundos.
   const PASSO_DA_ESPERA_EM_CURSO_MS = 1_000;
   const ESPIADAS_DA_ESPERA_EM_CURSO = 20;
   const dormir = deps.dormir ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   /**
    * RELER a credencial depois da renovação (#4361), e dizer ao retry se vale
-   * a pena repetir: só com um `access_token` DIFERENTE do que acabou de dar
-   * 401. Sem isto, a 2ª tentativa saía com o MESMO `cfgUsada` — o token velho
-   * no Authorization de novo, e `em_curso` nem esperava o dono da trava.
-   *
-   * Devolve `{ repetir: true }` quando a releitura achou o par novo (e grava a
-   * config da 2ª tentativa em `releitura.cfg`), ou `{ repetir: false, motivo }`
-   * quando não — aí o primeiro erro volta com o motivo e NENHUM segundo POST é
-   * gasto contra um token que o provedor acaba de recusar.
+   * a pena repetir:
    */
   const relerEConfigurarDaRenovacao = async (
     cfgUsada: OrgLlmConfig,
@@ -1182,8 +875,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     };
   };
   // O par tentativa/resposta do seam. Anotado porque o genérico de
-  // `chamarComRetryUnicoEm401` inferiria só o ramo de SUCESSO e recusaria o de
-  // erro — o tipo é o mesmo objeto, o retry único é que é o contrato.
+  // `chamarComRetryUnicoEm401` inferiria só o ramo de SUCESSO e recusaria o de …
   type TentativaDaAssinatura =
     | { ok: true; resultado: Awaited<ReturnType<typeof generateText>> }
     | { ok: false; erro: unknown };
@@ -1195,9 +887,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     const { corpo, tentativas, motivoDaRenovacao } = await chamarComRetryUnicoEm401<TentativaDaAssinatura>({
       tentar: async () => {
         // A cada tentativa entra o PAR mais recente: a primeira usa o que o
-        // resolvedor carregou; a segunda usa o que a releitura pós-renovação
-        // achou no banco. Repetir com o `cfgUsada` de antes era o #4361 — o
-        // token que acabou de dar 401 voltava no Authorization seguinte.
+        // resolvedor carregou;
         const cfgDaVez = releitura.cfg ?? cfgUsada;
         try {
           return {
@@ -1222,14 +912,12 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
             model,
           });
           // A RENOVAÇÃO GRAVOU no banco e o `cfgUsada` deste turno é o snapshot
-          // ANTERIOR a ela. Sem reler, a 2ª tentativa sairia com o token que
-          // acabou de dar 401 (#4361).
+          // ANTERIOR a ela.
           return await relerEConfigurarDaRenovacao(cfgUsada, 'renovacao_bem_sucedida', releitura);
         }
         const motivo = r.motivoDetalhe ? `${r.motivo}:${r.motivoDetalhe}` : r.motivo;
         // Só recusa de LOGIN vira aviso de conta desconectada. `em_curso` (outro
-        // processo renovando dentro da trava) e `modulo_desligado` não dizem nada
-        // sobre a conta — anunciá-la desconectada mandaria reconectar uma conta boa.
+        // processo renovando dentro da trava) e `modulo_desligado` não dizem nada …
         if (r.motivo === 'falha' || r.motivo === 'nao_encontrada') {
           renovacaoDoTurno.recusa = motivo;
         }
@@ -1242,14 +930,11 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
         });
         if (r.motivo === 'em_curso') {
           // Quem tem a trava de 30 s ESTÁ renovando agora: a repetição na hora
-          // achava o token velho e gastava o retry num 401 certo (#4361). Espia
-          // a credencial até o vencedor da trava gravar o par novo.
+          // achava o token velho e gastava o retry num 401 certo (#4361).
           return await relerEConfigurarDaRenovacao(cfgUsada, 'em_curso', releitura);
         }
         // `falha`, `nao_encontrada`, `modulo_desligado`: a renovação não mudou
-        // nada no banco e não vai mudar. Repetir com o token que o provedor
-        // ACABA de recusar é o POST desperdiçado que o issue manda não fazer —
-        // devolve o primeiro erro com o motivo.
+        // nada no banco e não vai mudar.
         return { repetir: false as const, motivo: 'renovacao_recusada' };
       },
     });
@@ -1277,19 +962,10 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     throw corpo.erro;
   };
 
-  /**
-   * A QUEDA DA ASSINATURA (#1639, item 3) — a metade que faltava da política.
-   *
-   * `decidirQuedaDoProvedor` já existe e é pura; o que faltava era respondê-lo:
-   * `temChaveDeReserva` pergunta à MESMA escada de resolução se a chave `openai`
-   * da empresa existe. Devolve a config da reserva quando a política manda cair,
-   * e `null` quando o desfecho é o de sempre — o erro ORIGINAL é relançado, sem
-   * um erro novo inventado no lugar dele.
-   */
+  /** A QUEDA DA ASSINATURA (#1639, item 3) — a metade que faltava da política. */
   const reservaParaAFalha = async (falha: unknown): Promise<OrgLlmConfig | null> => {
     // O freio do provedor está DENTRO de decidirQuedaDoProvedor: nativo que
-    // falhou continua falhando como sempre. Aqui só evitamos a pergunta ao
-    // banco quando ela não vai ser ouvida.
+    // falhou continua falhando como sempre.
     if (config.provider !== PROVEDOR_POR_ASSINATURA) return null;
     // Abort não é recusa de credencial: a pessoa cancelou, ou o worker parou.
     if (input.abortSignal?.aborted) return null;
@@ -1319,23 +995,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   /**
    * A RESERVA DE MODELO CONFIGURADA (#4600) — o degrau que não depende de qual é
    * o provedor principal.
-   *
-   * A reserva da assinatura acima só existe para UM provedor. Com provedor
-   * personalizado, OpenRouter, DeepSeek e afins, cota estourada (429), 5xx ou
-   * tempo esgotado derrubavam o turno e o cliente ficava sem resposta até a cota
-   * voltar. Aqui a reserva é o par (provedor, modelo) que a versão publicada do
-   * agente aponta — de qualquer provedor já cadastrado na instalação.
-   *
-   * Três freios, e todos antes de gastar a segunda chamada:
-   *  - desligado por padrão (sem configuração, `decidir…` devolve `null`);
-   *  - só cota, servidor e tempo esgotado — erro de pedido (400/422) e credencial
-   *    recusada (401/403) NÃO caem, porque o mesmo corpo seria recusado de novo;
-   *  - UMA tentativa: chamada daqui só existe no catch da chamada principal, e a
-   *    política recusa a segunda por construção (`jaCaiuParaAReserva`).
-   *
-   * Falhou a reserva também? O erro ORIGINAL é o que sobe — e a linha de
-   * `llm_calls` grava o provedor/modelo que falhou por último com origem
-   * `reserva_do_modelo`, que é o que explica a troca na aba Execuções.
    */
   const chamarNaReservaDoModelo = async (
     falha: unknown,
@@ -1399,23 +1058,12 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     return chamarCom(configDaReserva, fabricaDaReservaDoModelo, { soOEnderecoDaCredencial: true });
   };
 
-  /**
-   * O ERRO ORIGINAL DA ASSINATURA, preservado para o registro (#4610).
-   *
-   * A queda troca `config` pela reserva e a falha que sobe é a DELA. Sem
-   * guardar o erro da assinatura, a linha de `llm_calls` e o log contam só a
-   * última metade da história: o incidente de 06/11 leu "chave de API
-   * inválida" (a reserva) e trocou a chave errada, com a IA muda por seis
-   * horas. Passe pelo `normalizarErro` UMA vez, aqui: ele já redige e trunca,
-   * e é o mesmo caminho da linha gravada.
-   */
+  /** O ERRO ORIGINAL DA ASSINATURA, preservado para o registro (#4610). */
   let erroDaAssinatura: ReturnType<typeof normalizarErro> | null = null;
 
   /**
    * Os campos do erro da assinatura para o log — o MESMO trio no aviso da queda
-   * e no log da falha final. É função, e não expressão no call site, porque o
-   * `catch` do `try` de dentro não estreita o tipo deste `let` lá fora (o TS lê
-   * `never` no ramo positivo); e porque um nome só descreve o que foi perdido.
+   * e no log da falha final.
    */
   const camposDaAssinaturaQueCaiu = (): Record<string, unknown> => {
     const erro = erroDaAssinatura;
@@ -1440,12 +1088,10 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
       const reserva = await reservaParaAFalha(falhaDoPrincipal);
       const fabricaDaReserva = reserva === null ? undefined : registry[reserva.provider];
       // Sem fábrica para a reserva (registry de teste, provedor removido):
-      // o erro original é o que interessa, e ele não muda de mão. Nesse caso a
-      // reserva CONFIGURADA ainda pode atender — mas nunca as duas.
+      // o erro original é o que interessa, e ele não muda de mão.
       if (reserva !== null && fabricaDaReserva !== undefined) {
         // A troca ANTES da nova tentativa: se a reserva também falhar, a linha de
-        // `llm_calls` grava o provedor que de fato falhou por último, e não o que
-        // a chamada começou a falar.
+        // `llm_calls` grava o provedor que de fato falhou por último, e não o que …
         config = reserva;
         await gateDeOrcamento(reserva);
         // #4610: a queda troca `config` pela reserva e a falha que sobe é a DELA;
@@ -1458,8 +1104,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
           model,
           origem_da_escolha: decisao.origem,
           // Os dois lados do aviso: QUEM caiu, com status e mensagem (redigida),
-          // e QUEM assumiu. Só o segundo existia — e é por isso que o aviso
-          // apontava para o lugar errado.
+          // e QUEM assumiu.
           ...camposDaAssinaturaQueCaiu(),
         });
         result = await chamarCom(reserva, fabricaDaReserva);
@@ -1471,23 +1116,8 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     }
   } catch (err) {
     err = identificarConteudoBloqueado(err) ?? err;
-    // ─── A LINHA QUE FALTAVA ────────────────────────────────────────────────
-    //
     // Provedor recusou a chave, modelo não existe, conta sem saldo? A falha
-    // vira linha em llm_calls ANTES de subir — a tabela que deveria explicar
-    // não pode ficar vazia justo no caso que precisa de explicação. Grava e
-    // RELANÇA: quem chama continua decidindo o que fazer com a falha.
-    //
-    // A reserva do MODELO (degrau econômico do classificador): recusado o
-    // econômico, repete UMA vez no modelo que valia antes dele. Só para a
-    // recusa que é do MODELO — não existe para esta chave (404) ou o acesso
-    // foi negado (403). Instabilidade (5xx, 429) não troca de modelo: o
-    // classificador já degrada sozinho. Orçamento nunca se repete. Resposta
-    // fora do formato não é coberta — por isso só entram no degrau econômico
-    // pontos que degradam sem repetir o turno. A falha coberta vira linha com
-    // origem própria e em `warn`: o erro de verdade só existe se a reserva
-    // também cair. O fechamento tem reserva de formato própria, em
-    // `agent/abertura/checkpoint.ts` (`fecharOTurno`).
+    // vira linha em llm_calls ANTES de subir — a tabela que deveria explicar …
     const reservaDoModelo = decisao.reserva;
     const { error_code: codigoDaFalha, http_status: statusDaFalha } = normalizarErro(err);
     const fabricaAtual = registry[config.provider];
@@ -1513,14 +1143,8 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     }).catch(() => {
       // O log da falha não pode causar uma segunda falha.
     });
-    // ─── O AVISO QUE A CENTRAL NÃO TINHA (#3371, fatia 2) ─────────────────────
-    //
     // 401 com sinal de expiração + renovação RECUSADA = a conta desconectou e
-    // ninguém vai saber. Foi assim que o cliente Obralivre passou ~26 h com 107
-    // turnos recusados e a Central de avisos VAZIA. Um item por incidente (a
-    // regra pura + o índice único da migration 9027), aberto aqui e fechado
-    // sozinho pela rota do login novo. Best-effort: o turno já falhou, o aviso
-    // não pode virar uma segunda falha.
+    // ninguém vai saber.
     if (
       config.provider === PROVEDOR_POR_ASSINATURA &&
       statusDaFalha === 401 &&
@@ -1596,27 +1220,7 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     ...(cacheWrite1hTokens !== undefined ? { cacheWrite1hTokens } : {}),
   };
   // A gravação de cache custa 1.25× a entrada em 5m e 2× em 1h. Quando o provedor
-  // diz quanto foi de cada (`cache_creation` da Anthropic), cada parcela vai pela
-  // sua tarifa; senão, vale o TTL que gravou o prefixo estável acima. Cobrar tudo
-  // a 1h superfaturava ~16% do mês (medido contra a fatura em 17/10/2026).
-  //
-  // A tabela estática do motor é a PRIMEIRA verdade. Quando ela não conhece o id
-  // — o caso do provedor PERSONALIZADO, que serve qualquer modelo de qualquer
-  // preço (#3013: 180 chamadas de `openai/gpt-oss-120b` no Groq, custo nulo) —, o
-  // preço da linha sai do catálogo da INSTALAÇÃO (`ai_models`/`ai_pricing`, as
-  // mesmas tabelas que `lib/ai/cost.ts` e `lib/ai/runtime/cost.ts` já consultam).
-  // Sem preço em nenhum dos dois o custo continua `null` — mas com aviso no log,
-  // nunca calado, e nunca um 0 inventado. O caminho dos modelos que já têm linha
-  // na tabela estática não muda uma vírgula: `costCents` segue sendo chamado
-  // primeiro, e só o `null` dele chega aqui.
-  //
-  // Na OpenRouter oficial, o número que vale é o que ELA cobrou (`usage.cost` de
-  // cada passo, com a regra de BYOK em `custoInformadoPeloOpenRouter`): ela só
-  // devolve `cache_write_tokens`, sem a divisão 5 min / 1 h que a tabela precisa,
-  // e ids com ponto (`anthropic/claude-haiku-4.5`) não casam a tabela. Sem o
-  // número (campo ausente), vale a tabela, como antes. `config` já é a reserva
-  // quando a assinatura cai nela. Gateway do operador NUNCA informa o próprio
-  // custo: o critério é o endereço da chamada que de fato rodou.
+  // diz quanto foi de cada (`cache_creation` da Anthropic), cada parcela vai pela …
   const informado =
     config.provider === 'openrouter' && ehOpenRouterOficial(baseUrlDaChamadaEfetiva)
       ? custoInformadoPeloOpenRouter(result)
@@ -1637,9 +1241,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   const provedorDeOrigem = (corpoComoObjeto(result.response?.body) as { provider?: unknown } | undefined)?.provider;
 
   // De que é feito o pedido (migration 9105): só tamanhos e o hash do prefixo.
-  // Mede DEPOIS da resposta, então fica fora de `latency_ms` e não concorre com
-  // o preparo do pedido; o que o modelo recebeu já saiu e não muda. Falha de
-  // medição vira coluna nula com aviso — nunca derruba uma chamada já paga.
   const composicao = await medirComposicao({
     system: input.system,
     tools: input.tools,
@@ -1702,15 +1303,12 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     model,
     purpose,
     // POR QUE este modelo, e não só QUAL: é a diferença entre um log que
-    // confirma o que aconteceu e um que explica uma configuração que não
-    // pegou. Vira coluna em llm_calls na frente de logs.
+    // confirma o que aconteceu e um que explica uma configuração que não …
     origem_da_escolha: origem,
     ...usage,
     cost_cents: cost,
     // Só quando o preço NÃO veio da tabela estática do motor: diz de qual caminho
-    // saiu o número gravado, e é o que um operador procura quando pergunta "de
-    // onde saiu este custo?". Modelo sem preço em lugar nenhum não traz o campo —
-    // o `cost_cents: null` acima somado ao aviso de sem-preço é a marca.
+    // saiu o número gravado, e é o que um operador procura quando pergunta "de …
     ...(origemDoCusto !== undefined ? { custo_origem: origemDoCusto } : {}),
     // Quem atendeu de fato na OpenRouter (Anthropic, Bedrock, Vertex…): é como se
     // mede a fixação de sessão sem coluna nova. Só existe com o corpo da resposta.
@@ -1741,33 +1339,9 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
   };
 }
 
-/**
- * Classifica o erro do provedor num vocabulário nosso.
- *
- * Existe porque provedores diferentes relatam o MESMO problema de formas
- * diferentes: a mesma chave inválida vira `AI_APICallError` num, `401
- * Unauthorized` noutro e `authentication_error` num terceiro. Sem normalizar, a
- * tela de execuções mostraria três textos distintos e o operador não saberia
- * que os três são a mesma conversa — "a chave está errada".
- *
- * Os baldes são escolhidos pela AÇÃO que cada um exige de quem instalou:
- * trocar a chave, escolher outro modelo, esperar/pagar, ou aguardar o provedor.
- */
-/**
- * Exportada para o diagnóstico da instalação usar a MESMA régua. Sem isto,
- * "por que o funcionário não responde" teria uma classificação própria, e as
- * duas telas dariam nomes diferentes ao mesmo erro do provedor.
- */
-/**
- * O status HTTP de uma falha do provedor, inclusive quando ela chega EMBRULHADA.
- *
- * O `generateText` tenta de novo sozinho (`maxRetries`, padrão 2) as falhas
- * retentáveis — justamente 429 e 5xx — e, ao desistir, lança um `RetryError`
- * SEM `statusCode`: o status mora em `lastError` (e em `errors[]`). Ler só o
- * topo devolvia `null` para cota e provedor fora, e com isso a reserva de
- * modelo configurada nunca assumia nesses dois casos (prova de tela do #4617)
- * e a tela de Execuções mostrava 503 como "erro desconhecido".
- */
+/** Classifica o erro do provedor num vocabulário nosso. */
+/** Exportada para o diagnóstico da instalação usar a MESMA régua. */
+/** O status HTTP de uma falha do provedor, inclusive quando ela chega EMBRULHADA. */
 function statusHttpDoErro(err: unknown, profundidade = 0): number | null {
   if (!err || typeof err !== 'object' || profundidade > 3) return null;
   const e = err as {
@@ -1798,10 +1372,7 @@ export function normalizarErro(err: unknown): {
   const status = statusHttpDoErro(err);
 
   // O único erro deste seam que NÃO vem do provedor: a recusa é NOSSA, e é
-  // deliberada. Casada pela CLASSE e não por regex, porque aqui não há três
-  // grafias de fornecedor para reconciliar — há um objeto que nós mesmos
-  // construímos. Sem este ramo a tela de Execuções mostraria "Não conseguimos
-  // classificar esta falha" no caso mais bem explicado do produto.
+  // deliberada.
   if (err instanceof LlmBudgetExceededError) {
     return { error_code: 'orcamento_esgotado', error_message: redigirMensagemDoProvedor(bruto), http_status: null };
   }
@@ -1821,9 +1392,7 @@ export function normalizarErro(err: unknown): {
     codigo = 'modelo_inexistente';
   } else if (status === 429 || /rate.?limit|quota|insufficient.*credit|credit balance is too low|no credits remaining/i.test(bruto)) {
     // A Anthropic diz "sem crédito" com 400 ("Your credit balance is too low…"),
-    // o mesmo status de um pedido malformado — só a frase distingue. Sem ela a
-    // tela de Execuções mostrava "erro desconhecido" no caso mais fácil de
-    // resolver (recarregar). A espera pela recarga é da fila: `espera-de-saldo.ts`.
+    // o mesmo status de um pedido malformado — só a frase distingue.
     codigo = 'limite_ou_saldo';
   } else if ((status !== null && status >= 500) || /timeout|ECONNREFUSED|fetch failed|network/i.test(bruto)) {
     codigo = 'provedor_indisponivel';
@@ -1834,15 +1403,7 @@ export function normalizarErro(err: unknown): {
   return {
     error_code: codigo,
     // Redigida E truncada. O comentário anterior dizia "sem
-    // prompt/resposta/chave" e o único tratamento era o `slice` — a garantia
-    // estava escrita e não existia, que é pior que não existir e ninguém
-    // achar que existe.
-    //
-    // A mensagem crua do provedor vai para `llm_calls.error_message`, sai no
-    // JSON de `GET /api/v1/ai/runs` e é renderizada na tela de Execuções para
-    // qualquer `manager` da organização. Um endpoint OpenAI-compatível
-    // apontado por `base_url` — caminho que o painel de provedores abre — pode
-    // ecoar no corpo de erro o header de autorização ou o prompt recebido.
+    // prompt/resposta/chave" e o único tratamento era o `slice` — a garantia …
     error_message: redigirMensagemDoProvedor(bruto),
     http_status: typeof status === 'number' ? status : null,
   };
@@ -1850,11 +1411,7 @@ export function normalizarErro(err: unknown): {
 
 /**
  * Tira da mensagem do provedor o que não pode aparecer numa tela: segredo e
- * dado do titular. Trunca DEPOIS de redigir — cortar antes deixaria meia chave
- * passar, e meia chave ainda identifica de quem ela é.
- *
- * Os padrões de chave (`sk-…`, `Bearer …`) vêm daqui e não do
- * `lib/sentry/scrub.ts` porque lá o alvo é PII de titular; os dois se somam.
+ * dado do titular.
  */
 export function redigirMensagemDoProvedor(bruto: string): string {
   const semSegredo = bruto
@@ -1873,9 +1430,7 @@ export function redigirMensagemDoProvedor(bruto: string): string {
 
 /**
  * Um lado da falha em uma linha: `assinatura: credencial_recusada (HTTP 401):
- * <mensagem>`. A mensagem já vem redigida e truncada pelo `normalizarErro`;
- * aqui só se dá NOME ao lado que falhou — sem o nome, a linha de `llm_calls`
- * lê-se como uma falha só, e aponta o lugar errado (#4610).
+ * <mensagem>`.
  */
 function rotuloDaFalha(
   lado: 'assinatura' | 'reserva',
@@ -1884,16 +1439,7 @@ function rotuloDaFalha(
   return `${lado}: ${erro.error_code} (HTTP ${erro.http_status ?? 'no status'}): ${erro.error_message}`;
 }
 
-/**
- * Grava a chamada que FALHOU, na MESMA tabela do sucesso.
- *
- * Mesma tabela de propósito: a tela de execuções conta a história de um ponto em
- * ordem, e separar erros noutra tabela faria a leitura precisar de dois lugares
- * — que é exatamente como um dos dois para de ser olhado.
- *
- * Tokens ficam em zero e o custo em NULL: a chamada não consumiu nada, e `null`
- * é "não sei", nunca "de graça" — mesma doutrina da coluna `cost_cents`.
- */
+/** Grava a chamada que FALHOU, na MESMA tabela do sucesso. */
 async function registrarFalha(
   db: pg.Pool,
   d: {
@@ -1906,11 +1452,7 @@ async function registrarFalha(
     erro: unknown;
     /**
      * A falha da ASSINATURA que abriu a queda, quando houve queda e a reserva
-     * também falhou (#4610). `llm_calls` tem UM campo de erro — e é o texto
-     * dele que a tela de Execuções mostra —, então as duas falhas entram nele
-     * com o lado nomeado: `error_message` aceita os dois sem coluna nova, e o
-     * `erro` da reserva continua sendo o código/status da linha (a chamada que
-     * de fato encerrou o turno, com o provedor que a linha carrega).
+     * também falhou (#4610).
      */
     erroDaAssinatura?: ReturnType<typeof normalizarErro> | null;
   },
@@ -1942,9 +1484,7 @@ async function registrarFalha(
       http_status,
       d.origem,
       d.input.agentId ?? null,
-      // #4426: a linha de RECUSA também aponta para o run de prévia. Sem isso o
-      // teste que falhou (o caso em que mais se quer reler a pergunta) apareceria
-      // na aba sem texto nenhum.
+      // #4426: a linha de RECUSA também aponta para o run de prévia.
       d.input.previewRunId ?? null,
     ],
   );

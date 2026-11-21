@@ -3,18 +3,7 @@ import { calculaScore, type SinaisDoLead } from "@/lib/leads/score-formula";
 import { classifyRisk, resolveStageWindow } from "@/lib/leads/risk-radar";
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
 
-/**
- * Lê os sinais de UM lead e grava (ou apaga) o score dele.
- *
- * É o núcleo do worker — a parte que decide e escreve. O laço que consome
- * `event_log` fica de fora de propósito: ele é infraestrutura de agendamento e
- * não tem regra nenhuma dentro, enquanto tudo o que pode estar errado mora
- * aqui. Separado assim, a decisão é testável sem fila e sem cron.
- *
- * NUNCA por trigger: trigger que calcula score faria o INSERT de qualquer
- * mensagem esperar pelo cálculo, e a doutrina do repo proíbe HTTP/regra pesada
- * dentro de transação de escrita.
- */
+/** Lê os sinais de UM lead e grava (ou apaga) o score dele. */
 export interface ResultadoDaEscrita {
   leadId: string;
   gravou: boolean;
@@ -90,8 +79,7 @@ export async function recalculaScoreDoLead(
 
   if (calculado.score === null || calculado.band === null) {
     // APAGA em vez de deixar o número velho. Score que deixou de ter lastro é
-    // pior que score nenhum: continuaria na tela com cara de atual, e o lead
-    // fechado é o caso óbvio disso.
+    // pior que score nenhum:
     await db.query(
       `update crm_lead_scores
           set ai_probability = null, ai_probability_reason = null,
@@ -105,8 +93,7 @@ export async function recalculaScoreDoLead(
   }
 
   // `band_since` só se move quando a FAIXA muda — é o que permite dizer "está
-  // quente há dois dias" sem recalcular nada. Recalcular o mesmo score não
-  // reinicia o relógio.
+  // quente há dois dias" sem recalcular nada.
   await db.query(
     `insert into crm_lead_scores (
        lead_id, organization_id, ai_probability, ai_probability_reason,

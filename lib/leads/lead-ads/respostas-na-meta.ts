@@ -1,54 +1,11 @@
 /**
  * AS RESPOSTAS DO FORMULÁRIO, BUSCADAS NA GRAPH API — a peça que faz o lead real
  * entrar (issue #3768, fatia 1-bis).
- *
- * ═══ POR QUE ESTA CHAMADA EXISTE ════════════════════════════════════════════
- *
- * O aviso de formulário preenchido que a Meta entrega no webhook traz os IDS:
- * `leadgen_id`, `page_id`, `form_id`, `ad_id`, `campaign_id` e o instante. As
- * RESPOSTAS — nome, telefone, e-mail e as demais perguntas — não vêm nele. Quem
- * só lê o corpo do aviso recebe um envelope vazio e um lead que não existe. É
- * esta chamada, autenticada com o token da PÁGINA, que devolve o `field_data` do
- * lead — a mesma forma `{ name, values }` que o aviso às vezes traz embutida.
- *
- * ═══ O QUE ESTA PEÇA NÃO FAZ ════════════════════════════════════════════════
- *
- * **Não inventa dado.** Quando a plataforma não responde — tempo esgotado, erro
- * HTTP, corpo ilegível, `field_data` vazio —, a resposta é uma FALHA NOMEADA, e
- * não um lead com nome de telefone e campos em branco. Um card em branco é pior
- * que um lead ausente: ele ocupa a coluna, alguém liga para um número que talvez
- * nem exista, e a tela mostra "criado" para um dado que ninguém tem. Quem decide
- * o que fazer com a falha é a rota, que a registra por nome.
- *
- * **Não decide se pode chamar.** Ligar a busca é opção da fonte, desligada por
- * padrão (migration 9320, critério da doc 235); quem lê a opção e o token
- * cifrado é a rota. Aqui chega o token já em claro, e só depois de a fonte ter
- * dito que sim.
- *
- * ═══ POR QUE O TOKEN VAI NO CABEÇALHO, E NÃO NA QUERY ═══════════════════════
- *
- * `access_token` na URL é credencial em log de proxy, em `Referer` de erro e em
- * qualquer captura de URL — e este token lê leads de uma página inteira. No
- * cabeçalho `Authorization: Bearer`, ele não entra na URL que o log registra.
- *
- * ═══ POR QUE O TETO DE TEMPO É CURTO ════════════════════════════════════════
- *
- * Quem está do outro lado é o webhook: a plataforma espera a resposta HTTP para
- * decidir se reentrega, e um servidor nosso pendurado numa chamada de rede
- * segura a resposta até o timeout dela. Cinco segundos é folga larga para uma
- * leitura de lead (uma linha, três a vinte respostas) e curto o bastante para a
- * reentrega acontecer ainda nesta janela. Estourou, é `tempo_esgotado` — nomeado,
- * e o lead NÃO entra com dado inventado; a reentrega seguinte tenta de novo.
  */
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
 import { respostasDoFieldData, type RespostaDoFormulario } from "./payload";
 
-/**
- * Teto da chamada. Ver o cabeçalho: curto porque quem espera é o webhook.
- *
- * Exportado para o teste poder medi-lo sem repetir o número — e para quem lê o
- * código achar o valor sem procurar dentro do `if`.
- */
+/** Teto da chamada. Ver o cabeçalho: curto porque quem espera é o webhook. */
 export const TEMPO_LIMITE_DA_BUSCA_MS = 5_000;
 
 /** O que a busca pode não conseguir, cada um com o seu dono. */
@@ -83,13 +40,7 @@ export interface PedidoDaBusca {
   token: string;
 }
 
-/**
- * Lê o lead na Graph API. Nunca lança: falha de rede é desfecho nomeado.
- *
- * O `fetch` é injetável (`opcoes.fetchImpl`) porque esta é a única peça da porta
- * com rede: sem o ponto de injeção, o teste teria de dublar o `fetch` global e
- * mediria o dublê do ambiente, não o contrato desta função.
- */
+/** Lê o lead na Graph API. Nunca lança: falha de rede é desfecho nomeado. */
 export async function buscarRespostasDoLead(
   pedido: PedidoDaBusca,
   opcoes: { fetchImpl?: typeof fetch; tempoLimiteMs?: number } = {},
@@ -163,11 +114,6 @@ export type ResultadoDaPagina =
 /**
  * A página que o token LÊ (`GET /me?fields=id`; com token de página, `/me` é a
  * própria página).
- *
- * É a prova de posse que a fonte exige antes de reivindicar uma página: o lead é
- * roteado pela página (ver a rota da porta), então declarar uma página sem o
- * token dela desviaria os avisos de quem é dono de verdade. Quem decide o que
- * fazer com a resposta é o PATCH da fonte; aqui só se lê. Nunca lança.
  */
 export async function paginaDoToken(
   token: string,

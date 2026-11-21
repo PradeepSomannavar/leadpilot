@@ -25,8 +25,7 @@ export function secoesParaGravar(sections: Array<{ id: string; title: string; bo
 
 /**
  * `max(version) + 1` do slug na organização — o índice único é
- * (organization_id, slug, version), e personalizar/desativar/personalizar
- * de novo não pode repetir número.
+ * (organization_id, slug, version), e personalizar/desativar/personalizar …
  */
 export async function proximaVersao(db: SupabaseClient, orgId: string, slug: string): Promise<number> {
   const { data } = await db

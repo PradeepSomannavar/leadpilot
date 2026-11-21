@@ -1,22 +1,4 @@
-/**
- * O VOCABULÁRIO DO RECEBIMENTO DO CLIENTE FINAL (issue #3509).
- *
- * ─── O eixo, para não confundir com o outro ─────────────────────────────────
- *
- * `lib/cobranca` é o DONO da instalação cobrando as empresas dele (assinatura do
- * CRM). Isto aqui é o contrário: a empresa cobrando o CLIENTE dela. São dois
- * eixos, dois vocabulários e duas tabelas — e o dia em que alguém achar que dá
- * para reaproveitar `cobranca_assinaturas` para isso é o dia em que o extrato do
- * dono passa a ter pagamento de terceiro dentro.
- *
- * ─── Por que `provavel` não existe ──────────────────────────────────────────
- *
- * O estado de um recebimento é o que o BANCO diz (`pagamento_recebimentos.
- * status`), e ele só muda em duas portas: o registro do link (nasce `pendente`)
- * e o aviso do provedor (vira `paga` uma vez). Não há "provavelmente pago":
- * conciliação de extrato é uma fatia seguinte, e um estado intermediário hoje
- * seria um lugar para o código fingir certeza que não tem.
- */
+/** O VOCABULÁRIO DO RECEBIMENTO DO CLIENTE FINAL (issue #3509). */
 
 /** Os provedores que este degrau conhece. Um nome novo entra aqui + no adaptador de aviso. */
 export const PROVEDORES_DE_RECEBIMENTO = ["infinitepay"] as const;
@@ -31,9 +13,7 @@ export function ehProvedorDeRecebimento(bruto: string): bruto is ProvedorDeReceb
 
 /**
  * O estado do recebimento — o MESMO vocabulário do CHECK da tabela (migration
- * 9312). Duas listas existem porque o banco precisa recusar sozinho (um `psql`
- * na mão não passa por este arquivo); o par é medido em
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts`.
+ * 9312).
  */
 export const SITUACOES_DO_RECEBIMENTO = [
   "pendente",
@@ -44,15 +24,7 @@ export const SITUACOES_DO_RECEBIMENTO = [
 ] as const;
 export type SituacaoDoRecebimento = (typeof SITUACOES_DO_RECEBIMENTO)[number];
 
-/**
- * Os nomes de evento que CONFIRMAM pagamento.
- *
- * ⚠️ Esta lista é a nossa leitura do contrato público, não uma tradução
- * verificada: a InfinitePay não documenta assinatura nem publica um enum estável
- * de eventos (ver a pergunta 3 da issue #3509). Por isso ela é TOLERANTE para
- * nomes conhecidos e FECHADA para o resto: evento fora daqui não muda nada e
- * devolve `ignorado`. O que NÃO se faz é tratar "não sei o que é" como pago.
- */
+/** Os nomes de evento que CONFIRMAM pagamento. */
 export const EVENTOS_QUE_PAGAM = ["paid", "settled", "payment.paid", "pago", "aprovado"] as const;
 
 /** Evento de pagamento já não vale mais (estorno/cancelamento): não vira `paga`. */
@@ -63,8 +35,7 @@ export const LIMITE_DO_CORPO = 1_048_576;
 
 /**
  * Teto do valor. Não é regra de negócio: é o limite em que um `valor` absurdo
- * (dígito a mais, centavos em unidade errada) para de ser possível sem alguém
- * perceber. R$ 1.000.000,00.
+ * (dígito a mais, centavos em unidade errada) para de ser possível sem alguém …
  */
 export const VALOR_MAXIMO_CENTS = 100_000_000;
 

@@ -1,48 +1,4 @@
-/**
- * QUEM GANHA QUANDO CINCO LUGARES OPINAM SOBRE O MESMO PONTO.
- *
- * A escolha de modelo de um ponto pode vir de cinco origens, e antes desta
- * frente elas conviviam sem ordem declarada — o que produzia o pior desfecho
- * possível: o operador mudava a configuração numa tela e o comportamento não
- * mudava, porque outra origem estava vencendo em silêncio.
- *
- * A ordem, do mais forte ao mais fraco:
- *
- *  1. **Agente publicado** — só para os pontos que SÃO o agente conversando
- *     (`agent_turn`, `operator_turn`). A escolha ali já tem tela própria, e
- *     duas telas mandando na mesma coisa é como se cria a configuração que
- *     mente. O painel mostra esses dois como leitura, com link para o agente.
- *     A exceção é o agente escrevendo SOZINHO (`followup_turn`): ali o binding
- *     do painel vem primeiro e, sem ele, vale a versão publicada inteira — ver
- *     `PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL`.
- *  2. **Binding do ponto** — a escolha explícita feita no painel de provedores.
- *     É a superfície nova e é ela que o operador enxerga.
- *  3. **Variável de ambiente** — os sete knobs herdados (`COMPACTION_MODEL`,
- *     `STAGE_CLASSIFIER_MODEL`, …). Continuam valendo para quem já os usa, mas
- *     perdem para uma escolha feita na tela: quem clicou depois quis mais.
- *  4. **Herança de quem chamou** — o ponto AUXILIAR não tem modelo próprio, e
- *     quando o knob está vazio ele empresta o do agente publicado (ou o do
- *     roteador de intenção). Empresta os TRÊS campos juntos; emprestar só a
- *     string do modelo é o defeito do PR #151, e ele voltou por este degrau
- *     estar faltando.
- *  5. **Padrão da organização** — `organizations.settings.llm`, o que sempre
- *     valeu quando ninguém disse nada.
- *
- * Sobre 4 e 5, um degrau só para as classificações curtas
- * (`PONTOS_DE_TIER_ECONOMICO`): sem binding nem knob, o modelo mais barato do
- * MESMO provedor, com a mesma credencial — e o que valeria sem ele fica como
- * reserva, para o seam repetir a chamada se o provedor recusar o econômico.
- *
- * A decisão devolve a ORIGEM junto com o valor. Isso não é enfeite: é o que
- * permite a tela responder "este ponto está usando X **porque**…" e o log
- * registrar a razão da escolha. Um resolvedor que devolvesse só o modelo
- * deixaria o operador na mesma dúvida de antes.
- *
- * Função pura, sem banco — mesmo motivo de `lib/routing/decide.ts` e
- * `lib/agent-engine/agent/aux-model-args.ts` existirem fora do worker: a regra
- * de precedência é a parte que erra, e ela precisa ser exercitável por teste
- * unitário. O I/O fica em quem chama.
- */
+/** QUEM GANHA QUANDO CINCO LUGARES OPINAM SOBRE O MESMO PONTO. */
 import { PROVEDORES } from "./provedores";
 import type { DecisaoDeTranscricao } from "@/lib/messaging/media/escada-de-transcricao";
 import { PONTO_POR_ID, type PontoDeIa } from "./registro";
@@ -118,8 +74,7 @@ export const EXPLICACAO_DA_ORIGEM: Record<OrigemDaEscolha, string> = {
   // quem decide é…") não dizia o que aconteceu NAQUELA mensagem.
   jev: "Jev decided.",
   // Não "quem decidiu foi a IA de sempre": a mesma origem vale quando ela
-  // falhou (valeu a regra de antes). O que é verdade nas duas é que ele não
-  // decidiu. O clique de teste, que não entra na comparação, tem a sua.
+  // falhou (valeu a regra de antes).
   jev_observacao: "Jev observed: its response was logged for comparison, and it didn't decide anything.",
   jev_teste: "Test on the router screen — not included in the comparison.",
   reserva_do_jev: "Jev didn't respond; your regular AI measured in its place.",
@@ -158,16 +113,12 @@ export interface EntradaDaDecisao {
   padraoDaOrganizacao: PadraoDaOrganizacao;
   /**
    * O modelo econômico do provedor, para os pontos de
-   * `PONTOS_DE_TIER_ECONOMICO`. Quem chama consulta o catálogo (I/O) e
-   * responde com `escolherModeloEconomico`; o resolvedor só decide QUANDO ele
-   * vale. Ausente = a regra de antes, intacta.
+   * `PONTOS_DE_TIER_ECONOMICO`.
    */
   economicoDoProvedor?: (provider: string, modeloAtual: string | null) => string | null;
   /**
    * A escada de transcrição, já decidida por quem TEM OS DADOS — a rota do
-   * painel (#2190). Este resolvedor é puro: não lê `.env` nem banco, então o
-   * ponto `fixo.escada` responde com o que quem chamou lhe entregou. Sem nada
-   * entregue ele NÃO inventa `whisper-1`: devolve "—" e diz que faltou.
+   * painel (#2190). Este resolvedor é puro:
    */
   transcricao?: DecisaoDeTranscricao | null;
 }
@@ -180,36 +131,22 @@ export interface DecisaoDeBinding {
   origem: OrigemDaEscolha;
   /**
    * O motivo ESCOLHIDO pela origem, em PT-BR, pronto para a tela. Quando
-   * existe, ele substitui a frase genérica de `EXPLICACAO_DA_ORIGEM`: é o que
-   * a escada de transcrição devolve (#2190) — "por que ESTE áudio vai para
-   * AQUELE degrau", que nenhuma frase fixa sabe dizer.
+   * existe, ele substitui a frase genérica de `EXPLICACAO_DA_ORIGEM`:
    */
   motivo?: string;
   /**
    * Incoerências que NÃO impedem a chamada, mas que alguém precisa ver. A
-   * validação dura acontece na escrita (a API recusa binding incompatível); na
-   * leitura, avisar é melhor que falhar — falhar fechado na ação, aberto na
-   * informação. Sem isto, um ponto configurado errado antes de a validação
-   * existir voltaria a ser uma falha muda.
+   * validação dura acontece na escrita (a API recusa binding
    */
   avisos: string[];
   /**
    * O que valeria SEM a economia — só quando `origem` é
-   * `economico_do_provedor`. O seam tenta este modelo se o econômico falhar:
-   * um catálogo com um modelo que a chave não alcança degradaria o
-   * classificador em silêncio (ele falha aberto), e a reserva devolve
-   * exatamente o comportamento de antes.
+   * `economico_do_provedor`.
    */
   reserva?: { modelId: string; origem: OrigemDaEscolha };
 }
 
-/**
- * Os pontos cuja escolha pertence à versão publicada do agente, não ao painel.
- *
- * São os dois em que o modelo É a personalidade do agente: mudá-lo por fora
- * mudaria como o agente fala com o cliente sem passar pelo fluxo de publicação
- * (que é onde mora a revisão e o histórico de versão).
- */
+/** Os pontos cuja escolha pertence à versão publicada do agente, não ao painel. */
 export const PONTOS_DO_AGENTE_PUBLICADO: ReadonlySet<string> = new Set([
   "agent_turn",
   "agent_preview",
@@ -219,20 +156,6 @@ export const PONTOS_DO_AGENTE_PUBLICADO: ReadonlySet<string> = new Set([
 /**
  * Os pontos que SÃO o agente — mesmo turno, mesma versão publicada, mesmas
  * ferramentas — mas cujo modelo o painel PODE trocar.
- *
- * Hoje é um só: `followup_turn`, o agente escrevendo sozinho para quem parou
- * de responder. A ordem é a inversa de `PONTOS_DO_AGENTE_PUBLICADO`: o binding
- * habilitado do ponto vem primeiro; sem ele, vale a versão publicada INTEIRA
- * (provider, modelo e credencial juntos), com a mesma origem
- * `agente_publicado` de antes deste ponto existir. Sem escolha no painel, nada
- * muda — nem o modelo, nem o que `llm_calls.origem_da_escolha` registra.
- *
- * Por que não é um `PONTOS_QUE_HERDAM_DO_AGENTE`: o resultado em runtime seria
- * o mesmo, mas a origem viria como `herdado_de_quem_chamou` ("herdado de quem
- * disparou a chamada") — e aqui não há outro chamador: o turno É o agente. A
- * tela diria uma coisa falsa sobre o ponto mais caro depois da resposta.
- *
- * Por que existe (o custo medido) está no cabeçalho do ponto, em `registro.ts`.
  */
 export const PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL: ReadonlySet<string> = new Set([
   "followup_turn",
@@ -240,19 +163,14 @@ export const PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL: ReadonlySet<string> = new S
 
 /**
  * A versão publicada, INTEIRA — os três campos juntos, ou o padrão da org
- * inteiro quando a versão não tem modelo. Um só lugar para os dois conjuntos
- * de pontos do agente: duplicar este ramo é como o cruzamento do PR #151
- * volta por um deles só.
+ * inteiro quando a versão não tem modelo.
  */
 function daVersaoPublicada(
   agente: AgentePublicado,
   padrao: PadraoDaOrganizacao,
   avisos: string[],
 ): DecisaoDeBinding {
-  // Versão publicada SEM modelo: o padrão da organização vale INTEIRO. O
-  // `agente.model ?? padrao.defaultModel` que morava aqui juntava o provider
-  // do agente ao modelo da org — o cruzamento do PR #151 escrito à mão, num
-  // ramo que existe justamente para impedi-lo.
+  // Versão publicada SEM modelo: o padrão da organização vale INTEIRO.
   if (agente.model === undefined) {
     return {
       provider: padrao.provider,
@@ -296,29 +214,8 @@ function doBinding(
   };
 }
 
-/**
- * Modelo e credencial vêm sempre do MESMO lugar.
- *
- * Esta é a regra que o PR #151 pagou caro para aprender (ver
- * `lib/agent-engine/agent/aux-model-args.ts`): emprestar só a string do modelo
- * e deixar provider/credencial no padrão da org mandava `gpt-5-mini` para o
- * endpoint da Anthropic e matava o turno inteiro. Cada ramo abaixo devolve os
- * três campos juntos, ou nenhum.
- */
-/**
- * Os pontos que HERDAM do agente publicado sem serem o agente.
- *
- * Eles não têm modelo próprio: quando o knob de ambiente está vazio,
- * `auxModelArgs` empresta o do agente — e, desde o PR #151, empresta provider e
- * credencial JUNTO. Em runtime quem sinaliza a herança é a presença do
- * override; a TELA não tem esse sinal e precisa desta lista, senão ela passaria
- * a anunciar herança em ponto que não herda — a mesma mentira de antes, virada
- * do avesso.
- *
- * Fonte: os quatro `argsAux(...)` de `inbound-turn.ts` mais o `checkpoint`, que
- * passa o mesmo par direto. Ponto que entrar ou sair daquele conjunto entra ou
- * sai daqui no mesmo commit.
- */
+/** Modelo e credencial vêm sempre do MESMO lugar. */
+/** Os pontos que HERDAM do agente publicado sem serem o agente. */
 export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
   "stage_classifier",
   "jailbreak_detect",
@@ -330,42 +227,13 @@ export const PONTOS_QUE_HERDAM_DO_AGENTE: ReadonlySet<string> = new Set([
   "automation_ai_message",
   "prospecting_agent_setup_chat",
   // migration 0281 — a consulta interna da equipe sobre um caso herda do agente
-  // que ABRIU aquele caso (`lib/agent-engine/agent/conversa-do-caso.ts` passa
-  // `model` e `llmOverride` no mesmo objeto). NUNCA em
-  // `PONTOS_DO_AGENTE_PUBLICADO`: lá a escolha pertence à versão publicada, o
-  // painel vira somente leitura, e "configurável por organização" morreria.
+  // que ABRIU aquele caso (`lib/agent-engine/agent/conversa-do-caso.ts` passa …
   "case_chat",
 ]);
 
 /**
  * Os pontos que são uma CLASSIFICAÇÃO curta e, sem escolha explícita, usam o
  * modelo mais barato do mesmo provedor em vez do modelo do agente.
- *
- * Por que existe: sem knob nem binding, estes pontos herdavam o modelo do
- * agente — Sonnet para devolver um rótulo. O comentário "modelo BARATO" em
- * `lib/agent-engine/env.ts` descrevia uma intenção que só valia para quem
- * preenchia a variável à mão, e o `.env.example` nunca a mencionou. Medido no
- * catálogo: a tarifa do classificador era 2× (Anthropic), 10× (OpenAI) e 15×
- * (Google) a do modelo econômico do mesmo provedor, em TODO turno.
- *
- * Só entram pontos cuja saída ruim DEGRADA sem repetir nada: o estágio vira
- * "sem sugestão" e a manipulação vira "sem veredito" naquele turno. A reserva
- * do seam cobre recusa do PROVEDOR, não resposta fora do formato — por isso:
- *  - `followup_classify`/`followup_decide_timing`: classe fora da lista LANÇA
- *    e a fila repete o turno, decidindo de novo o mesmo modelo econômico.
- *  - `flow_validate`: JSON com vários campos que vai para o cadastro do lead.
- * Entram quando houver medição da taxa de saída ilegível no modelo econômico.
- *
- * Fora daqui de propósito, também:
- *  - `promise_semantic`: guardrail de compliance sem `catch` no envio; trocar o
- *    modelo dele exige golden set e reserva testados antes.
- *  - `checkpoint`, `compaction`, `flush`: são a memória do lead; um modelo
- *    fraco degrada a continuidade sem erro nenhum. O fechamento já tem reserva
- *    de formato (`fecharOTurno`); entra aqui só com a avaliação aprovada
- *    (`scripts/avaliar-fechamento.ts`).
- *  - `intent_router`: decide QUAL agente atende — erro ali é cliente com o
- *    agente errado, e a tela do roteador já oferece a escolha.
- *  - `sentiment_classify`: já nasce no modelo econômico (`DEFAULT_CLASSIFIER_MODEL`).
  */
 export const PONTOS_DE_TIER_ECONOMICO: ReadonlySet<string> = new Set([
   "stage_classifier",
@@ -374,10 +242,7 @@ export const PONTOS_DE_TIER_ECONOMICO: ReadonlySet<string> = new Set([
 
 /**
  * Provedores cujo catálogo é CURADO pelo produto (semeado por migration), os
- * únicos em que a escolha automática é segura. Num catálogo sincronizado do
- * mercado (OpenRouter, Requesty) "o mais barato" seria um modelo de outro
- * fabricante qualquer. O personalizado entra aqui mas não tem linha no catálogo,
- * então a escolha devolve `null` sozinha.
+ * únicos em que a escolha automática é segura.
  */
 const PROVEDORES_COM_CATALOGO_CURADO: ReadonlySet<string> = new Set(
   PROVEDORES.filter((p) => !p.catalogoSincronizavel).map((p) => p.id),
@@ -396,23 +261,6 @@ export interface ModeloDoCatalogoEconomico {
 /**
  * O modelo mais barato do provedor que ainda é um modelo de CONVERSA, e só se
  * ele for estritamente mais barato que o atual. `null` = fique com o atual.
- *
- * - Modelo de embedding sai (`supports_embedding`): o catálogo da OpenAI tem
- *   `text-embedding-3-small` a 2 centavos/M, e mandá-lo para um classificador
- *   seria um 400 que o fail-open engoliria.
- * - Sem `supports_tools` sai: no catálogo curado, é o marcador de modelo que
- *   não é de chat (transcrição, imagem).
- * - Preço do modelo atual desconhecido ⇒ `null`: sem régua não há como afirmar
- *   que a troca economiza, e o agente pode já estar num modelo barato fora do catálogo.
- * - `habilitados` não vazio restringe a escolha: a organização que limitou os
- *   modelos tomaria `LlmModelNotEnabledError` em todo turno.
- * - Desempate determinístico: menor saída, depois o id em ordem DECRESCENTE —
- *   entre `gemini-2.0-flash` e `gemini-2.5-flash-lite` (mesmo preço), a versão
- *   mais nova.
- * - `temPrecoNoMotor`: o catálogo ter preço não basta — quem COBRA é a tabela do
- *   motor (`precoDoModelo`). Se o atual é cobrado e o candidato não, a troca faz
- *   o custo sair null e a chamada some do teto. Vem de quem chama para este
- *   módulo seguir puro; ausente = sem essa restrição.
  */
 export function escolherModeloEconomico(
   catalogo: readonly ModeloDoCatalogoEconomico[],
@@ -453,8 +301,7 @@ export function escolherModeloEconomico(
 
 /**
  * Troca o modelo pelo econômico do MESMO provedor e da MESMA credencial,
- * guardando a decisão original como reserva. Provider e credencial não mudam
- * nunca — é a regra do PR #151 (modelo e chave vêm do mesmo lugar).
+ * guardando a decisão original como reserva.
  */
 function comEconomia(entrada: EntradaDaDecisao, decisao: DecisaoDeBinding): DecisaoDeBinding {
   if (!PONTOS_DE_TIER_ECONOMICO.has(entrada.pontoId) || entrada.economicoDoProvedor === undefined) {
@@ -476,21 +323,6 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   const avisos: string[] = [];
 
   // 0 · Pontos FIXOS respondem por si, antes de qualquer cadeia.
-  //
-  // ⚠️ Dois defeitos, dois desfechos — e o segundo é o pior:
-  //
-  //  a) Sem este degrau, um ponto fixo percorria a resolução inteira e caía no
-  //     padrão da organização — e a tela anunciava `claude-sonnet-5` em "Ouvir
-  //     o áudio do cliente", ao lado do texto que diz "usa o padrão de
-  //     transcrição da OpenAI". Modelo de conversa não transcreve áudio.
-  //  b) Mas FIXAR `whisper-1` também mentia (#2190): depois da #2189 a
-  //     transcrição é uma ESCADA, e a organização sem chave OpenAI transcreve
-  //     pelo próprio modelo de conversa. Anunciar `whisper-1` ali empurra quem
-  //     opera a cadastrar uma conta que não vai usar.
-  //
-  // O ponto marcado com `fixo.escada` não tem resposta própria: ele devolve o
-  // que a escada decidiu (quem chama é quem tem os dados), e SEM escada
-  // entregue não anuncia nada — "—" com o motivo é a única resposta honesta.
   if (ponto?.fixo?.escada) {
     const escada = entrada.transcricao;
     if (!escada) {
@@ -517,10 +349,6 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
 
   if (ponto?.fixo?.usa) {
     // 0.1 · Dentro do fixo, um MENU pode existir (ver o tipo em registro.ts).
-    // A escolha do operador entre os itens do menu AINDA vence aqui — não no
-    // degrau 2 — porque este ponto não tem capacidade (`exige.tools`,
-    // `exige.imagem`) para `avisosDeCapacidade` avaliar, e passar por ali
-    // emitiria um aviso sobre ferramentas para um ponto que não as usa.
     if (ponto.fixo.opcoes && entrada.binding !== null && entrada.binding.is_enabled) {
       const escolhida = ponto.fixo.opcoes.find(
         (o) => o.provider === entrada.binding!.provider && o.modelId === entrada.binding!.model_id,
@@ -536,9 +364,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
         };
       }
       // A linha salva não é mais uma das opções do menu (o produto removeu uma
-      // opção, ou alguém gravou direto pela API). Cair calado no padrão faria
-      // o operador ler "usando X" na tela e o sistema chamar Y — avisar é o
-      // que mantém a leitura e o comportamento no mesmo lugar.
+      // opção, ou alguém gravou direto pela API).
       avisos.push(
         `The choice saved for "${ponto.rotulo}" is no longer one of the offered options; using the product default.`,
       );
@@ -564,13 +390,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   }
 
   // 1b · O agente escrevendo SOZINHO (`followup_turn`): a escolha do painel
-  // vem primeiro; sem ela, a versão publicada inteira — o comportamento de
-  // antes de o ponto existir, com a mesma origem.
-  //
-  // Antes do degrau 3 (ambiente) de propósito: o knob de ambiente nunca valeu
-  // para o turno do agente — com o override presente, `decidirParaOSeam` nem o
-  // repassa —, e um ramo que o consultasse aqui deixaria a TELA (que não tem o
-  // override) e o motor discordarem sobre o mesmo ponto.
+  // vem primeiro;
   if (
     PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(entrada.pontoId) &&
     entrada.agentePublicado !== null
@@ -587,8 +407,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   }
 
   // 3 · O knob de ambiente. Herda provider/credencial do padrão da org, que é
-  // exatamente o que esse knob sempre pressupôs — ele nasceu quando só havia
-  // um provider por instalação.
+  // exatamente o que esse knob sempre pressupôs — ele nasceu quando só havia …
   if (entrada.modeloDeAmbiente !== undefined) {
     return {
       provider: entrada.padraoDaOrganizacao.provider,
@@ -601,24 +420,11 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   }
 
   // 3.5 · A herança de quem disparou a chamada.
-  //
-  // ⚠️ É O RAMO QUE NÃO PODE FALTAR, e faltava. Sem ele o ponto auxiliar caía
-  // no padrão da organização — mas `runModelCall` já havia resolvido a config
-  // COM o override, então o `padraoDaOrganizacao` que chega aqui carrega o
-  // provider de quem chamou e o modelo da org. Provider de um lugar, modelo de
-  // outro: a forma exata do PR #151, medida de novo em produção em 2026-08-25
-  // (`stage_classifier`, provider `openai`, model `claude-sonnet-4-5`, 400
-  // `modelo_inexistente`, turno morto antes de o cliente receber resposta).
-  //
-  // Vem DEPOIS do knob de ambiente de propósito: `aux-model-args.ts` só
-  // empresta o modelo do agente quando o knob está vazio, e as duas metades da
-  // mesma regra não podem discordar sobre a ordem.
   const modeloDeQuemChamou = entrada.agentePublicado?.model;
   if (entrada.agentePublicado !== null && modeloDeQuemChamou !== undefined) {
     const quemChamou = entrada.agentePublicado;
     // 3.6 · Classificador: o econômico do provedor de quem chamou (ver
-    // `PONTOS_DE_TIER_ECONOMICO`). Depois do knob e do binding de propósito —
-    // escolha explícita sempre vence a automática.
+    // `PONTOS_DE_TIER_ECONOMICO`).
     return comEconomia(entrada, {
       provider: quemChamou.provider,
       modelId: modeloDeQuemChamou,
@@ -640,15 +446,7 @@ export function decidirBinding(entrada: EntradaDaDecisao): DecisaoDeBinding {
   });
 }
 
-/**
- * Avisos sobre capacidade que a leitura consegue dar sem consultar o catálogo.
- *
- * A checagem completa (o modelo suporta ferramentas? enxerga imagem?) exige o
- * catálogo e acontece na ESCRITA, onde dá para recusar. Aqui cobrimos o caso
- * que não precisa de catálogo nenhum: ponto de embedding com modelo que não é
- * de embedding — um erro de digitação que, sem aviso, degrada a busca sem
- * derrubar nada.
- */
+/** Avisos sobre capacidade que a leitura consegue dar sem consultar o catálogo. */
 function avisosDeCapacidade(ponto: PontoDeIa | undefined, modelId: string): string[] {
   if (ponto === undefined) return [];
   if (ponto.exige.embeddingDims === undefined) return [];

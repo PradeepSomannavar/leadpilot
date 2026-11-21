@@ -4,35 +4,7 @@ import type { CamposDoProduto, PlanoDaRodada } from "@/lib/catalogo/feed";
 import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
 import { guardarFotosPorUrl } from "@/lib/catalogo/fotos-por-url";
 
-/**
- * APLICAR O PLANO — a única parte da sincronização que ESCREVE no catálogo.
- *
- * ─── Por que o banco entra por uma interface, e não por um client ───────────
- *
- * Quem aplica é a rota (cliente do usuário, RLS ligada) e o cron (service role,
- * que bypassa RLS). São dois clients com tipos e poderes diferentes; o que os
- * dois precisam fazer é sempre o mesmo trio: inserir, atualizar e desativar.
- * Passar o client cru faria o cron herdar a checagem de papel da sessão (que
- * ele não tem) e a rota herdar o poder de apagar qualquer linha. Com a
- * interface, cada um implementa o trio com o próprio client e a REGRA — o que
- * criar, o que atualizar, o que desativar — mora num lugar só.
- *
- * ─── NADA AQUI APAGA ────────────────────────────────────────────────────────
- *
- * Não existe método de DELETE nesta interface. "Saiu do feed" vira
- * `ativo = false`, porque a linha do produto é referenciada por histórico de
- * conversa e por proposta enviada: apagá-la deixaria a proposta apontando para
- * o nada e o relatório do mês passado sem o produto que foi vendido.
- *
- * ─── A foto é baixada ANTES da linha existir ────────────────────────────────
- *
- * O caminho no bucket é `<org>/<produto>/<uuid>.<ext>`, então o id do produto
- * precisa existir antes do download — o id é gerado aqui, como na rota de
- * produto avulso e na planilha. E a falha de UMA foto recusa o ITEM (não a
- * rodada): um produto com a capa errada é pior que o item esperando a correção
- * do feed. Se o insert falhar depois do upload, os arquivos são removidos —
- * senão ficariam órfãos no bucket, pagos por ninguém.
- */
+/** APLICAR O PLANO — a única parte da sincronização que ESCREVE no catálogo. */
 
 /** O que a tabela `catalog_products` recebe de uma criação pelo feed. */
 export interface LinhaDoProduto {
@@ -63,8 +35,7 @@ export interface CamposDoUpdate {
 
 /**
  * O mínimo que aplicar exige do banco. Cada método devolve `null` quando deu
- * certo e a MENSAGEM do erro quando não deu — o desfecho é por item, e a
- * rodada continua.
+ * certo e a MENSAGEM do erro quando não deu — o desfecho é por item, e a …
  */
 export interface BancoDoFeed {
   criar(linha: LinhaDoProduto): Promise<string | null>;

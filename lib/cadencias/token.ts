@@ -1,9 +1,4 @@
-/**
- * Links públicos separados por finalidade; falta de segredo recusa, nunca usa piso conhecido.
- * O de descadastro carrega só o id opaco do destinatário do envio
- * (`email_cadence_recipients`): nada de e-mail na URL, e ele resolve mesmo
- * depois de o negócio e a inscrição terem sido apagados.
- */
+/** Links públicos separados por finalidade; falta de segredo recusa, nunca usa piso conhecido. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 

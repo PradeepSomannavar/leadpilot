@@ -1,38 +1,6 @@
 /**
  * O PADRÃO DO CAMPO (#2730) — `padrao` (regex) + `mensagem_padrao`, a MESMA
  * régua nos TRÊS pontos que a issue pede: formulário, API e gravação pela IA.
- *
- * ─── Por que a conta é UMA ──────────────────────────────────────────────────
- *
- * Se cada porta fizer sua própria `new RegExp(...).test(...)`, elas divergem
- * no dia em que alguém decidir o que vale para valor em branco, para regex
- * quebrada ou para número. Aqui moram as decisões; lá fora só se chama:
- *
- *   - `components/contacts/CustomFieldsEditor` → mostra a MENSAGEM DO CAMPO;
- *   - `app/api/v1/contacts/_handler` e `app/api/v1/leads/_handler` → 422;
- *   - `lib/mcp/conferencia-de-campos` → o campo sai da escrita da IA e volta
- *     como erro de ensino, perguntando de novo ao cliente.
- *
- * ─── As quatro decisões, e por quê ──────────────────────────────────────────
- *
- *  1. **Sem `padrao`, nada muda.** Ausência é o campo livre de sempre, byte a
- *     byte — é o que torna a régua aditiva para toda base existente.
- *  2. **Valor em branco continua livre.** Obrigatoriedade é OUTRA régua
- *     (`obrigatorio_em`, #1536). Exigir formato num campo opcional faria o
- *     formulário obrigatoriamente preenchido sem ninguém ter pedido.
- *  3. **Regex inválida (ou em branco) FECHA.** `new RegExp("")` e um `^(`
- *     pela metade são exatamente o "aceita tudo silencioso" que a issue
- *     descarta: aqui eles viram `padrao_invalido`, com frase própria — o campo
- *     fica bloqueado até a correção, nunca aprovando qualquer coisa e nunca
- *     lançando em cima do form.
- *  4. **Não é texto, a porta fecha.** Objeto e lista não cumprem formato de
- *     texto; recusar é o único desfecho que não é "deixa passar porque não
- *     deu para testar".
- *
- * Quem quiser saber o que o USUÁRIO vê é `mensagemDaRecusa`: a `mensagem_padrao`
- * do campo (dado, traduzido pelo dono) quando existe, a frase genérica
- * (traduzida pelos três catálogos) quando não existe, e a de CONFIGURAÇÃO
- * quebrada quando o padrão nem compila.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -77,9 +45,7 @@ function textoParaValidar(valor: unknown): string | null {
 
 /**
  * Quem executa a regex. A tela usa `test` direto; o servidor passa o
- * `testaComPrazo` de `padrao-do-campo-no-servidor.ts`, que devolve `null`
- * quando a conferência não termina no prazo — e aí a porta fecha como padrão
- * inválido, porque um padrão que não se confere não protege nada.
+ * `testaComPrazo` de `padrao-do-campo-no-servidor.ts`, que devolve `null` …
  */
 export type TestaPadrao = (re: RegExp, texto: string) => boolean | null;
 
@@ -87,8 +53,7 @@ const testaDireto: TestaPadrao = (re, texto) => re.test(texto);
 
 /**
  * O veredito de UM campo contra UM valor. Nunca lança: regex quebrada vira
- * motivo, não exceção — quem chama é um form em render, uma rota e o turno da
- * IA, e nenhum dos três pode morrer por um `^(` pela metade na configuração.
+ * motivo, não exceção — quem chama é um form em render, uma rota e o turno da …
  */
 export function validaPadraoDoCampo(
   def: DefComPadrao,
@@ -128,21 +93,7 @@ export interface RecusaDePadrao {
   mensagemPadrao?: string;
 }
 
-/**
- * O lote: quais das chaves QUE ESTÃO SENDO ESCRITAS caem fora do padrão.
- *
- * Só se avalia o que a escrita traz — chave sem definição, ou definição sem
- * `padrao`, passa: é o campo livre.
- *
- * ⚠️ Isto NÃO compara com o que está gravado: quem chama passa o mapa já
- * reduzido ao que mudou (`camposQueMudaram`). Julgar o `custom_fields` inteiro
- * de um PATCH recusava a gravação por um campo que a pessoa nem tocou — o
- * defeito medido no #2814.
- *
- * Quando o MESMO campo tem padrão em mais de um funil (só acontece em
- * organização com mais de um, para a mesma chave), o valor tem de casar TODOS
- * — o contato é um só, e ele aparece nos dois funis.
- */
+/** O lote: quais das chaves QUE ESTÃO SENDO ESCRITAS caem fora do padrão. */
 export function recusasDePadrao(
   defs: readonly DefComPadrao[],
   valores: Record<string, unknown> | undefined | null,
@@ -181,9 +132,7 @@ const semTraducao: TraduzMensagem = (texto) => texto;
 
 /**
  * A frase que o usuário vê: a `mensagem_padrao` do CAMPO quando existe, a
- * genérica quando não existe, e a de CONFIGURAÇÃO quebrada quando o padrão nem
- * compila — esta nunca empresta a frase de formato, porque o problema ali não
- * é o valor digitado.
+ * genérica quando não existe, e a de CONFIGURAÇÃO quebrada quando o padrão nem …
  */
 export function mensagemDaRecusa(
   recusa: RecusaDePadrao,
@@ -221,22 +170,6 @@ export function mensagemDoCampo(
 /**
  * O `custom_fields` que a escrita MANDA, reduzido ao que mudou em relação ao
  * que está gravado.
- *
- * POR QUE ISTO EXISTE: o `custom_fields` de um PATCH não é, na prática, "só o
- * que mudou". O `EditContactDialog` grava o mapa inteiro (o PATCH substitui o
- * objeto — é assim que apagar um valor pela tela chega ao banco), e a edição
- * pela lista de contatos manda o mapa que nem renderizou. Julgar o mapa
- * inteiro recusava a gravação por um campo que a pessoa não tocou — e, no caso
- * medido no #2814, por um campo que nem estava na tela.
- *
- * A comparação é a MESMA de `camposAlterados` (a que a auditoria e a timeline
- * já usam para "o que mudou, não o que foi enviado"), e serve aos três pontos:
- * os dois handlers e o último portão do diálogo. Uma conta só, como o resto
- * desta régua.
- *
- * `gravados` vem do `select` que o handler já faz (`custom_fields` do contato
- * ou do negócio) e pode vir torto/ausente: sem estado anterior, tudo que chega
- * é novidade e é julgado — fail-closed na régua, que é o comportamento antigo.
  */
 export function camposQueMudaram(
   enviados: Record<string, unknown> | undefined | null,
@@ -255,23 +188,7 @@ export function camposQueMudaram(
   return out;
 }
 
-/**
- * As definições de um `settings` de funil — `null` quando a leitura falhou.
- *
- * `escopo` separa as duas fichas (issue #2791/#2852): o campo do NEGÓCIO mora
- * em `crm_leads.custom_fields`, o do CONTATO em `contacts.custom_fields`, e
- * nenhuma das duas telas conhece o outro. Sem o filtro, o contato seria julgado
- * pelo padrão de um campo que ele nem tem onde guardar — exatamente o defeito
- * que `campos-exigidos.ts` já evita ignorando o que não é `negocio`.
- *
- * A ausência da chave vale `negocio` (`escopoDoCampo`), então toda definição
- * que já existe continua sendo julgada onde sempre foi.
- *
- * ⚠️ Devolve a definição INTEIRA (`CustomFieldDef`), não só o que a régua do
- * `padrao` lê: `padrao`/`mensagem_padrao` são um recorte dela, e a régua da
- * OPÇÃO do campo de seleção (#3508) lê `options`/`allow_new`/`multiple` daqui.
- * Duas réguas, UMA leitura de `settings` — o nome ficou do primeiro uso.
- */
+/** As definições de um `settings` de funil — `null` quando a leitura falhou. */
 export function defsDoPadraoDoFunil(
   settings: unknown,
   escopo: EscopoDoCampo = "negocio",
@@ -280,15 +197,7 @@ export function defsDoPadraoDoFunil(
   return camposPorEscopo(camposDoFunil(settings as Record<string, unknown>), escopo);
 }
 
-/**
- * As definições de TODOS os funis da organização, na ordem de criação.
- *
- * O CONTATO não tem funil próprio: a tela lê o funil padrão
- * (`useDefaultPipeline`) e o servidor, que não sabe qual é, pergunta a todos.
- * Falha de leitura devolve lista vazia — fail-open do resto da casa
- * (`settingsDoFunil` faz o mesmo): sem definição não há o que cobrar, e a
- * escrita segue como hoje em vez de a rota cair.
- */
+/** As definições de TODOS os funis da organização, na ordem de criação. */
 export async function defsDoPadraoDaOrg(
   supabase: SupabaseClient,
   organizationId: string,
@@ -311,8 +220,7 @@ export async function defsDoPadraoDaOrg(
 
 /**
  * A recusa virando o ERRO DA API: 422, código que nomeia a causa, e a frase
- * já traduzida para o idioma do contexto — a mesma chave do dicionário que a
- * tela usa, porque uma mensagem de erro trocada de idioma é meio erro.
+ * já traduzida para o idioma do contexto — a mesma chave do dicionário que a …
  */
 export function erroDePadrao(
   recusas: readonly RecusaDePadrao[],

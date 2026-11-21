@@ -1,14 +1,4 @@
-/**
- * Os planos que o cadastro público enxerga, e a regra de quando ele exige um.
- *
- * É o espelho, no servidor, de `fn_trial_na_criacao_da_org` (migration 0679):
- * sem plano escolhido, a empresa nasce no plano padrão; sem padrão, o gatilho
- * recusa com `plano_obrigatorio` — EXCETO quando o revendedor não tem plano
- * NENHUM (nem padrão, nem oferecido): aí a empresa nasce isenta, como antes da
- * 0679 (decisão do dono, doc 146, opção B). Os dois lados têm de usar o mesmo
- * critério: se a tela deixasse passar o que o gatilho recusa, a conta nasceria
- * no GoTrue sem organização.
- */
+/** Os planos que o cadastro público enxerga, e a regra de quando ele exige um. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moduloLigado } from "@/lib/instalacao/modulos";
@@ -65,8 +55,7 @@ export interface CadastroNaTela {
 
 /**
  * O que as telas de cadastro (`/signup`, `/get-started`) mostram. Cobrança
- * desligada, ou leitura que falha: nada — a tela não esconde nem exige coisa
- * alguma, e quem recusa é a action (e, por baixo dela, o gatilho).
+ * desligada, ou leitura que falha:
  */
 export async function lerCadastroNaTela(admin: SupabaseClient): Promise<CadastroNaTela> {
   const nada: CadastroNaTela = { oferecidos: [], padraoId: null, exigeEscolha: false };
@@ -83,12 +72,7 @@ export function planoInicialDoSeletor(oferecidos: readonly PlanoDoCadastro[], pa
 
 /**
  * A moeda que o link do cadastro pede (migration 9332). Uma instalação que vende
- * em real, dólar e euro não mostra os três juntos: o site manda `?moeda=USD`, ou
- * um `?plano=` cuja moeda decide. Sem pedido válido, nada se filtra — é o
- * comportamento de sempre, e a instalação que só tem real não muda.
- *
- * Só ESCONDE da tela: quem decide se a escolha vale é a action (e o gatilho),
- * com a lista inteira. Pedido que esvaziaria a lista também não filtra.
+ * em real, dólar e euro não mostra os três juntos:
  */
 export function planosNaMoedaDoLink(
   oferecidos: readonly PlanoDoCadastro[],

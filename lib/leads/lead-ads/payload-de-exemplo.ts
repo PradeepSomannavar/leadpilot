@@ -1,31 +1,4 @@
-/**
- * O PAYLOAD DOCUMENTADO DA META, EM FORMA DE FIXTURE.
- *
- * ═══ O QUE É "DOCUMENTADO", AQUI ═══
- *
- * O envelope é o de webhook de PÁGINA da Meta — o mesmo de todo webhook
- * assinado com `object: "page"`: `entry[] → changes[] → { field, value }`. O que
- * esta porta lê é `field: "leadgen"` e o `value` com `leadgen_id`, e é assim que
- * a documentação do Lead Ads descreve o aviso ("Lead Ads Retrieval" /
- * "Webhooks for Pages": `changes[].field = "leadgen"`).
- *
- * `value.field_data[]` é a lista de respostas no formato
- * `{ name, values: [...] }` — a MESMA forma que a leitura do lead pela Graph API
- * devolve. Nesta fatia ela chega EMBUTIDA na entrega de propósito: não há
- * credencial real para chamar a Graph API, a prova é por fixture, e o parser é
- * puro para poder ser medido contra este documento. A chamada autenticada é a
- * próxima fatia, e a ausência de `field_data` tem desfecho NOMEADO justamente
- * para que essa transição não seja silenciosa.
- *
- * ═══ POR QUE UM CONSTRUTOR, E NÃO SÓ UM JSON COLADO ═══
- *
- * Porque metade das asserções precisa MEXER em um campo (tirar `field_data`,
- * trocar o telefone, pôr o `entry[].time` no agora para a janela valer), e um
- * JSON copiado e editado à mão em cada teste vira cinco payloads que divergem do
- * documento — e o teste passa a medir o texto errado. O literal abaixo é o
- * exemplo canônico (e é ele que `payload.test.ts` lê primeiro, sem construtor
- * nenhum); o construtor é a mesma forma com overrides.
- */
+/** O PAYLOAD DOCUMENTADO DA META, EM FORMA DE FIXTURE. */
 
 export interface RespostasDoExemplo {
   nome: string;
@@ -48,10 +21,6 @@ const RESPOSTAS_DO_EXEMPLO: RespostasDoExemplo = {
 /**
  * O exemplo canônico, verbatim — o "payload documentado" que o teste do parser
  * lê sem nenhuma ajuda do construtor.
- *
- * `entry[].time` é fixo (2026-10-31T12:00:00Z) porque este literal serve à
- * LEITURA; quem exercita a janela da porta usa `entregaDoLeadAds({ entradaEm })`
- * com o instante do teste.
  */
 export const PAYLOAD_DOCUMENTADO_DA_META = `{
   "object": "page",

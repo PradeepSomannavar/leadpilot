@@ -1,18 +1,4 @@
-/**
- * Agregador do catalogo de tools.
- *
- * Cada dominio declara suas capacidades no proprio arquivo desta pasta. O
- * agregador so junta. Isso existe por uma razao pratica: com varios times
- * entregando capacidades em paralelo, um unico array gigante garante conflito
- * de merge em todo hunk — e conflito resolvido no automatico e onde uma
- * capacidade some em silencio.
- *
- * PARA ADICIONAR UM DOMINIO NOVO: crie `<dominio>.ts` nesta pasta usando
- * `declararTools([...])` e acrescente UMA linha no import e UMA no spread
- * abaixo. Nao edite os arquivos dos outros dominios.
- *
- * Client-safe: zero import de zod, supabase ou next/headers.
- */
+/** Agregador do catalogo de tools. */
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 import type { CapacidadeDaOrganizacao } from "@/lib/organizacao/capacidades";
 import { TOOLS_AGENDAMENTO } from "./agendamento";
@@ -51,10 +37,7 @@ export const TOOL_CATALOG: ReadonlyArray<McpToolCatalogEntry> = [
 
 /**
  * Guarda de agregacao: dois dominios declarando o mesmo `name` e um acidente
- * provavel quando times trabalham em paralelo, e o sintoma seria uma tool
- * silenciosamente sombreando a outra. O gate de CI vive em
- * `tests/unit/catalogo-tools-leigo-friendly.test.ts`; isto aqui e so o
- * feedback rapido em dev.
+ * provavel quando times trabalham em paralelo, e o sintoma seria uma tool …
  */
 if (process.env.NODE_ENV !== "production") {
   const vistos = new Set<string>();
@@ -76,9 +59,7 @@ export function catalogEntry(name: string): McpToolCatalogEntry | undefined {
 
 /**
  * A capacidade e de um modulo opcional DESLIGADO nesta instalacao? Entao, aqui,
- * ela nao existe. `ligados` vem de `modulosLigados()`. Os tres lugares que
- * oferecem capacidade passam por aqui: o turno do agente (`pickToolsFromMcp`),
- * o MCP externo (`createMcpServer`) e o catalogo servido a tela.
+ * ela nao existe. `ligados` vem de `modulosLigados()`.
  */
 export function deModuloDesligado(name: string, ligados: readonly ModuloOpcional[]): boolean {
   const modulo = catalogEntry(name)?.modulo;
@@ -87,8 +68,7 @@ export function deModuloDesligado(name: string, ligados: readonly ModuloOpcional
 
 /**
  * A capacidade e de algo que a ORGANIZACAO desligou? Entao, para ela, a
- * ferramenta nao existe. `ligadas` vem de `capacidadesDaOrganizacao()`. Os
- * mesmos tres lugares de `deModuloDesligado` passam por aqui.
+ * ferramenta nao existe. `ligadas` vem de `capacidadesDaOrganizacao()`.
  */
 export function deCapacidadeDesligada(
   name: string,

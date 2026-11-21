@@ -1,16 +1,12 @@
-/** Publication is the source of operational status. Only agent-engine replies;
+/**
+ * Publication is the source of operational status. Only agent-engine replies;
  * an unpublished legacy row retains configuration and deterministic triage.
  */
 export interface FatosDoAgente {
   kind?: string | null;
   is_active?: boolean | null;
   // OBRIGATÓRIO de propósito. Enquanto era opcional, uma consulta que não
-  // trouxesse a coluna entregava `undefined`, `!= null` dava falso, e um agente
-  // PAUSADO voltava a contar como no ar — a tela dizia "Automático atendendo"
-  // logo depois de o dono pausar. Foi o que aconteceu em dois lugares
-  // (`/api/v1/ai/automatico-ativo` e `lib/ai/agents/org-tem-automatico.ts`), e
-  // o TypeScript não podia acusar porque o campo era opcional. Obrigatório, a
-  // consulta que esquecer a coluna não compila: a guarda vira mecanismo.
+  // trouxesse a coluna entregava `undefined`, `!= null` dava falso, e um agente …
   paused_at: string | null;
   operation_mode?: string;
   published_version_id?: string | null;

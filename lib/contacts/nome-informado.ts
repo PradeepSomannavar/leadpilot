@@ -10,8 +10,7 @@ function normalizar(texto: string): string {
 
 /**
  * Confere correspondência, NÃO classifica linguagem como nome. Essa seleção é
- * da chamada crm_propose_contact_field, que pode errar. Nunca extrai substring,
- * trecho do modelo, nome de terceiro dentro de frase ou texto de outra mensagem.
+ * da chamada crm_propose_contact_field, que pode errar.
  */
 export function nomeCorrespondeAMensagem(valor: string, textoOriginal: string): string | null {
   if (valor.length > 100 || textoOriginal.length > 160 ||

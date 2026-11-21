@@ -5,13 +5,7 @@ import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/agenda
 import type { ProactiveContext } from "@/lib/agenda/efeito";
 import type { ServiceOrigin } from "@/lib/atendimento/origem";
 import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-/**
- * Shared types for `app/api/v1/<resource>/_handler.ts` core functions.
- *
- * Handlers são chamados tanto pelos Route Handlers REST quanto pelo MCP server
- * (S-13.03). O `Actor` discriminado permite que o mesmo handler atenda usuário
- * humano (cookie session) ou agente de IA (Bearer token com actor_type='ai_agent').
- */
+/** Shared types for `app/api/v1/<resource>/_handler.ts` core functions. */
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type Actor =
@@ -37,12 +31,7 @@ export type Actor =
       role: string;
       api_token_id?: string;
       agent_id?: string;
-      /**
-       * `assisted` quando quem age é um agente em modo ASSISTIDO (doc 301 = B).
-       * Viaja para o `metadata` do evento como `actor_operation_mode`, e é por
-       * ele que o motor de automação segura as ações que falam com o cliente
-       * (`lib/automation/parada-no-assistido.ts`). Ausente = automático.
-       */
+      /** `assisted` quando quem age é um agente em modo ASSISTIDO (doc 301 = B). */
       operation_mode?: "assisted";
     }
   /**
@@ -107,13 +96,7 @@ export interface HandlerCtx {
   serviceOrigin?: ServiceOrigin;
   /**
    * Texto ORIGINAL de uma mensagem que saiu como nota de voz (Fase 6a do
-   * plano de voz) — vira `messages.media_derived_text`, para a thread não
-   * ficar cega depois que o `body` virou áudio (busca, LGPD, classificador de
-   * follow-up leem esta coluna, não `body`, para mídia).
-   *
-   * Nunca vem do corpo de uma requisição pública, de propósito: um campo
-   * assim aberto deixaria qualquer chamador da API gravar texto que não bate
-   * com o áudio de verdade. Só `sendTurnMessage` o preenche.
+   * plano de voz) — vira `messages.media_derived_text`, para a thread não …
    */
   aiVoiceDerivedText?: string | null;
   /** Chave HTTP validada na borda para replay de uma criação. */
@@ -122,24 +105,12 @@ export interface HandlerCtx {
   sourceJobId?: string;
   organization_id: string;
   actor: Actor;
-  /**
-   * Autoria "em nome de" (#1613): a PESSOA por cuja decisão o token envia.
-   *
-   * Vive no CTX, e não no input, de propósito: o mesmo input atravessa as tools
-   * MCP, que não têm escopo nenhum, e um campo gravável ali seria um envio
-   * forjado sem passar pelo gate `messages:on_behalf`. Quem preenche é
-   * `app/api/v1/messages/route.ts`, depois de validar o escopo do token e o
-   * membership do usuário; o handler recusa alto quando o input traz o campo e
-   * o ctx não — falha fechada, nunca grava por omissão.
-   */
+  /** Autoria "em nome de" (#1613): a PESSOA por cuja decisão o token envia. */
   onBehalfOf?: { userId: string; userName?: string | null; tokenName?: string | null };
   requestId: string;
   /**
    * Idioma de quem chamou, só quando é um usuário humano de verdade — as
-   * rotas REST passam `authz.user.idioma`. MCP e webhook não têm preferência
-   * de idioma humana, então ficam `undefined` de propósito: mensagem de erro
-   * que atravessa o handler degrada para português (o fallback de
-   * `traduzir()`), que é o comportamento de sempre para esses dois canais.
+   * rotas REST passam `authz.user.idioma`.
    */
   idioma?: Idioma;
 }

@@ -2,8 +2,7 @@ import type { ErroDeLeitura, EstadoDaAssinatura } from "./vocabulario";
 
 /**
  * O estado da assinatura em linguagem de quem opera (chaves de `t()`), para as
- * telas do dono e da empresa. `Record` exaustivo: estado novo em
- * ESTADOS_DA_ASSINATURA não compila sem rótulo.
+ * telas do dono e da empresa. `Record` exaustivo:
  */
 export const ROTULO_DO_ESTADO: Record<EstadoDaAssinatura, string> = {
   trial: "Free trial",

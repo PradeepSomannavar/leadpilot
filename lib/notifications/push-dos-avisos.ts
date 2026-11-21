@@ -1,45 +1,4 @@
-/**
- * Push para o CELULAR dos avisos que pedem gente.
- *
- * O som da Central (`sons-da-org.ts`) só toca com o CRM aberto na tela. Quem
- * atende pelo WhatsApp passa o dia com o CRM fechado no bolso, e os avisos que
- * pedem uma pessoa esperavam sem ninguém saber. Três momentos vão ao celular:
- *
- *   - a IA passou a conversa para uma pessoa (aviso `handoff`);
- *   - a IA ficou sem saldo no provedor e as respostas estão esperando a
- *     recarga (`lib/agent-engine/queue/espera-de-saldo.ts`);
- *   - a IA rascunhou uma proposta que só uma pessoa pode revisar e enviar
- *     (`lib/propostas/aviso-de-revisao.ts`);
- *   - um negócio entrou numa etapa que avisa (migration 0440) — com o valor
- *     do negócio no título e quantos entraram hoje no corpo
- *     (`./push-de-venda.ts`), para quem PODE VER aquele negócio: a gestão vê
- *     todos, o atendente vê a própria carteira (#3981).
- *
- * São os MESMOS que têm som próprio: a regra de quais avisos pedem gente é uma
- * só (`somDoAviso`). Todos chegam pelo barramento como `central.aviso_criado`
- * (migration 0442); o resto da Central fica só na tela.
- *
- * O texto sai no idioma da ORGANIZAÇÃO — ninguém está logado quando o push sai
- * — e, com UMA exceção que é decisão do dono do produto, não carrega dado do
- * cliente: o aviso de proposta rascunhada usa o `title` da Central, que nomeia a
- * proposta e a contraparte (ver o ramo dele abaixo). Nos outros, o push aparece
- * na tela bloqueada sem nome de ninguém, e quem precisa do dado toca e abre o
- * contexto com a permissão que tem. O destino é o mesmo que a Central daria ao
- * aviso (`REFERENCIAS_DE_AVISO`).
- *
- * A PASSAGEM COM RESPONSÁVEL vai só a ele: a conversa atribuída, ou, sem
- * atendente, o dono do negócio aberto (`responsaveisDaConversa`, a mesma régua
- * do aviso de mensagem, mas sem somar os administradores). Com vários nichos na
- * mesma organização, avisar o time inteiro a cada passagem tirava o sinal de
- * quem precisava responder. O aviso continua na Central para todos, e sem
- * responsável, ou com ele sem celular inscrito, o push segue indo ao time.
- *
- * Os corpos são frases fixas, por isso todo ramo declara `corpoSemPrevia`
- * igual ao `body` — menos a etapa que avisa, cujo corpo pode levar a soma do
- * dia: aí o corpo sem prévia é a frase fixa, sem número. O que de fato aparece
- * com a tela bloqueada segue, além disso, a opção da empresa, aplicada pelo
- * funil `./web_push.ts`.
- */
+/** Push para o CELULAR dos avisos que pedem gente. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PAPEL_MINIMO_DA_CENTRAL, REFERENCIAS_DE_AVISO } from "@/lib/ai/inbox-destino";
@@ -65,10 +24,7 @@ const CENTRAL = "/app/ai/inbox";
 
 /**
  * Idioma, fuso e visibilidade da organização: o push sai sem ninguém logado, o
- * fuso diz onde começa o "hoje" da soma do dia, e o `visibility_mode` decide,
- * em `./push-de-venda.ts`, o que a GESTÃO vê — quem vê apenas a própria
- * carteira tem o escopo próprio (`escopoDoPapel`). No push da etapa que avisa,
- * é essa régua que separa os textos (#3981).
+ * fuso diz onde começa o "hoje" da soma do dia, e o `visibility_mode` decide …
  */
 export async function organizacaoDoPush(
   admin: SupabaseClient,
@@ -99,8 +55,7 @@ type Aviso = {
 
 /**
  * O push de um aviso e para quem ele vai. `etapa` só existe na etapa que avisa
- * (#3981): lá o texto não é um só para a organização inteira — o valor e a soma
- * do dia seguem a régua de quem VÊ o negócio (`./web_push.ts`).
+ * (#3981):
  */
 export type PushDoAviso = {
   payload: PushPayload;
@@ -124,11 +79,7 @@ function destinoDaPassagem(item: Aviso): string {
 
 /**
  * O push de um aviso da Central e para quem ele vai, ou `null` quando o aviso
- * não vai ao celular. Lê o aviso do banco em vez de confiar no payload: o
- * evento carrega só o id.
- *
- * Vai a quem vê o aviso na Central: o papel mínimo da Central e, quando o aviso
- * tem destinatário (`para_user_id`), só ele — a mesma regra de `avisoVisivelPara`.
+ * não vai ao celular. Lê o aviso do banco em vez de confiar no payload:
  */
 export async function pushDoAvisoDaCentral(
   admin: SupabaseClient,
@@ -150,8 +101,7 @@ export async function pushDoAvisoDaCentral(
   const montagem = await montarPush(admin, orgId, item);
   if (!montagem) return null;
   // Aviso com destinatário (`para_user_id`) vai a UMA pessoa, por fora da régua
-  // de quem vê o negócio: na etapa ele sai sem valor, para nunca levar número
-  // que a tela dela não mostra. Hoje nenhum aviso de etapa grava destinatário.
+  // de quem vê o negócio:
   if (item.para_user_id) {
     return {
       payload: montagem.etapa?.semValor ?? montagem.payload,
@@ -170,15 +120,7 @@ export async function pushDoAvisoDaCentral(
   return { ...montagem, para: doTime };
 }
 
-/**
- * Quem responde pela conversa da passagem. Vazio = o aviso é do time: outro tipo
- * de aviso, passagem de clone antigo (ref no contato), conversa que sumiu, grupo
- * ou conversa sem dono. Como a leitura do aviso, falha aqui LANÇA: nada foi
- * enviado ainda, e a retentativa do dreno decide com o dado certo.
- *
- * A leitura acontece quando o dreno processa o evento, não quando a passagem
- * nasce: é o que alcança a atribuição feita no mesmo turno da IA.
- */
+/** Quem responde pela conversa da passagem. Vazio = o aviso é do time: */
 async function responsaveisDaPassagem(admin: SupabaseClient, orgId: string, item: Aviso): Promise<string[]> {
   if (item.kind !== "handoff" || item.ref_kind !== "conversation" || !item.ref_id) return [];
   // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
@@ -233,17 +175,7 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   }
 
   // ⚠️ A proposta rascunhada pela IA é o ÚNICO aviso que carrega o nome de quem
-  // é a contraparte, e isso é decisão do dono do produto, não esquecimento: o
-  // título aqui é o `title` do aviso da Central — o mesmo que o cartão da tela
-  // mostra — e o corpo é a MESMA frase do cartão. Quem recebe o push precisa
-  // saber de quem é o orçamento antes de abrir, e o aviso é lido por quem já tem
-  // papel de gestor. Os outros ramos continuam sem nome de cliente (ver o
-  // cabeçalho).
-  //
-  // Antes disto não existia: o aviso caía no `pessoa` abaixo e saía ao celular
-  // como "A IA passou uma conversa para a equipe" / "Abra a conversa para
-  // responder o cliente" — falso, e mandava quem atendia procurar uma conversa
-  // que não existe.
+  // é a contraparte, e isso é decisão do dono do produto, não esquecimento:
   if (item.kind === "proposta_pronta_para_revisao") {
     const body = traduzir("The AI prepared a proposal. Check it before sending.", idioma);
     return {
@@ -272,26 +204,7 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   }
 
   // Etapa que avisa: título e corpo já nasceram no idioma da organização, só
-  // com o nome da etapa (`lib/leads/aviso-de-etapa.ts`). O destino é o negócio
-  // dentro do funil dele — o mesmo botão «Abrir negócio» da Central.
-  //
-  // O VALOR do negócio vai depois do título, e o corpo vira quantos negócios
-  // entraram hoje nesta etapa, com a soma na mesma moeda (`./push-de-venda.ts`).
-  //
-  // O aviso não tem destinatário: vai a todo membro ativo que alcança o papel
-  // mínimo. Por isso o texto NÃO é um só — quem decide é quem VÊ o negócio
-  // (`fn_can_view_lead`, aplicada por `./web_push.ts`), não o `visibility_mode`
-  // da organização (#3981):
-  //
-  //   - a GESTÃO vê a organização inteira: recebe o valor e a soma do dia;
-  //   - o DONO fora do «Todos veem tudo» vê a própria carteira: recebe o valor,
-  //     mas não a soma do dia — esse número é da organização e ele não o veria
-  //     na tela (o mesmo cuidado do #3909);
-  //   - quem NÃO vê o negócio recebe a frase fixa de antes, sem valor nenhum.
-  //
-  // Com `visibility_mode = 'all'` todos veem tudo, e os dois primeiros textos
-  // coincidem: o que chega ao celular é exatamente o que chegava antes. O corpo
-  // sem prévia segue a frase fixa, sem número, nos três casos.
+  // com o nome da etapa (`lib/leads/aviso-de-etapa.ts`).
   let href = CENTRAL;
   let valor: ReturnType<typeof valorDoNegocio> = null;
   if (item.ref_kind === "lead" && item.ref_id) {

@@ -2,54 +2,7 @@ import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimen
 import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
 /**
  * Gatilho de CASO ABERTO (`trigger_config.kind='case_opened'`) — o follow-up
- * passa a nascer sozinho quando o agente abre um caso de escalação, e a morrer
- * sozinho quando esse caso fecha.
- *
- * ## O PAR, e por que ele é uma peça só
- *
- * Este consumidor lê DOIS eventos, não um: `ai.case_opened` cria e
- * `ai.case_closed` cancela. Separar em duas entregas seria um laço aberto —
- * medido no banco de referência, um caso fechou em **6 segundos**, e um
- * enrollment nascido de caso e nunca cancelado só morre por esgotamento ou por
- * resposta do contato. O cliente receberia cobrança sobre um problema que já
- * foi resolvido. É o invariante 7 do Sistema Vivo na forma mais literal: o que
- * abre precisa saber fechar.
- *
- * ## O que este gatilho NÃO casa (a diferença estrutural para o de etapa)
- *
- * `stage_change` casa `to_stage_id` com `params.stage_id`: cada fluxo espera UMA
- * etapa. Aqui não há o que casar — todo caso aberto da organização dispara todo
- * fluxo armado por caso. É por isso que `params` é vazio, e é deliberado:
- * filtrar por `source` ('agent' vs 'guardrail_autofallback') poria jargão de
- * motor na tela de um usuário leigo, e o caso que NINGUÉM escolheu abrir (o
- * fallback de guardrail) é justamente o mais fácil de esquecer — logo o que mais
- * merece acompanhamento. O `source` viaja no payload do evento, então um filtro
- * futuro não exige migração de dado.
- *
- * ## ⚠️ O RISCO QUE ESTE ARQUIVO NÃO RESOLVE SOZINHO, escrito por inteiro
- *
- * Abrir um caso **não** cala o agente: `inbound-turn.ts` instrui o modelo a
- * "CONTINUAR conversando" depois de abrir. Então um follow-up que falasse no
- * mesmo instante poria duas vozes autônomas na mesma conversa. Três defesas, e a
- * terceira é a que fica declarada como PARCIAL:
- *
- *   1. `ai.case_closed` cancela em minutos — o caso que resolve rápido não vira
- *      cobrança.
- *   2. O atraso é do FLUXO, não deste produtor: o nó de espera existe, e a tela
- *      manda começar por ele. Quem monta o fluxo decide quanto esperar.
- *   3. A cadeia de envio do follow-up passa por `runBeforeSend`, que lê
- *      `force_human` — quem assumiu de verdade não é atropelado. **NÃO coberto,
- *      e medido:** `conversations.assignee_kind='user'` e `bot_silenced_until`
- *      NÃO são lidos por essa cadeia. Se o atendente pegou a conversa sem
- *      levantar `force_human`, esta defesa não pega.
- *
- * ## PROVENIÊNCIA e o vínculo com a conversa
- *
- * Este produtor é o PRIMEIRO no repo a escrever `followup_enrollments.conversation_id`.
- * A coluna existe desde a 0054 e é LIDA por `turn-bridge.ts` e `node-handlers.ts`,
- * mas o único "escritor" era o typegen — ninguém gravava. Um caso É de uma
- * conversa: sem esse vínculo o enrollment não sabe dizer de onde veio, e o
- * cancelamento pelo fechamento não teria por onde achar a linha.
+ * passa a nascer sozinho quando o agente abre um caso de escalação, e a morrer …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -69,19 +22,7 @@ import {
 export const EVENTO_CASO_ABERTO = "ai.case_opened";
 export const EVENTO_CASO_FECHADO = "ai.case_closed";
 
-/**
- * Teto de idade do evento.
- *
- * O drain leva 50 linhas por tick e **não tem janela de recência**: tipo sem
- * handler registrado fica `pending` para sempre (medido no banco local:
- * `contact.created` com 40 pendentes, `ai_agent.run_started` com 10). Se a
- * migration subir antes do código — cenário real neste produto, onde o deploy
- * publica código sem gate de schema e o inverso também acontece — o primeiro
- * drain depois disso enrollaria casos de dias atrás de uma vez.
- *
- * 60 min porque o atraso normal do par de crons é de minutos. Atraso
- * INTENCIONAL é papel do nó de espera do fluxo, nunca deste produtor.
- */
+/** Teto de idade do evento. */
 export const IDADE_MAXIMA_MS = 60 * 60 * 1000;
 
 /** Pointer ativo armado por caso. Sem `params`: não há o que casar. */
@@ -97,12 +38,7 @@ export interface GatilhoCasoDb {
   carregaContatoDaConversa(orgId: string, conversationId: string): Promise<string | null>;
   /**
    * Canal (`conversations.channel_session_id`) da conversa do CASO — o número em
-   * que a persona vai falar (#3852). `null` = desconhecido, e a decisão do
-   * agente volta a ser por organização (comportamento de sempre).
-   *
-   * OPCIONAL pela mesma razão dos métodos opcionais do silence-sweep: os dublês
-   * dos testes implementam só o que medem, e a ausência não pode quebrar a
-   * chamada.
+   * que a persona vai falar (#3852).
    */
   carregaCanalDaConversa?(orgId: string, conversationId: string): Promise<string | null>;
   carregaNoDeGatilho(orgId: string, versionId: string): Promise<NoDeGatilho | null>;
@@ -127,9 +63,10 @@ export interface GatilhoCasoDb {
     payload: Record<string, unknown>;
     idempotency_key: string;
   }): Promise<void>;
-  /** Vivos NASCIDOS DE CASO nesta conversa. Não devolve follow-up de etapa,
-   *  silêncio ou manual que o contato tenha — aquele não nasceu daqui e
-   *  cancelá-lo seria este gatilho decidindo sobre trabalho alheio. */
+  /**
+   * Vivos NASCIDOS DE CASO nesta conversa. Não devolve follow-up de etapa,
+   * silêncio ou manual que o contato tenha — aquele não nasceu daqui e …
+   */
   carregaVivosDoCaso(
     orgId: string,
     conversationId: string,
@@ -176,14 +113,7 @@ function vazio(): GatilhoCasoSummary {
   };
 }
 
-/**
- * `true` quando dá para AFIRMAR que o evento passou do teto.
- *
- * Sem `created_at` devolve `false` — falhar ABERTO na informação: sem a idade
- * não dá para dizer que o evento é velho, e descartar na dúvida perderia um
- * evento bom. `EventRow.created_at` é opcional porque 26 arquivos constroem
- * fixtures; o caminho de produção sempre o traz (o drain o seleciona).
- */
+/** `true` quando dá para AFIRMAR que o evento passou do teto. */
 function passouDoTeto(row: EventRow, agora: Date): boolean {
   if (!row.created_at) return false;
   const emitido = Date.parse(row.created_at);
@@ -193,8 +123,7 @@ function passouDoTeto(row: EventRow, agora: Date): boolean {
 
 /**
  * Aplica UMA linha de `ai.case_opened` ou `ai.case_closed`. Chamado pelo adapter
- * do dispatcher (`gatilho-caso.handler.ts`) e direto pelos testes contra
- * Postgres real.
+ * do dispatcher (`gatilho-caso.handler.ts`) e direto pelos testes contra …
  */
 export async function aplicaGatilhoDeCaso(
   deps: GatilhoCasoDeps,
@@ -207,8 +136,7 @@ export async function aplicaGatilhoDeCaso(
 
   const conversationId = textoOuNulo(row.payload.conversation_id);
   // Sem conversa o evento não descreve o fato que este gatilho espera.
-  // `matched:false` faz o dispatcher registrar 'skipped': o evento fica marcado
-  // como visto, não como consumido com efeito.
+  // `matched:false` faz o dispatcher registrar 'skipped':
   if (!conversationId) return summary;
   summary.matched = true;
 
@@ -219,8 +147,7 @@ export async function aplicaGatilhoDeCaso(
   // ---- FECHOU: cancela o que nasceu deste caso, e só isso ----
   if (fechou) {
     // O teto de idade NÃO vale para o cancelamento. Cancelar tarde é melhor que
-    // não cancelar: o efeito de um `case_closed` velho é parar de incomodar
-    // alguém, nunca começar.
+    // não cancelar:
     const vivos = await deps.db.carregaVivosDoCaso(
       row.organization_id,
       conversationId,
@@ -321,9 +248,7 @@ export async function aplicaGatilhoDeCaso(
   return summary;
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção — `GatilhoCasoDb` sobre o client service-role real.
-// ---------------------------------------------------------------------------
 
 export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoDb {
   return {
@@ -432,8 +357,6 @@ export function createSupabaseGatilhoCasoDb(admin: SupabaseClient): GatilhoCasoD
 
     async cancelaEnrollment(orgId, id) {
       // O `.eq("status", ...)` no UPDATE é a trava contra a corrida com o motor:
-      // se o tick já concluiu o enrollment entre a leitura e aqui, a linha não
-      // casa e devolvemos `false` em vez de ressuscitar um estado terminal.
       const { data, error } = await admin
         .from("followup_enrollments")
         .update({

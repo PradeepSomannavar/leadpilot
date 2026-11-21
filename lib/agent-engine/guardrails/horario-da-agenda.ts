@@ -1,23 +1,6 @@
 /**
  * Gate de HORÁRIO SEM FONTE — a garantia DURA de que todo dia+horário que o modelo
- * escreve ao cliente saiu da agenda NESTE turno, e de que "está agendada" só sai
- * depois de a marcação ter sido gravada.
- *
- * Por que existe apesar do `agendaStallGate`: aquele só pergunta se ALGUMA ferramenta
- * de agenda rodou. Medido em produção (2026-10-27, mesmo tenant, `gpt-5.4-mini`):
- *
- *   - o modelo chamou `crm_find_free_slots` e, mesmo assim, escreveu a grade inteira
- *     de cabeça (9h–11h15 de 03/11), por cima de duas consultas já marcadas;
- *   - o modelo respondeu "Sua teleconsulta ... está agendada: 03/11 11:00" sem chamar
- *     `crm_book_appointment` — e o `agendaStallGate` passou, porque a busca do mesmo
- *     turno conta como "checou a agenda", e porque "teleconsulta" não está entre os
- *     substantivos do `AGENDA_CONFIRMED_PATTERN`.
- *
- * A cura é conferir o TEXTO contra o que as ferramentas DEVOLVERAM, não contra o fato
- * de terem sido chamadas. Só olha horário ancorado numa data `DD/MM`: "às 9h" solto não
- * é verificável sem adivinhar o dia, e adivinhar aqui é o mesmo defeito que o gate cura.
- *
- * Puro (sem banco, sem relógio global): o call site entrega o que as tools devolveram.
+ * escreve ao cliente saiu da agenda NESTE turno, e de que "está agendada" só sai …
  */
 
 export interface HorariosDaAgenda {
@@ -228,12 +211,7 @@ export interface ColheitaDaFerramenta {
 
 /**
  * O que uma tool de agenda DEVOLVEU, sem olhar o nome dela: `crm_find_free_slots`, a
- * conjunta `crm_find_and_book_appointment` (que, com o horário pedido ocupado, devolve
- * `marcado:false` + `horarios[]` e manda oferecer um deles) e a recusa de marcação trazem
- * a mesma `horarios[]` de topo (`payloadDeHorarios`).
- *
- * ⚠️ Só o TOPO. `servico.horarios[]` é a disponibilidade crua do serviço e traz itens com
- * `disponivel:false` — colhê-los aprovaria horário ocupado.
+ * conjunta `crm_find_and_book_appointment` (que, com o horário pedido ocupado, devolve …
  */
 export function colherDaFerramenta(resultado: unknown): ColheitaDaFerramenta {
   const topo = topoDoResultado(resultado);

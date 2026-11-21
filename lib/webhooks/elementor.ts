@@ -1,38 +1,6 @@
 /**
  * Normalizador dedicado do Elementor Pro (ação "Webhook" do formulário) — irmão
  * de `lib/webhooks/respondi.ts` e `lib/webhooks/rdstation.ts`.
- *
- * ═══ O BUG ═══
- *
- * O Elementor manda o formulário em `application/x-www-form-urlencoded` com
- * notação de colchetes, UMA linha por propriedade de cada campo:
- *
- *   form[id]=57e8a20                     form[name]=form conversao
- *   fields[servico][id]=servico          fields[servico][type]=select
- *   fields[servico][title]=Selecione…    fields[servico][value]=projeto_customizado
- *
- * `mapInboundPayload` (inbound.ts) procura chave de topo chamada `nome`,
- * `telefone`, `email`… e aqui a chave inteira é `fields[servico][value]`. Os
- * TRÊS (nome/telefone/e-mail) batem `null`, a rota devolve 400 "Nenhum campo
- * mapeável" e nenhum lead entra — o mesmo desfecho do Respondi e do RD Station.
- *
- * A solução é a mesma deles: detecção ESTRITA da forma + normalizador dedicado,
- * chamado ANTES do genérico e SEM tocar nele. Qualquer outro envio (flat,
- * Zapier, n8n, o botão "Enviar lead de teste") segue `mapInboundPayload`
- * inalterado.
- *
- * ═══ O QUE O ELEMENTOR JÁ ENTREGA ═══
- *
- * Cada campo chega com `id` (nome interno), `title` (o rótulo), `type` (o tipo)
- * e `value`. Por isso nome, telefone e e-mail se acham pelo TIPO (`tel`,
- * `email`) e não só pelo nome da chave: o id é livre e `Telefone` (com T
- * maiúsculo) é um id válido.
- *
- * ═══ ESCOPO ═══
- *
- * Só a RECEPÇÃO. Os demais campos viram `custom_fields` pelo `id` (estável; o
- * rótulo o admin pode trocar). `required` e `raw_value` não são dado do lead.
- * O Elementor não manda identificador único do envio, então não há `externalId`.
  */
 import type { MappedLead } from "@/lib/webhooks/inbound";
 import { ehChaveDeAnuncio, normalizePhoneBR } from "@/lib/webhooks/inbound";
@@ -74,9 +42,7 @@ const CHAVE_DE_CAMPO = /^fields\[([^\]]+)\]\[(id|type|title|value)\]$/;
 
 /**
  * Lê o envio nas DUAS formas em que o Elementor chega: chaves planas com
- * colchetes (form-urlencoded, o caso real) e o objeto aninhado equivalente
- * (`{ form: {...}, fields: { <id>: { id, type, title, value } } }`), que é como
- * um proxy ou uma versão que fale JSON entregaria o mesmo dado.
+ * colchetes (form-urlencoded, o caso real) e o objeto aninhado equivalente …
  */
 function lerEnvio(payload: unknown): Envio | null {
   if (!isRecord(payload)) return null;
@@ -106,8 +72,7 @@ function lerEnvio(payload: unknown): Envio | null {
   }
 
   // Marcador inconfundível: pelo menos um campo que se declara (`id` igual à chave)
-  // e traz `type`. Um formulário qualquer com uma chave `fields[x][value]` solta
-  // não basta — é o que impede esta rota de capturar payload de outra origem.
+  // e traz `type`.
   const seDeclara = [...porId.entries()].some(([id, c]) => c.id === id && str(c.type) !== null);
   if (!seDeclara) return null;
 
@@ -159,15 +124,8 @@ export function mapElementorPayload(payload: unknown): ElementorMapped {
   const source_metadata: Record<string, string> = {};
   for (const c of campos) {
     if (usados.has(c.id) || c.value === null) continue;
-    // ─── A chave de anúncio NÃO é campo do card (issue #3149) ───────────────
-    //
     // O `id` do campo do Elementor é livre: um formulário montado num anúncio
-    // manda `fields[fbclid][value]`, e até aqui isso virava campo personalizado
-    // do card. Aqui vale a MESMA lista do caminho genérico (`CHAVES_DE_ANUNCIO`,
-    // em `inbound.ts`) e o MESMO destino (`source_metadata`), de onde a rota
-    // estampa a atribuição do contato. Sem esta linha, o clique do anúncio não
-    // chega à atribuição em nenhum envio do Elementor — o resto do caminho
-    // (extrator, RPC de primeiro toque, conversão da Meta) já está pronto.
+    // manda `fields[fbclid][value]`, e até aqui isso virava campo personalizado …
     const id = c.id.toLowerCase();
     if (id.startsWith("utm_") || ehChaveDeAnuncio(id)) source_metadata[id] = c.value;
     else custom_fields[c.id] = c.value;

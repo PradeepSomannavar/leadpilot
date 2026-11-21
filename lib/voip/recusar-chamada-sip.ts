@@ -1,20 +1,4 @@
-/**
- * Recusar uma ligação SIP que está tocando (`POST /api/v1/voice/calls/[id]/reject`).
- *
- * A rota só conhecia o WaCalls: em ligação SIP ela respondia 404 (a linha não
- * tem sessão WaCalls) e a tela escondia o banner só em memória. Recarregou,
- * voltou.
- *
- * O app não fala com o Asterisk: as credenciais do ARI vivem só no contêiner do
- * `voice-agent`. Por isso a recusa é um fato no BANCO: a linha vira `ended` com
- * `declined`, e quem age no canal é o worker. Quando o AudioSocket conecta e
- * encontra a linha encerrada, ele fecha o socket sem abrir a sessão de IA, e o
- * dialplan (`[from-trunk-audiosocket]`) segue para o `Hangup()`. Ligação que já
- * caiu (a linha fantasma) só precisa da linha encerrada.
- *
- * O filtro de status no UPDATE é o claim: ligação atendida entre o clique e a
- * escrita não é encerrada por baixo da conversa.
- */
+/** Recusar uma ligação SIP que está tocando (`POST /api/v1/voice/calls/[id]/reject`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Estados de antes de alguém atender. Recusar só faz sentido neles. */

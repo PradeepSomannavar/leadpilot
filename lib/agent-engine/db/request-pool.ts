@@ -1,9 +1,6 @@
 /**
  * Pool do Postgres do agent-engine, sob demanda no processo Next.js (rotas
- * `/api/v1`). Sem pool global no import — mesma disciplina de
- * `workers/media-derive-worker.ts` (derivePool). SUPABASE_DB_URL ausente
- * lança na hora do request (rota converte pra 503), não na importação do
- * módulo.
+ * `/api/v1`).
  */
 import type pg from 'pg';
 

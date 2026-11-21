@@ -1,11 +1,4 @@
-/**
- * O que a TELA precisa saber sobre a conexão do Google Ads — nada além.
- *
- * Irmão de `lib/conversoes/estado-da-conexao.ts`, separado porque a forma da
- * credencial é outra (refresh token + três identificadores, não token +
- * dataset id — ver o cabeçalho de `CredencialDeConversao` em `../types.ts`).
- * O refresh token, como o token da Meta, NUNCA sai daqui — só um booleano.
- */
+/** O que a TELA precisa saber sobre a conexão do Google Ads — nada além. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface EstadoDaConexaoGoogle {

@@ -1,38 +1,4 @@
-/**
- * Adapter do canal intermediado — o transporte de um BSP.
- *
- * Burro como os dois irmãos: traduz formato e nada mais. Se aparecer aqui um
- * `if` sobre janela de 24h, cap diário ou horário, o desenho vazou — essas
- * regras vivem na cadeia `before_send` (doutrina `restricao-de-canal.md`).
- *
- * ─── A diferença que morde quem copia o adapter do canal oficial ────────────
- *
- * Os dois canais existentes DERIVAM o destinatário do contato: um monta o
- * chatId a partir do telefone, o outro usa o E.164 em dígitos. **Este não.**
- * Quem endereça é um id de thread que o intermediário inventa, e que chega pelo
- * webhook. Medido contra a API real, não lido da doc:
- *
- *   POST /v1/inbox/conversations/6a3580f68fcd5b3a5b946bf8/messages  → 200
- *   { success: true, data: { messageId: "wamid.HBgMNTk1...", conversationId } }
- *
- * Por isso `send` exige `providerConversationId`. Sem ele NÃO existe envio de
- * texto livre: o endpoint que aceita telefone exige template e devolve
- * `TEMPLATE_REQUIRED`, que é o caminho de reengajamento, não o de resposta.
- *
- * `resolveRecipient` continua devolvendo o telefone porque é o que identifica o
- * contato para o resto do sistema (dedup de eco, log, abertura de conversa por
- * template) — mas não é o que endereça este envio.
- *
- * ─── Duas coisas medidas na API, não supostas ───────────────────────────────
- *
- * 1. O `messageId` devolvido é um **wamid da Meta**, não um id do
- *    intermediário. É o mesmo espaço de identificador do canal oficial, então
- *    o eco do webhook casa direto e não precisa de `echoExternalIds`.
- * 2. Os dois endpoints devolvem a MESMA forma (`data.messageId`), mas com
- *    status HTTP diferentes — 201 ao abrir a conversa, 200 ao responder nela.
- *    Ler `res.ok` e não o código exato é o que faz os dois caminhos
- *    conviverem.
- */
+/** Adapter do canal intermediado — o transporte de um BSP. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FetchedMedia } from "@/lib/messaging/media/types";
 
@@ -67,10 +33,7 @@ function attachmentFields(env: OutboundEnvelope): Record<string, unknown> {
     ...(env.media.filename ? { attachmentName: env.media.filename } : {}),
   };
   // A legenda só acompanha o anexo que vira MENSAGEM. Numa nota de voz ela
-  // sobra: a bolha de voz não tem legenda, e mandá-la como `message` de um
-  // anexo de voz ou é ignorada pela API ou vira texto solto na conversa —
-  // então a nota de voz sai sem `message`, como nos outros adapters (issue
-  // #3266). Imagem, vídeo e documento seguem levando a legenda.
+  // sobra:
   const legenda: Record<string, unknown> = env.media.caption ? { message: env.media.caption } : {};
   switch (env.kind) {
     case "image":
@@ -79,10 +42,7 @@ function attachmentFields(env: OutboundEnvelope): Record<string, unknown> {
       return { ...base, ...legenda, attachmentType: "video" };
     case "audio":
       // `voiceNote: true` é o que faz virar BOLHA DE VOZ. A API aceita a flag
-      // mas NÃO converte: exige ogg/opus mono, igual ao canal oficial. Mandar
-      // mp3 com a flag entrega anexo de música — por isso a capability declara
-      // `opus-only`, e a conversão é de quem prepara a mídia, não daqui.
-      // Sem `legenda`: bolha de voz não leva legenda.
+      // mas NÃO converte: exige ogg/opus mono, igual ao canal oficial.
       return { ...base, attachmentType: "audio", voiceNote: true };
     default:
       return { ...base, ...legenda, attachmentType: "file" };
@@ -92,13 +52,7 @@ function attachmentFields(env: OutboundEnvelope): Record<string, unknown> {
 export const zernioAdapter: ChannelAdapter = {
   provider: "zernio",
 
-  /**
-   * Telefone em dígitos — é o `participantId` da API.
-   *
-   * Grupo devolve `null`: a API de grupos deste canal é outro recurso
-   * (`/wa-groups`), com id próprio, e fingir que um chatId de grupo cabe aqui
-   * mandaria a mensagem para o lugar errado.
-   */
+  /** Telefone em dígitos — é o `participantId` da API. */
   resolveRecipient(input: RecipientInput): string | null {
     if (input.isGroup) return null;
 
@@ -112,15 +66,6 @@ export const zernioAdapter: ChannelAdapter = {
     }
 
     // Sem telefone, devolve o id opaco da plataforma em vez de `null`.
-    //
-    // Medido em produção: um contato do rollout novo chega com BSUID e o envio
-    // parava em `missing_phone_number` — mas para ESTE canal o telefone não
-    // endereça nada. Quem endereça é a thread; `to` só existe para o handler
-    // saber que há um destinatário conhecido, e um id de plataforma é um
-    // destinatário conhecido.
-    //
-    // Devolver `null` aqui é dizer "não há como falar com esta pessoa", e é
-    // falso: acabamos de receber uma mensagem dela.
     const opaco = input.waIdentity?.includes(":")
       ? input.waIdentity.slice(input.waIdentity.indexOf(":") + 1)
       : null;
@@ -130,45 +75,10 @@ export const zernioAdapter: ChannelAdapter = {
   /**
    * SEMPRE `true`, e isso não é preguiça: para este canal a pergunta não tem
    * resposta síncrona honesta.
-   *
-   * A credencial vive na SESSÃO (cifrada no banco), não no ambiente — foi a
-   * decisão da 0118, para que duas organizações possam ter contas diferentes na
-   * mesma instalação. `isConfigured` é síncrono e não pode consultar o banco,
-   * então olhar só o env responde "não configurado" para toda instalação que
-   * conectou pela tela.
-   *
-   * Medido em produção: o handler gravava `queued` com
-   * `queued_reason: zernio_not_configured` e NUNCA chamava `send` — a mensagem
-   * ficava parada no inbox, sem erro, com o canal conectado e funcionando.
-   *
-   * O custo de responder `true` é que `send` precisa ser quem desiste — e ele
-   * LANÇA em vez de devolver `{externalId: null}`, para o handler gravar
-   * `failed` com motivo em vez de um `sent` sem id, que diria "enviado" para
-   * algo que nunca saiu.
    */
   isConfigured(): boolean {
     // Sempre `true`, e NÃO `zernioCredsFromEnv() !== null` — que é o que a
-    // `main` trazia. Esta é uma divergência DELIBERADA, resolvida aqui a favor
-    // do lado do fork, e vale registrar por quê.
-    //
-    // A preocupação do lado de lá é real e continua valendo: o par
-    // `isConfigured() === true  ⟹  há credencial` não pode abrir, porque o
-    // handler grava `status:'sent'` quando `send()` não lança. Só que quem
-    // fecha esse par mudou de lugar: `send()` LANÇA `zernio_not_configured`
-    // quando não acha credencial nem na sessão nem no ambiente. O caso que
-    // aquele comentário descreve — "devolve `{externalId: null}` SEM lançar" —
-    // não existe mais neste arquivo.
-    //
-    // E exigir env aqui REINTRODUZ um defeito medido: `resolveZernioCreds`
-    // procura primeiro na SESSÃO (conta conectada pela tela) e só depois no
-    // ambiente. Uma instalação que conectou pelo botão tem a credencial no
-    // banco e nada no `.env` — com a checagem por env, `isConfigured()` diria
-    // "não configurado" para um canal que está conectado e funcionando, e toda
-    // mensagem ficaria parada em `queued` sem nunca tentar sair. Foi exatamente
-    // esse o bug do commit "canal conectado pela tela ficava não configurado".
-    //
-    // O método é síncrono e não pode consultar o banco; por isso ele não é o
-    // lugar de decidir. Quem decide é `send()`, que pode.
+    // `main` trazia.
     return true;
   },
 
@@ -182,8 +92,7 @@ export const zernioAdapter: ChannelAdapter = {
       accountId: envelope.sessionRef,
     });
     // LANÇA, não devolve null: com `isConfigured` sempre true, quem desiste é
-    // este ponto — e `{externalId: null}` faria o handler gravar `sent` sem id,
-    // dizendo "enviado" para algo que nunca saiu.
+    // este ponto — e `{externalId:
     if (!creds) {
       throw new Error(
         "zernio_not_configured: no credential for this account (neither in the session nor in the environment).",
@@ -191,8 +100,7 @@ export const zernioAdapter: ChannelAdapter = {
     }
 
     // Sem thread conhecida não há envio livre. Falhar aqui, com mensagem que
-    // nomeia o motivo, é melhor que montar uma URL com `undefined` e receber um
-    // 404 que ninguém consegue interpretar seis meses depois.
+    // nomeia o motivo, é melhor que montar uma URL com `undefined` e receber um …
     if (!envelope.providerConversationId) {
       throw new Error(
         "zernio_no_conversation: free-form sending requires the provider's thread; open the conversation with a template first (the thread arrives in the webhook).",
@@ -206,10 +114,8 @@ export const zernioAdapter: ChannelAdapter = {
     const body: Record<string, unknown> = {
       accountId: creds.accountId,
       ...(envelope.media ? attachmentFields(envelope) : { message: envelope.body ?? "" }),
-      // ─── A CITAÇÃO ──────────────────────────────────────────────────────
       // `replyTo` recebe o id que a PLATAFORMA conhece — para WhatsApp, o
-      // `wamid`. É o `external_id` da linha citada, nunca o `id` da nossa
-      // tabela: o provider nunca viu o nosso. Só entra quando existe.
+      // `wamid`.
       ...(envelope.replyToExternalId ? { replyTo: envelope.replyToExternalId } : {}),
     };
 
@@ -233,26 +139,10 @@ export const zernioAdapter: ChannelAdapter = {
 
     if (!res.ok || json?.success === false) {
       // O `code` do provider entra na mensagem quando existe: é ele que
-      // distingue "fora da janela" de "número bloqueado" de "conta suspensa", e
-      // sem isso o operador vê só "falhou".
+      // distingue "fora da janela" de "número bloqueado" de "conta suspensa", e …
       const detalhe = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
-      // ─── DESACELERAR não é falhar ─────────────────────────────────────────
-      //
       // Dois avisos de VELOCIDADE, e nenhum diz que a mensagem está errada —
-      // por isso o código próprio, que o handler traduz em `queued` (e numa
-      // nova tentativa) em vez de `failed` quando a mensagem é da pessoa ou do
-      // agente; a que tem laço próprio (campanha, automação) segue `failed`,
-      // com este texto, e o laço dela reconhece o 429 (`ehLimiteDeVelocidade`):
-      //
-      //   - 131056 da Meta ("pace to ~10/min per recipient", changelog 28/08).
-      //     Chega como `code: "131056"` OU, na forma documentada do OpenAPI
-      //     v1.370.0, como `code: "platform_api_error"` com `platformError.code:
-      //     131056` e um `error` de texto livre. Ler só o primeiro deixava o
-      //     segundo virar `failed`;
-      //   - 429 do provedor (changelog 25/09): a conta foi limitada, e a
-      //     especificação diz "No message was sent" — tentar de novo não
-      //     duplica nada. O `Retry-After` vai carimbado (`[espera:Ns]`) para
-      //     quem reagenda respeitar.
+      // por isso o código próprio, que o handler traduz em `queued` (e numa …
       const codigoDaPlataforma = String(json?.platformError?.code ?? "");
       if (
         res.status === 429 ||
@@ -271,20 +161,7 @@ export const zernioAdapter: ChannelAdapter = {
     return { externalId: json?.data?.messageId ?? null };
   },
 
-  /**
-   * Manda uma definição aprovada — e, com ela, REABRE a janela de 24h.
-   *
-   * Vai por `POST /v1/inbox/conversations`, que é o endpoint de ABRIR conversa,
-   * e não pelo de mandar mensagem numa thread. É de propósito: fora da janela a
-   * thread antiga não aceita mais nada, e o provider trata "abrir com template"
-   * como o caminho único de reentrada. Quando já existe conversa com o mesmo
-   * destinatário, ele reaproveita em vez de duplicar (documentado no contrato
-   * dele) — por isso `providerConversationId` não entra no corpo.
-   *
-   * `templateParams` é uma LISTA na ordem dos `{{n}}`, não um objeto: é assim
-   * que a plataforma numera os valores, e mandar um mapa faria o segundo
-   * parâmetro virar o primeiro na hora em que alguém renomeasse uma chave.
-   */
+  /** Manda uma definição aprovada — e, com ela, REABRE a janela de 24h. */
   async sendTemplate(input: ChannelTenantScope & {
     beforeSend?: () => Promise<void>;
     sessionRef: string;
@@ -306,9 +183,7 @@ export const zernioAdapter: ChannelAdapter = {
     }
 
     // A ordem e o lugar de cada valor saem do CONTRATO conferido: cabeçalho,
-    // corpo e sufixo de link numa lista plana; imagem trocada em `headerMedia`;
-    // cupom em `templateButtonParams`. Sem contrato (modelo fora do espelho),
-    // só as chaves numéricas, em ordem numérica — ver `parametros-do-modelo.ts`.
+    // corpo e sufixo de link numa lista plana;
     const { templateParams: params, headerMedia, templateButtonParams } = parametrosDoParceiro(
       input.contrato ?? null,
       input.values,
@@ -342,9 +217,7 @@ export const zernioAdapter: ChannelAdapter = {
 
     if (!res.ok || json?.success === false) {
       const detalhe = json?.code ? `${json.code}: ${json.error ?? ""}` : (json?.error ?? res.statusText);
-      // O código da PLATAFORMA (131050, 132015…) vai marcado no texto: é ele que
-      // diz se a falha é desta pessoa ou do número inteiro, e quem lê a falha
-      // (a campanha) decide por ele — `codigoDaPlataforma` em `erro-da-plataforma.ts`.
+      // O código da PLATAFORMA (131050, 132015…) vai marcado no texto:
       const plataforma =
         json?.platformError?.code !== undefined ? ` [plataforma:${json.platformError.code}]` : "";
       throw new Error(`zernio_template_failed: ${res.status} ${detalhe}${plataforma}`.trim());
@@ -353,15 +226,7 @@ export const zernioAdapter: ChannelAdapter = {
     return { externalId: json?.data?.messageId ?? null };
   },
 
-  /**
-   * Baixa o anexo que o cliente mandou.
-   *
-   * A URL do provider é endpoint AUTENTICADO, não link público: buscá-la sem o
-   * Bearer devolve 401, e a plataforma descarta a mídia depois de um tempo,
-   * quando passa a devolver 400. Por isso o `zernioMediaFetchInit` existe desde
-   * que o canal entrou — e ficou sem um único chamador de produção, que é
-   * exatamente por que a mídia recebida aqui nunca virou bytes.
-   */
+  /** Baixa o anexo que o cliente mandou. */
   async fetchInboundMedia(input: ChannelTenantScope & {
     sessionRef: string;
     url: string;
@@ -375,24 +240,14 @@ export const zernioAdapter: ChannelAdapter = {
     if (!creds) throw new Error("zernio_not_configured: no credential to download the media.");
 
     // A URL do anexo vem do PAYLOAD do webhook, e este fetch leva a API key do
-    // tenant no Authorization. Sem guarda, um payload com
-    // `http://169.254.169.254/...` faz o servidor buscar metadado de nuvem —
-    // e, pior que o SSRF comum, ENTREGA a credencial ao host que o payload
-    // escolheu. O irmão WAHA resolve por construção
-    // (`lib/messaging/media/waha-source.ts`), descartando host e porta do
-    // payload; aqui não dá para reconstruir sobre uma base fixa porque o
-    // provedor pode servir mídia de outro host, então vale o par que o repo
-    // já usa em `lib/automation/actions/call-webhook.ts`: o textual recusa de
-    // graça o que dá (esquema, http em produção, literal IPv6, faixa privada)
-    // e o outro paga o DNS e julga o IP resolvido, fechando o rebinding.
+    // tenant no Authorization.
     assertSafeOutboundUrl(input.url);
     await assertDestinoResolvidoSeguro(new URL(input.url).hostname);
 
     const res = await fetch(input.url, zernioMediaFetchInit(creds.apiKey));
     if (!res.ok) {
       // 400 costuma ser mídia já descartada pela plataforma, e 401 credencial —
-      // desfechos diferentes, e o status no erro é o que distingue os dois para
-      // quem for investigar depois.
+      // desfechos diferentes, e o status no erro é o que distingue os dois para …
       throw new Error(`zernio_media_failed: ${res.status} ${res.statusText}`.trim());
     }
 
@@ -403,85 +258,7 @@ export const zernioAdapter: ChannelAdapter = {
     return { buffer, mime };
   },
 
-  /**
-   * Pergunta ao provedor se a conta ainda está de pé.
-   *
-   * ─── Por que este método faltava, e o que isso custava ─────────────────────
-   *
-   * Só o canal por QR o implementava. O cron de saúde faz
-   * `if (!adapter.checkHealth) continue` — então a sessão oficial era PULADA,
-   * sem log e sem contador, e `channel_sessions.status` só era escrito no
-   * momento de conectar. Resultado: chave revogada, número suspenso ou webhook
-   * sem assinatura viravam silêncio absoluto, para sempre, com a tela dizendo
-   * "conectado". O canal avisava dos eventos que o provedor empurra
-   * (`account.disconnected`, `number.suspended`); cego mesmo ele era para a
-   * falha CALADA, que é justamente a que ninguém percebe.
-   *
-   * ─── Perguntar pela CONTA não responde pela LINHA ──────────────────────────
-   *
-   * A primeira versão varria `GET /v1/accounts` e dava WORKING quando a conta
-   * aparecia na lista. Isso responde "a chave presta e a conta existe" — e a
-   * pergunta do cron é outra: "dá para enviar por este número AGORA?". As duas
-   * divergem no caso que mais importa, e a própria doc do provedor o nomeia:
-   * *"The OAuth token can be perfectly valid while Meta refuses to serve the
-   * phone-number object (for example after a phone-side coexistence
-   * disconnect), so `tokenStatus` alone is not a liveness signal for
-   * WhatsApp."* Alguém desliga o aparelho do lado de lá, a conta segue na
-   * lista, e o CRM diz "conectado" para um número que não entrega mais nada.
-   *
-   * `GET /v1/accounts/{id}/health` sonda o elo com a Meta na hora do pedido
-   * (`checkedAt` é sempre o agora, nunca cache). MEDIDO contra a API desta
-   * instalação, não lido da doc — que é a regra que o comentário anterior já
-   * seguia, e o motivo de ele registrar que o endpoint por id respondia 405 ao
-   * GET quando foi escrito. Hoje responde 200:
-   *
-   *   status: "healthy"
-   *   platformConnection: {"status":"connected","phoneStatus":"CONNECTED","metaError":null}
-   *
-   * ─── Os desfechos, e por que `unknown` não vira queda ──────────────────────
-   *
-   *   401/403        → a chave foi recusada. FAILED: a credencial existe e não
-   *                    vale mais — a falha calada que se procura.
-   *   404            → a conta sumiu do lado de lá. STOPPED. (O caminho existe:
-   *                    foi medido respondendo 200, então 404 aqui é sobre a
-   *                    CONTA, não sobre a rota.)
-   *   `disconnected` → a Meta recusou servir o objeto do número (Graph 100/33).
-   *                    FAILED, com o código dela no detalhe: é o que distingue
-   *                    "desligaram o aparelho" de "a chave venceu", e sem isso
-   *                    o operador lê "falhou" e não sabe o que fazer.
-   *   `unknown`      → a sonda não concluiu (timeout, erro transitório da Meta).
-   *                    A doc é explícita: *"not evidence either way"*. Então
-   *                    `reachable: false` e status NENHUM — o mesmo tratamento
-   *                    de uma oscilação de rede, que `julgarQueda` já absorve
-   *                    exigindo DUAS observações ruins seguidas. Traduzir
-   *                    "não sei" para "caiu" faria um soluço da Meta abrir aviso
-   *                    crítico, e aviso que grita à toa ensina a ignorar aviso.
-   *   sem o campo    → conta que não é WhatsApp, ou provedor que ainda não
-   *                    publicou a sonda. Cai no `status` geral em vez de falhar:
-   *                    campo ausente é ausência de informação, não más notícias.
-   *   qualquer outro → NÃO sabemos. `reachable: false`, sem status.
-   *
-   * ─── De pé, mas não inteiro (27/10/2026) ───────────────────────────────────
-   *
-   * Dois campos que a sonda traz e que esta leitura ignorava — e com eles
-   * ignorados, o número aparecia `WORKING` nos dois casos:
-   *
-   *   `platformConnection.inboundWebhookSubscribed: false`
-   *                  → a Meta diz que o provedor não assina o webhook de
-   *                    mensagens deste número: ele ENVIA e não RECEBE. `null` é
-   *                    "a Meta não informou" — não é evidência: não abre aviso e
-   *                    também não fecha o que está aberto (`defeitosSemMedida`).
-   *   `messagingRestriction` (na RAIZ — medido nesta instalação: `null` quando
-   *                    não há nada) → a plataforma recusou envio deste número
-   *                    com 131042 (pagamento), 131031 (conta bloqueada) ou 368
-   *                    (política). É observado nos envios, não sondado: atrasa
-   *                    uma mensagem em cada direção, e some quando uma mensagem
-   *                    volta a ser entregue.
-   *
-   * Os dois seguem `WORKING`, com o defeito no `detail` (`DETALHE_NAO_RECEBE`,
-   * `PREFIXO_ENVIO_RESTRITO`): barrar o envio seria pior, e quem avisa é a regra
-   * de `../health.ts`. O porquê inteiro está em `../defeito-do-numero.ts`.
-   */
+  /** Pergunta ao provedor se a conta ainda está de pé. */
   async checkHealth(
     input: ChannelTenantScope & { sessionRef: string },
   ): Promise<ChannelHealth> {

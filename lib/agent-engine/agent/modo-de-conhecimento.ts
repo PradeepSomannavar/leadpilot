@@ -1,30 +1,4 @@
-/**
- * MODO DE CONHECIMENTO DO AGENTE — `busca` (hoje) ou `leitura_direta` (#4133).
- *
- * O modo mora em `ai_agents.config.knowledge_mode` e é resolvido uma vez por
- * turno, em `agent-config.ts`. A decisão de QUAIS ferramentas de conhecimento o
- * turno monta fica AQUI, num lugar só e testável: a régua é a mesma do gate
- * histórico de `search_knowledge` (ferramenta que só sabe dizer "não tenho base"
- * não é neutra — gasta contexto e degrada a escolha do modelo).
- *
- * ─── As duas réguas ─────────────────────────────────────────────────────────
- *
- *   - `busca` (default, comportamento de HOJE): monta `search_knowledge` e nada
- *     mais. A remoção quando não há material é a MESMA de antes — lista de
- *     materiais vazia E ponteiro legado nulo.
- *   - `leitura_direta`: monta `ler_documento` e injeta o índice; `search_knowledge`
- *     NÃO entra (ela chamaria embedding — o ponto do pedido é justamente não
- *     precisar de uma segunda chave).
- *
- * ─── Leitura direta sem lista de materiais cai em `busca` ───────────────────
- *
- * O índice e o `ler_documento` trabalham por ID de material, e os ids vêm de
- * `ai_agent_versions.knowledge_source_ids`. Um agente que só tem o ponteiro
- * LEGADO (`active_kb_version_id`) não tem ids para o modelo citar: em vez de
- * ficar sem nenhuma ferramenta, ele mantém a busca de hoje. A direção da falha
- * é a mesma do resto do arquivo: nunca emudecer o conhecimento por schema ou
- * configuração incompleta.
- */
+/** MODO DE CONHECIMENTO DO AGENTE — `busca` (hoje) ou `leitura_direta` (#4133). */
 
 /** Os modos aceitos pelo config do agente (o Zod valida na borda — ver guardrails-schema). */
 export type ModoDeConhecimento = "busca" | "leitura_direta";
@@ -52,8 +26,7 @@ export interface PlanoDeConhecimentoDoTurno {
 
 /**
  * Lê `ai_agents.config.knowledge_mode` com a direção segura: valor ausente ou
- * fora do vocabulário cai em `busca` (o comportamento de hoje), nunca no modo
- * novo por acidente.
+ * fora do vocabulário cai em `busca` (o comportamento de hoje), nunca no modo …
  */
 export function lerModoDeConhecimento(config: unknown): ModoDeConhecimento {
   if (config === null || typeof config !== "object") return MODO_DE_CONHECIMENTO_PADRAO;
@@ -82,11 +55,7 @@ export function planejarConhecimentoDoTurno(
   return { modo, injetaIndice: false, montaLeitura: false, montaBusca: true };
 }
 
-/**
- * Remove as ferramentas de conhecimento que ESTE turno não deve ter. O turno
- * monta as duas e este gate decide — mesmo padrão do gate histórico de
- * `search_knowledge` (montada sempre, removida quando não há base).
- */
+/** Remove as ferramentas de conhecimento que ESTE turno não deve ter. */
 export function aplicarGateDasFerramentasDeConhecimento(
   ferramentas: object,
   ctx: ContextoDeConhecimentoDoTurno,

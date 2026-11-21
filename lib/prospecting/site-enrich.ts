@@ -1,17 +1,4 @@
-/**
- * Enriquecimento de sites pendentes (spec 24, §3.2).
- *
- * Quem chama (B2): o PREPARO AUTOMÁTICO do tick (`preparo.ts`), FORA do bloqueio
- * da organização e sob bloqueio próprio, e o botão "Verificar agora" (rota
- * `verificar_sites`). Recebe qualquer cliente que fale `query` — não exige um
- * `PoolClient` inteiro, porque cada gravação aqui é um merge atômico de UMA chave
- * (`data || jsonb_build_object('site', …)`) e não depende de transação nem de lock.
- * Respeita o `deadline` recebido.
- *
- * Fail-open: erro aqui nunca pausa campanha, muda `status` ou atrasa
- * `next_send_at`. Candidato não enriquecido tenta de novo no próximo tick;
- * provisório só volta à fila depois do intervalo mínimo entre tentativas.
- */
+/** Enriquecimento de sites pendentes (spec 24, §3.2). */
 import type pg from "pg";
 
 import { audit } from "@/lib/audit";
@@ -33,11 +20,7 @@ export interface ResumoEnriquecimento {
 
 /**
  * Enriquece candidatos sem veredito e reverifica os provisórios
- * (`provisorio=true`, abaixo de `LIMITE_TENTATIVAS` e com `verificado_em`
- * mais antigo que o intervalo mínimo), qualquer status (`new`,
- * `queued` e `sent` — os já abordados ganham auditoria para a retomada).
- * Definitivo nunca é sobrescrito. Audita `prospecting.site_enriched` só quando
- * houve efeito.
+ * (`provisorio=true`, abaixo de `LIMITE_TENTATIVAS` e com `verificado_em` …
  */
 export async function enriquecerSitesPendentes(
   db: Pick<pg.PoolClient, "query">,
@@ -52,9 +35,7 @@ export async function enriquecerSitesPendentes(
   let curados = 0;
   try {
     // Cura das linhas ÓRFÃS: sem `website` não há rede a fazer, mas elas
-    // também nunca passam pelo select de baixo (que exige website não-nulo).
-    // Medido na VPS: 116 linhas assim ficavam em "A verificar" para sempre.
-    // O veredito sem-site é determinístico: um UPDATE em lote resolve todas.
+    // também nunca passam pelo select de baixo (que exige website não-nulo). …
     const semSite = vereditoPuro(null, new Date().toISOString());
     if (semSite) {
       const curadas = await db.query(
@@ -112,8 +93,7 @@ export async function enriquecerSitesPendentes(
     classes["sem-site"] = (classes["sem-site"] ?? 0) + curados;
   }
   if (rows.length === 0 || Date.now() >= deadline) {    // A cura em lote pode ter rodado MESMO sem linha de rede: o resumo precisa
-    // dela (o botão mostra "N verificadas") — o early return antigo devolvia 0
-    // e o operador via trabalho feito sem número.
+  // dela (o botão mostra "N verificadas") — o early return antigo devolvia 0 …
     if (enriquecidos > 0) {
       void audit({
         action: "prospecting.site_enriched",

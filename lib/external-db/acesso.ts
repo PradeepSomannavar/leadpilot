@@ -1,15 +1,6 @@
 /**
  * Abre o acesso ao banco externo para uma leitura: carrega a conexão (com a
- * organização no filtro), revalida o destino contra a guarda de rede e devolve o
- * dialeto de leitura da conexão (que embrulha o pool e aplica a lista de fontes liberadas), escolhido pelo motor da conexão (registro de drivers).
- *
- * ─── Por que a guarda roda AQUI, e não só no cadastro ───────────────────────
- *
- * Um host pode ter sido cadastrado quando resolvia para um IP público e, depois,
- * passar a resolver para `127.0.0.1` (DNS rebinding) — ou o dono pode ter
- * apontado para um nome que só existe dentro da rede. Validar apenas no POST
- * deixaria a janela aberta entre o cadastro e o primeiro SELECT. Toda leitura
- * passa por aqui, então a guarda é sempre reavaliada no momento de abrir o pool.
+ * organização no filtro), revalida o destino contra a guarda de rede e devolve o …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -33,9 +24,7 @@ export async function abrirAcesso(
   connectionId: string,
 ): Promise<Acesso> {
   // A porta de saída que o doc 37 manda fechar é ESTA: abrir conexão com o
-  // banco de outro sistema. Toda leitura passa por aqui — as rotas e as
-  // ferramentas do agente —, então o módulo desligado recusa aqui também, e
-  // nenhum caminho novo precisa lembrar de perguntar.
+  // banco de outro sistema.
   if (!(await moduloLigado(admin, "banco_externo"))) return { ok: false, motivo: "modulo_desligado" };
 
   const leitura = await carregarConexao(admin, organizationId, connectionId);
@@ -43,8 +32,7 @@ export async function abrirAcesso(
 
   const alvo = await validarHostDeBanco(leitura.conexao.host);
   // "Bloqueado" e "não resolveu" são coisas diferentes para quem lê: a primeira
-  // pede trocar o host, a segunda pode ser DNS indisponível agora. O código da
-  // resposta carrega essa diferença.
+  // pede trocar o host, a segunda pode ser DNS indisponível agora.
   if (!alvo.ok) {
     return {
       ok: false,

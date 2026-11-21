@@ -1,27 +1,6 @@
 import type { SocialMessage } from "../social/parser";
 import { ehCanalDeConversa } from "@/lib/channels/canais-de-conversa";
-/**
- * Ingestão do canal intermediado: webhook → contato, conversa, mensagem.
- *
- * A leitura do payload é do módulo puro ao lado (`./webhook.ts`); aqui moram os
- * EFEITOS. A separação não é estética: o que decide (isto é mensagem? de quem?)
- * dá para provar sem banco, e o que escreve fica pequeno o bastante para caber
- * na cabeça.
- *
- * ─── O que este módulo existe para gravar ───────────────────────────────────
- *
- * `conversations.provider_conversation_id`. Sem ele o envio livre não funciona,
- * porque o endereço deste canal não se deriva do contato — e é AQUI, e só aqui,
- * que ele chega. Uma ingestão que grava a mensagem e esquece a thread deixa o
- * inbox mostrando a conversa e o operador sem conseguir responder.
- *
- * ─── Idempotência ───────────────────────────────────────────────────────────
- *
- * O provider reentrega quando não recebe 200 — e reentrega o MESMO evento. A
- * chave é `(organization_id, external_id)` no INSERT da mensagem, com captura
- * do `23505`, exatamente como o canal por QR faz. Sem isso, uma retentativa
- * duplica a mensagem no inbox do cliente.
- */
+/** Ingestão do canal intermediado: webhook → contato, conversa, mensagem. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -59,12 +38,7 @@ export interface ZernioIngestResult {
   messageId?: string;
   /** Por que foi ignorado — vai para o log, e é o que se lê quando "sumiu". */
   reason?: string;
-  /**
-   * A mensagem ENTROU, mas a pausa da IA não foi garantida (#534). O motivo é
-   * nomeado (`corrida_persistente`, `conversa_inexistente`, …) e a falha também
-   * vai para o audit: a ingestão não pode dizer "ingested" limpo quando a IA
-   * pode falar por cima do atendente.
-   */
+  /** A mensagem ENTROU, mas a pausa da IA não foi garantida (#534). */
   pausaDaIANaoGravada?: MotivoDaPausaNaoGravada;
 }
 
@@ -86,11 +60,6 @@ function avisarPausaNaoGravada(falha: FalhaDaPausa): Promise<void> {
 /**
  * Identidade → `wa_identity`, o mesmo vocabulário que o canal por QR já usa
  * (`phone:+E164` | `lid:<digits>`).
- *
- * O BSUID vira `lid:` de propósito: é a mesma NATUREZA de identificador — um id
- * opaco da plataforma que não é telefone — e reusar o prefixo faz o contato ser
- * o mesmo contato quando a pessoa aparece pelos dois canais. Inventar um
- * terceiro prefixo criaria dois contatos para uma pessoa só.
  */
 export function waIdentityFrom(identity: ZernioIdentity): string | null {
   if (!identity.anchor) return null;
@@ -99,13 +68,7 @@ export function waIdentityFrom(identity: ZernioIdentity): string | null {
     : `lid:${identity.anchor.value}`;
 }
 
-/**
- * Grava um evento já lido e autenticado.
- *
- * Recebe o `channel_session_id` resolvido pela rota (que é quem conhece o
- * token): este módulo não descobre de quem é o webhook, só escreve o que já se
- * sabe de quem é.
- */
+/** Grava um evento já lido e autenticado. */
 export async function ingestZernioInbound(
   admin: SupabaseClient,
   input: {
@@ -115,9 +78,7 @@ export async function ingestZernioInbound(
     socialMessage?: SocialMessage;
     /**
      * Quem chama é o reprocessamento de uma entrada aceita: a linha do arquivo
-     * não terminou, então um `duplicate` pode ser ingestão interrompida depois
-     * do INSERT. A entrada ao vivo não passa isto: lá o `duplicate` é reentrega,
-     * e a primeira entrega pode estar com os efeitos em curso.
+     * não terminou, então um `duplicate` pode ser ingestão interrompida depois …
      */
     retomada?: boolean;
   },
@@ -125,13 +86,11 @@ export async function ingestZernioInbound(
   const lida = input.socialMessage ?? parseZernioInbound(input.payload);
   if (!lida) return { status: "ignored", reason: "evento_sem_interesse" };
   // O pino do WhatsApp traz as coordenadas no próprio evento (`metadata.location`);
-  // aqui ele só ganha o endereço aproximado. Sem elas, a busca pela API é da nova
-  // busca do pino, fora desta requisição. Rede social não manda pino.
+  // aqui ele só ganha o endereço aproximado.
   const msg = input.socialMessage ? lida : await completarLocalizacao(admin, input.organizationId, lida);
 
   // Evento de DESFECHO: a mensagem já existe (ou nem é nossa). Só atualiza o
-  // status — inserir aqui criaria uma segunda linha para a mesma mensagem, uma
-  // por transição de estado.
+  // status — inserir aqui criaria uma segunda linha para a mesma mensagem, uma …
   if (msg.kind === "status") {
     const { data } = await admin
       .from("messages")
@@ -154,13 +113,8 @@ export async function ingestZernioInbound(
       : { status: "ignored", reason: "mensagem_desconhecida" };
   }
 
-  // ── O NÚMERO INTERNO DE AVISOS NÃO VIRA ATENDIMENTO ─────────────────────
-  //
   // Antes da resolução pela thread E do upsert do contato — os DOIS caminhos
-  // criam conversa, e é o nascimento dela que dispara o pedido de rodízio pelo
-  // banco. Só o ramo do telefone é alcançável aqui: a âncora opaca deste canal
-  // é do provedor, não o identificador de privacidade do WhatsApp, e casar por
-  // ela exigiria um segundo campo na configuração sem consumidor nenhum hoje.
+  // criam conversa, e é o nascimento dela que dispara o pedido de rodízio pelo …
   if (
     await consumirRespostaDoSuporteNoWhatsApp(admin, {
       organizationId: input.organizationId,
@@ -178,19 +132,8 @@ export async function ingestZernioInbound(
     return { status: "ignored", reason: "numero_interno_de_aviso" };
   }
 
-  // ─── A THREAD é a prova de identidade, e vem ANTES da âncora ─────────────
-  //
   // O provider dá um id próprio à conversa. Se já existe uma com esse id, é a
-  // MESMA pessoa — ele acabou de dizer isso. Perguntar de novo "quem é?" pela
-  // âncora abre espaço para divergência, e ela apareceu em produção:
-  //
-  //   contato A: phone:+595982857447        ← criado pelo evento de SAÍDA
-  //   contato B: lid:PY.1383674957068636    ← criado pelo evento de ENTRADA
-  //
-  // Mesma pessoa, dois contatos, duas conversas — porque a entrada traz o BSUID
-  // (âncora preferida) e a saída só traz o telefone do participante. Resolver
-  // pela thread primeiro fecha isso na origem, e de quebra deixa a ingestão
-  // imune a qualquer identidade nova que o provider invente depois.
+  // MESMA pessoa — ele acabou de dizer isso.
   const existente = await conversaPelaThread(
     admin,
     input.organizationId,
@@ -202,10 +145,7 @@ export async function ingestZernioInbound(
     let pausaDaIANaoGravada: MotivoDaPausaNaoGravada | undefined;
     if (input.socialMessage) {
       // A plataforma vai CRUA para uma coluna com CHECK. Num clone cujo banco
-      // ainda não conhece esta rede, o INSERT volta 23514 — e como o provedor
-      // REENTREGA o webhook, isso vira 500 eterno, com a tela mostrando a conta
-      // ligada e a conversa nunca aparecendo. Recusar aqui troca o laço infinito
-      // por uma linha de log que diz o nome da rede e o que falta.
+      // ainda não conhece esta rede, o INSERT volta 23514 — e como o provedor …
       if (!ehCanalDeConversa(input.socialMessage.platform)) {
         logger.error("zernio: rede sem canal correspondente no banco — conversa não atualizada", {
           organization_id: input.organizationId,
@@ -231,12 +171,6 @@ export async function ingestZernioInbound(
       eco: ecoNaExistente,
     });
     // O telefone pode chegar agora e faltar no contato — vale gravar.
-    //
-    // (#3315) E vale AVISAR: a ficha que estava sem número passou a ter um, que é
-    // exatamente a transição que `contact.phone_added` nomeia. O `select("id")`
-    // não é decoração — é ele que prova que ESTA gravação foi a que preencheu
-    // (o filtro `.is("phone_number", null)` recusa a ficha que já tinha número, e
-    // o dublê que só conta a chamada diria "emitiu" para os dois casos).
     if (msg.identity.phone) {
       const telefone = canonicalPhoneBR(msg.identity.phone);
       const { data: afetadas } = await admin
@@ -371,13 +305,7 @@ export async function ingestZernioInbound(
   }
 
   // SAÍDA feita por fora do CRM = uma pessoa respondeu o cliente à mão (celular,
-  // outra plataforma na mesma conta). A IA para nesta conversa. O eco do nosso
-  // próprio envio já saiu como `"duplicate"` acima. NÃO mexe na origem do lead.
-  //
-  // A TRANSMISSÃO do provedor não é pessoa nenhuma: é a campanha mandando a
-  // lista de uma vez (migration 0712). Medido em 16/10/2026: sem esta exceção,
-  // cada número novo da lista ficava com a IA calada pelo prazo do atendimento
-  // manual — justamente quando as respostas chegam juntas.
+  // outra plataforma na mesma conta). A IA para nesta conversa.
   let pausaDaIANaoGravada: MotivoDaPausaNaoGravada | undefined;
   if (msg.direction === "outbound" && !ehDeTransmissao(msg)) {
     // #534: sem `avisar`, a falha da pausa viraria um `false` que ninguém lê.
@@ -415,23 +343,6 @@ async function desfechoDaDuplicata(
 /**
  * A mensagem gravada cuja ingestão parou no meio: o processo morreu depois do
  * INSERT, e o `23505` da repetição não diz se os efeitos rodaram.
- *
- * ─── O marco é o pedido de despacho ────────────────────────────────────────
- *
- * `ai_agent.dispatch_requested` é o último efeito com consequência na ordem de
- * `pos-entrada.ts`, então a presença dele com esta mensagem diz que o resto
- * veio antes, e rodar de novo daria um segundo turno. Sem ele, os efeitos rodam
- * outra vez: contato pessoal, número interno e canal desativado nunca despacham
- * e chegam aqui sempre, mas neles a repetição só refaz o que é idempotente
- * (opt-out, primeiro toque, negócio por contato).
- *
- * O carimbo tem régua própria porque soma a não lida: só roda se a conversa
- * ainda não chegou à hora desta mensagem. Uma mensagem mais nova que já carimbou
- * deixa a não lida um a menos, que é o lado certo do erro.
- *
- * Só ENTRADA: saída duplicada é o eco do nosso envio, e não há como separá-la
- * da saída pelo celular interrompida. O que falhar aqui lança e a linha segue
- * pendente. `false` = não havia o que retomar.
  */
 async function retomarEfeitosDaEntrada(
   admin: SupabaseClient,
@@ -480,8 +391,7 @@ async function retomarEfeitosDaEntrada(
 
 /**
  * O marco de `retomarEfeitosDaEntrada`: esta mensagem já pediu o despacho do
- * agente? O reprocessamento usa a mesma régua na linha que passou da janela.
- * Lança se a leitura falhar.
+ * agente? O reprocessamento usa a mesma régua na linha que passou da janela. …
  */
 export async function despachoJaPedido(
   admin: SupabaseClient,
@@ -503,11 +413,7 @@ export async function despachoJaPedido(
 
 /**
  * O contato já cadastrado desta mensagem, sem criar nada: pela thread, depois
- * pelo telefone. `null` = ninguém no CRM para esta pessoa. Lança se a leitura da
- * thread falhar.
- *
- * ponytail: sem busca por `wa_lid`. A âncora opaca nasce neste canal, então quem
- * a tem já tem a thread; contato só com âncora em OUTRA thread e sem telefone fica de fora.
+ * pelo telefone. `null` = ninguém no CRM para esta pessoa.
  */
 export async function contatoConhecidoDaEntrada(
   admin: SupabaseClient,
@@ -525,21 +431,7 @@ export async function contatoConhecidoDaEntrada(
   return contato ? { contactId: contato.id, conversationId: null } : null;
 }
 
-/**
- * Os efeitos de negócio da mensagem que acabou de entrar.
- *
- * Delega no passo COMPARTILHADO (`lib/channels/pos-entrada.ts`) em vez de
- * reimplementar: opt-out, nascimento do lead e despacho do agente são regra do
- * produto, não característica deste transporte. Foi exatamente a cópia privada
- * dentro do outro ingest que fez este canal ficar sem os três.
- *
- * Chamada nos DOIS caminhos de inserção — thread conhecida e âncora. Chamar só
- * num deles deixaria a maioria das mensagens sem efeito, que é a forma mais
- * cara de "consertar" isto pela metade.
- *
- * Só para ENTRADA: o eco de um envio nosso (ou do celular do operador) não pede
- * para sair, não abre demanda e não acorda o agente.
- */
+/** Os efeitos de negócio da mensagem que acabou de entrar. */
 async function efeitosDaEntrada(
   admin: SupabaseClient,
   input: {
@@ -556,9 +448,7 @@ async function efeitosDaEntrada(
   if (msg.direction !== "inbound") return;
 
   // O `referral` do webhook oficial é o caminho CONFIÁVEL de atribuição —
-  // documentado pela plataforma, ao contrário do best-effort do WAHA. Mesma
-  // regra de primeiro-toque: `estamparAtribuicaoDoContato` só grava se o
-  // contato ainda não tem `ad_platform`.
+  // documentado pela plataforma, ao contrário do best-effort do WAHA.
   const atribuicao = extrairAtribuicaoMeta(msg.referral);
   if (atribuicao) await estamparAtribuicaoDoContato(admin, input.organizationId, contactId, atribuicao);
 
@@ -578,36 +468,7 @@ async function efeitosDaEntrada(
   });
 }
 
-/**
- * Carimba a conversa com o que acabou de chegar.
- *
- * ─── O que faltava, e o que isso quebrava ──────────────────────────────────
- *
- * Esta chamada não existia neste canal. Os outros dois a fazem; eu escrevi este
- * ingest e a omiti. Medido em produção: conversa com CINCO mensagens do cliente
- * e `last_inbound_at` NULL.
- *
- * O estrago não é cosmético, porque `last_inbound_at` é a fonte da janela de
- * 24h:
- *
- *   - o selo dizia "o cliente nunca escreveu" numa conversa em que ele acabara
- *     de escrever, e o composer barrava o envio por um motivo falso;
- *   - o guardrail do agente calcula a janela do MESMO campo, então o assistente
- *     tratava toda conversa deste canal como fechada e nunca respondia texto
- *     livre — inclusive dentro da janela;
- *   - `unread_count_for_assignee` nunca subia, então o contador de não lidas da
- *     lista ficava em zero mesmo com mensagem nova.
- *
- * Três sintomas sem relação aparente, uma linha ausente.
- *
- * Não carimba no `duplicate`: a reentrega é a MESMA mensagem, e somar de novo
- * inflaria o contador de não lidas a cada reenvio do provider. A exceção é o
- * reprocessamento, com a régua de `retomarEfeitosDaEntrada`.
- *
- * ⚠️ A FALHA DEIXOU DE SER SÓ `logger.warn`, que some no próximo restart do
- * contêiner. O destino agora é o mesmo dos outros canais — uma linha em
- * `event_log` —, e quem decide isso é `lib/channels/marcar-conversa.ts`.
- */
+/** Carimba a conversa com o que acabou de chegar. */
 async function marcarConversa(
   admin: SupabaseClient,
   organizationId: string,
@@ -620,25 +481,14 @@ async function marcarConversa(
     direction: msg.direction,
     preview: (msg.text ?? "").slice(0, 200),
     // `sentAt` do provider quando existe: a ordem da lista e o cálculo da janela
-    // têm que usar a hora em que o cliente ESCREVEU, não a hora em que o webhook
-    // chegou — numa reentrega atrasada as duas diferem por horas.
+    // têm que usar a hora em que o cliente ESCREVEU, não a hora em que o webhook …
     at: msg.sentAt ?? new Date().toISOString(),
     canal: "zernio",
   });
 
 }
 
-/**
- * Pede a persistência dos bytes do anexo.
- *
- * Mesmo evento e mesmo payload que o canal por QR emite — o consumidor é o
- * único (`workers/media-persist-worker.ts`), e um payload diferente por canal
- * faria o worker adivinhar de quem veio.
- *
- * Best-effort: a mensagem já está gravada e visível. Derrubar a ingestão aqui
- * devolveria 500 ao provider, que reenviaria tudo — trocaria uma mídia
- * faltando por uma tempestade de reentregas.
- */
+/** Pede a persistência dos bytes do anexo. */
 async function pedirPersistenciaDaMidia(
   admin: SupabaseClient,
   organizationId: string,
@@ -679,8 +529,7 @@ async function conversaPelaThread(
     .eq("provider_conversation_id", providerConversationId)
     .maybeSingle();
   // PGRST116 = mais de uma conversa nesta thread (o índice não é único): não é
-  // falha de banco, e a resolução pela âncora segue valendo. Qualquer outro erro
-  // lança: engolido, cairia nas RPCs abaixo e criaria um segundo contato.
+  // falha de banco, e a resolução pela âncora segue valendo.
   if (error && error.code !== "PGRST116") throw new Error(`zernio_thread_lookup_failed: ${error.message}`);
   const row = data as { id: string; contact_id: string | null } | null;
   return row?.contact_id ? { id: row.id, contact_id: row.contact_id } : null;
@@ -705,10 +554,7 @@ async function upsertContact(
       : null;
 
   // Reusa a RPC do canal por QR: ela já resolve a corrida de dois webhooks
-  // simultâneos numa transação, e escrever um segundo upsert seria criar um
-  // segundo lugar onde a mesma corrida pode voltar.
-  // p_phone também no kind lid: senão a captação (contato só com número) vira
-  // um segundo cadastro quando o WhatsApp chega com BSUID.
+  // simultâneos numa transação, e escrever um segundo upsert seria criar um …
   const { data, error } = await admin.rpc("fn_upsert_wa_contact", {
     p_org: organizationId,
     p_kind: kind,
@@ -724,29 +570,6 @@ async function upsertContact(
   if (!contactId) return null;
 
   // O telefone entra MESMO quando a âncora é o id opaco.
-  //
-  // A âncora certa é o BSUID (sobrevive a trocar de número), mas o payload
-  // traz os DOIS — e a RPC só grava `phone_number` quando o `kind` é phone.
-  // Descartá-lo custou caro: o contato ficava sem número, o envio parava em
-  // `missing_phone_number`, e a tela não tinha o que mostrar ao atendente que
-  // precisa saber com quem está falando.
-  //
-  // `is null` no filtro: só preenche o que está vazio. Sobrescrever apagaria
-  // uma correção feita à mão na tela por um valor que a plataforma pode mandar
-  // diferente entre eventos.
-  //
-  // (#3315) O mesmo filtro é o CRITÉRIO da emissão de `contact.phone_added`: o
-  // `select("id")` diz se a gravação casou linha, isto é, se o contato estava
-  // MESMO sem número até agora. Sem validar isso, emitir aqui seria disparar a
-  // regra numa troca de número — que não é "ganhar" nenhum.
-  //
-  // E não há disparo em dobro com o `emit_event` que a própria RPC
-  // (`fn_upsert_wa_contact`, #3315) faz: quando ela preenche a ficha vazia, este
-  // `update` já não casa linha nenhuma e não emite; quando ela não preenche (ou
-  // `kind` é lid), quem preenche é este update, e só ele emite.
-  // Achada pelo EXTRA (`contact_phones`): o número não é o principal da ficha, e
-  // gravá-lo aqui o promoveria a principal — o banco recusaria com 23505 e a
-  // ingestão cairia. Ficha dona de extra sem principal é caso raro; não grava.
   if (msg.identity.phone && !existente?.achado_pelo_extra) {
     const telefone = canonicalPhoneBR(msg.identity.phone);
     const { data: afetadas } = await admin
@@ -787,22 +610,6 @@ async function upsertConversation(
   const conversationId = data as string;
 
   // A thread do provider, que é o motivo deste módulo existir.
-  //
-  // Gravada SEMPRE, sem condição. A primeira versão tinha um
-  // `.neq("provider_conversation_id", ...)` para "só escrever se mudou" — e
-  // isso QUEBROU exatamente o que este módulo existe para fazer:
-  //
-  //   em SQL, `NULL <> 'valor'` é NULL, não TRUE.
-  //
-  // Conversa recém-criada tem a coluna NULL, então o `neq` nunca a alcançava e
-  // o update não pegava linha nenhuma. Medido em produção: o webhook respondia
-  // `{"status":"ingested"}` e a coluna ficava `null` — a mensagem aparecia no
-  // inbox e responder era impossível.
-  //
-  // O teste com dublê não pegou porque o fake tratava `.neq()` como no-op:
-  // afirmava que o `update` foi CHAMADO com o payload certo, que era verdade, e
-  // não que ele tivesse casado alguma linha. Escrever sempre é uma escrita a
-  // mais por mensagem e zero condições sutis para errar.
   await admin
     .from("conversations")
     .update({ provider_conversation_id: input.providerConversationId })
@@ -827,9 +634,7 @@ async function insertMessage(
   const temAnexo = msg.attachments.length > 0;
   const primeiro = msg.attachments[0];
   // O anúncio DESTA mensagem, quando ela nasceu de um clique. O contato guarda
-  // só o primeiro (primeiro toque, em `efeitosDaEntrada`); sem este rastro, quem
-  // volta por OUTRO anúncio aparece na conversa como se viesse do antigo.
-  // Só na entrada: eco de saída não vem de clique de ninguém.
+  // só o primeiro (primeiro toque, em `efeitosDaEntrada`);
   const anuncio =
     msg.direction === "inbound" ? metadataDoAnuncio(extrairAtribuicaoMeta(msg.referral)) : {};
 
@@ -841,49 +646,20 @@ async function insertMessage(
       contact_id: input.contactId,
       channel_session_id: input.channelSessionId,
       external_id: msg.externalId,
-      // ─── Por que a SAÍDA também entra ──────────────────────────────────
-      //
       // A primeira versão descartava tudo que era `outgoing`, para não duplicar
-      // os envios do próprio CRM. O efeito colateral custou caro: mensagem
-      // mandada do celular do operador, ou por outra plataforma ligada à mesma
-      // conta, NUNCA aparecia — e o histórico do cliente ficava pela metade sem
-      // nada avisando.
-      //
-      // A duplicação que se temia já estava resolvida por outro lado: o
-      // `unique (organization_id, external_id)` devolve 23505 no eco do nosso
-      // próprio envio, e o chamador lê isso como "duplicate", não como erro.
+      // os envios do próprio CRM. O efeito colateral custou caro:
       direction: msg.direction,
-      // ─── Toda linha nascida do webhook veio de FORA do CRM ──────────────
-      //
       // O default da coluna é `'crm'`, e ele mente aqui: quem passou por este
-      // arquivo chegou pelo webhook do provider, não pelo composer. O canal por
-      // QR já carimba `external_device` no mesmo lugar.
-      //
-      // Não é cosmético. As três funções de fricção contam SÓ
-      // `external_device`, então sem este campo o painel lia "zero atendimento
-      // por fora" neste número — mesmo com o operador respondendo o dia inteiro
-      // pelo celular. E `removerEcoDoProprioEnvio` filtra por este valor: sem
-      // ele, o eco do nosso próprio envio escapa da rede e vira linha
-      // duplicada na tela.
+      // arquivo chegou pelo webhook do provider, não pelo composer.
       sent_via: eco ? "automation" : "external_device",
       status: msg.direction === "outbound" ? (msg.status ?? "sent") : "delivered",
       type: eco ? "template" : temAnexo ? tipoDoAnexo(primeiro?.type) : msg.location ? "location" : "text",
       // O pino vira link do mapa no corpo: é o que o agente lê e o que a
       // prévia da conversa mostra. As coordenadas ficam no metadata para a tela.
-      //
-      // O eco da transmissão chega com "[Template: nome]" no lugar do texto: o
-      // que a pessoa leu é o modelo congelado no destinatário, e é ele que o
-      // agente precisa ver quando a resposta chegar.
       body: eco?.corpo ?? (msg.location ? corpoDaLocalizacao(msg.location) : msg.text),
       ...(eco ? { template_name: eco.modelo, template_language: eco.idioma } : {}),
       // A URL do anexo NÃO é pública: é endpoint autenticado do provider, e a
-      // plataforma descarta a mídia depois de um tempo. Ela é PONTEIRO, não
-      // conteúdo — e é por isso que grava aqui e o worker baixa os bytes já.
-      //
-      // Antes esta linha guardava os anexos só no `metadata`, e `media_url`
-      // ficava nulo: o worker de persistência saía com "no media_url" e a
-      // mídia do cliente virava linha sem bytes. O atendente via "imagem" sem
-      // imagem — e como ele responde à mão, era o pior defeito do canal.
+      // plataforma descarta a mídia depois de um tempo.
       ...(temAnexo && primeiro?.url
         ? { media_url: primeiro.url, media_mime: mimeDoAnexo(primeiro.type) }
         : {}),
@@ -903,9 +679,7 @@ async function insertMessage(
     .maybeSingle();
 
   // 23505 = unique violation em (organization_id, external_id). É o desfecho
-  // ESPERADO de uma reentrega, não um erro: o provider reenvia quando não
-  // recebe 200, e tratar isto como falha faria a rota devolver 500 e ele
-  // reenviar de novo, para sempre.
+  // ESPERADO de uma reentrega, não um erro:
   if (error?.code === "23505") return "duplicate";
   if (error || !data) throw new Error(`zernio_ingest_insert_failed: ${error?.message ?? "no id"}`);
 
@@ -933,13 +707,7 @@ async function ecoDeTransmissao(
   });
 }
 
-/**
- * Dica de mime a partir do tipo declarado no webhook.
- *
- * DICA, não verdade: quem manda é o `content-type` da resposta ao baixar. Serve
- * para a tela ter o que mostrar antes de os bytes chegarem, e para o caso em
- * que o provider não devolve o cabeçalho.
- */
+/** Dica de mime a partir do tipo declarado no webhook. */
 function mimeDoAnexo(tipo: string | undefined): string | null {
   switch (tipo) {
     case "image":
@@ -969,18 +737,7 @@ function tipoDoAnexo(tipo: string | undefined): string {
   }
 }
 
-/**
- * Aplica a edição ou o apagamento numa mensagem que JÁ existe.
- *
- * Não cria linha: uma edição de mensagem que nunca chegou não deve inventar uma
- * conversa do nada, com um texto sem nada antes dele. Devolve `"sem_alvo"`, que
- * é informação — não erro —, e a rota segue respondendo 200.
- *
- * O corpo é sobrescrito e o original não é guardado: o que o CRM mostra tem que
- * ser o que o cliente vê agora. E a linha apagada continua existindo, com
- * `revoked_at`: removê-la levaria junto o contexto das vizinhas e o histórico
- * de quem atendeu.
- */
+/** Aplica a edição ou o apagamento numa mensagem que JÁ existe. */
 export async function aplicarEdicaoZernio(
   admin: SupabaseClient,
   organizationId: string,
@@ -991,8 +748,7 @@ export async function aplicarEdicaoZernio(
     edicao.tipo === "deleted"
       ? { revoked_at: agora }
       : // Edição sem corpo novo não zera o texto: seria trocar a versão velha
-        // (útil) por um vazio (inútil), e o evento sem corpo é justamente o
-        // caso em que não sabemos o texto novo.
+      // (útil) por um vazio (inútil), e o evento sem corpo é justamente o …
         edicao.body !== null
         ? { body: edicao.body, edited_at: agora }
         : { edited_at: agora };
@@ -1015,11 +771,7 @@ async function upsertSocialContact(
   name: string | null,
 ): Promise<string> {
   // Contato FUNDIDO não é alvo: ele aponta para o vencedor da fusão, e
-  // escrever nele é escrever num cadastro que ninguém mais lê — o mesmo motivo
-  // de `contato-por-telefone`. Aqui a guarda ainda evita um segundo defeito: o
-  // índice único é PARCIAL (`where ... and is_merged_into is null`), então duas
-  // linhas com a mesma identidade — uma mesclada, uma viva — são estado
-  // legítimo, e sem o filtro o `.maybeSingle()` estoura.
+  // escrever nele é escrever num cadastro que ninguém mais lê — o mesmo motivo …
   const { data: existing, error: readError } = await admin
     .from("contacts")
     .select("id")
@@ -1058,23 +810,7 @@ async function upsertSocialContact(
   return data.id as string;
 }
 
-/**
- * A HORA do desfecho — `delivered_at` e `read_at` — e não só o estado.
- *
- * O canal oficial direto já carimbava as duas (`lib/channels/meta/status-update.ts`);
- * por aqui só o `status` mudava, e as colunas ficavam nulas para sempre: a
- * conversa mostrava o tique certo, mas "quanto o cliente demorou para ler" não
- * tinha como ser medido. Medido numa instalação real (24/09/2026): 41 mensagens
- * entregues no dia, nenhuma com `delivered_at`.
- *
- * Cada coluna é gravada UMA vez (`is null`): o primeiro evento que a alcança é o
- * que vale. Por isso é um update à parte do de `status` — aquele recusa rebaixar
- * `read` para `delivered`, e um `delivered` atrasado ainda precisa carimbar a
- * entrega. Um `read` sem `delivered` antes (a ordem do webhook não é garantida)
- * carimba as duas com a mesma hora: quem leu, recebeu.
- *
- * Best-effort: o carimbo é métrica; falhar aqui não pode derrubar a ingestão.
- */
+/** A HORA do desfecho — `delivered_at` e `read_at` — e não só o estado. */
 async function carimbarHoraDoDesfecho(
   admin: SupabaseClient,
   input: { organizationId: string; channelSessionId: string },

@@ -1,18 +1,4 @@
-/**
- * A ORDEM QUE A TABELA DE CAMPANHAS LEMBRA — por navegador (#4480, item 4 da #3911).
- *
- * O critério morava num `useState` que nascia em `ORDEM_PADRAO`: trocar de aba,
- * recarregar ou desmontar a tabela devolvia "Mais recentes" a quem prefere
- * "Ativas primeiro". É preferência de LEITURA, não dado do sistema — e o
- * precedente da casa para isso é `localStorage`, como o grupo fechado do menu
- * lateral (`components/shell/Sidebar.tsx`) e os filtros do Inbox
- * (`lib/inbox/filtros-lembrados.ts`). Nada de coluna de preferência: a issue
- * deixou o servidor explicitamente fora de escopo.
- *
- * A leitura NUNCA confia no valor gravado: storage é território de outra versão
- * do produto (ou de quem abriu o DevTools), então valor desconhecido, JSON
- * quebrado e storage bloqueado caem todos na ordem padrão.
- */
+/** A ORDEM QUE A TABELA DE CAMPANHAS LEMBRA — por navegador (#4480, item 4 da #3911). */
 import { ORDEM_PADRAO, type CriterioDeOrdenacao } from "./tabela-de-campanhas";
 
 export const CHAVE_DA_ORDEM = "meta-ads:ordem-das-campanhas:v1";
@@ -21,12 +7,7 @@ const CRITERIOS: readonly CriterioDeOrdenacao[] = ["mais_recentes", "mais_antiga
 
 type Armazenamento = Pick<Storage, "getItem" | "setItem">;
 
-/**
- * O `window.localStorage` do navegador, ou `null` onde ele não existe.
- *
- * O getter da propriedade LANÇA (`SecurityError`) quando o navegador bloqueia
- * armazenamento — por isso a guarda é aqui, e não no chamador.
- */
+/** O `window.localStorage` do navegador, ou `null` onde ele não existe. */
 export function armazenamentoLocal(): Armazenamento | null {
   try {
     return window.localStorage;

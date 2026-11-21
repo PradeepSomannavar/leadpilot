@@ -13,9 +13,7 @@ const FORMA_NORMALIZADA = /^[0-9A-Z]{14}$/;
 
 /**
  * A recusa do cadastro, da edição, da consulta e da importação. Uma constante
- * porque a mesma frase vale nas quatro portas: "inválido" sem dizer o que
- * conferir não ajuda quem digitou o documento errado, e quatro textos escritos
- * à mão divergem no primeiro ajuste.
+ * porque a mesma frase vale nas quatro portas:
  */
 export const MENSAGEM_DE_CNPJ_INVALIDO =
   "Invalid CNPJ: check the 12 positions (digits or letters) and the 2 check digits.";
@@ -23,29 +21,6 @@ export const MENSAGEM_DE_CNPJ_INVALIDO =
 /**
  * Devolve as 14 posições do CNPJ em MAIÚSCULA e sem máscara, ou `null` quando
  * formato/DV são inválidos.
- *
- * Aceita os DOIS formatos que a Receita emite: o numérico (`11.222.333/0001-81`)
- * e o ALFANUMÉRICO (`12.ABC.345/01DE-35`, o exemplo da Nota Técnica — 12
- * posições de dígito ou letra e 2 dígitos verificadores). A letra entra em
- * MAIÚSCULA porque é a forma canônica: `a` e `A` valem o MESMO código no mod-11,
- * e guardar as duas formas deixaria o mesmo documento com dois
- * `normalized_cnpj` — o índice único por organização
- * (`companies_org_normalized_cnpj_uidx`) deixaria de segurar a duplicata.
- *
- * O TAMANHO não basta: `11.222.333/0001-00` tem 14 dígitos e não é CNPJ válido.
- * Antes desta régua a empresa entrava com o número errado, e o erro só aparecia
- * depois, ao tentar enriquecer o cadastro. O checksum confere o dígito; ele não
- * comprova existência nem situação cadastral na Receita.
- *
- * Quem confere o dígito é `isValidCnpj`, a MESMA função que a cobrança usa no
- * documento do pagador (mod-11 da Receita). Uma implementação só: duas réguas
- * divergiriam no dia em que uma aprendesse um caso novo — foi exatamente o que
- * aconteceu até a #3495, com a cobrança já lendo o alfanumérico e o cadastro
- * ainda recusando.
- *
- * Só a MÁSCARA é descartada. Texto em volta do número (`CNPJ: 11.222...`) não é
- * máscara: reprova em vez de virar número por acidente, que é como um campo
- * escrito à mão entrava como se fosse documento.
  */
 export function normalizeCnpj(raw: unknown): string | null {
   if (typeof raw !== "string" && typeof raw !== "number") return null;

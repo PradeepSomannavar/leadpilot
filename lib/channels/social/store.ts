@@ -26,13 +26,7 @@ export async function readSocialIntegration(db: SupabaseClient, org: string) {
     );
   return { profileId: data.profile_id as string, key };
 }
-/**
- * Salva a chave do perfil e ressincroniza a cópia por canal (spec 22, D1).
- *
- * O update abaixo NÃO filtra arquivamento de propósito: ele alcança ativas E
- * arquivadas, porque a arquivada pode voltar e uma cópia velha nela é a
- * divergência que prende a faixa. Travado por `sincronia.test.ts`.
- */
+/** Salva a chave do perfil e ressincroniza a cópia por canal (spec 22, D1). */
 export async function configureSocialIntegration(
   db: SupabaseClient,
   org: string,
@@ -75,14 +69,7 @@ export async function configureSocialIntegration(
       500,
     );
 }
-/**
- * Desvincula o perfil social da organização (spec 22, D2).
- *
- * Apaga `channel_integrations` e NADA mais: se existir canal social ativo
- * (não arquivado), recusa com 409 e nomeia a saída — arquivar ou excluir os
- * canais antes. Nunca arquiva sozinho. Os avisos de saúde das sessões sociais
- * são fechados em best-effort, no mesmo contrato de `channel-sessions/[id]`.
- */
+/** Desvincula o perfil social da organização (spec 22, D2). */
 export async function desvincularPerfilSocial(db: SupabaseClient, org: string) {
   const ativos = await socialChannels(db, org);
   if (ativos.length > 0)
@@ -279,46 +266,6 @@ export async function connectSocialInbox(
 /**
  * Ressincroniza a URL da assinatura de webhook de um canal social pela ORIGEM
  * ATUAL, mantendo caminho (token), segredo e eventos (issue #2863).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Trocar o domínio da instalação (`install.sh --yes` com `DOMAIN` novo) subia o
- * CRM no endereço novo, mas a assinatura do Zernio continuava apontando para o
- * antigo — e os canais seguiam `WORKING`, sem aviso. Não havia como reconciliar
- * pela tela: `connectSocialInbox` devolve `already_connected` para quem já tem
- * `social_webhook_id`, e "Desconectar" ARQUIVA a linha (canal novo, agentes
- * publicados desligados). O operador só resolvia editando a URL no painel do
- * provedor na mão.
- *
- * ─── Por que casa pelo SUFIXO e grava por id ─────────────────────────────────
- *
- * A assinatura certa é a que aponta para o `webhook_path_token` DESTA linha —
- * o mesmo casamento que `connectSocialInbox` faz contra duplicação e que
- * `apagarAssinaturaSemId` faz para apagar. Casa-se pelo SUFIXO do caminho, e
- * não pela origem completa, justamente porque a origem pode ter mudado desde a
- * conexão. A gravação é `PUT webhooks/settings` com `webhookId`, `url` e
- * `isActive: true`. A documentação do provedor
- * (docs.zernio.com/webhooks/update-webhook-settings) diz que o PUT é parcial:
- * "only provided fields will be updated" — segredo, eventos e nome ficam como
- * estão. Isso é o que a documentação afirma, não o que esta suíte mede: o
- * provedor aqui é dublado.
- *
- * ─── Por que religa a assinatura ─────────────────────────────────────────────
- *
- * O provedor desliga a assinatura quando o endereço passa dias sem receber
- * nenhuma entrega (pela documentação dele: 3 dias sem sucesso e 20 falhas
- * seguidas), e um domínio antigo fora do ar pode chegar a isso. Trocar a URL
- * sem religar deixaria a tela dizendo "ressincronizado" com nada chegando. Aqui
- * a causa da falha (o endereço) é o que está sendo corrigido, então a troca
- * religa. Já a assinatura desligada que JÁ aponta para a origem atual pode ter
- * falhado por outro motivo (ou alguém já corrigiu a URL à mão no painel): essa
- * não é religada às cegas — recusa com a mesma frase de `connectSocialInbox`.
- *
- * ─── O que NÃO faz ──────────────────────────────────────────────────────────
- *
- * Não arquiva `channel_sessions` e não cria canal: a linha e os agentes
- * publicados continuam os mesmos. Idempotente — se a assinatura já está na
- * origem atual, é no-op e nada é gravado no provedor.
  */
 export async function ressincronizarAssinaturaSocial(
   db: SupabaseClient,
@@ -366,8 +313,7 @@ export async function ressincronizarAssinaturaSocial(
     "PUT",
   );
   // Um 200 não prova a troca: um provedor que ignora o corpo responde ok e a
-  // tela diria "ressincronizado" com a assinatura ainda no domínio antigo, ou
-  // ainda desligada. A prova é reler a assinatura pelo id e ver as duas coisas.
+  // tela diria "ressincronizado" com a assinatura ainda no domínio antigo, ou …
   const relida = (await assinaturas()).find((w) => w._id === achada._id);
   if (relida?.url !== url || !relida.isActive)
     throw new SocialError("The provider didn't confirm the new webhook address.", 502);
@@ -381,35 +327,7 @@ async function deleteAtProvider(key: string, path: string) {
     if (!(error instanceof SocialError && error.upstreamStatus === 404)) throw error;
   }
 }
-/**
- * Apaga no provedor a assinatura cujo id o CRM nunca chegou a gravar (issue #2364).
- *
- * ─── Como a assinatura fica órfã ────────────────────────────────────────────
- *
- * `connectSocialInbox` só escreve `metadata.social_webhook_id` DEPOIS de criar
- * a assinatura no Zernio. Se a gravação falhar (ou a conexão morrer no meio),
- * o canal vira `FAILED` com a assinatura viva lá fora e nenhuma referência a
- * ela aqui. Daí `disconnectSocialAccount` não apagava nada: arquivava a linha,
- * rotacionava o token, e a assinatura seguia mandando evento para uma URL que
- * agora resolve 404 — para sempre, sem erro do nosso lado.
- *
- * ─── Por que a reconciliação é pela URL ─────────────────────────────────────
- *
- * É o mesmo casamento que `connectSocialInbox` já faz contra duplicação: a
- * assinatura certa é a que aponta para o `webhook_path_token` DESTA linha — o
- * token que ainda está válido, porque o arquivamento só o rotaciona depois
- * (daí esta função rodar ANTES do patch). Casa-se pelo SUFIXO do caminho e não
- * pela origem completa: a instância pode ter mudado de domínio desde a conexão
- * e a assinatura continua apontando para o token certo.
- *
- * Só roda quando o id NÃO existe — quem já tem `social_webhook_id` continua
- * pelo caminho normal de baixo, que não muda.
- *
- * `webhooks/settings` fora do ar ou num formato que não dá para ler LANÇA, como
- * o resto das chamadas de provedor desta função: a linha fica intacta e a
- * desconexão pode ser tentada de novo. Silenciar aqui seria trocar a assinatura
- * viva por uma assinatura viva sem ninguém saber.
- */
+/** Apaga no provedor a assinatura cujo id o CRM nunca chegou a gravar (issue #2364). */
 async function apagarAssinaturaSemId(
   db: SupabaseClient,
   org: string,
@@ -436,10 +354,7 @@ async function apagarAssinaturaSemId(
 }
 /**
  * A regra ÚNICA de "qual assinatura apagar", usada pelo desconectar e pelo DELETE
- * da Central de Conexões (#2424): id gravado e não vazio → apaga pelo id; senão →
- * reconcilia pela URL. Eram duas cópias e já divergiam: uma aceitava `""` e
- * mandava `DELETE webhooks/settings?webhookId=` vazio, sem achar a assinatura.
- * Tem de rodar ANTES do patch que rotaciona o token, ou a URL não casa mais.
+ * da Central de Conexões (#2424): id gravado e não vazio → apaga pelo id;
  */
 async function apagarAssinaturaDoCanal(
   db: SupabaseClient,
@@ -452,20 +367,7 @@ async function apagarAssinaturaDoCanal(
     await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
   else await apagarAssinaturaSemId(db, org, channelId, key);
 }
-/**
- * Apaga no provedor a assinatura de webhook de UM canal social (issue #2419).
- *
- * Cobre os dois estados da referência: com `metadata.social_webhook_id` apaga
- * pelo id; sem ele reconcilia pela URL do token ainda válido — a mesma
- * `apagarAssinaturaSemId` do #2364. Devolve `"sem_integracao"` quando a chave do
- * perfil já saiu do banco (perfil desvinculado): sem chave não há como falar com
- * o provedor, e o chamador registra e segue em best-effort, no mesmo contrato do
- * ramo da Meta em `channel-sessions/[id]`.
- *
- * Erro de provedor LANÇA — o chamador decide entre falhar fechado (como
- * `disconnectSocialAccount`) ou seguir em best-effort (como o DELETE da Central
- * de Conexões). 404 no DELETE é "já saiu" e converge, via `deleteAtProvider`.
- */
+/** Apaga no provedor a assinatura de webhook de UM canal social (issue #2419). */
 export async function apagarAssinaturaSocial(
   db: SupabaseClient,
   org: string,
@@ -492,8 +394,7 @@ export async function apagarAssinaturaSocial(
 }
 /**
  * Stops the inbox for one account and, with `removeAccount`, disconnects it from the provider.
- * Provider calls run first: if one fails the channel stays intact and the action can be retried.
- * Conversations are kept; the channel is archived, never deleted (issue #1314).
+ * Provider calls run first:
  */
 export async function disconnectSocialAccount(
   db: SupabaseClient,
@@ -541,8 +442,7 @@ export async function disconnectSocialAccount(
     .eq("id", channel.id);
   if (error) throw new SocialError("Couldn't archive the channel. Try again.", 500);
   // Best-effort: the channel is already out; an open health alert must not block that.
-  // But the failure is not swallowed: it goes to the log and, via the route's audit
-  // spread, to the audit metadata — same contract as channel-sessions/[id].
+  // But the failure is not swallowed:
   let avisosFechados: "resolvido" | "sem_mudanca" | "falhou";
   try {
     avisosFechados = await resolverSaudeDaConexaoRemovida(db, {
@@ -558,9 +458,7 @@ export async function disconnectSocialAccount(
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  // A conta pode ter sido pausada em Conexões (o mesmo PATCH …/disabled): o aviso
-  // de pausa resolve aqui, ou ficaria pedindo para retomar um canal arquivado.
-  // Best-effort e nunca lança, como o fechador de saúde acima (issue #2389).
+  // A conta pode ter sido pausada em Conexões (o mesmo PATCH …/disabled):
   await fecharAvisoDePausaDoCanalArquivado(db, { id: channel.id, organization_id: org });
   return {
     channel_id: channel.id,

@@ -1,14 +1,4 @@
-/**
- * A conexão externa — lida do banco e decifrada just-in-time.
- *
- * ⚠️ SEMPRE COM `organization_id` NO FILTRO. É a lição da #236: o admin client
- * bypassa RLS, e uma busca só por `id` casaria linha de outra organização. O
- * índice é `(organization_id, label)`, mas o filtro por org vem do
- * `activeOrg` resolvido no cookie/JWT — nunca do corpo da requisição.
- *
- * A senha só existe no objeto devolvido. Quem chama descarta a referência no
- * fim; ela nunca é logada, persistida em claro ou devolvida por rota.
- */
+/** A conexão externa — lida do banco e decifrada just-in-time. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
@@ -26,8 +16,7 @@ function limiteOuPadrao(valor: number | null, padrao: number): number {
 
 /**
  * Cifra a senha para gravação. As três colunas seguem `ai_provider_credentials`
- * (AES-256-GCM). O chamador descarta o plaintext logo depois do INSERT/UPDATE;
- * ele nunca é logado nem devolvido.
+ * (AES-256-GCM).
  */
 export function cifrarSenha(senha: string): {
   password_encrypted: string;
@@ -78,8 +67,7 @@ interface LinhaConexao {
 
 /**
  * O que o banco guardou sobre as fontes liberadas, FALHANDO FECHADO: o modo
- * desconhecido vale `list`, e uma lista corrompida vale lista VAZIA. Nenhum caminho
- * de erro aqui pode virar "o assistente vê tudo".
+ * desconhecido vale `list`, e uma lista corrompida vale lista VAZIA.
  */
 function regraDeFontesDaLinha(linha: LinhaConexao): { sourceMode: ModoDeFontes; fontes: Fonte[] } {
   if (linha.source_mode === "all") return { sourceMode: "all", fontes: [] };
@@ -129,8 +117,6 @@ export async function carregarConexao(
     });
   } catch {
     // Não loga o erro do decrypt com detalhe que possa conter material da chave.
-    // Cifra indisponível é problema de INSTALAÇÃO (falta AI_CRED_AES_KEY), e a
-    // tela precisa distinguir isso de "conexão não existe".
     return { ok: false, motivo: "cifra_indisponivel" };
   }
 

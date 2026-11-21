@@ -2,11 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { env } from "@/lib/env";
 
-/**
- * Compara duas strings em tempo constante usando SHA-256 e timingSafeEqual.
- * O hashing prévio garante comprimento fixo (32 bytes), prevenindo tanto
- * timing attacks no conteúdo quanto vazamento do tamanho da string via early return.
- */
+/** Compara duas strings em tempo constante usando SHA-256 e timingSafeEqual. */
 export function timingSafeStringEqual(a: string, b: string): boolean {
   if (!a || !b) return false;
   const hashA = createHash("sha256").update(a).digest();
@@ -15,12 +11,8 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
 }
 
 /**
- * Valida a autenticação de chamadas internas de cron.
- * Suporta header `Authorization: Bearer <secret>` e fallback para `x-cron-secret: <secret>`.
- * Compara em tempo constante contra `INTERNAL_CRON_SECRET` e `INTERNAL_SECRET`.
- *
- * Fail-closed: se nenhum secret estiver configurado no ambiente ou nenhum token for fornecido,
- * recusa imediatamente com false.
+ * Valida a autenticação de chamadas internas de cron. Suporta
+ * header `Authorization: Bearer <secret>` e fallback para
  */
 export function autorizaCron(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";

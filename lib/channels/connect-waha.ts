@@ -32,9 +32,9 @@ export interface ConnectChannelInput {
   displayName?: string; onboarding?: boolean; restart?: boolean;
 }
 
-/** Única reserva WAHA: auth client reserva, service client confirma por lease+org.
- * HTTP não participa da transação. Falha mantém FAILED e identidade; retry
- * reutiliza o remoto existente. Nunca exclui uma sessão automaticamente.
+/**
+ * Única reserva WAHA: auth client reserva, service client confirma por lease+org.
+ * HTTP não participa da transação. Falha mantém FAILED e identidade;
  */
 export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: SupabaseClient, waha: Transport, input: ConnectChannelInput): Promise<{ channel: z.infer<typeof channelSchema>; replay: boolean }> {
   if (!z.string().uuid().safeParse(input.idempotencyKey).success) throw new ChannelConnectionError("idempotency_key_required", 422);
@@ -45,8 +45,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   });
   if (error) {
     // O gatilho de canais do plano (spec cobrança §5) recusa de dentro da
-    // reserva. Sobe CRU: a rota traduz para 409 com o número, e embrulhar aqui
-    // apagaria a mensagem que o carrega.
+    // reserva. Sobe CRU:
     if (lerLimiteEstourado(error)) throw error;
     const code = ["idempotency_conflict", "connection_in_progress", "connection_mfa_required", "connection_forbidden"].find((c) => error.message.includes(c));
     throw new ChannelConnectionError(code ?? "connection_reservation_failed", error.code === "42501" ? 403 : code ? 409 : 500);
@@ -66,17 +65,6 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
     return result.data;
   }
   // Teto do WAHA conferido AQUI, antes de qualquer chamada ao transporte.
-  //
-  // Deixar passar é o defeito da issue #667: o WAHA devolve um 400 opaco no
-  // meio do fluxo, com a reserva já feita, e o card de Conexões fica preso em
-  // `Parado`. Nome fora do teto não é falha de transporte — é dado de uma
-  // instalação cujo banco ainda não recebeu o backfill da 0232.
-  //
-  // O que dá para curar, é curado; o que não dá, para aqui. A fronteira é a
-  // da 0232 (`podeRenomearSessaoDoWaha`), e ela existe porque renomear um
-  // canal que já pareou o desliga do diretório de sessão do WAHA — o número
-  // some e só volta com QR novo. A reserva é fechada em `FAILED` para não
-  // travar a próxima tentativa.
   if (!nomeDaSessaoCabeNoWaha(channel.waha_session_name)) {
     if (!podeRenomearSessaoDoWaha(channel)) {
       await finish("FAILED", "session_name_too_long");
@@ -96,9 +84,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   try {
     if (input.restart) await waha.stopSession(channel.waha_session_name);
     // A opção por conexão decide o corpo da criação (desligada por padrão —
-    // decisão do mantenedor na #999). Com ela DESLIGADA a chamada continua
-    // sendo a de sempre, sem segundo argumento: o rastro não muda para quem
-    // não ligou nada.
+    // decisão do mantenedor na #999).
     const creation = lerGuardarHistorico(channel.metadata)
       ? await waha.createSession(channel.waha_session_name, { guardarHistorico: true })
       : await waha.createSession(channel.waha_session_name);
@@ -113,8 +99,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
       throw new Error("connection_checkpoint_mismatch");
     }
     // Sessão (re)criada nasce ignorando grupos; reativar um canal arquivado mantém
-    // o mesmo id e as linhas LIGADAS de `channel_session_groups`. Ressincroniza o
-    // filtro com o banco (sem PUT quando já está certo). Nunca lança.
+    // o mesmo id e as linhas LIGADAS de `channel_session_groups`.
     await sincronizarRecebimentoDeGrupos(
       serviceDb,
       waha.definirRecebimentoDeGrupos ? (ref, receber) => waha.definirRecebimentoDeGrupos!(ref, receber) : undefined,
@@ -132,14 +117,7 @@ export async function connectWahaChannel(authDb: SupabaseClient, serviceDb: Supa
   }
 }
 
-/**
- * Troca o nome fora do teto por um `org_<8>_<32>`, e só quando é seguro.
- *
- * A guarda de `podeRenomearSessaoDoWaha` é repetida no WHERE de propósito: a
- * decisão em memória parte de uma linha lida antes, e o que impede o UPDATE de
- * alcançar um canal pareado precisa estar no próprio UPDATE. Nenhuma linha
- * casada = ninguém renomeia e ninguém finge que renomeou.
- */
+/** Troca o nome fora do teto por um `org_<8>_<32>`, e só quando é seguro. */
 export async function renomearSessaoParaOTeto(
   db: SupabaseClient,
   canal: { id: string; organization_id: string; waha_session_name: string },

@@ -1,55 +1,4 @@
-/**
- * O WHATSAPP DA EQUIPE É AVISADO QUANDO A IA ABRE UM CASO.
- *
- * ## O que este arquivo é
- *
- * A REGRA do consumidor de `ai.case_opened` / `ai.case_closed`, pura e testável
- * com relógio, banco e transporte falsos. O adapter de produção mora no fim, e
- * a ligação com o dispatcher em `./aviso-ao-suporte.handler.ts` — mesmo desenho
- * de `lib/followup/gatilho-caso.ts`.
- *
- * ## UM HANDLER PARA OS DOIS EVENTOS, e não dois
- *
- * Quem cria precisa saber cancelar. Um caso pode abrir às 23h e ser resolvido
- * às 23h05 — se a entrega estivesse represada por espaçamento, a equipe
- * receberia depois um aviso sobre algo já resolvido. `ai.case_closed` cancela a
- * entrega `pendente` e a rodada seguinte a encontra resolvida.
- *
- * ## ⚠️ A JANELA DE HORÁRIO NÃO SE APLICA AQUI — decisão do dono do produto
- *
- * O motor anti-ban tem janela horária (7h-22h no fuso do tenant), e todo envio
- * do produto a respeita. Este NÃO: **a janela protege o CLIENTE de receber
- * mensagem fora de hora; a equipe de suporte é interna e pediu para ser avisada
- * NA HORA.** Um caso que abre às 23h é justamente o que mais precisa de aviso, e
- * represá-lo até as 7h entrega um recado sobre alguém que já esperou oito horas.
- *
- * O que CONTINUA valendo do anti-ban é o resto, e não é detalhe: o espaçamento
- * entre mensagens do mesmo número e o teto diário do warm-up. Eles não são
- * cortesia com o destinatário — são o que impede o número de ser banido, e um
- * número banido leva junto o atendimento de todos os clientes daquela
- * organização. O aviso também CONTA no `pacing_ledger` pelo mesmo motivo: ele
- * gastou uma mensagem daquele número.
- *
- * ## NENHUM DESFECHO É `error`. Nunca.
- *
- * `lib/event-log/drain.ts` incrementa `attempts` quando um handler devolve
- * `error` e, na 5ª, mata o evento e abre um aviso de evento morto. Como a
- * instalação TÍPICA não tem aviso configurado, um `error` em "sem configuração"
- * faria todo caso aberto de toda organização virar cinco tentativas e um evento
- * morto — e deixaria vermelhos os três e2e que exigem `failed + dead === 0`.
- *
- * `skipped` conta como sucesso e PRESERVA o `detail` na linha do `event_log`
- * (o `ok` o descarta), e é esse detalhe que responde depois "por que não saiu".
- * Por isso só o envio de verdade devolve `ok`: ele é o único desfecho cujo
- * efeito está no mundo, e não numa linha do banco.
- *
- * ## E o handler NUNCA DORME
- *
- * Espaçamento e teto viram `retry_at`. O dreno leva 50 linhas por tick; uma
- * espera de 1,2 s por aviso atrasaria todo mundo atrás dele. O ramo de `retry`
- * do dreno grava `status:'pending'` + `next_attempt_at` e **não conta
- * tentativa** — é o mecanismo certo para adiamento benigno.
- */
+/** O WHATSAPP DA EQUIPE É AVISADO QUANDO A IA ABRE UM CASO. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 
@@ -75,34 +24,15 @@ export const EVENTO_CASO_ABERTO = "ai.case_opened";
 export const EVENTO_CASO_FECHADO = "ai.case_closed";
 export const EVENTO_CASO_ATUALIZADO = "ai.case_updated";
 
-/**
- * Teto de idade do EVENTO: 30 minutos.
- *
- * Metade do teto do gatilho de follow-up (60 min), e a diferença é o propósito:
- * um follow-up velho ainda cumpre a função; um AVISO velho é ruído. Se a imagem
- * subir depois de um acúmulo de `pending` — cenário real neste produto, onde o
- * deploy publica código sem gate de schema —, o primeiro dreno mandaria de uma
- * vez os avisos de todos os casos das últimas horas, no celular de quem já viu
- * aqueles casos na tela.
- */
+/** Teto de idade do EVENTO: 30 minutos. */
 export const IDADE_MAXIMA_DO_EVENTO_MS = 30 * 60 * 1000;
 
-/**
- * Validade da ENTREGA: 24 horas.
- *
- * É o backstop global. Uma entrega que não conseguiu sair em um dia inteiro não
- * vai sair — e o que precisa aparecer não é mais uma tentativa: é o item na
- * Central dizendo que aquele caso nunca foi avisado.
- */
+/** Validade da ENTREGA: 24 horas. */
 export const VALIDADE_DA_ENTREGA_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Janela em que uma reivindicação recente é lida como "outro processo está
  * enviando agora".
- *
- * Existe para o caso caro: o processo morreu ENTRE o transporte e a gravação do
- * `enviado`, e a mensagem já está no celular de alguém. Reenviar é o desfecho
- * caro (a equipe aprende a ignorar um canal que repete); esperar é o barato.
  */
 export const JANELA_DE_REIVINDICACAO_MS = 2 * 60 * 1000;
 
@@ -110,13 +40,7 @@ export const JANELA_DE_REIVINDICACAO_MS = 2 * 60 * 1000;
 export const TETO_DE_TENTATIVAS_DO_CANAL = 6;
 /** Tentativas com o transporte recusando o envio antes de desistir. */
 export const TETO_DE_TENTATIVAS_DE_ENVIO = 3;
-/**
- * Teto ABSOLUTO — a rede embaixo de todas as outras.
- *
- * Uma entrega que chegou aqui foi retomada dez vezes sem que nenhum ramo
- * específico a tenha condenado. `indeterminado` é a resposta honesta: o sistema
- * não sabe por quê, e dizer isso é melhor que escolher um código bonito.
- */
+/** Teto ABSOLUTO — a rede embaixo de todas as outras. */
 export const TETO_ABSOLUTO_DE_TENTATIVAS = 10;
 
 /** Adiamento quando o dreno está rodando DENTRO de uma requisição HTTP. */
@@ -138,9 +62,7 @@ export interface ConfigDoAviso {
   resposta_whatsapp_habilitada: boolean;
   /**
    * `fixo` (o `default` da coluna, e o valor de toda linha gravada antes do
-   * #3803) ou `responsavel`. Opcional no TIPO porque dezenas de fixtures
-   * montam esta configuração: ausente é lido como `fixo`, que é o
-   * comportamento que a instalação já tinha.
+   * #3803) ou `responsavel`.
    */
   destino_modo?: string | null;
   /**
@@ -212,23 +134,11 @@ export interface AvisoDb {
   /** Devolve quantas entregas `pendente` daquele caso viraram `cancelado`. */
   cancelaPendentesDoCaso(orgId: string, caseId: string): Promise<number>;
   carregaCanal(orgId: string, channelSessionId: string): Promise<CanalDoAviso | null>;
-  /**
-   * O número de destino é de uma conexão ATIVA desta organização AGORA?
-   *
-   * Não é um campo de `CanalDoAviso`: a pergunta é sobre o NÚMERO, não sobre a
-   * conexão que envia, e a resposta pode mudar entre definir o aviso e enviá-lo
-   * — é exatamente essa janela que ela fecha. Quem responde é uma consulta a
-   * `channel_sessions`, a MESMA que `fn_definir_aviso_de_caso` faz.
-   */
+  /** O número de destino é de uma conexão ATIVA desta organização AGORA? */
   destinoEhDaPropriaOrganizacao(orgId: string, telefone: string): Promise<boolean>;
   /**
    * O MUNDO do destino dinâmico (#3803): a conversa do caso, o negócio aberto
-   * do contato, a carteira e o WhatsApp de cada um deles. Só é chamado no modo
-   * `responsavel` — no modo `fixo` não há uma única consulta a mais.
-   *
-   * Opcional na interface pelo mesmo motivo do `destino_modo`: os dublês que
-   * existem antes desta entrega não o têm e continuam no número fixo. O
-   * adapter de produção, abaixo, o implementa.
+   * do contato, a carteira e o WhatsApp de cada um deles.
    */
   carregaMundoDoAviso?(entrada: {
     organizationId: string;
@@ -253,9 +163,7 @@ export interface AvisoDb {
   marcaDaOrganizacao(orgId: string): Promise<{ nome: string; idioma: Idioma }>;
   /**
    * O modelo `modeloId` ainda serve para avisar por esta conexão AGORA
-   * (`lib/escalacao/modelo-do-aviso.ts`)? `motivo: "indeterminado"` é a leitura
-   * que falhou — não o modelo que não serve. Opcional: quem não o implementa é
-   * tratado como "sem modelo", o comportamento de antes da 9094.
+   * (`lib/escalacao/modelo-do-aviso.ts`)? `motivo:
    */
   carregaModeloDoAviso?(
     orgId: string,
@@ -264,20 +172,7 @@ export interface AvisoDb {
   ): Promise<AvaliacaoDoModelo>;
 }
 
-/**
- * A porta do transporte — três perguntas, nenhuma delas "qual provedor é este?".
- *
- * `organizationId` é OBRIGATÓRIO em todas: `sessionRef` sozinho não identifica
- * uma linha (ele é um identificador do PROVIDER, e nada impede duas
- * organizações de terem o mesmo). Quem resolvia credencial só por ele fazia a
- * mensagem sair pela conta do `.env` em vez da conta da organização — issue
- * #236. O valor vem da linha do `event_log`, que é fonte confiável.
- *
- * As três são `async` porque a implementação de produção precisa ler a linha do
- * canal para saber por onde falar, e um contrato síncrono forçaria essa leitura
- * para dentro do chamador — que é exatamente o lugar que não pode conhecer
- * provedor.
- */
+/** A porta do transporte — três perguntas, nenhuma delas "qual provedor é este?". */
 export interface TransporteDoAviso {
   configurado(organizationId: string, canal: CanalDoAviso): Promise<boolean>;
   /** `null` = não há endereço possível para este número neste canal. */
@@ -286,11 +181,7 @@ export interface TransporteDoAviso {
     canal: CanalDoAviso,
     telefone: string,
   ): Promise<string | null>;
-  /**
-   * Sem `opcoes.modelo`, o aviso sai como texto livre — o de sempre. Com ele, o
-   * texto vai DENTRO do modelo aprovado, na variável única (migration 9094):
-   * é o único jeito de a conexão que só manda modelo avisar alguém.
-   */
+  /** Sem `opcoes.modelo`, o aviso sai como texto livre — o de sempre. */
   envia(
     organizationId: string,
     canal: CanalDoAviso,
@@ -321,8 +212,7 @@ export interface AvisoDeps {
   clock: () => Date;
   /**
    * `env.NEXT_PUBLIC_APP_URL` já LIDO pelo chamador. O módulo não importa
-   * `@/lib/env` no topo de propósito: ele valida o ambiente ao carregar e
-   * lança, e um teste puro deste arquivo morreria antes da primeira asserção.
+   * `@/lib/env` no topo de propósito:
    */
   urlPublica: string;
   origemDoDreno: () => "worker" | "request";
@@ -355,15 +245,6 @@ function textoOuNulo(v: unknown): string | null {
 /**
  * PARA QUEM vai este aviso (#3803) — a decisão, com o mundo só quando ele é
  * necessário.
- *
- * No modo `fixo` (o `default`, e o de toda linha gravada antes desta entrega)
- * isto é o número da empresa e ZERO consulta: o caminho de quem nunca abriu a
- * opção não muda de custo. No modo `responsavel` o adapter lê a conversa, o
- * negócio aberto, a carteira e os telefones dos três, e a regra pura decide.
- *
- * Dublê sem `carregaMundoDoAviso` (os testes anteriores a esta entrega) cai no
- * número da empresa — declarado, não silencioso: o adapter de produção o tem, e
- * é ele que `criaAvisoDeps` monta.
  */
 async function destinoDoEnvio(
   deps: AvisoDeps,
@@ -382,14 +263,7 @@ async function destinoDoEnvio(
   });
 }
 
-/**
- * `true` quando dá para AFIRMAR que o evento passou do teto.
- *
- * Sem `created_at` devolve `false` — falhar ABERTO na informação: sem a idade
- * não dá para dizer que o evento é velho, e descartar na dúvida perderia um
- * aviso bom. `EventRow.created_at` é opcional porque dezenas de arquivos montam
- * fixtures; o caminho de produção sempre o traz.
- */
+/** `true` quando dá para AFIRMAR que o evento passou do teto. */
 function passouDoTeto(row: EventRow, agora: Date): boolean {
   if (!row.created_at) return false;
   const emitido = Date.parse(row.created_at);
@@ -402,13 +276,7 @@ function fraseDoErro(codigo: ErroDaEntregaDeAviso): string {
   return FRASE_DO_ERRO_DO_AVISO[codigo];
 }
 
-/**
- * Aplica UMA linha de `ai.case_opened`, `ai.case_updated` ou `ai.case_closed`.
- *
- * A ordem dos passos não é estética: cada um só roda depois do que pode
- * dispensá-lo, e o mais barato vem primeiro. O caminho de TODA instalação que
- * nunca ligou o aviso termina no passo 2, com duas leituras e zero rede.
- */
+/** Aplica UMA linha de `ai.case_opened`, `ai.case_updated` ou `ai.case_closed`. */
 export async function aplicaAvisoDeCaso(
   deps: AvisoDeps,
   row: EventRow,
@@ -431,14 +299,8 @@ export async function aplicaAvisoDeCaso(
   const configRevision = atualizacao ? textoOuNulo(row.payload.config_revision) : null;
   if (atualizacao && (!caseEventId || !configRevision)) return skipped("atualizacao_sem_vinculo");
 
-  // ── 0. Dreno DENTRO da requisição: adia sem tocar a rede ─────────────────
-  //
   // O atalho de desenvolvimento (`acelerarPipelineDeEventos`) roda o dreno
-  // dentro do webhook de mensagem, para o follow-up não esperar o relógio. Uma
-  // chamada de rede a terceiro ali soma ao tempo de resposta do webhook do
-  // WhatsApp — que tem timeout e reentrega. `retry` mantém a linha `pending` e
-  // NÃO conta tentativa; "não despachar" a deixaria ser marcada `done` pelos
-  // outros handlers do mesmo tick.
+  // dentro do webhook de mensagem, para o follow-up não esperar o relógio.
   if (deps.origemDoDreno() === "request") {
     return retry(
       new Date(agora.getTime() + ADIAMENTO_DO_DRENO_EM_REQUEST_MS),
@@ -478,20 +340,12 @@ export async function aplicaAvisoDeCaso(
     return skipped("atualizacao_superada");
   }
 
-  // ── 4b. PARA QUEM vai o aviso (#3803) ────────────────────────────────────
-  //
   // Antes da reivindicação e por uma razão de chave: `destino` faz parte da
-  // chave de entrega (`entregas_de_aviso_abertura_unica` na abertura,
-  // `entregas_de_aviso_atualizacao_unica` em cada resposta do cliente), então ele precisa estar
-  // decidido quando a linha nasce. No modo `fixo` isto é o número da empresa e
-  // nenhuma consulta a mais é feita; no modo `responsavel` são quatro leituras
-  // (conversa, negócio aberto, carteira e os telefones dos três) e a decisão da
-  // função única `resolverDestinoDoAviso`.
+  // chave de entrega (`entregas_de_aviso_abertura_unica` na abertura …
   const contactId = textoOuNulo(row.payload.contact_id);
   const destino: DestinoDoAviso = await destinoDoEnvio(deps, orgId, cfg, caso.conversation_id, contactId);
   // Sem número não há aviso: `sem_destino` é a resposta honesta (a coluna é
-  // `not null` com CHECK, então este ramo só existe para uma linha torta — e
-  // mandar para `""` faria o transporte recusar com um erro que ninguém lê).
+  // `not null` com CHECK, então este ramo só existe para uma linha torta — e …
   if (!destino.telefone) {
     if (atualizacao) await deps.db.cancelaAtualizacao?.(orgId, caseId, caseEventId!);
     return skipped("sem_destino");
@@ -529,11 +383,8 @@ export async function aplicaAvisoDeCaso(
     return await condena(deps, orgId, caso, entrega, "expirou", null, agora, "cancelado");
   }
 
-  // ── 7. O titular pediu para ser esquecido ────────────────────────────────
-  //
   // Vem DEPOIS da reivindicação de propósito: o cancelamento precisa de uma
-  // linha para morar. Sem item na Central — não há nada a fazer, e um aviso
-  // pedindo ação sobre um contato anonimizado convidaria alguém a procurá-lo.
+  // linha para morar.
   if (contactId && (await deps.db.contatoAnonimizado(orgId, contactId))) {
     await deps.db.atualizaEntrega(orgId, entrega.id, {
       status: "cancelado",
@@ -554,16 +405,13 @@ export async function aplicaAvisoDeCaso(
     return await condena(deps, orgId, caso, entrega, "canal_desativado", null, agora);
   }
   // A conexão que só manda modelo serve quando a configuração escolheu um
-  // modelo aprovado DELA, com uma variável (migration 9094). A pergunta é
-  // feita aqui, no envio, e não só ao salvar: o status do modelo muda na
-  // plataforma sem passar pela tela.
+  // modelo aprovado DELA, com uma variável (migration 9094).
   let modelo: ModeloDoAviso | null = null;
   if (!canal.aceitaMensagemLivre) {
     if (cfg.modelo_id && deps.db.carregaModeloDoAviso) {
       const avaliacao = await deps.db.carregaModeloDoAviso(orgId, channelSessionId, cfg.modelo_id);
       // Leitura que falhou não é modelo que não serve: condenar aqui perderia
-      // o aviso por um engasgo do banco. Volta mais tarde, como o transporte
-      // fora do ar, até o teto de tentativas.
+      // o aviso por um engasgo do banco.
       if (!avaliacao.ok && avaliacao.motivo === "indeterminado") {
         if (tentativas >= TETO_DE_TENTATIVAS_DE_ENVIO) {
           return await condena(deps, orgId, caso, entrega, "indeterminado", null, agora);
@@ -603,29 +451,15 @@ export async function aplicaAvisoDeCaso(
   const pacing = await deps.pacing.decide(orgId, channelSessionId, agora);
   if (!pacing.liberado) {
     // O teto diário grava o código PRÓPRIO: sem ele, um número em warm-up (cap
-    // de 20/dia) veria os avisos expirarem como `expirou` genérico, mandando
-    // quem investiga procurar defeito onde há regra.
+    // de 20/dia) veria os avisos expirarem como `expirou` genérico, mandando …
     await deps.db.atualizaEntrega(orgId, entrega.id, {
       erro_codigo: pacing.motivo === "teto_diario" ? "teto_diario_do_numero" : null,
     });
     return retry(pacing.liberaEm, `pacing:${pacing.motivo}`);
   }
 
-  // ── 11b. O destino ainda é de fora? ──────────────────────────────────────
-  //
   // `fn_definir_aviso_de_caso` recusa um número de conexão DA PRÓPRIA
-  // ORGANIZAÇÃO — é o laço robô-com-robô. Essa pergunta acontece só ao DEFINIR,
-  // e a 0438 passou a ignorar a conexão ARQUIVADA (ela não envia e não recebe,
-  // então não fechava laço nenhum). Só que arquivar não apaga a linha: reativar
-  // é gravar `archived_at = null` de novo. Se o número daquela conexão já
-  // estava gravado como destino e a conexão voltar, nenhuma checagem roda outra
-  // vez — e o aviso sai para um número atendido por um agente desta organização.
-  //
-  // Por isso a pergunta é repetida AQUI, no envio: é a única hora em que se sabe
-  // que a conexão está ativa AGORA, e é um lugar só para todos os caminhos de
-  // volta (canal oficial, pareamento do onboarding, conclusão do pareamento
-  // por QR) em vez de uma guarda por caminho — a próxima forma de reativar
-  // nasceria sem ela.
+  // ORGANIZAÇÃO — é o laço robô-com-robô.
   if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, numeroDoAviso)) {
     return await condena(
       deps,
@@ -659,9 +493,7 @@ export async function aplicaAvisoDeCaso(
     nomeDoCliente: nome,
     link: linkDoCaso(deps.urlPublica, caso.id),
     // RESPONDER/PERGUNTAR só é reconhecido quando chega do número interno de
-    // aviso (`resposta-whatsapp-ao-caso.ts`). O celular de um vendedor não é
-    // esse número: ensinar o comando a ele faria a resposta entrar no CRM como
-    // mensagem comum. Para ele, o aviso diz para abrir o link (#3803).
+    // aviso (`resposta-whatsapp-ao-caso.ts`).
     respostaWhatsappHabilitada: cfg.resposta_whatsapp_habilitada && destino.origem === "numero_da_empresa",
     ...(fato && caseEventId ? { atualizacao: { ...fato, eventId: caseEventId } } : {}),
   });
@@ -701,11 +533,8 @@ export async function aplicaAvisoDeCaso(
     return retry(new Date(agora.getTime() + ADIAMENTO_DO_CANAL_MS), "sending refused");
   }
 
-  // ── 15. Saiu ─────────────────────────────────────────────────────────────
-  //
   // Daqui para baixo TUDO falha ABERTO: a mensagem já está no celular de
-  // alguém, e derrubar o handler depois do envio produziria aviso em dobro na
-  // rodada seguinte. Cada passo que falhar vira log, nunca exceção.
+  // alguém, e derrubar o handler depois do envio produziria aviso em dobro na …
   await deps.db.atualizaEntrega(orgId, entrega.id, {
     status: "enviado",
     tentativas,
@@ -718,9 +547,7 @@ export async function aplicaAvisoDeCaso(
   });
 
   await depoisDoEnvio(deps, orgId, channelSessionId, caso, entrega, to, agora, {
-    // O JID é a memória do corte da INGESTÃO do número da empresa. Registrar o
-    // JID de um celular de vendedor faria as mensagens DELE deixarem de virar
-    // atendimento — efeito que ninguém pediu ao escolher "avisar o responsável".
+    // O JID é a memória do corte da INGESTÃO do número da empresa.
     registraJid: destino.origem === "numero_da_empresa",
   });
 
@@ -734,15 +561,7 @@ export async function aplicaAvisoDeCaso(
   return { status: "ok", detail: `sent channel=${channelSessionId} attempts=${tentativas}` };
 }
 
-/**
- * O que vem DEPOIS do envio, e por que nada aqui pode lançar.
- *
- * Três efeitos, cada um com um dono: o ledger (que é o anti-ban do número), o
- * JID resolvido (que é o que faz o corte da ingestão valer para destinatário em
- * modo privacidade) e a linha do tempo do caso. Uma exceção em qualquer um
- * deles faria o dreno reprocessar o evento e a equipe receber o aviso de novo —
- * trocando um efeito colateral perdido por uma mensagem duplicada.
- */
+/** O que vem DEPOIS do envio, e por que nada aqui pode lançar. */
 async function depoisDoEnvio(
   deps: AvisoDeps,
   orgId: string,
@@ -796,17 +615,7 @@ export function mascara(telefone: string): string {
   return d.length <= 4 ? "••••" : `••••${d.slice(-4)}`;
 }
 
-/**
- * A falha DEFINITIVA: grava o desfecho, abre o item na Central e audita.
- *
- * `skipped` e não `error`, sempre. O fato de o aviso não ter saído está gravado
- * em `entregas_de_aviso_de_caso` (a FONTE DA VERDADE) e visível na Central —
- * matar o evento por cima disso só acrescentaria ruído.
- *
- * ⚠️ A Central é a superfície, NÃO a fonte da verdade: qualquer membro apaga um
- * item dela pelo PostgREST hoje. A tela de avisos lê a tabela de entregas, e é
- * por isso que ela nunca lê "não há item aberto" como "está tudo bem".
- */
+/** A falha DEFINITIVA: grava o desfecho, abre o item na Central e audita. */
 async function condena(
   deps: AvisoDeps,
   orgId: string,
@@ -857,14 +666,11 @@ async function condena(
   return skipped(`${status}:${codigo}`);
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção — `AvisoDb` sobre o client de service role.
-// ---------------------------------------------------------------------------
 
 /**
  * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
- * role, que BYPASSA a RLS: a organização vem da linha do `event_log` (fonte
- * confiável), nunca de um corpo externo.
+ * role, que BYPASSA a RLS:
  */
 export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
   return {
@@ -882,8 +688,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
 
     /**
      * O mundo do destino dinâmico (#3803) — a MESMA função que o aviso de
-     * proposta usa (`lib/escalacao/membros-do-aviso`), para que as duas rotas
-     * leiam os três elos e os telefones da mesma forma.
+     * proposta usa (`lib/escalacao/membros-do-aviso`), para que as duas rotas …
      */
     async carregaMundoDoAviso({ organizationId, conversationId, contactId }) {
       const { carregaMundoDoAviso } = await import("@/lib/escalacao/membros-do-aviso");
@@ -909,9 +714,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .eq("id", contactId)
         .maybeSingle();
       // Falha ABERTA na informação: não saber se o contato foi anonimizado não
-      // pode virar "foi". Quem decide o silêncio é a coluna, não a ausência de
-      // resposta — e o passo seguinte ainda passa pelo caso, que a cascata já
-      // redigiu.
+      // pode virar "foi".
       if (error) throw new Error(error.message);
       return Boolean((data as { is_anonymized?: boolean } | null)?.is_anonymized);
     },
@@ -922,8 +725,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         .eq("organization_id", orgId).eq("case_id", caseId)
         .eq("update_event_id", eventId).eq("status", "pendente");
       // O código novo só entra onde não havia nenhum: `expirou` por cima de
-      // `teto_diario_do_numero` mandaria quem investiga procurar defeito onde há
-      // regra (a mesma razão do passo 11).
+      // `teto_diario_do_numero` mandaria quem investiga procurar defeito onde há …
       if (erro) {
         const { error } = await pendente({ status: "cancelado", erro_codigo: erro }).is("erro_codigo", null);
         if (error) throw new Error(error.message);
@@ -956,9 +758,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
 
       if (!error) return { criada: true, entrega: (data as EntregaDoAviso | null) ?? null };
       // 23505 = um dos dois índices parciais: `entregas_de_aviso_abertura_unica`
-      // (caso + destino, `update_event_id` nulo) ou
-      // `entregas_de_aviso_atualizacao_unica` (caso + destino + atualização). É o
-      // caminho NORMAL sob concorrência, não um erro.
+      // (caso + destino, `update_event_id` nulo) ou …
       if (error.code !== "23505") throw new Error(error.message);
 
       const query = admin
@@ -1022,8 +822,7 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
         metadata: unknown;
       };
       // A capacidade é resolvida em `lib/channels/` — este módulo nunca conhece
-      // provedor. O import é TARDIO pelo mesmo motivo que `urlPublica` chega
-      // pronta: o topo deste arquivo tem de carregar sem ambiente.
+      // provedor.
       const { capabilitiesOf, transportaMensagem } = await import("@/lib/channels/capabilities");
       let aceita = false;
       if (transportaMensagem(linha.provider)) {
@@ -1044,26 +843,14 @@ export function createSupabaseAvisoDb(admin: SupabaseClient): AvisoDb {
 
     /**
      * A regra única de `modelo-do-aviso.ts`. O import é TARDIO pelo mesmo motivo
-     * das capacidades acima: ela puxa o espelho de modelos, e o topo deste
-     * arquivo tem de carregar sem ambiente.
+     * das capacidades acima:
      */
     async carregaModeloDoAviso(orgId, channelSessionId, modeloId) {
       const { carregarModeloDoAviso } = await import("./modelo-do-aviso");
       return carregarModeloDoAviso(admin, { organizationId: orgId, channelSessionId, modeloId });
     },
 
-    /**
-     * A MESMA pergunta que `fn_definir_aviso_de_caso` faz, feita de novo.
-     *
-     * A comparação é pelas DUAS grafias do nono dígito, como no SQL — comparar a
-     * string crua deixaria passar o número cadastrado com 9 e registrado sem (ou
-     * o contrário). `phoneLookupVariants` é a regra canônica do repo para isso,
-     * e usá-la aqui evita uma terceira cópia da mesma conta.
-     *
-     * Só conexão ATIVA conta (`archived_at is null`), que é o que a 0438 fixou:
-     * arquivada não envia nem recebe, então não fecha laço. A diferença em
-     * relação ao SQL é WHERE ela roda, não O QUE ela pergunta.
-     */
+    /** A MESMA pergunta que `fn_definir_aviso_de_caso` faz, feita de novo. */
     async destinoEhDaPropriaOrganizacao(orgId, telefone) {
       const variantes = phoneLookupVariants(telefone).map((v) => v.replace(/\D/g, ""));
       if (variantes.length === 0) return false;

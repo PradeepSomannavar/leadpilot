@@ -1,71 +1,4 @@
-/**
- * Uma RODADA da importação do histórico do WhatsApp (#999).
- *
- * Lê o acervo do servidor do canal e grava contato, conversa e mensagens do
- * passado SEM nenhum efeito de mensagem nova: não chama o roteador do webhook,
- * nem os efeitos pós-entrada (IA, demanda, campanha, follow-up), nem o carimbo
- * da conversa (`last_message_*`, não lidas), nem `emit_event`. A única data que
- * a conversa recebe é a de nascimento: a conversa CRIADA pela importação nasce
- * com `last_message_at` da lista do canal (ver `garantirContatoEConversa`). O que os
- * gatilhos de `messages` fariam, a 0760 corta pela chave
- * `metadata.historico_importado = 'true'` que o mapeador põe em toda linha.
- * Mídia (só imagem e áudio): logo depois de gravar cada página, `resolverMidias`
- * pede ao canal a URL; com URL, grava `media_url` e emite `media.persist_requested`
- * (o worker guarda no storage e, por causa da chave do histórico, NÃO deriva);
- * sem URL (`erro: true`), marca `indisponivel` e não tenta de novo. Sem URL e
- * sem erro, ou tempo esgotado no download, conta `tentativas_midia` e vira
- * `indisponivel` na 3ª; até lá a página não se firma e é refeita. Vídeo,
- * documento e figurinha ficam `fora_do_escopo`, sem chamada. Se o teto de
- * chamadas ou o prazo acabar no meio das mídias da página, a rodada para ANTES
- * de firmar o cursor dela: a página é refeita, as mensagens que esta importação
- * já gravou não são inseridas nem contadas de novo, e só as mídias ainda
- * `pendente` são tentadas.
- * Auditoria é de quem chama (as rotas).
- *
- * ─── Rodadas curtas que retomam ─────────────────────────────────────────────
- *
- * Cada rodada faz no máximo `teto.conversas` conversas OU `teto.mensagens`
- * mensagens OU `teto.chamadas` chamadas ao canal (o que vier primeiro), e só
- * começa uma chamada ao canal (página ou download) com tempo para ela antes de
- * `opcoes.prazo` (ver `prazo.ts`); sem tempo, para como no teto. Grava
- * o cursor
- * `{ indiceConversa, offsetMensagens, desde }`:
- *   - `indiceConversa` é a POSIÇÃO da conversa na lista do canal (ordenada por
- *     id; ver `paginaDeConversas`), contando grupo e status, que ficam de fora;
- *   - `offsetMensagens` é o offset do canal dentro dessa conversa (ordem do
- *     mais antigo para o mais novo, garantida pelo cliente);
- *   - `desde` (epoch em segundos) é fixado na PRIMEIRA rodada: recalcular a
- *     cada rodada faria a janela deslizar e o offset apontar para outro lugar.
- *
- * O offset avança por `lidas`, o que o canal DEVOLVEU antes do schema local
- * (`paginaDeMensagens`): avançar pelo pedido pularia mensagens quando o canal
- * devolve menos, e avançar pelo que sobrou do schema repetiria. A conversa só
- * termina com `lidas === 0`: página inteira recusada pelo schema não é fim.
- *
- * Refazer um pedaço (rodada interrompida antes de gravar o cursor) é seguro: a
- * mensagem já gravada é reconhecida pelo `external_id` e não é inserida de novo.
- *
- * ─── Conferir a conversa inteira antes de gravar ────────────────────────────
- *
- * Cada conversa é lida DUAS vezes. A primeira passada (`conferida` falso no
- * cursor) só pergunta pela trava de apagamento a pedido, página a página, e
- * não grava nada; a segunda grava. Se a identidade marcada só aparece na 3ª
- * página, nada da conversa entrou: desfazer depois (apagar linhas, correr
- * atrás da mídia que o worker já guardou) seria código destrutivo para um
- * caso que a ordem resolve. O preço é o dobro de páginas pedidas ao canal,
- * que só alonga a importação em rodadas. A passada de gravação segue
- * perguntando, para a marca criada entre as duas passadas.
- *
- * ─── O que cada contador conta ──────────────────────────────────────────────
- *
- * `mensagens_gravadas` conta no insert e nunca recua: a linha existe. A linha
- * leva `metadata.importacao_id`, e a página refeita reconhece por ela o que ESTA
- * importação já gravou: isso não é "existente" nem gravada de novo, não conta.
- * `mensagens_existentes` é só o que já estava no CRM por outro caminho (o ao
- * vivo, outra importação); ele e `mensagens_ignoradas` voltam ao valor do início
- * da página quando a página é largada para ser refeita, senão a refeita os
- * contaria de novo (medido na prova de 21/10: 77 "existentes" para ~72 ao vivo).
- */
+/** Uma RODADA da importação do histórico do WhatsApp (#999). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
@@ -107,11 +40,7 @@ import {
 export interface TetoDaRodada {
   conversas: number;
   mensagens: number;
-  /**
-   * Chamadas ao canal por rodada (páginas de conversas + páginas de mensagens).
-   * Sem ele, uma conta com centenas de conversas antigas ou de grupos faria a
-   * rodada andar a lista inteira, já que essas não contam como conversa feita.
-   */
+  /** Chamadas ao canal por rodada (páginas de conversas + páginas de mensagens). */
   chamadas?: number;
 }
 
@@ -125,28 +54,15 @@ export interface CursorDaImportacao {
   desde?: number;
   /**
    * A conversa de `indiceConversa` já passou inteira pela trava de apagamento
-   * a pedido: `offsetMensagens` é da passada de gravação. Falso (ou ausente):
-   * é da passada de conferência, que não grava.
+   * a pedido: `offsetMensagens` é da passada de gravação.
    */
   conferida?: boolean;
-  /**
-   * Escopo `so_crm`: a ficha que a conversa de `indiceConversa` já casou. A
-   * decisão sai da 1ª página (telefones do chat e `remoteJidAlt` das mensagens);
-   * uma rodada que retoma a conversa no meio lê outra página, que pode não ter o
-   * `remoteJidAlt` — reconsultar ali faria o resto da conversa virar "sem ficha".
-   * `null` = ainda não decidida nesta conversa. Vale SÓ para o chat gravado em
-   * `fichaChatId`: o cursor guarda a conversa pela posição na lista, e se a lista
-   * mudar de ordem entre rodadas a posição aponta outro chat — reaproveitar a
-   * ficha ali gravaria as mensagens de um cliente na ficha de outro.
-   */
+  /** Escopo `so_crm`: a ficha que a conversa de `indiceConversa` já casou. */
   fichaContactId?: string | null;
   fichaChatId?: string | null;
   /**
    * Só da importação da queda (Spec 32 §2): por conversa que recebeu mensagem
-   * recuperada, quem é o contato e de quem foi a última mensagem gravada. É o
-   * que o fim da importação lê para avisar a equipe. Vive fora do cursor de
-   * posição (ver `tocadas` em `rodarUmaRodada`): não volta atrás quando a página
-   * é refeita, porque a mensagem que ele descreve já foi gravada.
+   * recuperada, quem é o contato e de quem foi a última mensagem gravada.
    */
   tocadas?: Record<string, TocadaDaRecuperacao>;
 }
@@ -188,8 +104,7 @@ export type StatusDaImportacao = "previa" | "aguardando" | "rodando" | "concluid
 export interface ResultadoDaRodada {
   /**
    * `rodando`/`concluida`/`erro` vêm desta rodada. Outro valor (`cancelada`,
-   * por exemplo) é o que a linha tinha quando a rodada foi gravar e encontrou
-   * a importação fora de `rodando`: a rodada não sobrescreve.
+   * por exemplo) é o que a linha tinha quando a rodada foi gravar e encontrou …
    */
   status: StatusDaImportacao;
   gravadas: number;
@@ -206,9 +121,7 @@ const SEGUNDOS_POR_DIA = 86_400;
 const LIMITE_DE_TENTATIVAS_DE_MIDIA = 3;
 /**
  * Orçamento, em bytes codificados, dos `external_id` de UMA consulta de
- * deduplicação. Uma página de 100 mensagens de chat `@s.whatsapp.net` dá 300
- * candidatos de até ~70 B cada (13 a 19 KB de URL), e o Kong 2.8.1 devolve 414
- * acima de 8.192 B. Com 4 KB de valores, a URL inteira fica perto de 4,3 KB.
+ * deduplicação.
  */
 const BYTES_DE_CANDIDATOS_POR_CONSULTA = 4096;
 
@@ -305,11 +218,7 @@ export async function rodarUmaRodada(
 
   /**
    * Grava SÓ se a importação ainda está `rodando`: um cancelamento feito
-   * durante a rodada não vira `concluida`. NÃO serializa duas execuções
-   * simultâneas da mesma importação (as duas veem `rodando`); isso é de quem
-   * dispara a rodada. O índice único parcial da 0761 só impede duas
-   * importações `rodando` no mesmo número.
-   * Devolve `null` quando gravou, ou o status que a linha tem quando não gravou.
+   * durante a rodada não vira `concluida`.
    */
   const salvar = async (extra: Record<string, unknown>): Promise<StatusDaImportacao | null> => {
     const { data, error } = await admin
@@ -341,9 +250,7 @@ export async function rodarUmaRodada(
 
   /**
    * Por mensagem NOVA da queda (Spec 32 §3): a recebida chama só os efeitos de "o
-   * cliente respondeu"; a enviada pelo aparelho não tem efeito. Nas duas, a conversa
-   * guarda a mais nova, para o aviso do fim (§2). Só o que esta rodada gravou chega
-   * aqui: a página refeita não reaplica nada (a mensagem já é "própria" e fica de fora).
+   * cliente respondeu"; a enviada pelo aparelho não tem efeito.
    */
   const registrarRecuperadas = async (
     alvo: { contactId: string; conversationId: string },
@@ -385,10 +292,7 @@ export async function rodarUmaRodada(
 
   /**
    * Fim da importação da queda (Spec 32 §2). Só roda quando ESTA rodada de fato
-   * trocou o status (`salvar` devolveu `null`): um cancelamento no meio não avisa.
-   * Concluída: quem ficou sem resposta (a última mensagem é do cliente) entra na
-   * Central, e o resumo sai se algo foi gravado; sem nada gravado, só fecha o resumo
-   * aberto. Erro: só o resumo, com o motivo. Importação manual não avisa nada.
+   * trocou o status (`salvar` devolveu `null`):
    */
   const avisarFimDaQueda = async (status: "concluida" | "erro", erro?: string) => {
     if (!origemDaQueda) return;
@@ -406,8 +310,7 @@ export async function rodarUmaRodada(
     for (const [conversationId, tocada] of Object.entries(tocadas)) {
       if (tocada.ultima !== "in") continue;
       // A importação termina minutos depois da volta: a equipe pode já ter
-      // respondido AO VIVO. Esse "já respondeu" é anterior ao aviso, e o fechador
-      // só olha saída depois dele — então se confere aqui, antes de abrir.
+      // respondido AO VIVO.
       const { data: conversa, error: erroDaConversa } = await admin
         .from("conversations")
         .select("last_outbound_at")
@@ -511,11 +414,7 @@ export async function rodarUmaRodada(
         // Identidades desta conversa já conferidas na trava de apagamento (por rodada).
         const conferidas = new Set<string>();
         // Chat @lid: o telefone pode não vir em mensagem nenhuma do acervo, e quem
-        // foi apagado só com telefone voltaria pelo lid. O canal resolve, uma vez.
-        // `null` é "o canal ainda não sabe" (a tabela do lid enche com o uso) e
-        // segue só com o lid: barrar isso deixaria de fora quase todo chat @lid
-        // antigo. Falha de transporte LANÇA e para a rodada, como a pergunta da
-        // marca: conferir só o lid porque a rede caiu não é conferir.
+        // foi apagado só com telefone voltaria pelo lid.
         let telefoneDoChat: string | null | undefined;
         for (;;) {
           if (noTeto()) return await encerrar("rodando");
@@ -674,16 +573,7 @@ export async function rodarUmaRodada(
 
 /**
  * QUEM FOI APAGADO A PEDIDO NÃO VOLTA PELO HISTÓRICO (LGPD; doc 186, B). O
- * celular ainda guarda as conversas de quem pediu para ser apagado; sem esta
- * pergunta, a importação recriaria o contato e as mensagens.
- *
- * Pergunta por TODAS as identidades da página e do chat (cada telefone
- * canônico, cada lid, os alternativos do `_data.key`, o telefone que o canal
- * resolveu para o lid do chat), uma chamada por
- * identidade ainda não conferida nesta conversa: qualquer uma marcada basta.
- * Roda em cada página da passada de conferência, que lê a conversa inteira
- * antes de a primeira linha ser gravada, e de novo na de gravação. Erro na pergunta para a rodada (falha fechada):
- * importar na dúvida desfaria o apagamento.
+ * celular ainda guarda as conversas de quem pediu para ser apagado;
  */
 async function titularApagadoNaPagina(
   admin: SupabaseClient,
@@ -734,11 +624,7 @@ async function titularApagadoNaPagina(
 
 /**
  * Contato pela MESMA RPC e com o MESMO telefone canônico do ingest ao vivo, e
- * conversa pela irmã que não reabre nem distribui. O nome só vem de mensagem
- * RECEBIDA: na enviada, o `pushName` é o do operador.
- * `ultimaEm` (epoch em segundos, da lista do canal) vira o `last_message_at` da
- * conversa SÓ quando ela nasce aqui: a inbox ordena por essa coluna, e sem ela
- * a conversa importada iria para o fim da lista. Conversa existente fica como está.
+ * conversa pela irmã que não reabre nem distribui.
  */
 async function garantirContatoEConversa(
   admin: SupabaseClient,
@@ -772,8 +658,7 @@ async function garantirContatoEConversa(
 
 /**
  * A conversa do contato, pela irmã que não reabre nem distribui (a mesma do `todos`).
- * Usada sozinha no escopo `so_crm`: lá a ficha já existe e não é tocada (nem nome,
- * nem `source_metadata`); só a conversa é achada ou criada.
+ * Usada sozinha no escopo `so_crm`:
  */
 async function garantirConversaDoContato(
   admin: SupabaseClient,
@@ -797,11 +682,7 @@ async function garantirConversaDoContato(
 
 /**
  * Consulta antes (por TODOS os candidatos de `external_id`, porque o sufixo do
- * chat muda entre o acervo e o webhook) e insere o resto em lote. O unique
- * `(organization_id, external_id)` é DEFERRABLE e não serve para `on conflict`:
- * um 23505 no lote (corrida com o webhook entre a consulta e o insert) recusa
- * o lote inteiro, e aí cada linha vai sozinha, com o 23505 contado como
- * existente.
+ * chat muda entre o acervo e o webhook) e insere o resto em lote.
  */
 async function gravarMensagens(
   admin: SupabaseClient,
@@ -898,18 +779,7 @@ type CanalDeMidia = {
 
 /**
  * Resolve a mídia (imagem e áudio) das mensagens DESTA página, as recém-gravadas
- * e as que já existiam como `pendente` (página refeita). Devolve `false` quando o
- * teto de chamadas ou o prazo acabou antes de resolver todas, ou quando alguma
- * ficou `pendente` para tentar de novo: quem chama não firma o cursor e a
- * página é refeita. Cada download leva `TETO_DO_DOWNLOAD_MS` no próprio pedido.
- *
- * Tentativa que não é veredito (sem URL e sem erro, ou tempo esgotado no
- * download) conta `tentativas_midia` e a rodada segue para a próxima mídia; na
- * 3ª a mídia vira `indisponivel`. Sem esse limite, K mídias assim, com K maior
- * que os downloads que cabem numa rodada, deixariam a página aberta para sempre.
- * Outro erro de transporte (o canal fora do ar) sobe para a rodada, que para em
- * `erro` com o cursor firme anterior. Só `erro: true` (o canal diz que a mídia
- * não existe mais) vira `indisponivel` de uma vez.
+ * e as que já existiam como `pendente` (página refeita).
  */
 async function resolverMidias(
   admin: SupabaseClient,
@@ -983,11 +853,7 @@ async function resolverMidias(
       });
     } catch (err) {
       // Limite de 3 tentativas por mensagem: sem ele, uma mídia que o canal
-      // recusa SEMPRE (ex.: 500) derrubaria toda rodada na mesma página, e as
-      // mídias seguintes nunca seriam alcançadas. Tempo esgotado em UM download
-      // não é o canal fora do ar: conta e segue, sem levar a importação a `erro`.
-      // Outro erro de transporte: nas duas primeiras a rodada para em erro
-      // (cursor firme anterior); na terceira desiste e segue.
+      // recusa SEMPRE (ex.:
       const { desistiu } = await contarTentativa(linha.id, meta);
       if (!desistiu && !ehTempoEsgotado(err)) throw err;
       continue;
@@ -996,8 +862,7 @@ async function resolverMidias(
 
     if (!url) {
       // `erro: true` é "indisponível, não tente de novo". Sem URL e sem erro o
-      // canal não devolveu o arquivo agora (não é veredito): conta tentativa,
-      // fica `pendente` até a 3ª e a página é refeita para tentar de novo.
+      // canal não devolveu o arquivo agora (não é veredito):
       if (erro) {
         await atualizarMensagem(admin, imp, linha.id, { metadata: { ...meta, media_status: "indisponivel" } });
         ctl.midias.indisponiveis += 1;

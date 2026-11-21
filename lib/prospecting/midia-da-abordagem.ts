@@ -1,40 +1,4 @@
-/**
- * A MÍDIA FIXA DA PRIMEIRA ABORDAGEM (#4581).
- *
- * A campanha de prospecção mandava só texto. Aqui nasce o arquivo que vai JUNTO
- * da primeira mensagem — imagem, vídeo ou PDF —, escolhido pelo operador e
- * IGUAL para todos os candidatos daquela campanha.
- *
- * ── O que esta fatia NÃO faz, de propósito ──────────────────────────────────
- *
- * · Não há upload novo: o campo aponta para um arquivo que JÁ está no Storage
- *   desta instalação (bucket `whatsapp-media`, o mesmo das mídias do
- *   atendimento e das respostas rápidas). O descritor gravado — caminho, mime e
- *   tamanho — é o mesmo vocabulário de `message_templates.midias` (0643), que a
- *   rota de upload já preenche conferindo os BYTES do arquivo.
- * · A IA não escolhe mídia: o campo é configuração, gravado pelo dono da
- *   campanha. Um arquivo por campanha, sempre o mesmo.
- * · O follow-up não muda: esta mídia é da PRIMEIRA abordagem.
- *
- * ── Por que a régua daqui é mais ESTREITA que a do passo do follow-up ───────
- *
- * `classificarMidiaComLegenda` (`lib/messaging/media/midia-com-legenda.ts`)
- * aceita também áudio, porque um passo de fluxo pode mandar nota de voz para
- * quem já conversa. Abordagem FRIA é outra coisa: o primeiro contato de alguém
- * que nunca falou com a empresa, com um número que pode ser banido. Áudio e
- * documento genérico ficam de fora — a fatia aceita o que o pedido nomeia:
- * imagem, vídeo e PDF. Tipo fora desta lista é recusado, nunca rebaixado.
- *
- * ── Por que a URL é ASSINADA, e não `media_storage_path` ────────────────────
- *
- * O handler de envio só aceita `media_storage_path` sob `{org}/{conversa}/`
- * (`isMediaPathOwnedBy`) — posse do arquivo PELA conversa. O arquivo da
- * campanha é um só para todas as conversas, então nunca mora sob o prefixo de
- * nenhuma delas. O caminho que resta é o que o PDF da proposta já usa
- * (`lib/propostas/storage.ts`): assinar a URL com a service role e mandar por
- * `media_url`. A guarda anti-SSRF reconhece a URL assinada do próprio Storage
- * como entrega legítima (`url-de-midia-externa.ts`), então nada é afrouxado.
- */
+/** A MÍDIA FIXA DA PRIMEIRA ABORDAGEM (#4581). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Queryable } from "@/lib/agent-engine/queue/queue";
@@ -47,36 +11,25 @@ export const BUCKET_DA_MIDIA_DA_CAMPANHA = BUCKET_DAS_MIDIAS;
 
 /**
  * 16 MB — o teto de VÍDEO do WhatsApp oficial, a mesma fonte que fixa 5 MB para
- * imagem e 16 MB para áudio (`TAMANHO_MAXIMO_DO_AUDIO`, `lib/templates/midias.ts`).
- * É o número do TERCEIRO (quem recebe), não um gosto nosso: acima dele o envio
- * falha no provider, depois de a mídia já ter sido assinada.
+ * imagem e 16 MB para áudio (`TAMANHO_MAXIMO_DO_AUDIO`, `lib/templates/midias.ts`). …
  */
 export const TAMANHO_MAXIMO_DO_VIDEO = 16 * 1024 * 1024;
 
 /**
  * O teto de legenda de uma mídia no WhatsApp. A PRIMEIRA bolha vira legenda
- * quando a campanha tem mídia, então ela precisa caber aqui — o resto da
- * abordagem segue nas bolhas seguintes.
+ * quando a campanha tem mídia, então ela precisa caber aqui — o resto da …
  */
 export const TETO_DE_LEGENDA = 1024;
 
 /**
  * O TETO DIÁRIO DE ABORDAGENS COM MÍDIA, POR NÚMERO (decisão do dono, 15/11,
- * doc 358 › 2A). O mesmo arquivo indo para muitos números frios pesa mais na
- * régua de banimento do que texto variado. Acima do teto, a abordagem do dia
- * sai SÓ COM TEXTO: a campanha não trava, e a trilha registra a omissão.
- *
- * ponytail: constante, não knob. É do NÚMERO, então o lugar de um ajuste seria
- * `channel_knobs` — coluna nova, com migration. Vira knob quando alguém pedir.
+ * doc 358 › 2A).
  */
 export const TETO_DIARIO_DE_MIDIA_POR_NUMERO = 30;
 
 /**
  * Quantas abordagens COM MÍDIA este número já mandou desde `desde` (o início do
- * dia no fuso da janela do número). Fonte: as próprias mensagens — a 1ª bolha da
- * abordagem é a linha `messages.id = prospecting_candidates.message_id`, e o
- * `type` dela diz se levou arquivo. Sem contador novo: o que conta é o que saiu.
- * `failed` não conta, porque a plataforma recusou e nada chegou a ninguém.
+ * dia no fuso da janela do número). Fonte:
  */
 export const ABORDAGENS_COM_MIDIA_DESDE_SQL =
   "select count(*)::int as n from prospecting_candidates p join messages m on m.organization_id = p.organization_id and m.id = p.message_id where p.organization_id = $1 and p.attempted_at >= $3 and m.channel_session_id = $2 and m.created_at >= $3 and m.type in ('image','video','document') and m.status <> 'failed'";
@@ -107,13 +60,7 @@ export interface MidiaDaAbordagem {
   media_size_bytes: number;
 }
 
-/**
- * A lista FECHADA do que pode ir numa abordagem fria, com o teto de cada tipo.
- *
- * Fechada porque "não reconheci" e "reconheci algo que não aceito" levam ao
- * mesmo lugar: recusar. O mime é comparado já normalizado (sem `;charset` e em
- * minúsculas), como o resto do caminho de mídia faz.
- */
+/** A lista FECHADA do que pode ir numa abordagem fria, com o teto de cada tipo. */
 const REGRAS: Record<string, { tipo: TipoDeMidiaDaAbordagem; teto: number }> = {
   "image/jpeg": { tipo: "image", teto: TAMANHO_MAXIMO_DA_MIDIA },
   "image/png": { tipo: "image", teto: TAMANHO_MAXIMO_DA_MIDIA },
@@ -139,8 +86,7 @@ const MOTIVO_DE_TIPO =
 
 /**
  * A mídia da campanha pode ir junto da primeira abordagem? Tipo primeiro, depois
- * tamanho — a mesma ordem da tela: recusar por tamanho um arquivo cujo tipo nem
- * era aceito manda o operador procurar no lugar errado.
+ * tamanho — a mesma ordem da tela:
  */
 export function classificarMidiaDaAbordagem(midia: {
   media_mime?: string | null;
@@ -174,16 +120,7 @@ export function problemaNaMidiaDaAbordagem(midia: {
   return classificada.ok ? null : classificada.motivo;
 }
 
-/**
- * Quanto tempo a URL assinada continua valendo, em segundos.
- *
- * 24 h, e não os 10 minutos do caminho de leitura do inbox: a mensagem pode
- * ficar na fila do canal (número em aquecimento, ritmo, reconexão) e quem baixa
- * o arquivo é o PROVIDER, no instante em que a entrega acontece. O PDF da
- * proposta usa 7 dias pelo mesmo motivo; aqui 24 h cobrem a fila inteira da
- * esteira fria (`daily_limit` × `interval_minutes`) sem deixar o arquivo
- * pendurado mais do que o necessário.
- */
+/** Quanto tempo a URL assinada continua valendo, em segundos. */
 export const VALIDADE_DA_URL_DA_MIDIA_S = 60 * 60 * 24;
 
 export type MidiaProntaParaEnvio =
@@ -193,11 +130,6 @@ export type MidiaProntaParaEnvio =
 /**
  * Prepara o envio: confere o descritor e assina a URL do arquivo que JÁ está no
  * Storage. Nada é baixado nem reenviado — a assinatura é metadado.
- *
- * Falha de assinatura é RECUSA, não "manda só o texto": a campanha foi
- * configurada para abordar COM aquele arquivo, e entregar uma abordagem
- * diferente da configurada é efeito que ninguém pediu. Quem decide o que fazer
- * com a recusa é o tick (o escopo do `ProspectingError`).
  */
 export async function prepararMidiaDaAbordagem(
   admin: SupabaseClient,

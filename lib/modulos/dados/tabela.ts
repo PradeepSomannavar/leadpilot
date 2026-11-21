@@ -6,14 +6,7 @@ import { nomeDaTabela } from "./nome";
 
 export { nomeDaTabela };
 
-/**
- * De qual TABELA sai a ficha de um módulo de dados.
- *
- * O nome **nunca** vem da URL. Ele é derivado do que está INSTALADO: a instalação ativa daquele
- * módulo, o artefato que ela aponta, e o objeto declarado lá dentro. Um `modulo`/`objeto` que não
- * casa com nada instalado devolve `null`, e a rota responde 404 — em vez de virar nome de tabela por
- * concatenação, que deixaria qualquer pessoa autenticada ler qualquer tabela do banco.
- */
+/** De qual TABELA sai a ficha de um módulo de dados. */
 
 /** Tipos de campo que o host conhece. Espelha o vocabulário do compilador no banco. */
 export type TipoDeCampo =
@@ -63,9 +56,7 @@ export async function tabelaDoObjeto(
   const admin = createAdminClient();
   /**
    * ⚠️ `!artifact_id` desambigua: há DUAS FKs para `extension_artifacts`
-   * (`artifact_id` e `previous_artifact_id`) e o PostgREST recusa o embed sem a dica
-   * (`PGRST201`). Sem ela esta função devolve `null` e a rota responde 404 para módulo que
-   * ESTÁ instalado. Ver o comentário longo em `paineis.ts`.
+   * (`artifact_id` e `previous_artifact_id`) e o PostgREST recusa o embed sem a dica …
    */
   const { data, error } = await admin
     .from("extension_installations")

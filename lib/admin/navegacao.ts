@@ -1,21 +1,4 @@
-/**
- * Navegação do ADMINISTRADOR DA INSTALAÇÃO — fonte única.
- *
- * Esta lista morava dentro de `components/admin/AdminSidebar.tsx`. Saiu de lá
- * porque ganhou um segundo consumidor: a busca (⌘K) do painel. Duas listas
- * copiadas divergem no primeiro item novo que alguém esquece de duplicar, e a
- * busca passaria a levar a telas que o menu não mostra (ou o contrário).
- *
- * Ela NÃO entra em `lib/navigation/registry.ts` e isto é deliberado: aquele
- * registro descreve a navegação do TENANT (`app/app/**`) e o teste de
- * completude que o vigia varre só aquela raiz. O administrador de plataforma
- * tem navegação própria — e é esta.
- *
- * Quem vigia a completude daqui é `tests/unit/admin-navegacao-completude.test.ts`:
- * tela de primeiro nível em `app/admin/(protected)/` sem porta nesta lista
- * reprova. Ele lê ESTE arquivo, então mover uma entrada de volta para o
- * componente não é uma opção: o guard apontaria para o vazio.
- */
+/** Navegação do ADMINISTRADOR DA INSTALAÇÃO — fonte única. */
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 
 import {
@@ -53,8 +36,6 @@ export interface AdminGrupo {
 /**
  * Os grupos existem para a busca conseguir mostrar o catálogo inteiro sem
  * digitar nada — 20 telas numa lista corrida é a mesma rolagem que a sidebar.
- *
- * A ordem aqui é a ordem na tela, e a paleta ordena por ela.
  */
 export const ADMIN_GROUPS: readonly AdminGrupo[] = [
   { id: "operacao", label: "Operations" },
@@ -68,9 +49,7 @@ export interface AdminDestination {
   label: string;
   /**
    * Uma linha dizendo o que a tela resolve. Não é enfeite: é o que faz a busca
-   * achar por INTENÇÃO e não só por nome ("smtp" → E-mail, "chave" →
-   * Credenciais, "whatsapp" → API Oficial (Meta)). Sem ela, quem não sabe o
-   * nome da tela continua sem achar.
+   * achar por INTENÇÃO e não só por nome ("smtp" → E-mail, "chave" → …
    */
   description: string;
   /** Termos de busca legados, sem aparecer no menu. */
@@ -237,13 +216,7 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
   },
 ];
 
-/**
- * O que o menu e a busca mostram: mesma lista, mesmo filtro de módulo.
- *
- * Padrão `[]` = nenhum módulo ligado, igual ao que a sidebar fazia como
- * `modulosLigados = []` — um chamador que esqueça a prop esconde as entradas
- * condicionais em vez de mostrá-las por engano.
- */
+/** O que o menu e a busca mostram: mesma lista, mesmo filtro de módulo. */
 export function destinosDoAdmin(
   modulosLigados: readonly ModuloOpcional[] = [],
 ): AdminDestination[] {

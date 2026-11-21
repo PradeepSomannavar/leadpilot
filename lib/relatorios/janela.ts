@@ -1,31 +1,4 @@
-/**
- * A JANELA DO RELATÓRIO COMERCIAL — dia civil no fuso da ORGANIZAÇÃO.
- *
- * ─── Por que a janela tem um lugar só ───────────────────────────────────────
- *
- * "Quanto vendemos em setembro" é uma pergunta de CALENDÁRIO, e calendário não
- * existe sem fuso. Em UTC, a venda fechada às 22h do dia 31 de agosto em São
- * Paulo (01h de 1º de setembro em UTC) cairia em setembro; em Tóquio, a mesma
- * venda cairia em agosto. As duas respostas seriam "verdadeiras" e uma delas
- * seria a errada para quem perguntou — por isso o recorte é o fuso da
- * ORGANIZAÇÃO (`organizations.timezone`), nunca o do navegador de quem olha:
- * duas pessoas da mesma empresa têm de ver o mesmo mês.
- *
- * ─── Semiaberta, e por quê ──────────────────────────────────────────────────
- *
- * A janela é `[início do dia 'de', início do dia seguinte a 'ate')`. O `ate` é
- * INCLUSIVO como dia civil (o operador escolhe "até 30/09" e espera ver o dia
- * 30 inteiro) e exclusivo como instante — que é o que impede a venda da
- * meia-noite do dia 1º de outubro de contar em setembro E em outubro.
- *
- * ─── Duas passadas, porque o offset depende do instante ─────────────────────
- *
- * `data + 'T00:00:00Z' - offset` erra na fronteira de horário de verão: o
- * deslocamento medido à meia-noite UTC pode não ser o do instante encontrado
- * depois de subtraído. `inicioDoDia` mede duas vezes e só aceita a segunda
- * quando ela confirma a primeira (o mesmo algoritmo de
- * `app/api/v1/reports/tags/route.ts`, escrito uma vez para os dois).
- */
+/** A JANELA DO RELATÓRIO COMERCIAL — dia civil no fuso da ORGANIZAÇÃO. */
 import { fusoValido } from "@/lib/reports/atividades";
 
 /** Fuso de reserva: organização sem `timezone` configurado. */
@@ -33,21 +6,13 @@ export const TZ_PADRAO = "UTC";
 
 /**
  * O TETO DE PERÍODO DA TELA DE FATURAMENTO — um valor e uma conta, para as duas
- * rotas que a tela chama com o mesmo `de`/`ate`: `/reports/financeiro` (os
- * números) e `/reports/comercial` (os rankings de negócios ganhos).
- *
- * Enquanto cada rota tinha o seu teto (400 e 366), um período que a tela
- * aceitava fazia os cartões aparecerem e o bloco dos rankings responder erro. O
- * volume dos rankings segue protegido pelo teto de páginas, com `truncado`
- * declarado — não por um teto de dias menor que o da tela.
+ * rotas que a tela chama com o mesmo `de`/`ate`:
  */
 export const JANELA_MAXIMA_DIAS = 400;
 
 /**
  * O período passa do teto? A régua é a DISTÂNCIA entre os dois dias (`ate - de`),
- * a mesma que `/reports/financeiro` sempre usou: de 01/01 a 05/02 do ano seguinte
- * são 400 e passam; um dia a mais, não. Data impossível dá `NaN`, e `NaN` não
- * passa do teto — recusar formato é trabalho do Zod de cada rota, não daqui.
+ * a mesma que `/reports/financeiro` sempre usou:
  */
 export function periodoPassaDoTeto(de: string, ate: string): boolean {
   const dias = (Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000;
@@ -148,9 +113,7 @@ export function janelaDoRelatorio(de: string, ate: string, tz: string): JanelaDo
 
 /**
  * O período PADRÃO do painel: do primeiro dia do mês corrente até hoje, no fuso
- * da organização. É a pergunta que se faz de verdade ("como está o mês"), e o
- * default é declarado na resposta (`padrao: true`) para a tela poder dizer qual
- * período está mostrando.
+ * da organização.
  */
 export function periodoPadrao(agora: Date, tz: string): { de: string; ate: string } {
   const fuso = fusoDoRelatorio(tz);

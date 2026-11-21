@@ -1,10 +1,4 @@
-/**
- * O nome de cada `{{variável}}` para uma pessoa ler, e onde ela se preenche.
- *
- * A tela e a trava de envio falavam em `project.objective`; quem revisa uma
- * proposta não sabe o que é isso. O teste ao lado VARRE os modelos da
- * plataforma e reprova variável nova sem nome — a lista não envelhece calada.
- */
+/** O nome de cada `{{variável}}` para uma pessoa ler, e onde ela se preenche. */
 export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freeze({
   "approval.date": "Approval date",
   "client.company": "Client's company",
@@ -47,8 +41,7 @@ export const ROTULO_DA_VARIAVEL: Readonly<Record<string, string>> = Object.freez
 
 /**
  * O campo do funil no mínimo que um RÓTULO precisa — estrutural, para este
- * módulo continuar puro e leve o bastante para o editor de modelos (client
- * component) importar sem arrastar o schema do funil para o bundle.
+ * módulo continuar puro e leve o bastante para o editor de modelos (client …
  */
 export interface CampoDoFunilParaRotulo {
   key: string;
@@ -60,8 +53,7 @@ export interface CampoDoFunilParaRotulo {
 
 /**
  * As variáveis FIXAS do negócio (`{{lead.titulo}}` e as outras três). Um campo
- * do funil com a mesma chave não as substitui (doc 343): `{{lead.titulo}}`
- * significa sempre o título do card, e o campo homônimo fica sem variável.
+ * do funil com a mesma chave não as substitui (doc 343):
  */
 export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
   "titulo",
@@ -70,19 +62,7 @@ export const CHAVES_FIXAS_DO_NEGOCIO: ReadonlySet<string> = new Set([
   "responsavel_telefone",
 ]);
 
-/**
- * As variáveis `{{lead.<chave>}}` com o nome que a EMPRESA deu ao campo (#4533).
- *
- * O modelo da proposta é escrito por quem vende, não por quem programou: sem
- * este mapa o editor mostra "Endereco do imovel" (o fallback de
- * `rotuloDaVariavel`), e quem escreve precisa decorar a chave do funil. Aqui o
- * rótulo é o mesmo que a pessoa vê no card.
- *
- * Campo do CONTATO fica de fora — o valor dele mora em `contacts.custom_fields`
- * e não existe em `{{lead.<chave>}}` —, e campo `file` também (o anexo mora em
- * `crm_lead_attachments`, nunca no jsonb). Campo homônimo de variável fixa
- * (`CHAVES_FIXAS_DO_NEGOCIO`) não troca o rótulo dela.
- */
+/** As variáveis `{{lead.<chave>}}` com o nome que a EMPRESA deu ao campo (#4533). */
 export function rotulosDoNegocio(
   campos: readonly CampoDoFunilParaRotulo[],
 ): Record<string, string> {
@@ -117,13 +97,7 @@ export type OndePreencher = "briefing" | "campo_prazo" | "itens" | "contato" | "
 
 /**
  * `montarDadosDoDocumento` calcula `client.name`, `client.company_or_name`,
- * `investment`, `schedule` e `commercial_terms` de colunas gravadas; o resto
- * vem do `briefing_json`. Esta função é o espelho daquela, para a tela saber
- * se oferece um campo ou aponta para outro lugar.
- *
- * `lead.*` é `negocio`: o valor é do CARD (#4533) e não se digita na proposta —
- * oferecer uma caixa de texto ali gravaria em `briefing_json`, que o dataset
- * sobrescreve. Quem preenche é o funil.
+ * `investment`, `schedule` e `commercial_terms` de colunas gravadas;
  */
 export function ondePreencher(caminho: string): OndePreencher {
   if (caminho === "schedule.estimated_days") return "campo_prazo";

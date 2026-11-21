@@ -1,73 +1,11 @@
-/**
- * A LISTA DA CAMPANHA DE VOLTA PARA QUEM OPERA (issue #4360).
- *
- * O produto sabia importar uma lista e não sabia devolvê-la: quem buscou 80
- * empresas, iniciou a campanha e quis a mesma lista com outra estratégia (outro
- * agente, outro número, outra instrução) ficava sem caminho — a tela só mostra
- * os candidatos e não há botão de saída.
- *
- * ─── O que sai: duas listas, a mesma porta ───────────────────────────────────
- *
- * `quem=nao_abordadas` (o padrão, o de sempre): só as empresas que AINDA PODEM
- * ser abordadas — nunca tiveram tentativa (`attempted_at` nulo), continuam na
- * fila (`new`/`queued`) e têm telefone com WhatsApp. É o arquivo para reimportar
- * aqui: quem já foi abordado viraria "Contato já existe no CRM" na triagem
- * (`store.ts`, `triarCandidato`).
- *
- * `quem=todas`: a lista INTEIRA da campanha, com uma coluna final `situacao`
- * (respondeu, abordada, envio não confirmado, não abordada ou fora da fila;
- * `situacaoDaEmpresa`). A #4360 decidiu entregar só a primeira,
- * e a decisão era certa para o arquivo de reimportar; ela deixava sem saída quem
- * terminou a campanha e quer a lista para outra oferta, por outro número — a
- * campanha concluída não tinha botão nenhum. A lista inteira não promete
- * reimportação: a coluna `situacao` diz o que aconteceu com cada empresa, e a
- * triagem de uma campanha nova continua recusando quem já é contato.
- *
- * ─── O que NUNCA sai, nos dois modos (decisão de produto D13) ───────────────
- *
- * Quem pediu para parar (`is_blocked`, o que o PARAR grava, ou a recusa de
- * marketing registrada — `recusaRegistrada`), ficha pessoal (`is_personal`) e
- * quem teve os dados apagados (contato anonimizado, ou a linha da campanha
- * suprimida pela cascata de LGPD). Um arquivo sai do CRM e não carrega mais
- * nenhuma das guardas daqui: a pessoa que pediu para parar, posta numa planilha,
- * vira mensagem por qualquer outra ferramenta. A tela diz QUANTAS ficaram de
- * fora (`resumoDaLista`), e por isso a régua é uma só — `motivoForaDaLista`.
- *
- * O contato de uma empresa é achado pelo `contact_id` da linha E pelo telefone
- * (com as duas grafias do nono dígito, na ficha principal ou como telefone
- * extra): a empresa que a triagem pulou por "Contato já existe no CRM" fica com
- * `contact_id` nulo de propósito (`store.ts`), e só pelo vínculo a pessoa que
- * pediu para parar por outro caminho sairia no arquivo.
- *
- * ─── O formato é o da IMPORTAÇÃO, não um formato novo ────────────────────────
- *
- * As colunas são as do "Baixar modelo" (`_client.tsx`, `baixarModelo`) e as que
- * `lerPlanilhaDeProspeccao` reconhece (`lib/prospecting/planilha.ts`):
- * `empresa;telefone;site;segmento;endereco;email;redes`, separadas por `;`, com
- * BOM UTF-8 e CRLF — o que o Excel em português abre em colunas e o que o
- * importador de planilha lê de volta. Exportar num dialeto próprio obrigaria a
- * pessoa a editar o arquivo antes de reusá-lo.
- *
- * ─── Por que exportar e não "duplicar campanha" ──────────────────────────────
- *
- * MEDIDO: `prospecting_candidates` tem `unique (organization_id, place_id)` e o
- * índice `prospecting_phone_once_org on (organization_id, phone)`
- * (`supabase/baseline.sql:35628`) — a mesma empresa só pode estar em UMA
- * campanha por organização. Copiar as linhas para uma campanha nova passa pelo
- * `insert ... on conflict do nothing` de `gravarCandidatos` e grava ZERO linha,
- * em silêncio; e "duplicar" movendo as linhas tiraria a lista da campanha de
- * origem. Duplicar exige decisão de produto sobre essa unicidade (e sobre o
- * contato/negócio que o modo `on_start` já criou) — o PR desta fatia declara
- * isso e entrega a saída que não depende dela.
- */
+/** A LISTA DA CAMPANHA DE VOLTA PARA QUEM OPERA (issue #4360). */
 
 import { phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
 
 /**
  * As marcas de um contato do CRM que tiram a empresa do arquivo
- * (`contacts`). `telefone` é por onde ele foi achado: a ficha principal ou um
- * telefone extra (`contact_phones`).
+ * (`contacts`). `telefone` é por onde ele foi achado:
  */
 export type ContatoDaLista = {
   id: string;
@@ -107,18 +45,15 @@ export type CandidatoDaLista = {
 
 /**
  * A régua ÚNICA de "ainda não abordada". A rota do CSV e o contador da tela
- * chamam esta função — duas cópias divergiriam no primeiro ajuste, e o botão
- * diria "12" enquanto o arquivo levasse 9.
+ * chamam esta função — duas cópias divergiriam no primeiro ajuste, e o botão …
  */
 export function naoAbordada(c: CandidatoDaLista): boolean {
   // Tentativa registrada = a empresa foi (ou está sendo) abordada. `sending` e
-  // `sent` já caem aqui pelo status; o `attempted_at` pega também quem voltou
-  // para a fila depois de uma falha.
+  // `sent` já caem aqui pelo status;
   if (c.attempted_at != null) return false;
   if (c.status !== "new" && c.status !== "queued") return false;
   // O canal já respondeu que este número não tem WhatsApp: abordar seria
-  // escrever (e pagar) uma mensagem que ninguém recebe. Não entra no arquivo
-  // porque também não entraria na fila (`triarCandidato`).
+  // escrever (e pagar) uma mensagem que ninguém recebe.
   if (c.data.whatsapp?.existe === false) return false;
   return Boolean(c.data.phone ?? c.phone);
 }
@@ -129,9 +64,7 @@ export type MotivoForaDaLista = (typeof MOTIVOS_FORA_DA_LISTA)[number];
 
 /**
  * A régua ÚNICA de "esta empresa não sai em arquivo nenhum" (D13). `null` é
- * "pode sair". Vale para os dois modos: a lista das não abordadas também não
- * leva quem pediu para parar — o contato criado ao iniciar (`on_start`) pode
- * ter dito PARAR por outro caminho antes de a abordagem sair.
+ * "pode sair". Vale para os dois modos:
  */
 export function motivoForaDaLista(c: CandidatoDaLista): MotivoForaDaLista | null {
   const contatos = c.contatos ?? [];
@@ -170,24 +103,6 @@ export type SituacaoDaEmpresa = (typeof SITUACOES_DA_EMPRESA)[number];
 /**
  * A coluna promete o que ACONTECEU com cada empresa, então cada valor só é dito
  * quando a fonte dele confirma:
- *
- * - `abordada` é envio CONFIRMADO: o worker só grava `sent` quando a 1ª bolha
- *   foi aceita pelo canal (`worker.ts`, `abordou`). `attempted_at` sozinho NÃO
- *   é envio: ele é gravado antes da guarda, da geração por IA e da autorização,
- *   e a falha em qualquer um desses passos deixa a linha `failed` com a
- *   tentativa gravada e nenhuma mensagem enviada.
- * - `envio não confirmado` é a tentativa sem confirmação (`failed` ou `sending`
- *   com `attempted_at`): pode não ter saído nada (IA sem texto, guarda vetou) ou
- *   ter saído sem o canal confirmar (a limpeza de 10 minutos do `sending`). O
- *   arquivo não afirma nenhum dos dois, como o "Envio não confirmado. Consulte
- *   a conversa antes de reenviar." que o próprio worker grava.
- * - `não abordada` é EXATAMENTE `naoAbordada`, a régua do arquivo das não
- *   abordadas e do número do menu. Sem isso, o menu diria "0" e a coluna
- *   mostraria 3.
- * - `fora da fila` é o resto sem tentativa: a triagem pulou (já é contato do
- *   CRM, sem WhatsApp, sem telefone) ou a linha saiu da fila antes de tentar.
- *   Não é "não abordada": parte dessas empresas já é contato, talvez em
- *   atendimento, e não deve ser abordada por fora.
  */
 export function situacaoDaEmpresa(c: CandidatoDaLista): SituacaoDaEmpresa {
   if (c.respondeu === true) return "respondeu";
@@ -235,8 +150,7 @@ export function telefonesDaEmpresa(c: CandidatoDaLista): string[] {
 
 /**
  * Pendura em cada empresa os contatos do CRM que são dela: pelo `contact_id` da
- * linha ou por qualquer grafia do telefone. Pura — a rota lê os contatos numa
- * consulta só e a ligação é feita aqui, onde o teste alcança.
+ * linha ou por qualquer grafia do telefone.
  */
 export function ligarContatos(
   candidatos: readonly CandidatoDaLista[],
@@ -259,10 +173,7 @@ export function ligarContatos(
 
 /**
  * As colunas do arquivo, na ordem do modelo de importação. Cada nome existe em
- * `COLUNAS` de `planilha.ts` (nenhuma coluna que o importador descartaria em
- * silêncio). A lista inteira acrescenta `COLUNA_DA_SITUACAO` no FIM: o
- * importador não a reconhece e a lista como coluna ignorada — ela informa, não
- * é dado da empresa.
+ * `COLUNAS` de `planilha.ts` (nenhuma coluna que o importador descartaria em …
  */
 export const COLUNAS_DA_LISTA = [
   "empresa",
@@ -280,8 +191,7 @@ const SEPARADOR = ";";
 
 /**
  * Telefone E.164 passa intacto pela neutralização de fórmula: o `'` na frente
- * de `+5511…` quebraria o `normalizeProspectPhone` na reimportação — o número
- * viraria linha recusada.
+ * de `+5511…` quebraria o `normalizeProspectPhone` na reimportação — o número …
  */
 const TELEFONE_FORMATADO = /^\+[\d\s().-]+$/;
 
@@ -293,9 +203,7 @@ function neutralizarFormula(trecho: string): string {
 
 /**
  * RFC 4180 com `;` de separador (Excel em pt-BR) e célula que começa com
- * caractere de fórmula neutralizada — a mesma regra do export de contatos
- * (`lib/contacts/exportar.ts`). Quebra de linha no meio do texto sai entre
- * aspas, senão vira linha nova no leitor que não conhece aspas.
+ * caractere de fórmula neutralizada — a mesma regra do export de contatos …
  */
 function celula(valor: unknown): string {
   if (valor === null || valor === undefined) return "";
@@ -324,9 +232,6 @@ function valoresDaEmpresa(c: CandidatoDaLista): string[] {
 /**
  * O arquivo inteiro. Começa com BOM porque é o que faz o Excel em português
  * abrir o acento certo, e o importador já remove BOM (`decodificarCsv`).
- *
- * Lista vazia devolve só o cabeçalho: quem decide recusar um arquivo sem
- * empresa é a rota, com mensagem — um CSV de zero linha não explica nada.
  */
 export function csvDaLista(
   candidatos: readonly CandidatoDaLista[],
@@ -355,8 +260,7 @@ export function csvDaLista(
 
 /**
  * `lista-<campanha>-AAAA-MM-DD.csv` (ou `lista-completa-…` para a lista
- * inteira), sem acento, espaço nem aspas no nome. Os dois arquivos baixados no
- * mesmo dia não se sobrescrevem na pasta de downloads.
+ * inteira), sem acento, espaço nem aspas no nome.
  */
 export function nomeDoArquivoDaLista(
   nomeDaCampanha: string,

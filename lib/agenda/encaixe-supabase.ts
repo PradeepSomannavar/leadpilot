@@ -1,24 +1,4 @@
-/**
- * A PORTA DO ENCAIXE CONTRA O SUPABASE — e os ganchos que a agenda chama.
- *
- * Nenhuma decisão mora aqui: quem decide é `lista-de-espera.ts` (cabe ou não
- * cabe) e `encaixe.ts` (a ordem dos passos). Este é o único ponto do produto que
- * sabe que a fila se chama `calendar_waitlist`.
- *
- * ─── Módulo opcional (doc 208, ADR-0002) ──────────────────────────────────
- *
- * A tabela só existe onde o módulo foi instalado. Todo gancho começa pela chave
- * e usa o client de serviço, porque `modulos_instalados` não tem policy e a fila
- * não aceita escrita de sessão: com o módulo desligado, nenhuma consulta alcança
- * `calendar_waitlist`, e a agenda segue como sempre.
- *
- * ─── As escritas ──────────────────────────────────────────────────────────
- *
- * Segurar a vaga e marcar a inscrição são `fn_lista_de_espera_ofertar`, numa
- * transação. Soltar passa por `fn_appointment_change`, que confere a revisão e
- * recusa linha já cancelada; é uma escrita do produto, sem o laço de automação
- * do cancelamento, porque a pessoa nunca teve aquele horário marcado.
- */
+/** A PORTA DO ENCAIXE CONTRA O SUPABASE — e os ganchos que a agenda chama. */
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -73,8 +53,7 @@ function dataOuNulo(v: unknown): Date | null {
 
 /**
  * `janelas` é jsonb. `null` = a coluna não é uma lista de janelas válidas, e a
- * inscrição não entra na fila: virar "qualquer horário" chamaria a pessoa num
- * horário que ela não ofereceu. Falha fechada, com aviso no log.
+ * inscrição não entra na fila:
  */
 export function lerJanelas(bruto: unknown): ScheduleWindow[] | null {
   const lidas = janelasDaEsperaSchema.safeParse(bruto);
@@ -112,8 +91,7 @@ const COLUNAS_DA_INSCRICAO =
 
 /**
  * Os prazos da organização, se o recurso está ligado e a organização opera. Só o
- * que passa inteiro pelo schema vale: sem prazos escolhidos, `null`, nunca um
- * padrão (doc 208). Empresa suspensa não oferece vaga, porque a oferta é mensagem.
+ * que passa inteiro pelo schema vale:
  */
 export async function configDaEspera(
   admin: SB,
@@ -295,9 +273,7 @@ export function portaSupabase(admin: SB): PortaDoEncaixe {
             organization_id: organizationId,
             serviceBoundary: boundary,
             // A vaga segurada é um compromisso da própria pessoa, e sem esta
-            // escolha a guarda da agenda adiaria justamente o convite dela. Só
-            // esta mensagem muda: janela, opt-out e limite seguem valendo, e os
-            // outros envios automáticos do contato continuam adiados.
+            // escolha a guarda da agenda adiaria justamente o convite dela.
             proactiveContext: { organizationId, contactId: contatoId, escolhaNoEnvio: "enviar" },
             actor: { type: "webhook_source", id: MODULO },
             requestId: `lista-de-espera:${randomUUID()}`,
@@ -454,15 +430,7 @@ export type ResultadoDaInscricao =
   | { inscrito: true; esperaId: string; jaEstava: boolean }
   | { inscrito: false; motivo: "contato_sem_servico" };
 
-/**
- * "Quero encaixe" — a marca que hoje vive no caderno da recepção.
- *
- * Idempotente por construção: o índice único parcial
- * (`calendar_waitlist_viva_por_contato_servico_idx`) recusa uma segunda
- * inscrição viva do mesmo contato no mesmo serviço, e o 23505 aqui é traduzido
- * em `jaEstava` — pedir duas vezes o mesmo encaixe não duplica a pessoa na fila
- * nem vira erro para o modelo.
- */
+/** "Quero encaixe" — a marca que hoje vive no caderno da recepção. */
 export async function inscreverNaEspera(
   supabase: SB,
   pedido: InscricaoPedida,
@@ -512,17 +480,6 @@ export async function inscreverNaEspera(
 /**
  * A vaga abriu. Chamado pelo cancelamento da agenda, pela expiração de pendentes
  * e pelo cancelamento vindo do Google.
- *
- * DOIS DESFECHOS, e a diferença é o que evita oferecer a mesma vaga à mesma
- * pessoa em laço: se o compromisso cancelado era a vaga SEGURADA de alguém,
- * essa pessoa recusou — ela volta para a fila DEPOIS de a vaga passar para o
- * próximo. Se era um compromisso comum, a vaga é oferecida à fila.
- *
- * Nunca lança: o cancelamento já está gravado, e um encaixe que falha deixa a
- * vaga livre, que é o estado anterior.
- *
- * `foraDaFronteira` porque quem cancela pode ser o agente no turno de OUTRO
- * contato: o aviso desta oferta não pertence àquele atendimento.
  */
 export async function aposVagaLiberada(entrada: {
   organizationId: string;
@@ -566,8 +523,7 @@ export async function aposVagaLiberada(entrada: {
 
 /**
  * O compromisso segurado foi CONFIRMADO, por qualquer porta da agenda: a
- * inscrição sai da fila como `booked`. Em compromisso comum o update casa zero
- * linhas. Se esta escrita falhar, a varredura de prazo fecha a inscrição.
+ * inscrição sai da fila como `booked`.
  */
 export async function fecharEncaixeConfirmado(entrada: {
   organizationId: string;
@@ -592,14 +548,7 @@ export async function fecharEncaixeConfirmado(entrada: {
   }
 }
 
-/**
- * A varredura de TODAS as organizações, para a rota de cron.
- *
- * Lê as ofertas vencidas sem filtro de tenant e chama o vencimento por
- * organização; toda escrita continua escopada. Desligado na instalação, não toca
- * na tabela. Desligado numa organização, a oferta vencida ainda é solta, e só a
- * nova oferta deixa de sair.
- */
+/** A varredura de TODAS as organizações, para a rota de cron. */
 export async function varrerOfertasVencidas(
   admin: SB,
   entrada: { agora: Date },

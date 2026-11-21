@@ -1,31 +1,6 @@
 import { rotuloDoPasso, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
 
-/**
- * As regras da edição das etapas do funil, sem tocar no banco.
- *
- * Hoje nenhuma tela CRIA, RENOMEIA OU ARQUIVA etapa (a de mapeamento do
- * assistente escreve `agent_stage_hint`, e é o único outro escritor): o gatilho
- * `trg_seed_default_pipeline_for_org` semeia um funil de e-commerce em toda
- * organização criada, então uma clínica abre o sistema e vê "Carrinho
- * abandonado" sem ter como corrigir. Este arquivo é a camada pura que sustenta
- * a tela que resolve isso.
- *
- * ⚠️ POR QUE VALIDAR SE O BANCO JÁ RECUSA. O CHECK e os índices únicos são a
- * rede de segurança, não a primeira linha: `23505 uniq_crm_stages_pipeline_won`
- * chega ao dono da clínica como um texto que não ensina nada e não diz QUAL
- * etapa está errada. As mensagens daqui vão direto para a tela — por isso citam
- * o NOME da etapa, nunca o id nem o nome da constraint.
- *
- * ⚠️ O `slug` NÃO MUDA AO RENOMEAR. Ele é chave técnica sob
- * `uniq_crm_stages_pipeline_slug`; trocá-lo a cada edição de texto forçaria
- * tratar colisão toda vez e quebraria qualquer referência externa. O nome é o
- * que o usuário vê; o slug nasce com a etapa e morre com ela — por isso
- * `slugDeNome` só é chamado na CRIAÇÃO.
- *
- * ⚠️ ARQUIVAR, NÃO APAGAR. `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT`:
- * etapa com negócio não pode ser apagada. Por isso a operação é arquivar, e por
- * isso arquivar precisa de destino para os negócios.
- */
+/** As regras da edição das etapas do funil, sem tocar no banco. */
 
 /** O que a tela sabe de cada etapa ao editá-la. Inclui as arquivadas — quem filtra é este módulo. */
 export interface EtapaEditavel extends EtapaDoMapa {
@@ -36,10 +11,7 @@ export interface EtapaEditavel extends EtapaDoMapa {
   win_probability?: number | null;
   /**
    * Janela de "esfriando" em horas (`crm_stages.expected_duration_hours`), a
-   * coluna que o radar lê (`resolveStageWindow`). `null` = a etapa nunca
-   * configurou e vale o padrão de 24 h/72 h. Opcional pela mesma razão do
-   * campo acima: as regras deste arquivo não a decidem — quem decide é a
-   * validação de 1 a 8760, em `validarJanelaDeEsfriamento`.
+   * coluna que o radar lê (`resolveStageWindow`).
    */
   expected_duration_hours?: number | null;
   slug: string;
@@ -49,17 +21,7 @@ export interface EtapaEditavel extends EtapaDoMapa {
 
 export type Resultado = { ok: true } | { ok: false; erro: string };
 
-/**
- * A recusa do arquivamento, com o único caso que a TELA precisa distinguir.
- *
- * ⚠️ `precisaDestino` NÃO É REDUNDÂNCIA COM A MENSAGEM. A tela substitui esta
- * recusa por uma pergunta ("para onde vão os N negócios?") em vez de mostrá-la —
- * e decidir isso re-derivando o motivo do lado de lá (por "tem negócio e não é
- * de ganho/perda") funciona hoje por coincidência: qualquer recusa NOVA sobre
- * uma etapa comum com negócios passaria a ser engolida pela pergunta, e o
- * usuário gastaria um passo antes de ver o motivo real. Quem sabe qual regra
- * disparou é quem a aplicou.
- */
+/** A recusa do arquivamento, com o único caso que a TELA precisa distinguir. */
 export type ResultadoDeArquivamento =
   | { ok: true }
   | { ok: false; erro: string; precisaDestino?: true };
@@ -69,14 +31,7 @@ function ativas(etapas: EtapaEditavel[]): EtapaEditavel[] {
   return etapas.filter((e) => !e.is_archived);
 }
 
-/**
- * Minúsculas, sem acento e sem espaço sobrando — o que o usuário lê como "o mesmo nome".
- *
- * ⚠️ DOBRAR ACENTO É DECISÃO DE PRODUTO, não detalhe técnico: quem digita
- * "Pos venda" com a etapa "Pós-venda" na tela criou uma duplicata que ele vai
- * ler como a mesma coluna, e ninguém explica ao dono da clínica por que o
- * quadro tem duas. Mesma razão para colapsar espaço interno.
- */
+/** Minúsculas, sem acento e sem espaço sobrando — o que o usuário lê como "o mesmo nome". */
 export function chaveDeNome(nome: string): string {
   return nome
     .normalize("NFD")
@@ -86,12 +41,7 @@ export function chaveDeNome(nome: string): string {
     .toLowerCase();
 }
 
-/**
- * Recusa o nome que o usuário leria como duplicado.
- *
- * `etapaId` é a etapa sendo renomeada (ou `null` na criação): sem isso,
- * renomear "Proposta" para "Proposta" colidiria consigo mesma.
- */
+/** Recusa o nome que o usuário leria como duplicado. */
 export function validarNomeDeEtapa(
   nome: string,
   etapas: EtapaEditavel[],
@@ -119,20 +69,7 @@ export function validarNomeDeEtapa(
 export const JANELA_MIN_H = 1;
 export const JANELA_MAX_H = 8760;
 
-/**
- * Recusa a janela de esfriamento que o radar não saberia interpretar.
- *
- * A coluna é `crm_stages.expected_duration_hours numeric`, SEM CHECK — a
- * migration que colocaria o `between 1 and 8760` ficou fora deste escopo, então
- * esta função e o Zod das rotas são a ÚNICA rede antes do banco. Fora da faixa
- * o problema é real em duas direções: `0` ou negativo faz o radar nunca
- * esfriar (todo lead eternamente "em dia"), e um número enorme empurra a
- * janela crítica para anos — alarme que ninguém nunca vê, que é o mesmo
- * defeito dos alarmes falsos que esta issue veio consertar.
- *
- * `null` não passa por aqui: é o valor que LIMPA a configuração e volta ao
- * padrão de 24 h/72 h, e limpar é sempre legítimo.
- */
+/** Recusa a janela de esfriamento que o radar não saberia interpretar. */
 export function validarJanelaDeEsfriamento(horas: number): Resultado {
   if (!Number.isInteger(horas) || horas < JANELA_MIN_H || horas > JANELA_MAX_H) {
     return {
@@ -147,18 +84,7 @@ export function validarJanelaDeEsfriamento(horas: number): Resultado {
 const SLUG_MIN = 2;
 const SLUG_MAX = 40;
 
-/**
- * Slug técnico a partir do nome, só na criação da etapa.
- *
- * `slugsExistentes` são os slugs do funil (INCLUSIVE os das arquivadas:
- * `uniq_crm_stages_pipeline_slug` não é parcial, arquivada continua ocupando).
- *
- * `raizPadrao` é a saída de emergência quando o nome não produz slug válido
- * (emoji, uma letra só). `lib/pipelines/pipeline-editing.ts` reusa esta conta
- * para os FUNIS — o formato do slug é o mesmo nas duas tabelas, e uma segunda
- * cópia divergiria no primeiro ajuste — passando `"funil"`, senão um funil
- * chamado só de emoji nasceria com o slug `etapa`.
- */
+/** Slug técnico a partir do nome, só na criação da etapa. */
 export function slugDeNome(
   nome: string,
   slugsExistentes: string[] = [],
@@ -195,25 +121,7 @@ export interface Marcacao {
 const CAMPO_DO_PASSO = { won: "is_won", lost: "is_lost" } as const;
 type PassoDeDesfecho = keyof typeof CAMPO_DO_PASSO;
 
-/**
- * Recusa a marcação que o banco recusaria, em português e citando a etapa.
- *
- * Espelha três coisas do schema: `crm_stages_won_lost_mutex`, o CHECK
- * `crm_stages_hint_coerente_com_won_lost` (nos DOIS sentidos) e a existência de
- * um lugar de ganho por funil.
- *
- * ⚠️ MOVER a marcação é permitido; DESMARCAR sem substituta, não. São coisas
- * diferentes: mover relocaliza o desfecho (e `updatesDeMarcacao` faz o passo do
- * assistente acompanhar), enquanto desmarcar deixaria o funil sem onde fechar
- * negócio — `/leads/[id]/win` passa a responder 422 `pipeline_no_won_stage`.
- *
- * ⚠️ A GUARDA OLHA `is_won`/`is_lost`, NÃO O HINT. O gatilho
- * `fn_seed_default_pipeline_for_org` (baseline.sql:707) semeia "Pago" com
- * `is_won=true, agent_stage_hint=null` — o backfill da 0084 rodou uma vez, sobre
- * o que já existia. Chavear no hint deixaria a instalação FRESCA, que é o
- * cenário deste arquivo, sem proteção nenhuma. E não há o que perder: o CHECK já
- * garante que hint='won' só existe em etapa com `is_won`.
- */
+/** Recusa a marcação que o banco recusaria, em português e citando a etapa. */
 export function validarMarcacao(
   etapas: EtapaEditavel[],
   etapaId: string,
@@ -271,21 +179,7 @@ export interface UpdateDeMarcacao {
   patch: PatchDeMarcacao;
 }
 
-/**
- * A marcação desejada traduzida nos UPDATEs, NA ORDEM EM QUE PRECISAM SAIR.
- *
- * Chame DEPOIS de `validarMarcacao` — aqui não há veredito, só diferença.
- *
- * ⚠️ A DESMARCAÇÃO DA ANTIGA VEM PRIMEIRO, e não é estética:
- * `uniq_crm_stages_pipeline_won` é imediato (não deferível), então marcar a nova
- * antes de liberar a antiga é um 23505 cru na cara do usuário.
- *
- * ⚠️ O PASSO DO ASSISTENTE ACOMPANHA A MARCAÇÃO. A etapa que perde o `is_won`
- * não pode continuar declarando `agent_stage_hint='won'` (CHECK
- * `crm_stages_hint_coerente_com_won_lost`), e apagar o hint sem repassá-lo
- * desligaria o agente em silêncio — o tenant só descobriria meses depois,
- * quando um negócio fechado parasse de mudar de coluna.
- */
+/** A marcação desejada traduzida nos UPDATEs, NA ORDEM EM QUE PRECISAM SAIR. */
 export function updatesDeMarcacao(
   etapas: EtapaEditavel[],
   etapaId: string,
@@ -325,12 +219,7 @@ export function updatesDeMarcacao(
   return [...liberacoes, { stageId: alvo.id, patch: patchDoAlvo }];
 }
 
-/**
- * Posição de uma etapa entre duas vizinhas (`null` = ponta da lista).
- *
- * Reexportado de propósito: a tela do funil importa deste módulo, e uma segunda
- * conta de posição divergiria da do board no primeiro ajuste.
- */
+/** Posição de uma etapa entre duas vizinhas (`null` = ponta da lista). */
 export { midpoint as posicaoEntre } from "@/lib/kanban/fractional-indexing";
 
 export interface PedidoDeArquivamento {
@@ -340,17 +229,7 @@ export interface PedidoDeArquivamento {
   destinoId: string | null;
 }
 
-/**
- * Recusa o arquivamento que deixaria negócio órfão ou funil sem coluna.
- *
- * Arquivar (e não apagar) é o que `crm_leads_stage_id_fkey ON DELETE RESTRICT`
- * impõe: o histórico dos negócios continua apontando para a etapa.
- *
- * ⚠️ A ETAPA DE GANHO/PERDA NÃO PODE SER ARQUIVADA. `/leads/[id]/win` procura a
- * etapa por `.eq("is_won", true)` SEM filtrar arquivada: com a de ganho
- * arquivada, o negócio fechado É MOVIDO para uma coluna que sumiu do quadro.
- * Some em silêncio, que é pior do que recusar a operação aqui.
- */
+/** Recusa o arquivamento que deixaria negócio órfão ou funil sem coluna. */
 export function validarArquivamento(
   etapas: EtapaEditavel[],
   etapaId: string,
@@ -407,12 +286,7 @@ export function validarArquivamento(
     }
 
     // ⚠️ O DESTINO NÃO PODE SER A ETAPA DE GANHO NEM A DE PERDA, e os dois lados
-    // são ruins de um jeito diferente. `fn_crm_lead_close_on_stage` fecha o
-    // negócio pelo estágio: mandar N negócios para a de GANHO os marca
-    // `status='won'` com `closed_at=now()` — receita mexida por uma ação de
-    // configuração, em silêncio. Para a de PERDA, `fn_validate_lost_reason_required`
-    // levanta `22023` e a tela recebe o texto do Postgres colado numa frase em
-    // português. Arquivar uma etapa é organizar o quadro, não fechar negócio.
+    // são ruins de um jeito diferente.
     for (const passo of ["won", "lost"] as const) {
       if (destino[CAMPO_DO_PASSO[passo]]) {
         const desfecho = passo === "won" ? "de ganho" : "lost stage";

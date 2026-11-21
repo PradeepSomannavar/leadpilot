@@ -1,15 +1,6 @@
 /**
  * Comparativo entre a cópia da organização e a versão atual do catálogo de uma
- * skill, produzido ANTES de adotar (issue #1962, resto da #1927/#1951 após o
- * #1960). Única fonte da regra: o GET /api/v1/ai/skills e o primeiro paint de
- * /app/ai/skills leem daqui, para o operador ver O QUE mudou entre a cópia
- * editada e a versão nova antes de decidir adotar.
- *
- * O comparativo é por NOME de campo da versão (descricao, matcher, corpo) — cada
- * um sinaliza se divergiu —, mais o diff de LINHAS do procedimento (linhas
- * adicionadas/removidas). Não é um diff de texto cru: é o sumário nomeado que a
- * tela mostra. A descrição e o corpo vêm das colunas da versão; o matcher é o
- * jsonb de palavras-chave.
+ * skill, produzido ANTES de adotar (issue #1962, resto da #1927/#1951 após o …
  */
 export interface ComparativoMatcher {
   // Opcional de propósito: a coluna `skill_versions.matcher` tem default `'{}'`,
@@ -31,11 +22,7 @@ export interface ComparativoSkill {
   matcher_mudou: boolean;
   /** Palavras-chave que ENTRAM ao adotar: estão no catálogo e não na cópia. */
   any_adicionadas: string[];
-  /**
-   * Palavras-chave que SAEM ao adotar: estão na cópia e não no catálogo. Podem
-   * ser edição da própria organização, não remoção do catálogo — o diff é de
-   * duas vias (cópia × catálogo), sem a versão de origem.
-   */
+  /** Palavras-chave que SAEM ao adotar: estão na cópia e não no catálogo. */
   any_removidas: string[];
   /** Etiquetas de ativação (`any_tags`) que ENTRAM ao adotar. Mesma régua das palavras-chave. */
   tags_adicionadas: string[];
@@ -108,8 +95,7 @@ function montarResumo(mudouEm: ComparativoSkill["mudou_em"]): string {
 
 /**
  * Compara a versão que a ORGANIZAÇÃO tem no ar com a versão atual do CATÁLOGO.
- * Campos que divergem entram em `mudou_em`; o corpo leva contagem de linhas
- * adicionadas/removidas. O pior caso (uma das entradas sem corpo) → nada muda.
+ * Campos que divergem entram em `mudou_em`;
  */
 export function compararSkill(org: ComparativoEntrada, catalogo: ComparativoEntrada): ComparativoSkill {
   const descricao_mudou = org.description !== catalogo.description;

@@ -1,50 +1,6 @@
 /**
  * A ÚNICA porta que grava `conversations.sector_id` — e agora ela serve a três
  * atores, não a um.
- *
- * ─── Por que este arquivo existe (#3881) ────────────────────────────────────
- *
- * A 9062 abriu a escrita do setor numa rota só, `PUT /api/v1/conversations/[id]/sector`,
- * com a sessão do atendente e a RLS de sempre. A #3881 pede que o AGENTE DE IA e
- * as AUTOMAÇÕES também escolham a fila — a triagem da agência sabe dizer que a
- * conversa é "viagens internacionais", e até hoje essa informação morria no
- * prompt porque não havia por onde gravar.
- *
- * Copiar a regra para cada ator novo seria o defeito que a #3479 mediu (duas
- * réguas de dono divergindo na primeira mudança). Então a régua desceu para cá:
- * a rota, a ferramenta `crm_set_conversation_sector` e a ação `define_sector`
- * chamam ESTA função. O que muda entre eles é só o cliente de banco (sessão ×
- * service role) e a origem auditada.
- *
- * ─── O que NÃO se afrouxou ──────────────────────────────────────────────────
- *
- * Nenhuma policy mudou: a RLS de `conversations` continua a de sempre. Quem
- * escreve com a sessão passa pelas policies; quem escreve como serviço (IA e
- * automação, que não têm sessão) passa por aqui, com três cercas explícitas —
- * organização vinda de fonte confiável (nunca do payload), conversa conferida
- * e setor conferido DENTRO da organização — e deixa rastro em `api_audit_log`.
- *
- * ─── A regra de precedência (manual × IA), declarada ────────────────────────
- *
- * A conversa carrega a marca `metadata.setor_origem` = `manual` | `ia` |
- * `automacao`. A regra é:
- *
- *   1. Setor gravado por PESSOA (`manual`) não é sobrescrito por IA nem por
- *      automação — a recusa é `setor_manual_preservado`, não uma escrita muda.
- *      Só passa com `sobrescreverSetorManual: true`, que a ferramenta e a ação
- *      expõem como opção DESLIGADA por padrão.
- *   2. Setor que a própria IA/automação gravou pode ser reclassificado por elas
- *      (é o caso da triagem que erra e volta atrás) e por pessoa, sempre.
- *   3. Conversa SEM setor é livre para qualquer ator.
- *   4. Conversa com setor e SEM marca nasceu antes desta fatia: a origem é
- *      DESCONHECIDA, e o desconhecido conta como manual. Errar para o lado de
- *      preservar custa uma classificação a menos; errar para o outro lado
- *      apagaria, calado, a escolha que uma pessoa fez à mão.
- *
- * A marca mora em `metadata` porque é estado por conversa e o Inbox já projeta
- * esse jsonb: nenhuma migration foi necessária. Os dois outros escritores de
- * `conversations.metadata` (`cron/rodizio-devolucao` e `handoff-tecnico`)
- * mesclam a partir da linha lida, então a marca sobrevive a eles.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -90,11 +46,7 @@ export type ResultadoDoSetor =
     }
   | { ok: false; motivo: RecusaDoSetor; mensagem: string };
 
-/**
- * Quem está escrevendo, para a auditoria. A IA e a automação não têm usuário:
- * `userId` fica nulo e a identidade vai em `metadata.actor_type`/`actor_id`,
- * igual ao que o servidor MCP já faz em `crm_assign_conversation`.
- */
+/** Quem está escrevendo, para a auditoria. A IA e a automação não têm usuário: */
 export interface AtorDoSetor {
   tipo: "user" | "ai_agent" | "automacao" | "api_token";
   userId?: string | null;
@@ -108,8 +60,7 @@ export interface EntradaDoSetor {
   db: SupabaseClient;
   /**
    * Cliente para a lista de setores e para o pedido de distribuição. Na rota é
-   * o de serviço (a lista de setores é lida por ele desde a 0801); na IA e na
-   * automação é o mesmo `db`.
+   * o de serviço (a lista de setores é lida por ele desde a 0801);
    */
   admin?: SupabaseClient;
   organizationId: string;
@@ -137,11 +88,7 @@ interface ConversaDoSetor {
   metadata: unknown;
 }
 
-/**
- * A origem GRAVADA na conversa. O 4º item da regra de precedência mora aqui:
- * setor preenchido sem marca = escrito antes da marca existir = conta como
- * manual.
- */
+/** A origem GRAVADA na conversa. O 4º item da regra de precedência mora aqui: */
 export function origemGravada(conversa: {
   sector_id: string | null;
   metadata: unknown;
@@ -155,12 +102,7 @@ export function origemGravada(conversa: {
   return conversa.sector_id ? "manual" : null;
 }
 
-/**
- * A IA/automação pode sobrescrever este setor?
- *
- * Devolve `true` quando não há nada a preservar (sem setor, ou setor da própria
- * IA/automação) ou quando quem chama pediu a sobrescrita explicitamente.
- */
+/** A IA/automação pode sobrescrever este setor? */
 export function podeSobrescreverSetorManual(
   conversa: { sector_id: string | null; metadata: unknown },
   origem: OrigemDoSetor,
@@ -196,8 +138,7 @@ function metadadosDaAuditoria(
 
 /**
  * Grava a fila da conversa. Idempotente: pedir o setor que já está lá devolve
- * `ok` com `mudou: false` e não audita de novo (a IA pode repetir a chamada em
- * todo turno; auditoria repetida viraria ruído, não rastro).
+ * `ok` com `mudou:
  */
 export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<ResultadoDoSetor> {
   const { db, organizationId, conversationId, sectorId, origem } = entrada;
@@ -205,16 +146,14 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
 
   if (!entrada.moduloJaConferido) {
     // Módulo opcional da instalação (doc 213): desligado, setor não existe —
-    // nem para ler, nem para escrever. A IA e a automação recusam aqui, e não
-    // tentam gravar uma coluna que ninguém usa.
+    // nem para ler, nem para escrever.
     if (!(await moduloLigado(admin, "setores"))) {
       return { ok: false, motivo: "setores_desligados", mensagem: "Departments are turned off on this installation." };
     }
   }
 
   // A conversa TEM de ser desta organização: o `organization_id` vem da fonte
-  // confiável do chamador (sessão/contexto), nunca do payload que a IA escreve.
-  // Com o cliente de serviço isto é a única barreira — a RLS não está no caminho.
+  // confiável do chamador (sessão/contexto), nunca do payload que a IA escreve. …
   const { data: conversaCrua, error: erroConversa } = await db
     .from("conversations")
     .select("id, status, assigned_to_user_id, sector_id, metadata")
@@ -231,8 +170,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
 
   if (STATUS_ENCERRADOS.includes(conversa.status as (typeof STATUS_ENCERRADOS)[number])) {
     // Conversa encerrada não recebe fila: reclassificar o que já acabou só
-    // produz relatório errado e, no caso da IA, reabre um atendimento que
-    // ninguém está olhando.
+    // produz relatório errado e, no caso da IA, reabre um atendimento que …
     return {
       ok: false,
       motivo: "conversa_encerrada",
@@ -241,13 +179,10 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
   }
 
   // O setor tem de existir NESTA organização. A FK composta do banco também
-  // recusaria o contrário, mas ela recusa como erro de constraint (500 opaco) e
-  // NÃO é a mesma pergunta: o que queremos é "esta pessoa/agente escolheu uma
-  // fila que não existe aqui" — e isso é recusa nomeada, nunca `sector_id` nulo.
+  // recusaria o contrário, mas ela recusa como erro de constraint (500 opaco) e …
   if (sectorId === null) {
     // Limpar a fila é gesto de gente na tela. A IA que devolve nulo por erro de
-    // preenchimento não pode apagar a classificação da conversa — a recusa
-    // existe justamente para o nulo não virar escrita.
+    // preenchimento não pode apagar a classificação da conversa — a recusa …
     if (origem !== "manual") {
       return {
         ok: false,
@@ -274,10 +209,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
   const mudou = de !== sectorId;
 
   // Auditoria: o mesmo evento da rota (a tela de auditoria não aprende um
-  // segundo nome para o mesmo fato), com `origem` dizendo quem escolheu. A rota
-  // humana audita SEMPRE, inclusive quando o setor não mudou — é o contrato de
-  // antes desta fatia e ele fica; IA e automação auditam só a mudança real, para
-  // uma triagem que repete a chamada em todo turno não encher o log de ruído.
+  // segundo nome para o mesmo fato), com `origem` dizendo quem escolheu.
   const auditar = (redistribuiu: boolean) =>
     audit({
       action: "conversation.sector_changed",
@@ -327,9 +259,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
   }
 
   // Sem dono e em aberto: o vínculo novo pede distribuição. A RPC é a MESMA que
-  // o trigger de atribuição usa (`fn_request_channel_routing`) — não inventamos
-  // um segundo caminho para a fila nascer. Conversa COM dono continua com ele:
-  // trocar de fila não é transferência.
+  // o trigger de atribuição usa (`fn_request_channel_routing`) — não inventamos …
   let redistribuiu = false;
   if (!atualizada.assigned_to_user_id && STATUS_NA_FILA.includes(String(atualizada.status) as (typeof STATUS_NA_FILA)[number])) {
     const { error: erroFila } = await admin.rpc("fn_request_channel_routing", {
@@ -338,8 +268,7 @@ export async function definirSetorDaConversa(entrada: EntradaDoSetor): Promise<R
     });
     if (erroFila) {
       // A fila já está gravada; o evento de distribuição é o que faltou, e o
-      // próximo ciclo de atribuição alcança a conversa. Não desfazemos a
-      // escrita por causa disso — mas o rastro fica.
+      // próximo ciclo de atribuição alcança a conversa.
       logger.error("conversation.sector: fn_request_channel_routing falhou", {
         message: erroFila.message,
       });

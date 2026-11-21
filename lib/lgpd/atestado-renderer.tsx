@@ -1,32 +1,4 @@
-/**
- * O PDF do atestado de anonimização.
- *
- * ─── ESTE DOCUMENTO NÃO LEVA MARCA — é decisão, não esquecimento ────────────
- *
- * Mesma régua do relatório do art. 18, II (`lib/lgpd/pdf-renderer.tsx`): o
- * papel imprime o CONTROLADOR e o encarregado; não imprime a marca de quem
- * licenciou o software, não leva logo e não leva cor. Quem responde pelos dados
- * é quem executou o apagamento, e nomear o revendedor (operador) num documento
- * jurídico inverteria os papéis.
- *
- * ─── O QUE ESTE PAPEL NÃO IMPRIME (CR do PR #3321, itens 1 e 2) ────────────
- *
- * (1) Não imprime a identidade do titular — nem o nome, nem o documento, nem os
- * contatos, nem mascarados. O que o documento atesta é o apagamento; reimprimir
- * aqui o dado apagado criaria uma cópia nova, sem prazo e fora do alcance da
- * cascata de exclusão. O requerente é identificado pelo PROTOCOLO do pedido.
- * (2) Não cita lei: a citação do perfil do país (`citacaoDaLei`) é a do direito
- * de ACESSO (`LGPD Art. 18, II` no Brasil, `RGPD art. 15.º` em Portugal), e num
- * atestado de eliminação ela afirmaria um direito que o titular não exerceu
- * neste pedido. Cabeçalho sem lei é melhor que cabeçalho com o artigo errado.
- *
- * Consequência prática: `Stylesheet` de módulo, sem `oklch()`/`var(--x)` — que o
- * @react-pdf descarta em silêncio, gerando PDF válido com a cor perdida.
- *
- * O CONTEÚDO vem pronto de `atestado-de-anonimizacao.ts` (declaração, campos e
- * código): este arquivo só desenha. É o que permite testar o texto sem abrir
- * PDF, e o PDF sem redigitar texto.
- */
+/** O PDF do atestado de anonimização. */
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import React from "react";
 

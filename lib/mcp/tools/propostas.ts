@@ -35,8 +35,7 @@ const itemShape = {
   quantidade: z.number().positive().default(1),
   /**
    * Opcional e nullable: sem product_id E sem preço, o item nasce "a
-   * definir" (§5.2). Com product_id, este valor é sempre ignorado — o preço
-   * vem do catálogo no servidor (D5).
+   * definir" (§5.2).
    */
   preco_unitario_cents: z.number().int().nonnegative().nullable().optional(),
 };
@@ -81,23 +80,7 @@ function actorAudit(actor: Actor): { actorUserId: string | null; metadataActor: 
   return { actorUserId: null, metadataActor: { actor_type: actor.type, actor_id: actor.id } };
 }
 
-/**
- * O PRAZO QUE O CLIENTE FALOU EM VOZ ALTA — e só quando a frase é inequívoca.
- *
- * O campo `Prazo (dias úteis)` do editor nascia vazio mesmo com a IA tendo
- * perguntado o prazo e ouvido "até 30 dias": `briefing.nucleo.prazo` é o que a
- * conversa sabe, e nada o levava até a coluna.
- *
- * A régua é estreita de propósito, e é a mesma do resto do produto: NADA é
- * inventado. Só entra número que a frase traz por extenso — "30 dias", "15
- * dias úteis". Sem número ("quando der", "cliente_nao_sabe", "nao_se_aplica")
- * fica nulo, e a pessoa preenche. Faixa "2-3 dias" também fica nula: escolher
- * um dos dois números seria chutar em campo que vai para o documento.
- *
- * O limite 1–365 é o do schema (`lib/schemas/propostas.ts` e a rota do PATCH):
- * gravar fora dele é devolver 422 na edição de um rascunho que a IA acabou de
- * criar.
- */
+/** O PRAZO QUE O CLIENTE FALOU EM VOZ ALTA — e só quando a frase é inequívoca. */
 const NUMERO_DE_DIAS = /(?:^|[^\d\-–—~àá])\s*(\d+)\s*dias?\b/i;
 
 function prazoEmDiasUteisDoBriefing(briefing: unknown): number | null {
@@ -125,10 +108,7 @@ interface MensagemDoLote {
 
 /**
  * As mensagens RECEBIDAS do turno atual: as inbound que chegaram depois da
- * última mensagem enviada pela IA anterior a elas. Isto é: pega a data da
- * última outbound de IA anterior à inbound mais recente, e as inbound
- * posteriores a essa data. Um "sim" antigo, de antes da última resposta da
- * IA, não serve como confirmação.
+ * última mensagem enviada pela IA anterior a elas. Isto é:
  */
 async function loteDoTurnoAtual(
   ctx: McpContext,
@@ -150,10 +130,7 @@ async function loteDoTurnoAtual(
   const lote = corte === null ? recebidas : recebidas.filter((m) => m.created_at > corte);
   const textos = lote.map((m) => (m.body?.trim() ? m.body : (m.media_derived_text ?? "")));
   // Pendente é só a mídia cuja leitura AINDA não terminou. A foto que terminou
-  // sem texto (adiada por falta de leitor, contato pessoal, vídeo desligado) e
-  // a figurinha deixavam o lote "pendente" para sempre, e a ferramenta mentia
-  // "ainda está sendo transcrita". A frase de confirmação continua conferida
-  // nos textos abaixo (`fraseConfere`).
+  // sem texto (adiada por falta de leitor, contato pessoal, vídeo desligado) e …
   const pendente = lote.some(
     (m) =>
       !(m.body?.trim() || m.media_derived_text?.trim()) &&
@@ -185,8 +162,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     if (!lead) return { error: "Deal not found in this organization." };
 
     // §5.3 — um rascunho aberto por negócio. O índice único (migration 0402)
-    // é a trava de verdade sob corrida; esta pré-checagem só dá o retorno
-    // ensinável (o id do rascunho, para o modelo mandar retomar).
+    // é a trava de verdade sob corrida;
     const { data: rascunhoExistente } = await ctx.supabase
       .from("crm_proposals")
       .select("id")
@@ -203,11 +179,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }
 
     // C3 (revisão) — `conversation_id` vem do argumento da ferramenta e é
-    // gravado com o client service-role: sem confirmar que a conversa É do
-    // contato deste negócio E desta organização, um id de outro contato (ou
-    // de outra organização) gravava direto, e o envio mandava o PDF/preços
-    // desta proposta no WhatsApp de um contato ERRADO — vazamento de dado
-    // entre contatos, ou entre organizações.
+    // gravado com o client service-role:
     const { data: conversa } = await ctx.supabase
       .from("conversations")
       .select("id")
@@ -220,8 +192,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }
 
     // C5 — o briefing universal trava no código: sem as 7 categorias e sem a
-    // frase de confirmação do cliente, nada é criado. A recusa diz o motivo
-    // exato para a IA saber o que perguntar.
+    // frase de confirmação do cliente, nada é criado.
     const faltando = categoriasFaltando(input.briefing);
     if (faltando.length > 0) {
       return {
@@ -344,9 +315,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     );
     if (itensErr) {
       // Sem isto, o rascunho ficava vazio e — depois da C3 — continuava
-      // ocupando a trava de "um rascunho por negócio" (§5.3): a IA tentaria
-      // de novo e receberia rascunho_aberto_existe apontando pra um rascunho
-      // sem item nenhum, sem jeito óbvio de sair dali pela ferramenta.
+      // ocupando a trava de "um rascunho por negócio" (§5.3):
       await ctx.supabase.from("crm_proposals").delete().eq("organization_id", ctx.organizationId).eq("id", proposta.id);
       return { error: "Couldn't create the draft right now." };
     }
@@ -393,12 +362,7 @@ const prepararPropostaInputShape = {
     ),
 };
 
-/**
- * O que o sistema calcula sozinho e nunca pede ao cliente: espelha
- * `montarDadosDoDocumento` (investment, schedule e commercial_terms vêm de
- * coluna gravada) mais `client.name`/`client.company_or_name` (vêm do
- * contato) e a data de aprovação (ninguém a sabe no rascunho).
- */
+/** O que o sistema calcula sozinho e nunca pede ao cliente: */
 function variavelCalculadaPeloSistema(caminho: string): boolean {
   return (
     caminho === "client.name" ||

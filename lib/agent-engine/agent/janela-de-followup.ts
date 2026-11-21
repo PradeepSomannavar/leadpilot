@@ -7,8 +7,7 @@ import {
 
 /**
  * Faixa PRÓPRIA do follow-up proativo. O fuso não mora aqui: ele é sempre o da
- * organização, para não nascer um terceiro relógio ao lado do atendimento e do
- * pacing do canal.
+ * organização, para não nascer um terceiro relógio ao lado do atendimento e do …
  */
 export interface JanelaDeFollowup {
   start: string;
@@ -22,8 +21,7 @@ interface FollowupComJanela {
 
 /**
  * Lê a configuração versionada do agente e a converte para a mesma régua de
- * calendário já usada pelo inbound. `null` = sem janela própria (comportamento
- * antigo) ou shape legado/inválido.
+ * calendário já usada pelo inbound.
  */
 export function lerJanelaDeFollowup(
   followup: unknown,
@@ -40,9 +38,7 @@ export function lerJanelaDeFollowup(
   };
 
   // `lerJanelaDeAtendimento` é a fonte única para HH:MM, dias, fuso e a regra
-  // de não aceitar janela que cruza meia-noite. Não duplicar essa matemática é
-  // o que mantém inbound e follow-up concordando sobre "aberto" sem compartilhar
-  // a CONFIGURAÇÃO entre os dois.
+  // de não aceitar janela que cruza meia-noite.
   return lerJanelaDeAtendimento({
     filters: {
       business_hours: { timezone, start, end, weekdays },
@@ -50,9 +46,7 @@ export function lerJanelaDeFollowup(
   });
 }
 
-/**
- * `null` = pode enviar agora. Date = instante da próxima abertura.
- */
+/** `null` = pode enviar agora. Date = instante da próxima abertura. */
 export function proximaAberturaDoFollowup(
   followup: unknown,
   timezone: string,
@@ -66,13 +60,7 @@ export function proximaAberturaDoFollowup(
 
 /**
  * A janela pertence ao AGENTE pinado no enrollment, mas a configuração que vale
- * é a versão PUBLICADA atual dele. Assim mudar a faixa e publicar passa a valer
- * para os próximos envios sem reescrever enrollments em voo.
- *
- * Sem agent/version (dado legado) => `null`, preservando o comportamento antigo.
- * Erro de banco SOBE: follow-up é contato proativo; se não conseguimos descobrir
- * se o operador autorizou este horário, é mais seguro tentar de novo do que mandar
- * uma mensagem fora da faixa escolhida.
+ * é a versão PUBLICADA atual dele.
  */
 export async function followupPublicadoDoEnrollment(
   db: Queryable,

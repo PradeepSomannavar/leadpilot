@@ -103,14 +103,7 @@ export const sameShared = (a: Shared, b: Shared) =>
     (Date.parse(a.starts_at) === Date.parse(b.starts_at) &&
       Date.parse(a.ends_at) === Date.parse(b.ends_at) &&
       a.time_zone === b.time_zone));
-/**
- * O hash do grupo `guest`: os e-mails que NÓS gerenciamos no evento.
- *
- * ⚠️ A forma é a mesma de antes para zero e um convidado (`hash("")`,
- * `hash(email)`) — é o que mantém válidos os checkpoints já gravados. Com dois
- * ou mais, a lista ordenada entra junta: mudar quem participa muda o hash, e é
- * assim que a alteração chega ao Google como qualquer outro campo.
- */
+/** O hash do grupo `guest`: os e-mails que NÓS gerenciamos no evento. */
 export function hashDosConvidados(emails: readonly (string | null | undefined)[]): string {
   return hash(
     emails
@@ -148,14 +141,7 @@ export function remoteProjection(
   e: EventoDoGoogle,
   local: Projection,
   base: Base | null,
-  /**
-   * Os e-mails que gerenciamos, quando o chamador os conhece (#4006).
-   *
-   * Sem eles, um evento com DOIS convidados nossos não teria como saber quais
-   * `attendees` são nossos — o checkpoint guarda o hash da lista inteira, não
-   * e-mail por e-mail. O caminho sem a lista continua valendo para os casos de
-   * zero/um convidado, que é todo checkpoint antigo.
-   */
+  /** Os e-mails que gerenciamos, quando o chamador os conhece (#4006). */
   gerenciados?: readonly (string | null | undefined)[] | null,
 ): Projection {
   const read = doEventoDoGoogle(e, { fusoDoCalendario: local.shared.time_zone });
@@ -169,9 +155,7 @@ export function remoteProjection(
     const email = p.email?.trim().toLowerCase() ?? "";
     if (!email) return false;
     // SOMA, nunca troca: o hash do checkpoint é o que reconhece o convidado
-    // ÚNICO de uma escrita histórica (B aceito com CAS perdido, e a lista atual
-    // já em C) e o convidado de antes que precisa sair. Trocar pela lista atual
-    // cegava essas duas leituras (invariante I2 de agenda-google-recovery).
+    // ÚNICO de uma escrita histórica (B aceito com CAS perdido, e a lista atual …
     return lista.has(email) || managed.has(hash(email));
   });
   return {
@@ -230,19 +214,6 @@ export function compare(base: Base | null, local: Projection, remote: Projection
 /**
  * O convite do Google para o e-mail da FICHA vai junto de uma ALTERAÇÃO, nunca
  * sozinho.
- *
- * O e-mail da ficha não entra no stamp (`fn_google_projection_stamp` só vê
- * `guest_email`), então `compare` não enxerga quando ele falta no evento. A
- * primeira versão deste PR forçava o grupo `guest` também no `converged` — e
- * `sendUpdates=all` transformava isso em convite: na 1ª sincronização depois
- * da atualização, TODO compromisso futuro já publicado com e-mail na ficha
- * mandava e-mail real ao cliente, de uma vez, sem o dono da empresa ter pedido.
- *
- * Decisão do dono (doc 36, opção b): o convite vale só para compromisso
- * criado ou alterado DEPOIS da atualização. Criado sai pelo POST, que já leva
- * os participantes. Alterado é `publish` — há um grupo local sujo indo para o
- * Google de qualquer jeito, e o e-mail da ficha vai junto. `converged`, que é
- * o compromisso antigo que ninguém tocou, fica como está.
  */
 export function comConviteDaFicha(
   decision: Comparison,
@@ -281,13 +252,7 @@ export function delta(
   base: Base | null,
   changed: readonly Group[],
   shared: boolean,
-  /**
-   * Os e-mails de quem ERA convidado da equipe e deixou de ser (#4006).
-   *
-   * O checkpoint guarda o hash da lista, não os endereços, então a única forma
-   * de DESconvidar alguém é o chamador dizer quem saiu — e ele sabe: o evento
-   * carrega os ids publicados em `deskcomm_guests` (`propriedadesPrivadas`).
-   */
+  /** Os e-mails de quem ERA convidado da equipe e deixou de ser (#4006). */
   opcoes?: { convidadosAnteriores?: readonly (string | null | undefined)[] | null },
 ): Record<string, unknown> {
   const body = paraEventoDoGoogle(a);
@@ -311,16 +276,7 @@ export function delta(
       const querem = new Set(desejados.map((p) => baixo(p.email)));
       const saiu = new Set((opcoes?.convidadosAnteriores ?? []).map(baixo).filter(Boolean));
       const existentes = e.attendees ?? [];
-      /**
-       * ⚠️ Quem fica, fica COM o `responseStatus` que está lá.
-       *
-       * Reenviar todo mundo como `needsAction` apagaria o "aceito" de quem já
-       * respondeu, e o convite voltaria a pedir resposta a cada edição. Quem
-       * sai é só: (a) o convidado da equipe que foi tirado da lista, e (b) o
-       * convidado único de antes (`guest_email`), que o checkpoint sabe
-       * reconhecer pelo hash. Convidado posto direto no Google por uma pessoa
-       * não é nosso e sobrevive — é a mesma regra de sempre.
-       */
+      /** ⚠️ Quem fica, fica COM o `responseStatus` que está lá. */
       const mantidos = existentes.filter((p) => {
         const email = baixo(p.email);
         if (p.organizer) return true;
@@ -344,13 +300,7 @@ export function delta(
       patch.attendees = final;
       /**
        * Os ids publicados são o que torna a remoção possível na próxima
-       * passada. Vão junto do PATCH que mexe em convidado, com as MESMAS chaves
-       * do POST (sem elas o evento deixaria de ser reconhecido) — e SÓ quando
-       * há lista nossa para registrar ou para apagar.
-       *
-       * Compromisso sem equipe continua com o PATCH de antes, byte por byte:
-       * mandar `extendedProperties` em toda edição de convidado só aumentaria
-       * a chance de conflito com quem edita o evento no Google.
+       * passada.
        */
       const tinhaListaPublicada = Boolean(
         e.extendedProperties?.private?.[`${PREFIXO_PROPRIEDADE}_guests`],
@@ -358,8 +308,6 @@ export function delta(
       if (a.convidados_equipe_ids?.length || tinhaListaPublicada) {
         const privadas: Record<string, string | null> = propriedadesPrivadas(a);
         // Chave privada com valor `null` é como o Google APAGA a propriedade:
-        // sem isto, os ids de quem já saiu ficariam no evento para sempre e a
-        // próxima passada tentaria desconvidar gente que não está mais lá.
         if (!a.convidados_equipe_ids?.length) {
           privadas[`${PREFIXO_PROPRIEDADE}_guests`] = null;
         }

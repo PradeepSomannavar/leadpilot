@@ -1,24 +1,4 @@
-/**
- * Conexão do bot do Telegram — do lado de dentro do seam (issue #3440, T1).
- *
- * A rota e a tela não podem nomear o provider nem as colunas dele (invariante 1
- * de `docs/doctrine/restricao-de-canal.md`, vigiado por `lint:channels`); elas
- * falam em "o token do robô" e "a URL do webhook". A leitura, a escrita e o
- * `setWebhook` moram aqui.
- *
- * ─── Os dois segredos, e por que são dois ──────────────────────────────────
- *
- *   • o TOKEN do bot (@BotFather) deixa a gente falar com o Telegram;
- *   • o `secret_token` que NÓS inventamos deixa o Telegram falar com a gente:
- *     ele volta em todo update, no cabeçalho `X-Telegram-Bot-Api-Secret-Token`,
- *     e é a única prova de origem que este canal tem (a plataforma não assina o
- *     corpo). Ele vive em `webhook_secret_encrypted`, a MESMA coluna dos outros
- *     canais — a rota neutra do webhook já decifra de lá e entrega ao seam sem
- *     saber de quem é.
- *
- * Toda consulta leva `organization_id` À MÃO: o client é de service role e
- * ignora a RLS.
- */
+/** Conexão do bot do Telegram — do lado de dentro do seam (issue #3440, T1). */
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -68,9 +48,6 @@ function toSessao(row: Record<string, unknown> | null): TelegramSession | null {
 /**
  * A sessão deste canal na organização — a ATIVA primeiro. Reconectar por cima de
  * uma arquivada precisa trazer a linha de volta, não criar outra ao lado.
- *
- * LANÇA quando a consulta falha: "não há sessão" e "não consegui perguntar"
- * levam a desfechos diferentes (conectar de novo × tentar depois).
  */
 export async function acharSessaoDoRobo(
   admin: SupabaseClient,
@@ -88,13 +65,7 @@ export async function acharSessaoDoRobo(
   return toSessao((data as Record<string, unknown>[] | null)?.[0] ?? null);
 }
 
-/**
- * O `secret_token` que o Telegram devolve em todo update.
- *
- * Aleatório e NOVO a cada conexão: reconectar é o gesto de quem desconfia de
- * vazamento, e reciclar o segredo anterior deixaria a janela aberta. 32 bytes em
- * hex cabem no que a plataforma aceita (1 a 256 caracteres de `A-Za-z0-9_-`).
- */
+/** O `secret_token` que o Telegram devolve em todo update. */
 export function novoSegredoDoWebhook(): string {
   return randomBytes(32).toString("hex");
 }
@@ -104,18 +75,7 @@ export function novoTokenDeCaminho(): string {
   return randomBytes(24).toString("hex");
 }
 
-/**
- * Registra a URL de entrega no Telegram.
- *
- * `allowed_updates: ["message"]` e não o padrão: o padrão entrega TUDO (edição,
- * callback, membros de chat), e cada um desses eventos seria lido, recusado e
- * devolvido 200 no nosso caminho — tráfego que não serve para nada. A T2
- * (#3440) acrescenta o que precisar.
- *
- * `drop_pending_updates: false`: um update que chegou enquanto a URL estava
- * errada pode ser a única mensagem de um cliente. Descartar em massa no momento
- * da conexão seria perder exatamente o que o operador foi conectar para ver.
- */
+/** Registra a URL de entrega no Telegram. */
 export async function registrarWebhookDoBot(
   token: string,
   url: string,
@@ -129,19 +89,7 @@ export async function registrarWebhookDoBot(
   });
 }
 
-/**
- * O robô já atende por OUTRA conexão ativa — desta ou de outra organização?
- *
- * Pergunta feita ANTES do `setWebhook`: o índice único do robô ativo protege a
- * gravação, mas chega tarde para o efeito no fornecedor, que já teria trocado
- * a URL e o segredo de quem atendia. Recusar aqui deixa a conexão existente
- * intacta. A resposta é só sim/não: nada da outra conexão sai daqui.
- *
- * ponytail: consulta e gravação não são atômicas; duas conexões simultâneas do
- * mesmo robô ainda chegam ao índice único. Reserva com trava, se isso aparecer.
- *
- * LANÇA quando a consulta falha: na dúvida, não se mexe no webhook de ninguém.
- */
+/** O robô já atende por OUTRA conexão ativa — desta ou de outra organização? */
 export async function roboLigadoEmOutraConexao(
   admin: SupabaseClient,
   botId: string,
@@ -159,13 +107,7 @@ export async function roboLigadoEmOutraConexao(
   return ((data as unknown[] | null) ?? []).length > 0;
 }
 
-/**
- * Grava (ou ressuscita) a sessão com o token recém-validado.
- *
- * O `webhook_secret_encrypted` é NOT NULL na tabela e, neste canal, guarda o
- * `secret_token` do `setWebhook` — por isso ele entra SEMPRE, junto com o token:
- * gravar a sessão sem ele deixaria um canal "conectado" que recusa todo update.
- */
+/** Grava (ou ressuscita) a sessão com o token recém-validado. */
 export async function salvarSessaoDoRobo(
   admin: SupabaseClient,
   input: {
@@ -236,19 +178,6 @@ export type DesfechoDaConexao =
 /**
  * O gesto inteiro: confere o token, inventa os dois segredos, registra a URL no
  * Telegram e só então grava a sessão.
- *
- * ─── A ordem não é acidente ────────────────────────────────────────────────
- *
- * `setWebhook` ANTES do INSERT. Se a plataforma recusar a URL (HTTP numa
- * instalação sem TLS, host que não resolve), nada fica gravado e o operador vê o
- * erro real — em vez de uma conexão "ligada" que nunca recebe mensagem. O custo
- * do caminho contrário é o pior desfecho possível: a tela verde e o cliente sem
- * resposta.
- *
- * Se o INSERT falhar depois disso, o webhook fica apontando para um token que
- * não existe na base; a rota responde 404 ao Telegram e ele reentrega. É
- * reversível — reconectar sobrescreve o webhook —, e por isso a ordem escolhida
- * é esta.
  */
 export async function conectarRobo(
   admin: SupabaseClient,
@@ -270,8 +199,7 @@ export async function conectarRobo(
   } catch (err) {
     const detalhe = err instanceof Error ? err.message : "";
     // 401 é o token inválido/revogado — o único desfecho em que trocar o token
-    // resolve. Rede caída não é credencial errada, e dizer "token inválido"
-    // mandaria o operador caçar o problema no lugar errado.
+    // resolve.
     if (/\b401\b/.test(detalhe)) {
       return { ok: false, reason: "Telegram refused this token. Check the token from @BotFather.", status: 422 };
     }
@@ -301,8 +229,7 @@ export async function conectarRobo(
   }
 
   // O token do caminho é reaproveitado quando já existe: a URL já pode estar
-  // configurada em outro lugar, e trocá-la a cada reconexão renomearia o canal
-  // para quem o depura.
+  // configurada em outro lugar, e trocá-la a cada reconexão renomearia o canal …
   const webhookPathToken = input.existente?.webhookPathToken ?? novoTokenDeCaminho();
   const webhookUrl = `${input.webhookUrlBase}/api/v1/webhooks/channel/${webhookPathToken}`;
 
@@ -338,15 +265,7 @@ export async function conectarRobo(
   return { ok: true, bot, channelSessionId, webhookUrl };
 }
 
-/**
- * Desfaz no fornecedor o que a conexão fez: apaga o webhook do robô.
- *
- * Chamada pela exclusão neutra da conexão (`DELETE /api/v1/channel-sessions/[id]`)
- * ANTES de a linha ser arquivada — depois disso o token cifrado é o único
- * caminho para o robô, e a URL antiga só responderia 404 ao fornecedor, que
- * reentrega por horas. Best-effort, como os ramos vizinhos: quem chama registra
- * o desfecho e NÃO desfaz a exclusão que o operador pediu.
- */
+/** Desfaz no fornecedor o que a conexão fez: apaga o webhook do robô. */
 export async function desligarRoboNoFornecedor(
   admin: SupabaseClient,
   organizationId: string,

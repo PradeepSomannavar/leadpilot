@@ -1,12 +1,4 @@
-/**
- * Estratégia de abordagem por lead: auditoria × ofertas × nicho.
- *
- * A auditoria (`ClasseDeSite` + problemas + checklist de `site-classify.ts`) é
- * fato e não muda; esta função é a LEITURA — qual ângulo vende para este lead,
- * nesta campanha, neste nicho. Função pura: mesma entrada, mesma estratégia,
- * sem rede e sem modelo. O que a IA escreve depois (a copy) cita a estratégia;
- * o que o humano lê antes (objeções) fica na tela, nunca no prompt.
- */
+/** Estratégia de abordagem por lead: auditoria × ofertas × nicho. */
 import type { ClasseDeSite, ItemDoRaioX, RaioXDoSite } from "@/lib/prospecting/site-classify";
 import {
   citavelNoArgumento,
@@ -194,10 +186,7 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   const ofertas: OfertaDaCampanha[] =
     entrada.ofertas.length > 0 ? entrada.ofertas : ["site"];
   // Provisório primeiro: verificação inconclusiva não gera ângulo de conserto
-  // (vender em cima de timeout seria queimar o lead com gancho falso).
-  // `nao-medido` é o mesmo caso, já congelado: não olhamos o site (bloqueio
-  // anti-robô, rede), então não há o que citar. Antes o timeout congelava
-  // "fora do ar" e a primeira mensagem dizia que o site não abre (#3723).
+  // (vender em cima de timeout seria queimar o lead com gancho falso). …
   if (entrada.provisorio || entrada.classe === "nao-medido") {
     const medido = entrada.classe === "nao-medido" && !entrada.provisorio;
     return {
@@ -336,19 +325,13 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
   }
 
   // O checklist NÃO entra em gancho (#3723). `falta-tel`, `falta-fotos`,
-  // `falta-titulo` são melhoria — e três delas eram mentira (site com `wa.me`,
-  // título curto, página montada por JavaScript). Gancho é só o que a medição
-  // provou e qualquer pessoa confirma abrindo o site, e disso já cuidam os
-  // ramos acima: não abre, domínio morto, "não seguro", quebrado no celular.
+  // `falta-titulo` são melhoria — e três delas eram mentira (site com `wa.me` …
   if (entrada.temInstagram && entrada.classe !== "agregador" && entrada.classe !== "sem-site") {
     ganchos.push(t("Instagram may be more up to date than the site — use that in favor of the diagnosis."));
   }
 
   // `status` é o de `prospecting_candidates` ('new','queued','sending','sent',
-  // 'skipped','failed'): só 'sent' foi abordado. Vazio = quem chama não sabe (o
-  // Inbox): sem passo, em vez de afirmar um contato que talvez não houve.
-  // 'skipped' (a triagem descartou) e 'failed' também ficam sem passo: sugerir
-  // envio convidaria a abordar quem foi barrado.
+  // 'skipped','failed'): só 'sent' foi abordado.
   const proximoPasso =
     entrada.followUpsEnviados > 0
       ? trocarMarcadores(
@@ -368,9 +351,7 @@ export function montarEstrategia(entrada: EntradaDaEstrategia, t: TradutorDeText
 
 /**
  * A estratégia do candidato a partir do veredito EFETIVO (`siteEfetivo`) e do
- * contexto da campanha. Fonte única: a TELA (prévia) e o ENVIO (worker) chamam
- * esta função — sem isso o ângulo que a pessoa revisa na prévia e o que o agente
- * recebe no envio divergem, e o par tela×envio se rompe em silêncio.
+ * contexto da campanha. Fonte única:
  */
 export function estrategiaDoCandidato(
   data: {
@@ -510,15 +491,7 @@ export interface DadosDeAbordagem {
 
 const MAX_BLOCO_ESTRATEGIA = 900;
 
-/**
- * O bloco de ESTRATÉGIA para a instrução do agente (lado `system`).
- *
- * Só texto fixo e números que o PRÓPRIO sistema produziu — cenário, ângulo,
- * ganchos (as objeções ficam na tela). NUNCA conteúdo publicado por terceiros (nome do negócio,
- * endereço, resumo do HTML): a instrução sobe para o `system`, longe da cerca
- * de nonce, e o texto do site de outra pessoa virando instrução de sistema é a
- * porta de injeção pela lateral. O que é de terceiro fica nos DADOS (`user`).
- */
+/** O bloco de ESTRATÉGIA para a instrução do agente (lado `system`). */
 export function blocoDeEstrategiaParaAgente(estrategia: EstrategiaDoLead): string {
   const partes: string[] = [
     "Outreach strategy defined for this lead (follow the angle):",
@@ -536,20 +509,7 @@ export function blocoDeEstrategiaParaAgente(estrategia: EstrategiaDoLead): strin
 
 /**
  * A instrução da abordagem fria: a do operador + a moldura que proíbe
- * inventar preenchimento. Fonte única — worker e prévia usam a mesma, ou o
- * par (tela × ferramenta) deixa de concordar.
- *
- * `estrategia` (B1) soma o bloco de ângulo ao FIM. Ausente/nula, a saída é byte
- * a byte a de antes — é o que permite o par medir sem ruído quando não há
- * estratégia.
- *
- * `soCumprimenta` é o modo "saída na 2ª mensagem" da campanha (`exit_offer`
- * diferente de `first_message`): a primeira mensagem só cumprimenta e confirma
- * a empresa. A frase entra logo depois dos critérios, no mesmo lugar em que o
- * worker a punha antes de a prévia e o envio dividirem esta função.
- * Nesse modo nem a estratégia nem a auditoria entram (a estratégia é ângulo de
- * venda): é a definição do modo na spec do #3091, mantida pelo doc 170 = B. Os
- * chamadores tiram a auditoria dos dados com o mesmo booleano.
+ * inventar preenchimento.
  */
 export function instrucaoDeAbordagemFria(
   instruction: string,
@@ -572,16 +532,7 @@ Make a short, transparent first approach. The data came from public research, no
 
 /**
  * Linha a linha para `gerarAbordagemDeFormulario`: a identificação da empresa
- * (`Empresa`, `Segmento`, `Endereço`, `Site`), **todos** os sinais que a
- * descoberta já tinha e o prompt não recebia (`Ficha do Google` com nota e
- * NÚMERO de avaliações, `Redes` com o nome de cada rede, `Telefone` com
- * celular/fixo) e, quando há veredito medido, `Auditoria` e `Detalhe` +
- * `Rascunho de abordagem` quando a tela guardou uma prévia válida.
- *
- * Fonte única — worker e prévia bebem daqui. Era aqui que o #4459 doía: a
- * descoberta trazia cinco sinais e o prompt recebia a nota nua, as URLs cruas e
- * o veredito do site. Numa empresa sem site sobrava "não tem site", e a
- * mensagem saía igual à da empresa seguinte.
+ * (`Empresa`, `Segmento`, `Endereço`, `Site`), **todos** os sinais que a …
  */
 export function montarDadosDeAbordagem(
   data: {
@@ -610,15 +561,11 @@ export function montarDadosDeAbordagem(
     Address: data.address ?? "",
     Website: data.website ?? "",
     // Cada linha traz a ORIGEM no próprio rótulo (`Ficha do Google`, `Redes`,
-    // `Telefone`) e só existe quando o fato foi coletado — ausência não vira
-    // "sem avaliações", que seria afirmação sobre o mundo, não sobre o nosso
-    // dado (ver `sinais-da-empresa.ts`).
+    // `Telefone`) e só existe quando o fato foi coletado — ausência não vira …
     ...sinaisDaEmpresa(data),
   };
   // Só o DEFINITIVO E MEDIDO é citável (`citavelNoArgumento`) — e com a data,
-  // nunca "agora": o envio pode sair dias depois da medição, e "agora"
-  // envelhece em mentira. `falta-*` fica de fora mesmo em veredito antigo: item
-  // de checklist é melhoria e já tem morada própria na ficha da tela (#3723).
+  // nunca "agora":
   if (site && citavelNoArgumento(site)) {
     const problemas = problemasMedidos(site.problemas).map((p) => descreverProblema(p)).filter(Boolean);
     const dataMedicao = site.verificado_em.slice(0, 10).split("-").reverse().join("/");
@@ -627,8 +574,7 @@ export function montarDadosDeAbordagem(
     if (site.conteudo_resumo) dados["Details"] = site.conteudo_resumo;
   }
   // A PRÉVIA guardada (pelo botão ou pelo preparo automático — nem sempre lida por
-  // alguém). Vai como DADO — dentro da cerca de nonce, nunca como instrução — e com teto próprio
-  // em `formatarDados` (1200, não os 500 dos outros campos).
+  // alguém).
   if (previa?.texto) dados["Rascunho de abordagem"] = previa.texto;
   return dados;
 }

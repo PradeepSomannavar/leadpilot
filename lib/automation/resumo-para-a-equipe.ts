@@ -1,45 +1,4 @@
-/**
- * O RESUMO DO LEAD PARA A EQUIPE — função PURA, montada NO MOMENTO DO DISPARO.
- *
- * ─── O defeito que esta peça fecha (#2642) ─────────────────────────────────
- *
- * O único caminho que hoje avisa a equipe é o aviso de caso
- * (`lib/escalacao/texto-do-aviso.ts`): ele nasce quando o caso ABRE, nunca
- * quando o negócio vira ganho. Quem fecha a venda não recebe nada. Este módulo
- * é o corpo da ação `notify_team` e da variável `{{resumo}}` do `send_email`.
- *
- * ─── SÓ DADO COM FORMA FIXA — decisão do dono (doc 176, opção A) ──────────
- *
- * A mensagem vai para o celular da equipe com a cara da empresa. Todo texto
- * livre que a IA escreve a partir da conversa (o que o lead pediu,
- * compromissos, objeções, o combinado, o motivo da pontuação, o motivo do
- * ganho — que a ferramenta MCP `won_reason` também escreve) vem, no fim, do
- * que o CLIENTE digitou. Nenhum filtro de texto livre fecha todos os disfarces
- * de uma instrução. Por isso esses textos NÃO ENTRAM: esta função nem os
- * recebe. Eles ficam no registro do lead e não vão na mensagem.
- *
- * O título do negócio também fica de fora: é texto livre (a IA o escreve por
- * `crm_create_lead`/`crm_update_lead`, e o lead que nasce sozinho usa o nome
- * do WhatsApp do cliente). O atalho e o valor já identificam o negócio.
- *
- * O que sai: regra, primeiro nome do cliente, telefone E.164, valor (centavos
- * + moeda ISO) e a pontuação NUMÉRICA, mais o atalho para a ficha.
- * Campo novo aqui tem de ter forma fixa; texto livre da conversa não passa
- * nesta porta, nem saneado (o teste de propriedade
- * `resumo-sem-texto-livre.test.ts` reprova).
- *
- * ─── A ÚLTIMA PORTA continua ───────────────────────────────────────────────
- *
- * O nome do cliente vem do WhatsApp dele, e o nome da regra é texto do
- * operador: o corpo passa por `sanitizarResumoParaAEquipe`
- * (links e instruções fora, teto, marca de resumo automático). O ATALHO entra
- * DEPOIS dela — a porta tira todo link, e este é o único que o servidor monta.
- *
- * ─── Linha sem conteúdo não aparece ────────────────────────────────────────
- *
- * `Pontuação: ` vazio AFIRMARIA que há pontuação e que ela é nada. Omissão é a
- * verdade disponível (a mesma decisão de `texto-do-aviso.ts`).
- */
+/** O RESUMO DO LEAD PARA A EQUIPE — função PURA, montada NO MOMENTO DO DISPARO. */
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { primeiroNome } from "@/lib/escalacao/texto-do-aviso";

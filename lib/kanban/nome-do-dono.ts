@@ -1,27 +1,4 @@
-/**
- * O NOME do responsável humano no card do funil — por QUADRO, nunca por card.
- *
- * O nome mora em `auth.users.raw_user_meta_data->>'full_name'`, fora do alcance
- * do client do request. `fn_nomes_dos_membros` (migration 9314) já o entrega
- * numa consulta só, para uma lista de ids, e só para quem tem ou teve vínculo
- * com a organização pedida — é a mesma porta de `lib/users/nome-do-atendente.ts`,
- * reaproveitada aqui em vez de uma segunda regra sobre o nome de uma pessoa.
- *
- * Custo por carga do quadro: DUAS leituras fixas (os nomes e os vínculos), seja
- * qual for o número de cards ou de donos. Os vínculos dizem quem SAIU da equipe:
- * o nome continua (é o histórico de quem respondia pelo negócio), mas o card
- * avisa, em vez de apresentar como responsável alguém que não está mais lá.
- *
- * Por que não a cópia `conversations.assigned_to_user_name` (a primeira versão
- * deste arquivo): ela traz uma linha por CONVERSA atribuída — sem teto, cortada
- * pelo `max_rows` do PostgREST em silêncio — e guarda o nome do momento da
- * atribuição, não o atual.
- *
- * O admin client entra SÓ para o nome, com `organizationId` vindo do funil que
- * a RLS do chamador já deixou ler; os dados do quadro seguem no client do
- * request. Sem service role, nenhum nome é resolvido e o card cai no rótulo
- * anterior — declarado, com log, como em `/team/assignable`.
- */
+/** O NOME do responsável humano no card do funil — por QUADRO, nunca por card. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { isServiceRoleConfigured } from "@/lib/audit";
@@ -30,15 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Lead } from "@/lib/types/leads";
 import { nomesDosAtendentesCom } from "@/lib/users/nome-do-atendente";
 
-/**
- * O nome como o card pode desenhá-lo — ou `null`.
- *
- *  1. **vazio/espaço** não é nome: produziria um disco "?" com rótulo em branco;
- *  2. **e-mail cru** não é nome: `full_name` é campo livre e recebe o e-mail
- *     digitado no cadastro — publicá-lo no card vazaria PII para a tela toda.
- *
- * Espaço interno é colapsado: o nome vem de um `<input>` sem máscara.
- */
+/** O nome como o card pode desenhá-lo — ou `null`. */
 export function nomeLegivel(bruto: string | null | undefined): string | null {
   if (typeof bruto !== "string") return null;
   const nome = bruto.trim().replace(/\s+/g, " ");
@@ -75,8 +44,7 @@ async function quemEstaNaEquipe(
 
 /**
  * Anexa `owner_user_name` (e `owner_user_removed`, quando a pessoa saiu da
- * equipe) aos negócios com dono HUMANO. Sem dono humano no quadro, não consulta
- * nada. Nunca lança: o nome é cortesia, `owner_user_id` é a verdade.
+ * equipe) aos negócios com dono HUMANO.
  */
 export async function withOwnerUserNames(organizationId: string, leads: Lead[]): Promise<Lead[]> {
   const donos = [

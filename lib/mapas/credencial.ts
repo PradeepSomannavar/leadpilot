@@ -1,14 +1,4 @@
-/**
- * A chave de MAPAS da organização (migration 0504, `map_provider_credentials`).
- *
- * Opcional: sem chave, o pino do WhatsApp segue exatamente como antes (só o
- * link do mapa). Mesma cifra das outras integrações (`fn_encrypt_oauth`), e a
- * tabela é server-side only — RLS ligada sem policies, grants revogados. A
- * chave nunca volta ao browser: a tela vê só os 4 últimos caracteres.
- *
- * ⚠️ Service role: toda consulta aqui filtra `organization_id` à mão, e o id
- * vem de fonte confiável (sessão, token do webhook), nunca do corpo do pedido.
- */
+/** A chave de MAPAS da organização (migration 0504, `map_provider_credentials`). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -138,8 +128,7 @@ export async function testarChaveDeMapas(
 
 /**
  * O endereço aproximado de um pino recebido, ou `null`. Sem chave, não faz rede
- * nenhuma. Nunca lança: roda dentro do recebimento da mensagem, e perder o
- * endereço é aceitável — perder a mensagem não.
+ * nenhuma. Nunca lança:
  */
 export async function enderecoAproximadoDoPino(
   admin: SupabaseClient,

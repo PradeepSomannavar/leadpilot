@@ -1,32 +1,4 @@
-/**
- * AS VARIÁVEIS DE UM MODELO APROVADO, QUANDO QUEM ENVIA É UM FLUXO.
- *
- * ─── O buraco ───────────────────────────────────────────────────────────────
- *
- * O passo "modelo de mensagem" de um fluxo só mandava modelo SEM variável: o
- * motor não tinha de onde tirar o valor de `{{1}}` e recusava o passo. Para uma
- * loja, isso obrigava a um modelo por produto ("Recebemos seu pedido del
- * Cafeteira…", "…da Lavadora…") e a um ramo do fluxo por modelo — com dez produtos,
- * dez aprovações na plataforma e dez ramos. O dado que faltava já estava no
- * CRM: o nome do contato e os campos do negócio (o produto, o preço, a cidade
- * que o formulário mandou).
- *
- * ─── O contrato ─────────────────────────────────────────────────────────────
- *
- * O passo guarda, por variável (`slotKey`: `"1"`, `"2"` no corpo; `"header:1"`
- * no cabeçalho), DE ONDE sai o valor — nunca o valor. Quem resolve é o envio,
- * na hora de mandar: um passo que sai três horas depois usa o dado de agora.
- *
- * ─── O que não sai ──────────────────────────────────────────────────────────
- *
- * Variável sem origem configurada, ou cuja origem está vazia neste contato, NÃO
- * vira parâmetro em branco: o passo é recusado com o motivo, como já era com
- * qualquer variável. Mandar `Olá !` ou o marcador cru ao cliente é pior do que
- * não mandar. Variável que não é texto (imagem do cabeçalho, sufixo de link de
- * botão) também é recusada: contato e negócio não têm de onde tirar uma imagem.
- *
- * Puro e sem I/O: o editor, o motor e o worker importam daqui.
- */
+/** AS VARIÁVEIS DE UM MODELO APROVADO, QUANDO QUEM ENVIA É UM FLUXO. */
 import { z } from "zod";
 
 import { resolverVariaveis } from "@/lib/variaveis/resolvedor";
@@ -51,9 +23,7 @@ export const fonteDeVariavelSchema = z.discriminatedUnion("kind", [
   }),
   /**
    * #3687 — um nome do CATÁLOGO, resolvido pelo MESMO resolvedor das telas
-   * (`lib/variaveis/resolvedor.ts`). É ADITIVA: as três origens acima continuam
-   * válidas e resolvem exatamente como antes (o mapa posicional gravado não
-   * muda); esta é a forma nova que o editor oferece em "Variável do sistema".
+   * (`lib/variaveis/resolvedor.ts`). É ADITIVA:
    */
   z.strictObject({
     kind: z.literal("variavel"),
@@ -95,8 +65,7 @@ export function valorParaParametro(bruto: string): string {
 
 /**
  * Nome de GENTE, para saudar. A tela aceita telefone formatado como rótulo do
- * contato (`nomeDoContato`), e a entrada por formulário grava o telefone no nome
- * quando o nome não veio — "Olá +5511987654321!" é pior que não mandar.
+ * contato (`nomeDoContato`), e a entrada por formulário grava o telefone no nome …
  */
 function nomeParaSaudar(nome: string | null): string | null {
   return nome !== null && /\p{L}/u.test(nome) ? nome : null;
@@ -117,8 +86,7 @@ export function valorDaFonte(fonte: FonteDeVariavel, dados: DadosParaVariaveis):
     }
     case "variavel": {
       // O resolvedor ÚNICO (#3687), com a política do fluxo: sem valor, vazio —
-      // e o passo é recusado com o motivo, como em qualquer variável. O nome já
-      // passou por `nomeParaSaudar`: telefone no lugar do nome não saúda.
+      // e o passo é recusado com o motivo, como em qualquer variável.
       const resolvido = resolverVariaveis(
         `{{${fonte.chave}}}`,
         {

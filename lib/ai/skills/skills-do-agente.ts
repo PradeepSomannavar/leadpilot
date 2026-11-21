@@ -1,19 +1,4 @@
-/**
- * Leituras de SKILLS POR AGENTE (migration 9107) para as telas.
- *
- * Duas perguntas, cada uma com uma tela que depende dela:
- *
- *  - `skillsDisponiveis` — o que a tela do agente oferece para marcar. É a MESMA
- *    resolução do runtime (`loadSkills`): ponteiros da organização e de plataforma,
- *    um por nome, com a da organização vencendo, em ordem de nome.
- *  - `agentesComListaPropria` — quem NÃO recebe uma skill instalada agora. Sem isto
- *    o aviso "já vale para os agentes desta organização" fica falso para o agente
- *    que escolheu as suas, e o dono só descobre no atendimento.
- *
- * Recebem o client do chamador; o filtro de organização é explícito nas duas.
- * Erro de leitura LANÇA: uma lista vazia por falha diria "nenhuma skill" ou
- * "nenhum agente restrito", que são afirmações falsas sobre a organização.
- */
+/** Leituras de SKILLS POR AGENTE (migration 9107) para as telas. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { temPonteiroCanonico } from "./ponteiro-canonico";

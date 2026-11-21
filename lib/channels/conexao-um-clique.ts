@@ -1,28 +1,4 @@
-/**
- * A conexão do número oficial por UM CLIQUE — o fluxo inteiro, do lado de dentro do seam.
- *
- * A rota (`app/api/v1/channels/partner/um-clique`) e a tela não sabem com quem
- * falam: perguntam se o clique está disponível, pedem a página e entregam a
- * volta. Quem decide é este arquivo; quem fala com o provedor é
- * `zernio/conexao-pela-instalacao.ts`; quem grava é `connect.ts`.
- *
- * ─── A ordem é a ordem em que dá errado ─────────────────────────────────────
- *
- *   1. a VAGA do plano é conferida ANTES de mandar a pessoa à Meta. Conferida
- *      só na gravação, ela terminaria o cadastro, o número ficaria conectado na
- *      conta da instalação (e na fatura dela) e o CRM recusaria no fim;
- *   2. o número que o perfil JÁ tem conclui sem passar pela Meta — é reconectar
- *      e é a volta que se perdeu no meio (o provedor aceita um WhatsApp por
- *      perfil, então mandar de novo à Meta terminaria em recusa);
- *   3. a sessão é gravada ANTES do webhook: a primeira entrega procura a sessão
- *      pela conta, e uma entrega sem sessão é descartada;
- *   4. o número entra no webhook ÚNICO da instalação (o filtro ganha o perfil
- *      da organização). Reconectar não troca a assinatura que já entrega:
- *      nenhum evento se perde na troca.
- *
- * O perfil leva a marca da INSTALAÇÃO no nome (`nomeDoPerfil`): a conta do
- * provedor pode ser compartilhada com outros sistemas do mesmo dono.
- */
+/** A conexão do número oficial por UM CLIQUE — o fluxo inteiro, do lado de dentro do seam. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 
@@ -112,8 +88,7 @@ async function chaveOuRecusa(): Promise<string> {
 
 /**
  * Cabe mais um número no plano? A mesma conta do gatilho
- * `fn_trava_canais_do_plano`: sessões não arquivadas, menos as de chamada. A
- * sessão desta conexão que já está ativa não conta como número novo.
+ * `fn_trava_canais_do_plano`: sessões não arquivadas, menos as
  */
 async function conferirVagaDoPlano(
   admin: SupabaseClient,
@@ -163,8 +138,7 @@ async function gravarConexao(
   existente: PartnerSession | null,
 ): Promise<ConexaoConcluida> {
   // Token e segredo próprios continuam na linha, como em toda sessão do canal,
-  // mas o provedor entrega pelo webhook da instalação: nenhum dos dois é
-  // registrado em lugar nenhum.
+  // mas o provedor entrega pelo webhook da instalação:
   const token = existente?.webhookPathToken ?? randomBytes(16).toString("hex");
   const segredoAtual = existente
     ? await segredoAtualDoWebhook(admin, ctx.organizationId, existente.id)

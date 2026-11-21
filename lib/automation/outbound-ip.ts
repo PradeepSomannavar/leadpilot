@@ -1,16 +1,6 @@
 /**
  * Faixas de IP que um webhook de saída nunca deve alcançar, e o guard que
  * RESOLVE o hostname antes de decidir.
- *
- * O guard textual (`assertSafeOutboundUrl`) declarava a própria dívida: um
- * hostname público que resolve para IP privado no momento do fetch passava
- * batido. Numa VPS de self-host isso alcança o que mora na rede do compose —
- * o cache e o gateway de mensageria sem autenticação de rede, o Postgres, e o serviço de
- * metadados da nuvem em 169.254.169.254, que entrega credencial de instância.
- *
- * Quem cadastra a URL precisa ser `manager+`, então o atacante já é alguém de
- * dentro do tenant; o que se impede aqui é a escalada de "posso configurar um
- * webhook" para "posso varrer e falar com a rede interna do servidor".
  */
 import { lookup } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
@@ -79,18 +69,6 @@ export function ipEhEspecial(ip: string): boolean {
 /**
  * Resolve o hostname e devolve os endereços, recusando se QUALQUER um cair em
  * faixa especial.
- *
- * Recusar quando *qualquer* endereço é especial (e não "quando todos são") é
- * deliberado: um domínio que devolve dois registros, um público e um privado,
- * é a assinatura do rebinding — o `fetch` pode escolher o privado, e não temos
- * como saber qual ele pegou.
- *
- * Isto REDUZ muito a janela do rebinding, mas não a fecha por completo: entre
- * esta resolução e a do `fetch` existe um intervalo em que o DNS pode mudar de
- * resposta. Fechar de vez exige fixar o IP na conexão (agente com `lookup`
- * próprio), o que muda o SNI/Host e quebra TLS com vários destinos legítimos.
- * A janela residual está declarada aqui de propósito, para o próximo leitor não
- * precisar descobrir sozinho — que foi exatamente como este arquivo nasceu.
  */
 export async function assertDestinoResolvidoSeguro(hostname: string): Promise<void> {
   // Literal de IP não passa por DNS: julga direto.

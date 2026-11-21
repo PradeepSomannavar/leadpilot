@@ -1,34 +1,4 @@
-/**
- * O QUE A TELA DE "AVISO NO WHATSAPP" LÊ — a coleta, num lugar só.
- *
- * ## Por que fora da rota
- *
- * São nove leituras para responder a uma pergunta ("por que o aviso não vai
- * sair?"), e elas vêm de dois clients diferentes. Dentro do handler isso vira
- * duzentas linhas de `select` entre a autorização e a resposta, e a próxima
- * pessoa que precisar de um dos fatos escreve o décimo `select`. Aqui há um
- * dono: a rota autoriza e responde, este módulo lê.
- *
- * ## Os dois clients, e a regra de cada um
- *
- * `db` é o client de SESSÃO: a RLS é quem decide o que sai
- * (`config_aviso_de_caso` é `admin`, `entregas_de_aviso_de_caso` é `manager`).
- * `admin` é o de service role e **BYPASSA a RLS** — toda consulta que passa por
- * ele filtra `organization_id` À MÃO, e o valor vem da sessão resolvida pela
- * rota, **nunca do corpo** (anti-pattern 10).
- *
- * Ele é necessário em três lugares onde a sessão não alcança: `pacing_ledger` e
- * `channel_knobs` (tabelas do motor, sem leitura para papel de tenant) e o laço
- * de retorno, que agrega casos e eventos de toda a organização — um recorte por
- * atendente ali produziria um número que muda conforme quem abre a tela.
- *
- * ## Nenhuma leitura derruba a tela
- *
- * Cada bloco falha para `null` — que a regra lê como *não deu para medir* e não
- * como *é falso*. Uma tela de configuração que devolve 500 porque o ledger não
- * respondeu tira da pessoa também o que estava funcionando: o número, a
- * conexão e o switch.
- */
+/** O QUE A TELA DE "AVISO NO WHATSAPP" LÊ — a coleta, num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
@@ -94,9 +64,7 @@ export interface EstadoDaTelaDeAviso {
   equipe: MembroDoAvisoNaTela[];
   /**
    * `true` = a leitura dos números da equipe FALHOU (`equipe` vem vazia por
-   * isso, não porque a organização não tem gente). A tela precisa dizer isso em
-   * vez de "ainda não há outras pessoas" — e não pode oferecer o modo
-   * `responsavel` como se soubesse quem tem número (#3935).
+   * isso, não porque a organização não tem gente).
    */
   equipe_indisponivel: boolean;
   conexoes: ConexaoParaAviso[];
@@ -151,9 +119,7 @@ export async function lerEstadoDaTelaDeAviso(entrada: {
     canalEscolhido ? lerAquecimento(admin, orgId, canalEscolhido, agora) : Promise.resolve(null),
     lerLaco(admin, orgId, agora),
     // A equipe vem do `admin`: `user_organizations` tem o WhatsApp PESSOAL de
-    // cada um, e a tela é de `admin` da organização — mas a leitura da coluna
-    // fica no client de serviço para não expor número de colega a `manager` por
-    // uma policy que não foi escrita para isso.
+    // cada um, e a tela é de `admin` da organização — mas a leitura da coluna …
     lerEquipe(admin, orgId),
   ]);
 
@@ -188,8 +154,7 @@ export async function lerEstadoDaTelaDeAviso(entrada: {
       ? {
           channel_session_id: config.channel_session_id,
           // O número INTEIRO volta aqui, e só aqui: é o campo que a pessoa está
-          // editando, e mascará-lo faria a tela reenviar `••••6398` ao salvar.
-          // A leitura desta tabela é `admin` na RLS.
+          // editando, e mascará-lo faria a tela reenviar `••••6398` ao salvar. …
           telefone: config.telefone_destino,
           rotulo: config.rotulo,
           ligado: config.ligado,
@@ -212,21 +177,6 @@ export async function lerEstadoDaTelaDeAviso(entrada: {
 /**
  * A EQUIPE e o WhatsApp de cada um (#3803) — de onde a cadeia tira o telefone
  * do responsável.
- *
- * A fonte é `user_organizations` (o vínculo, com o número PESSOAL) e não o
- * perfil do usuário: telefone é por organização, e é a linha do vínculo que já
- * diz quem é membro ativo. Só membro ativo (`revoked_at is null`) aparece — quem
- * saiu não recebe aviso, e mostrá-lo na tela prometeria um destino que o envio
- * nunca escolhe.
- *
- * Leitura pelo `admin` porque a coluna é dado pessoal de colega: expor por
- * policy a `manager` seria uma decisão de privacidade que ninguém tomou.
- * `organization_id` filtrado À MÃO (o admin bypassa a RLS).
- *
- * Falha ABERTA (lista vazia) para a TELA não cair, mas DECLARADA: o erro vira
- * `null`, que a resposta entrega como `equipe_indisponivel`. A diferença entre
- * "não há equipe" e "não deu para ler" é a diferença entre uma frase honesta e
- * um `null` gravado por cima do WhatsApp de todo mundo (#3935).
  */
 async function lerEquipe(
   admin: SupabaseClient,
@@ -264,8 +214,7 @@ async function lerConfig(db: SupabaseClient, orgId: string): Promise<LinhaDeConf
     .maybeSingle();
   if (error) {
     // Falha ABERTA na informação: sem a configuração a tela mostra o formulário
-    // vazio, que é o estado de quem nunca configurou — e é o que ela faria
-    // também se a linha realmente não existisse. O log é quem distingue.
+    // vazio, que é o estado de quem nunca configurou — e é o que ela faria …
     logger.warn("[aviso-de-caso] configuração não lida", {
       organizationId: orgId,
       causa: error.message,
@@ -278,11 +227,6 @@ async function lerConfig(db: SupabaseClient, orgId: string): Promise<LinhaDeConf
 /**
  * As conexões oferecíveis, com a resposta para "este número já fala com
  * cliente?".
- *
- * Duas fontes, porque são dois jeitos de um número atender: a versão publicada
- * de um agente (`ai_agent_versions.channel_session_id`) e um roteador ativo
- * (`ai_routers.channel_session_id`). Ficar só na primeira deixaria de fora
- * exatamente a instalação que cresceu — quem tem roteador tem mais de um agente.
  */
 async function lerConexoes(db: SupabaseClient, orgId: string): Promise<ConexaoParaAviso[]> {
   const canais = await listSelectableChannels(db, orgId);
@@ -304,8 +248,7 @@ async function lerConexoes(db: SupabaseClient, orgId: string): Promise<ConexaoPa
   for (const fonte of [versoes, roteadores]) {
     if (fonte.error) {
       // Não saber se o número atende clientes vira ALERTA AUSENTE, nunca alerta
-      // inventado: dizer "este é o número dos seus clientes" sobre um número
-      // dedicado assustaria quem fez tudo certo.
+      // inventado:
       logger.warn("[aviso-de-caso] uso do canal não medido", {
         organizationId: orgId,
         causa: fonte.error.message,
@@ -318,8 +261,7 @@ async function lerConexoes(db: SupabaseClient, orgId: string): Promise<ConexaoPa
   }
 
   // Os modelos aprovados que levam o aviso, só para quem não manda texto livre
-  // (migration 9094): para as outras a lista não serve para nada, e lê-la
-  // custaria uma ida ao banco por conexão.
+  // (migration 9094):
   const modelos = new Map(
     await Promise.all(
       canais
@@ -338,14 +280,7 @@ async function lerConexoes(db: SupabaseClient, orgId: string): Promise<ConexaoPa
   }));
 }
 
-/**
- * Quantos agentes estão NO AR, e o que eles fazem.
- *
- * "No ar" é a versão publicada de um agente que não está arquivado nem pausado
- * — a mesma definição de `estadoDoAgente` (`lib/ai/agents/no-ar.ts`). Contar
- * versões publicadas de agentes pausados diria "há dois agentes abrindo casos"
- * sobre uma organização que pausou os dois.
- */
+/** Quantos agentes estão NO AR, e o que eles fazem. */
 async function contarAgentesPublicados(
   db: SupabaseClient,
   orgId: string,
@@ -407,8 +342,7 @@ async function ehAtendimentoExterno(db: SupabaseClient, orgId: string): Promise<
     .eq("id", orgId)
     .maybeSingle();
   // Falha ABERTA: `false` é o default do produto (`aiDispatchModeSchema.catch`),
-  // e afirmar "seu atendimento é externo" sem ter lido mandaria a pessoa
-  // procurar um sistema que ela não usa.
+  // e afirmar "seu atendimento é externo" sem ter lido mandaria a pessoa …
   if (error || !data) return false;
   const settings = (data as { settings?: Record<string, unknown> | null }).settings ?? {};
   return settings.ai_dispatch_mode === "external";
@@ -433,14 +367,7 @@ async function lerEntregas(db: SupabaseClient, orgId: string): Promise<EntregaNa
   ).map(({ destino, ...resto }) => ({ ...resto, destino_mascarado: mascara(destino) }));
 }
 
-/**
- * O teto de hoje do número que ENVIA os avisos (C2 da revisão).
- *
- * A composição que esta leitura existe para tornar visível: um número recém
- * pareado tem cap 20/dia; o 21º aviso vira `retry`, passa das 24 h e morre como
- * `expirou`. Sem o número na tela, o motivo real — aquecimento — não é dito em
- * lugar nenhum, e quem investiga procura defeito onde há regra.
- */
+/** O teto de hoje do número que ENVIA os avisos (C2 da revisão). */
 async function lerAquecimento(
   admin: SupabaseClient,
   orgId: string,
@@ -459,8 +386,7 @@ async function lerAquecimento(
     const teto = warmupCapFor(idadeDias, knobs.warmupDailyCaps);
 
     // O fim do aquecimento é o primeiro degrau SEM teto — derivado da tabela de
-    // knobs, nunca do número 31 escrito à mão: quem edita `warmup_daily_caps`
-    // de um canal muda a resposta, e uma constante aqui mentiria para ele.
+    // knobs, nunca do número 31 escrito à mão:
     const semTeto = [...knobs.warmupDailyCaps]
       .sort((a, b) => a.minAgeDays - b.minAgeDays)
       .find((passo) => passo.cap === null);

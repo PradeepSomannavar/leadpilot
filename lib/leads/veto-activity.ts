@@ -14,27 +14,14 @@ export interface VetoActivityInput {
   agentId?: string | null;
   /**
    * O texto que a IA ia mandar e a trava barrou. Só entra na linha da timeline
-   * (`payload.texto_barrado`) — nunca no rastro da cadeia, que não guarda corpo.
-   * A anonimização de LGPD esvazia o `payload` desta linha junto com o contato.
+   * (`payload.texto_barrado`) — nunca no rastro da cadeia, que não guarda corpo. …
    */
   textoBarrado?: string;
   /** O pedaço do texto que acionou a trava (`trechoComercialNaSaida`), quando a trava foi a comercial. */
   trecho?: string | null;
 }
 
-/**
- * O agente decidiu NÃO falar — e isso vira linha na timeline.
- *
- * É o evento mais contra-intuitivo da entrega: o silêncio da IA com motivo é
- * informação (o humano vê que houve decisão e por quê); o silêncio sem registro
- * é abandono disfarçado de calmaria. Cenário 11 do §7.
- *
- * Roda no motor do agente, fora do request: escreve pelo `pg.Pool`, mas a linha
- * é montada pela MESMA regra da API (`buildLeadActivityRow`).
- *
- * Nunca lança: um veto registrado com sucesso não pode falhar por causa da
- * timeline dele.
- */
+/** O agente decidiu NÃO falar — e isso vira linha na timeline. */
 export async function emitVetoActivity(
   input: VetoActivityInput,
 ): Promise<{ routed: boolean; reason?: string }> {
@@ -44,8 +31,7 @@ export async function emitVetoActivity(
     contactId: input.contactId,
     type: "send_vetoed",
     // Origem e prova coincidem aqui por natureza: a linha de auditoria do gate
-    // é o que originou E o que sustenta. `source_id` fica com o ponteiro,
-    // `evidence` com a referência — a fronteira DIRC continua valendo.
+    // é o que originou E o que sustenta.
     sourceModule: "agent_guardrails",
     sourceId: input.traceId,
     evidence: { trace_ids: [input.traceId] },

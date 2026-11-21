@@ -1,40 +1,6 @@
 /**
  * Reprocessa a ENTRADA ACEITA que ficou no meio — a segunda metade do cron
- * `app/api/v1/cron/webhook-replay` (a primeira é a do canal por QR, em
- * `./reprocessar-arquivo-de-webhook.ts`).
- *
- * A entrada do canal intermediado responde 200 ao provedor antes de processar
- * (`./entrada-aceita.ts`). Se o contêiner reiniciar no meio da ingestão, ou a
- * ingestão falhar, o provedor já recebeu 200 e não reentrega: quem garante a
- * mensagem é a linha do arquivo, que ficou `received` com a marca de aceita.
- *
- *   - relê as linhas aceitas e não terminadas recebidas há mais de
- *     `ESPERA_DA_ENTRADA_MS` — o `after()` da própria requisição leva segundos,
- *     e cinco minutos de folga deixam o reprocessamento longe dele;
- *   - e há menos de `JANELA_DA_ENTRADA_MS`: reprocessar depois disso faria a IA
- *     responder uma mensagem velha. A linha aceita que passa da janela (agendador
- *     parado, VPS fora do ar, fila represada) não é ingerida: vira `dead` com o
- *     mesmo aviso. Com a mensagem já no CRM ela fecha, e a régua é a de
- *     `retomarEfeitosDaEntrada`: sem o pedido de despacho, rodam os efeitos sem a
- *     IA, e o aviso diz que a mensagem ficou sem atendimento;
- *   - TOMA a linha antes de processar, somando a tentativa com a contagem que
- *     leu (`attempts = n` → `n + 1`): duas rodadas que se sobreponham não
- *     processam a mesma linha com a mesma leitura;
- *   - passa pela MESMA ingestão da resposta (`processarEntradaAceita`), e a
- *     repetição não duplica: só mensagem nova responde antes de processar, e
- *     `unique (organization_id, external_id)` faz a segunda vez virar `23505`.
- *     Esse `23505` não diz que os efeitos rodaram: por isso a chamada vai como
- *     `retomada`, e a ingestão confere (`retomarEfeitosDaEntrada`);
- *   - em `MAX_TENTATIVAS` a linha vira `dead` e a organização recebe UM aviso na
- *     Central (família `MENSAGEM_DO_NUMERO_OFICIAL_QUE_NAO_ENTROU`);
- *   - linha com corpo legível não morre levando um pedido de sair: o opt-out é
- *     gravado antes da desistência, e sem ele a linha fica para a rodada seguinte;
- *   - para na terceira falha seguida da rodada (o banco ainda não voltou) e
- *     depois de `PRAZO_DA_RODADA_MS`, para a rodada caber nos 45 s que o
- *     agendador dá a ela.
- *
- * Mora em `lib/channels/` porque nomeia o canal (pela lista de
- * `CANAIS_QUE_RESPONDEM_ANTES`); a rota do cron só autentica e audita.
+ * `app/api/v1/cron/webhook-replay` (a primeira é a do canal por QR, em …
  */
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import {
@@ -224,14 +190,7 @@ async function mensagemGravada(
 
 /**
  * A mensagem existe, mas existir não prova que os efeitos rodaram. Sem o pedido de
- * despacho, roda só o que não acorda o agente: seis horas depois, uma resposta
- * chegaria a quem já foi atendido. `true` = não havia o marco. Lança se o opt-out
- * não gravou: a linha fica para a rodada seguinte.
- *
- * A repetição é segura: a linha só volta se o fechamento falhar. O opt-out não
- * audita quem já está bloqueado, o carimbo não soma com a conversa nessa hora, e o
- * aviso é um por organização. Contato pessoal, número interno e canal desativado
- * nunca despacham, e neles o aviso a mais é o lado certo do erro.
+ * despacho, roda só o que não acorda o agente:
  */
 async function rodarEfeitosSemIa(
   admin: Admin,
@@ -349,7 +308,6 @@ export async function reprocessarEntradasAceitas(
     if (falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) break;
     if (relogio() - inicio >= PRAZO_DA_RODADA_MS) break;
 
-    // ─── Tomar a linha ─────────────────────────────────────────────────────
     // O UPDATE condicional é a trava: só uma rodada passa de `n` para `n + 1`.
     // Zero linhas = outra rodada a tomou, ou ela já terminou.
     const tentativas = linha.attempts + 1;
@@ -379,8 +337,7 @@ export async function reprocessarEntradasAceitas(
 
     if (!linha.raw_body) {
       // Sem corpo, tentar de novo não muda nada. Morre, com aviso — a mensagem
-      // aceita não entrou. (Dentro da janela a poda não alcança o corpo; isto é
-      // o cinto para um arquivo que nasceu sem ele.)
+      // aceita não entrou. (Dentro da janela a poda não alcança o corpo;
       await desistir(admin, linha, r, {
         motivo: "replay: file without a body",
         tentativas,

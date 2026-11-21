@@ -7,9 +7,7 @@ const doisDigitos = (n: number): string => String(n).padStart(2, "0");
 
 /**
  * D8 — toda data de proposta (ano da numeração, "hoje" do vencimento,
- * validade padrão) passa por aqui, nunca por `new Date().toISOString()`
- * direto (isso lê UTC, não o fuso da organização — auditoria de produção,
- * spec D8: 3 organizações reais, 2 fusos diferentes).
+ * validade padrão) passa por aqui, nunca por `new Date().toISOString()` …
  */
 export function dataIsoNoFuso(instante: Date, fuso: string): string {
   const fusoEmVigor = fusoUtilizavel(fuso);
@@ -23,8 +21,7 @@ export function anoNoFuso(instante: Date, fuso: string): number {
 
 export function somarDiasNoFuso(instante: Date, dias: number, fuso: string): string {
   // A validade conta dias de calendário, não blocos de 24h: em Lisboa,
-  // atravessar o horário de verão perto da meia-noite mudava o prazo em um dia.
-  // UTC é só a âncora para somar ao DIA LOCAL; não reconverta esta data ao fuso.
+  // atravessar o horário de verão perto da meia-noite mudava o prazo em um dia. …
   const futuro = new Date(`${dataIsoNoFuso(instante, fuso)}T00:00:00.000Z`);
   futuro.setUTCDate(futuro.getUTCDate() + dias);
   return futuro.toISOString().slice(0, 10);

@@ -1,7 +1,6 @@
 /**
  * O pedido humano usa a mesma recuperação limitada do texto solto (#3281).
- * Só o silêncio inicial sem oferta, veto ou falha ganha essa instrução; a
- * correção canônica continua cuidando do texto solto e do turno automático.
+ * Só o silêncio inicial sem oferta, veto ou falha ganha essa instrução;
  */
 import type { FinishReason } from 'ai';
 

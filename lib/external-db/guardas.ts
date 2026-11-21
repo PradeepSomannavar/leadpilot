@@ -1,28 +1,4 @@
-/**
- * Guarda de destino do banco externo.
- *
- * O `pg` abre TCP cru — não passa pelo allowlist HTTP de
- * `lib/agent-engine/edge/egress.ts`, nem pelo guard de webhook
- * (`lib/automation/outbound-ip.ts`). Sem uma guarda própria, cadastrar uma
- * conexão vira "posso fazer o servidor falar com qualquer coisa da rede dele".
- *
- * ⚠️ A POLÍTICA AQUI É DIFERENTE DA DO WEBHOOK, e é deliberado.
- *
- * `assertDestinoResolvidoSeguro` bloqueia TODA faixa privada, porque um webhook
- * é cadastrado por `manager` e não deve alcançar a rede interna do compose. Aqui
- * quem cadastra é `admin` — na prática, o dono da VPS — e o caso de uso legítimo
- * inclui um Postgres na mesma rede local. Então:
- *
- *   - RFC1918 (10/8, 172.16/12, 192.168/16) é PERMITIDO: LAN é caso real.
- *   - link-local/metadata (169.254/16), loopback, CGNAT, multicast, reservadas
- *     e TEST-NET continuam BLOQUEADOS SEMPRE: nenhum deles é um banco de dados
- *     de cliente, e o 169.254.169.254 entrega credencial de instância de nuvem.
- *
- * A janela de DNS-rebinding é a mesma descrita em `outbound-ip.ts`: entre a
- * resolução desta guarda e a que o `pg` faz, o DNS pode mudar. Fechar de vez
- * exigiria fixar o IP na conexão, o que muda SNI e quebra TLS com vários
- * destinos. A dívida fica declarada, não escondida.
- */
+/** Guarda de destino do banco externo. */
 import { lookup } from "node:dns/promises";
 import { isIP, isIPv4, isIPv6 } from "node:net";
 
@@ -67,10 +43,6 @@ const FAIXAS_PROIBIDAS: ReadonlyArray<readonly [string, number]> = [
 /**
  * Expande um IPv6 para 16 bytes. `null` se não for parseável. Cobre a compressão
  * `::`, grupos hex e IPv4 embutido (decimal, como em `::ffff:127.0.0.1`).
- *
- * A normalização é o ponto: `isIPv6` aceita VÁRIAS grafias do MESMO endereço.
- * `::1`, `0:0:0:0:0:0:0:1` e `::ffff:7f00:1` são todas loopback — decidir por
- * prefixo de string deixaria as duas últimas passarem batido.
  */
 function ipv6ParaBytes(ip: string): number[] | null {
   const semZona = ip.split("%")[0] ?? "";
@@ -190,8 +162,7 @@ function normalizarHost(host: string): string | null {
 
 /**
  * Valida o destino: literal de IP é julgado direto; hostname é resolvido e
- * recusado se QUALQUER endereço cair em faixa proibida (rebinding devolve um
- * público e um privado; o `pg` pode escolher o privado, então recusa tudo).
+ * recusado se QUALQUER endereço cair em faixa proibida (rebinding devolve um …
  */
 export async function validarHostDeBanco(host: string): Promise<ResultadoDeHost> {
   const h = normalizarHost(host);

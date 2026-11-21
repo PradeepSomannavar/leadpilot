@@ -1,42 +1,9 @@
-/**
- * O RETORNO AGENDADO — a regra, num lugar só.
- *
- * "Retorno" é o nome de gente para o que o banco chama de promessa: uma linha em
- * `cron_jobs` (kind='at', job_kind='followup_turn') que, no horário combinado,
- * enfileira um turno do agente para aquele contato. É o mecanismo anti-morte do
- * invariante 4 da doutrina (`docs/doctrine/sistema-vivo.md`): nenhuma demanda
- * aberta pode ficar sem próximo passo.
- *
- * ⚠️ POR QUE ESTE MÓDULO EXISTE. A regra já era executada pelo motor do agente
- * (`lib/agent-engine/agent/schedule-followup.ts`, sobre `pg.Pool`) e passou a ser
- * executada também pela capacidade configurável na tela e pela rota do humano —
- * dois runtimes com clientes de banco diferentes. Reescrever a validação de
- * janela e o guard anti-empilhamento do outro lado faria a IA e o humano
- * operarem por regras diferentes, e o sistema mentiria para um dos dois. Aqui a
- * DECISÃO é única; o que varia por runtime é só o acesso ao banco, atrás da
- * porta `RetornoDb`.
- *
- * O que NÃO mora aqui: a emissão de `crm_lead_activities`. Os dois runtimes
- * escrevem a timeline por caminhos diferentes (`emitLeadActivity` com o client do
- * Supabase, `emitAgentActivityForContact` com `pg.Pool`), e a regra da LINHA já é
- * compartilhada por `buildLeadActivityRow`. Duplicar aqui a escolha do emissor
- * seria inventar um terceiro.
- */
+/** O RETORNO AGENDADO — a regra, num lugar só. */
 import { computeInitialRunAt } from "@/lib/agent-engine/cron/schedule";
 
 import type { JanelaDeRetorno } from "./janela";
 
-/**
- * As três situações de um retorno — e por que `cancelado` precisou de coluna.
- *
- * `enabled = false` significa DUAS coisas no `cron_jobs`: o one-shot disparou
- * (fireOneDue) ou alguém cancelou. Enquanto a diferença não era observável, o
- * agente não tinha como saber que o humano desmarcou o retorno — e o invariante
- * 2 (continuidade humano→IA) ficava pela metade. `cancelled_at` (migration 0102)
- * é o que torna as duas distinguíveis. `nao_disparado` é o terceiro `enabled = false`:
- * o scheduler desligou o disparo porque a empresa estava parada (`last_error =
- * 'org_nao_operante'`) — o retorno NÃO saiu, e quem lê não pode dizer que saiu.
- */
+/** As três situações de um retorno — e por que `cancelado` precisou de coluna. */
 export type SituacaoDoRetorno = "agendado" | "disparado" | "nao_disparado" | "cancelado";
 
 /** O payload que viaja no `cron_jobs` e chega ao turno futuro do agente. */
@@ -67,11 +34,7 @@ export interface RetornoAgendado {
   motivoDoCancelamento: string | null;
 }
 
-/**
- * Acesso ao banco, estreito por consumidor — mesma doutrina de `FollowupGateDb`.
- * Estreito para ser implementável tanto sobre `pg.Pool` quanto sobre o client do
- * Supabase, e para os testes da REGRA não precisarem de Postgres.
- */
+/** Acesso ao banco, estreito por consumidor — mesma doutrina de `FollowupGateDb`. */
 export interface RetornoDb {
   /** O retorno VIVO do contato, se houver (o guard anti-empilhamento). */
   buscaRetornoVivo(orgId: string, contactId: string): Promise<RetornoAgendado | null>;
@@ -92,9 +55,7 @@ export interface RetornoDb {
   lista(orgId: string, contactId: string, limite: number): Promise<RetornoAgendado[]>;
 }
 
-// ---------------------------------------------------------------------------
 // A regra, pura
-// ---------------------------------------------------------------------------
 
 export type RecusaDeAgendamento =
   | "instante_invalido"
@@ -120,12 +81,7 @@ export function duracaoLegivel(ms: number): string {
   return `${Math.round(ms / 86_400_000)} dias`;
 }
 
-/**
- * O instante prometido cabe na janela?
- *
- * Pura de propósito: é a única parte da regra que precisa ser exercitada em
- * todos os cantos (limite inferior, limite superior, data podre) sem banco.
- */
+/** O instante prometido cabe na janela? */
 export function validaInstanteDoRetorno(
   prometidoIso: string,
   agora: Date,
@@ -142,9 +98,7 @@ export function validaInstanteDoRetorno(
   return { ok: true, quando: new Date(ms) };
 }
 
-// ---------------------------------------------------------------------------
 // Operações
-// ---------------------------------------------------------------------------
 
 export interface AgendaRetornoInput {
   /** Por que voltar a falar. */
@@ -168,14 +122,7 @@ export type ResultadoDoAgendamento =
       janela: JanelaDeRetorno;
     };
 
-/**
- * Agenda o retorno, aplicando janela e guard anti-empilhamento.
- *
- * ⚠️ UM RETORNO VIVO POR CONTATO. Sem este guard o agente marca "reconfirmar
- * amanhã" a cada turno e a pessoa vira alvo de N sequências paralelas — o bug de
- * spam que já aconteceu em produção. Recusar não é erro fatal: quem chama ENSINA
- * (modelo) ou informa (humano) que já existe um retorno a caminho.
- */
+/** Agenda o retorno, aplicando janela e guard anti-empilhamento. */
 export async function agendaRetorno(
   db: RetornoDb,
   cfg: { agora: Date; janela: JanelaDeRetorno },
@@ -220,17 +167,7 @@ export type ResultadoDoCancelamento =
   | { ok: true; retorno: RetornoAgendado }
   | { ok: false; codigo: RecusaDeCancelamento; existente?: RetornoAgendado };
 
-/**
- * Cancela um retorno ainda não disparado.
- *
- * ⚠️ CANCELAR NÃO É APAGAR (Decisão 2 do briefing): a linha fica, com a marca de
- * quando e por quê. É isso que permite ao agente descobrir, ao retomar, que o
- * humano desmarcou — e não repropor o que já foi negado.
- *
- * `ja_encerrado` cobre tanto o disparado quanto o já cancelado: em nenhum dos
- * dois há o que cancelar, e reescrever o desfecho de um retorno que já aconteceu
- * transformaria histórico em ficção.
- */
+/** Cancela um retorno ainda não disparado. */
 export async function cancelaRetorno(
   db: RetornoDb,
   cfg: { agora: Date },
@@ -290,8 +227,7 @@ export function situacaoDoRetorno(row: {
 
 /**
  * O status que a fila de IA › Follow-ups mostra para uma promessa. `enabled=false`
- * com `last_error='org_nao_operante'` é o disparo único que o scheduler DESLIGOU
- * porque a empresa estava parada: não foi entregue, e "concluída" diria o contrário.
+ * com `last_error='org_nao_operante'` é o disparo único que o scheduler DESLIGOU …
  */
 export function statusDaPromessaNaFila(row: {
   enabled: boolean;

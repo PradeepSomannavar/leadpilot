@@ -6,36 +6,6 @@ import type { UpdateLeadInput } from "@/lib/schemas/leads";
 /**
  * Condições do motor de regras: filtros de campo combinados por grupos `all`
  * (todas) / `any` (qualquer uma).
- *
- * ─── Compatibilidade (leia antes de mudar o avaliador) ─────────────────────
- *
- * O formato guardado em `automation_rules.conditions` (jsonb) SEMPRE foi um
- * array simples de `{ field, op, value }`, combinado por E. Ele CONTINUA
- * válido: o array é lido como `all` — a mesma semântica de antes desta
- * mudança, regra por regra. Só a forma nova, que a tela passa a gravar, é que
- * pode ser também um grupo `{"all":[...]}` ou `{"any":[...]}` do TOPO — o que
- * a API aceita hoje (ver `conditionsSchema`); aninhar grupo em grupo é do
- * AVALIADOR, não da porta.
- * `lib/automation/conditions.test.ts` cobre a regressão: um array antigo avalia
- * IGUAL ao que avaliava antes.
- *
- * ─── Campo AUSENTE: a regra, explícita ─────────────────────────────────────
- *
- * Campo ausente (`undefined`/`null`) NÃO é "vazio": é desconhecido. A decisão
- * desta fatia (issue #2727):
- *
- *   - `is_empty`     → VERDADEIRO em ausente, em string vazia/branca, em lista
- *                      vazia e em `0`? NÃO: `0` é valor presente, não vazio.
- *   - `is_not_empty` → o espelho exato de `is_empty`.
- *   - `neq`          → FALSO em ausente. Era o defeito medido na issue: "crianças
- *                      ≠ 0" disparava para quem nem preencheu o campo. Comparar
- *                      "diferente de" exige um valor para comparar; quem quer
- *                      "não preenchido" escreve `is_empty`, e quem quer "não é X
- *                      e está preenchido" usa `is_not_empty` + `neq`.
- *   - `eq`/`contains`/`not_contains`/comparadores → FALSO em ausente, sempre.
- *
- * Ou seja: SÓ `is_empty`/`is_not_empty` decidem presença. Todo o resto exige
- * campo presente. É a mesma regra nos dois sentidos (o espelho `is_not_empty`).
  */
 export type ConditionOp =
   | "eq"
@@ -52,43 +22,17 @@ export type ConditionOp =
 
 /**
  * Os operadores que NÃO pedem valor: "está vazio" e "está preenchido" perguntam
- * pelo campo, não por um texto (#2727). Uma fonte só: a tela esconde o campo de
- * valor, o formulário não o exige, o desenho não o descarta e o avaliador o
- * ignora. Enquanto cada lugar tinha a sua lista, o `desenho-da-regra` filtrava
- * por `value.trim()` e ENGOLIA a condição `is_empty` — a regra voltava sem
- * condição nenhuma e passava a disparar para todo mundo.
+ * pelo campo, não por um texto (#2727). Uma fonte só:
  */
 export const OPERADORES_SEM_VALOR: ReadonlySet<ConditionOp> = new Set<ConditionOp>([
   "is_empty",
   "is_not_empty",
 ]);
 
-/**
- * O CAMPO ONDE O EVENTO CARREGA OS NOMES DO QUE MUDOU (issue #1749).
- *
- * O gatilho "negócio alterado" (`lead.updated`) não carrega valor: o payload é
- * `{ fields: ["expected_close_date", …] }` — os NOMES das colunas que a edição
- * realmente mudou (`lib/leads/campos-alterados.ts`), nunca o antes-e-depois.
- * Isso é §9 do briefing (nenhuma PII nova em log/evento) e é o que permite a
- * regra perguntar "esta alteração mexeu no campo X?" sem que o dado do cliente
- * viaje pelo barramento e apareça num webhook de saída.
- *
- * Por isso a condição `campo_alterado` lê ESTE caminho do contexto — e não o
- * valor do campo: um campo apagado não tem valor, e mesmo o preenchido diria o
- * que ele É hoje, não se ele MUDOU.
- */
+/** O CAMPO ONDE O EVENTO CARREGA OS NOMES DO QUE MUDOU (issue #1749). */
 export const CAMPO_DOS_CAMPOS_ALTERADOS = "event.fields";
 
-/**
- * OS NOMES QUE PODEM APARECER EM `event.fields` — e como a tela os chama.
- *
- * `fields` sai de `camposAlterados` sobre o `patch` do `updateLeadHandler`, cujas
- * chaves são as do `updateLeadSchema` (os derivados `updated_at`, `assigned_at` e
- * `owner_kind` ficam de fora lá). O `Record` sobre `keyof UpdateLeadInput` é a
- * amarra: campo novo no PATCH do negócio quebra o typecheck aqui até ganhar nome
- * — sem ela, a condição "foi alterado" aceitaria texto livre e um nome errado
- * (`data_prevista`) deixaria a regra salva sem nunca disparar.
- */
+/** OS NOMES QUE PODEM APARECER EM `event.fields` — e como a tela os chama. */
 export const CAMPOS_ALTERAVEIS_DO_NEGOCIO: Record<keyof UpdateLeadInput, string> = {
   title: "Title",
   description: "Description",
@@ -116,21 +60,13 @@ export function rotuloDoCampoAlterado(nome: string): string {
 
 /**
  * Os editores oferecem este operador nesta linha? "Foi alterado" só existe
- * sobre a lista de campos do evento, e essa linha só aceita ele: oferecer o par
- * errado seria oferecer a regra que a porta recusa.
+ * sobre a lista de campos do evento, e essa linha só aceita ele:
  */
 export function operadorCabeNoCampo(op: ConditionOp, campo: string): boolean {
   return (op === "campo_alterado") === (campo === CAMPO_DOS_CAMPOS_ALTERADOS);
 }
 
-/**
- * As recusas da condição "foi alterado" — as mesmas frases na tela e na porta.
- *
- * A condição só faz sentido com a lista de nomes do `lead.updated`: em qualquer
- * outro evento `event.fields` não existe, a avaliação seria sempre FALSA e a
- * regra viveria salva e decorativa — o defeito que `tests/unit/
- * aniversario-oferece-condicao-que-funciona.test.ts` já pagou uma vez.
- */
+/** As recusas da condição "foi alterado" — as mesmas frases na tela e na porta. */
 export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
   campo:
     `The “was changed” condition reads the event's list of fields (\`${CAMPO_DOS_CAMPOS_ALTERADOS}\`): use that field.`,
@@ -141,11 +77,6 @@ export const RECUSAS_DA_CONDICAO_DO_CAMPO_ALTERADO = {
 /**
  * A condição "foi alterado" está preenchida de um jeito que o motor entende?
  * `null` = sim; string = o que dizer a quem montou a regra.
- *
- * Uma condição de outro operador devolve `null`: esta função só opina sobre
- * `campo_alterado`. Quem cobra que ela exista SÓ no gatilho certo é
- * `condicoesQueSoExistemNoNegocioAlterado` (lib/schemas/webhooks.ts), porque o
- * avaliador de condições não conhece o gatilho da regra.
  */
 export function validarCondicaoDoCampoAlterado(cond: {
   field: string;
@@ -163,9 +94,7 @@ export function validarCondicaoDoCampoAlterado(cond: {
 
 /**
  * As condições de CAMPO da regra, achatando os grupos — na ordem em que estão
- * gravadas. Quem precisa perguntar "alguma condição usa o operador X?" (a porta,
- * com o gatilho da regra na mão) não deve reimplementar o passe de grupo: a
- * forma guardada é jsonb e já teve duas (lista simples e `{all|any}`).
+ * gravadas.
  */
 export function condicoesDeCampo(conditions: Conditions): RuleCondition[] {
   const achadas: RuleCondition[] = [];
@@ -182,8 +111,7 @@ export function condicoesDeCampo(conditions: Conditions): RuleCondition[] {
 
 /**
  * O teto de condições de UMA regra (#2727). Vale no TOPO: a lista simples e os
- * filhos do grupo do topo. Antes desta fatia o teto era `10` no array; o schema
- * aninhável tinha `50` por nível, o que AMPLIAVA o limite de qualquer regra.
+ * filhos do grupo do topo. Antes desta fatia o teto era `10` no array;
  */
 export const MAXIMO_DE_CONDICOES = 10;
 
@@ -210,8 +138,7 @@ export interface RuleCondition {
 
 /**
  * Um grupo combina os filhos por E (`all`) ou por OU (`any`). Um grupo tem
- * EXATAMENTE uma das duas chaves; o schema abaixo recusa as duas juntas e
- * recusa nenhuma.
+ * EXATAMENTE uma das duas chaves;
  */
 export interface ConditionGroup {
   all?: ConditionNode[];
@@ -233,11 +160,7 @@ export function ehCondicaoDeCampo(no: ConditionNode): no is RuleCondition {
   return typeof no === "object" && no !== null && "field" in no;
 }
 
-/**
- * Quantas CONDIÇÕES de campo a regra tem, somando o grupo do topo. O que a tela
- * de operação mostra como "N condições" antes de alguém ligar a regra — e o que
- * contava `0` quando o guardado era `{any:[…]}` (um objeto não tem `.length`).
- */
+/** Quantas CONDIÇÕES de campo a regra tem, somando o grupo do topo. */
 export function contarCondicoes(conditions: Conditions): number {
   const soma = (nos: readonly ConditionNode[]): number =>
     nos.reduce((total, no) => total + (ehGrupo(no) ? soma(no.all ?? no.any ?? []) : 1), 0);
@@ -259,23 +182,6 @@ function ehVazio(valor: unknown): boolean {
 /**
  * A forma sobre a qual `contains` compara — nos DOIS lados (#2973): minúsculas,
  * sem acento, e a pontuação trocada por espaço.
- *
- * Comparar sem caixa já era o comportamento. Sem acento não era, e a regra que
- * não casa não dá erro nem aviso: o operador lê a automação como aleatória.
- * Quem escreve a regra digita "anúncio" e o lead manda "anuncio" (ou o
- * contrário); "Olá" só casava "Olá", nunca "Ola" nem "olá!".
- *
- * `NFD` separa a letra do sinal e a faixa `\u0300-\u036f` (Marcas Diacríticas
- * Combinantes) tira só o acento. NÃO use `\p{M}` às cegas: ele comeria o
- * `U+FE0F` (variation selector) que fecha emoji como o coração — armadilha
- * medida na busca de contatos da #1835 (o módulo de regex que a tratava foi
- * aposentado na #3918, fatia 2; a lição fica).
- *
- * A pontuação vira ESPAÇO (`\p{P}`), e os espaços se juntam — decisão do dono
- * do produto (16/10, doc 161, opção D). Assim "Olá! Vi o anúncio" casa "ola, vi
- * o anuncio" (o lead edita a mensagem pronta do anúncio) e "pré-venda" casa
- * "pre venda". Apagar a pontuação de vez juntaria o que é diferente: "10,00"
- * viraria "1000" e casaria "1.000"; "@gmail.com" casaria "gmailcom".
  */
 export function normalizarParaContains(valor: unknown): string {
   return String(valor)
@@ -289,9 +195,7 @@ export function normalizarParaContains(valor: unknown): string {
 
 /**
  * A forma de comparar de uma regra. Regra que a normalização esvazia (feita só
- * de pontuação, como "?") compara como antes do #2973 — só sem caixa: com o
- * alvo vazio, "contém" casaria TODA mensagem, e uma regra que manda WhatsApp
- * passaria a disparar para todo mundo depois de uma atualização.
+ * de pontuação, como "?") compara como antes do #2973 — só sem caixa:
  */
 function formaDaRegra(valorDaRegra: string): (valor: unknown) => string {
   return normalizarParaContains(valorDaRegra) === ""
@@ -301,8 +205,7 @@ function formaDaRegra(valorDaRegra: string): (valor: unknown) => string {
 
 /**
  * As colunas de CPF no contexto da automação, que carrega a linha inteira do
- * contato (`select("*")`). Mensagem nenhuma as renderiza (`lib/automation/template.ts`)
- * e condição nenhuma compara o valor delas: `is_empty`/`is_not_empty` seguem valendo.
+ * contato (`select("*")`).
  */
 export const COLUNAS_DE_CPF_DO_CONTATO: ReadonlySet<string> = new Set([
   "contact.cpf_hash",
@@ -318,23 +221,7 @@ export function resolveField(context: Record<string, unknown>, path: string): un
   return cur;
 }
 
-/**
- * `contains` entre um valor de campo e o texto da condição.
- *
- * Um operador, um significado (#956). Em lista ele é PERTINÊNCIA: a tag
- * inteira — decisão do dono do produto (16/09): "Google" pega `google` e NÃO
- * pega `google ads`, porque uma atualização não pode fazer uma regra que
- * dispara WhatsApp alcançar quem ela não alcançava. Em TEXTO segue sendo
- * "contém" de verdade (o campo `event.event_type_name` usa isso para
- * "Manutenção" pegar os três tipos de atendimento).
- *
- * A FORMA de comparar é UMA só e vem de `formaDaRegra` (#2973): os DOIS ramos
- * passam por ela. O texto já ignorava caixa; a lista continua PERTINÊNCIA — o
- * que a normalização acerta aqui é só a GRAFIA da tag ("tráfego" acha
- * `trafego`), nunca o pedaço dela. Antes cada ramo repetia a sua
- * (`toLowerCase` aqui, `toLowerCase` ali) e ninguém tinha escrito a regra do
- * acento em lugar nenhum.
- */
+/** `contains` entre um valor de campo e o texto da condição. */
 function contem(raw: unknown, alvo: string): boolean {
   const forma = formaDaRegra(alvo);
   const needle = forma(alvo);
@@ -342,11 +229,7 @@ function contem(raw: unknown, alvo: string): boolean {
   return forma(raw).includes(needle);
 }
 
-/**
- * Comparação de ordem (`gt`/`gte`/`lt`/`lte`). Número compara como número; o
- * resto compara como texto — o que faz a data ISO-8601 (`2026-09-14`) ordenar
- * certo sem precisar de parser de data.
- */
+/** Comparação de ordem (`gt`/`gte`/`lt`/`lte`). Número compara como número; */
 function compara(raw: unknown, alvo: string, op: "gt" | "gte" | "lt" | "lte"): boolean {
   const a = Number(raw);
   const b = Number(alvo);
@@ -377,37 +260,7 @@ function compara(raw: unknown, alvo: string, op: "gt" | "gte" | "lt" | "lte"): b
 
 /* ──────────── as condições do CONTATO: follow-up vivo e horário (#3814) ───── */
 
-/**
- * DUAS CONDIÇÕES QUE PERGUNTAM AO BANCO, NÃO AO EVENTO.
- *
- * "O contato já tem um follow-up vivo?" e "o contato tem horário marcado?"
- * eram impossíveis de escrever numa regra: o payload do evento não sabe isso, e
- * as condições só liam o evento e a linha do contato/negócio. O efeito medido
- * era a ação `start_message_flow` falhando com `live_enrollment_exists` (o
- * índice único `idx_followup_enrollments_one_live` recusando o INSERT) e a
- * falha só aparecendo na Atividade da regra.
- *
- * Com as duas, o mesmo gatilho tem duas regras: uma que INICIA o fluxo (para
- * quem não está em follow-up vivo) e outra que cria a tarefa para a recepção.
- *
- * ─── O valor é um texto, e o formato é este ────────────────────────────────
- *
- * `automation_rules.conditions` é jsonb de `{ field, op, value }` e o desenho da
- * regra viaja essa linha como está (`linhasDeCondicoes` → `corpoDoDesenho`). Um
- * campo novo no objeto (`dias`, `tipo`) seria DESCARTADO por esses dois
- * caminhos — o mesmo defeito que o #2727 pagou com `is_empty`, quando o filtro
- * de valor vazio engolia a condição e a regra disparava para todo mundo. Por
- * isso as opções moram dentro do `value`, num formato que o editor decompõe:
- *
- *   follow-up vivo   → `sim` | `nao`
- *   horário marcado  → `sim` | `nao`, e opcionalmente `|N` (dias) e `|TIPO`:
- *                      `sim`, `sim|7`, `sim|7|Manutenção`, `nao|7`
- *                      (o TIPO é o resto do texto e pode ter `|`)
- *
- * Quem lê e escreve é `lerValorDeHorario`/`montarValorDeHorario`; quem recusa o
- * que não é isso é `validarCondicaoDoContato`, usada pelo schema da API (a
- * porta) e pelo desenho da regra (a tela).
- */
+/** DUAS CONDIÇÕES QUE PERGUNTAM AO BANCO, NÃO AO EVENTO. */
 export const CAMPOS_DO_CONTATO = {
   /** `sim`/`nao` — "tem inscrição viva em algum fluxo da organização". */
   followUpVivo: "contato.followup_vivo",
@@ -430,10 +283,6 @@ export const DIAS_MAXIMOS_DA_AGENDA = 365;
 /**
  * O que a condição "tem horário marcado" pede: a resposta, e — opcionalmente —
  * o prazo e o tipo de atendimento.
- *
- * `dias: null` = qualquer horário futuro (sem janela). `tipo: null` = qualquer
- * tipo. Os dois são do DESEJO da regra; a leitura (`fatos-do-contato.ts`) traz
- * o futuro inteiro e quem filtra é o avaliador.
  */
 export type RegraDeHorario = {
   resposta: RespostaDeSimNao;
@@ -448,16 +297,7 @@ export function ehCampoDoContato(field: string): field is CampoDoContato {
 
 /**
  * `sim` · `sim|7` · `sim|7|Manutenção` → o que a condição pede. `null` quando o
- * texto não é nenhum destes — quem decide o que fazer com isso é o chamador
- * (o schema recusa; o avaliador trata como falso, nunca como "sim").
- *
- * O separador é `|` porque o campo do tipo é NOME de tipo de atendimento, e
- * nome de serviço tem vírgula, hífen e parêntese. Só os DOIS primeiros `|`
- * separam: o tipo é a última posição e é texto livre, então tudo depois do
- * segundo `|` é dele — inclusive outro `|` ("Corte|Barba"). Cortar em todo `|`
- * devolvia `null` para o que o próprio editor gravou (`nao|7|Corte|Barba`), e a
- * tela voltava o seletor para "Sim" (#3821). Os valores de antes (`sim`,
- * `sim|7`, `sim|7|Manutenção`, `sim||Consulta`) leem exatamente igual.
+ * texto não é nenhum destes — quem decide o que fazer com isso é o chamador …
  */
 export function lerValorDeHorario(valor: string): RegraDeHorario | null {
   if (typeof valor !== "string") return null;
@@ -495,11 +335,7 @@ export const RECUSAS_DA_CONDICAO_DO_CONTATO = {
 
 /**
  * A condição do contato está preenchida de um jeito que o motor entende?
- * `null` = sim; string = o que dizer a quem montou a regra (PT-BR, a mesma frase
- * na tela e na recusa da API).
- *
- * Uma condição de campo comum devolve `null`: esta função só opina sobre
- * `CAMPOS_DO_CONTATO`.
+ * `null` = sim;
  */
 export function validarCondicaoDoContato(cond: {
   field: string;
@@ -527,8 +363,7 @@ export function validarCondicaoDoContato(cond: {
 
 /**
  * O valor com que a linha NASCE no editor quando a pessoa escolhe uma destas
- * condições — e o que preservar se o valor atual já serve para o campo novo
- * (trocar de campo não pode apagar um "não" que já estava escrito).
+ * condições — e o que preservar se o valor atual já serve para o campo novo …
  */
 export function valorPadraoDoCampo(campo: string, valorAtual: string): string | null {
   // "Foi alterado" nasce sem campo escolhido: o valor de outra condição (ex.:
@@ -551,12 +386,7 @@ export function usaFatosDoContato(conditions: Conditions): boolean {
 
 /**
  * As duas condições do contato como o editor as desenha: rótulo PT-BR (o mesmo
- * texto que vai para `t()` e para o dicionário), operador e o controle de valor
- * (`sim_nao`, ver `ValorDaCondicaoDoContato`).
- *
- * Mora AQUI, e não no editor, porque três telas leem a mesma tabela
- * (`RuleEditor`, `PainelDaCaixa`, `CaixaDaAutomacao`): uma lista por tela faria
- * a condição existir num editor e não no outro.
+ * texto que vai para `t()` e para o dicionário), operador e o controle de valor …
  */
 export const CONDICOES_DO_CONTATO = [
   { value: CAMPOS_DO_CONTATO.followUpVivo, label: "Contact has a live follow-up", op: "eq", kind: "sim_nao" },
@@ -580,9 +410,7 @@ function instante(iso: string): number {
 
 /**
  * A avaliação das condições do contato. Os fatos vêm de fora (uma leitura por
- * avaliação, `fatos-do-contato.ts`); sem fatos, ou com o fato "não medido"
- * (`null`), a resposta é FALSA — não é "não tem", é "não sei", e uma regra que
- * decide no escuro é a loteria que estas condições vieram substituir.
+ * avaliação, `fatos-do-contato.ts`);
  */
 function avaliaCondicaoDoContato(
   cond: RuleCondition,
@@ -626,11 +454,7 @@ function matches(
   if (ehCampoDoContato(cond.field)) return avaliaCondicaoDoContato(cond, fatos);
 
   // "Foi alterado" pergunta ao EVENTO, não à linha: o valor de hoje não diz se o
-  // campo mudou — e um campo apagado não tem valor nenhum para comparar. Quem
-  // responde é a lista de NOMES que o `lead.updated` carrega em `event.fields`.
-  // Sem a lista (evento de outro tipo, payload antigo), a resposta é FALSA: não
-  // é "não mudou", é "não sei" — e uma regra que decide no escuro é a loteria
-  // que o operador não consegue depurar.
+  // campo mudou — e um campo apagado não tem valor nenhum para comparar.
   if (cond.op === "campo_alterado") {
     if (cond.value.trim() === "") return false;
     const alterados = resolveField(context, CAMPO_DOS_CAMPOS_ALTERADOS);
@@ -683,12 +507,6 @@ function avaliaNo(
 /**
  * Avalia as condições guardadas. A lista simples (formato antigo) vale como
  * `all`; um objeto `{all|any}` combina os filhos, recursivamente.
- *
- * `fatos` são os dados do CONTATO que não moram no evento — hoje a inscrição
- * viva e a agenda (#3814). Eles chegam prontos porque a leitura é do MOTOR, uma
- * vez por avaliação (`carregarFatosDoContato`), e esta função continua síncrona:
- * um `await` aqui dentro viraria uma consulta por regra no laço. Omitidos, as
- * condições do contato respondem FALSO — quem não mediu não decide.
  */
 export function evaluateConditions(
   conditions: Conditions,
@@ -721,26 +539,12 @@ export const conditionSchema = z
     const recusa = validarCondicaoDoContato(cond);
     if (recusa) ctx.addIssue({ code: z.ZodIssueCode.custom, message: recusa, path: [] });
     // A condição "foi alterado" (#1749): lê `event.fields`, então o campo e o
-    // valor têm forma própria — a mesma conferência vale para a API e para a
-    // tela, que salvam pelo mesmo schema.
+    // valor têm forma própria — a mesma conferência vale para a API e para a …
     const recusaDoCampo = validarCondicaoDoCampoAlterado(cond);
     if (recusaDoCampo) ctx.addIssue({ code: z.ZodIssueCode.custom, message: recusaDoCampo, path: [] });
   });
 
-/**
- * O grupo do TOPO — e só ele (#2727, escopo desta fatia).
- *
- * Os filhos são CONDIÇÕES de campo, nunca outro grupo: a API REST de hoje ainda
- * aceitava aninhamento e nenhuma tela o desenha (`RuleEditor` carrega com
- * `listaDoTopo.filter(ehLinha)` e salva só as linhas, então `{all:[A,{any:[B,C]}]}`
- * aberto e salvo no formulário voltava como `[A]` — a regra perdia o `any`). Até
- * existir tela que o edite, o aninhamento não entra: o que não se edita não se
- * grava. O AVALIADOR (`avaliaNo`) continua entendendo aninhamento, de propósito:
- * ele é leitura defensiva de jsonb que já esteja gravado no banco.
- *
- * O `any: z.undefined().optional()` do outro ramo mantém o combinador ÚNICO: um
- * objeto com as duas chaves não passa por nenhum dos dois.
- */
+/** O grupo do TOPO — e só ele (#2727, escopo desta fatia). */
 const conditionGroupSchema: z.ZodType<ConditionGroup> = z.union([
   z.object({
     all: z.array(conditionSchema).max(MAXIMO_DE_CONDICOES),

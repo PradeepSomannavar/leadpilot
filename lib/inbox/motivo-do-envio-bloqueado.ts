@@ -1,13 +1,4 @@
-/**
- * Por que a mensagem livre não sai desta conversa — os textos do COMPOSER.
- *
- * Mora aqui, e não dentro do `InboxLayout`, porque há dois lugares que
- * desabilitam envio na mesma conversa: o composer e o "Enviar link" da
- * videochamada (#2441). Com o texto copiado, o diálogo de vídeo dizia "só um
- * modelo aprovado sai daqui" numa rede social sem modelo nenhum, enquanto o
- * composer, na mesma conversa, mandava aguardar o cliente. Um lugar decide o
- * motivo; os dois o mostram.
- */
+/** Por que a mensagem livre não sai desta conversa — os textos do COMPOSER. */
 import { formatarDecorrido, type EstadoDaJanela } from "@/lib/channels/janela";
 import { fonteDeTemplates } from "@/lib/channels/templates-fonte";
 

@@ -12,35 +12,7 @@ import {
 import { assertUrlDeMidiaSegura } from "@/lib/messaging/media/url-de-midia-externa";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * A FOTO DA PLANILHA VIRA ARQUIVO NOSSO — a URL é só o meio de transporte.
- *
- * ─── Por que baixar, em vez de gravar o link ────────────────────────────────
- *
- * O agente manda a foto do produto quando o apresenta, e o que ele lê é
- * `catalog_products.fotos`: CAMINHOS dentro de `catalog-photos`, no formato
- * `<org>/<produto>/<uuid>.<ext>` (migration 0390). `fotoPertenceAoProduto`
- * confere esse formato justamente porque a coluna é gravável pelo PostgREST —
- * uma URL crua ali seria descartada na leitura, e a foto não chegaria ao
- * cliente. Guardar o arquivo também resolve o link que morre: o estoque da
- * revenda é regerado a cada pedido e a foto do anúncio vendido sai do ar.
- *
- * ─── O que a planilha NÃO decide ────────────────────────────────────────────
- *
- * Nem o caminho (gerado aqui, como no upload da tela), nem o tipo (sai da
- * assinatura dos BYTES, `farejarTipo` — o `content-type` do servidor de origem
- * é do outro lado), nem o tamanho (o mesmo teto do bucket). Quem escreve na
- * planilha escolhe só QUAL foto, e em que ordem.
- *
- * ─── A URL é entrada de fora, e o fetch é de DENTRO da rede ─────────────────
- *
- * `assertUrlDeMidiaSegura` é a mesma guarda do `media_url` do envio: esquema,
- * host literal privado e o IP RESOLVIDO (um hostname público que aponta para
- * 169.254.169.254 entregaria credencial de instância). Redirecionamento é
- * seguido à mão, uma casa por vez, com a guarda rodando de novo em cada
- * `Location` — `redirect: "follow"` deixaria o salto para o endereço interno
- * acontecer depois da conferência.
- */
+/** A FOTO DA PLANILHA VIRA ARQUIVO NOSSO — a URL é só o meio de transporte. */
 
 /** O prazo de UMA foto. Catálogo com 5 fotos lentas não pode prender a rota. */
 const PRAZO_MS = 15_000;
@@ -64,14 +36,7 @@ function frase(modelo: string, valores: Record<string, string>): string {
   return modelo.replace(/\{(\w+)\}/g, (_, nome: string) => valores[nome] ?? "");
 }
 
-/**
- * Lê o corpo aos poucos e PARA ao passar do teto — `null` quando passou.
- *
- * `arrayBuffer()` só deixaria conferir o tamanho depois de o corpo inteiro estar
- * na memória, e o `content-length` é opcional: uma origem em `chunked` mandaria
- * o que quisesse durante todo o prazo. Mesmo padrão de `lerLimitado`
- * (lib/prospecting/site-fetch.ts).
- */
+/** Lê o corpo aos poucos e PARA ao passar do teto — `null` quando passou. */
 async function lerAteOTeto(resposta: Response): Promise<Uint8Array | null> {
   const leitor = resposta.body?.getReader();
   if (!leitor) return new Uint8Array(0);
@@ -171,14 +136,7 @@ async function baixar(
   return { motivo: frase(t("the link redirects too many times: {url}"), { url }) };
 }
 
-/**
- * Baixa e guarda TODAS as fotos da linha, na ordem em que vieram — ou nenhuma.
- *
- * Meia lista é pior que nenhuma: a capa do produto seria a segunda foto da
- * planilha, e ninguém ligaria o desenho errado ao import. Na primeira falha o
- * que já subiu é apagado do bucket e o motivo volta para a linha, que a rota
- * recusa inteira (como faz com preço ilegível).
- */
+/** Baixa e guarda TODAS as fotos da linha, na ordem em que vieram — ou nenhuma. */
 export async function guardarFotosPorUrl(pedido: Pedido): Promise<ResultadoDasFotos> {
   const { orgId, produtoId, urls, t } = pedido;
   const caminhos: string[] = [];

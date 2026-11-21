@@ -1,36 +1,6 @@
 /**
  * A RESPOSTA HUMANA ASSUME A CONVERSA — a MESMA regra para quem envia e para
  * quem encaminha (#2835, item 2 do CR).
- *
- * ─── Por que um helper, e não duas cópias ───────────────────────────────────
- *
- * Quando a empresa liga "a conversa fica com quem atendeu"
- * (`settings.routing.conversation_stays_with_attendant`), uma resposta humana
- * pelo Inbox ASSUME a conversa livre: a RPC `fn_conversation_assign` faz o claim
- * condicional, o `audit` grava `conversation.claimed`, a linha do tempo recebe a
- * troca de comando e o mesmo evento do botão Assumir é emitido.
- *
- * Esse bloco morava só na rota `POST /api/v1/messages`, e o encaminhamento
- * (`lib/inbox/encaminhar-mensagem.ts`) — que é envio pelo MESMO handler — não o
- * executava: quem encaminhava respondia ao cliente e a conversa continuava livre
- * para outro atendente. A tentação era copiar o bloco; copiar garantiria que,
- * no dia em que a regra ganhasse um detalhe, uma das duas cópias ficasse velha em
- * silêncio. Por isso a regra virou ESTE helper, chamado pelos DOIS caminhos de
- * escrita do Inbox.
- *
- * ─── Quem assume, e quem não assume ─────────────────────────────────────────
- *
- * Só a SESSÃO do navegador (`via: "session"`) e só um ator HUMANO
- * (`actor.type === "user"`): token de servidor e IA não são "quem atendeu", e
- * assumir em nome deles seria mentir na linha do tempo. Uma linha `failed` não
- * assume nada — não houve resposta ao cliente.
- *
- * ─── A falha do claim NUNCA vira falha de envio ─────────────────────────────
- *
- * O envio já pode ter sido aceito pelo canal quando esta função roda (ela é
- * chamada DEPOIS do handler). Portanto tudo aqui é engolido com log: um claim
- * que falha não pode fazer o operador reenviar a mensagem e duplicá-la na
- * conversa do cliente.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -54,8 +24,7 @@ export interface AssumirConversaAposEnvioParams {
 
 /**
  * Assume a conversa livre depois de um envio humano, quando a empresa ligou a
- * regra. Idempotente por natureza: quem já é o dono não passa no claim
- * condicional (`p_enforce_expected`), e a função simplesmente não faz nada.
+ * regra. Idempotente por natureza:
  */
 export async function assumirConversaAposEnvio(
   p: AssumirConversaAposEnvioParams,

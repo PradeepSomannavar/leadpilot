@@ -1,13 +1,6 @@
 /**
  * Classificador + planejador de tempo do sistema de fluxos de follow-up (onda 5,
- * Task 5.1) — os dois `purpose` de `followup_turn` dirigido por fluxo que NÃO
- * rodam o agente inteiro (`classify`/`plan_timing`): uma ÚNICA chamada de
- * modelo pelo seam agnóstico (runModelCall), mesmo padrão de
- * stage-classifier.ts/guardrails/promise/semantic.ts.
- *
- * Quem decide o que fazer com o resultado é a PONTE
- * (lib/followup/turn-bridge.ts, via callback injetado em followup-turn.ts) —
- * este módulo só classifica/propõe, nunca escreve no enrollment.
+ * Task 5.1) — os dois `purpose` de `followup_turn` dirigido por fluxo que NÃO …
  */
 import type pg from 'pg';
 
@@ -35,11 +28,7 @@ function buildClassifyMessage(candidate: string, classes: string[], hint?: strin
   ].join('\n');
 }
 
-/**
- * Extrai `class` do JSON do modelo (tolerante a prosa/cerca em volta). Só aceita
- * uma classe que esteja literalmente em `classes` — saída fora da lista (ou sem
- * JSON parseável) vira `null`, nunca um palpite.
- */
+/** Extrai `class` do JSON do modelo (tolerante a prosa/cerca em volta). */
 export function parseFollowupClassification(text: string, classes: string[]): string | null {
   const bruto = extrairObjetoJsonDoTexto(text);
   if (bruto === null || typeof bruto !== 'object') return null;
@@ -50,13 +39,7 @@ export function parseFollowupClassification(text: string, classes: string[]): st
 
 /**
  * Classifica a última resposta do lead em uma de `classes`. `candidateText` é a
- * resposta do lead ao envio do fluxo, já resolvida pelo chamador
- * (`respostaAoEnvioDoFluxo` em followup-turn.ts) — e só existe chamada quando
- * ela existe. Sem resposta não é classe: `no_reply` é
- * decisão do motor quando a carência do nó vence (node-handlers.ts), nunca
- * deste turno, que rodaria segundos depois do envio. Saída não-parseável/fora
- * de `classes` → erro (o job re-tenta pela fila; nunca adivinha uma classe
- * errada — doutrina "sem preguiça").
+ * resposta do lead ao envio do fluxo, já resolvida pelo chamador …
  */
 export async function classifyFollowupReply(
   db: pg.Pool,
@@ -117,10 +100,7 @@ function buildPlanMessage(
     PLAN_INSTRUCTION,
     '',
     // Este bloco era `'## Agora'` seguido de `now.toISOString()` cru — o único
-    // relógio que o motor tinha, e meio relógio: sem dia da semana e sem fuso,
-    // ele não responde a pergunta que ESTE planejador faz, que é quando é
-    // aceitável falar com alguém. Passou a ser o mesmo `renderAgora` do turno,
-    // porque dois formatos de "## Agora" no mesmo motor viram dois vocabulários.
+    // relógio que o motor tinha, e meio relógio:
     renderAgora(now, fuso),
     '',
     '## Flow waits, in order',
@@ -137,16 +117,7 @@ function buildPlanMessage(
   ].join('\n');
 }
 
-/**
- * Extrai as propostas do JSON do modelo (tolerante a prosa/cerca em volta). Só
- * aceita `node_id` que esteja de fato no fluxo e `aguardar_ms` numérico finito —
- * espera com número ilegível fica FORA do plano (o nó cai no máximo, que é o
- * comportamento anterior) em vez de receber um valor inventado.
- *
- * `motivo` ausente NÃO descarta a espera: ele é texto de exibição, e perder o
- * instante escolhido por falta de uma frase seria trocar o essencial pelo
- * acessório. Fica registrado que o modelo não explicou.
- */
+/** Extrai as propostas do JSON do modelo (tolerante a prosa/cerca em volta). */
 export function parsePlanoDeEsperas(text: string, nodeIdsDoFluxo: string[]): PropostaDeEsperaBruta[] {
   const bruto = extrairObjetoJsonDoTexto(text);
   if (bruto === null || typeof bruto !== 'object') return [];
@@ -177,18 +148,7 @@ export function parsePlanoDeEsperas(text: string, nodeIdsDoFluxo: string[]): Pro
 
 /**
  * Propõe o plano de tempo do fluxo INTEIRO — todas as esperas adaptativas de uma
- * vez, no acionamento do follow-up. Uma chamada de modelo por follow-up, não uma
- * por espera; e o planejador vê a sequência, então pode ritmar as esperas entre
- * si (o motivo de existir o plano, ver lib/followup/timing-plan.ts).
- *
- * A PONTE (lib/followup/turn-bridge.ts) é quem grampeia cada proposta no
- * intervalo do nó e escreve no enrollment — este módulo só propõe.
- *
- * O `purpose` do ponto de IA continua `followup_decide_timing`: é o MESMO ponto
- * do catálogo ("Escolher a hora do follow-up", lib/ai/pontos/registro.ts), e
- * cada organização já pode ter provedor/modelo escolhidos para ele em
- * `ai_purpose_bindings` — renomeá-lo apagaria essa configuração nos clones. O
- * que mudou foi o mecanismo (o fluxo todo de uma vez), não o ponto.
+ * vez, no acionamento do follow-up.
  */
 export async function planFollowupTiming(
   db: pg.Pool,

@@ -302,8 +302,7 @@ async function rollback(client: PoolClient, cause: unknown): Promise<void> {
 
 /**
  * Resolve a seleção dentro do tenant e congela o plano no job que detém o
- * lease. O mutex de atendimento vem ANTES da linha do job, na mesma ordem da
- * LGPD. A coluna dedicada não é preenchida a partir do payload legado.
+ * lease.
  */
 export async function resolveAndSnapshotCatalogPresentation(
   pool: Pool,

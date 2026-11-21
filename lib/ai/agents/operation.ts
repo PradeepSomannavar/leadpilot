@@ -52,9 +52,7 @@ export async function assertAgentOperationPg(db: Queryable, c: AgentOperationCon
 }
 /**
  * As colunas que `trg_reply_agent_revision` conta para somar `operation_revision`,
- * MENOS `paused_at`. Pausar e despausar soma 2 sem mudar a operação; esta
- * impressão separa esse caso de uma mudança real. Coluna nova no trigger entra
- * aqui também (vigiado em tests/invariants/catalogo-operacao-persistida-real).
+ * MENOS `paused_at`. Pausar e despausar soma 2 sem mudar a operação;
  */
 export const COLUNAS_DA_OPERACAO_SEM_PAUSA = [
   "operation_mode",
@@ -79,10 +77,7 @@ export async function assertAgentOperationComImpressaoPg(db: Queryable, c: Agent
 
 /**
  * Para retomar um plano congelado depois de uma pausa: devolve `c` com a revisão
- * vigente SÓ quando o agente está despausado e nada além de `paused_at` mudou
- * desde a `impressao` gravada. Em qualquer outro caso devolve `c` intacta, e a
- * conferência seguinte a recusa como sempre. Não muda `operation_revision` para
- * nenhum outro consumidor.
+ * vigente SÓ quando o agente está despausado e nada além de `paused_at` mudou …
  */
 export async function operacaoDepoisDaPausa(
   db: Queryable,

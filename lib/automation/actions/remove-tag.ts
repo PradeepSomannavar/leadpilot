@@ -1,48 +1,6 @@
 /**
  * Ação `remove_tag` — a irmã da `add_tag` no sentido contrário: TIRA etiquetas
  * do card ou do contato.
- *
- * ─── A escrita é do banco, como na `add_tag` ───────────────────────────────
- *
- * A lista é refeita DENTRO do `UPDATE`, numa função SQL por tabela
- * (`fn_lead_remover_etiquetas` / `fn_contato_remover_etiquetas`, migration
- * 9234). Ler `tags` aqui e gravar "a lista menos as pedidas" repetiria a corrida
- * da #2888 do outro lado: os dois drenos do `event_log` processam eventos
- * distintos do mesmo negócio em paralelo, e a gravação de um devolveria a
- * etiqueta que o outro tirou (ou apagaria a que o outro pôs). A ação só usa o
- * que a função devolve: `tags` (o que ficou gravado) e `removidas` (o que ESTA
- * chamada tirou de fato).
- *
- * A comparação é pela chave canônica (`lower(btrim(...))`), feita no banco:
- * tirar "VIP" tira "vip". Tirar nunca cria variante, então casar pela chave é
- * seguro aqui.
- *
- * ─── Destino: a mesma semântica da `add_tag` (#2498) ───────────────────────
- *
- * `card` (padrão) é o lead do contexto, e sem lead o contato do contexto.
- * `contato` é o contato do lead (`lead.contact_id`), com o do contexto como
- * segunda opção; sem contato resolvível a ação é IGNORADA (`no_contact`), nunca
- * troca de destino em silêncio.
- *
- * ─── Sem evento ────────────────────────────────────────────────────────────
- *
- * A `add_tag` emite `*.tag_added` porque há gatilho que o consome. Não existe
- * gatilho `*.tag_removed`, e evento sem consumidor é o anti-pattern 3 do
- * CLAUDE.md. O rastro é o detalhe gravado da execução (`removed`, `alvo`,
- * `alvo_id`). A aba Atividade não mostra esse detalhe: ela só explica o caso em
- * que não havia nada a tirar (`nada_a_tirar`).
- *
- * ─── Nada a tirar é `success`, não `skipped` ───────────────────────────────
- *
- * Tirar a etiqueta que já saiu é rotina. `statusDoRun` faz de um `skipped`
- * sozinho um run `failed`, e isso grava audit e entra no filtro de falhas.
- *
- * ─── No contato, as duas formas da etiqueta ────────────────────────────────
- *
- * A tela e a importação cortam a etiqueta do contato em 40 caracteres
- * (`normalizarTags`, #1224); a `add_tag` grava como veio, até 60. Uma regra com
- * 45 caracteres só acha as duas se pedir as duas. O card não entra: nele a
- * etiqueta não é cortada, e a chave inteira basta.
  */
 import { registerAction } from "@/lib/automation/actions";
 import { normalizarTags } from "@/lib/contacts/tag-normalizada";

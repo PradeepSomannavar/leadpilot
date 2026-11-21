@@ -1,39 +1,10 @@
-/**
- * Cliente HTTP isolado da BrasilAPI (CNPJ e CEP).
- *
- * Só consulta documentos e CEPs explicitamente pedidos pelo usuário
- * (cadastro/import). Timeout curto; Zod na borda; nunca lança para o React —
- * retorna Result.
- */
+/** Cliente HTTP isolado da BrasilAPI (CNPJ e CEP). */
 import { z } from "zod";
 
 const DEFAULT_BASE = "https://brasilapi.com.br/api";
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-/**
- * O `User-Agent` PADRÃO DO NODE É RECUSADO PELA BRASILAPI — por isso este é explícito.
- *
- * Quando o código não define o cabeçalho, o `fetch` do Node 22 (o do `.nvmrc`)
- * manda `User-Agent: node` sozinho. A borda que serve a BrasilAPI recusa esse
- * VALOR. Medido contra o mesmo CNPJ, da mesma máquina, na mesma rodada:
- *
- *   403/429  `User-Agent: node`  (era exatamente o que daqui saía)
- *   429      sem `User-Agent`, ou com ele vazio
- *   200      `User-Agent: self-hosted-crm/1.0`, e também `curl/8.7.1`
- *
- * O status da recusa variou entre 403 e 429 de uma medição para outra; o 200 do
- * valor abaixo, não. Não era bloqueio temporário nem limite de uso do IP de
- * alguém: deixava a consulta de CNPJ quebrada em TODA instalação — o lookup do
- * cadastro, o enriquecimento de `lib/crm-b2b/enrich.ts` e a importação em lote,
- * que usam este mesmo cliente.
- *
- * O valor é NEUTRO de propósito, e não reusa o `APP_USER_AGENT` de
- * `lib/nuvemshop/config.ts`. Lá o nome do produto está na allowlist de marca
- * porque identifica uma aplicação REGISTRADA na Nuvemshop; aqui não há registro
- * nenhum. Mandar o nome da marca entregaria o revendedor a um terceiro,
- * variaria por instalação (deixando o tráfego justamente inidentificável) e
- * pediria linha nova numa allowlist que, por doutrina, só encolhe.
- */
+/** O `User-Agent` PADRÃO DO NODE É RECUSADO PELA BRASILAPI — por isso este é explícito. */
 const USER_AGENT = "self-hosted-crm/1.0";
 
 const cnaeSchema = z
@@ -90,14 +61,7 @@ export interface BrasilApiClient {
   lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult>;
 }
 
-/**
- * O CEP do contato pessoa física (#3494).
- *
- * `/cep/v1` e não `/cep/v2`: a v2 acrescenta coordenadas e, quando o serviço de
- * geocodificação não responde, devolve erro para um CEP que existe. O endereço
- * de entrega/cobrança não usa coordenada, então a rota mais simples é também a
- * que não inventa falha.
- */
+/** O CEP do contato pessoa física (#3494). */
 export const brasilApiCepSchema = z
   .object({
     cep: z.string().nullable().optional(),
@@ -120,14 +84,7 @@ export type BrasilApiCepResult =
       status?: number;
     };
 
-/**
- * Contrato do CEP, separado do de CNPJ.
- *
- * Interface PRÓPRIA em vez de um método a mais em `BrasilApiClient`: os dublês
- * de CNPJ (`lib/crm-b2b/*.test.ts`) já montam o objeto inteiro, e exigir um
- * método novo neles seria mudar teste alheio para acomodar esta fatia. Quem
- * consulta CEP declara a interface que precisa.
- */
+/** Contrato do CEP, separado do de CNPJ. */
 export interface BrasilApiCepClient {
   lookupCep(normalizedCep: string): Promise<BrasilApiCepResult>;
 }
@@ -142,8 +99,7 @@ export function createBrasilApiClient(
   return {
     async lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> {
       // 12 posições de dígito ou LETRA + 2 dígitos verificadores: o CNPJ
-      // alfanumérico da Receita (#3495). Recusar aqui devolveria `invalid_cnpj`
-      // para um documento legítimo que a rota de empresa já aceita.
+      // alfanumérico da Receita (#3495).
       if (!/^[0-9A-Z]{14}$/.test(normalizedCnpj)) {
         return {
           ok: false,
@@ -209,12 +165,7 @@ export function createBrasilApiClient(
 
     /**
      * CEP → endereço (issue #3494). Mesmo `baseUrl`, mesmo `User-Agent`
-     * explícito, mesmo `AbortController` e mesmas famílias de erro do CNPJ —
-     * quem já depura uma chamada desta BrasilAPI reconhece a outra.
-     *
-     * A validação de forma é aqui de propósito: a rota que chama isto é pública
-     * para a tela, e um CEP de 7 dígitos não pode virar uma requisição a um
-     * serviço de terceiro nem um 500 por causa de `fetch` com URL estranha.
+     * explícito, mesmo `AbortController` e mesmas famílias de erro do CNPJ …
      */
     async lookupCep(normalizedCep: string): Promise<BrasilApiCepResult> {
       const digitos = normalizedCep.replace(/\D/g, "");

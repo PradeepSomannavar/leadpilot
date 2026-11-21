@@ -1,14 +1,6 @@
 /**
  * Cifra de segredo de terceiro em TRÊS colunas (`<p>_encrypted`, `<p>_iv`,
- * `<p>_tag`) — a forma de `segredo.ts`, generalizada por prefixo para as
- * tabelas dos servidores MCP por agente (chave, `client_secret`) e das
- * credenciais por contato (access token, refresh token, `code_verifier`).
- *
- * Mesma cifra das chaves de IA (`encryptKey`, AES-256-GCM, `AI_CRED_AES_KEY`):
- * reimplementar o formato faria os caminhos divergirem no primeiro ajuste, e o
- * ajuste que divergiria seria o de segurança. O plaintext só existe no escopo
- * da chamada; quem abre devolve `null` quando a coluna falta ou a cifra não
- * abre (chave de instalação trocada), e `null` significa "sem segredo".
+ * `<p>_tag`) — a forma de `segredo.ts`, generalizada por prefixo para as …
  */
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 

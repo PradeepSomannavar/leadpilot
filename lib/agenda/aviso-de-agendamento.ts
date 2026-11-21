@@ -1,45 +1,6 @@
 /**
  * O WHATSAPP DO DONO É AVISADO QUANDO UM HORÁRIO É MARCADO, REMARCADO OU
  * CANCELADO — e recebe às 7h o resumo do dia.
- *
- * ## Por que existe
- *
- * Marcação em dobro. Quem agenda fora do CRM (no caderno, no celular, no
- * Google) não vê o que a IA e a equipe marcaram por dentro — e o contrário. O
- * aviso leva cada mudança da agenda ao lugar que o dono olha o dia inteiro.
- *
- * ## O que é REAPROVEITADO do aviso de caso, e por quê
- *
- * O caminho de envio é o MESMO de `lib/escalacao/aviso-ao-suporte.ts`: as
- * mesmas portas (`TransporteDoAviso`, `PacingDoAviso`, `CanalDoAviso`), os
- * mesmos tetos e adiamentos, o mesmo vocabulário de erro e a mesma ordem de
- * conferências antes de tocar a rede. Uma segunda versão dessas regras
- * divergiria no primeiro conserto — e o anti-ban é a regra que não pode
- * divergir, porque um número banido leva junto o atendimento da organização.
- *
- * O que muda é o que este aviso precisa e o de caso não:
- *
- * - **A madrugada.** Das 22h às 7h no fuso da organização não sai aviso
- *   individual: a entrega nasce `para_o_resumo` e o agendamento aparece no
- *   resumo das 7h. O aviso de caso ignora a janela (a equipe pediu para ser
- *   acordada por cliente travado); agendamento novo não é urgência de 3h da
- *   manhã.
- * - **Uma entrega por EVENTO**, não por agendamento. Remarcar duas vezes são
- *   duas notícias; o mesmo evento entregue de novo pelo dreno é uma só. A
- *   `unique (organization_id, event_id)` dá isso.
- * - **Número e grupo.** O aviso sai para o número e, se houver, para um grupo
- *   do WhatsApp da mesma conexão — cada destino com a sua linha de entrega
- *   (`alvo`), a sua `unique` e o seu desfecho. Grupo que falha adia ou cai só
- *   ele; o número não espera por ele.
- * - **O cancelamento fecha o laço.** `appointment.cancelled` cancela o aviso
- *   ainda represado do mesmo agendamento — e, se nenhum aviso dele chegou a
- *   sair, não avisa o cancelamento de algo que o dono nunca soube.
- *
- * ## NENHUM DESFECHO É `error`. Nunca.
- *
- * Mesma razão do aviso de caso: a instalação típica não liga este aviso, e um
- * `error` em "sem configuração" mataria o evento de todo agendamento de toda
- * organização na quinta tentativa. Só o envio de verdade devolve `ok`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
@@ -82,14 +43,7 @@ import {
 export const HORA_DO_RESUMO = 7;
 /** A hora local em que a madrugada começa. */
 export const INICIO_DA_MADRUGADA = 22;
-/**
- * Até que hora local o resumo ainda pode sair.
- *
- * O cron roda a cada 10 minutos e o resumo sai na primeira rodada depois das
- * 7h. A folga até as 10h existe para o espaçamento do número e para uma
- * instalação que ficou fora do ar às 7h: um resumo às 8h ainda serve; um às
- * 15h já não é resumo do dia, é ruído.
- */
+/** Até que hora local o resumo ainda pode sair. */
 export const HORA_LIMITE_DO_RESUMO = 10;
 
 /** Entre 22h e 7h no relógio da organização. */
@@ -110,8 +64,7 @@ export interface ConfigDoAvisoDeAgendamento {
   ligado: boolean;
   /**
    * Também lembrar o dono ANTES de cada horário (migration 9326), nos degraus
-   * do tipo de atendimento. Opcional no tipo para os dublês antigos: ausente é
-   * desligado. Motor em `lib/agenda/lembrete-ao-dono.ts`.
+   * do tipo de atendimento. Opcional no tipo para os dublês antigos:
    */
   lembrar_antes?: boolean;
 }
@@ -238,8 +191,7 @@ const retry = (quando: Date, detail: string): DesfechoDoAvisoDeAgendamento => ({
 
 /**
  * Um desfecho por destino vira um só para o dreno. Um destino que pede outra
- * rodada a pede para todos — e o que já saiu volta como `ja_resolvido`, sem
- * sair de novo, pela `unique` de cada entrega.
+ * rodada a pede para todos — e o que já saiu volta como `ja_resolvido`, sem …
  */
 export function juntaDesfechos(
   porDestino: Array<{ alvo: AlvoDaEntregaDeAgendamento; desfecho: DesfechoDoAvisoDeAgendamento }>,
@@ -291,12 +243,7 @@ function passouDoTeto(row: EventRow, agora: Date): boolean {
   return agora.getTime() - emitido > IDADE_MAXIMA_DO_EVENTO_MS;
 }
 
-/**
- * Aplica UMA linha de `appointment.created`, `.rescheduled` ou `.cancelled`.
- *
- * A ordem é a do aviso de caso: o mais barato primeiro, e a rede só depois de
- * tudo o que pode dispensá-la. Quem nunca ligou o aviso termina no passo 2.
- */
+/** Aplica UMA linha de `appointment.created`, `.rescheduled` ou `.cancelled`. */
 export async function aplicaAvisoDeAgendamento(
   deps: AvisoDeAgendamentoDeps,
   row: EventRow,
@@ -308,11 +255,8 @@ export async function aplicaAvisoDeAgendamento(
   const appointmentId = textoOuNulo(row.payload.appointment_id) ?? textoOuNulo(row.entity_id);
   if (!appointmentId) return skipped("payload_incompleto");
 
-  // ── O laço fecha: cancelar segura o que ainda não saiu ───────────────────
-  //
   // Antes de tudo, inclusive da configuração: um aviso que ficou represado
-  // pelo espaçamento ou pela madrugada não pode sair DEPOIS de o horário ter
-  // sido cancelado, mesmo que alguém tenha desligado o aviso no meio.
+  // pelo espaçamento ou pela madrugada não pode sair DEPOIS de o horário ter …
   let canceladas = 0;
   if (evento === "appointment.cancelled") {
     canceladas = await deps.db.cancelaPendentesDoAgendamento(orgId, appointmentId, row.id);
@@ -370,8 +314,7 @@ async function avisaUmDestino(
     ctx;
 
   // Este destino nunca soube do horário (o aviso dele ainda estava na fila e o
-  // cancelamento o segurou): avisar que ele foi cancelado é ruído. A pergunta é
-  // POR DESTINO — o número pode ter recebido o "marcado" e o grupo não.
+  // cancelamento o segurou): avisar que ele foi cancelado é ruído.
   if (evento === "appointment.cancelled" && canceladas > 0 && !(await deps.db.houveAvisoEnviado(orgId, appointmentId, alvo))) {
     return { status: "ok", detail: `cancelado=${canceladas}:nada_a_avisar` };
   }
@@ -439,9 +382,6 @@ async function avisaUmDestino(
 /**
  * O RESUMO DAS 7H de UMA organização. Chamado pelo cron
  * `app/api/v1/cron/agenda-resumo-do-dia`, a cada 10 minutos.
- *
- * Só age entre 7h e 10h no relógio da organização, e a entrega do dia é
- * única: a segunda rodada encontra o resumo enviado e sai sem tocar a rede.
  */
 export async function aplicaResumoDoDia(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
@@ -569,11 +509,7 @@ function criaCacheDeNomes(db: AvisoDeAgendamentoDb, orgId: string) {
 
 /**
  * Os passos 8 → 15 do aviso de caso, na MESMA ordem: canal, transporte,
- * espaçamento e teto, destino que voltou a ser da organização, endereço,
- * envio, e o que vem depois do envio.
- *
- * O que fica de fora é o endereço público: esta mensagem não leva link, então
- * uma instalação sem domínio ainda consegue avisar o dono.
+ * espaçamento e teto, destino que voltou a ser da organização, endereço …
  */
 export async function entrega_(
   deps: Omit<AvisoDeAgendamentoDeps, "origemDoDreno">,
@@ -606,8 +542,7 @@ export async function entrega_(
   }
 
   // Espaçamento e teto diário do `pacing_ledger`. A janela de horário do
-  // anti-ban não entra: quem recebe é o dono, e a madrugada já foi decidida
-  // pela regra deste aviso.
+  // anti-ban não entra:
   const pacing = await deps.pacing.decide(orgId, channelSessionId, agora);
   if (!pacing.liberado) {
     await deps.db.atualizaEntrega(orgId, entrega.id, {
@@ -617,8 +552,7 @@ export async function entrega_(
   }
 
   // O destino pode ter voltado a ser número de uma conexão ATIVA da própria
-  // organização depois de salvo (conexão reativada) — a mesma pergunta do
-  // aviso de caso, feita de novo no envio.
+  // organização depois de salvo (conexão reativada) — a mesma pergunta do …
   if (await deps.db.destinoEhDaPropriaOrganizacao(orgId, destino)) {
     return await condena(deps, orgId, entrega, "destino_da_propria_organizacao", agora);
   }
@@ -700,9 +634,7 @@ export async function condena(
   return skipped(`${status}:${codigo}`);
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção — `AvisoDeAgendamentoDb` sobre o client de service role.
-// ---------------------------------------------------------------------------
 
 const COLUNAS_DA_ENTREGA =
   "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";
@@ -711,11 +643,7 @@ const COLUNAS_DO_AGENDAMENTO =
 
 /**
  * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
- * role, que BYPASSA a RLS: a organização vem da linha do `event_log` ou da
- * varredura do cron (fonte confiável), nunca de um corpo externo.
- *
- * As leituras de canal, destino, contato e marca são as do aviso de caso —
- * recebidas prontas em `doCaso`, não reescritas.
+ * role, que BYPASSA a RLS:
  */
 export function createSupabaseAvisoDeAgendamentoDb(
   admin: SupabaseClient,
@@ -774,8 +702,7 @@ export function createSupabaseAvisoDeAgendamentoDb(
         };
       }
       // "Usar o mesmo número do aviso de caso": a conexão e o número são LIDOS
-      // de lá a cada envio, não copiados. Trocar o número do plantão troca
-      // também para onde vão os avisos de agenda — que é o que a opção promete.
+      // de lá a cada envio, não copiados.
       const caso = await admin
         .from("config_aviso_de_caso")
         .select("channel_session_id, telefone_destino")

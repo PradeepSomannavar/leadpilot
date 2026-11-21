@@ -1,26 +1,6 @@
 /**
  * "Não são a mesma empresa" — a dispensa de um par de fichas sugerido pelo NOME
  * (Spec 31, PR A).
- *
- * ─── Onde fica a dispensa ───────────────────────────────────────────────────────
- * Em `merge_queue` (C14 da Spec 31): `status = 'discarded'`, `reason =
- * 'nao_sao_a_mesma'`, `candidates` = os dois ids em ordem crescente. A tabela já
- * existe no baseline e ninguém a lia nem escrevia; esta é a primeira leitura e a
- * primeira gravação. Sem migration: a idempotência é do código, não de um índice.
- *
- * ─── Por que SQL direto, e não o cliente do usuário ─────────────────────────────
- * A policy de `merge_queue` deixa só gestor ler (C17). O PAR dispensado precisa
- * sumir da lista para TODOS os papéis que a veem, então a leitura da lista usa o
- * cliente administrador (`lerParesDispensados`), filtrado pela organização da
- * sessão. A gravação vai por `pg` com transação e trava: uma sessão pelo PostgREST
- * não teria como travar o par.
- *
- * ─── Por que a trava ───────────────────────────────────────────────────────────
- * Dispensar o mesmo par duas vezes, ou ao mesmo tempo, não pode gravar duas linhas.
- * A trava é de transação (`pg_advisory_xact_lock`) por organização e par: a segunda
- * chamada espera a primeira comitar e então enxerga a linha. A sabotagem disso
- * (tirar a trava) deixa o caso de concorrência de
- * `tests/invariants/dispensar-par-de-contatos.test.ts` vermelho.
  */
 import type pg from "pg";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -49,27 +29,19 @@ interface LinhaDeContato {
   email_normalized: string | null;
   /**
    * Lido porque `ligadosPorMotivoForte` compara CPF (#4081). Sem esta coluna os
-   * dois lados chegam `undefined` e a régua não vê par forte nenhum — a dispensa
-   * passaria a aceitar o par que é a mesma pessoa.
+   * dois lados chegam `undefined` e a régua não vê par forte nenhum — a dispensa …
    */
   cpf_hash: string | null;
   /**
    * Mesma razão, para a conta de WhatsApp (#4081): `wa_identity` (metade `lid:`)
-   * e `wa_lid` são colunas geradas, e sem elas na leitura o par ligado pela mesma
-   * conta seria dispensável.
+   * e `wa_lid` são colunas geradas, e sem elas na leitura o par ligado pela mesma …
    */
   wa_identity: string | null;
   wa_lid: string | null;
   source_metadata: Record<string, unknown> | null;
 }
 
-/**
- * Grava a dispensa de um par, sob trava, dentro da organização da sessão.
- *
- * A organização vem do chamador (a sessão), nunca do corpo: o filtro é o de
- * `organization_id` em TODA leitura de `contacts`. Um id de outra organização não
- * casa, e o retorno é `nao_encontrado` — sem gravar nada.
- */
+/** Grava a dispensa de um par, sob trava, dentro da organização da sessão. */
 export async function dispensarParDeContatos(
   pool: pg.Pool,
   args: { organizationId: string; contactIds: [string, string]; userId: string },
@@ -140,12 +112,7 @@ export async function dispensarParDeContatos(
   }
 }
 
-/**
- * A ficha VIVA em que `id` virou, seguindo `is_merged_into` por até 5 saltos.
- *
- * Ciclo ou excesso de saltos devolve o último id visto — nunca um laço infinito.
- * Id fora do mapa (ou com `null`) já é ficha viva ou desconhecida: fica como está.
- */
+/** A ficha VIVA em que `id` virou, seguindo `is_merged_into` por até 5 saltos. */
 export function fichaVivaDe(id: string, mapa: ReadonlyMap<string, string | null>): string {
   let atual = id;
   const vistos = new Set<string>([id]);
@@ -162,10 +129,6 @@ export function fichaVivaDe(id: string, mapa: ReadonlyMap<string, string | null>
 /**
  * As dispensas da organização, como o Set de `parDeContatos` das fichas VIVAS em que
  * cada id virou. Depois de uma fusão, a dispensa continua valendo para o par.
- *
- * Lido com o cliente administrador e filtrado pela organização da sessão: a policy
- * de `merge_queue` só deixa gestor ler, e o par dispensado precisa sumir para todo
- * papel que vê a lista.
  */
 export async function lerParesDispensados(
   admin: SupabaseClient,

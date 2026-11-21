@@ -1,10 +1,6 @@
 /**
  * A parte de `portabilidade.ts` que lê o banco: os NOMES do que o grafo cita
  * (exportação) e o que a organização de destino tem (importação).
- *
- * Toda leitura filtra `organization_id` explicitamente, mesmo pelo client da
- * sessão: a RLS é piso, não escopo — quem pertence a duas organizações enxerga
- * as linhas das duas, e o remapeamento por nome não pode casar com a conta errada.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -112,14 +108,7 @@ export async function nomesDaOrigem(
   };
 }
 
-/**
- * O que a organização de DESTINO tem — o universo contra o qual o arquivo é conferido.
- *
- * `admin` lê SÓ os membros: a RLS de `user_organizations` deixa um gerente ver
- * apenas a própria linha (`user_orgs_select`), e pela sessão a tarefa atribuída a
- * um colega viraria «dono do lead» numa importação na própria conta. Lê id e as
- * datas de aceite/revogação — nada de pessoa — e filtra a organização da sessão.
- */
+/** O que a organização de DESTINO tem — o universo contra o qual o arquivo é conferido. */
 export async function contextoDaConta(
   supabase: SupabaseClient,
   admin: SupabaseClient,
@@ -127,8 +116,7 @@ export async function contextoDaConta(
 ): Promise<ContextoDaConta> {
   const [etapas, mensagens, aprovados, membros, fluxos, tipos] = await Promise.all([
     // Etapa arquivada não é destino: o `validate-publish` a recusa
-    // (`check_stage_archived`). Fora do universo, o id dela vira remapeamento
-    // por nome para a etapa ativa equivalente — ou pendência.
+    // (`check_stage_archived`).
     linhas(
       supabase
         .from("crm_stages")

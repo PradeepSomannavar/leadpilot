@@ -10,36 +10,7 @@ import {
   TABELA_MAX_LINHAS,
 } from "@/lib/tabela-de-valores/tipos";
 
-/**
- * A PLANILHA DA TABELA DE VALORES — leitura e recusa, sem gravar nada.
- *
- * O arquivo que a empresa manda é a tabela do convênio: código do procedimento,
- * descrição e as duas pontas de preço, em US e em reais. Quase nunca vem limpo
- * — vem com "R$" na célula, com "1.234,56" do Excel em português, com o limite
- * digitado abaixo da partida (que é o erro que motiva a fatia inteira) e com o
- * mesmo código em duas linhas.
- *
- * Este módulo só LÊ e VALIDA: devolve o que seria gravado e a lista de recusas
- * com motivo. Quem grava é `store.ts`, e só depois do "confirmar" — a prévia
- * passa pelo mesmo leitor, então o que o operador vê é exatamente o que entra.
- *
- * ─── Por que a coluna é reconhecida por palavra, e não por nome exato ─────
- *
- * "Valor de partida (R$)", "VALOR PARTIDA R$" e "valor de partida" são a mesma
- * coluna, e nenhuma delas é `valor_brl_partida_cents`. Exigir o nome exato
- * obrigaria a empresa a renomear o cabeçalho da planilha dela — e a planilha é
- * da empresa. Então o cabeçalho é reduzido a palavras (sem acento, sem
- * maiúscula, sem pontuação) e o reconhecimento é por combinação:
- *
- *   - a MOEDA: `us`, `usd`, `dolar`/`dollar` (US) ou `reais`, `real`, `brl`, `r$`
- *     (reais). Sem moeda no cabeçalho, o valor é em REAIS — é a moeda da casa;
- *   - a PONTA: `partida`, `inicial`, `minimo`, `piso` (partida) ou `limite`,
- *     `maximo`, `teto`, `final` (limite).
- *
- * Cabeçalho que não vira campo nenhum é IGNORADO e volta em `colunasIgnoradas`,
- * para a tela poder dizer "não usei estas colunas" em vez de o operador achar
- * que entrou tudo.
- */
+/** A PLANILHA DA TABELA DE VALORES — leitura e recusa, sem gravar nada. */
 
 type Campo =
   | "codigo"
@@ -66,13 +37,7 @@ function normalizar(texto: string): string {
 const PALAVRAS_US = new Set(["us", "usd", "dolar", "dolares", "dollar", "dollars"]);
 const PALAVRAS_BRL = new Set(["brl", "r", "real", "reais"]);
 
-/**
- * O cabeçalho vira campo (ou nada).
- *
- * A ordem das perguntas importa: `codigo`/`descricao`/`unidade`/`observacao`
- * primeiro, porque "código do procedimento em US" não existe e "unidade" não
- * pode ser confundida com "un" de outra coisa. Só depois entram moeda e ponta.
- */
+/** O cabeçalho vira campo (ou nada). */
 export function campoDoCabecalho(titulo: string): Campo | null {
   const palavras = normalizar(titulo).split(" ").filter(Boolean);
   if (palavras.length === 0) return null;
@@ -100,22 +65,7 @@ export function campoDoCabecalho(titulo: string): Campo | null {
   return `${moeda ?? "brl"}_${ponta}` as Campo;
 }
 
-/**
- * "R$ 1.234,56", "1234.56", "1,234.56", "1.234" e "450" viram CENTAVOS inteiros.
- *
- * As duas convenções que chegam de verdade são a do Excel em português
- * (`1.234,56`) e a do Excel em inglês (`1,234.56`). A regra do separador
- * decimal:
- *
- *   - tem ponto E vírgula: o ÚLTIMO dos dois é o decimal;
- *   - só vírgula: é decimal (pt-BR escreve milhar com ponto);
- *   - só ponto, e exatamente 3 dígitos depois dele: é MILHAR (`1.234` = R$ 1.234);
- *     qualquer outra quantidade de casas é decimal.
- *
- * Devolve `null` para o que não é número — "a combinar", "-", vazio, texto.
- * Recusar é a função: preço chutado numa tabela de negociação é pior que linha
- * faltando, porque ninguém confere o que entrou.
- */
+/** "R$ 1.234,56", "1234.56", "1,234.56", "1.234" e "450" viram CENTAVOS inteiros. */
 export function centavosDe(bruto: string): number | null {
   let t = bruto.replace(/\u00a0/g, " ").trim();
   if (!t) return null;
@@ -161,8 +111,7 @@ type LeituraComErro = { erro: string };
 
 /**
  * Lê a matriz da planilha. Erro ESTRUTURAL (sem a coluna de código, arquivo
- * acima do teto) volta como `{ erro }` — não é linha recusada, é o arquivo
- * inteiro que não serve, e a tela precisa dizer isso de outro jeito.
+ * acima do teto) volta como `{ erro }` — não é linha recusada, é o arquivo …
  */
 export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | LeituraComErro {
   if (sheet.rows.length > TABELA_MAX_LINHAS) {
@@ -258,9 +207,7 @@ export function lerPlanilhaDaTabelaDeValores(sheet: SheetMatrix): LeituraOk | Le
     if (moedaIncompleta) return recusar("faixa_incompleta", moedaIncompleta);
 
     // A CERCA PRINCIPAL. É a mesma do banco (`faixa_us`/`faixa_brl`), e ela
-    // existe nos dois lugares de propósito: aqui a linha vira recusa com
-    // motivo e número; lá, um erro de constraint que ninguém deve conseguir
-    // gravar nem por SQL.
+    // existe nos dois lugares de propósito:
     if (
       valor_us_partida_cents !== null &&
       valor_us_limite_cents !== null &&

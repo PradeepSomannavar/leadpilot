@@ -58,13 +58,7 @@ export interface TurnPreview {
   gateContext?: GateContext;
   result: PreviewResult;
 }
-/**
- * O que o dry-run apurou sobre o MATERIAL que a resposta usaria (#4129).
- *
- * `anexo` é o que sairia no envio real; `falha` presente significa teste
- * VERMELHO — o dry-run não degrada para só texto nem aprova com o arquivo
- * pendente, a mesma régua do #2490 para as fotos do produto.
- */
+/** O que o dry-run apurou sobre o MATERIAL que a resposta usaria (#4129). */
 export interface MaterialPreparadoNoTeste {
   materialId: string;
   /** Nome do material, quando o preparo chegou a resolvê-lo. */
@@ -79,46 +73,25 @@ export interface PreviewResult {
   proposals: Array<{ tool: string; arguments: unknown }>;
   /**
    * #4424 — as ferramentas que o turno REALMENTE chamou (as de leitura rodam de
-   * verdade na prévia). É a mesma lista que o traço do turno grava; ela passou a
-   * viajar na resposta para o Testar mostrar, turno a turno, o que a IA usou —
-   * antes quem lia o painel só via as ações PROPOSTAS.
-   *
-   * Opcional: `reply-drafts` não a preenche nem a lê.
+   * verdade na prévia). É a mesma lista que o traço do turno grava;
    */
   ferramentas?: FerramentaNoTraco[];
   impediments: Array<{ code: string; message: string }>;
-  /**
-   * O que NÃO impediu o candidato, mas o operador precisa ver sobre o ENVIO real:
-   * um gate que o barraria agora, ou uma mídia que não sairia (produto sem fotos,
-   * #2490). O aviso de gate só o sandbox escreve (ver `gatesDoSandbox`) — o rascunho
-   * assistido trata o mesmo veto como impedimento; o de produto sem fotos
-   * (`midia_sem_fotos`) sai nos dois.
-   */
+  /** O que NÃO impediu o candidato, mas o operador precisa ver sobre o ENVIO real: */
   warnings: Array<{ code: string; message: string }>;
   restrictions: string[];
   /**
    * A mídia que a resposta USARIA, preparada pelo MESMO caminho do envio real
-   * (#2490): produto resolvido no catálogo, fotos preparadas e anexos previstos.
-   * Falha aqui vira `falha` no registro E impedimento no teste — nunca candidato.
+   * (#2490):
    */
   midia: MidiaPreparada[];
   /**
    * O material da empresa que a resposta USARIA (#4129), preparado pelo MESMO
-   * `prepararMaterialDaEmpresa` do envio real — mesma query, mesmos freios,
-   * mesma cópia. `anexo` é o que sairia; `falha` presente reprova o teste, como
-   * no #2490: mídia que ninguém preparou não atravessa o dry-run como aprovada.
+   * `prepararMaterialDaEmpresa` do envio real — mesma query, mesmos freios …
    */
   materiais: MaterialPreparadoNoTeste[];
 }
-/**
- * Teto do bloco de notas INLINE da prévia (headline + corpo de cada nota).
- *
- * Abaixo dele a prévia segue como sempre foi: os corpos vão inteiros no prompt,
- * byte a byte a string de antes. Acima — só no caso extremo, ~14 mil caracteres
- * de notas — ela passa a usar o índice com id, a mesma receita do turno real
- * (`renderNotesIndexBlock`), e o `get_lead_note` busca o corpo pelo id. Sem o
- * teto, 20 notas de 4.000 caracteres entravam inteiras em todo passo.
- */
+/** Teto do bloco de notas INLINE da prévia (headline + corpo de cada nota). */
 // ponytail: teto fixo, ~16x o maior caso medido (872 caracteres); vira knob se algum dono pedir
 export const PREVIEW_NOTES_INLINE_MAX_TOKENS = 4_000;
 
@@ -133,8 +106,7 @@ export function blocoDeNotasDaPrevia(
 
 /**
  * O `get_lead_note` da prévia. No modo inline a resposta é a de sempre (todas as
- * notas, sem o id); no modo índice ela tem o formato da ferramenta real — UM corpo,
- * pelo id que o modelo leu no índice.
+ * notas, sem o id);
  */
 export function lerNotaDaPrevia(
   notes: NonNullable<TurnPreview['notes']>,
@@ -213,9 +185,7 @@ export async function previewGateContext(
     pacing: {
       knobs: cfg.knobs,
       // A prévia propõe a RESPOSTA a uma mensagem recebida: vale a janela
-      // `resposta_*` (0495), a mesma que `approved-reply.ts` usa ao enviar o
-      // rascunho aprovado (#1984). Sem isto, o rascunho da prévia seria vetado
-      // pelo `outside_window` da janela de DISPARO (7h-22h) em vez da de resposta.
+      // `resposta_*` (0495), a mesma que `approved-reply.ts` usa ao enviar o …
       resposta: true,
       state: channel
         ? await loadPacingState(db, org, channel, {
@@ -242,8 +212,7 @@ export async function previewGateContext(
     openedCaseThisTurn: false,
     humanPromiseExtraTargets: p.agent.handoffKeywords,
     // A MESMA condição do turno real (`temFerramentaDeAgenda`): a prévia existe
-    // para mostrar o que vai acontecer, e um gate que arma diferente aqui faz
-    // quem afina o prompt testar contra outro sistema.
+    // para mostrar o que vai acontecer, e um gate que arma diferente aqui faz …
     agenda: {
       active: temFerramentaDeAgenda(p.agent.toolIds),
       ferramentas: ferramentasDeAgendaDoAgente(p.agent.toolIds),
@@ -251,8 +220,6 @@ export async function previewGateContext(
     },
     internalVocabularyEnforced: true,
     // A MESMA decisão do turno real: a camada de afirmação clínica é da organização.
-    // Um Testar que arma diferente da produção faz quem afina o prompt testar contra
-    // outro sistema — o mesmo motivo do `agenda` logo acima.
     clinicalClaimEnforced: camadaLigada((await lerCamadasDaOrg(db, org)).afirmacao_clinica, false),
     commercialRestrictionEnforced: await comercialExigeHumano(db, org),
   };
@@ -264,37 +231,11 @@ export const SCENARIO_READS = new Set([
   'crm_find_free_slots',
   'crm_describe_external_data',
   'crm_query_external_data',
-  // Catálogo e acervo são material da ORGANIZAÇÃO, não de um contato: sem eles o
-  // Testar (que roda sem contato) não responde preço nem agenda e o agente cai
-  // em "vou confirmar e te retorno". Dado de contato/lead continua fora daqui.
+  // Catálogo e acervo são material da ORGANIZAÇÃO, não de um contato:
   'crm_search_products',
   'crm_search_knowledge',
 ]);
-/**
- * A cadeia do Testar (sandbox): a de produção, com DOIS vetos rebaixados a aviso.
- *
- * Fora da janela de envio, o `pacingGate` impede que a resposta do modelo
- * apareça como candidato de teste. Janela, aquecimento e limite diário protegem
- * o envio real; o sandbox não envia mensagens. Rebaixar somente esse veto a aviso
- * permite inspecionar o candidato e executar os demais gates de conteúdo.
- *
- * #2923: a conferência de fato (`factual_claim`) segue o mesmo raciocínio AQUI.
- * Ela agora roda também na prévia — é na prévia do modo assistido que o veredito
- * vira impedimento visível para quem revisa —, e no Teste não há cliente nem
- * rascunho a caminho: `contradiz`/`nao_esta_na_base` viram AVISO, como o veto de
- * pacing, em vez de esconder a resposta que o operador está testando.
- *
- * Só o pacing e a conferência de fato mudam, e só aqui. Opt-out, LGPD e os gates
- * de conteúdo continuam vetando; o rascunho assistido (`assisted`, contato real)
- * e a produção seguem com `BEFORE_SEND_GATES` intacta. O veto vira linha
- * `skipped: 'sandbox_send_embargo'` no trace e um aviso explícito no resultado —
- * nunca um `pass` silencioso.
- *
- * A comparação é INLINE, e não um `Set` de módulo: há testes que substituem este
- * módulo inteiro por um dublê (`vi.mock(..., () => ({ runBeforeSend }))`), e ler
- * `pacingGate.name` no topo do arquivo derrubaria todos eles no import. Aqui a
- * leitura acontece só quando o Teste de fato avalia a cadeia.
- */
+/** A cadeia do Testar (sandbox): a de produção, com DOIS vetos rebaixados a aviso. */
 function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): readonly Gate[] {
   return BEFORE_SEND_GATES.map((gate) =>
     gate.name !== pacingGate.name && gate.name !== factualClaimGate.name
@@ -314,19 +255,7 @@ function gatesDoSandbox(avisos: Array<{ code: string; message: string }>): reado
         },
   );
 }
-/**
- * A MESMA preparação de mídia do envio real, dentro do dry-run (#2490).
- *
- * `preparar` é injetado por quem monta a prévia e resolve a `prepararFotosDoProduto`
- * do caminho de produção — mesma query no catálogo, mesma cópia. Aqui só se
- * traduz o desfecho para o VOCABULÁRIO do teste:
- *
- * - código sem produto, ou foto que não copiou → `falha` (o teste fica VERMELHO;
- *   o envio real degrada para só texto, o teste não pode fingir que passou);
- * - produto sem fotos → conta zerada, sem `falha`: nada a enviar, dito claramente;
- * - sem `preparar` injetado → também `falha`: mídia que ninguém preparou não
- *   pode atravessar o teste como se tivesse sido validada.
- */
+/** A MESMA preparação de mídia do envio real, dentro do dry-run (#2490). */
 async function prepararMidiaNoDryRun(
   preparar: ((codigo: string) => Promise<FotosPreparadas>) | undefined,
   codigo: string,
@@ -373,47 +302,23 @@ export function applyPreviewPolicy(
   liveContext?: () => Partial<GateContext>,
   /**
    * #2490 — a `prepararFotosDoProduto` do caminho de produção, injetada pelo
-   * turno que tem banco e Storage. Sem ela o `produto_codigo` NÃO passa: o
-   * teste falha a mídia em vez de aprovar texto com foto pendente.
+   * turno que tem banco e Storage. Sem ela o `produto_codigo` NÃO passa:
    */
   prepararMidia?: (codigo: string) => Promise<FotosPreparadas>,
   /**
    * #2923 — a MESMA conferência de fato do turno automático
-   * (`criarConferidorDeAfirmacoes`), com as evidências consultadas NESTE turno
-   * da prévia. Sem ela o `evaluateBeforeSend` da prévia recebia o contexto sem
-   * `factualClaim`, e a camada 6.3 nem era avaliada: o rascunho do modo
-   * assistido — justamente o que alguém revisa antes de o cliente receber — saía
-   * com a afirmação de fato sem conferência e sem observação para calibrar.
+   * (`criarConferidorDeAfirmacoes`), com as evidências consultadas NESTE turno …
    */
   conferirAfirmacoes?: (candidata: string) => Promise<ConferenciaDeFato>,
   /** A procedência da `imagem_url` no turno (`criarProcedenciaDeImagens().viu`), a mesma do envio real. */
   imagemVistaNoTurno?: (url: string) => boolean,
   /**
    * #4129 — a `prepararMaterialDaEmpresa` do caminho de produção, injetada pelo
-   * turno que tem banco e Storage. Sem ela o `material_id` NÃO passa: o teste
-   * falha a mídia em vez de aprovar texto com o arquivo pendente.
-   *
-   * Fica por ÚLTIMO (e não junto do `prepararMidia`): os slots acima são
-   * chamados por POSIÇÃO, e enfiar este no meio deles deslocaria o conferidor e
-   * a procedência da `imagem_url` de quem já chamava assim.
+   * turno que tem banco e Storage. Sem ela o `material_id` NÃO passa:
    */
   prepararMaterial?: (materialId: string) => Promise<MaterialPreparado>,
 ): ToolSet {
-  /**
-   * #4592 — o caso humano que a prévia SIMULA abrir neste turno.
-   *
-   * No turno real, `openedCaseThisTurn` só vira `true` quando o `execute` de
-   * `open_human_case` grava o caso (`inbound-turn.ts`). Na prévia a ferramenta é
-   * uma PROPOSTA: nada é gravado, então a trava `case_promise_without_case`
-   * (`guardrails/human-promise.ts` + `casePromiseGate`) vetava a frase de espera
-   * mesmo com a ferramenta chamada — e o teste deixava de reproduzir a produção.
-   *
-   * Esta é a única coisa que a chamada muda aqui: um sinal PARA A TRAVA. O
-   * retorno ao modelo continua `proposal_only`, nenhum INSERT/UPDATE acontece, e
-   * o `execute` original da ferramenta nunca roda (como todo o resto da prévia).
-   * Vive no closure porque é por TURNO — `applyPreviewPolicy` é montado uma vez
-   * por turno de prévia.
-   */
+  /** #4592 — o caso humano que a prévia SIMULA abrir neste turno. */
   let casoHumanoSimuladoNesteTurno = false;
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {
@@ -422,9 +327,7 @@ export function applyPreviewPolicy(
         'get_lead_note',
         'search_knowledge',
         // #4572 — o irmão do `search_knowledge` no modo `leitura_direta`: só
-        // leitura, escopado pela organização no closure. Fora daqui ele virava
-        // `unknown_preview_tool`, e o Testar dizia "preciso verificar" sobre o
-        // que a produção lê e responde.
+        // leitura, escopado pela organização no closure.
         'ler_documento',
         'read_skill_reference',
       ].includes(name);
@@ -433,9 +336,7 @@ export function applyPreviewPolicy(
         nativeRead ||
         (catalog?.category === 'read' && (p.contactId !== null || SCENARIO_READS.has(name))) ||
         // #2147/#4317 — leitura de servidor MCP externo (da organização ou do
-        // PRÓPRIO agente): só o objeto que `pickToolsFromMcp` marcou, com as
-        // duas metades (marca do admin E `readOnlyHint` do servidor). Nome
-        // igual ao catálogo nativo ou cópia do objeto continuam recusados.
+        // PRÓPRIO agente):
         (!catalog && ehLeituraRemota(definition))
       )
         return [name, definition];
@@ -467,13 +368,7 @@ export function applyPreviewPolicy(
                 p.result.impediments.push({ code: 'imagem_e_produto_juntos', message });
                 return { ok: false, error: { code: 'imagem_e_produto_juntos', message } };
               }
-              // #2490 — A MESMA preparação do envio real, e na MESMA ordem: o
-              // `produto_codigo` que `crm_search_products` devolveu resolve o
-              // produto no catálogo e prepara as fotos ANTES da cadeia (é o que
-              // `inbound-turn.ts` faz no caminho de produção). Aqui o preparo é
-              // o único efeito — nenhuma mensagem sai pelo canal de entrega e
-              // nada é gravado em conversa nenhuma, como `preview_no_client_effects`
-              // manda.
+              // #2490 — A MESMA preparação do envio real, e na MESMA ordem:
               const produtoCodigo =
                 args && typeof args === 'object' && 'produto_codigo' in args
                   ? typeof args.produto_codigo === 'string'
@@ -524,10 +419,7 @@ export function applyPreviewPolicy(
                 return { ok: false, error: falha };
               }
               if (materialId !== undefined && materialId.trim() !== '') {
-                // #4129 — a MESMA `prepararMaterialDaEmpresa` do envio real: a
-                // lista do agente, os freios de reenvio e a cópia para a pasta
-                // `dry-run` da organização, como as fotos em #2490. Nada sai
-                // pelo canal e nada é gravado em conversa nenhuma.
+                // #4129 — a MESMA `prepararMaterialDaEmpresa` do envio real:
                 const preparado = prepararMaterial
                   ? await prepararMaterial(materialId.trim())
                   : ({
@@ -553,8 +445,7 @@ export function applyPreviewPolicy(
                 });
               }
               // Foto por URL (Spec 25 R4): na prévia NADA é buscado nem enviado, e a guarda de
-              // rede (C6) não roda aqui — só o formato e a procedência são conferidos, sem rede.
-              // Quem decide a foto de verdade é o envio real. O retorno diz o que sairia.
+              // rede (C6) não roda aqui — só o formato e a procedência são conferidos, sem rede. …
               const imagemUrl =
                 args && typeof args === 'object' && 'imagem_url' in args && typeof args.imagem_url === 'string'
                   ? args.imagem_url.trim()
@@ -582,12 +473,7 @@ export function applyPreviewPolicy(
               }
               const avisos: Array<{ code: string; message: string }> = [];
               // #2923 — as duas perguntas ao Jev da cadeia (promessa semântica,
-              // F4-02, e conferência de fato, 6.3) saem juntas, como em
-              // `runBeforeSend`: em série a prévia pagaria as duas idas-e-voltas
-              // uma atrás da outra. A conferência é a MESMA do turno automático,
-              // com as evidências consultadas NESTE turno — e é ela que grava a
-              // observação com o rótulo do Jev (na prévia, com o par em aberto:
-              // quem fecha é a resposta aprovada).
+              // F4-02, e conferência de fato, 6.3) saem juntas, como em …
               const [semanticPromise, factualClaim] = await Promise.all([
                 semanticClassifier ? semanticClassifier(body) : Promise.resolve(null),
                 conferirAfirmacoes ? conferirAfirmacoes(body) : Promise.resolve(null),
@@ -597,13 +483,7 @@ export function applyPreviewPolicy(
                   ...ctx,
                   ...liveContext?.(),
                   // #4592 — leitura VIVA do sinal de caso, no instante do
-                  // `send_message`: o contexto deste gate foi montado ANTES de as
-                  // ferramentas rodarem (`previewGateContext`), então o valor
-                  // congelado (`openedCaseThisTurn: false`) é o que fazia a prévia
-                  // vetar o que a produção libera. Vem DEPOIS do `liveContext`
-                  // porque é o mesmo tipo de leitura fresca — e porque nenhum
-                  // chamador o preenche hoje (conferido: só o `agenda` e o
-                  // `lastroComercial` viajam por lá).
+                  // `send_message`:
                   ...(casoHumanoSimuladoNesteTurno ? { openedCaseThisTurn: true } : {}),
                   body,
                   semanticPromise,
@@ -662,10 +542,7 @@ export function applyPreviewPolicy(
               ].includes(name)
             ) {
               // #4592 — a MESMA whitelist que o turno real aplica antes de gravar
-              // (`openHumanCaseInputSchema`, `.strict()`): payload válido conta como
-              // caso aberto PARA A TRAVA deste turno; inválido não conta (a produção
-              // devolveria `invalid_payload` e não abriria nada). Nenhum dos dois
-              // grava: o retorno abaixo continua o de proposta, sem executar a tool.
+              // (`openHumanCaseInputSchema`, `.strict()`):
               if (name === 'open_human_case' && openHumanCaseInputSchema.safeParse(args).success)
                 casoHumanoSimuladoNesteTurno = true;
               p.result.proposals.push({ tool: name, arguments: args });

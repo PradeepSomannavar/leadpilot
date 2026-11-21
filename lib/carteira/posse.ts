@@ -1,67 +1,4 @@
-/**
- * A POSSE DO ATENDENTE SOBRE O CLIENTE — a régua ÚNICA do #3746.
- *
- * ─── O defeito que este arquivo fecha ────────────────────────────────────────
- *
- * Duas ações do dia a dia do Atendente estavam travadas em `manager`+:
- *
- *   • escolher o vendedor dono do cliente (`PATCH /api/v1/contacts/[id]/carteira`);
- *   • inscrever o contato num fluxo de follow-up pela conversa
- *     (`POST /api/v1/ai/followups/enrollments`).
- *
- * E é o Atendente quem descobre, na conversa, que o cliente é de outra pessoa —
- * e quem decide começar um follow-up quando o cliente pede para ser lembrado
- * depois. Mandá-lo pedir a um gerente é transformar a regra em espera.
- *
- * ─── O que "liberar para o Atendente" NÃO pode ser ───────────────────────────
- *
- * Baixar o piso para `agent` e parar ali daria a QUALQUER Atendente a carteira
- * de QUALQUER cliente da empresa: ele se poria como dono do cliente de um
- * colega e o negócio seguinte nasceria no nome errado — exatamente o defeito
- * que a carteira (#2591, regra 1/5) existe para consertar. Então a liberação
- * vem com ESCOPO DE POSSE: o Atendente age no cliente que já é dele de alguma
- * forma —
- *
- *   • a conversa está atribuída a ele, ou
- *   • o contato já está na carteira dele.
- *
- * Fora disso, 403 com o motivo escrito. `manager`+ continua podendo tudo, como
- * antes: papel de gerência não tem escopo de posse — quem responde pela equipe
- * inteira responde pela carteira inteira.
- *
- * ─── A carteira de OUTRO vendedor continua sendo do gerente (doc 250, 1-B) ───
- *
- * Na CARTEIRA, a conversa sozinha não basta: a conversa chega pelo rodízio, e o
- * Atendente que a recebeu não pode tirar o cliente da carteira de um colega e
- * se pôr como dono — a venda e a comissão de quem atende o cliente há anos iam
- * junto (a regra do #2591). Então, para `acao: "carteira"`:
- *
- *   • dono da carteira → pode (inclusive passar o cliente adiante);
- *   • conversa com ele + contato SEM dono → pode pôr na carteira;
- *   • conversa com ele + contato na carteira de OUTRO → 403
- *     `carteira_permissao_negada` (só gerente tira o cliente de um colega).
- *
- * No FOLLOW-UP (`acao: "follow_up"`, doc 250, 2-A) a conversa basta: inscrever
- * o cliente num lembrete não muda de quem ele é.
- *
- * ─── Por que um arquivo só, e não um `if` copiado em cada rota ───────────────
- *
- * As duas rotas precisam da MESMA resposta, e a TELA precisa dela também (para
- * não desenhar um botão que o servidor recusaria). Três cópias divergem na
- * primeira mudança, e a divergência aqui é silenciosa: a rota A libera o que a
- * rota B recusa, e a tela promete o que as duas negam.
- *
- *   `decidirPosse`  é PURA: papel + dois fatos já apurados, sem banco. É a
- *                   régua, e é o que se testa sem dublê.
- *   `conferirPosse` é a única leitura de banco da régua (contato e conversa) e
- *                   devolve a decisão de `decidirPosse`.
- *   `respostaDaPosse` é a recusa canônica, para as rotas não escolherem status
- *                   nem mensagem por conta própria.
- *
- * A TELA não é a guarda: ela lê o resultado (`pode_alterar` no GET da carteira,
- * `pode_inscrever` no GET dos enrollments), e quem recusa continua sendo o
- * servidor.
- */
+/** A POSSE DO ATENDENTE SOBRE O CLIENTE — a régua ÚNICA do #3746. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextResponse } from "next/server";
 
@@ -70,8 +7,7 @@ import { roleAtLeast } from "@/lib/auth/types";
 
 /**
  * A recusa de quem não tem posse — a MESMA frase nas duas rotas, traduzida por
- * `traduzir` no idioma da sessão. Ela diz o que fazer, não só que falhou: quem
- * recebe isso é um atendente no meio de um atendimento.
+ * `traduzir` no idioma da sessão. Ela diz o que fazer, não só que falhou:
  */
 export const MENSAGEM_FORA_DA_POSSE =
   "This customer isn't with you. Only the conversation's agent, the portfolio owner or a manager can do this; ask a manager to take over the customer.";
@@ -90,13 +26,7 @@ export type AcaoDaPosse = "carteira" | "follow_up";
 /** Por que a posse foi reconhecida — o motivo vai para o log/audit de quem chamar. */
 export type MotivoDaPosse = "papel" | "conversa" | "carteira";
 
-/**
- * O que a régua responde.
- *
- * `pode: false` tem cinco motivos, e cada um é um status diferente na rota —
- * juntá-los num "403" só esconderia um contato inexistente atrás de uma recusa
- * de permissão, que é o tipo de erro que faz o suporte caçar o problema errado.
- */
+/** O que a régua responde. */
 export type DecisaoDePosse =
   | { pode: true; motivo: MotivoDaPosse }
   | {
@@ -109,13 +39,7 @@ export type DecisaoDePosse =
         | "nao_conferida";
     };
 
-/**
- * A RÉGUA, sem banco: papel + os dois fatos que decidem a posse.
- *
- * O `viewer` é recusado AQUI, e não só pelo piso das rotas: ter o contato na
- * carteira não transforma quem só lê em quem escreve. As duas rotas já cobram
- * `requireRole("agent")`, mas a régua não depende de quem chama ter lembrado.
- */
+/** A RÉGUA, sem banco: papel + os dois fatos que decidem a posse. */
 export function decidirPosse(p: {
   papel: string | null | undefined;
   acao: AcaoDaPosse;
@@ -128,8 +52,7 @@ export function decidirPosse(p: {
 }): DecisaoDePosse {
   if (roleAtLeast(p.papel, "manager")) return { pode: true, motivo: "papel" };
   // O PISO também é da régua, e não só da rota: um `viewer` que "tem" o contato
-  // não escreve nada — ele só lê. As duas rotas já cobram `agent`+, mas a régua
-  // não pode depender de quem chama ter lembrado disso.
+  // não escreve nada — ele só lê.
   if (!roleAtLeast(p.papel, "agent")) return { pode: false, motivo: "fora_da_posse" };
   if (p.contatoNaCarteira) return { pode: true, motivo: "carteira" };
   if (p.donoDaConversa) {
@@ -143,19 +66,7 @@ export function decidirPosse(p: {
   return { pode: false, motivo: "fora_da_posse" };
 }
 
-/**
- * A posse, apurada no banco e decidida pela régua pura.
- *
- * `db` é o cliente ADMIN (service-role) de propósito: a checagem não pode
- * depender da RLS de `conversations`, que esconde justamente a conversa do
- * colega — e é contra ela que o escopo está sendo medido. Os dois `.eq` com a
- * organização são obrigatórios: service-role não segura nada sozinho.
- *
- * `conversaId` é a conversa EM JOGO, quando a rota tem uma (o POST de
- * enrollment, que nasce dentro da conversa). Sem ela — o PATCH da carteira, que
- * é do CONTATO — qualquer conversa atribuída ao ator serve: quem está
- * atendendo o cliente por um número é dono dele, não importa por qual.
- */
+/** A posse, apurada no banco e decidida pela régua pura. */
 export async function conferirPosse(p: {
   db: SupabaseClient;
   organizationId: string;
@@ -210,13 +121,7 @@ export async function conferirPosse(p: {
   });
 }
 
-/**
- * A recusa pronta para a rota devolver — status, código e frase no lugar único.
- *
- * `traduzir` vem do chamador (é o `traduzir(texto, idioma)` do dicionário, já
- * amarrado ao idioma da sessão), para este arquivo não importar o dicionário
- * inteiro nem escolher idioma por conta própria.
- */
+/** A recusa pronta para a rota devolver — status, código e frase no lugar único. */
 export function respostaDaPosse(
   decisao: DecisaoDePosse,
   p: { traduzir: (texto: string) => string; requestId: string },

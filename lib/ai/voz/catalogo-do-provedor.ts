@@ -1,17 +1,6 @@
 /**
  * O CATÁLOGO DE VOZES DO PROVEDOR — nome e idioma, e a queda para a lista que
  * já existe (#4260, item 2).
- *
- * Até aqui a tela só conhecia `ai_provider_credentials.models_available`, que o
- * validador grava como uma lista de `voice_id` crus (`provider-validators.ts`):
- * sem nome, sem idioma, e congelada na data da validação. Quem tem vozes
- * próprias/contratadas na conta ElevenLabs não as via.
- *
- * A listagem ao vivo (`/v1/voices`) resolve o "quem é quem", mas é uma chamada
- * EXTERNA no caminho de um GET de tela: se a ElevenLabs demorar, estiver fora
- * ou a chave não permitir listagem, a tela não pode ficar pior do que estava.
- * Daí `montarCatalogoDeVozes`: sucesso → catálogo do provedor; qualquer falha,
- * resposta vazia ou tempo esgotado → os ids que já estavam no banco, sem erro.
  */
 export interface VozDoProvedor {
   id: string;
@@ -19,9 +8,7 @@ export interface VozDoProvedor {
   nome: string;
   /**
    * Idioma declarado pela voz, quando o provedor declara. A ElevenLabs não tem
-   * um campo único e garantido para isto: `labels.language` aparece nas vozes
-   * da biblioteca e `verified_languages` nas verificadas. `null` é resposta
-   * honesta — melhor do que inventar "Português" para toda voz.
+   * um campo único e garantido para isto:
    */
   idioma: string | null;
 }
@@ -47,11 +34,7 @@ function idiomaDaVoz(voz: NonNullable<RespostaDeVozes["voices"]>[number]): strin
   return verificada?.language?.trim() || null;
 }
 
-/**
- * Traduz a resposta do provedor no catálogo da tela. Puro de propósito: o
- * formato do `/v1/voices` já mudou de detalhe entre versões, e um teste com
- * fixture prova o mapeamento sem rede.
- */
+/** Traduz a resposta do provedor no catálogo da tela. Puro de propósito: */
 export function lerVozesDaResposta(json: unknown): VozDoProvedor[] {
   const vozes = (json as RespostaDeVozes | null)?.voices;
   if (!Array.isArray(vozes)) return [];
@@ -88,14 +71,7 @@ export async function listarVozesDoProvedor(
   }
 }
 
-/**
- * Catálogo da tela com a queda embutida.
- *
- * `buscar` é injetado para o teste conseguir simular a ElevenLabs fora do ar
- * sem dublê de módulo; a rota passa `() => listarVozesDoProvedor(chave)`.
- * O contrato é sempre o mesmo objeto: nunca lança, e `veioDoProvedor` diz de
- * onde veio a lista para a tela poder ser honesta sobre o que está mostrando.
- */
+/** Catálogo da tela com a queda embutida. */
 export async function montarCatalogoDeVozes(input: {
   idsDaCredencial: string[];
   buscar: () => Promise<VozDoProvedor[]>;

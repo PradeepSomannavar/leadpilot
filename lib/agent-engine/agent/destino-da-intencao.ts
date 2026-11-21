@@ -62,13 +62,7 @@ export interface DestinoDaIntencaoDeps {
   destinoPipelineId: string;
   destinoStageId: string | null;
   handlerCtx: HandlerCtx;
-  /**
-   * Os funis de PRODUTO do roteador: o destino de cada uma das suas intenções.
-   * Quem tem card em um deles e passa a falar de outro NÃO troca de funil — ganha
-   * um card a mais (`card_adicional`). Card em funil que não está aqui é de
-   * entrada (Recepção) e segue sendo transferido. Vazio/ausente = o roteamento
-   * de sempre: toda troca é transferência.
-   */
+  /** Os funis de PRODUTO do roteador: o destino de cada uma das suas intenções. */
   funisDeProduto?: string[];
 }
 
@@ -94,34 +88,7 @@ export async function funisDeProdutoDoRoteador(
   return [...new Set(ids.filter((id): id is string => id !== null))];
 }
 
-/**
- * Leva o card do contato para o funil que a intenção do roteador declarou (#2155).
- *
- * O roteador escolhia o AGENTE e o card ficava no funil de entrada: o agente do
- * produto não escrevia nele. Quando o card está num funil de ENTRADA, o destino é
- * aplicado com a MESMA transferência das regras de automação
- * (`transfereParaOFunil`: clona no destino e encerra a origem como
- * transferência) — duas implementações de "trocar de funil" divergiriam na
- * primeira mudança de uma delas.
- *
- * Quando o contato só tem card em funis de PRODUTO (ou nenhum aberto, mas um
- * ganho em outro produto), nada é transferido: o destino ganha um card a mais
- * (`card_adicional`, #2799) e o do outro produto segue vivo.
- *
- * Seis recusas são silenciosas e propositalmente não são erro: card já no
- * destino (idempotente em toda mensagem seguinte), destino já com negócio aberto
- * (não duplica o card do cliente), sem negócio aberto, alvo ambíguo, contato que
- * já passou pelo destino (`ja_passou_pelo_destino`: ganho ou perdido lá não
- * ganha outro) e contato bloqueado ou anonimizado (`contato_bloqueado`: não
- * ganha card novo) — o que este caminho pode causar de visível ao cliente final
- * é mover ou abrir o card errado.
- *
- * A QUINTA — `recusado`, quando a transferência é barrada (a régua de campos
- * obrigatórios do destino, entre outras) — NÃO é silenciosa desde o #2297: ela
- * abre um aviso na Central apontando para o negócio de origem, que continua
- * aberto. Silenciar uma recusa é diferente de não mover nada: aqui o card não
- * foi para onde a intenção mandou, e alguém precisa saber.
- */
+/** Leva o card do contato para o funil que a intenção do roteador declarou (#2155). */
 export async function aplicaDestinoDaIntencao(
   deps: DestinoDaIntencaoDeps,
 ): Promise<ResultadoDoDestino> {
@@ -146,9 +113,7 @@ export async function aplicaDestinoDaIntencao(
   }
 
   // Primeiro o DESTINO: se o contato já tem negócio aberto lá, nada se move —
-  // e esta leitura vem antes de escolher o alvo, porque dois negócios abertos
-  // (um em cada funil) são ambíguos para `resolveActiveLeadForContact` e cairiam
-  // em `nao_roteado` com a resposta certa escondida atrás do motivo errado.
+  // e esta leitura vem antes de escolher o alvo, porque dois negócios abertos …
   const noDestino = abertos.filter((linha) => linha.pipeline_id === deps.destinoPipelineId);
   if (noDestino.length > 0) {
     // Um único negócio, e ele já está no destino: o card é o próprio.
@@ -157,8 +122,7 @@ export async function aplicaDestinoDaIntencao(
   }
 
   // Todos os cards abertos estão em funis de PRODUTO (e nenhum no destino): é o
-  // cliente de um produto falando de outro. Não é troca de funil — o card do
-  // outro produto segue vivo e o destino ganha o seu.
+  // cliente de um produto falando de outro.
   const emEntrada = abertos.filter((linha) => !funisDeProduto.includes(linha.pipeline_id));
   if (emEntrada.length === 0) {
     // Nenhum card aberto no destino (filtrado acima); qualquer linha lá é um
@@ -194,19 +158,7 @@ export async function aplicaDestinoDaIntencao(
     "Moved to another pipeline by the intent router",
   ).catch(
     // A régua LANÇA (#2297, caminho 1): `createLeadHandler` joga o 422
-    // `required_fields_missing` para cima, `transfereParaOFunil` não o captura e
-    // a exceção subia até o `catch` de `inbound-turn.ts` — que faz certo em não
-    // derrubar a resposta ao lead, mas só conseguia registrar em `runLog`. Aqui
-    // o negócio de ORIGEM é conhecido, então a recusa vira o MESMO `{ok:false}`
-    // de sempre e o aviso da Central nasce junto.
-    //
-    // SÓ a recusa da régua (#2302): `encerraDemanda` roda DEPOIS do clone e
-    // lança por conta própria (motivo inválido, falha de banco). Capturar tudo
-    // fazia o aviso dizer "não move nada" com o card já criado no destino —
-    // essas falhas voltam ao `catch` de `inbound-turn.ts`, como antes.
-    // Resíduo conhecido: a etapa de PERDA da origem com campo exigido também
-    // lança `required_fields_missing`, depois do clone, e cai aqui — o código
-    // não distingue de onde ele veio.
+    // `required_fields_missing` para cima, `transfereParaOFunil` não o captura e …
     (err: unknown): { ok: false; error: string } => {
       if (err instanceof ApiError && err.code === "required_fields_missing") {
         return { ok: false, error: err.code };
@@ -239,9 +191,7 @@ function maisRecente<T extends LeadCandidate>(linhas: T[]): T {
 
 /**
  * O negócio GANHO mais recente do contato em outro funil de produto — só quando
- * ele não tem card nenhum (de qualquer status) no funil de destino. Quem já
- * passou pelo destino (ganhou ou perdeu lá) não ganha card novo a cada mensagem
- * sobre o mesmo produto.
+ * ele não tem card nenhum (de qualquer status) no funil de destino.
  */
 async function negocioGanhoEmOutroProduto(
   deps: DestinoDaIntencaoDeps,
@@ -270,8 +220,7 @@ async function abreAdicional(
   base: OrigemDaTransferencia,
 ): Promise<ResultadoDoDestino> {
   // Os dois ramos que ABREM card são novos (#2799): antes deles, contato sem
-  // negócio aberto não ganhava nada. Bloqueado ou anonimizado continua assim.
-  // Leitura que falha ou contato que não aparece: não abre (falha fechada).
+  // negócio aberto não ganhava nada.
   const { data: contato, error: contatoErr } = await deps.admin
     .from("contacts")
     .select("is_blocked, is_anonymized")

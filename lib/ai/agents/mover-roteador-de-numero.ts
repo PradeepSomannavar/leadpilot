@@ -1,22 +1,4 @@
-/**
- * #4340 (segunda metade) — o roteador acompanha a troca de número.
- *
- * O roteador é ancorado em `ai_routers.channel_session_id`. Quando o número é
- * arquivado e outro nasce, nada liga os dois: `channel_sessions` não guarda
- * "este substitui aquele", e publicar a versão do agente no número novo não diz
- * que o roteador deve seguir (um roteador tem N membros). Quem sabe que B
- * substitui A é o operador — e a tela de roteadores já denuncia o caso desde o
- * #4348. Esta função é o gesto explícito: mover o roteador INTEIRO (nome,
- * intenções, destinos, reserva) para o número novo, com cerca e com auditoria.
- *
- * Regras (todas provadas em `mover-roteador-de-numero.test.ts`):
- *   1. o número ATUAL tem de estar arquivado/ausente — esta porta não serve
- *      para trocar um número vivo de lugar;
- *   2. o número NOVO tem de ser da mesma organização, vivo e sem roteador;
- *   3. a linha é atualizada (o trigger da 0085 registra old/new) e o audit
- *      `ai.router_channel_moved` guarda "de X para Y" com quem moveu;
- *   4. repetir com o mesmo número é no-op, sem audit duplicado.
- */
+/** #4340 (segunda metade) — o roteador acompanha a troca de número. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";

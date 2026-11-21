@@ -1,51 +1,6 @@
 /**
  * CLIENTE DO SYSTEM ONE (Jev, da TypeSafe AI) — decisões tipadas com probabilidade
  * calibrada, no lugar de texto.
- *
- * ═══ POR QUE ISTO EXISTE, E POR QUE NÃO É UM `LanguageModel` ═══
- *
- * O seam de modelo (`lib/agent-engine/edge/llm/run-model-call.ts`) termina em
- * `generateText`, e o `ProviderRegistry` devolve `LanguageModel`. O Jev não gera
- * texto: ele recebe um estado e um mapa de perguntas tipadas e devolve valores com
- * probabilidade, todas as perguntas avaliadas numa passada. Fingir que é um
- * `LanguageModel` — um adaptador que traduzisse prompt livre em `questions` — seria
- * gambiarra: o prompt é texto e as perguntas exigem `criteria` estruturados.
- *
- * Por isso este módulo é um seam IRMÃO, não um provider a mais.
- *
- * ═══ NUNCA LANÇA ═══
- *
- * Toda decisão que passa por aqui tem um caminho atual do lado. Se este cliente
- * lançasse, cada call site precisaria lembrar de um try/catch, e o primeiro que
- * esquecesse derrubaria um turno de atendimento por causa de um fornecedor em early
- * access (v0.01 na data desta escrita). Devolvendo um resultado discriminado, o
- * compilador obriga quem chama a tratar a ausência — o fallback deixa de depender
- * de disciplina.
- *
- * ═══ DOIS EIXOS NA FALHA: `exigeAcao` E `defeitoNosso` ═══
- *
- * 429/529/5xx/rede/teto são indisponibilidade PASSAGEIRA: o fornecedor não
- * respondeu, o caminho atual assume sem barulho, e esperar resolve.
- *
- * O resto não passa sozinho, e silenciado junto vira degradação permanente e
- * invisível — tudo cai no caminho atual para sempre e ninguém percebe. Por isso
- * a falha carrega `exigeAcao`, e quem consome avisa quem pode agir:
- *
- *  - 401/403: a chave foi recusada. Ação do OPERADOR (trocar a chave), não
- *    defeito nosso.
- *  - 402 e todo 4xx que o fornecedor não documenta: crédito esgotado. O status
- *    de "sem crédito" NÃO é documentado (o contrato só diz que ele pode recusar
- *    gerar), então o que não é pergunta ruim nem limite de taxa conta como isso.
- *  - 400/422: pergunta MALFORMADA ou versão fixada aposentada — o único caso em
- *    que `defeitoNosso` também é verdadeiro.
- *
- * ═══ VALIDAÇÃO DA RESPOSTA ═══
- *
- * O fornecedor promete "zero type errors by construction". A promessa vale para o
- * modelo, não para a rede: proxy, página de erro em HTML e versão nova do contrato
- * chegam aqui do mesmo jeito. Confiar na promessa sem validar é o mesmo erro de
- * confiar em saída de LLM sem `zod` — e é o erro que este repo já pagou em sete
- * arquivos de parse defensivo.
  */
 import { z } from "zod";
 
@@ -55,16 +10,12 @@ import { basePadraoDaOrigem, MODELO_DA_TYPESAFE, modeloDaOrigem, ORIGEM_PADRAO, 
 
 /**
  * A base da API do fornecedor. O destino é intrínseco à ORIGEM (TypeSafe direto
- * ou via OpenRouter, `./origem`); a variável existe só para o dublê do e2e.
- * Vazio é ausente (`||`, não `??`): quem copia o `.env.example` recebe a
- * variável PRESENTE e vazia.
+ * ou via OpenRouter, `./origem`);
  */
 export function baseDaApiDoJev(origem: OrigemDoJev = ORIGEM_PADRAO): string {
   const configurada = (env.JEV_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
   if (configurada) return configurada;
   // Via OpenRouter a chave é a da CONVERSA, e ela vai para onde a conversa vai:
-  // com `OPENROUTER_BASE_URL` apontando para um gateway próprio, mandar essa
-  // chave para openrouter.ai entregaria a credencial a um host que não é o dela.
   if (origem === "openrouter") {
     const daConversa = (env.OPENROUTER_BASE_URL ?? "").trim().replace(/\/+$/, "").replace(/\/v1$/, "");
     if (daConversa) return daConversa;
@@ -74,14 +25,7 @@ export function baseDaApiDoJev(origem: OrigemDoJev = ORIGEM_PADRAO): string {
 
 /**
  * VERSÃO FIXADA, não o apelido `jev-latest`. O apelido anda sozinho quando o
- * fornecedor publica versão nova, e o limiar de passagem para humano foi
- * calibrado sobre esta — a régua se deslocaria sem deploy e sem rastro. O
- * próprio fornecedor recomenda fixar quando há limiar ajustado. Se ela for
- * aposentada, a API responde 400, que vira `contrato_invalido` com `exigeAcao`.
- *
- * É o nome do caminho TypeSafe DIRETO. Via OpenRouter o MESMO Jev responde por
- * `typesafe/jev-1.13` (`modeloDaOrigem`), porque lá o nome da TypeSafe devolve
- * `400 Model typesafe/jev-1.13.0 does not exist`.
+ * fornecedor publica versão nova, e o limiar de passagem para humano foi …
  */
 export const MODELO_DO_JEV = MODELO_DA_TYPESAFE;
 
@@ -159,8 +103,7 @@ export interface EntradaDaDecisao {
   tetoMs?: number;
   /**
    * De onde o Jev responde nesta chamada (`./origem`). Ausente é o caminho de
-   * sempre, TypeSafe direto — quem liga o Jev via OpenRouter passa `openrouter`,
-   * e a base e o nome do modelo mudam juntos.
+   * sempre, TypeSafe direto — quem liga o Jev via OpenRouter passa `openrouter` …
    */
   origem?: OrigemDoJev;
 }
@@ -173,9 +116,7 @@ export interface DependenciasDaDecisao {
 
 /**
  * O dreno de eventos roda os handlers EM SÉRIE, e o clima vem antes do aviso ao
- * atendente: cada milissegundo aqui atrasa a fila inteira. Medido do Brasil:
- * p50 361 ms, p95 ~561 ms. 1,5 s cobre a cauda com folga sem somar 3 s ao pior
- * caso de toda mensagem.
+ * atendente: cada milissegundo aqui atrasa a fila inteira.
  */
 export const TETO_PADRAO_MS = 1_500;
 
@@ -253,13 +194,7 @@ function retryAfterMs(res: Response): number | undefined {
   return Number.isNaN(data) ? undefined : Math.max(0, data - Date.now());
 }
 
-/**
- * Pergunta ao System One. **Nunca lança** — ver o cabeçalho.
- *
- * O `fetch` entra por injeção porque quem chama já traz o seu: em produção é o
- * `allowlistedFetch` do egress (a allowlist deriva da MESMA base, em `./ponto`),
- * e em teste é o dublê.
- */
+/** Pergunta ao System One. **Nunca lança** — ver o cabeçalho. */
 export async function decidir(
   entrada: EntradaDaDecisao,
   deps: DependenciasDaDecisao = {},
@@ -303,9 +238,7 @@ export async function decidir(
     }
 
     // Ler o corpo e interpretá-lo são falhas diferentes. A leitura que cai (abort
-    // pelo teto no meio do corpo) é indisponibilidade; um 200 com página HTML de
-    // proxy é resposta que o sistema não entende — e a frase de "costuma se
-    // resolver sozinho" seria falsa para ela.
+    // pelo teto no meio do corpo) é indisponibilidade;
     const texto = await res.text();
     const latenciaMs = Date.now() - inicio;
     const ilegivel = {
@@ -340,8 +273,7 @@ export async function decidir(
     };
   } catch {
     // Rede e abort por teto: indisponibilidade do ponto de vista de quem chama,
-    // e o caminho atual assume. O erro cru não sobe porque ele carrega URL e
-    // cabeçalho — e o cabeçalho tem a chave (regra 8).
+    // e o caminho atual assume.
     return {
       ok: false,
       motivo: "provedor_indisponivel",

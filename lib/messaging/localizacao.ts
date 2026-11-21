@@ -1,16 +1,4 @@
-/**
- * Localização compartilhada pelo cliente — a parte AGNÓSTICA.
- *
- * Quem vende com entrega pede o endereço, e o cliente, muitas vezes, manda o
- * pino do WhatsApp em vez de digitar: ele pode não ter número de casa, morar de
- * aluguel, ou simplesmente achar mais fácil. O pino É o endereço — mas só se
- * as coordenadas chegarem até quem entrega. Uma mensagem gravada só como
- * "📍 Location" não diz onde é, nem para o atendente, nem para o agente.
- *
- * Aqui mora o que vale para qualquer transporte: ler as coordenadas que o
- * canal gravou em `messages.metadata.location`, montar o link do mapa e o
- * corpo legível. COMO cada canal obtém as coordenadas mora na pasta dele.
- */
+/** Localização compartilhada pelo cliente — a parte AGNÓSTICA. */
 
 import { textoDoEnderecoAproximado, type EnderecoAproximado } from "@/lib/mapas/geocodificacao";
 
@@ -23,8 +11,7 @@ export interface Localizacao {
   endereco?: string | null;
   /**
    * Rua, cidade e região que o Google deu para as coordenadas, quando a
-   * organização cadastrou a chave de Mapas (`lib/mapas/credencial.ts`).
-   * APROXIMADO por natureza: quem lê confirma com o cliente.
+   * organização cadastrou a chave de Mapas (`lib/mapas/credencial.ts`). …
    */
   aproximado?: EnderecoAproximado | null;
 }
@@ -53,8 +40,7 @@ function texto(v: unknown): string | null {
 
 /**
  * Lê coordenadas de um objeto cru (payload do canal ou `metadata.location`).
- * Fora da faixa da Terra é `null`: um pino inválido que vira link leva o
- * entregador para o meio do oceano, e isso é pior que não ter pino.
+ * Fora da faixa da Terra é `null`:
  */
 export function lerLocalizacao(bruto: unknown): Localizacao | null {
   if (!bruto || typeof bruto !== "object") return null;
@@ -84,14 +70,7 @@ export function linkDoMapa(loc: Localizacao): string {
 
 /**
  * O `body` da mensagem de localização. É o que o agente lê e o que aparece na
- * prévia da lista de conversas — então leva o link, que é a parte útil, e o
- * nome/endereço quando houver. Sem palavra de idioma: o pino já diz o que é.
- *
- * O endereço aproximado sai marcado "(aprox.)" — a mesma abreviação em
- * português e em espanhol —, para o agente confirmar em vez de afirmar.
- * Os NOMES vêm no idioma da organização (`idiomaDaConsulta`); a marca, que é
- * gravada uma vez no corpo, é a mesma nos dois idiomas que o registro serve
- * hoje. Na tela, o cartão do pino a traduz para quem olha (`LocationCard`).
+ * prévia da lista de conversas — então leva o link, que é a parte útil, e o …
  */
 export function corpoDaLocalizacao(loc: Localizacao): string {
   const aproximado = loc.aproximado ? textoDoEnderecoAproximado(loc.aproximado) : "";

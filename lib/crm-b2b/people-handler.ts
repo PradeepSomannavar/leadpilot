@@ -51,8 +51,7 @@ export async function listPeopleHandler(
   if (people.length === 0) return { people };
 
   // Os e-mails da pessoa são o da ficha E os dos contatos ligados a ela
-  // (issue #3198): quem só tem e-mail no contato aparecia com "—" na lista.
-  // Leitura de apoio: se falhar, a lista sai só com o e-mail da ficha.
+  // (issue #3198):
   const { data: contatos } = await supabase
     .from("contacts")
     .select("person_id, email")
@@ -320,9 +319,7 @@ export async function linkContactToPersonHandler(
 
 /**
  * Desfaz o vínculo pessoa ↔ empresa (issue #3198). A policy
- * `company_people_delete` existia desde a 0448 com piso `manager` — o mesmo
- * de criar o vínculo —, faltava a rota. Apaga só a linha da tabela de junção:
- * a pessoa e a empresa continuam cadastradas.
+ * `company_people_delete` existia desde a 0448 com piso `manager` — o mesmo …
  */
 export async function unlinkCompanyPersonHandler(
   supabase: SB,
@@ -354,8 +351,7 @@ export async function unlinkCompanyPersonHandler(
 
 /**
  * A pessoa ligada a um contato, com as empresas dela (issue #3198) — o que a
- * ficha do contato mostra. `person: null` quando o contato ainda não foi
- * ligado (o caso de todo lead que chega pelo WhatsApp).
+ * ficha do contato mostra. `person:
  */
 export async function getContactPersonHandler(supabase: SB, ctx: HandlerCtx, contactId: string) {
   const { data: contact, error } = await supabase

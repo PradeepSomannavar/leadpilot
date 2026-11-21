@@ -1,26 +1,4 @@
-/**
- * Ler o estado de elegibilidade de uma conversa via `supabase-js` (service role).
- *
- * Espelho de `consulta-pg.ts` para os caminhos que NÃO têm um pool `pg` à mão —
- * o worker legado (`workers/ai-response-worker.ts`), o envio inline de texto fixo
- * do follow-up (`lib/followup/enviar-texto-fixo.ts`), o worker de sentimento e o
- * orquestrador de handoff do lado do CRM. TODOS têm de respeitar o MESMO gate
- * que o drain e o turno do agent-engine: nenhum caminho pode mandar mensagem de
- * IA para uma conversa que uma origem elegível não autorizou.
- *
- * A regra pura (`decidirElegibilidade`) e a normalização
- * (`montarEstadoDeElegibilidade`) são as mesmas dos dois lados — só o transporte
- * muda.
- *
- * ─── Fail-closed ───────────────────────────────────────────────────────────
- *
- * `decidirElegibilidadeDaConversaViaSupabase` DEVOLVE a decisão, ou `null` só
- * quando a conversa não existe. Erro de query VIRA EXCEÇÃO — e cada chamador
- * destes caminhos secundários trata exceção como "não responder" (fail-closed):
- * são caminhos de retaguarda, o caminho robusto é o do agent-engine, e um erro
- * ao ler `contacts.ai_authorized_at` quase sempre é schema pela metade (imagem
- * nova, baseline ainda não aplicado) — exatamente quando NÃO se quer a IA solta.
- */
+/** Ler o estado de elegibilidade de uma conversa via `supabase-js` (service role). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -89,8 +67,6 @@ export async function decidirElegibilidadeDaConversaViaSupabase(
     ttlMs: input.ttlMs,
   });
   // #3534: `contatoDaEquipe` viaja com a decisão. `contacts.tags` e
-  // `organizations.settings` já vêm no embed desta query, então a régua da
-  // equipe não custa leitura nova — e o medidor de clima, chamador daqui, passa
-  // a saber que a conversa é atendida E que não pode ser passada por clima.
+  // `organizations.settings` já vêm no embed desta query, então a régua da …
   return { ...decidirElegibilidade(estado), contatoDaEquipe: estado.contatoDaEquipe };
 }

@@ -1,27 +1,6 @@
 /**
  * CAMPANHA COM MODELO APROVADO — de onde sai cada variável, e o valor de cada
  * contato (issue #1330, fatia 4; migration 0710).
- *
- * ─── Por que existe ─────────────────────────────────────────────────────────
- *
- * Número oficial só aceita texto livre para quem escreveu nas últimas 24 horas,
- * e campanha fala com quem não escreveu. O corpo da campanha oficial é um modelo
- * aprovado, e a campanha guarda, por variável (`slotKey`: `"1"` no corpo,
- * `"header:1"` no cabeçalho, `"button0:1"` no link do botão), DE ONDE sai o
- * valor — nunca o valor. A preparação resolve contato a contato e congela o
- * resultado no destinatário (`campaign_recipients.variables.modelo`), como o
- * texto livre congela `rendered_body`.
- *
- * ─── A mesma régua do fluxo de follow-up ────────────────────────────────────
- *
- * As origens são as de `lib/channels/meta/variaveis-do-fluxo.ts` (nome, primeiro
- * nome, campo do negócio mais recente) mais uma que só a campanha precisa:
- * TEXTO FIXO — o mesmo para todos ("20% de desconto", o link da imagem do
- * cabeçalho, o sufixo do link do botão). Variável vazia neste contato não vira
- * parâmetro em branco: a pessoa sai da lista com `variavel_ausente`, como no
- * texto livre. Mandar "Olá !" é pior do que não mandar.
- *
- * Puro e sem I/O: a tela, a rota e a preparação importam daqui.
  */
 import { z } from "zod";
 
@@ -106,11 +85,7 @@ export function rotuloDaVariavel(slot: ParamSlot): string {
   }
 }
 
-/**
- * O que impede SALVAR o mapa — conferido antes de qualquer contato: variável sem
- * origem, origem que não serve para o tipo, texto fixo de mídia que não é link
- * público. Vazio = o mapa serve.
- */
+/** O que impede SALVAR o mapa — conferido antes de qualquer contato: */
 export function problemasDoMapa(contrato: TemplateContract, variaveis: VariaveisDaCampanha): string[] {
   const problemas: string[] = [];
   for (const slot of contrato.slots) {
@@ -192,11 +167,7 @@ export function camposDoNegocioUsados(variaveis: VariaveisDaCampanha): string[] 
   ];
 }
 
-/**
- * O texto que fica na conversa: cabeçalho + corpo com os valores DESTE contato.
- * É o que o agente lê no histórico quando o cliente responde — o marcador cru
- * (`{{1}}`) faria ele responder sem saber o que foi oferecido.
- */
+/** O texto que fica na conversa: cabeçalho + corpo com os valores DESTE contato. */
 export function textoDoModeloParaAConversa(
   definicao: { name: string; language: string; parameterFormat?: string | null; components: unknown },
   values: Record<string, string>,

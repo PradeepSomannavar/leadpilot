@@ -1,28 +1,4 @@
-/**
- * A QUEDA DO NÚMERO VIRA IMPORTAÇÃO SOZINHA (Spec 32, itens 2 e 4).
- *
- * Quando a conexão de WhatsApp cai por mais de alguns minutos e volta com QR
- * novo, as mensagens trocadas pelo celular nesse período não chegam ao CRM.
- * Este módulo acha essas quedas pelo `event_log` (o par de
- * `channel_session.status_changed`: saída de `WORKING`, volta a `WORKING`),
- * abre uma importação `aguardando` para cada uma, e a promove a `rodando` só
- * depois de conferir ao vivo que o número ainda é o mesmo.
- *
- * ─── Por que o disparo mora aqui e não num consumidor de evento ─────────────
- *
- * O evento nasce `done` na lista de "registro" (`fn_event_log_e_registro`):
- * ninguém consome. Ler o `event_log` a cada minuto, por organização, é o
- * caminho que não mexe no registro do banco. Por isso a janela de olhar para
- * trás é fixa (7 dias) e a garantia de "uma importação por queda" fica no
- * banco (`evento_de_saida_id`, índice único parcial), não na memória do cron.
- *
- * ─── Por que a janela começa 10 min ANTES da saída e termina NA volta ───────
- *
- * Os eventos podem vir da varredura de saúde, com até 5 min de atraso. A
- * janela termina no instante do evento de volta (`ate`), nunca depois: uma
- * mensagem ao vivo, gravada antes pela recuperação, faria o webhook achar a
- * repetida (23505) e não aplicar os efeitos nem chamar o agente.
- */
+/** A QUEDA DO NÚMERO VIRA IMPORTAÇÃO SOZINHA (Spec 32, itens 2 e 4). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -69,10 +45,6 @@ interface Evento {
 /**
  * Pura: recebe os eventos de status de UMA conexão em ordem de created_at e
  * devolve as quedas fechadas (saída seguida de volta).
- *
- * Saída sem volta fica de fora: ainda não há o que recuperar. Uma saída que
- * volta em menos de 5 min também fica de fora, e a saída pendente é descartada
- * para a próxima volta não casar com ela.
  */
 export function quedasDosEventos(
   eventos: Array<{ id: string; created_at: string; payload: Record<string, unknown> }>,
@@ -83,9 +55,7 @@ export function quedasDosEventos(
     if (saida === null) {
       if (ev.payload.from_status === "WORKING" && ev.payload.to_status !== "WORKING") {
         // O número de ANTES da queda é o que o gatilho gravou na saída. O
-        // `channel_sessions.phone_number` de agora não serve: a tela de Conexões
-        // o regrava quando outro aparelho é pareado, e a conferência compararia
-        // o número novo com ele mesmo.
+        // `channel_sessions.phone_number` de agora não serve:
         const numero = ev.payload.phone_number;
         saida = { id: ev.id, em: new Date(ev.created_at), numero: typeof numero === "string" && numero ? numero : null };
       }
@@ -142,8 +112,7 @@ function voltouHa(voltaEm: Date, agora: Date, janelaMs: number): boolean {
 
 /**
  * Para cada organização operante, acha as quedas fechadas recentes de conexões
- * WAHA ativas e abre UMA importação `aguardando` por queda. Com
- * "Guardar o histórico" desligado não há o que buscar: só avisa.
+ * WAHA ativas e abre UMA importação `aguardando` por queda.
  */
 export async function abrirRecuperacoesDasQuedas(admin: SupabaseClient, agora: Date): Promise<{ criadas: number }> {
   let criadas = 0;
@@ -255,8 +224,7 @@ async function abrirDaOrganizacao(admin: SupabaseClient, organizationId: string,
 
 /**
  * O número AO VIVO da conexão, ou `null` quando não dá para ler. `null` cobre
- * tudo o que não é confirmação: sem transporte, sem sessão, fora de `WORKING`
- * (onde o `me` do transporte pode ser do aparelho antigo, ver numero-observado).
+ * tudo o que não é confirmação:
  */
 async function numeroAoVivo(nomeNoCanal: string | null): Promise<string | null> {
   if (!nomeNoCanal) return null;
@@ -282,8 +250,7 @@ interface LinhaAguardando {
 
 /**
  * Antes de começar, confere ao vivo que o número da conexão é o mesmo da
- * queda. Igual: promove a `rodando`. Diferente: cancela e avisa. Ilegível:
- * segue esperando, e depois de 60 min cancela e avisa. Nunca começa sem confirmar.
+ * queda. Igual: promove a `rodando`. Diferente: cancela e avisa.
  */
 export async function prepararRecuperacoesAguardando(
   admin: SupabaseClient,

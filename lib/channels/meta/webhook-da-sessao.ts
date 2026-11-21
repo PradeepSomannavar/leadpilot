@@ -1,25 +1,4 @@
-/**
- * Registrar o webhook de uma sessão de canal oficial — o caso de uso, não a chamada.
- *
- * Fica separado de `webhook-override.ts` (que sabe FALAR com a Meta) pela mesma
- * divisão do resto do canal: aqui mora o que o CRM faz com a sessão — decifrar a
- * credencial, descobrir o verify token EM VIGOR (banco, com o `.env` de piso),
- * montar a URL e GRAVAR o desfecho; lá mora o POST na Graph API.
- *
- * ─── O desfecho é gravado, e a falha não desfaz a conexão ────────────────────
- * A conexão já funcionava sem este passo: o operador colava a URL à mão no painel
- * da Meta. Quem não colava seguia com um canal que envia e não recebe — o defeito
- * silencioso que a fatia F1 (#850) fecha. Por isso o desfecho vira COLUNA
- * (`meta_webhook_override_uri|erro|em`, migration 0311): a tela mostra "conectado,
- * webhook pendente: <motivo>" com botão de tentar de novo, em vez de dizer
- * "conectado" e deixar a descoberta para a primeira mensagem que nunca chega.
- *
- * ─── Banco sem a migration 0311 não mente nem quebra ────────────────────────
- * Aplicar migration é passo SEPARADO do deploy neste projeto. Se a coluna não
- * existir, a gravação do desfecho falha com o nome dela na mensagem e é tratada
- * como ausência de schema (log de aviso), não como erro de produto: o desfecho
- * ainda volta para a resposta da rota, que é onde o operador o vê.
- */
+/** Registrar o webhook de uma sessão de canal oficial — o caso de uso, não a chamada. */
 import { appDaMeta } from "@/lib/channels/meta/app";
 import {
   registrarWebhookDoNumero,
@@ -89,8 +68,7 @@ export async function registrarWebhookDaSessao(input: {
   const token = await decryptWebhookSecret(input.admin, input.tokenCifrado);
   if (!token) {
     // Cifra indisponível ou ciphertext ilegível: sem token não há como falar com a
-    // Meta em nome desta sessão. Dizer "credencial ilegível" é diferente de "a Meta
-    // recusou" — o operador troca a credencial no primeiro caso e o app no segundo.
+    // Meta em nome desta sessão.
     const desfecho: DesfechoDoWebhookDaSessao = {
       registrado: false,
       url: null,
@@ -104,8 +82,7 @@ export async function registrarWebhookDaSessao(input: {
   const app = await appDaMeta();
   if (!app.verifyToken) {
     // O verify token é o que a Meta repete no handshake: sem ele o override até
-    // registraria, e o GET de verificação responderia 403 — webhook registrado e
-    // nunca aceito, que é pior que webhook não registrado.
+    // registraria, e o GET de verificação responderia 403 — webhook registrado e …
     const desfecho: DesfechoDoWebhookDaSessao = {
       registrado: false,
       url: null,

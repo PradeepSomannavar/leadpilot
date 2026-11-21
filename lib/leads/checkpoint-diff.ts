@@ -18,18 +18,7 @@ export interface CheckpointDiff {
   reason: string;
 }
 
-/**
- * Diff, nunca snapshot.
- *
- * O agente grava um checkpoint por turno. Emitir atividade a cada checkpoint
- * encheria a timeline com "a IA pensou" quarenta vezes e enterraria a única
- * linha que muda o que alguém faria a seguir. Então só entra o que ACRESCENTA
- * objeção ou compromisso, ou o que MUDA a próxima ação.
- *
- * Fica de fora de propósito: `rolling_summary` reescrito (a IA resumindo de
- * novo não é fato novo), repetição do mesmo compromisso, e o checkpoint que só
- * confirma o estado anterior.
- */
+/** Diff, nunca snapshot. */
 export function diffCheckpoint(
   anterior: CheckpointContent | null,
   atual: CheckpointContent,

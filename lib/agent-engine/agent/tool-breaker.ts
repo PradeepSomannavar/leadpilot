@@ -1,23 +1,6 @@
 /**
  * Circuit breaker de tools do agente (F2-15) — port em TS do padrão
- * `tool_guardrails.py` do Hermes (blueprint D2 item 2.1): defesa determinística
- * contra o failure mode nº 1 de agentes unattended, o loop de repetição.
- *
- * Assinatura de chamada = (tool, sha256(args canônicos — JSON com chaves
- * ordenadas)). Três modos, todos com thresholds em knob (env TOOL_BREAKER_*):
- *   - exact_failure: MESMA tool + MESMOS args falhando → warn (aviso anexado ao
- *     resultado) → block (a chamada NÃO executa; resultado sintético de erro);
- *   - same_tool_failure: MESMA tool falhando com args DIFERENTES → warn → halt
- *     (todas as chamadas seguintes DESSA tool no run são bloqueadas);
- *   - idempotent_no_progress: tool READ-ONLY devolvendo o MESMO hash de resultado
- *     repetidamente → warn → block. Tools MUTANTES ficam FORA deste modo por
- *     registro EXPLÍCITO (`readOnlyTools`), nunca por heurística.
- *
- * Escopo do estado: POR RUN — o wrapper é criado dentro do closure do handler
- * (sessão fresca por job); entre runs a fila/attempts já protege. Nada persiste.
- * "Falha" segue a convenção do repo: resultado de tool com `ok === false` (as
- * tools do run nunca lançam — erro vira mensagem de ensino). PII: args/resultados
- * NUNCA vão a log — só o hash e contadores.
+ * `tool_guardrails.py` do Hermes (blueprint D2 item 2.1):
  */
 import { createHash } from 'node:crypto';
 
@@ -54,8 +37,7 @@ export interface ToolBreakerOptions {
 
 /**
  * Registro EXPLÍCITO das tools do run SEM efeito colateral — só elas entram no
- * modo idempotent_no_progress do breaker (F2-15). send_message e
- * update_lead_state são MUTANTES e ficam fora por construção, não por heurística.
+ * modo idempotent_no_progress do breaker (F2-15).
  */
 export const READ_ONLY_TOOLS = [
   'get_lead_context',
@@ -65,8 +47,7 @@ export const READ_ONLY_TOOLS = [
   'ler_documento',
   'read_skill_reference',
   // As tools do banco externo (Fase 5). São leitura pura — montam SELECT em
-  // transação somente-leitura — então o modo no_progress do breaker pode
-  // detectar a repetição idêntica sem confundir com mutação.
+  // transação somente-leitura — então o modo no_progress do breaker pode …
   'crm_describe_external_data',
   'crm_query_external_data',
 ] as const;

@@ -1,37 +1,4 @@
-/**
- * A configuração da INSTALAÇÃO: banco primeiro, `.env` como piso.
- *
- * Este é o único módulo que fala com `public.platform_config`. A regra de quem
- * vence e de quando o `.env` promove mora em `config-resolve.ts`, puro e
- * testável sem Postgres.
- *
- * ── Por que NÃO há memo aqui (e a marca tem) ─────────────────────────────────
- *
- * `lib/branding/instalacao.ts` mantém memo de processo com TTL, e o cabeçalho
- * dele documenta o preço: guarda de geração contra a leitura em voo que
- * ressuscita o valor pré-escrita, `"erro"` obrigado a ficar FORA do memo para
- * uma falha de transporte não virar fato por um TTL inteiro, e um bug medido no
- * CI em que a tela negava o logo por 19,6s ATRÁS DE UM TOAST VERDE.
- *
- * Aquele memo se paga porque a marca é lida em `app/layout.tsx` — toda tela,
- * todo render. Credencial não: ela é lida quando alguém vai USAR a credencial
- * (chamar a IA, mandar mensagem), que é caminho de rede, não de render. E o
- * `worker` é um SEGUNDO processo, que nunca veria a invalidação do `app`: com
- * memo, trocar a chave pela tela deixaria o worker usando a antiga até alguém
- * reiniciar o servidor — sem erro e sem aviso, com a tela dizendo "salvo".
- *
- * Então lemos do banco no momento do uso, que é o que `resolveOrgLlmConfig` já
- * faz para a configuração de IA por organização ("trocar modelo/provider é
- * UPDATE na config, sem restart nem deploy"). Se algum dia isto virar hot path,
- * mede-se e resolve-se então — com a evidência na mão, não por antecipação.
- *
- * ── Nada aqui lança ──────────────────────────────────────────────────────────
- *
- * Mesmo contrato do resolvedor da marca: "o banco não falou" degrada para o
- * `.env`, com aviso no log. Uma exceção neste caminho seria 500 na tela onde
- * alguém corrigiria o que quebrou. Falha fechada na AÇÃO (não grava sem cifra),
- * aberta na INFORMAÇÃO (a tela abre e diz o que falta).
- */
+/** A configuração da INSTALAÇÃO: banco primeiro, `.env` como piso. */
 import { byteaToBuffer, bufToBytea, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -39,12 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { precisaSemear, resolver, type EstadoDaLinha, type Fonte } from "./config-resolve";
 
 // ⚠️ O nome da tabela é escrito por EXTENSO em cada `.from()`, e não numa
-// constante, de propósito. `tests/invariants/on-conflict-aponta-para-constraint-real.test.ts`
-// varre cada `onConflict` e resolve a tabela pelo `.from("<literal>")` mais
-// próximo acima — `.from(variavel)` fica NÃO-RESOLVIDO e reprova. A varredura
-// existe para garantir que todo `onConflict` aponte para uma constraint que
-// existe de verdade; uma constante aqui a cega, e o custo de cegá-la é maior que
-// o de repetir a string três vezes.
+// constante, de propósito.
 
 /** O que a linha traz do banco. O envelope só é aberto aqui dentro. */
 interface LinhaCrua {
@@ -63,14 +25,7 @@ export interface ValorDaInstalacao {
   readonly fonte: Fonte;
 }
 
-/**
- * O que a TELA pode ver. Note o que não está aqui: o valor.
- *
- * `lib/crypto/aes_gcm.ts` escreve a regra no topo — o plaintext nunca é logado,
- * persistido em claro nem devolvido em resposta; só o `last4` é exposto. A
- * credencial do Google (0201) já provou que dá para operar assim: quem configura
- * confere pelos últimos quatro caracteres e substitui quando quer trocar.
- */
+/** O que a TELA pode ver. Note o que não está aqui: o valor. */
 export interface EstadoParaTela {
   readonly chave: string;
   readonly fonte: Fonte;
@@ -98,11 +53,6 @@ function aviso(chave: string, o_que: string, erro: unknown) {
 /**
  * Abre o envelope. Devolve `null` — nunca lança — quando a chave de cifra não
  * está configurada ou o envelope não abre.
- *
- * Os dois casos degradam igual de propósito: para quem opera a VPS, "a chave
- * `AI_CRED_AES_KEY` sumiu do `.env`" e "este envelope foi cifrado com outra
- * chave" têm o mesmo remédio — repor a chave certa —, e nenhum dos dois pode
- * derrubar a tela que mostra o problema.
  */
 function abrirEnvelope(linha: LinhaCrua): string | null {
   if (!linha.ciphertext || !linha.iv || !linha.tag) return null;
@@ -163,9 +113,7 @@ export async function valorDaInstalacao(chave: string): Promise<ValorDaInstalaca
   return resolver(linha ? emClaro(linha) : null, doAmbiente(chave));
 }
 
-/**
- * O estado de uma chave para a tela — sem nunca devolver segredo.
- */
+/** O estado de uma chave para a tela — sem nunca devolver segredo. */
 export async function estadoParaTela(
   chave: string,
   ehSegredo: boolean,
@@ -190,10 +138,6 @@ export type ResultadoDaEscrita =
 /**
  * Grava pela tela. Zera `semeado_do_env` — a partir daqui o `.env` não
  * sobrescreve mais, inclusive se o valor for apagado depois.
- *
- * Falha FECHADA: sem chave de cifra, não grava e diz por quê. Gravar um segredo
- * em claro porque a cifra não estava disponível seria o pior desfecho possível,
- * e é o que a rota do Google já recusa.
  */
 export async function gravarPelaTela(
   chave: string,
@@ -233,8 +177,7 @@ export async function gravarPelaTela(
 
   try {
     // `upsert` e nunca `update`: a linha pode não existir ainda, e um `update`
-    // que casa zero linhas devolve sucesso sem ter escrito nada — armadilha que
-    // este projeto já pagou em `organizations`.
+    // que casa zero linhas devolve sucesso sem ter escrito nada — armadilha que …
     const { error } = await createAdminClient().from("platform_config").upsert(linha, { onConflict: "chave" });
     if (error) return { ok: false, motivo: "banco_recusou", detalhe: error.message };
     return { ok: true };
@@ -267,13 +210,7 @@ export async function voltarAoAmbiente(chave: string): Promise<ResultadoDaEscrit
 
 /**
  * Grava SÓ se a chave ainda não tem linha, e devolve o valor que ficou — o
- * gravado agora ou o que outra escrita pôs antes. É para o valor que o próprio
- * sistema gera uma vez (o segredo de um webhook da instalação): duas primeiras
- * gravações simultâneas com `gravarPelaTela` deixariam vencer a última, e o
- * provedor assinaria com o segredo da outra.
- *
- * `null` quando nada ficou: sem chave de cifra (falha fechada, como a da tela)
- * ou banco que recusou.
+ * gravado agora ou o que outra escrita pôs antes.
  */
 export async function gravarSeAusente(
   chave: string,

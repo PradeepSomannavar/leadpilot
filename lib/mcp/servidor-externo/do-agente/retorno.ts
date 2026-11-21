@@ -1,18 +1,6 @@
 /**
  * A ida e a volta do NAVEGADOR do contato no OAuth por contato — o miolo das
- * duas rotas públicas (`/api/v1/mcp-oauth/iniciar/<state>` e
- * `/api/v1/mcp-oauth/callback/<servidor_id>`), sem `NextRequest`, para o teste
- * exercitar.
- *
- * ── Por que as rotas são públicas e o que as protege ─────────────────────────
- *
- * Quem chega é o navegador do CONTATO (cliente final), que nunca teve sessão
- * nossa. A autoridade inteira vem do `state`: 256 bits gerados no servidor,
- * gravados em `mcp_oauth_pedidos` amarrados a organização, servidor, contato e
- * conversa, de USO ÚNICO e com validade de 10 minutos. Nada do que chega na
- * URL escolhe organização, servidor ou contato — tudo é lido da linha do
- * pedido. O `code` só vira token com o `code_verifier` cifrado daquela linha.
- * O servidor da URL do callback só serve para CONFERIR: tem de ser o do pedido.
+ * duas rotas públicas (`/api/v1/mcp-oauth/iniciar/<state>` e …
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -61,8 +49,7 @@ function emissorNormalizado(u: string): string {
 
 /**
  * A conversa do pedido já encerrou? Então a credencial nasce com a revogação
- * que o gatilho do encerramento teria agendado (agora + retenção) — o gatilho
- * só alcança credencial que já existia na hora em que a conversa fechou.
+ * que o gatilho do encerramento teria agendado (agora + retenção) — o gatilho …
  */
 async function revogacaoDaConversaEncerrada(
   supabase: SupabaseClient,
@@ -84,15 +71,7 @@ async function revogacaoDaConversaEncerrada(
 
 /**
  * A volta. Ordem que importa:
- * 1. consome o `state` (UPDATE condicional) ANTES de qualquer outra coisa —
- *    reuso, expirado ou inexistente param aqui, sem gravar nada;
- * 2. o servidor do endereço de retorno tem de ser o do pedido, e o `iss`
- *    (RFC 9207), quando vem, o emissor dele — senão o `code` é de outro
- *    authorization server e não vai ao `token_endpoint` deste;
- * 3. `error=` do authorization server (o contato negou) só é aceito depois de
- *    consumir, para o mesmo `state` não ser reaproveitado com um `code` depois;
- * 4. troca `code` + `code_verifier` (+ `resource`) no `token_endpoint`;
- * 5. grava a credencial cifrada — substituindo e revogando a anterior.
+ * 1. consome o `state` (UPDATE condicional) ANTES de qualquer outra coisa …
  */
 export async function processarRetorno(
   supabase: SupabaseClient,

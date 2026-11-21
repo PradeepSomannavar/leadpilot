@@ -1,40 +1,4 @@
-/**
- * Exportar e importar um fluxo como ARQUIVO — o mesmo fluxo em outra conta.
- *
- * ═══ Por que existe ═════════════════════════════════════════════════════════
- *
- * Montar um fluxo no canvas é delicado: uma aresta solta, um ramo sem saída, e
- * o "Publicar" recusa. Quem acertou um fluxo numa organização tinha de redesenhá-lo
- * nó a nó em outra — ou na mesma instalação depois de um teste. O arquivo leva o
- * fluxo inteiro (grafo, gatilho e política de handoff) e volta como RASCUNHO.
- *
- * ═══ O que o arquivo NÃO carrega ════════════════════════════════════════════
- *
- * Inscrições, versões publicadas, vínculo com agente e o estado `active`. A
- * importação nunca publica: o fluxo importado nasce `draft`, e só manda mensagem
- * depois de passar pelo mesmo `validate-publish` de qualquer fluxo desenhado à mão.
- * Importar é o caminho do DUPLICAR (`[id]/duplicate`), vindo de fora.
- *
- * ═══ O problema dos ids — e a regra ════════════════════════════════════════
- *
- * O grafo aponta para linhas da organização por `uuid`: a etapa do `move_lead`, a
- * etapa de uma condição `lead_stage`, o modelo de mensagem do `action`, a pessoa
- * da tarefa interna, o próximo roteiro do `end`, a etapa do gatilho. Em outra
- * organização esses ids não existem.
- *
- * Por isso o arquivo leva, ao lado do grafo, o NOME de cada coisa referenciada
- * (`references`). Ao importar, cada id é conferido contra a organização ativa:
- *
- *   1. o id existe aqui → fica como está (importar na mesma conta);
- *   2. não existe, mas o nome casa com UMA linha daqui → troca pelo id daqui;
- *   3. não casa → o campo fica vazio (ou volta ao valor neutro) e vira PENDÊNCIA,
- *      dita na tela, para a pessoa escolher antes de publicar.
- *
- * O caso 3 nunca "chuta": nome que casa com duas etapas também é pendência. E
- * nada aqui inventa conteúdo — um modelo de mensagem que não existe não vira texto.
- *
- * Este arquivo é PURO: quem lê o banco é a rota, que entrega o `ContextoDaConta`.
- */
+/** Exportar e importar um fluxo como ARQUIVO — o mesmo fluxo em outra conta. */
 import { z } from "zod";
 
 import { triggerConfigSchema, FOLLOWUP_FLOW_SURFACES, type TriggerConfig } from "./api-schemas";
@@ -58,8 +22,7 @@ const nomesSchema = z.record(z.string().uuid(), z.string().min(1).max(200));
 
 /**
  * O que acompanha o grafo para a importação conseguir achar a coisa certa em
- * outra conta. Tudo opcional: um arquivo escrito à mão (ou por uma IA) sem esta
- * seção é válido — as referências viram pendência em vez de remapeamento.
+ * outra conta. Tudo opcional:
  */
 export const referenciasSchema = z.strictObject({
   /** id → «Etapa · Funil», o mesmo rótulo que a tela mostra. */
@@ -190,8 +153,7 @@ function mapaParaRegistro(
 
 /**
  * Monta o arquivo. O gatilho que não parseia (jsonb escrito por fora) sai como
- * `manual` — exportar um gatilho que a importação recusaria entregaria um
- * arquivo que não volta.
+ * `manual` — exportar um gatilho que a importação recusaria entregaria um …
  */
 export function montarArquivoDeFluxo(
   fluxo: FluxoParaExportar,
@@ -272,8 +234,7 @@ export type CodigoDaPendencia =
 
 /**
  * Uma coisa que a pessoa precisa saber depois da importação. `bloqueia` = o fluxo
- * não pode ir ao ar sem ela resolver (a própria publicação recusa ou o envio
- * falharia); `false` = foi resolvido sozinho e só está sendo avisado.
+ * não pode ir ao ar sem ela resolver (a própria publicação recusa ou o envio …
  */
 export interface Pendencia {
   codigo: CodigoDaPendencia;
@@ -292,8 +253,7 @@ export interface ResultadoDaImportacao {
 
 /**
  * Acha a linha daqui que corresponde a um id de fora. `null` = não há UMA só.
- * Compara sem acento e sem caixa: «Proposta Enviada» e «proposta enviada» são
- * a mesma etapa para quem as criou, e nenhuma organização tem as duas.
+ * Compara sem acento e sem caixa:
  */
 function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
@@ -331,8 +291,7 @@ function resolver(
 
 /**
  * Confere cada referência do arquivo contra a conta e devolve o grafo PRONTO para
- * gravar como rascunho, mais o que a pessoa precisa saber. Nunca lança: o arquivo
- * já foi validado pelo `arquivoDeFluxoSchema`, e o que sobra aqui é decisão.
+ * gravar como rascunho, mais o que a pessoa precisa saber. Nunca lança:
  */
 export function reconciliarComAConta(
   arquivo: ArquivoDeFluxo,
@@ -417,8 +376,7 @@ export function reconciliarComAConta(
             return { ...node, config: { ...node.config, template_id: r.id } };
           }
           // O modo `template` exige um id (uuid) — não há "vazio" válido. Fica o
-          // de fora, e a pendência BLOQUEIA: a publicação também recusaria
-          // (`modelo_inexistente`), mas esta tela avisa antes de o fluxo existir.
+          // de fora, e a pendência BLOQUEIA:
           pendencias.push({
             codigo: "modelo_nao_encontrado",
             bloqueia: true,
@@ -574,13 +532,7 @@ const LOCALE_DO_ZOD: Record<Idioma, () => { localeError: z.core.$ZodErrorMap }> 
 
 /**
  * O idioma das mensagens GENÉRICAS do Zod numa leitura
- * (`schema.safeParse(x, zodNoIdioma(idioma))`). Sem isto a lista de problemas
- * saía em inglês («Invalid UUID») para quem lê em português ou espanhol. As
- * frases são as dos locales que o próprio Zod traz.
- *
- * Mensagem escrita no schema vence o locale e sai como está: em `graph-schema.ts`
- * parte delas é inglês («min_ms must be <= max_ms») e parte é português, que
- * quem lê em espanhol recebe em português.
+ * (`schema.safeParse(x, zodNoIdioma(idioma))`).
  */
 export function zodNoIdioma(idioma: Idioma): { error: z.core.$ZodErrorMap } {
   // ponytail: locale `pt` do Zod é português de Portugal («Demasiado pequeno»); troque por mapa próprio se alguém tropeçar.
@@ -589,9 +541,7 @@ export function zodNoIdioma(idioma: Idioma): { error: z.core.$ZodErrorMap } {
 
 /**
  * Os problemas de um arquivo recusado, um por linha, com o caminho até o campo
- * («flow.graph.nodes.3.config.duration_ms: …»). É o que a tela mostra — o
- * `flatten()` do Zod perde o caminho dos nós, que é justamente o que a pessoa
- * precisa para achar o erro num arquivo de 200 linhas.
+ * («flow.graph.nodes.3.config.duration_ms: …»).
  */
 export function problemasDoArquivo(erro: z.ZodError, limite = 20): string[] {
   return erro.issues.slice(0, limite).map((issue) => {

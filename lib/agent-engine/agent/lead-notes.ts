@@ -1,27 +1,6 @@
 /**
  * lead_notes — memória durável por lead (F3-05; migration 0015; blueprint órgão 2, a
- * inversão 1:N). O modelo escreve notas via a tool `save_lead_note`; o ÍNDICE (só as
- * headlines + id, curto) é sempre injetado no SUFIXO do prompt de abertura (após o
- * prefixo cacheável F2-17 — como o bloco temporal da F3-03), com ORÇAMENTO FIXO de
- * tokens (knob LEAD_NOTES_INDEX_MAX_TOKENS). O CORPO vem sob demanda pela tool
- * `get_lead_note`, jamais no índice.
- *
- * lead_id é chave de 1ª classe: TODA query filtra (tenant_id, lead_id) de fonte
- * confiável (row do job, nunca do payload — regra dura nº 1). Nota de um lead NUNCA
- * aparece em run de outro.
- *
- * Hard cap (padrão Hermes de tool_guardrails, blueprint 2.1): o orçamento morde na
- * ESCRITA — save_lead_note recusa a nota que faria o índice estourar e devolve um erro
- * de ENSINO pt-br pedindo CURADORIA (consolide via supersedes ou remova notas antigas).
- * Assim o índice injetado cabe no orçamento POR CONSTRUÇÃO — nunca truncado em silêncio.
- * A consolidação é actionable: save_lead_note aceita `supersedes` (ids que o modelo viu
- * no índice) e os remove na MESMA transação do insert (o orçamento é medido no estado
- * pós-supersede — substituir N notas por 1 alivia o cap de verdade).
- *
- * Disciplina de payload espelhada de update_lead_state (F2-10)/schedule_followup (F3-02):
- * whitelist .strict() + guard de prototype pollution ANTES do parse; campo extra/forjado
- * vira ENSINO, nunca strip silencioso. PII: as notas VÃO ao prompt (é o ponto — memória
- * do lead), mas o corpo/headline NUNCA entram em log estruturado nem em mensagem de erro.
+ * inversão 1:N). O modelo escreve notas via a tool `save_lead_note`;
  */
 import { z } from 'zod';
 
@@ -113,9 +92,7 @@ export async function getLeadNoteBody(
 
 /**
  * Bloco do ritual de abertura com o índice das notas (SUFIXO — nunca no prefixo
- * cacheável). O orçamento é imposto na ESCRITA, então o índice cabe por construção; a
- * checagem aqui é backstop defensivo (ex.: knob reduzido entre runs): se ainda assim
- * estourar, NÃO trunca — injeta tudo e prepende um aviso de curadoria (padrão Hermes).
+ * cacheável). O orçamento é imposto na ESCRITA, então o índice cabe por
  */
 export async function buildNotesIndexBlock(
   db: Queryable,
@@ -143,11 +120,7 @@ ${rendered}`
 
 /**
  * Aplica um save_lead_note: valida whitelist, remove as notas de `supersedes` e insere a
- * nova — atômico (CTE). O orçamento do índice é medido no estado PÓS-operação; estouro →
- * ENSINO pedindo curadoria, SEM gravar nada (hard cap). Idempotência de escrita não se
- * aplica (cada save é uma nota nova, por design); o retry do run re-executa o turno e o
- * modelo decide de novo. ponytail: read-then-write sem lock — a fila tem lane por lead
- * (F2-03), turnos do mesmo lead nunca correm em paralelo.
+ * nova — atômico (CTE). O orçamento do índice é medido no estado PÓS-operação;
  */
 export async function applySaveLeadNote(
   db: Queryable,
@@ -167,14 +140,10 @@ export async function applySaveLeadNote(
   const superseded = new Set(input.supersedes ?? []);
 
   // Índice que RESULTARIA: notas atuais menos as substituídas, mais a nova headline.
-  // toDelete = interseção com as notas REAIS deste lead (ids vindos do DB, uuids
-  // válidos + já escopados por tenant/lead) — id forjado/de outro lead vira no-op, nunca
-  // erro de cast nem deleção cruzada.
   const current = await getLeadNotesIndex(db, ids.tenantId, ids.leadId);
   const toDelete = current.filter((e) => superseded.has(e.id)).map((e) => e.id);
   // Placeholder do MESMO comprimento de um uuid (36) para a nota nova: o custo estimado
-  // na escrita bate com o render de leitura (id real), então "cabe no orçamento" no save
-  // ⇒ cabe no índice injetado — a invariante do hard cap não vaza por sub-contagem.
+  // na escrita bate com o render de leitura (id real), então "cabe no orçamento" no save …
   const wouldBe: LeadNoteIndexEntry[] = [
     ...current.filter((e) => !superseded.has(e.id)),
     { id: '00000000-0000-0000-0000-000000000000', headline: input.headline },

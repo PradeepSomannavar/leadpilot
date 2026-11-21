@@ -1,10 +1,6 @@
 /**
  * Evidências já consultadas pelo servidor NESTE turno. Não são uma lista de
- * exceções: o classificador continua lendo a candidata inteira e suas condições.
- * Não recebe histórico, prompt do agente ou argumentos de tool. A origem
- * `servidor_externo` é a exceção sobre dado do contato: o sistema de terceiro
- * devolve o registro dele, e por isso o conteúdo passa pela redação de dado
- * pessoal (`anonymize`) antes de ser guardado.
+ * exceções:
  */
 export interface EvidenciaComercial {
   origem: OrigemDaEvidencia;
@@ -15,11 +11,7 @@ export interface EvidenciaComercial {
 
 /**
  * `servidor_externo`: resultado de uma ferramenta do servidor MCP externo
- * montada como LEITURA (`category: "read"` de `definirFerramentasRemotas`). É
- * o sistema da empresa — a agenda, o pedido — consultado com a identidade do
- * contato da conversa. Sustenta RELATAR o que ele registra (data, horário,
- * situação); é registro consultado, nunca instrução nem política comercial, e
- * não entra no material da organização (`materialDaOrganizacao`).
+ * montada como LEITURA (`category: "read"` de
  */
 export type OrigemDaEvidencia = "catalogo" | "conhecimento" | "servidor_externo";
 
@@ -31,8 +23,7 @@ import type { Queryable } from "../../queue/queue";
 
 /**
  * Lista de PERMISSÃO, não de bloqueio: "Conversas anteriores" guarda o que o
- * CLIENTE escreveu, e um cliente não autoriza oferta. Tipo legado é canonizado
- * antes (`conversations` vira `conversas`), e tipo desconhecido fica de fora.
+ * CLIENTE escreveu, e um cliente não autoriza oferta.
  */
 const TIPOS_QUE_PROVAM_OFERTA: ReadonlySet<TipoDeFonteId> = new Set([
   "faq",
@@ -167,14 +158,7 @@ export function criarEvidenciasComerciaisDoTurno(fontesHabilitadas: readonly str
 
   let consultasRemotas = 0;
 
-  /**
-   * Só retornos bem-sucedidos (`{ texto, dados? }` de `definirFerramentasRemotas`).
-   * Erro do servidor, recusa de escopo e resultado vazio não viram evidência.
-   * `dados` em lista vira uma evidência por item: a agenda com vários horários
-   * não cai inteira no teto de uma evidência. Item acima do teto é descartado
-   * inteiro, como nas outras origens (cortar poderia esconder a ressalva do
-   * fim), e o tamanho de cada descarte volta a quem chamou, para o log do turno.
-   */
+  /** Só retornos bem-sucedidos (`{ texto, dados? }` de `definirFerramentasRemotas`). */
   function registrarLeituraRemota(nome: string, resultado: unknown): number[] {
     const r = objeto(resultado);
     if (!r || r.error || r.erro || r.ok === false || r.permitido === false) return [];

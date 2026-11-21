@@ -8,17 +8,7 @@ import {
 } from "@/lib/leads/campos-exigidos";
 import { decideMotivoDaPerda, recusaDeMotivoDaPerdaPeloBanco } from "@/lib/leads/motivo-da-perda";
 
-/**
- * O funil do AGENTE movendo o card no funil do TENANT (wave 8, cenários 25/26).
- *
- * O agente pensa em sete passos fixos (`lead_state.stage`); o tenant nomeia os
- * dele — "Avaliação" numa clínica, "Aguardando pagamento" num e-commerce. A
- * ponte é `crm_stages.agent_stage_hint` (migration 0084).
- *
- * ⚠️ ESTE ARQUIVO NÃO ADIVINHA NADA. As três respostas possíveis são mover,
- * não mover, ou não ter para onde — e a terceira é um estado legítimo do
- * produto, não um erro a contornar.
- */
+/** O funil do AGENTE movendo o card no funil do TENANT (wave 8, cenários 25/26). */
 
 /** O que o resolvedor sabe de cada estágio do pipeline. */
 export interface EstagioCandidato {
@@ -26,15 +16,7 @@ export interface EstagioCandidato {
   name: string;
   agent_stage_hint: string | null;
   is_archived: boolean;
-  /**
-   * Esta etapa FECHA o negócio como perda (`crm_stages.is_lost`)?
-   *
-   * Opcional porque `false` e ausente respondem a mesma coisa — "não é etapa de
-   * perda" — e um candidato montado à mão (teste, chamador novo) não tem por que
-   * carregar a coluna. Quem lê do banco SEMPRE carrega (o select de
-   * `sincronizaEstagioDoAgente` inclui `is_lost`), e é a coluna do banco que
-   * decide — nunca o NOME da etapa, que é do tenant e muda.
-   */
+  /** Esta etapa FECHA o negócio como perda (`crm_stages.is_lost`)? */
   is_lost?: boolean | null;
 }
 
@@ -87,19 +69,7 @@ export type DestinoDoAgente =
    */
   | { move: false; motivo: "perda_sem_motivo"; passo: string; stageName: string };
 
-/**
- * Para onde o negócio vai quando o agente avança para `passo`.
- *
- * ⚠️ NÃO TRATA AMBIGUIDADE, e isso é deliberado: `uniq_crm_stages_pipeline_hint`
- * (0084) torna dois estágios com o mesmo hint IMPOSSÍVEIS no banco. Tratar aqui
- * seria proteger contra um estado que não pode existir — e, pior, faria alguém
- * acreditar que pode. A recusa mora na CONFIGURAÇÃO, onde chega a quem
- * configurou e ensina; recusa no uso chegaria a um terceiro, meses depois, sem
- * contexto nenhum.
- *
- * Estágio ARQUIVADO não é destino: ele é histórico, e mandar um negócio vivo
- * para lá o esconderia do board.
- */
+/** Para onde o negócio vai quando o agente avança para `passo`. */
 export function resolveDestinoDoAgente(
   estagios: EstagioCandidato[],
   passo: string,
@@ -109,8 +79,7 @@ export function resolveDestinoDoAgente(
   if (!alvo) return { move: false, motivo: "sem_mapeamento", passo };
   if (alvo.id === estagioAtualId) return { move: false, motivo: "ja_esta_la", passo };
   // A decisão é a MESMA função do arrasto e do lote (issue #917) — sem motivo e
-  // SEM `motivoAtual`: o agente não manda motivo, e o que está na linha é o da
-  // perda anterior de um negócio reaberto (ver `perda_sem_motivo` acima).
+  // SEM `motivoAtual`:
   const veredito = decideMotivoDaPerda({ etapaDeDestino: alvo });
   // O NOME viaja com a recusa (issue #3148): o aviso da Central diz ao dono a
   // etapa do FUNIL dele, não o passo interno que o agente usou para chegar aqui.
@@ -118,21 +87,12 @@ export function resolveDestinoDoAgente(
   return { move: true, stageId: alvo.id, stageName: alvo.name };
 }
 
-/**
- * O texto que vai para a timeline quando o agente move o negócio.
- *
- * Nomeia os DOIS lados da tradução — o passo do agente e o estágio do tenant —
- * porque quem lê a timeline conhece só o segundo, e quem depura conhece só o
- * primeiro. "Movido para Avaliação" esconde que foi o agente; "avançou para
- * qualifying" é vocabulário que o usuário nunca viu.
- */
+/** O texto que vai para a timeline quando o agente move o negócio. */
 export function razaoDaMudancaPeloAgente(stageName: string, passo: string): string {
   return `Moved to ${stageName} by the assistant (conversation step "${passo}")`;
 }
 
 export type { RiskBucket };
-
-/* ────────────────────────────────────────────────────────────────────────── */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -148,12 +108,7 @@ export interface ResultadoDaSincronizacao {
   moveu: boolean;
   /**
    * ⚠️ NENHUM RÓTULO PODE MENTIR — é o que separa os três grupos:
-   *  - estado legítimo do produto: `sem_mapeamento`, `sem_negocio`, `ambiguo`,
-   *    `ja_esta_la`, `conflito_humano` (o card não andou, e ninguém errou);
-   *  - o banco não respondeu: `indisponivel` (o funil PAROU — alguém precisa saber);
-   *  - a escrita falhou: `falha_de_escrita`.
-   * Reaproveitar um rótulo do primeiro grupo para os outros dois transformaria
-   * indisponibilidade em rotina, que é o defeito que esta função já teve.
+   * - estado legítimo do produto:
    */
   motivo:
     | "movido"
@@ -200,47 +155,24 @@ export interface ResultadoDaSincronizacao {
   detalhe?: string;
 }
 
-/**
- * O agente avançou o próprio funil — o card acompanha, se houver para onde.
- *
- * ⚠️ REUSA `resolveActiveLeadForContact`, e isso não é economia de código: o
- * funil do agente é por CONTATO e o card é por NEGÓCIO, então um contato com
- * dois negócios abertos exige decidir qual se move. A wave 4 já decidiu isso
- * para a próxima ação, e um SEGUNDO resolvedor de "qual negócio deste contato"
- * seria a doença desta entrega inteira criada de propósito — duas fontes que
- * começam iguais e divergem no primeiro ajuste.
- *
- * Ambíguo NÃO move nenhum, pela mesma razão da wave 4: mover o negócio errado é
- * pior que não mover, porque o usuário vê um card se mexendo sozinho e não tem
- * como saber por quê.
- */
+/** O agente avançou o próprio funil — o card acompanha, se houver para onde. */
 export async function sincronizaEstagioDoAgente(
   admin: SupabaseClient,
   input: {
     organizationId: string;
     contactId: string;
     passo: string;
-    /**
-     * Funis que ESTE agente pode escrever (`ai_agent_versions.pipeline_ids`).
-     *
-     * `undefined` = chamador que ainda não sabe do escopo (caminho legado):
-     * segue como antes. Array VAZIO = nenhum funil, e aí nada é movido — a
-     * distinção existe porque tratar "não informado" como "vazio" pararia todo
-     * caminho que ainda não foi migrado, em silêncio.
-     */
+    /** Funis que ESTE agente pode escrever (`ai_agent_versions.pipeline_ids`). */
     escopoDeFunis?: readonly string[];
   },
 ): Promise<ResultadoDaSincronizacao> {
   // ⚠️ O erro do SELECT É LIDO, e isso não é zelo: o supabase-js NÃO LANÇA em
-  // falha de rede — devolve { data: null, error }. Descartar o erro faria o
-  // banco fora virar `candidatos = []` → "sem_negocio", ou seja, uma queda do
-  // Supabase indistinguível do estado normal de um contato sem negócio aberto.
+  // falha de rede — devolve { data: null, error }.
   const { data: leadRows, error: erroLeads } = await admin
     .from("crm_leads")
     .select(
       // `custom_fields` e `won_reason` entram POR CAUSA da régua de campos
-      // obrigatórios (#1536): sem eles na leitura, `validaCamposExigidos` só
-      // veria `undefined` e recusaria movimento legítimo de um card preenchido.
+      // obrigatórios (#1536):
       "id, organization_id, pipeline_id, stage_id, status, created_at, last_activity_at, custom_fields, won_reason",
     )
     .eq("organization_id", input.organizationId)
@@ -275,12 +207,8 @@ export async function sincronizaEstagioDoAgente(
   }
   const lead = candidatos.find((c) => c.id === rota.leadId)!;
 
-  // ── ESCOPO DE FUNIL (spec 17 passo 3) ────────────────────────────────────
-  //
   // DEPOIS de rotear, e não antes: filtrar os candidatos pelo escopo faria um
-  // contato cujo único negócio está fora virar "sem_negocio" — e o dono leria
-  // "esse cliente não tem negócio aberto", que é falso e manda procurar no
-  // lugar errado. O negócio EXISTE; o que não existe é a permissão.
+  // contato cujo único negócio está fora virar "sem_negocio" — e o dono leria …
   if (input.escopoDeFunis !== undefined) {
     const veredito = podeOperarNoFunil(input.escopoDeFunis, lead.pipeline_id);
     if (!veredito.permitido) {
@@ -319,28 +247,13 @@ export async function sincronizaEstagioDoAgente(
       moveu: false,
       motivo: destino.motivo,
       leadId: lead.id,
-      // O NOME da etapa do funil viaja com a recusa de PERDA (#3148): o aviso da
-      // Central nomeia o quadro do dono ("Perdido"), nunca o passo interno do
-      // agente. `sem_mapeamento`/`ja_esta_la` não têm etapa de destino (são
-      // warn-only, sem aviso) e por isso não carregam nome.
+      // O NOME da etapa do funil viaja com a recusa de PERDA (#3148):
       ...(destino.motivo === "perda_sem_motivo" ? { stageName: destino.stageName } : {}),
     };
   }
 
-  // ── A RÉGUA DE CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────
-  //
   // ESTE arquivo grava `stage_id` direto (o UPDATE logo abaixo), então sem esta
-  // pergunta o assistente seria o ÚNICO caminho do produto que move o card sem
-  // passar pela régua que os outros cinco seguem — e "uma rota exige, outra não"
-  // é exatamente o defeito da #917 com outro nome.
-  //
-  // A resposta segue o PRECEDENTE DA PERDA do próprio arquivo (`perda_sem_motivo`):
-  // NÃO MOVE, devolve o motivo e deixa rastro. Nada é escrito — nem etapa, nem
-  // atividade —, e o `detalhe` vem pronto da MESMA função que os 422 das rotas
-  // falam ("Preencha os campos obrigatórios…: X, Y"), que é o que o espelho
-  // transforma em item de inbox acionável. `settingsDoFunil` é fail-open por
-  // decisão escrita em `campos-exigidos.ts`: leitura indisponível = nada exigido,
-  // como em todo o resto.
+  // pergunta o assistente seria o ÚNICO caminho do produto que move o card sem …
   const settings = await settingsDoFunil(admin, lead.pipeline_id);
   const etapasCandidatas = (stageRows ?? []) as Array<{
     id: string;
@@ -370,10 +283,7 @@ export async function sincronizaEstagioDoAgente(
   }
 
   // O erro DESTE select é descartado de propósito — e a diferença para os dois de
-  // cima (onde descartar produziu o defeito de tratar banco fora como rotina) é
-  // que aqui nenhuma DECISÃO depende do resultado: o nome da origem só enfeita o
-  // texto da timeline, que degrada de "Movido de A para X" para "Movido para X".
-  // Abortar por causa dele desfaria um movimento que já aconteceu no banco.
+  // cima (onde descartar produziu o defeito de tratar banco fora como rotina) é …
   const { data: origem } = await admin
     .from("crm_stages")
     .select("name")
@@ -395,13 +305,8 @@ export async function sincronizaEstagioDoAgente(
     // cliente, que é pior que não mover.
     .select("id");
   if (error) {
-    // ── Rede de segurança (#917) ──────────────────────────────────────────────
     // Com a decisão acima esta linha não dispara no caminho normal — ela existe
-    // porque o defeito da #917 é EXATAMENTE uma regra do banco virando `500`:
-    // um rótulo de incidente (`falha_de_escrita` → "o UPDATE do card falhou") no
-    // lugar de uma recusa de negócio que o humano resolve em dois cliques. Cobre
-    // o caminho que ainda não passa por `resolveDestinoDoAgente` (escrita futura,
-    // motivo fora do vocabulário do funil) e mantém o rótulo honesto.
+    // porque o defeito da #917 é EXATAMENTE uma regra do banco virando `500` …
     const recusa = recusaDeMotivoDaPerdaPeloBanco(error);
     if (recusa) {
       return {
@@ -422,8 +327,7 @@ export async function sincronizaEstagioDoAgente(
   }
 
   // A atividade usa o MESMO `stageChangeReason` do arrasto humano — a timeline
-  // não deve ter duas gramáticas para o mesmo acontecimento. Quem moveu está no
-  // ATOR, que é onde essa informação pertence.
+  // não deve ter duas gramáticas para o mesmo acontecimento.
   const atividade = await emitLeadActivity(admin, {
     organizationId: input.organizationId,
     leadId: lead.id,
@@ -449,28 +353,6 @@ export async function sincronizaEstagioDoAgente(
   }
 
   // ⚠️ O EVENTO, E NÃO SÓ A ATIVIDADE — E A DIFERENÇA ENTRE OS DOIS É QUEM LÊ.
-  //
-  // `crm_lead_activities` conta a história na timeline do card: é para humano.
-  // `event_log` é o que ACIONA quem reage — `lib/automation/engine.handler.ts`
-  // (regras do tenant) e `lib/followup/gatilho-etapa.ts` consomem
-  // `lead.stage_changed`, e as três rotas HTTP de movimento
-  // (`leads/[id]/move`, `moveLeadHandler`, `leads/bulk`) sempre o emitiram.
-  //
-  // Enquanto esta emissão não existia, mover pela mão e mover pelo assistente
-  // eram acontecimentos DIFERENTES para o sistema: o card andava, a timeline
-  // contava, e nenhuma regra rodava — em silêncio, sem erro, sem log. Uma regra
-  // que ignora metade dos movimentos é pior que uma regra que dispara demais,
-  // porque a primeira é invisível. Mover pelo assistente tem de ser
-  // indistinguível de mover pela mão.
-  //
-  // `entity_kind='crm_lead'` não é decoração: o motor de automação FILTRA por
-  // ele (o trigger legado `fn_emit_event_on_lead_change` emite com
-  // `entity_kind='lead'`, e o filtro é o que impede a regra de rodar duas vezes
-  // pela mesma mudança). Emitir com outro valor aqui seria emitir para ninguém.
-  //
-  // Fire-and-forget com o erro LIDO, no mesmo espírito do resto do arquivo: a
-  // mutação já aconteceu e não se desfaz por causa do rastro, mas rastro
-  // perdido vira linha de log, nunca silêncio.
   const { error: erroEvento } = await admin.rpc("emit_event" as never, {
     p_event_type: "lead.stage_changed",
     p_entity_kind: "crm_lead",
@@ -483,8 +365,7 @@ export async function sincronizaEstagioDoAgente(
       status: lead.status,
     },
     // Quem moveu vai no metadata, como nas rotas — lá é `actor_user_id`, aqui é
-    // o assistente. Sem isto, um evento sem ator nenhum se parece com um bug de
-    // quem for depurar a regra que ele disparou.
+    // o assistente.
     p_metadata: { actor_kind: "ai", source: "agent-stage-sync", passo_do_agente: input.passo },
     p_organization_id: input.organizationId,
   });

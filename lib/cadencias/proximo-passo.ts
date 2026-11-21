@@ -1,19 +1,6 @@
 /**
  * Caminhar a árvore de passos — a peça que o worker (`cron/cadencia-worker`)
- * usa pra saber "o que vem depois do passo X". Pura, como o resto de
- * `arvore.ts`: recebe a árvore e devolve, nunca muta.
- *
- * Contrato de `email_cadence_enrollments.passo_atual_id` (migration 0428):
- * é o id do passo A EXECUTAR nesta rodada. `null` quer dizer "ainda não
- * começou" — o worker resolve pro primeiro passo da raiz. Quando não há
- * PRÓXIMO depois de executar o atual (fim de um caminho, com ou sem ramo),
- * a inscrição CONCLUI (`status='concluida'`) — não existe um segundo estado
- * "null = acabou": `status` já carrega esse fato sem ambiguidade.
- *
- * Ramos nunca se rejuntam: "sim" e "não" são caminhos independentes até o
- * fim (mesmo comentário de `inserirPasso` em `arvore.ts`) — por isso achar o
- * próximo irmão dentro da lista onde o passo mora é a regra inteira; não há
- * "voltar pro pai" depois de esgotar um lado do ramo.
+ * usa pra saber "o que vem depois do passo X".
  */
 import type { Passo } from "./tipos";
 

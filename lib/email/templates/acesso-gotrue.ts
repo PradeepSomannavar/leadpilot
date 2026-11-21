@@ -8,43 +8,6 @@ import { preencher } from "./texto";
 /**
  * Os dois e-mails de ACESSO — confirmar conta e redefinir senha — no formato
  * que o GoTrue renderiza.
- *
- * ─── POR QUE ISTO É DIFERENTE DE `invite.ts` ────────────────────────────────
- *
- * O convite de time é montado e ENVIADO por nós. Estes dois não: quem os
- * renderiza e envia é o GoTrue, um processo de terceiro. Nós só entregamos o
- * MOLDE, e ele preenche `{{ .RedirectTo }}` e `{{ .TokenHash }}` na hora do
- * envio. Por isso a saída aqui é uma string de template Go, não um e-mail
- * pronto — e por isso as chaves duplas NÃO passam por escape: elas são sintaxe
- * do renderizador, não dado.
- *
- * ─── POR QUE `token_hash` E NÃO `{{ .ConfirmationURL }}` ────────────────────
- *
- * O modelo PADRÃO do GoTrue linka para `/auth/v1/verify`, que devolve um `code`
- * PKCE. O verificador desse code vive num cookie `SameSite=Strict`
- * (`lib/supabase/server.ts`), e clique vindo de webmail é navegação
- * cross-site: o cookie não viaja, `exchangeCodeForSession` falha, e a conta é
- * confirmada sem que a sessão feche. `token_hash` não depende de cookie nenhum.
- *
- * Medido numa instalação self-hosted em 2026-09-10: com o modelo padrão, o
- * `api_audit_log` registrava `auth.email_link_rejected` com
- * `"PKCE code verifier not found in storage"`; com estes moldes, o mesmo fluxo
- * fecha a sessão.
- *
- * ─── `&`, NUNCA `?` ────────────────────────────────────────────────────────
- *
- * `.RedirectTo` já chega com `?type=` embutido — `signUp.ts` e
- * `requestPasswordReset.ts` o anexam de propósito, porque é o único jeito de o
- * `type` sobreviver ao hop pelo GoTrue no outro formato. Um `?` aqui duplicaria
- * o separador e o parser de URL do browser pararia de reconhecer `token_hash`.
- *
- * ─── O IDIOMA (#4302) ──────────────────────────────────────────────────────
- *
- * A cópia saiu deste arquivo e foi para `lib/i18n/dicionario.ts`, que é a fonte
- * de texto da interface. Quem decide o idioma é `idiomaDoEmail` — e aqui, como
- * não há sessão nem organização (o GoTrue busca o molde sozinho), o que vale é
- * o `APP_LOCALE` da instalação. Assunto e corpo saem SEMPRE do mesmo idioma:
- * meio e-mail traduzido é pior que e-mail em português.
  */
 
 export type ModeloDeAcesso = "confirmation" | "recovery";
@@ -59,13 +22,7 @@ interface CopiaDoModelo {
   rodape: string;
 }
 
-/**
- * O texto de cada modelo, já traduzido e com a marca aplicada.
- *
- * `assunto` também sai daqui porque o assunto do GoTrue é configurado no
- * ambiente (`GOTRUE_MAILER_SUBJECTS_*`): quem monta essa configuração precisa da
- * mesma frase, no mesmo idioma do corpo, e não de uma segunda cópia escrita à mão.
- */
+/** O texto de cada modelo, já traduzido e com a marca aplicada. */
 function copiaDoModelo(modelo: ModeloDeAcesso, marca: MarcaDeSaida, idioma: Idioma): CopiaDoModelo {
   const t = (texto: string) => preencher(traduzir(texto, idioma), { marca: marca.nome });
 
@@ -100,13 +57,7 @@ export function assuntoDoModelo(
   return copiaDoModelo(modelo, marca, idioma).assunto;
 }
 
-/**
- * O molde, com a marca da INSTALAÇÃO já aplicada.
- *
- * Estilo inline apenas e zero asset externo além do logo, pelas mesmas razões
- * de `invite.ts` — inclusive a dimensão no atributo, que o Outlook desktop
- * exige porque descarta `height` de style em imagem.
- */
+/** O molde, com a marca da INSTALAÇÃO já aplicada. */
 export function montarTemplateDeAcesso(
   modelo: ModeloDeAcesso,
   marca: MarcaDeSaida,

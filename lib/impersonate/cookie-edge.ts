@@ -1,14 +1,4 @@
-/**
- * Edge-runtime-safe HMAC verifier for the impersonate cookie.
- *
- * Mirrors the verification logic of `cookie.ts` but uses Web Crypto SubtleCrypto
- * because Next.js middleware runs in the Edge runtime where `node:crypto` is
- * not available. Signing is *not* exposed here — only the server runtime mints
- * cookies (`cookie.ts`).
- *
- * Tradeoff: Web Crypto has no `timingSafeEqual`. We implement a constant-time
- * compare manually over equal-length byte arrays.
- */
+/** Edge-runtime-safe HMAC verifier for the impersonate cookie. */
 // Local edge-safe re-declaration to avoid pulling node:crypto from cookie.ts
 // into the middleware bundle.
 export const IMPERSONATE_COOKIE_NAME_EDGE = "deskcomm-impersonate";

@@ -1,11 +1,4 @@
-/**
- * Gravar e ler o POOL de números de uma campanha (migration 0377).
- *
- * Fica fora das rotas porque criar e editar fazem a mesma coisa com ele, e
- * porque a regra de "o principal não entra na tabela de vínculo" é fácil de
- * esquecer num dos dois lados — e esquecer significa o principal contando duas
- * vezes no rodízio.
- */
+/** Gravar e ler o POOL de números de uma campanha (migration 0377). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Os números EXTRAS gravados para a campanha (sem o principal). */
@@ -32,11 +25,7 @@ export interface ResultadoDoPool {
 
 /**
  * Regrava o pool extra: apaga o que não está mais na lista e insere o que
- * falta. Idempotente, e nunca deixa a campanha sem número — o principal existe
- * independentemente desta tabela.
- *
- * O principal é REMOVIDO da lista antes de gravar: ele já é do pool por
- * definição, e uma linha para ele o faria pesar dobrado na escolha.
+ * falta.
  */
 export async function gravarPool(
   admin: SupabaseClient,
@@ -50,8 +39,7 @@ export async function gravarPool(
   const desejados = [...new Set(entrada.extras)].filter((id) => id !== entrada.principal);
 
   // Todo id é conferido CONTRA A ORGANIZAÇÃO. A FK composta da 0377 recusaria
-  // no banco, mas a recusa chegaria como erro genérico — e o operador merece
-  // saber qual número foi rejeitado.
+  // no banco, mas a recusa chegaria como erro genérico — e o operador merece …
   let validos: string[] = [];
   if (desejados.length > 0) {
     const { data, error } = await admin

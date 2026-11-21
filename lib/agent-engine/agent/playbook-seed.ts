@@ -1,14 +1,6 @@
 /**
  * Seed da camada PLATFORM do playbook no boot do worker — destrava o primeiro
- * turno de um self-host limpo (sem ele, todo job inbound_turn morre em
- * "ponteiro da camada plataforma ausente").
- *
- * Respeita a regra dura nº 10: se JÁ existe ponteiro global (org null, layer
- * platform), o seed NÃO toca em nada — nem quando o arquivo git diverge do
- * conteúdo apontado. Mover ponteiro é ato deliberado, nunca automático.
- *
- * Concorrência-safe: transação + pg_advisory_xact_lock — dois workers subindo
- * ao mesmo tempo produzem exatamente 1 versão + 1 ponteiro.
+ * turno de um self-host limpo (sem ele, todo job inbound_turn morre em …
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,8 +24,7 @@ export async function seedPlatformPlaybook(
 ): Promise<'seeded' | 'kept'> {
   const client = await pool.connect();
   // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
-  // (pg 8.23) — liberar com release() sem erro devolve um cliente com o BEGIN
-  // antigo de pé, e o pool o reempresta nela. O finally lê desta marcação.
+  // (pg 8.23) — liberar com release() sem erro devolve um cliente com o BEGIN …
   let erroNaTransacao: Error | undefined;
   try {
     await client.query('begin');

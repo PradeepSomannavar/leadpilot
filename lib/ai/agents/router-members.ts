@@ -15,8 +15,7 @@ export interface RouterMemberInput {
 
 /**
  * Os roteiros que as intenções apontam, distintos. A FK composta (0394) já
- * impede fluxo de outra empresa; a superfície só se confere aqui — um
- * follow-up comum amarrado à intenção nunca começaria.
+ * impede fluxo de outra empresa;
  */
 export function roteirosApontados(members: readonly RouterMemberInput[]): string[] {
   return [...new Set(members.flatMap((m) => (m.flow_pointer_id ? [m.flow_pointer_id] : [])))];

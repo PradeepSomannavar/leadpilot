@@ -1,24 +1,4 @@
-/**
- * Captura DETERMINÍSTICA da resposta do cliente a uma pergunta de fluxo.
- *
- * É a rede do motor (Fase 2 do fluxo robusto): o modelo continua sendo quem
- * interpreta texto livre e registra com `flow_collect`, mas quando a resposta é
- * inequívoca por regra fixa (data, número, sim/não, opção de lista) o motor a
- * captura sozinho — e, mais importante, DISTINGUE três desfechos do inbound:
- *
- *   - `respondeu`  → casou uma regra; grava o valor normalizado.
- *   - `desviou`    → o cliente perguntou/pediu OUTRA coisa antes de responder;
- *                    a pergunta continua pendente e a tentativa NÃO conta.
- *   - `ignorou`    → aceno/silêncio (emoji, "ok", "blz"…): a pergunta foi feita
- *                    e não veio resposta — a tentativa CONTA.
- *   - `nao_identificado` → mensagem substantiva que não casou regra nem desvio
- *                    (típico de campo `text`): deixa para o modelo registrar.
- *
- * Escopo conservador, mesma filosofia de `dados-do-lead.ts`: só captura o que
- * casa um padrão inequívoco, ancorado no tipo do campo e nas pistas do rótulo/
- * pergunta ("ano" exige 4 dígitos plausíveis, "km" aceita "mil", etc.). Texto
- * livre NUNCA é capturado aqui — interpretar sentido não é trabalho de regex.
- */
+/** Captura DETERMINÍSTICA da resposta do cliente a uma pergunta de fluxo. */
 import { isValidCpf } from "@/lib/legal/perfil-do-pais";
 
 import type { ContactFlowFieldType } from "./graph-schema";
@@ -86,8 +66,7 @@ function contemContexto(campo: CampoPendenteParaCaptura, textoNormalizado: strin
 
 /**
  * Tenta normalizar a resposta para o campo. `exigirContexto` liga a âncora
- * lexical (rótulo/pergunta) — desligada só para a PRIMEIRA pergunta pendente,
- * que é justamente a que o bot acabou de fazer.
+ * lexical (rótulo/pergunta) — desligada só para a PRIMEIRA pergunta pendente …
  */
 export function normalizarValorDoCampo(
   campo: CampoPendenteParaCaptura,
@@ -208,9 +187,7 @@ function capturarBooleano(
   if (!temContexto && tokens(bruto).length > 3) return null;
   const neg = /\b(nao|nunca|negativo|falso|sem)\b/.test(` ${n} `);
   // A lista FORTE vale sempre. "tenho"/"possuo"/"sou" são genéricos demais
-  // sozinhos — "tenho interesse em uma moto" virava `true` para o campo CNH —
-  // então só contam quando o RÓTULO está presente ("tenho cnh", "tenho
-  // habilitação"): aí a palavra carrega o sentido de posse do campo.
+  // sozinhos — "tenho interesse em uma moto" virava `true` para o campo CNH …
   const forte =
     /\b(sim|claro|isso|com certeza|positivo|verdadeiro|pode ser|exato|correto|ja tenho|ja possuo|eu tenho|eu possuo)\b/.test(
       ` ${n} `,
@@ -238,9 +215,7 @@ function capturarSelect(
 
 /**
  * A opção aparece no texto como PALAVRA (ou sequência de palavras), não como
- * pedaço de palavra — "quero ver outras cores" não cita "Outra". Opção de uma
- * ou duas letras (P, M, G) casaria com quase tudo: só vale se a mensagem for
- * só ela. Revisão adversarial do PR 2.
+ * pedaço de palavra — "quero ver outras cores" não cita "Outra".
  */
 export function textoCitaAOpcao(texto: string, opcao: string): boolean {
   const alvo = soPalavras(normalizar(opcao));
@@ -296,19 +271,7 @@ export function textoDaPergunta(campo: CampoPendenteParaCaptura): string {
   return label.endsWith("?") ? label : `${label}?`;
 }
 
-/**
- * O valor que o MODELO mandou em `flow_collect` bate com o TIPO do campo?
- *
- * Existe porque o modelo gravava lixo: no teste ao vivo de 2026-09-18, um "ok"
- * foi registrado como `troca_ano` (campo `number`). A captura determinística
- * não faz isso — ela respeita o tipo —, mas o caminho do `flow_collect` não
- * validava nada e deixava o modelo sobrescrever a pergunta com um valor que não
- * responde a ela.
- *
- * Não normaliza nem interpreta: só ACEITA ou RECUSA. `number` exige dígitos;
- * `boolean` exige sim/não; `date` exige data; `select` exige uma das opções;
- * `text` aceita qualquer coisa não-vazia (é o único tipo livre).
- */
+/** O valor que o MODELO mandou em `flow_collect` bate com o TIPO do campo? */
 export function valorBateComTipo(campo: CampoPendenteParaCaptura, valor: unknown): boolean {
   const v = typeof valor === "string" ? valor.trim() : valor;
   if (v === null || v === undefined || v === "") return false;
@@ -366,29 +329,7 @@ export function perguntaSaiuNosTextos(
   return false;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
 // LASTRO: a resposta que o validador leu está NA mensagem do cliente?
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// Achado 4 da prova prática do #1130: o validador gravava dado que o cliente
-// NÃO deu. "Oi, voltei. Como fica a parcela de uma moto de uns 15 mil?" virou
-// `modelo_interesse = "Outra"` (uma opção da lista, nunca dita), e "tenho uma
-// Honda CG 125 pra troca" virou `ano_troca = 125` (a cilindrada lida como ano).
-// `valorBateComTipo` só conferia a FORMA do valor; nada conferia que ele veio da
-// mensagem. Aqui o valor precisa ter lastro no texto — por tipo:
-//
-//   select   a opção aparece no texto (sem acento/caixa);
-//   number   o número aparece no texto como número ("120 mil" = 120000), e um
-//            campo de ANO só aceita 1950–2100;
-//   cpf      o CPF confere pelo dígito E os 11 dígitos estão no texto;
-//   date     há uma data escrita no texto;
-//   text     na pergunta que está sendo feita, o texto livre É a resposta;
-//            em outra pergunta (ou correção), o valor precisa estar no texto;
-//   boolean  na pergunta que está sendo feita, sim/não basta; em outra, o
-//            texto precisa citar o assunto do campo ("tenho CNH").
-//
-// Conservador de propósito: recusar um dado certo custa uma pergunta a mais;
-// aceitar um inventado custa um cadastro errado que ninguém revisa.
 
 /** Os números escritos no texto, já com "mil"/"k" aplicado e separador BR tratado. */
 function numerosDoTexto(texto: string, opts: { comMil: boolean } = { comMil: true }): number[] {

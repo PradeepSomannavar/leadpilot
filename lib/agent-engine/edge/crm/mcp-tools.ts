@@ -1,22 +1,6 @@
 import { currentExecutionBoundary, currentExecutionJob } from '@/lib/atendimento/fronteira-server';
 import { claimOfJob } from '@/lib/agent-engine/queue/claim';
-/**
- * Tools MCP habilitadas NA TELA entrando no turno do engine (Fase 2B-tools).
- *
- * Reusa a MESMA ponte in-process do runtime nativo (lib/ai/runtime/tools:
- * pickToolsFromMcp) — audit em api_audit_log, ensureRole/ensureScope e redação
- * de PII idênticos. O actor do audit é o ai_agents.id do agente publicado, com
- * token efêmero mintado pelo padrão do repo (TTL curto, revogado no fim do turno).
- *
- * FILTRO DE SEGURANÇA (inegociável, não é knob):
- *   - crm_send_whatsapp_message NUNCA entra: enviar é SEMPRE a tool send_message
- *     do engine, atrás da cadeia runBeforeSend (CLAUDE.md princípio 2) — uma tool
- *     de envio por fora furaria anti-ban/opt-out/disclosure inteiros;
- *   - crm_request_human_handoff NUNCA entra (e a auto-injeção da ponte fica
- *     desligada): o engine tem a própria request_human_handoff com silêncio
- *     durável + cancelamento de follow-ups — duas tools de handoff confundiriam
- *     o modelo e a variante do CRM não silencia o harness.
- */
+/** Tools MCP habilitadas NA TELA entrando no turno do engine (Fase 2B-tools). */
 import type { Tool } from 'ai';
 
 import { carregarServidorMcpExternoDoTurno } from '@/lib/mcp/servidor-externo/carregar';
@@ -39,18 +23,7 @@ import type { CrmEdgeConfig } from './mcp-client';
 import type { PublishedAgentConfig } from '../../agent/agent-config';
 import type { EfeitoDasEscrituras } from '@/lib/ai/runtime/efeito-das-escritas';
 
-/**
- * Tools do catálogo que jamais entram num turno do engine (ver doc acima).
- *
- * A lista VIVE em `lib/mcp/tools/ferramentas-do-harness.ts` — com o motivo de
- * cada uma escrito para a tela — e é reexportada aqui porque este é o lado que
- * recusa. Enquanto ela existiu só aqui, o dono marcava `crm_send_whatsapp_message`
- * no pacote "Atender e responder" e o turno descartava sem que a tela soubesse.
- *
- * Exportado para ser ASSERÍVEL: a garantia de que o papel Operador não tem canal
- * (spec 16 §3.2) depende desta lista, e uma garantia que nenhum teste consegue
- * ler é uma garantia que ninguém percebe quando some.
- */
+/** Tools do catálogo que jamais entram num turno do engine (ver doc acima). */
 export const BLOCKED_TOOL_IDS: ReadonlySet<string> = IDS_DO_HARNESS;
 
 export interface McpTurnTools {
@@ -59,26 +32,21 @@ export interface McpTurnTools {
   toolIds: string[];
   /**
    * Capacidades ligadas que ficaram FORA porque a nativa do turno faz o mesmo
-   * (`COBERTA_PELA_NATIVA`). A capacidade continua no turno, pela nativa — por
-   * isso quem conta "o turno tem ferramenta do catálogo?" (a projeção) as soma.
+   * (`COBERTA_PELA_NATIVA`).
    */
   cobertasPelaNativa: string[];
   /** revoga o token efêmero — chamar no fim do turno (caminho feliz). */
   cleanup: () => Promise<void>;
   /**
    * Nomes, em `tools`, das remotas do servidor MCP externo montadas como
-   * LEITURA — quem decide é `definirFerramentasRemotas`, e a ponte só anota o
-   * que montou. O turno registra o resultado delas como evidência da
-   * conferência de promessa.
+   * LEITURA — quem decide é `definirFerramentasRemotas`, e a ponte só anota o …
    */
   leiturasRemotas: ReadonlySet<string>;
 }
 
 /**
  * O que conta como "o turno tem ferramenta do catálogo" para `turnoProjeta`: as
- * montadas E as cobertas pela nativa. Sem as cobertas, o corte armaria a projeção
- * do contexto (sem os ids) num agente cuja capacidade continua no turno pela
- * nativa — e a variante do retorno usa justamente o `lead_id` do contexto.
+ * montadas E as cobertas pela nativa.
  */
 export function idsDoCatalogoQueContamParaAProjecao(
   mcp: Pick<McpTurnTools, 'toolIds' | 'cobertasPelaNativa'>,
@@ -90,8 +58,7 @@ export async function buildMcpTurnTools(
   cfg: CrmEdgeConfig,
   /**
    * `contactId`: o contato do turno — ver `contatoDoTurno` em `lib/ai/runtime/tools.ts`.
-   * Obrigatório de propósito: `null` só onde não há cliente (o ensaio do agente);
-   * omiti-lo num turno de conversa abriria as leituras escopadas por ele.
+   * Obrigatório de propósito:
    */
   ids: {
     organizationId: string;
@@ -106,17 +73,12 @@ export async function buildMcpTurnTools(
     readOnly: boolean;
     /**
      * O PREDICADO ÚNICO do efeito do turno (#3333): esta função é quem alimenta, porque é
-     * a ponte que executa a escrita e decide o desfecho. Quem lê é o gate
-     * `registro_sem_efeito` — o turno passa o MESMO coletor para os dois lados.
-     *
-     * Ausente = ninguém pergunta (operador, chamador antigo): nenhum desfecho é registrado,
-     * e o gate fica desarmado. Nunca o contrário.
+     * a ponte que executa a escrita e decide o desfecho.
      */
     efeitos?: EfeitoDasEscrituras;
     /**
      * As ferramentas NATIVAS que este turno tem. A do catálogo que uma delas
-     * cobre (`COBERTA_PELA_NATIVA`) não é montada. Ausente = nenhuma (Operador,
-     * chamador antigo): nada sai, o comportamento de antes.
+     * cobre (`COBERTA_PELA_NATIVA`) não é montada.
      */
     nativasDoTurno?: readonly string[];
     /** Ver `remotasSoLeitura` em `pickToolsFromMcp` (a mão do Operador no assistido). */
@@ -130,11 +92,7 @@ export async function buildMcpTurnTools(
   const allowed = callbackFiltered.filter((id) => !BLOCKED_TOOL_IDS.has(id));
   const blocked = agentConfig.toolIds.filter((id) => BLOCKED_TOOL_IDS.has(id));
   if (blocked.length > 0) {
-    // A tela não oferece mais estas capacidades (a rota serve `marcavel: false`
-    // com o motivo), então chegar aqui significa versão de agente PUBLICADA
-    // antes da correção, ou configuração escrita por fora da tela. O log deixou
-    // de ser o ÚNICO sinal — a tela mostra o porquê — mas o turno continua
-    // recusando em silêncio para o modelo, de propósito.
+    // A tela não oferece mais estas capacidades (a rota serve `marcavel:
     log.warn('tools MCP bloqueadas no turno do engine (envio/handoff são do harness)', {
       blocked_tool_ids: blocked,
       motivos: blocked.map((id) => motivoDoHarness(id)),
@@ -200,11 +158,7 @@ export async function buildMcpTurnTools(
   // O engine não usa o sinal de handoff da ponte (a tool está bloqueada) — dummy.
   const handoffSignal: RuntimeHandoffSignal = { triggered: false };
 
-  // #2147 — servidor MCP externo registrado pela instalação. `null` SEM REDE
-  // quando o agente não escolheu nenhuma remota (item 7) ou quando
-  // `ids.contactId` está presente, turno de conversa, sem a opção
-  // `mcp_externo_no_atendimento` do agente (item 8, escolha (b)). Ligada, o
-  // servidor recebe a identidade do contato em cabeçalho (ver `carregar.ts`).
+  // #2147 — servidor MCP externo registrado pela instalação.
   const servidorExterno = await carregarServidorMcpExternoDoTurno(
     cfg.supabase,
     ids.organizationId,
@@ -247,10 +201,7 @@ export async function buildMcpTurnTools(
     proposalAiDraftEnabled: agentConfig.proposalAiDraftEnabled,
     handoffSignal,
     // "Em que negócios ele pode mexer" — o campo é OPCIONAL na interface, e
-    // omiti-lo não é neutro: `escopo ?? []` e vazio significa NENHUM. Este
-    // turno, que é o de produção, montava as capacidades de CRM sem escopo, e
-    // por isso TODA escrita de lead era recusada — com a capacidade ligada na
-    // tela e o card parado. Quem passava era só o dispatcher antigo.
+    // omiti-lo não é neutro: `escopo ?? []` e vazio significa NENHUM.
     pipelineIds: agentConfig.pipelineIds,
     modulosLigados: await modulosLigados(cfg.supabase),
     capacidadesLigadas: await capacidadesDaOrganizacao(cfg.supabase, ids.organizationId),

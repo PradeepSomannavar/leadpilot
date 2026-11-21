@@ -1,53 +1,4 @@
-/**
- * OS CAMPOS DO CARD NO RESUMO DA PASSAGEM PARA HUMANO (issue #4303).
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * O resumo que a pessoa lê ao assumir a conversa ("Resumo da IA (confira)", no
- * cartão de passagem) só carregava o que um fluxo DETERMINÍSTICO perguntou no
- * turno. O dado mais importante da venda mora no CARD — consumo em kWh, valor
- * da conta — e quem assumia tinha de abrir o negócio para achá-lo, com o
- * cliente esperando.
- *
- * ─── As quatro réguas, e por que são estas ─────────────────────────────────
- *
- * 1. **LIGADO POR CAMPO, DESLIGADO POR PADRÃO.** A opção é um booleano na
- *    própria definição (`settings.fields[i].mostrar_no_resumo_da_passagem`,
- *    schema em `lib/schemas/settings.ts`). A chave AUSENTE — que é toda
- *    definição instalada antes desta entrega — não liga nada: nenhum funil
- *    antigo muda de comportamento, e o resumo de quem não marcar nada sai
- *    byte a byte como saía. Não há migration: a definição é jsonb.
- *
- * 2. **SÓ O CARD DA CONVERSA, UM CARD.** O valor lido é
- *    `crm_leads.custom_fields` de UM negócio. `conversations` não tem
- *    `lead_id` (medido em `supabase/baseline.sql`): o vínculo é o CONTATO da
- *    conversa (`conversations.contact_id`), e o card é o negócio ABERTO mais
- *    recente dele — o mesmo desempate de `negocioAbertoDoContato`
- *    (`created_at desc` lá; aqui `updated_at desc`, a atividade é o que diz
- *    qual card a conversa está tocando). O `limit 1` é a regra, não economia:
- *    contato com dois cards abertos NUNCA soma valores dos dois — somar
- *    inventaria um total que ninguém digitou.
- *
- * 3. **CAMPO SEM VALOR NÃO APARECE.** Marcado e vazio (ausente, `null`,
- *    branco, lista vazia) não vira "Consumo: —": o resumo é informação para
- *    agir, e uma linha de nada ocupa o teto do bloco sem dizer nada.
- *
- * 4. **RÓTULO, NÃO CHAVE, E O VALOR COMO O CARD MOSTRA.** Quem lê o cartão
- *    lê "Consumo (kWh)", não `consumo_kwh`; e um `select` mostra o rótulo da
- *    opção, não o `value` canônico — a mesma régua de `valorComRotulo`
- *    (`lib/automation/campos-do-render.ts`). Moeda usa a moeda da ORGANIZAÇÃO,
- *    como no card (`lib/leads/campo-de-moeda.ts`).
- *
- * ─── O que este arquivo NÃO faz ────────────────────────────────────────────
- *
- * Não aumenta os tetos do bloco: quem corta em `MAX_CAMPOS_COLETADOS` é
- * `lib/escalacao/briefing-da-passagem.ts`, e a ordem de declaração do funil é
- * a ordem em que os campos entram. Não lê campos de escopo `contato` (o valor
- * deles mora em `contacts.custom_fields`, outra tabela — oferecer a opção ali
- * prometeria o que não acontece) nem campo `file` (o anexo mora em
- * `crm_lead_attachments`, não no jsonb). Não lança: leitura de contexto que
- * falha vira resumo de hoje, nunca passagem a menos.
- */
+/** OS CAMPOS DO CARD NO RESUMO DA PASSAGEM PARA HUMANO (issue #4303). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
@@ -76,14 +27,7 @@ export interface LeitorDeLinhas {
   ): Promise<{ rows: L[] }>;
 }
 
-/**
- * O TEXTO do valor como o card o mostra — ou `null` para "não aparece".
- *
- * `null` cobre ausente, `null`, branco e lista vazia; objeto (jsonb que não é
- * escalar nem lista) também sai: `String(objeto)` seria `[object Object]` no
- * resumo de quem está atendendo. Booleano vira palavra ("Sim"/"Não") pela
- * mesma régua de `RevisaoDoDocumento.valorParaExibir`.
- */
+/** O TEXTO do valor como o card o mostra — ou `null` para "não aparece". */
 function textoDoValor(
   campo: CustomFieldDef,
   valor: unknown,
@@ -103,13 +47,7 @@ function textoDoValor(
   return texto === "" ? null : texto;
 }
 
-/**
- * Os pares `rótulo → valor` dos campos marcados que TÊM valor no card.
- *
- * PURA: recebe a definição do funil e o `custom_fields` do negócio, devolve o
- * que entra em `camposColetados`. Sem campo marcado — ou com todos vazios — o
- * resultado é `{}`, e o resumo sai como o de hoje.
- */
+/** Os pares `rótulo → valor` dos campos marcados que TÊM valor no card. */
 export function camposDoCardParaResumo(
   settings: Record<string, unknown> | null | undefined,
   customFields: unknown,
@@ -141,11 +79,7 @@ interface CardDoNegocio {
   custom_fields: unknown;
 }
 
-/**
- * Compõe o resumo a partir do card já lido. Silencioso por desenho: sem
- * `pipeline_id`, sem definição ou com a leitura da moeda falhando, devolve o
- * que der — contexto a menos nunca pode virar passagem a menos.
- */
+/** Compõe o resumo a partir do card já lido. Silencioso por desenho: */
 async function resumoDoCard(
   admin: SupabaseClient,
   organizationId: string,
@@ -179,8 +113,6 @@ async function resumoDoCard(
 /**
  * O resumo dos campos do CARD DA CONVERSA do contato — o negócio ABERTO mais
  * recente. UM card, nunca a soma de dois; ver a régua 2 no cabeçalho.
- *
- * Nunca lança: leitura que falha vira `{}` (o resumo de hoje).
  */
 export async function camposDoCardDoContato(
   admin: SupabaseClient,
@@ -207,16 +139,7 @@ export async function camposDoCardDoContato(
   }
 }
 
-/**
- * O resumo dos campos de UM negócio declarado pela passagem (`leadId`).
- *
- * É o caminho do orquestrador do CRM, que às vezes sabe exatamente qual card a
- * conversa está tocando: com o id, o card é esse e não o "mais recente". O
- * filtro de organização não é decoração — sem ele, um id de outro tenant
- * atravessaria a fronteira (a leitura aqui é service-role).
- *
- * `leadId` ausente = `{}`: a passagem sem card declarado não inventa card.
- */
+/** O resumo dos campos de UM negócio declarado pela passagem (`leadId`). */
 export async function camposDoCardDoLead(
   admin: SupabaseClient,
   organizationId: string,
@@ -241,11 +164,6 @@ export async function camposDoCardDoLead(
 /**
  * O resumo dos campos do card do CONTATO, pela porta do `pg.Pool` — o motor de
  * conversa não fala supabase-js.
- *
- * Uma consulta só, com os JOINs da definição e da moeda, `limit 1` explícito:
- * o card é o negócio aberto mais recente do contato, e a organização entra nas
- * DUAS pontas (negócio e funil) para nenhum jsonb de outro tenant ser lido.
- * Nunca lança.
  */
 export async function camposDoCardDoContatoNoBanco(
   leitor: LeitorDeLinhas,

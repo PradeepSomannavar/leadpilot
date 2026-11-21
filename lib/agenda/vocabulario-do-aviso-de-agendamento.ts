@@ -1,17 +1,6 @@
 /**
  * O VOCABULÁRIO do aviso de agendamento no WhatsApp — espelho dos CHECKs de
  * `entregas_de_aviso_de_agendamento` (migration 0753).
- *
- * Tupla `as const` e não union solta, pelo mesmo motivo do aviso de caso
- * (`lib/escalacao/vocabulario-do-aviso.ts`): o invariante
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` compara valor a
- * valor com o CHECK. Um status só no CHECK vira linha que a tela não sabe
- * rotular; só aqui vira `23514` no UPDATE que o handler faz DEPOIS do envio.
- *
- * O código de ERRO não é redeclarado: é o MESMO de
- * `ERROS_DA_ENTREGA_DE_AVISO`, porque as causas são as mesmas (o mesmo canal,
- * o mesmo transporte, o mesmo anti-ban). Duas listas para o mesmo fato
- * divergiriam no primeiro código novo.
  */
 
 export const STATUS_DA_ENTREGA_DE_AGENDAMENTO = [

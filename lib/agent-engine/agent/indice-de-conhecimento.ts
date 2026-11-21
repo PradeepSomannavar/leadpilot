@@ -1,70 +1,6 @@
 /**
  * ÍNDICE DA BASE DE CONHECIMENTO NO CONTEXTO (#4133, item 1) — a lista de
  * materiais que o modelo vê SEM passar por embedding.
- *
- * ─── O problema que este módulo resolve ──────────────────────────────────────
- *
- * Até aqui a base só era alcançável por `searchKnowledge` (embedding). Quem usa
- * a Anthropic direta — que não oferece embedding — precisa de uma segunda conta
- * só para isso, e quando ela fica sem crédito o agente perde a base sem aviso
- * (`knowledge_sem_chave`). O modo `leitura_direta` (escolhido por agente) troca
- * a busca vetorial por duas peças determinísticas:
- *
- *   1. ESTE índice: uma linha por material (`- [id] nome — resumo`);
- *   2. a ferramenta `ler_documento`, que abre o corpo pelo id (`./ler-documento`);
- *
- * nenhuma das duas chama provedor de embedding.
- *
- * ─── O resumo é DERIVADO, não lido de um campo ──────────────────────────────
- *
- * `ai_knowledge_sources` não tem coluna de resumo. A frase de cada material sai,
- * nesta ordem, de UM lugar só (`resumoDoMaterial`):
- *
- *   1. o primeiro par de `ai_faq_items` (a pergunta que a pessoa escreveu é o
- *      melhor resumo possível do material);
- *   2. o primeiro trecho de `ai_chunks` da versão ATIVA (o texto que o agente
- *      já tinha aprendido daquele material);
- *   3. o rótulo canônico do `source_type` (último recurso: material sem par e
- *      sem índice ainda).
- *
- * O blob NÃO é baixado aqui de propósito: a leitura do arquivo é o caminho do
- * `ler_documento` / da tela (`conteudo-do-material.ts`), e baixar N arquivos
- * para montar um índice de N linhas faria o turno pagar o acervo inteiro antes
- * de o modelo pedir UM documento. O critério declarado é: resumo é barato, corpo
- * é sob demanda.
- *
- * ─── Corte DECLARADO, nunca silencioso ──────────────────────────────────────
- *
- * O índice vai no SUFIXO do prompt (por turno), com orçamento fixo
- * (`KNOWLEDGE_INDEX_MAX_TOKENS`). Se não couber, o corte é em degraus — e o
- * último degrau sempre conta o que ficou fora:
- *
- *   1. linha completa: `- [id] nome — resumo` (resumo ≤ `RESUMO_MAX_CHARS`);
- *   2. mesmas linhas, resumo reduzido a `RESUMO_CURTO_MAX_CHARS`;
- *   3. guloso: primeiro a cobertura — `- [id] nome` para todos que couberem —
- *      e, com o que sobrar, o resumo curto das primeiras linhas (o id preserva o
- *      `ler_documento` em toda linha); um aviso diz que aquelas linhas foram
- *      resumidas;
- *   4. rodapé `+N materiais fora do índice — peça pelo nome.` com o total que
- *      não coube nem no degrau 3. Se nem o rodapé couber, ele sai SOZINHO: um
- *      material nunca desaparece sem o modelo saber que existe.
- *
- * ─── Cache ─────────────────────────────────────────────────────────────────
- *
- * A montagem custa 3 consultas (fontes + FAQ + trechos) e é a mesma em TODO turno
- * enquanto o acervo não muda. O cache é um `Map` EM PROCESSO, com:
- *
- *   - chave = (organizationId, ids ordenados, max(updated_at), orçamento);
- *   - TTL curto (`CACHE_TTL_MS`, 60 s) — a invalidação de verdade é a chave:
- *     publicar/editar um material muda `updated_at` e a chave deixa de casar;
- *   - teto de entradas (`CACHE_MAX_ENTRADAS`, 100) com descarte da mais antiga
- *     (ordem de inserção do `Map`) — nada de cache global sem teto.
- *
- * A consulta de FONTES sempre roda (é ela que lê `updated_at` e detecta a
- * invalidação); o que o cache poupa são a derivação dos resumos e a renderização.
- *
- * Isolamento: toda query filtra `organization_id`; material de outra empresa não
- * entra nem por id forjado na lista do agente.
  */
 import type { Queryable } from "../queue/queue";
 import { countPayloadTokens } from "../edge/crm/get-lead-context";
@@ -86,8 +22,7 @@ export const SEM_MATERIAIS = "";
 
 /**
  * Orçamento usado quando o knob do env não chegou (`knowledgeIndexMaxTokens`
- * é opcional no `InboundTurnKnobs`). Espelha o default de
- * `KNOWLEDGE_INDEX_MAX_TOKENS` — em runtime quem manda é o env.
+ * é opcional no `InboundTurnKnobs`).
  */
 export const ORCAMENTO_PADRAO_DO_INDICE = 600;
 
@@ -204,12 +139,7 @@ function rodapeDeFora(n: number): string {
 
 /**
  * Aplica o orçamento em DEGRAUS e devolve o bloco final (ver cabeçalho). O
- * último degrau nunca esconde um material: as linhas que não couberem nem por
- * nome entram no rodapé, que conta o total — e sai sozinho se não houver espaço
- * para mais nada. Silêncio é a única saída proibida.
- *
- * Custo: O(n) no caminho de estouro (soma incremental por linha; a estimativa é
- * conservadora porque `ceil` por linha ≥ `ceil` do texto inteiro).
+ * último degrau nunca esconde um material:
  */
 export function renderizarIndiceComOrcamento(
   materiais: readonly MaterialDoIndice[],
@@ -228,9 +158,7 @@ export function renderizarIndiceComOrcamento(
   }
 
   // 3 — guloso: primeiro a COBERTURA (id + nome, o que preserva o
-  // `ler_documento` para todo material que couber) e, com o que sobrar, o resumo
-  // curto das primeiras linhas. Cobertura antes de resumo: sem o id o modelo não
-  // consegue abrir o documento, que é o ponto do modo.
+  // `ler_documento` para todo material que couber) e, com o que sobrar, o resumo …
   const reservaDoRodape =
     countPayloadTokens(`${rodapeDeFora(materiais.length)}\n`) +
     countPayloadTokens(`${NOTA_SEM_RESUMO}\n`);
@@ -260,8 +188,7 @@ export function renderizarIndiceComOrcamento(
   }
 
   // O `ceil` por linha é conservador, mas não exato: se ainda assim o bloco
-  // passar do orçamento, sai a ÚLTIMA linha (nunca o aviso) até caber. O laço é
-  // curto porque a diferença fica em poucos tokens.
+  // passar do orçamento, sai a ÚLTIMA linha (nunca o aviso) até caber.
   const montarComCorte = (quantas: number): string =>
     montarBloco(
       linhas.slice(0, quantas),

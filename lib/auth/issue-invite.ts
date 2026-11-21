@@ -54,16 +54,7 @@ export async function issueInvite(input: {
   });
   const acceptUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/team/accept-invite/${token}`;
   let dispatched = false;
-  /**
-   * POR QUE O MOTIVO É DEVOLVIDO, e não só o `false`.
-   *
-   * `email_dispatched: false` manda quem convidou procurar o link na tela, e
-   * isso já funcionava. O que faltava era dizer POR QUE não saiu: e-mail nunca
-   * configurado, servidor recusando o remetente, ou limite de envio estourado
-   * levam a três consertos diferentes, e o booleano sozinho os achatava num
-   * "não deu". O `via` acompanha porque, com dois transportes possíveis, "o
-   * envio falhou" não diz onde olhar.
-   */
+  /** POR QUE O MOTIVO É DEVOLVIDO, e não só o `false`. */
   let deliveryError: EmailDeliveryError | undefined;
   let via: TransporteDeEmail | undefined;
   // Falhas de infraestrutura não desfazem a organização já criada nem o link.

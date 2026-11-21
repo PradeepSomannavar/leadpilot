@@ -1,10 +1,6 @@
 /**
  * Os campos personalizados do contato como o TITULAR os lê no relatório de
- * acesso: o rótulo da pergunta que os coletou (do grafo do roteiro) em vez da
- * chave técnica, e sem o CPF — que tem linha própria no relatório, e cujo valor
- * o PDF não imprime (política de `cpf_present`; o valor vai no `data.json`).
- *
- * Puro e sem importar o motor de fluxos: o worker de export carrega sob tsx.
+ * acesso:
  */
 export interface CampoLegivel {
   rotulo: string;

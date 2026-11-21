@@ -1,29 +1,6 @@
 /**
  * O nome que o DESTINATÁRIO vê quando um documento entra por `media_url`
  * (#4524).
- *
- * O caminho de `media_url` mandava `media` sem `filename`. Sem nome, quem
- * escolhe um é o canal: ele grava o literal `file`, e no celular um PDF
- * chamado `file` parece arquivo suspeito — quem recebe hesita em abrir. O
- * `metadata.media_filename` que a API já aceitava e já gravava na linha nunca
- * chegava ao envio; era o único elo faltando.
- *
- * Precedência, nesta ordem, e é a ordem que o operador lê na issue:
- *
- * 1. `media_filename` — campo NOVO e OPCIONAL do `sendMessageSchema`;
- * 2. `metadata.media_filename` — o vocabulário que a ingestão já usa (#2613) e
- *    que o cartão do Inbox já lê: um segundo nome para a mesma coisa faria o
- *    envio e a tela discordarem;
- * 3. último segmento da `media_url`, QUANDO ele tem extensão (item 2 do pedido);
- * 4. nome de reserva legível, derivado do MIME — nunca `file`, nunca erro.
- *
- * Nada aqui renomeia o objeto no bucket: o armazenamento continua com a chave
- * que o upload gravou. O que muda é só o rótulo que viaja no payload do canal.
- *
- * O nome vem de fora (cliente da API, e o 3º caso vem de uma URL de terceiro),
- * então passa por guarda por VALOR: separador de caminho e `..` não atravessam,
- * caractere proibido por sistema de arquivos sai, a extensão sobrevive ao corte
- * de tamanho e vazio/só-barras/gigante caem na reserva em vez de virar erro.
  */
 import {
   CHAVE_DO_NOME_NA_METADATA,
@@ -33,8 +10,7 @@ import {
 
 /**
  * O nome que o canal inventa quando nenhum é enviado. Deixá-lo passar seria
- * devolver o defeito da #4524 pela porta dos fundos — inclusive quando o
- * cliente o manda de propósito, repetindo o que leu no celular.
+ * devolver o defeito da #4524 pela porta dos fundos — inclusive quando o …
  */
 const NOME_DO_CANAL = "file";
 
@@ -61,11 +37,7 @@ function tipoDoMime(mime: string | null | undefined): string {
   return (mime ?? "").split(";")[0]!.trim().toLowerCase();
 }
 
-/**
- * O nome de reserva: legível e com a extensão que o MIME permite inferir. É o
- * que aparece quando não há nome nenhum aproveitável — nunca `file`, e nunca
- * uma exceção: nome é rótulo, e rótulo ausente não pode derrubar o envio.
- */
+/** O nome de reserva: legível e com a extensão que o MIME permite inferir. */
 export function nomeDeReserva(mime?: string | null): string {
   const tipo = tipoDoMime(mime);
   const extensao = EXTENSAO_POR_MIME[tipo];
@@ -79,17 +51,7 @@ export function nomeDeReserva(mime?: string | null): string {
   return extensao ? `${base}.${extensao}` : base;
 }
 
-/**
- * O último segmento de um caminho ou URL, sem query/fragmento e decodificado.
- *
- * É o que neutraliza travessia ANTES de qualquer outra limpeza: de
- * `../../etc/passwd.pdf` sobra `passwd.pdf`, porque o que viaja para o canal é
- * um nome, não um caminho.
- *
- * A decodificação vem ANTES do corte de propósito: `%2F` é barra, e cortar o
- * segmento antes de decodificar devolveria `../..%2Fetc%2Fpasswd.pdf` como se
- * fosse um único nome — a travessia passaria vestida de `%`.
- */
+/** O último segmento de um caminho ou URL, sem query/fragmento e decodificado. */
 export function ultimoSegmentoDoCaminho(bruta: string): string | null {
   const semConsulta = bruta.split(/[?#]/, 1)[0] ?? "";
   // Esquema e host ficam de fora: `https://armazenamento.exemplo/` não tem
@@ -135,17 +97,7 @@ function cortarPreservandoExtensao(nome: string): string {
   return base ? `${base}${extensao}` : corteSimples();
 }
 
-/**
- * Nome seguro para o destinatário, ou `null` quando não sobra nome nenhum.
- *
- * `null` não é erro: é o sinal de "passe ao próximo candidato" — quem decide o
- * que fazer com a ausência é `nomeDoDocumentoParaEnvio`, que tem a reserva.
- *
- * A ordem importa e é esta: decodifica (`%2F` é barra e tem de virar barra
- * ANTES do corte, senão a travessia passa vestida de `%`) → tira o caractere
- * que sistema de arquivos recusa → corta o último segmento → só então mexe em
- * pontos e tamanho.
- */
+/** Nome seguro para o destinatário, ou `null` quando não sobra nome nenhum. */
 export function nomeDeArquivoSeguro(bruto: unknown): string | null {
   if (typeof bruto !== "string") return null;
   const semInvisiveis = bruto.replace(INVISIVEIS_DO_NOME, "").trim();
@@ -195,11 +147,7 @@ export interface NomeDoDocumentoParaEnvio {
   mime?: string | null;
 }
 
-/**
- * O nome que vai no payload do canal. Sempre devolve uma string legível: é
- * rótulo, e o envio do documento não pode depender de o cliente ter nomeado
- * bem o arquivo.
- */
+/** O nome que vai no payload do canal. Sempre devolve uma string legível: */
 export function nomeDoDocumentoParaEnvio(entrada: NomeDoDocumentoParaEnvio): string {
   const daMetadata =
     entrada.metadata && typeof entrada.metadata === "object" && !Array.isArray(entrada.metadata)

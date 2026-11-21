@@ -1,7 +1,7 @@
-/** O que dizer a quem está INSTALANDO, por balde de erro. Sem import nenhum de
- * propósito: quem lê a prova de crédito é uma tela `"use client"`, e
- * `prova-de-credito.ts` arrasta o runtime do modelo para o bundle do browser.
- * As frases chegam à tela por `t(variável)`; o espanhol é cobrado no teste. */
+/**
+ * O que dizer a quem está INSTALANDO, por balde de erro. Sem import nenhum de
+ * propósito:
+ */
 export const EXPLICACAO_POR_BALDE = {
   limite_ou_saldo: "The AI provider declined due to insufficient balance or usage limit. Add credit to its account — without that, it won't reply to any client.",
   credencial_recusada: "The AI provider didn't accept this key. Check that it was pasted in full and that it's the key for the provider you chose.",

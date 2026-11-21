@@ -1,7 +1,6 @@
 /**
  * Leitura administrativa restrita aos IDs que o chamador acabou de selecionar
- * de user_organizations, na organização autenticada e sem revoked_at.
- * Só rótulos da agenda: o helper global nomesDosAtendentes continua nome-only.
+ * de user_organizations, na organização autenticada e sem revoked_at. …
  */
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { logger } from "@/lib/logger";

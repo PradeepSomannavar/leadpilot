@@ -1,49 +1,5 @@
 // lib/propostas/documento/negocio-do-documento.ts
-/**
- * A QUARTA FONTE do documento da proposta: o NEGÓCIO (#4533).
- *
- * ─── O defeito que este arquivo fecha ──────────────────────────────────────
- *
- * `montarDadosDoDocumento` juntava briefing, proposta e contato. Os campos
- * personalizados do CARD (`crm_leads.custom_fields`, definidos em
- * `pipelines.settings.fields`) não entravam, mesmo a proposta já tendo
- * `lead_id`: quem vende por funil digitava de novo no texto da proposta o que
- * já estava no negócio — endereço do imóvel, valor do aluguel, data de entrada.
- *
- * A escrita é a CURTA das campanhas (`{{lead.<chave>}}`, como em
- * `lib/campanhas/consulta-de-audiencia.ts`), mais `lead.titulo`, `lead.etapa`,
- * `lead.responsavel_nome` e `lead.responsavel_telefone` — decisão do doc 343.
- * NÃO é a do follow-up, que escreve `{{lead.custom_fields.<chave>}}` e
- * `{{lead.title}}`. Campo do funil com a chave de uma variável fixa não a
- * substitui: o fixo vence (`CHAVES_FIXAS_DO_NEGOCIO`).
- *
- * ─── AS RÉGUAS, e por que são estas ────────────────────────────────────────
- *
- * 1. **FORMATO PELO TIPO do campo** — `currency` em moeda, `date` em
- *    dd/mm/aaaa, `boolean` em Sim/Não, `select`/`multiselect` pelo RÓTULO da
- *    opção (`valorComRotulo`) e lista unida pelo separador que o domínio já usa
- *    (`SEPARADOR_DAS_OPCOES`). Nada de segunda régua: quem escreve o card e
- *    quem lê a proposta veem o mesmo texto.
- * 2. **O MOEDA GUARDADO É UNIDADE, NÃO CENTAVO.** O campo `currency` grava
- *    `1250.5` (`lib/leads/campo-de-moeda.ts`) — por isso a leitura passa por
- *    `valorDoCampoDeMoeda`, que é `formatCents` sobre os centavos DEPOIS do
- *    ×100. Ler o número cru como centavo mostraria cem vezes menos.
- * 3. **CAMPO VAZIO NÃO ENTRA.** Chave ausente do objeto devolvido é o que faz
- *    `substituirVariaveis` escrever "[a definir]" e registrar a pendência
- *    (`faltantes` → `camposFaltando`), mantendo a trava de envio valendo. String
- *    vazia no lugar do valor seria pior: passaria pela trava e imprimiria nada.
- * 4. **LEITURA DE APOIO NUNCA DERRUBA A RENDERIZAÇÃO.** Sem `lead_id`, sem
- *    linha, com o banco recusando ou com o funil ilegível, a resposta é `null`
- *    e o dataset fica EXATAMENTE como era antes da #4533 — nenhum `lead` no
- *    contexto, nenhuma exceção.
- * 5. **SEMPRE FILTRADO POR `organization_id`.** Esta leitura roda com o cliente
- *    de serviço (fora da RLS); o filtro de organização em CADA consulta é o que
- *    impede um id de outro tenant de atravessar a fronteira.
- *
- * Fora do escopo (declarado na issue): layout do PDF por empresa. Nenhuma
- * migration — `crm_leads`, `crm_pipelines`, `crm_stages` e `user_organizations`
- * já existem.
- */
+/** A QUARTA FONTE do documento da proposta: o NEGÓCIO (#4533). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { anexarCamposDoFunil, valorComRotulo } from "@/lib/automation/campos-do-render";
@@ -86,14 +42,7 @@ function camposGravados(valor: unknown): Record<string, unknown> {
   return valor && typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : {};
 }
 
-/**
- * `YYYY-MM-DD` → `dd/mm/aaaa`.
- *
- * Só a forma de calendário, sem fuso: campo de data do funil é um DIA
- * (`valorDoTipoAceitavel`, #3316), e converter um dia sem hora é como se ganha
- * e se perde um dia. Data que não existe (`2026-02-31`) ou valor que não é ISO
- * voltam como vieram — inventar seria pior que mostrar o que está gravado.
- */
+/** `YYYY-MM-DD` → `dd/mm/aaaa`. */
 function diaMesAno(valor: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor.trim());
   if (!m) return null;
@@ -110,12 +59,7 @@ function moedaDoTexto(valor: string, moeda: string): string | null {
   return cents === null ? null : formatCents(cents, moeda);
 }
 
-/**
- * O valor de UM campo, pelo TIPO declarado no funil — ou `null` para vazio.
- *
- * Lista passa por `valorComRotulo` com o contexto já hidratado, que é a mesma
- * tradução `value` → `label` das mensagens de follow-up.
- */
+/** O valor de UM campo, pelo TIPO declarado no funil — ou `null` para vazio. */
 function textoDoCampo(
   campo: CustomFieldDef,
   valor: unknown,
@@ -164,8 +108,7 @@ function textoDoCampo(
 
 /**
  * O objeto `lead` do dataset — PURO, para o comportamento ser testável sem
- * banco. As chaves vazias ficam de fora de propósito: é a ausência que vira
- * "[a definir]" em `substituirVariaveis`.
+ * banco. As chaves vazias ficam de fora de propósito:
  */
 export function dadosDoNegocio(
   negocio: NegocioParaDocumento,
@@ -203,8 +146,7 @@ export function dadosDoNegocio(
   }
 
   // Chave GRAVADA que o funil não declara (campo removido depois, importação
-  // por API): entra pelo valor cru — a chave existe no card e o modelo pode
-  // citá-la; sem definição não há tipo para formatar.
+  // por API):
   for (const [chave, valor] of Object.entries(gravados)) {
     if (Object.hasOwn(saida, chave)) continue;
     if (CHAVES_FIXAS_DO_NEGOCIO.has(chave)) continue;
@@ -256,9 +198,6 @@ async function nomeDaEtapa(
 /**
  * O WhatsApp do responsável — `user_organizations.whatsapp_e164`, o único
  * telefone de um membro que o produto guarda (o mesmo número do aviso de caso).
- *
- * LGPD: só o número DECLARADO pela própria pessoa na equipe; nada de e-mail,
- * `user_metadata` ou telefone de contato.
  */
 async function whatsappDoResponsavel(
   db: SupabaseClient,
@@ -284,13 +223,7 @@ interface LinhaDoNegocio {
   currency?: unknown;
 }
 
-/**
- * Lê o NEGÓCIO da proposta e devolve o dataset `lead` + os rótulos.
- *
- * `null` em TODOS os caminhos de falha (sem `lead_id`, sem linha, banco
- * recusando, exceção inesperada): leitura de apoio não pode derrubar a
- * renderização — a proposta continua saindo com as três fontes de antes.
- */
+/** Lê o NEGÓCIO da proposta e devolve o dataset `lead` + os rótulos. */
 export async function lerNegocioDoDocumento(
   db: SupabaseClient,
   organizationId: string,

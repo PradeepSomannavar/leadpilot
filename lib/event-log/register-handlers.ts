@@ -1,11 +1,6 @@
 import { followupGatilhoPresencaHandler } from "@/lib/followup/gatilho-presenca.handler";
 import { followupGatilhoRetornoHandler } from "@/lib/followup/gatilho-retorno.handler";
-/**
- * Centralised handler registration for the event_log dispatcher.
- *
- * Imported by the cron drain route (and the workers entry point) so a single
- * call wires every consumer. Keep it lightweight — no DB calls at import time.
- */
+/** Centralised handler registration for the event_log dispatcher. */
 
 import { aiResponseHandler } from "@/workers/ai-response-worker.handler";
 import { aiSentimentHandler } from "@/workers/ai-sentiment-worker.handler";
@@ -49,12 +44,10 @@ export function ensureHandlersRegistered(): void {
   // estourava no worker de IA e o match_reply nunca lia a resposta.
   registerHandler(followupReactivityHandler);
   // Atribuição de resposta da campanha: logo depois da reatividade e ANTES do
-  // LLM, pelo mesmo motivo dela — é escrita curta no banco, sem rede de
-  // terceiro, e não pode ficar atrás de um consumidor que pode estourar.
+  // LLM, pelo mesmo motivo dela — é escrita curta no banco, sem rede de …
   registerHandler(campanhaRespostaHandler);
   // Mesmo critério: o gatilho do cliente que volta é escrita curta no banco e
-  // precisa rodar antes do LLM. Depois da reatividade, para o match_reply dos
-  // fluxos já vivos ler a mensagem primeiro.
+  // precisa rodar antes do LLM.
   registerHandler(followupGatilhoRetornoHandler);
   registerHandler(aiResponseHandler);
   registerHandler(aiSentimentHandler);
@@ -64,30 +57,22 @@ export function ensureHandlersRegistered(): void {
   registerHandler(lgpdRedactHandler);
   registerHandler(automationRulesHandler);
   // A outra metade do mesmo evento: saiu da etapa, o toque que ela armou morre
-  // (escrita curta no banco, idempotente pela linha do event_log). A ORDEM IMPORTA:
-  // a saída roda ANTES do gatilho porque o índice `idx_followup_enrollments_one_live`
-  // admite um único toque vivo por contato. Na ordem inversa, o card que vai de uma
-  // etapa com fluxo para outra etapa com fluxo bate no índice ao armar o fluxo novo
-  // (o antigo ainda vivo), e logo depois a saída cancela o antigo: o contato fica
-  // sem follow-up nenhum. Vigiado em `tests/unit/followup-por-etapa.test.ts`.
+  // (escrita curta no banco, idempotente pela linha do event_log).
   registerHandler(followupSaidaDaEtapaHandler);
   registerHandler(followupGatilhoEtapaHandler);
   // Escrita curta no banco (um item na Central), vizinha do gatilho de etapa
   // que consome o mesmo evento.
   registerHandler(avisoDeEtapaHandler);
   // Aviso ao vendedor dono (#2591): escrita curta no banco (uma tarefa com
-  // push ao responsável), ao lado do outro consumidor que só escreve, e antes
-  // de tudo que sai por rede de terceiro.
+  // push ao responsável), ao lado do outro consumidor que só escreve, e antes …
   registerHandler(avisoAoDonoDaCarteira);
   registerHandler(followupGatilhoLeadHandler);
   registerHandler(followupGatilhoCasoHandler);
   // O caso aberto na Central, na hora — escrita curta no banco (um item), ao
-  // lado do outro consumidor de `ai.case_opened` que só escreve no banco, e
-  // longe do aviso ao suporte, que sai por rede de terceiro.
+  // lado do outro consumidor de `ai.case_opened` que só escreve no banco, e …
   registerHandler(casoNaCentralHandler);
   // Escrita curta no banco, idempotente pelo vínculo do lead: abre a comanda
-  // do negócio ganho (#1477). Antes de todo consumidor que sai por rede de
-  // terceiro, pelo mesmo critério dos vizinhos de cima.
+  // do negócio ganho (#1477).
   registerHandler(comandaDoGanhoHandler);
   registerHandler(followupGatilhoPresencaHandler);
   registerHandler(mediaPersistHandler);
@@ -99,10 +84,7 @@ export function ensureHandlersRegistered(): void {
   // escreve. Consome um evento só dela, então a posição não atrasa ninguém.
   registerHandler(cobrancaSinalHandler);
   // Penúltimo, pelo MESMO critério do último: o aviso ao suporte sai por rede de
-  // terceiro (o transporte de WhatsApp) e nunca pode atrasar quem escreve no
-  // banco — inclusive o `followupGatilhoCasoHandler`, que consome o MESMO evento
-  // e cuja falha custa um follow-up perdido. Ele também é o único handler que
-  // adia a si mesmo quando o dreno está rodando dentro de uma requisição.
+  // terceiro (o transporte de WhatsApp) e nunca pode atrasar quem escreve no …
   registerHandler(avisoDeCasoAoSuporteHandler);
   registerHandler(avisoDeHandoffHandler);
   // Mesmo critério do de cima: sai por rede de terceiro, depois de quem só
@@ -115,8 +97,7 @@ export function ensureHandlersRegistered(): void {
   // de terceiro, e consome um evento só dela.
   registerHandler(reenvioDesaceleradoHandler);
   // Por último: reportar a venda ao anúncio é o consumidor mais externo do
-  // fechamento — depende de rede de terceiro e não pode atrasar quem escreve
-  // no banco. Falha dele nunca segura os handlers acima.
+  // fechamento — depende de rede de terceiro e não pode atrasar quem escreve …
   registerHandler(conversaoDeVendaHandler);
   registerHandler(conversaoDeQualificacaoHandler);
   registerHandler(conversaoDeEtapaMetaHandler);

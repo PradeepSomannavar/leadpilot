@@ -1,15 +1,4 @@
-/**
- * MCP write tools — enviar mensagem e enviar MATERIAL DA EMPRESA (#4129).
- *
- * As duas wrappam `sendMessageHandler` com camada de idempotência (tabela
- * `idempotency_keys`). Se o mesmo `idempotency_key` for invocado de novo,
- * retorna o `message_id` cacheado sem inserir/enviar de novo.
- *
- * ⚠️ NÃO existe um segundo caminho de envio: `crm_send_material` prepara o
- * arquivo (cópia do bucket da empresa para a pasta da conversa) e chama o MESMO
- * `sendMessageHandler` do Inbox, das campanhas e do turno do agente. O que ele
- * NÃO faz é ler o material: material é enviado, não consultado.
- */
+/** MCP write tools — enviar mensagem e enviar MATERIAL DA EMPRESA (#4129). */
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -158,17 +147,7 @@ const materialInputShape = {
     .describe("Deduplication key (24h TTL). Recommended run_id+step."),
 };
 
-/**
- * `crm_send_material` — o material cadastrado da empresa como DOCUMENTO.
- *
- * É a capacidade de WIRE (API/MCP), irmã de `crm_send_whatsapp_message`. Dentro
- * do turno do agente quem envia material é a NATIVA `send_message` com
- * `material_id` — esta tool existe para quem integra por fora, e por isso entra
- * em `FERRAMENTAS_DO_HARNESS` (ver `ferramentas-do-harness.ts`): o motor não a
- * monta no atendimento (duas ferramentas de envio no mesmo turno são uma
- * escolha a mais para o modelo errar), mas a capacidade continua servida pelo
- * catálogo e executável por token.
- */
+/** `crm_send_material` — o material cadastrado da empresa como DOCUMENTO. */
 export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
   name: "crm_send_material",
   description:
@@ -213,8 +192,7 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
           conversationId: input.conversation_id,
         }),
         // A chamada por token É um pedido explícito de quem integra: o freio de
-        // "não reenviar por iniciativa da IA" não se aplica. O teto de 3 em 24 h
-        // continua valendo, e é ele que impede um laço do integrador.
+        // "não reenviar por iniciativa da IA" não se aplica.
         clientePediu: true,
       },
     );

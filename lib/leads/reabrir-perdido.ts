@@ -1,52 +1,4 @@
-/**
- * O NEGÓCIO PERDIDO ONTEM NÃO VIROU CARD VAZIO HOJE (#4076).
- *
- * ═══ O DEFEITO, MEDIDO PELO AUTOR DA ISSUE ═══
- *
- * `garantirLeadDaConversa` cria um negócio novo quando o contato não tem nenhum
- * ABERTO — inclusive quando o último foi marcado perdido minutos antes. Na
- * operação de quem abriu a issue, **5 de 7 negócios perdidos em 9 dias geraram um
- * card novo em até 85 minutos**, e em 3 de 4 contatos o gatilho foi só uma
- * mensagem de despedida. O card novo nasce vazio em "Contato Inicial", e a
- * descrição, os campos e o motivo da perda ficam no card perdido: dois cards do
- * mesmo contato, e o histórico comercial no fantasma.
- *
- * ═══ O QUE ESTA FATIA FAZ ═══
- *
- * Com a opção LIGADA no funil, a mensagem de quem tem um perdido DENTRO DA
- * JANELA **reabre o mesmo card**: mesmo `id`, `status` de volta a `aberto`,
- * descrição/campos/motivo intactos. Nada é copiado, nada é migrado, e nenhum
- * card é fundido — a decisão de escopo da issue. Fora da janela, sem perdido, ou
- * com a opção desligada, o comportamento é EXATAMENTE o de hoje: card novo.
- *
- * ═══ A JANELA EXISTE PARA NÃO ESCONDER ROTATIVIDADE ═══
- *
- * Reabrir um perdido de meses atrás apagaria a leitura de "quantas tentativas até
- * fechar": o card voltaria a `aberto` com a idade da PRIMEIRA tentativa, e o
- * relatório de perdas deixaria de contar a perda que houve. A janela curta é o
- * que separa "o cliente respondeu à despedida" (a demanda nunca morreu) de
- * "o cliente voltou num trimestre seguinte" (demanda nova, com a perda
- * registrada no lugar dela).
- *
- * ═══ ONDE A OPÇÃO MORA, E POR QUE NÃO HÁ MIGRATION ═══
- *
- * `crm_pipelines.settings.reabrir_perdido_dias` — o MESMO jsonb de `fields`,
- * `lost_reasons`, `reabertura` e `ocultar_encerrados_dias`. Chave ausente é a
- * opção DESLIGADA: nenhum funil existente muda de comportamento, e nenhuma
- * coluna nova foi necessária (a opção é dado de configuração, não de negócio).
- *
- * ═══ QUEM MANDA O `status` CONTINUA SENDO O GATILHO ═══
- *
- * A reabertura é UMA escrita: `stage_id` da etapa de onde o negócio saiu
- * (`lost_from_stage_id`, migration 0426). Quem devolve `status = 'open'`, limpa
- * `closed_at` e zera `lost_from_stage_id` é `fn_crm_lead_close_on_stage` (P-02:
- * o gatilho é o único escritor de `status`). Escrever `status` aqui seria a
- * segunda régua, e a primeira coisa a divergir.
- *
- * `lost_reason` NÃO é apagado: é a memória de por que a tentativa anterior
- * morreu, e a timeline registra a etapa de saída e o motivo no payload da
- * atividade `lead_reopened`.
- */
+/** O NEGÓCIO PERDIDO ONTEM NÃO VIROU CARD VAZIO HOJE (#4076). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -81,22 +33,7 @@ export interface DadosDaReabertura {
   agora?: Date;
 }
 
-/**
- * Reabre o perdido recente do contato NESTE funil, ou devolve `null`.
- *
- * `null` é "siga como hoje": crie o card novo. Todos os motivos de recusa caem
- * nele — opção desligada, funil que já escolheu `novo_negocio` na retomada,
- * nenhum perdido, perdido fora da janela, etapa de volta indisponível e erro de
- * leitura/escrita. Isso é o desenho, não descuido: a alternativa (lançar) faria
- * a mensagem do cliente não virar card nenhum, que é o modo de morte que
- * `nascimento-do-lead.ts` inteiro existe para curar. Toda recusa com erro vai
- * para o log com a organização.
- *
- * O PERDIDO MAIS RECENTE é o escolhido (`closed_at desc`, `limit 1`). Com dois
- * perdidos do mesmo contato, reabrir os dois seria fundir histórico — e a issue
- * proíbe: o card que voltou é o último que morreu, que é o que a mensagem de
- * hoje está respondendo.
- */
+/** Reabre o perdido recente do contato NESTE funil, ou devolve `null`. */
 export async function reabrirPerdidoRecente(
   db: SupabaseClient,
   dados: DadosDaReabertura,
@@ -124,18 +61,12 @@ export async function reabrirPerdidoRecente(
   const dias = diasParaReabrirPerdido(settings);
   if (dias === null) return null;
 
-  // ── 1b · a escolha de RETOMADA vence ───────────────────────────────────
   // `settings.reabertura = "novo_negocio"` é a decisão explícita deste funil
-  // sobre "negócio encerrado que volta": nova tentativa, com a perda anterior
-  // registrada (#1538). Reabrir o mesmo registro por baixo dessa escolha
-  // inverteria a decisão do operador — e é a MESMA pergunta, respondida antes.
+  // sobre "negócio encerrado que volta":
   if (modoDeReabertura(settings) === "novo_negocio") return null;
 
-  // ── 2 · o perdido mais recente deste contato NESTE funil ───────────────
   // O filtro de organização não é decoração: sem ele o card de outro tenant
-  // seria reaberto para o contato errado (duas empresas podem ter contatos com
-  // o mesmo telefone, nunca a mesma linha). O filtro de funil é a régua da
-  // issue: o histórico de outro funil não é a demanda que esta mensagem abriu.
+  // seria reaberto para o contato errado (duas empresas podem ter contatos com …
   const { data: candidato, error: erroDaBusca } = await db
     .from("crm_leads")
     .select("id, stage_id, lost_from_stage_id, lost_reason, closed_at")
@@ -166,11 +97,8 @@ export async function reabrirPerdidoRecente(
   };
   if (!perdidoDentroDaJanela(perdido.closed_at, dias, agora)) return null;
 
-  // ── 3 · para QUAL etapa ele volta ──────────────────────────────────────
   // A etapa de onde ele saiu é a resposta certa — é o que a issue pede. Ela
-  // pode ter sido arquivada ou apagada desde então; nesse caso a etapa de
-  // entrada do funil (já validada por `funilDeEntrada`) recebe o card, em vez
-  // de a reabertura falhar e a pessoa virar um card vazio outra vez.
+  // pode ter sido arquivada ou apagada desde então;
   const etapaDeVolta = await etapaDeVoltaValida(
     db,
     organizationId,
@@ -179,11 +107,8 @@ export async function reabrirPerdidoRecente(
     dados.stageIdDeEntrada,
   );
 
-  // ── 4 · a escrita: UMA, e só se ele AINDA está perdido ─────────────────
   // O `.eq("status", "lost")` é a trava de concorrência: duas mensagens
-  // simultâneas passam as duas pela busca acima, e só a primeira escreve. A
-  // segunda cai em "já está aberto" — sem segundo card, sem segunda linha na
-  // timeline, sem segundo evento de etapa.
+  // simultâneas passam as duas pela busca acima, e só a primeira
   const { data: linhas, error: erroDaEscrita } = await db
     .from("crm_leads")
     .update({ stage_id: etapaDeVolta })
@@ -202,8 +127,7 @@ export async function reabrirPerdidoRecente(
   }
   if (!linhas) {
     // Alguém reabriu entre a busca e a escrita (ou o card deixou de ser
-    // perdido). Devolver `null` aqui criaria o card vazio que a issue relata;
-    // quem chamou confere o aberto antes de criar — ver `garantirLeadDaConversa`.
+    // perdido).
     logger.info("[reabrir-perdido] o card deixou de estar perdido durante a escrita", {
       organization_id: organizationId,
       lead_id: perdido.id,
@@ -211,11 +135,8 @@ export async function reabrirPerdidoRecente(
     return null;
   }
 
-  // ── 5 · a timeline: QUEM reabriu e QUANDO ──────────────────────────────
   // Sem esta linha o card voltaria a `aberto` sozinho, e quem abre o dossiê
-  // não saberia que foi a mensagem do contato (e não uma pessoa arrastando).
-  // `lead_created` NÃO é emitido: nada nasceu — é a mesma demanda de antes, e
-  // um evento de criação por card reaberto inflaria a contagem do funil.
+  // não saberia que foi a mensagem do contato (e não uma pessoa arrastando). …
   const registro = await emitLeadActivity(db, {
     organizationId,
     leadId: perdido.id,
@@ -230,8 +151,7 @@ export async function reabrirPerdidoRecente(
     payload: {
       conversation_id: conversationId,
       // De onde ele saiu, quando morreu e por quê: o gatilho zera
-      // `lost_from_stage_id` ao reabrir (0426), então esta linha é a memória
-      // da passagem.
+      // `lost_from_stage_id` ao reabrir (0426), então esta linha é a memória …
       etapa_da_perda: perdido.lost_from_stage_id ?? perdido.stage_id,
       etapa_de_volta: etapaDeVolta,
       perdido_em: perdido.closed_at,
@@ -261,11 +181,6 @@ export async function reabrirPerdidoRecente(
 /**
  * A etapa para onde o card volta: a de origem da perda, se ela ainda recebe
  * card aberto; senão a de entrada do funil.
- *
- * A conferência contra o banco é o que separa "o valor gravado" de "etapa
- * utilizável": `lost_from_stage_id` é `on delete set null`, mas uma etapa
- * ARQUIVADA continua apontada — e reabrir numa etapa arquivada faria o card
- * voltar invisível para o quadro, que é pior que reabrir na entrada.
  */
 async function etapaDeVoltaValida(
   db: SupabaseClient,

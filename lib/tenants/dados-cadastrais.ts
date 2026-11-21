@@ -1,15 +1,6 @@
 /**
  * Os DADOS CADASTRAIS da organização — uma gravação só para as duas portas que
- * os editam: a tela de Configurações do próprio tenant (`updateTenant`) e a de
- * gestão de tenants do admin da plataforma (`PATCH /api/v1/admin/tenants/[id]`).
- *
- * Duas portas com duas cópias da regra divergiriam na primeira mudança — e a
- * regra aqui não é trivial: o país só entra se tiver PERFIL REVISADO (issue
- * #1033), porque é ele que decide qual lei o PDF de acesso do titular cita.
- *
- * A escrita vai pelo service role porque a única policy de escrita de
- * `organizations` é a do admin da plataforma (ver o comentário em
- * `app/actions/settings/updateTenant.ts`). Quem chama já decidiu a autorização.
+ * os editam:
  */
 import { invalidarOrg } from "@/lib/auth/cache-curto";
 import { paisesOferecidos } from "@/lib/legal/perfil-do-pais";

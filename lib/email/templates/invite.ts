@@ -1,25 +1,6 @@
 /**
  * Convite de time, sem React Email. Devolve subject/html/text.
- * Estilo inline apenas (compatibilidade com cliente de e-mail); zero asset
- * externo.
- *
- * É o PRIMEIRO artefato que um usuário novo recebe do sistema — e chegava com
- * o nome do NOSSO produto em vez do da instalação que convidou. A marca entra
- * resolvida (`marcaDaSaida(organizationId)`, classe A: há organização), e as
- * cores deixam de ser hexes inventados aqui: o botão usa o accent derivado e o
- * resto vem dos neutros da régua do produto.
- *
- * O LOGO entrou depois, e por um motivo medido: `MarcaDeSaida.logoUrl` era
- * campo morto — resolvido, entregue a este template e a nenhum outro, e
- * renderizado por ninguém. Um e-mail que diz o nome do revendedor mas mostra a
- * arte de ninguém é meia marca; e este é o e-mail que a pessoa abre antes de
- * ter visto qualquer tela do produto.
- *
- * O IDIOMA (#4302) chega resolvido em `idioma` e vale para assunto, título,
- * corpo, botão, validade e texto puro. Quem convida é quem tem a organização —
- * a pessoa convidada ainda não tem preferência salva, então a cadeia
- * `destinatário → organização → APP_LOCALE` cai no idioma da empresa. O texto
- * vive no dicionário da interface; este arquivo não guarda frase nenhuma.
+ * Estilo inline apenas (compatibilidade com cliente de
  */
 import { rotuloDoPapel } from "@/lib/auth/types";
 import { NEUTROS_DE_SAIDA, type MarcaDeSaida } from "@/lib/branding/saida";
@@ -61,8 +42,7 @@ export function buildInviteEmail(opts: InviteEmailOptions): {
   });
 
   // O papel pelo NOME (« Atendente »), não pelo código (« agent »): o convite dizia
-  // « convidou você como agent » em toda instalação. O nome é traduzido pelo
-  // mesmo dicionário do seletor de papel, então em espanhol sai « Asesor ».
+  // « convidou você como agent » em toda instalação.
   const papel = traduzir(rotuloDoPapel(opts.role), idioma);
 
   const html = estruturaDeEmail(

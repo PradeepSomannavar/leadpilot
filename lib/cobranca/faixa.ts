@@ -3,9 +3,7 @@ const DIAS_DA_FAIXA = 7;
 
 /**
  * Quantos dias faltam para o teste grátis acabar, quando a faixa deve aparecer
- * (últimos 7 dias; spec da cobrança §9). `null` = sem faixa: sem assinatura
- * (isenta), fora do teste, sem data, mais de 7 dias, ou teste já acabado — quem
- * trata o vencido é a régua da PR 3a.
+ * (últimos 7 dias; spec da cobrança §9). `null` = sem faixa:
  */
 export function diasDeTesteRestantes(
   assinatura: { estado: string; trial_ate: string | null } | null,
@@ -37,10 +35,7 @@ export type FaixaDaCobranca =
 
 /**
  * A faixa de `/app` (spec da cobrança §9): atraso (com o link que paga em um
- * clique), teste grátis que acabou sem assinatura (sem provedor: a empresa
- * nunca pagou, "não identificamos o pagamento" seria mentira), cancelamento
- * agendado, cancelada sem período pago, ou os últimos 7 dias do teste. Em dia,
- * isenta ou teste longe: nenhuma. Quem não administra vê só o atraso, sem link.
+ * clique), teste grátis que acabou sem assinatura (sem provedor:
  */
 export function faixaDaCobranca(
   a: {

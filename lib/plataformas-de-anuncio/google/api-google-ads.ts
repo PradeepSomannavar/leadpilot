@@ -1,14 +1,4 @@
-/**
- * Chamadas à API do Google Ads que NÃO são envio de conversão (0436): criar e
- * listar ações de conversão, ler métricas de campanha e os recursos de mensagem
- * do WhatsApp.
- *
- * O envio continua no Data Manager (`data-manager.ts`) ou no upload antigo
- * (`conversions.ts`). O que mora aqui exige duas coisas que o envio não exige:
- * o developer token da INSTALAÇÃO e o escopo `adwords` na autorização da
- * organização. Quando falta uma delas, a resposta diz qual — a tela mostra o
- * que fazer em vez de um erro genérico.
- */
+/** Chamadas à API do Google Ads que NÃO são envio de conversão (0436): */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -379,8 +369,7 @@ const linhaDeRecurso = z.object({
 
 /**
  * Os recursos de mensagem para WhatsApp da conta (`BUSINESS_MESSAGE`). O Google
- * restringe este recurso por lista de permissão na API: conta fora dela recebe
- * recusa, e a tela explica — o código de origem manual continua funcionando.
+ * restringe este recurso por lista de permissão na API:
  */
 export async function listarRecursosDeMensagem(
   conexao: ConexaoGoogleParaApi,

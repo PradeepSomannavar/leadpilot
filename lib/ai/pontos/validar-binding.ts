@@ -1,28 +1,4 @@
-/**
- * O QUE IMPEDE O OPERADOR DE CONFIGURAR UM PONTO PARA FALHAR.
- *
- * Enquanto a OpenRouter não alcançava o agente, o risco de escolher um modelo
- * fraco era pequeno: os dois caminhos que ela roteava eram classificações, onde
- * um modelo ruim erra um rótulo e a vida segue. Com a migration 0127 isso mudou
- * — uma chave da OpenRouter passa a poder atender o ponto que CRIA O LEAD.
- *
- * E aí o risco muda de natureza. Um modelo sem tool calling, escolhido para
- * `agent_turn` ou `operator_turn`, produz o pior desfecho possível deste
- * produto: o agente conversa normalmente, o cliente é bem atendido, e **nada
- * chega ao funil**. Não há erro na tela, não há mensagem no log do operador —
- * só um funil que para de encher, e uma pessoa concluindo que o produto não
- * funciona sem nunca saber por quê.
- *
- * Este módulo é a catraca que torna essa configuração impossível de salvar. Ela
- * roda na ESCRITA (a API recusa), e não na leitura, por um motivo declarado: na
- * hora de salvar existe alguém olhando a tela para ler o motivo e corrigir; na
- * hora da chamada há um cliente esperando resposta, e recusar ali trocaria uma
- * configuração ruim por um atendimento perdido.
- *
- * A fonte da verdade sobre o que cada ponto exige é `registro.ts`; sobre o que
- * cada modelo sabe fazer, é `ai_models` — alimentado pelo catálogo do próprio
- * fabricante, não por heurística sobre o nome do modelo.
- */
+/** O QUE IMPEDE O OPERADOR DE CONFIGURAR UM PONTO PARA FALHAR. */
 import { PONTO_POR_ID } from "./registro";
 
 /** O que o catálogo sabe sobre o modelo escolhido. */
@@ -38,15 +14,7 @@ export type ResultadoDaValidacao =
   | { ok: true; avisos: string[] }
   | { ok: false; codigo: string; mensagem: string };
 
-/**
- * Valida a escolha de um ponto contra o que o modelo sabe fazer.
- *
- * Recusa apenas o que é comprovadamente incompatível. Modelo fora do catálogo
- * NÃO é recusado: o operador pode estar apontando para um endpoint próprio ou
- * para um modelo local, que por definição não está no catálogo de ninguém —
- * recusar ali fecharia justamente o caminho que `base_url` existe para abrir.
- * Ele passa com aviso, e o aviso diz que a verificação não foi possível.
- */
+/** Valida a escolha de um ponto contra o que o modelo sabe fazer. */
 export function validarBinding(entrada: {
   pontoId: string;
   /** Precisa vir junto do model_id: um ponto fixo-com-opções só aceita o PAR. */
@@ -99,9 +67,7 @@ export function validarBinding(entrada: {
     return {
       ok: false,
       codigo: "modelo_sem_ferramentas",
-      // A mensagem descreve a CONSEQUÊNCIA, não a limitação técnica. "Não
-      // suporta function calling" não diz nada a quem não é engenheiro — e é
-      // exatamente essa pessoa que está na tela escolhendo.
+      // A mensagem descreve a CONSEQUÊNCIA, não a limitação técnica.
       mensagem:
         `"${entrada.modelo.model_id}" doesn't know how to use the CRM tools. In "${ponto.rotulo}" this means the agent would talk to the customer normally, but wouldn't create the lead or move the pipeline — and without any error showing on screen. Choose a model that supports tools.`,
     };
@@ -110,8 +76,7 @@ export function validarBinding(entrada: {
   const avisos: string[] = [];
   if (ponto.exige.imagem === true && !entrada.modelo.supports_vision) {
     // AVISO, não recusa: `agent_turn` exige imagem para ler o print que o
-    // cliente manda, mas um agente que só lê texto ainda atende — mal, e o
-    // operador precisa saber disso, não ser impedido.
+    // cliente manda, mas um agente que só lê texto ainda atende — mal, e o …
     avisos.push(
       `"${entrada.modelo.model_id}" doesn't see images. In "${ponto.rotulo}", photos and receipts the customer sends will be ignored by the agent.`,
     );

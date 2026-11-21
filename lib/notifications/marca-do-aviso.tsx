@@ -1,24 +1,6 @@
 "use client";
 
-/**
- * A marca do canal dentro do aviso de mensagem nova (issue #4094, saída 2).
- *
- * ═══ Por que faixa + ícone, e não o fundo do toast pintado ═══
- *
- * O pedido original era "o aviso na cor do WhatsApp". Fundo colorido tem dois
- * problemas medidos: (a) o toast não sabe em que tema está — um verde de marca
- * sobre fundo escuro derruba o contraste do texto, e foi justamente por isso
- * que o `<Toaster>` usa `richColors` só para sucesso/erro; (b) com dez avisos
- * na tela, dez blocos coloridos viram ruído e param de informar. Uma faixa de
- * 3px na borda esquerda + o logo da rede dizem a mesma coisa sem tocar no
- * fundo, no texto e no contraste.
- *
- * A cor vem de token (`--color-canal-*`, definido para claro e escuro em
- * `app/globals.css`) aplicada por `style` inline: o CSS do sonner é
- * NÃO-camadado, e neste projeto (Tailwind v4) utilitário de camada perde para
- * ele independentemente de especificidade — `border-l-4` simplesmente não
- * pegaria. Inline resolve sem `!important` e sem regra global nova.
- */
+/** A marca do canal dentro do aviso de mensagem nova (issue #4094, saída 2). */
 import { type CSSProperties, type ReactNode, createElement } from "react";
 
 import { marcaDoCanal, rotuloAcessivelDoCanal } from "@/lib/channels/marca-do-canal";
@@ -40,8 +22,7 @@ export function MarcaDoCanal({ canal }: { canal?: string | null }) {
 
 /**
  * O que o aviso precisa para mostrar o canal. Devolve `null` quando o chamador
- * não declarou canal nenhum — e aí o toast sai exatamente como sempre foi
- * (lead, menção, exportação), sem `icon` e sem `style`.
+ * não declarou canal nenhum — e aí o toast sai exatamente como sempre foi …
  */
 export function aderecosDoAviso(
   canal?: string | null,

@@ -2,17 +2,7 @@ import type { ModeloBase } from "./tipos";
 
 /**
  * A base da plataforma mora AQUI, no código — nunca no banco com
- * organization_id nulo (spec-mãe §6.1). `proposal_templates` só guarda cópias
- * por organização; quem nunca personalizou usa o que está neste objeto.
- *
- * Os 8 modelos-piloto de web design (institucional, landing page, e-commerce,
- * catálogo imobiliário, site profissional, sistema web, automação, projeto
- * personalizado) chegaram como um pacote de modelos entregue pelo dono em
- * 25/09/2026 e foram convertidos aqui por script — os 8 slugs, a ordem de seção
- * de cada um e o total de seções (159 no total) conferem com os arquivos
- * `template.json` de origem. `titleEs`/`bodyEs` ficam `null`: a
- * arquitetura bilíngue já existe (i18n pronta desde a M0/M2), o conteúdo em
- * espanhol é onda futura (spec §9 — decisão do dono, conteúdo depois).
+ * organization_id nulo (spec-mãe §6.1).
  */
 export const MODELOS_BASE: Readonly<Record<string, ModeloBase>> = Object.freeze(
 {

@@ -1,34 +1,8 @@
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * As datas do funil em dias de calendário (#2770).
- *
- * ─── Por que isto é módulo puro ────────────────────────────────────────────
- *
- * A visão Calendário do funil é a pergunta "quem embarca esta semana?" feita
- * sobre campos personalizados (`data_inicio`, `data_fim`, data do evento). O
- * corte que ela responde — QUEM ENTRA NUM DIA — é decisão, não apresentação:
- * é o que o operador confere e o que o teste da issue cobra. Deixá-lo dentro do
- * componente tornaria a única prova dela um render de jsdom, e a régua de "sem
- * data não aparece" ficaria dependente de a grade inteira montar.
- *
- * ─── A regra de quem aparece ───────────────────────────────────────────────
- *
- * Só entra no dia quem TEM data válida no campo escolhido. Um negócio sem
- * preenchimento não é colocado em "hoje", nem no fim do mês, nem numa lixeira
- * visual: ele não tem dia na grade, e essa ausência é a informação — é ela que
- * diz ao operador que falta preencher o campo.
- */
+/** As datas do funil em dias de calendário (#2770). */
 
-/**
- * `YYYY-MM-DD` de uma data no fuso de quem lê.
- *
- * Os campos de data do funil são gravados pelo `<input type="date">`, então a
- * forma usual é a data pura — e é POR ISSO que ela não passa por `new Date()`
- * antes: `new Date("2026-03-10")` é meia-noite em UTC, e quem acorda antes do
- * UTC veria 09/03. O valor date-only é lido como pedaços e conferido contra o
- * calendário (`2026-02-30` não existe, logo não é data).
- */
+/** `YYYY-MM-DD` de uma data no fuso de quem lê. */
 function chaveDoDia(data: Date): string {
   const mes = String(data.getMonth() + 1).padStart(2, "0");
   const dia = String(data.getDate()).padStart(2, "0");
@@ -39,14 +13,7 @@ export { chaveDoDia };
 
 const RE_DATA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/**
- * O dia que um valor de campo significa, ou `null` se ele não é data.
- *
- * `null` é o estado NORMAL de "ainda não preenchido" e também o de "veio lixo":
- * a grade trata os dois do mesmo jeito — não aparece. Uma data cheia (ISO com
- * hora, vinda de API ou de importação) também vale, aí pelo dia LOCAL do
- * carimbo.
- */
+/** O dia que um valor de campo significa, ou `null` se ele não é data. */
 export function diaDe(valor: unknown): string | null {
   if (typeof valor !== "string") return null;
   const bruto = valor.trim();
@@ -70,24 +37,12 @@ export function diaDe(valor: unknown): string | null {
   return Number.isNaN(cheia.getTime()) ? null : chaveDoDia(cheia);
 }
 
-/**
- * Teto do intervalo entre dois campos, em dias.
- *
- * Sem teto, um contrato vencendo em 2040 encheria a grade inteira do mês com o
- * mesmo negócio e esconderia quem tem data nele. 366 dias cobre qualquer
- * período que um calendário de mês ou semana mostrará de verdade; passando
- * disso, o negócio fica no dia do campo inicial — continua VENDO a data que
- * começou tudo, que é a pergunta original.
- */
+/** Teto do intervalo entre dois campos, em dias. */
 export const LIMITE_DO_INTERVALO = 366;
 
 /**
  * Os dias em que o negócio aparece: o do campo inicial, e — se houver um
  * segundo campo escolhido e ele for coerente — todos os dias do intervalo.
- *
- * Fim ANTES do início não é intervalo (é dado errado, e andar para trás
- * preencheria dias que já passaram com um "retorno" anterior à ida): vale só o
- * dia do início.
  */
 export function diasDoNegocio(
   lead: Lead,
@@ -114,12 +69,7 @@ export function diasDoNegocio(
   return dias;
 }
 
-/**
- * Dia → negócios que aparecem nele, na ordem da lista do funil.
- *
- * Um `Map` e não um objeto: as chaves são datas, que o JS trata como texto — e
- * quem lê a grade quer "o dia", não "a chave".
- */
+/** Dia → negócios que aparecem nele, na ordem da lista do funil. */
 export function negociosPorDia(
   leads: readonly Lead[],
   campo: string,
@@ -138,11 +88,7 @@ export function negociosPorDia(
 
 /**
  * O mês em grade de 7 colunas, começando no domingo — o mesmo desenho do
- * calendário de tarefas, para as duas telas não discordarem de onde a semana
- * começa. `null` preenche os dias que sobram antes e depois do mês.
- *
- * O nome do mês e o dia da semana NÃO são arrays em português: quem monta a
- * grade só precisa dos NÚMEROS, e a palavra é do `Intl` na tela.
+ * calendário de tarefas, para as duas telas não discordarem de onde a semana …
  */
 export function gradeDoMes(ano: number, mes: number): (Date | null)[] {
   const primeiroDiaDaSemana = new Date(ano, mes, 1).getDay();

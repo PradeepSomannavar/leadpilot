@@ -1,35 +1,6 @@
-/**
- * Os fusos horários que a tela oferece — e a checagem de que o fuso EXISTE.
- *
- * ─── O defeito, medido ─────────────────────────────────────────────────────
- *
- * O campo do fuso da janela de envio era texto livre, validado só por
- * `z.string().min(1).max(64)`. Qualquer coisa passava. E o motor usa
- * `Intl.DateTimeFormat({ timeZone })`, que LANÇA `RangeError` num fuso que não
- * existe:
- *
- *   America/Asuncion   → 23h        ✓
- *   America/Asunción   → RangeError  ← o acento que um hispanofalante escreve
- *   Asuncion           → RangeError
- *
- * Ou seja: um acento no campo salvava sem reclamar e derrubava a avaliação da
- * janela em TODO envio daquele canal. O defeito não aparece na tela que o
- * causou — aparece no worker, horas depois, como envio que não sai.
- *
- * ─── Duas defesas, e as duas fazem falta ───────────────────────────────────
- *
- * A LISTA impede o erro de digitação, que é a origem real. A CHECAGEM defende a
- * API, que aceita qualquer cliente e não passa pela tela — e defende a lista de
- * si mesma, se alguém acrescentar um código errado aqui.
- */
+/** Os fusos horários que a tela oferece — e a checagem de que o fuso EXISTE. */
 
-/**
- * Fusos oferecidos, agrupados pelo que este público usa.
- *
- * Não é a lista IANA inteira (são centenas). Faltar um é um pedido de uma
- * linha; oferecer trezentos faz o operador procurar o dele numa lista que não
- * termina — e a busca é justamente onde ele digita errado.
- */
+/** Fusos oferecidos, agrupados pelo que este público usa. */
 export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "America/Asuncion", rotulo: "Asunción (Paraguay)" },
   { codigo: "America/Argentina/Buenos_Aires", rotulo: "Buenos Aires (Argentina)" },
@@ -46,17 +17,13 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
   { codigo: "America/Recife", rotulo: "Recife (Brazil)" },
   { codigo: "America/Fortaleza", rotulo: "Fortaleza (Brazil)" },
   // Fora da América do Sul, e de propósito: quem instala em Angola fala
-  // português e usava a lista inteira errada. Aditivo — `FUSO_PADRAO` segue
-  // `America/Sao_Paulo`, então ninguém que já escolheu muda de relógio.
+  // português e usava a lista inteira errada.
   { codigo: "Africa/Luanda", rotulo: "Luanda (Angola)" },
   // Mesmo motivo, em Portugal: sem Lisboa, quem opera lá ficava entre um fuso
   // do Brasil e UTC — e UTC erra uma hora no verão europeu.
   { codigo: "Europe/Lisbon", rotulo: "Lisbon (Portugal)" },
   // O onboarding já oferecia estes (`FUSOS_DO_ONBOARDING`, abaixo) e esta lista
-  // não: quem escolhia Madri no primeiro acesso abria Configurações e via o
-  // <select> no padrão, porque `fusoOferecidoOuPadrao` cai em São Paulo para
-  // fuso fora da lista. Roma entrou pelo mesmo caminho, a pedido de quem opera
-  // da Itália.
+  // não:
   { codigo: "America/Cuiaba", rotulo: "Cuiabá (Brazil)" },
   { codigo: "America/Rio_Branco", rotulo: "Rio Branco (Brazil)" },
   { codigo: "Europe/Madrid", rotulo: "Madrid (Spain)" },
@@ -68,11 +35,7 @@ export const FUSOS_OFERECIDOS: { codigo: string; rotulo: string }[] = [
 
 /**
  * Os fusos do primeiro acesso (`app/onboarding/welcome/_form.tsx`), escritos
- * como a pessoa reconhece — a cidade e a região, não o identificador. Todo
- * `id` aqui TEM de estar em `FUSOS_OFERECIDOS`: é o que as telas de
- * configuração mostram depois, e um fuso que só existe no onboarding vira
- * "São Paulo" na primeira vez que alguém abre Configurações. Vigiado por
- * `tests/unit/fusos-uma-lista-so.test.ts`.
+ * como a pessoa reconhece — a cidade e a região, não o identificador.
  */
 export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "America/Sao_Paulo", cidade: "São Paulo, Rio, Brasília, South and Southeast" },
@@ -82,9 +45,7 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "America/Cuiaba", cidade: "Cuiabá and Mato Grosso" },
   { id: "America/Rio_Branco", cidade: "Rio Branco and Acre" },
   // A América hispânica, porque a empresa nasce no fuso de quem se cadastra
-  // (`lib/auth/perfil-da-empresa-nova.ts`): sem a cidade aqui, o primeiro passo
-  // do onboarding mostrava São Paulo e regravava o fuso da empresa com ele.
-  // Todos já estavam em `FUSOS_OFERECIDOS`, a lista de Configurações.
+  // (`lib/auth/perfil-da-empresa-nova.ts`):
   { id: "America/Asuncion", cidade: "Asunción" },
   { id: "America/Argentina/Buenos_Aires", cidade: "Buenos Aires" },
   { id: "America/Montevideo", cidade: "Montevideo" },
@@ -102,31 +63,10 @@ export const FUSOS_DO_ONBOARDING: { id: string; cidade: string }[] = [
   { id: "UTC", cidade: "Other (universal time)" },
 ];
 
-/**
- * O fuso de quem ainda não escolheu — e o mesmo valor das outras duas pontas:
- * o DEFAULT da coluna `organizations.timezone` (baseline.sql) e o
- * `availabilityScheduleSchema` da jornada (`lib/schemas/routing.ts`).
- *
- * Existe para quem precisa DEGRADAR: leitor que encontra a coluna com um valor
- * que o `Intl` recusa não pode lançar nem inventar UTC — UTC daria três horas
- * de erro numa instalação brasileira, calado. Cair no mesmo valor que o banco
- * já usa como padrão mantém uma verdade só.
- *
- * ⚠️ NÃO é o fuso do pacing. `PACING_DEFAULTS.timezone` tem o mesmo texto e
- * responde a outra pergunta (a janela anti-ban daquele CANAL, override por
- * linha em `channel_knobs`). Coincidem hoje; unificar os dois faria uma
- * decisão de anti-ban mudar o relógio do agente.
- */
+/** O fuso de quem ainda não escolheu — e o mesmo valor das outras duas pontas: */
 export const FUSO_PADRAO = "America/Sao_Paulo";
 
-/**
- * O runtime consegue usar este fuso?
- *
- * Pergunta ao `Intl`, e não a uma lista: é o `Intl` que o motor da janela usa, e
- * uma lista nossa responderia "sim" para um código que ele recusa. A base de
- * fusos muda (países criam e apagam zonas), e quem sabe qual versão está
- * instalada é o próprio runtime.
- */
+/** O runtime consegue usar este fuso? */
 export function fusoValido(tz: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: tz }).format(new Date());
@@ -136,23 +76,7 @@ export function fusoValido(tz: string): boolean {
   }
 }
 
-/**
- * O primeiro fuso utilizável da lista — e `FUSO_PADRAO` quando nenhum serve.
- *
- * Existe porque quem apresenta hora tem uma ORDEM de fontes, não uma fonte: a
- * escolha da pessoa vem antes da escolha da organização, que vem antes do
- * padrão do produto. Sem isto, cada tela escreve a própria cadeia de `??` e
- * uma delas esquece de validar — e o valor que o `Intl` recusa só aparece como
- * tela branca, porque `Intl.DateTimeFormat` LANÇA com fuso inválido.
- *
- * Nenhum escritor valida `organizations.timezone` nem `user_metadata.timezone`
- * (`tenantSchema` e o schema do onboarding são `z.string().max(64)` sem
- * `refine`, e a coluna não tem CHECK), então "inutilizável" não é hipótese: é
- * o campo de texto que alguém preencheu com acento.
- *
- * Falha ABERTA, como `fusoDaOrganizacao`: uma hora de diferença é melhor que
- * uma tela que não abre.
- */
+/** O primeiro fuso utilizável da lista — e `FUSO_PADRAO` quando nenhum serve. */
 export function fusoUtilizavel(...candidatos: (string | null | undefined)[]): string {
   for (const bruto of candidatos) {
     const tz = bruto?.trim() ?? "";
@@ -164,11 +88,6 @@ export function fusoUtilizavel(...candidatos: (string | null | undefined)[]): st
 /**
  * O fuso INICIAL de um formulário que só oferece `FUSOS_OFERECIDOS` (um
  * <select>): o da organização, se estiver entre as opções; senão `FUSO_PADRAO`.
- *
- * `fusoUtilizavel` responde "o runtime aceita?", e isso não basta aqui: um fuso
- * válido que não está na lista (`America/Chihuahua`) não teria <option> no
- * <select>, e a tela mostraria outro fuso enquanto o estado guarda esse. Fora da
- * lista, cai no padrão — o mesmo que o formulário sempre sugeriu.
  */
 export function fusoOferecidoOuPadrao(tz: string | null | undefined): string {
   const candidato = tz?.trim() ?? "";
@@ -177,8 +96,7 @@ export function fusoOferecidoOuPadrao(tz: string | null | undefined): string {
 
 /**
  * O fuso dito como gente fala, para a tela: "Manaus" de `America/Manaus`,
- * "Buenos Aires" de `America/Argentina/Buenos_Aires`. Fuso sem barra volta como
- * veio (nunca string vazia).
+ * "Buenos Aires" de `America/Argentina/Buenos_Aires`.
  */
 export function cidadeDoFuso(timezone: string): string {
   const ultimo = timezone.split("/").at(-1) ?? timezone;

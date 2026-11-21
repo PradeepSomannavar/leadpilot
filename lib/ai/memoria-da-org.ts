@@ -1,16 +1,4 @@
-/**
- * Publicar as regras que TODOS os agentes da organização seguem.
- *
- * Saiu de dentro da rota quando o onboarding passou a precisar da mesma escrita:
- * o passo de treinamento pergunta "quais são as regras da casa?" e a resposta
- * tem de ir para o mesmo lugar que a tela de Memória edita depois. Duas
- * gravações paralelas do mesmo conteúdo seria a versão do wizard divergindo da
- * versão que o agente lê.
- *
- * O conteúdo é versionado: cada publicação cria uma versão nova e move o
- * ponteiro. Nada é sobrescrito — é o que permite ver o que a organização
- * ensinou ao funcionário, e quando.
- */
+/** Publicar as regras que TODOS os agentes da organização seguem. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ResultadoDaPublicacao =
@@ -55,8 +43,7 @@ export async function publicarMemoriaDaOrg(
   );
   if (ptrErr) {
     // A versão ficou gravada e o ponteiro não moveu: o conteúdo existe, mas o
-    // agente segue lendo o anterior. Quem chama precisa saber a diferença —
-    // dizer "publicado" aqui seria prometer um comportamento que não mudou.
+    // agente segue lendo o anterior.
     return { ok: false, erro: "ponteiro", mensagem: ptrErr.message };
   }
 

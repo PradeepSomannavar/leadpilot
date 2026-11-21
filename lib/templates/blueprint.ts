@@ -1,77 +1,17 @@
 /**
  * O ARQUIVO DE BLUEPRINT — a configuração de uma organização que vira arquivo
  * e pode ser aplicada em outra (issue #1995).
- *
- * ─── O que este arquivo é, e o que ele NÃO é ────────────────────────────────
- *
- * É um recorte MÍNIMO e versionado: as RESPOSTAS RÁPIDAS COMPARTILHADAS de uma
- * organização, sem id, sem dono, sem data e sem mídia. Não é um "marketplace",
- * não é snapshot do banco e não é o pacote LGPD (`contacts/export`), que
- * serializa DADOS do titular — configuração e dado pessoal são perguntas
- * diferentes, e misturar as duas é como uma exportação de rotina vira
- * vazamento de base.
- *
- * Por que respostas rápidas e não funil/etapas/automação/agente (a medição da
- * issue, medida na main): é a ÚNICA entidade de configuração em que
- *
- *   - a tabela é própria (`message_templates`) e o contrato de fio já existe
- *     (`createTemplateSchema`, `lib/schemas/templates.ts`);
- *   - nenhuma coluna aponta para ID de negócio (funil, etapa, canal, agente) —
- *     só `organization_id` e `owner_user_id`, e o import cria linhas novas, sem
- *     FK para a origem;
- *   - NÃO há índice único no conteúdo, então importar não colide por
- *     construção e não precisa inventar política de duplicidade.
- *
- * Funil/etapas exigem decidir o que fazer com `is_default` e com slug
- * colidente (5 índices únicos por org); automação e follow-up guardam
- * `pipeline_id` DENTRO de jsonb sem FK; agente carrega canal, que é conexão da
- * org. Os três são decisão do mantenedor, não recorte de PR.
- *
- * ─── O que fica de fora do arquivo, e por quê ───────────────────────────────
- *
- *   - `id`: é da origem e não significa nada no destino;
- *   - `owner_user_id`: as compartilhadas têm dono `null` por definição, e as
- *     PESSOAIS não são exportadas — são de um usuário da origem e não têm dono
- *     no destino (ver a rota de export);
- *   - `midias`: `storage_path` aponta para o bucket privado `whatsapp-media` no
- *     prefixo `<org>/templates/<template>/` — caminho de OUTRA organização.
- *     Exportar o caminho seria prometer um arquivo que o destino não tem (e que
- *     o destino nem pode ler). A contagem do que ficou de fora vai no audit;
- *   - `created_at`/`updated_at`: carimbo da origem, não configuração.
- *
- * ─── A ORDEM é a ordem do array ─────────────────────────────────────────────
- *
- * `ordem` é `numeric` fracionária no banco (a conta de `lib/templates/ordem.ts`
- * para o arrasto não renumerar a lista). O número não significa nada fora da
- * origem — trazer 137.5 para uma organização que não tem 137 seria ficção. Aqui
- * a ordem é a POSIÇÃO no array: quem lê o JSON enxerga a lista na ordem em que
- * ela aparece, e quem edita o arquivo reordena movendo a linha. O import
- * renumera 0..n-1 por essa posição, sem tentar preservar fração nenhuma.
  */
 import { z } from "zod";
 
-/**
- * O que o envelope diz de si mesmo: quem lê pode recusar antes de entender.
- *
- * SEM marca, e isso é escolha, não descuido: o arquivo atravessa instalações —
- * a de origem pode ser a de um revendedor com nome próprio. Um rótulo derivado
- * de `branding()` faria o blueprint exportado por uma clínica não ser
- * reconhecido pela instalação de destino (o `formato` é comparado por
- * igualdade, ver `lerBlueprintDeRespostasRapidas`), e o sintoma seria "arquivo
- * inválido" para um arquivo correto. Como a string é nova, ela nasce neutra em
- * vez de entrar na lista congelada da catraca de marca.
- */
+/** O que o envelope diz de si mesmo: quem lê pode recusar antes de entender. */
 export const FORMATO_DO_BLUEPRINT = "respostas-rapidas.blueprint";
 /** A versão do FORMATO. Arquivo de outra versão é recusado com o número na mão. */
 export const VERSAO_DO_BLUEPRINT = 1;
 /** O tipo de configuração que este envelope carrega. Um tipo por arquivo. */
 export const TIPO_RESPOSTAS_RAPIDAS = "respostas_rapidas";
 
-/**
- * Teto de itens. 200 é o que cabe num insert só (uma transação no PostgREST):
- * import pela metade é pior que import recusado, e o teto também é o que impede
- * um arquivo forjado de virar dezenas de milhares de linhas num POST.
- */
+/** Teto de itens. 200 é o que cabe num insert só (uma transação no PostgREST): */
 export const TETO_DE_ITENS_DO_BLUEPRINT = 200;
 
 /** Os mesmos tetos de `createTemplateSchema` — o arquivo não aceita mais que o POST. */
@@ -117,8 +57,7 @@ export type LeituraDoBlueprint =
 
 /**
  * O cabeçalho, validado ANTES dos itens de propósito: um arquivo da versão 2
- * não pode ser recusado por "item inválido" — o motivo que interessa é a
- * versão, e a mensagem tem de dizer isso.
+ * não pode ser recusado por "item inválido" — o motivo que interessa é a …
  */
 const cabecalhoSchema = z.object({
   formato: z.string(),
@@ -148,13 +87,7 @@ export function contarMidias(linha: LinhaExportavel): number {
   return Array.isArray(linha.midias) ? linha.midias.length : 0;
 }
 
-/**
- * Serializa as linhas (já na ordem da tela) no envelope.
- *
- * `midiasNaoExportadas` é a conta honesta do que o arquivo deixou para trás: o
- * import não pode recriar a imagem, e quem exporta tem de saber que as
- * respostas vão chegar como texto.
- */
+/** Serializa as linhas (já na ordem da tela) no envelope. */
 export function blueprintDasRespostasRapidas(
   linhas: readonly LinhaExportavel[],
   agora: Date = new Date(),
@@ -187,11 +120,6 @@ export function nomeDoArquivo(agora: Date = new Date()): string {
 /**
  * Lê um blueprint de fora. Nada do corpo é confiado: o cabeçalho diz o que o
  * arquivo é, e só depois os itens passam pelo schema.
- *
- * O cabeçalho aceita chave extra de propósito (arquivo gerado por uma
- * instalação futura que ganhe um campo informativo não deve ser recusado por
- * isso) — o que NÃO se aceita é formato, versão ou tipo diferentes, porque aí o
- * conteúdo pode não ser o que se está lendo.
  */
 export function lerBlueprintDeRespostasRapidas(bruto: unknown): LeituraDoBlueprint {
   const cabecalho = cabecalhoSchema.safeParse(bruto);

@@ -1,23 +1,4 @@
-/**
- * A campanha que fez esta conversa existir — e o que ela decide sobre o card.
- *
- * ═══ Duas coisas, e só elas ═══
- *
- * 1. ONDE o card nasce. Hoje quem decide é o número (`crm_pipelines.
- *    channel_session_id`, migration 0262). A campanha, quando declara funil,
- *    VENCE — decisão do dono (2026-09-19): é a escolha mais específica, e quem
- *    montou a campanha sabe o que quer medir. Sem declarar, nada muda.
- * 2. DE ONDE ele veio. O card nasce marcado com a campanha, e é isso que
- *    transforma "taxa de resposta" em "quanto isso vendeu" — sem a marca, os
- *    cards que a campanha gerou ficam indistinguíveis dos que chegaram sozinhos.
- *
- * ═══ Por que a origem da campanha vence a do anúncio ═══
- *
- * O contato pode carregar atribuição de anúncio do primeiro toque dele. Mas
- * esta conversa nasceu porque NÓS falamos com ele: a origem deste negócio é a
- * campanha, não o anúncio que o trouxe meses atrás. O contato mantém a dele —
- * quem copia é o lead, e ele copia o que é verdade sobre o próprio nascimento.
- */
+/** A campanha que fez esta conversa existir — e o que ela decide sobre o card. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface OrigemDeCampanha {
@@ -27,13 +8,7 @@ export interface OrigemDeCampanha {
   stageId: string | null;
 }
 
-/**
- * A campanha que criou ESTA conversa, se houver.
- *
- * Nunca lança: erro de consulta devolve `null` e o card nasce pela régua do
- * número. Um defeito aqui não pode impedir o lead de existir — perder o card é
- * perder a venda, e a marcação de origem é o acessório, não o principal.
- */
+/** A campanha que criou ESTA conversa, se houver. */
 export async function origemDeCampanhaDaConversa(
   db: SupabaseClient,
   organizationId: string,

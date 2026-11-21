@@ -1,87 +1,6 @@
 /**
  * OS DOIS RANKINGS DE NEGÓCIOS GANHOS — etiquetas que mais vendem e clientes que
- * mais compram, mostrados dentro da tela de Faturamento (#4280; leitura do PR
- * #4295 de @webtecnica).
- *
- * ─── O que este módulo responde, e o que ele NÃO responde ───────────────────
- *
- *   1. **quais tags representam mais vendas** (`tags`);
- *   2. **quais clientes estão comprando** (`clientes`).
- *
- * NÃO devolve um total de "quanto vendemos". O número de faturamento da tela é o
- * de `fn_relatorio_financeiro` (comandas e lançamentos); um total somado aqui,
- * de outra fonte, seria um número parecido que não bate com aquele — e o dia em
- * que discordassem ninguém saberia qual está certo. Também não há funil, taxa de
- * conversão, meta, ticket médio nem previsão.
- *
- * ═══════════════════════════════════════════════════════════════════════════
- * A DEFINIÇÃO DE CADA RANKING (é contrato, não comentário)
- * ═══════════════════════════════════════════════════════════════════════════
- *
- * UNIVERSO (igual para os dois rankings)
- *   `crm_leads` com `organization_id` da sessão, `status = 'won'` e `closed_at`
- *   dentro da janela `[from, to)`. `closed_at` é a DATA DA VENDA — é o carimbo
- *   que o trigger escreve junto com o `status` (`lib/conversoes/envio.handler.ts`
- *   registra o par). `created_at` NÃO é a data da venda: um negócio aberto em
- *   maio e ganho em setembro é venda de setembro.
- *
- *   FICA DE FORA, e é dito:
- *   - negócio ABERTO ou PERDIDO (`status <> 'won'`) — previsão é outra pergunta;
- *   - negócio ganho FORA da janela;
- *   - negócio ganho SEM `closed_at` — não há data para recortar; a rota CONTA
- *     quantos são e devolve em `excluidos.sem_data_de_ganho` (nunca zero mudo);
- *   - negócio em OUTRA MOEDA que não a da organização — somar dólar com real
- *     produz um número que não existe em moeda nenhuma; a rota conta quantos
- *     ficaram fora (`excluidos.outra_moeda`) e a tela declara o corte.
- *
- * O VALOR DE CADA NEGÓCIO (o que as linhas somam em `centavos`)
- *   `crm_leads.value_cents`, na moeda da organização. `value_cents` NULO soma 0
- *   e o negócio continua contado em `negocios_ganhos` e nas linhas em que
- *   aparece; quantos vieram sem valor sai em `negocios_sem_valor`, porque
- *   "R$ 0,00" e "não preenchido" são fatos diferentes. Valor negativo ou
- *   não-finito entra como 0 em vez de DIMINUIR a venda (a mesma régua de
- *   `lib/metrics/valores-do-periodo.ts`).
- *
- *   NÃO soma `recurring_value_cents`: a recorrência mensal é a segunda parcela
- *   do negócio (fatia 1 da #3602); somá-la aqui inflaria as linhas com meses que
- *   ainda não aconteceram.
- *
- * (a) TAG QUE MAIS VENDE — `tags`
- *     Agrupa por `crm_leads.tags` (as etiquetas DO NEGÓCIO — é a dimensão que a
- *     issue nomeia), normalizadas com `lower(btrim(...))`: "Cliente " e
- *     "cliente" são a mesma tag para quem digita. Cada linha traz
- *     `centavos` (soma de `value_cents`) e `negocios` (quantos negócios ganhos
- *     carregam a tag). Um negócio com duas tags conta nas DUAS linhas — por
- *     isso `total_etiquetagens` é o denominador honesto da fatia, e não o
- *     número de negócios.
- *     DESEMPATE, nesta ordem: `centavos` desc → `negocios` desc → tag em ordem
- *     alfabética crescente (comparação de código, não de locale: o resultado não
- *     pode mudar com o idioma do servidor).
- *     LIMITE: 10 linhas na resposta — corte de LEITURA da lista
- *     (`negocios_ganhos` continua contando todos).
- *
- * (b) CLIENTE QUE MAIS COMPRA — `clientes`
- *     Agrupa por `crm_leads.contact_id`. Negócio ganho SEM contato não é
- *     cliente: fica fora da lista e é contado em `negocios_sem_contato`.
- *     DESEMPATE: `centavos` desc → `negocios` desc → `contact_id` crescente
- *     (o id é estável; ordenar por nome faria a ordem mudar quando alguém
- *     renomeia um contato). LIMITE: 10 linhas.
- *
- * PERÍODO VAZIO
- *   `tags: []`, `clientes: []`, `negocios_ganhos: 0` e `sem_dados: true` com
- *   `motivo`. Não é erro (o período sem venda é um fato legítimo) e não é uma
- *   lista de zeros fingindo ser relatório — a tela diz "nenhum negócio ganho no
- *   período" em vez de desenhar tabelas vazias.
- *
- * TRUNCADO
- *   `truncado: true` significa que a leitura parou no teto de páginas: os
- *   valores das linhas são PISO. A tela é obrigada a dizer isso; nunca
- *   apresentamos piso como total (é a mesma doutrina de `/reports/tags` e
- *   `/reports/financeiro`).
- *
- * Módulo PURO: recebe linhas já lidas, devolve os rankings. Quem lê o banco é a
- * rota (`app/api/v1/reports/comercial/route.ts`) — e é lá que mora a contagem
- * de consultas, declarada no cabeçalho dela.
+ * mais compram, mostrados dentro da tela de Faturamento (#4280;
  */
 
 /** A linha do negócio como a rota a lê — nada além do que a conta precisa. */
@@ -172,22 +91,14 @@ export interface RelatorioComercial {
 
 /**
  * O corpo de `GET /api/v1/reports/comercial`: o relatório + os nomes dos
- * contatos que aparecem no ranking. O nome viaja SEPARADO do número porque a
- * conta não depende dele: renomear um contato não muda quem mais comprou.
+ * contatos que aparecem no ranking.
  */
 export interface RespostaDoRelatorioComercial extends RelatorioComercial {
   /** `contact_id` → o que a tela precisa para escrever o nome (ou null). */
   contatos: Record<string, ContatoDoRelatorio | null>;
 }
 
-/**
- * Centavos que uma coluna pode somar.
- *
- * `null` soma zero (negócio sem valor é estado legítimo, contado à parte),
- * negativo ou não-finito entra como zero: venda negativa não existe, e um
- * `-500` numa coluna estragada não pode fazer o mês aparecer menor do que as
- * vendas que existiram.
- */
+/** Centavos que uma coluna pode somar. */
 function centavos(valor: number | null | undefined): number {
   if (typeof valor !== "number" || !Number.isFinite(valor)) return 0;
   return Math.max(0, Math.round(valor));
@@ -211,8 +122,7 @@ function tagsDoNegocio(tags: string[] | null): string[] {
 
 /**
  * O negócio foi GANHO dentro da janela? `closed_at` é a data da venda, e a
- * comparação é de INSTANTE contra o intervalo semiaberto `[from, to)` — o
- * recorte de fuso já foi feito por quem montou a janela.
+ * comparação é de INSTANTE contra o intervalo semiaberto `[from, to)` — o …
  */
 function dentroDaJanela(closedAt: string | null, janela: RelatorioComercial["janela"]): boolean {
   if (typeof closedAt !== "string" || closedAt === "") return false;
@@ -259,8 +169,7 @@ export function montarRelatorioComercial(entrada: {
 
   for (const negocio of entrada.negocios) {
     // Duas guardas, e as duas de propósito: a rota já filtra `status = 'won'` e
-    // a janela no SQL, mas a conta NÃO confia no filtro de quem chamou — um
-    // negócio perdido contado como venda é o erro mais caro deste relatório.
+    // a janela no SQL, mas a conta NÃO confia no filtro de quem chamou — um …
     if (negocio.status !== "won") continue;
     if (!dentroDaJanela(negocio.closed_at, entrada.janela)) continue;
 

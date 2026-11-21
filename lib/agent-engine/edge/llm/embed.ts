@@ -1,19 +1,4 @@
-/**
- * Embedding de query para o RAG por tenant (F3-08; edge-contract §3 "RAG por tenant").
- *
- * PIN DE CONTRATO (inegociável): o vetor é computado com o MESMO modelo do indexador
- * do CRM — `text-embedding-3-small`, 1536 dimensões. Divergir de modelo/dimensão
- * quebra o recall SILENCIOSAMENTE (os vetores deixam de ser comparáveis), por isso a
- * dimensão é asserida a cada chamada. O modelo é knob (RAG_EMBEDDING_MODEL) só para
- * acompanhar uma futura troca do indexador do CRM — o default É o contrato.
- *
- * Por que aqui e não em run-model-call: embedding não é generateText (sem output
- * tokens, sem BYOK por org, sem enabled_models — é um modelo FIXO do contrato, com
- * chave server-side única na v1). Vive em edge/llm/ (CLAUDE.md regra dura 5 — SDK/
- * chamada de modelo só nesta camada) como um chamador HTTP mínimo, MESMO padrão do
- * count-tokens.ts: fetch nativo (egress em edge/, regra 5), sem SDK novo. A chave só
- * entra no header — nunca em log, erro ou contexto do modelo (regra dura 7).
- */
+/** Embedding de query para o RAG por tenant (F3-08; edge-contract §3 "RAG por tenant"). */
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import type { Logger } from '../../obs/logger';
@@ -34,8 +19,7 @@ export interface EmbedConfig {
 
 /**
  * Monta a config a partir do env validado (padrão crmEdgeConfigFromEnv). A chave é
- * opcional no boot — o daemon sobe sem RAG configurado; quem for embedar exige aqui,
- * com instrução.
+ * opcional no boot — o daemon sobe sem RAG configurado;
  */
 export function embedConfigFromEnv(env: {
   RAG_EMBEDDING_API_KEY?: string;
@@ -66,8 +50,7 @@ export class EmbedError extends Error {
 
 /**
  * Embeda UMA query. Devolve o vetor de 1536 dims; qualquer divergência de dimensão
- * (modelo trocado sem casar o indexador do CRM) é ERRO — recall quebrado é pior que
- * chamada recusada. O corpo de erro da OpenAI é truncado e nunca embute a chave.
+ * (modelo trocado sem casar o indexador do CRM) é ERRO — recall quebrado é pior que …
  */
 export async function embedQuery(cfg: EmbedConfig, query: string): Promise<number[]> {
   const base = cfg.baseUrl ?? 'https://api.openai.com';

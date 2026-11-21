@@ -1,12 +1,6 @@
 /**
  * O rascunho do formulário de Agenda › Avisos, e a regra que liga o grupo à
  * conexão que envia.
- *
- * Um grupo do WhatsApp só existe para a conexão que está nele. Se a conexão
- * que envia muda — trocou o seletor, ou ligou/desligou "usar o número do aviso
- * de caso" —, o grupo escolhido antes era de outra conexão e sairia por uma
- * que não o enxerga: a RPC só confere a forma `…@g.us` e o aviso falharia em
- * silêncio a cada envio. Por isso a mudança de conexão zera o grupo.
  */
 
 /** O `Select` não aceita valor vazio: este é o "nenhum grupo". */
@@ -52,8 +46,7 @@ export function mudarRascunhoDoAviso(
 
 /**
  * Aviso, SEM bloquear: o número não começa com +55 numa organização do Brasil.
- * Número de fora do país é válido; o aviso só pergunta, porque o engano comum é
- * esquecer o 55. Organização de outro país (exemplo sem +55) não vê o aviso.
+ * Número de fora do país é válido;
  */
 export function numeroPareceDeForaDoBrasil(telefone: string, telefoneExemplo: string): boolean {
   if (!telefoneExemplo.startsWith("+55")) return false;

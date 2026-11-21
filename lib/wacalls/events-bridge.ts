@@ -1,17 +1,4 @@
-/**
- * Ponte de eventos WaCalls → Postgres — spec docs/specs/18-spec-voice-calls-wacalls.md §4.2.
- *
- * Mantém 1 conexão SSE persistente contra `${WACALLS_API_BASE_URL}/api/events`
- * (processo do WORKER, não trigger de banco — doutrina "trigger nunca faz
- * HTTP" não se aplica aqui, é o inverso: HTTP alimentando o banco). Reconecta
- * com backoff se cair (anti-morte, §6 da spec).
- *
- * Eventos medidos no código-fonte upstream (cmd/server/broker.go, commit
- * edeb31f): `call-status` é o upsert canônico pras DUAS direções — uma
- * chamada inbound dispara `call-status` (ringing) E `incoming` no mesmo
- * instante (session.go:60-64, mesmo OnIncoming), então `incoming` não
- * precisa gravar nada sozinho: só relaya pro frontend tocar o toque (§5.2).
- */
+/** Ponte de eventos WaCalls → Postgres — spec docs/specs/18-spec-voice-calls-wacalls.md §4.2. */
 import type pg from 'pg';
 
 import { phoneLookupVariants } from '@/lib/channels/phone-variants';
@@ -32,34 +19,10 @@ export interface WacallsSessionMap {
   organizationId: string;
 }
 
-/**
- * Enquanto a ligação está de pé, a IA não fala naquela conversa.
- *
- * Reaproveita o mecanismo que já existe para "um humano assumiu"
- * (`conversations.bot_silenced_until`), lido por `isLeadInHandoff`
- * (`lib/agent-engine/agent/human-handoff.ts`) e pelo gate de elegibilidade
- * (`lib/ai/elegibilidade/gate.ts`) antes de qualquer chamada de modelo. É o
- * mesmo raciocínio de `lib/escalacao/atendimento-manual.ts`: uma pessoa está
- * falando com o cliente AGORA, e o agente respondendo por cima é o pior
- * atropelo que o produto pode cometer.
- *
- * NÃO mexe em `assignee_kind`: aquele CHECK exige `assigned_to_user_id`, e quem
- * atende do aparelho pareado não é necessariamente usuário do CRM. NÃO mexe em
- * `contacts.force_human`: aquilo tranca o contato inteiro, e uma ligação não é
- * um bloqueio.
- */
+/** Enquanto a ligação está de pé, a IA não fala naquela conversa. */
 const MOTIVO_DO_SILENCIO = 'Voice call in progress';
 
-/**
- * Teto do silêncio — anti-morte, não estimativa de duração.
- *
- * `'infinity'` seria o valor "certo" enquanto a ligação vive, e é exatamente o
- * que não pode ser usado: se o worker cair entre o `connected` e o `call-ended`
- * (os dois vêm da MESMA stream SSE, então os dois se perdem juntos), a conversa
- * ficaria muda para sempre e ninguém saberia por quê. Com teto, o pior caso é
- * a IA calada por duas horas — e o `call-ended`, quando chega, devolve a voz na
- * hora.
- */
+/** Teto do silêncio — anti-morte, não estimativa de duração. */
 const TETO_DO_SILENCIO = "now() + interval '2 hours'";
 
 /** A conversa 1:1 mais recente do contato — a mesma regra de `fn_service_observe`. */
@@ -96,8 +59,7 @@ async function devolverAVozDaIa(
 ): Promise<void> {
   await pool.query(
     // Só desfaz o que ESTA ponte fez. Sem o predicado do motivo, desligar o
-    // telefone devolveria à IA uma conversa que um atendente tinha assumido no
-    // meio da ligação — silêncio de outro dono, apagado por engano.
+    // telefone devolveria à IA uma conversa que um atendente tinha assumido no …
     `update conversations
         set bot_silenced_until = null,
             last_handoff_at = null,
@@ -110,29 +72,14 @@ async function devolverAVozDaIa(
 
 /**
  * O `owner` que o upstream devolve é o `X-Client-Id` que NÓS mandamos ao iniciar
- * ou aceitar a chamada — sempre o `auth.users.id` da sessão autenticada
- * (`lib/wacalls/client.ts`). Mas o campo é texto livre do ponto de vista do
- * WaCalls: uma chamada atendida no próprio aparelho pareado traz outra coisa, e
- * gravar isso numa coluna com FK para `auth.users` derrubaria a escrita inteira.
- * Só passa o que tem forma de uuid.
+ * ou aceitar a chamada — sempre o `auth.users.id` da sessão autenticada …
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function donoValido(owner: unknown): string | null {
   return typeof owner === 'string' && UUID.test(owner) ? owner : null;
 }
 
-/**
- * O contato do número que ligou ou foi ligado — pelas DUAS grafias do celular.
- *
- * O peer vem do WhatsApp, e o WhatsApp registra muito celular brasileiro SEM o
- * nono dígito (`553198966398`); o cadastro guarda COM (`+5531998966398`,
- * `lib/channels/phone-variants.ts`). Casar só `'+' || peer` achava o contato
- * por acaso enquanto a ligação era discada para o endereço errado; com o
- * destino certo (`lib/voice/numero-discavel.ts`) deixaria de achar, e toda
- * ligação desse contato nasceria sem ele. `$1` = organização, `$2` = peer em
- * dígitos (compara com `wa_lid`), `$3` = `phoneLookupVariants(peer)`. A grafia
- * idêntica ao peer vence, para dois cadastros duplicados não sortearem.
- */
+/** O contato do número que ligou ou foi ligado — pelas DUAS grafias do celular. */
 const CONTATO_DO_PEER = (org: string, peer: string, variantes: string) => `
   coalesce(
   (select id from contacts
@@ -184,17 +131,7 @@ async function handleAuthState(
 ): Promise<void> {
   if (!ev.paired) {
     // O APARELHO FOI DESVINCULADO — pelo celular (WhatsApp › Aparelhos
-    // conectados), por `Logout`, ou por o WhatsApp ter derrubado o vínculo.
-    // O upstream emite `auth-state {state:"logged_out", paired:false}` e esta
-    // ponte ignorava: `wacalls_paired_at` ficava preenchido para sempre, a tela
-    // seguia dizendo "pareado", o botão "Chamar" continuava oferecido para uma
-    // sessão sem aparelho, e parear de novo recebia 409 `voice_already_paired`
-    // (`app/api/v1/voice/sessions/pair/route.ts`) — um beco sem saída.
-    //
-    // SÓ `logged_out`. Durante o pareamento o upstream emite `paired:false` com
-    // `state:"qr"` a cada código novo, e isso não desfaz nada. A guarda
-    // `wacalls_paired_at is not null` torna o QR vencido de uma sessão que
-    // nunca pareou (também `logged_out`) um no-op.
+    // conectados), por `Logout`, ou por o WhatsApp ter derrubado o vínculo. …
     if (ev.state !== 'logged_out') return;
     const { rowCount } = await pool.query(
       `update channel_sessions
@@ -210,17 +147,8 @@ async function handleAuthState(
     }
     return;
   }
-  //
   // A guarda era `wacalls_paired_at is distinct from now()`, e o comentário
-  // dizia que isso evitava reescrever a cada heartbeat. Não evitava nada:
-  // `now()` é sempre distinto de qualquer valor gravado antes, inclusive de si
-  // mesmo em outra transação. Cada `auth-state` do WaCalls — que chegam de
-  // minuto em minuto enquanto a sessão vive — reescrevia a linha e logava
-  // "sessão pareada" de novo, com o log dizendo o oposto do que acontecia.
-  //
-  // A guarda que funciona é a que pergunta o que MUDA: primeiro pareamento
-  // (`antes is null`) ou volta ao ar depois de uma queda (`status` diferente de
-  // WORKING). Heartbeat de sessão já pareada e já WORKING casa zero linhas.
+  // dizia que isso evitava reescrever a cada heartbeat.
   const { rows } = await pool.query<{ primeiro: boolean }>(
     `update channel_sessions c
         set wacalls_paired_at = coalesce(c.wacalls_paired_at, now()),
@@ -255,31 +183,10 @@ async function handleCallStatus(
   log: Logger,
 ): Promise<void> {
   const peerPhone = peerToPhone(ev.peer);
-  // Quem está na linha. O upstream manda em TODO `call-status`; a versão
-  // anterior desta ponte descartava, e o resultado era uma ligação sem dono:
-  // qualquer colega da organização desligava a chamada de qualquer outro, a
-  // linha do tempo dizia "Sistema", e o painel de chamada em andamento
-  // aparecia para o escritório inteiro.
+  // Quem está na linha. O upstream manda em TODO `call-status`;
   const dono = donoValido(ev.owner);
   // O SENTIDO NÃO VEM NO EVENTO. `call-status` sai do broker com
-  // `type, sessionId, id, owner, status, peer, startedAt, peerName,
-  // peerPhotoUrl` — sem `direction` (`internal/app/events/callregistry.go`);
-  // só o snapshot `call-list` e a API REST carregam o campo. A versão anterior
-  // caía em `'inbound'` sempre que ele faltava, ou seja, em TODA ligação feita
-  // pelo CRM: o painel dizia "Conectando…" em vez de "Chamando…", e a que
-  // ninguém atendeu virava "Chamada perdida" na Central — medido na VPS em
-  // 2026-09-15, duas ligações, dois avisos falsos.
-  //
-  // O que distingue os dois sentidos no PRIMEIRO evento é o dono: quem disca
-  // pelo CRM já entra com `X-Client-Id`, então a ligação nasce com `owner`;
-  // uma recebida toca sem dono até alguém atender. Limite conhecido: uma
-  // ligação FEITA fora do CRM (a tela web do próprio WaCalls) nasce sem dono e
-  // é lida como recebida até o snapshot a corrigir.
-  //
-  // Sentido INFERIDO só vale no INSERT; no caminho de conflito ele não
-  // reescreve nada, para um `connected` com dono numa recebida não a virar.
-  // Sentido DECLARADO (o snapshot `call-list` o traz) reescreve, porque é a
-  // verdade do upstream — é assim que a reconexão corrige o que foi inferido.
+  // `type, sessionId, id, owner, status, peer, startedAt, peerName …
   const declarada = ev.direction === 'outbound' || ev.direction === 'inbound';
   const direction: 'inbound' | 'outbound' = declarada
     ? (ev.direction as 'inbound' | 'outbound')
@@ -287,13 +194,7 @@ async function handleCallStatus(
       ? 'outbound'
       : 'inbound';
 
-  // O peer do WhatsApp vem em DÍGITOS PUROS ("5511999998888"); a coluna
-  // `contacts.phone_number` guarda E.164 COM o "+", e a constraint
-  // `contacts_phone_e164_format` garante que é sempre assim. Casar cru contra
-  // cru NUNCA acha ninguém: toda ligação nasceria sem contato, sem atividade na
-  // linha do tempo, e o aviso de chamada perdida sem o botão de ligar de volta.
-  // As duas grafias do nono dígito entram — ver `CONTATO_DO_PEER`. O `wa_lid`
-  // continua cru: é identificador do WhatsApp, não telefone.
+  // O peer do WhatsApp vem em DÍGITOS PUROS ("5511999998888");
   const { rows } = await pool.query<{ contact_id: string | null }>(
     `insert into voice_calls
        (organization_id, channel_session_id, contact_id, wacalls_call_id, direction,
@@ -352,9 +253,7 @@ async function handleCallStatus(
 
 /**
  * Bloqueado na ligação (WaCalls): a linha continua gravada, mas chamada de
- * bloqueado não abre aviso na Central, e a PERDIDA não carimba a timeline (a
- * atendida aconteceu e fica). Fail-open: erro de leitura devolve `false` (segue como hoje) —
- * nunca se suprime aviso no escuro.
+ * bloqueado não abre aviso na Central, e a PERDIDA não carimba a timeline (a …
  */
 async function contatoEstaBloqueado(
   pool: pg.Pool,
@@ -413,27 +312,13 @@ async function handleCallEnded(
   const recebida = row.direction === 'inbound';
 
   // Desligou: a IA volta a falar. Antes de qualquer outra coisa — se a linha
-  // abaixo falhar, o pior desfecho é um aviso que não nasceu, não uma conversa
-  // que ficou muda.
+  // abaixo falhar, o pior desfecho é um aviso que não nasceu, não uma conversa …
   if (row.contact_id) {
     await devolverAVozDaIa(pool, sess.organizationId, row.contact_id);
   }
 
   // Perdida = RECEBIDA e nunca atendida. `end_reason` do upstream não distingue
-  // "tocou e ninguém pegou" de "operador recusou" — para o inbox os dois merecem
-  // alerta igual: alguém precisa ligar de volta. Uma ligação FEITA daqui que o
-  // cliente não atendeu não é perdida: quem discou já sabe, e um aviso pedindo
-  // para "ligar de volta" a quem acabou de ligar é ruído com cara de urgência.
-  //
-  // `ref_kind = 'contact'` e não `'voice_call'`: a ficha do contato é onde mora
-  // o botão de ligar, então abrir o contexto e FAZER o que o aviso pede viram o
-  // mesmo clique (ver `POLITICAS_DE_AVISO` em `lib/ai/inbox-destino.ts`).
-  // Chamada de número que não casou com contato nenhum entra sem referência —
-  // o telefone está no título, e o aviso continua sendo aviso.
-  //
-  // Bloqueado não abre aviso (a linha continua gravada acima): ligar de volta
-  // para ele já é recusado com 403.
-  // SABOTAGEM: remover o `&& !bloqueado` abaixo = teste de bloqueado vermelho.
+  // "tocou e ninguém pegou" de "operador recusou" — para o inbox os dois merecem …
   const bloqueado = row.contact_id
     ? await contatoEstaBloqueado(pool, sess.organizationId, row.contact_id)
     : false;
@@ -457,12 +342,7 @@ async function handleCallEnded(
     );
   }
 
-  // `status` EXPLÍCITO. Este é evento de REGISTRO, não comando: ninguém precisa
-  // consumi-lo, e `lib/event-log/drain.ts` só enxerga tipos com handler
-  // declarado (`.in("event_type", handledTypes)`). Nascendo `pending`, a linha
-  // ficava pendurada para sempre com cara de trabalho na fila, e o `event_log`
-  // não tem poda. Mesmo padrão de `agent.operator_turn`
-  // (`lib/agent-engine/agent/operator-turn.ts`).
+  // `status` EXPLÍCITO. Este é evento de REGISTRO, não comando:
   await pool.query(
     `insert into event_log (organization_id, event_type, entity_kind, entity_id, status, payload)
      values ($1, 'voice_call.ended', 'voice_call', $2, 'done', $3)`,
@@ -473,10 +353,7 @@ async function handleCallEnded(
     ],
   );
 
-  // Bloqueado: a ligação ATENDIDA aconteceu e fica no histórico; só a
-  // perdida de bloqueado é não-interação e não carimba a timeline.
-  // SABOTAGEM: tirar o `!atendida` = `voz-atendida-de-bloqueado` vermelho;
-  // tirar a guarda inteira = caso bloqueado de `voz-recusa-bloqueado` vermelho.
+  // Bloqueado: a ligação ATENDIDA aconteceu e fica no histórico;
   const recusadaDeBloqueado = bloqueado && recebida && !atendida;
   if (row.contact_id && !recusadaDeBloqueado) {
     const result = await emitAgentActivityForContact({
@@ -484,17 +361,7 @@ async function handleCallEnded(
       organizationId: sess.organizationId,
       contactId: row.contact_id,
       // DOIS tipos, e a diferença não é cosmética: `voice_call` entra na lista
-      // positiva de `fn_update_last_activity_at` (migration 0079) e portanto
-      // quebra o silêncio do negócio; `voice_call_missed` NÃO entra. Um
-      // telefone que tocou sem ninguém atender é constatação de silêncio, não
-      // interação — carimbar `last_activity_at` ali esfriaria o Radar de Risco
-      // por um contato com quem ninguém falou.
-      // TRÊS desfechos, e o terceiro tem tipo próprio porque a linha do tempo
-      // rotula pelo TIPO (`activityLabel`): gravar a ligação FEITA sem resposta
-      // como `voice_call_missed` escrevia "Chamada de voz perdida" no negócio
-      // de quem acabou de discar — o mesmo texto falso que a Central deixou de
-      // mostrar. `voice_call_unanswered` também fica fora da lista positiva de
-      // `fn_update_last_activity_at`: ninguém falou com ninguém.
+      // positiva de `fn_update_last_activity_at` (migration 0079) e portanto …
       type: atendida ? 'voice_call' : recebida ? 'voice_call_missed' : 'voice_call_unanswered',
       reason: atendida
         ? 'Voice call answered'
@@ -504,8 +371,7 @@ async function handleCallEnded(
       sourceModule: 'voice_calls',
       sourceId: row.id,
       // Quem atendeu assina. Sem isto a linha caía em `webhook_source` →
-      // `actor_kind='system'`, e a linha do tempo do negócio dizia "Sistema"
-      // onde havia uma pessoa.
+      // `actor_kind='system'`, e a linha do tempo do negócio dizia "Sistema" …
       usuarioId: row.owner_user_id,
       payload: { end_reason: ev.reason, answered: atendida },
     });
@@ -518,16 +384,7 @@ async function handleCallEnded(
   }
 }
 
-/**
- * Uma linha SSE `data: {...}` já sem o prefixo — parseada e despachada.
- *
- * Exportada para que `tests/invariants/voz-ponte-de-eventos.test.ts` exercite os
- * efeitos desta ponte contra um Postgres de verdade. O que ela faz é quase todo
- * SQL — silenciar a IA, abrir aviso, gravar evento, carimbar a linha do tempo —
- * e um dublê de `pg.Pool` mediria o TEXTO das consultas, não o estado que elas
- * deixam. Nada mais deste módulo é público: o worker chama
- * `runVoiceCallsBridgeLoop`.
- */
+/** Uma linha SSE `data: {...}` já sem o prefixo — parseada e despachada. */
 export async function despacharEventoWacalls(
   pool: pg.Pool,
   cache: Map<string, WacallsSessionMap>,
@@ -543,23 +400,12 @@ export async function despacharEventoWacalls(
   const type = ev['type'];
   if (type === 'call-list') {
     // O snapshot que o broker manda a todo assinante NOVO — isto é, a cada
-    // reconexão desta ponte. É a única fonte no stream que carrega `direction`
-    // (registros `CallRecord`, `internal/app/events/callregistry.go`: `sessionId,
-    // callId, owner, direction, peer, startedAt, status, endedAt?`), e cobre a
-    // ligação que começou enquanto a ponte estava caída: cada registro ativo
-    // passa pelo mesmo upsert do `call-status`, com o sentido DECLARADO — que,
-    // ao contrário do inferido, reescreve a linha que já existia.
-    //
-    // Limite conhecido: a ligação que TERMINOU com a ponte caída não vem aqui
-    // (registro `ended` ou ausente), e a linha dela segue aberta até o teto de
-    // silêncio da IA. Fechá-la exigiria disparar os efeitos de `call-ended`
-    // sem o evento — ver o issue aberto junto com este conserto.
+    // reconexão desta ponte.
     const calls = Array.isArray(ev['calls']) ? (ev['calls'] as Record<string, unknown>[]) : [];
     for (const c of calls) {
       if (typeof c['sessionId'] !== 'string' || typeof c['callId'] !== 'string') {
         // Forma inesperada é informação, não silêncio: se o upstream renomear
-        // a chave, esta linha é o único rastro de que a reconexão parou de
-        // reconciliar.
+        // a chave, esta linha é o único rastro de que a reconexão parou de …
         log.warn('wacalls: registro do call-list fora do formato', {
           chaves: Object.keys(c).join(',').slice(0, 200),
         });
@@ -605,11 +451,7 @@ export async function despacharEventoWacalls(
   switch (type) {
     case 'incoming': {
       // A ÚNICA fonte de "recebida" que o upstream emite por nome, uma vez por
-      // ligação (`wireCall` → `OnIncoming`: `UpsertCall` e então
-      // `EmitIncoming`). Normalmente só confirma o que a inferência pelo dono já
-      // gravou no `call-status` anterior. É defesa para dois casos: o
-      // `call-status` que se perdeu (a linha nasce aqui, como manda a §4.2) e a
-      // inferência que errou por qualquer motivo (o sentido é corrigido).
+      // ligação (`wireCall` → `OnIncoming`:
       const id = ev['id'];
       const peer = ev['peer'];
       if (typeof id !== 'string' || !id || typeof peer !== 'string' || !peer) {

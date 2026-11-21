@@ -1,9 +1,6 @@
 /**
  * Cartão de contato no formato da API oficial (`type: "contacts"`) — saída e
  * entrada.
- *
- * Mora aqui pelo mesmo motivo do irmão do transporte por QR: nomear o provider
- * é legítimo dentro de `lib/channels/`, e proibido fora.
  */
 import type { SharedContact } from "@/lib/messaging/contact-card";
 import { normalizePhoneForDisplay, phoneToWhatsappId } from "@/lib/messaging/contact-card";

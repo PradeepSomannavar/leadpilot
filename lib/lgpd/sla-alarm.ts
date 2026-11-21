@@ -1,27 +1,4 @@
-/**
- * LGPD SLA alarm dispatcher.
- *
- * Triggered by the lgpd-sla-watcher cron (S-08.08) when a request is
- * approaching or past its D+5 / D+10 threshold.
- *
- * Privacy rules (L-08):
- *  - Sentry payload: zero PII — only ids, counts, thresholds.
- *  - DPO email: recipient address from DB column or env, never logged in plaintext.
- *  - request_payload.last_alarm_at updated as fire-once-per-24h dedup guard.
- *
- * ─── Língua do destinatário, e não país (issue #2347, itens 1 e 2) ──────────
- *
- * O e-mail fala com QUEM RECEBE. O `lang` do HTML e as frases saem da LÍNGUA do
- * país (`PerfilDoPais.idioma`), não do código do país: Portugal falava português
- * e mandava `lang="pt-BR"`, e o "Acesse:" — que só existe em português — sairia
- * igual num país que não fale português. A LEI continua vindo do país
- * (`noBrasil`): as duas coisas são ortogonais.
- *
- * O rodapé de fora do Brasil tem duas figuras. Antes de vencer o mês do
- * art. 12.º, n.º 3, ele diz que o prazo interno é mais curto que o legal; depois
- * de vencido, dizer isso faria o encarregado achar que ainda há folga, e ele
- * passa a afirmar o vencimento.
- */
+/** LGPD SLA alarm dispatcher. */
 
 import * as Sentry from "@sentry/nextjs";
 
@@ -44,11 +21,7 @@ export interface TriggerSlaAlarmArgs {
   organizationDpoEmail?: string | null;
   /**
    * `organizations.display_name`, quando o chamador o tem. Aqui o fallback era
-   * borda de verdade — ao contrário do irmão em `email-delivery.ts`, o cron
-   * SEMPRE passava este campo (`app/api/v1/cron/lgpd-sla-watcher/route.ts`), e
-   * a coluna é `NOT NULL` no schema (`supabase/baseline.sql:1750`). Os dois
-   * `?? "DeskcommCRM"` se pareciam e não eram a mesma coisa; tratá-los com a
-   * mesma urgência teria errado a prioridade.
+   * borda de verdade — ao contrário do irmão em `email-delivery.ts`, o cron …
    */
   organizationName?: string | null;
   /**
@@ -58,10 +31,7 @@ export interface TriggerSlaAlarmArgs {
   marca: MarcaDeSaida;
   /**
    * `organizations.country`, lido na MESMA consulta do watcher que já traz o
-   * encarregado — nenhuma leitura a mais por pedido. `null`/ausente = Brasil,
-   * com o texto de sempre. Fora do Brasil o alarme não afirma a LGPD (doc 88).
-   * Obrigatória de propósito: quem esquecer de passá-la recebe erro de tipo, e
-   * não o alarme brasileiro calado numa organização de Portugal.
+   * encarregado — nenhuma leitura a mais por pedido.
    */
   country: string | null;
 }
@@ -82,9 +52,7 @@ export async function triggerSlaAlarm(
   const perfil = perfilDoPais(args.country);
   const noBrasil = perfil.codigo === PAIS_PADRAO;
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 1. 24-hour dedup guard
-  // ──────────────────────────────────────────────────────────────────────────
   const lastAlarmRaw = request.request_payload?.last_alarm_at;
   if (lastAlarmRaw && typeof lastAlarmRaw === "string") {
     const lastAlarmMs = new Date(lastAlarmRaw).getTime();
@@ -93,31 +61,14 @@ export async function triggerSlaAlarm(
     }
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 2. Dias de atraso — contados em DIAS CIVIS, no eixo em que o prazo foi
-  //    contado. Ver `lib/lgpd/sla.ts`: `due_at` é a meia-noite UTC de um dia
-  //    útil, e o prazo vai até o FIM desse dia.
-  //
-  //    A versão anterior (`Math.round((now - due_at) / 86_400_000)`) errava por
-  //    dois motivos somados: media milissegundos — que a oeste de UTC já são o
-  //    dia seguinte — e arredondava meio dia para cima. Efeito medido em São
-  //    Paulo, prazo no dia 05/10: às 09h de 05/10 (12h UTC) o e-mail dizia
-  //    "1 dia(s) em atraso" ao lado de "o prazo vence em 04/10, 21:00" — dois
-  //    números que não podem estar certos ao mesmo tempo, e o primeiro é o que
-  //    o DPO lê.
-  // ──────────────────────────────────────────────────────────────────────────
-  // Um `Date` só para a passada inteira: `diasDeAtraso`, `diasAtePrazo` e a
-  // checagem do mês legal do RGPD (item 1 da #2347) leem o MESMO agora — duas
-  // leituras de relógio na virada do dia civil dariam números que não podem
-  // estar certos ao mesmo tempo.
+  // contado. Ver `lib/lgpd/sla.ts`:
   const agora = new Date();
   const daysOverdue = diasDeAtraso(request.due_at, agora);
 
   const daysToDue = diasAtePrazo(request.due_at, agora); // negativo = atrasado
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 3. Sentry warning — zero PII in payload
-  // ──────────────────────────────────────────────────────────────────────────
   let sentryOk = false;
   try {
     Sentry.captureMessage("LGPD SLA threshold reached", {
@@ -141,9 +92,7 @@ export async function triggerSlaAlarm(
     console.warn("[lgpd-sla-alarm] Sentry.captureMessage failed", err);
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 4. Email DPO
-  // ──────────────────────────────────────────────────────────────────────────
   const recipientEmail =
     organizationDpoEmail || (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor;
   let emailOk = false;
@@ -156,43 +105,31 @@ export async function triggerSlaAlarm(
       const orgName = escapeHtml(organizationName || marca.nome);
       const appUrl = env.NEXT_PUBLIC_APP_URL;
       // Porta neutra, não `/app` nem o hub: a empresa pode ser suspensa ou
-      // reativada entre o envio e o clique, e quem decide é o clique
-      // (`app/lgpd/pedido/[id]/route.ts`).
+      // reativada entre o envio e o clique, e quem decide é o clique …
       const requestUrl = `${appUrl}/lgpd/pedido/${request.id}`;
 
       // O IDIOMA do DESTINATÁRIO, não o país (issue #2347, item 2): o `lang` do
-      // HTML e as frases do alarme saem da LÍNGUA que o país fala. Hoje o
-      // seletor só oferece Brasil e Portugal e os dois falam português — o que
-      // muda de imediato é o `lang` de Portugal, que era um `pt-BR` de mentira,
-      // e o "Acesse:", que só existe em português. O país continua decidindo a
-      // LEI (`noBrasil`): língua e lei são coisas ortogonais, e um país pode
-      // falar português sem ser o Brasil.
+      // HTML e as frases do alarme saem da LÍNGUA que o país fala.
       const idioma = "en";
       const t = (texto: string) => traduzir(texto, "en");
 
       // O Brasil fica byte a byte igual; fora dele, o rótulo não nomeia lei.
-      // `store_redact` é a Nuvemshop avisando que o lojista desinstalou o app
-      // (`webhooks/nuvemshop/store-redact`): não é pedido de titular, e o prazo
-      // do art. 12.º, n.º 3 do RGPD não o rege.
       const daLoja = !noBrasil && request.request_type === "store_redact";
       // `[LGPD]` fica em duro porque só sai no BRASIL, que é sempre `pt-BR` (a
-      // coluna vazia vale Brasil). Os rótulos de fora do Brasil saem pelo
-      // idioma: são texto ao destinatário, não citação de lei.
+      // coluna vazia vale Brasil).
       const etiqueta = noBrasil
         ? "[LGPD]"
         : daLoja
           ? t("[Store erasure]")
           : t("[Data subject request]");
       // Item 1 da #2347: passado o mês do art. 12.º, n.º 3, o rodapé não pode
-      // mais dizer que o prazo interno é "mais curto que o legal" — nesse ponto
-      // o prazo legal TAMBÉM venceu e a frase fazia parecer que havia folga.
+      // mais dizer que o prazo interno é "mais curto que o legal" — nesse ponto …
       const mesLegalVencido = mesLegalDoPedidoVencido(request.received_at, agora);
       const rodapeForaDoBrasil = daLoja
         ? t("System internal deadline.")
         : prazoInternoForaDoBrasil(perfil, mesLegalVencido, t);
       // O rótulo vem do PERFIL do país (issue #2344): o art. 18 da LGPD é um
-      // DIREITO do titular, não uma base legal. O Brasil declara "Direito
-      // exercido"; o `??` cobre só perfil construído à mão em teste.
+      // DIREITO do titular, não uma base legal.
       const rotulo = "Right exercised";
       const rodapeHtml = noBrasil
         ? `${rotulo}: LGPD Law No. 13,709/2018, Art. 18. Mandatory SLA under current regulations.`
@@ -209,25 +146,17 @@ export async function triggerSlaAlarm(
           : t("D+10 (anonymization/deletion)");
 
       // A DATA vem do dia civil que a coluna guarda, não do instante com fuso:
-      // `toLocaleString` com `timeZone: America/Sao_Paulo` devolvia o dia
-      // ANTERIOR (a meia-noite UTC do dia 05 é 21:00 do dia 04 em São Paulo).
-      // Ver `prazoEmBr` — e, junto, `diaDoPrazo`.
+      // `toLocaleString` com `timeZone:
       const dueFmt = prazoEmBr(request.due_at) ?? new Date(request.due_at).toISOString().slice(0, 10);
 
       // A frase do limiar: no Brasil ela nomeia a lei ("A solicitação LGPD") e
-      // fica em duro, byte a byte como sempre foi; fora do Brasil sai pelo
-      // idioma. Os `{id}`/`{org}`/`{limiar}` são substituídos DEPOIS, para o
-      // HTML manter o `<strong>` que o texto puro não tem — é por isso uma frase
-      // só com marcadores, e não a prosa remontada em pedaços traduzidos, que o
-      // idioma desmontaria ("de" e "atingiu o limiar" soltos não são frase).
+      // fica em duro, byte a byte como sempre foi;
       const origemBruta = organizationName || marca.nome;
       const modeloDaFrase = noBrasil
         ? "The LGPD request {id} from {org} reached the threshold {limiar}."
         : t("Request {id} from {org} reached the {limiar} threshold.");
       // O nome da organização entra por ÚLTIMO e por FUNÇÃO: é texto de quem
-      // cadastrou, e como string de substituição um `$$`/`$&`/`$'` no nome
-      // seria lido como padrão do `replace` — o Brasil deixaria de sair byte a
-      // byte igual para "Ca$$h Store".
+      // cadastrou, e como string de substituição um `$$`/`$&`/`$'` no nome …
       const fraseHtml = modeloDaFrase
         .replace("{id}", `<strong>#${shortId}</strong>`)
         .replace("{limiar}", `<strong>${thresholdLabel}</strong>`)
@@ -238,8 +167,6 @@ export async function triggerSlaAlarm(
         .replace("{org}", () => origemBruta);
 
       // `#dc2626` FICA, e não vira o accent: é semântica de ALERTA, não marca.
-      // Um atraso que aparece em verde-sálvia porque o revendedor escolheu
-      // verde deixa de comunicar urgência — a cor aqui é a informação.
       const notaDeAtraso = t("This request is {n} day(s) overdue.").replace(
         "{n}",
         String(daysOverdue),
@@ -301,9 +228,7 @@ ${rodapeTexto}`;
     }
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 5. Update request_payload.last_alarm_at (programmatic org filter)
-  // ──────────────────────────────────────────────────────────────────────────
   try {
     const supabaseAdmin = createAdminClient();
     const { error } = await supabaseAdmin.rpc("jsonb_set_last_alarm_at", {
@@ -328,9 +253,7 @@ ${rodapeTexto}`;
     console.warn("[lgpd-sla-alarm] failed to update last_alarm_at", err);
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
   // 6. Audit
-  // ──────────────────────────────────────────────────────────────────────────
   const alarmed = sentryOk || emailOk;
   try {
     await audit({
@@ -353,20 +276,7 @@ ${rodapeTexto}`;
   return { alarmed, sentry: sentryOk, email: emailOk };
 }
 
-/**
- * O rodapé do alarme fora do Brasil, JÁ no idioma do destinatário.
- *
- * Três figuras, e a ordem importa:
- *  - país sem citação de lei revisada não afirma lei nenhuma;
- *  - com o mês do art. 12.º, n.º 3 VENCIDO (issue #2347, item 1) não há mais
- *    prazo legal adiante, e "mais curto que o prazo legal" faria o encarregado
- *    concluir que ainda há folga — a frase passa a afirmar o vencimento;
- *  - antes disso, a frase de sempre: o prazo interno é mais curto que o legal.
- *
- * Recebe `t` porque a escolha da figura é do país/do relógio e a LÍNGUA é do
- * destinatário: cada frase sai de uma chamada `t()` com literal, para o guarda
- * de i18n cobrar o espanhol de todas elas.
- */
+/** O rodapé do alarme fora do Brasil, JÁ no idioma do destinatário. */
 function prazoInternoForaDoBrasil(
   perfil: PerfilDoPais,
   mesLegalVencido: boolean,
@@ -381,44 +291,18 @@ function prazoInternoForaDoBrasil(
 /**
  * O mês legal do art. 12.º, n.º 3 do RGPD — um mês desde o recebimento do
  * pedido — já passou? (issue #2347, item 1.)
- *
- * O watcher reenvia o alarme todo dia enquanto o pedido não fecha, e num pedido
- * de 40 dias o rodapé continuava prometendo um prazo legal à frente.
- *
- * "Um mês" é um MÊS DE CALENDÁRIO, não 30 dias: 31/01 + um mês acaba em 28/02,
- * e não em 03/03 como o estouro de `Date` faria.
- *
- * ─── O último dia VALE ATÉ O FIM DELE ──────────────────────────────────────
- *
- * O Regulamento (CEE) n.º 1182/71 conta prazo em meses até o FIM do dia que
- * corresponde ao dia do evento inicial: pedido recebido em 20/08 às 12h tem o
- * mês do art. 12.º, n.º 3 até o fim de 20/09. A primeira versão somava um mês ao
- * INSTANTE (`setUTCMonth` na mesma hora) e anunciava vencimento legal às 12h de
- * 20/09, com o dia legal ainda correndo — e ao lado de um `due_at` que este
- * mesmo módulo lê como dia civil que vale até o fim do dia (`diasDeAtraso`).
- * Eram duas réguas para o mesmo prazo.
- *
- * Agora a conta devolve o DIA do último dia legal e quem decide é
- * `diasDeAtraso`, a mesma âncora dos outros prazos: só o dia civil seguinte
- * conta como vencido. `received_at` ausente ou inválido devolve `false`: sem
- * data não se afirma vencimento legal.
  */
 function mesLegalDoPedidoVencido(receivedAt: string | null | undefined, agora: Date): boolean {
   const ultimoDia = ultimoDiaDoMesLegal(receivedAt);
   if (ultimoDia === null) return false;
   // `diasDeAtraso` casa a unidade com a do resto do alarme e a do `due_at`:
-  // dias civis, contados a partir do dia seguinte ao do prazo. Comparar
-  // instantes aqui reintroduziria a hora do recebimento como vencimento.
+  // dias civis, contados a partir do dia seguinte ao do prazo.
   return diasDeAtraso(ultimoDia, agora) > 0;
 }
 
 /**
  * O DIA (`YYYY-MM-DD`) do último dia do mês legal — o dia em que o prazo do
  * art. 12.º, n.º 3 ainda vale inteiro. `null` quando `received_at` não é data.
- *
- * O eixo é o mesmo do motor de prazo (`lib/lgpd/sla.ts`): dias civis em UTC, e
- * o prazo vale até o fim do dia guardado. Um mês de calendário que não existe
- * no mês seguinte é cortado no último dia dele (31/01 → 28/02).
  */
 function ultimoDiaDoMesLegal(receivedAt: string | null | undefined): string | null {
   if (!receivedAt) return null;
@@ -437,9 +321,7 @@ function ultimoDiaDoMesLegal(receivedAt: string | null | undefined): string | nu
 
 /**
  * O nome da organização e a marca passaram a vir de campos que uma pessoa
- * digita numa tela (`organizations.display_name`, `settings.branding`) — então
- * entram no HTML escapados. Antes desta fase o pior caso era o literal
- * `"DeskcommCRM"`.
+ * digita numa tela (`organizations.display_name`, `settings.branding`) — então …
  */
 function escapeHtml(s: string): string {
   return s

@@ -1,10 +1,6 @@
 /**
  * Canonical icon map. Toda feature importa daqui — não direto de @phosphor-icons/react.
  * ADR-05 (Spec 09 §12). Permite swap futuro sem big-bang refactor.
- *
- * Re-exporting from `@phosphor-icons/react/dist/ssr` so Server Components can
- * render icons without forcing the entire CSR React-context module client-side.
- * Client Components still get fully interactive icons (size/weight/color).
  */
 
 export {
@@ -34,10 +30,7 @@ export {
   Clock,
   // marca da instalação (o revendedor troca nome e cor do produto)
   Palette,
-  // anúncios (Análise → Meta Ads). Megaphone e não outro ChartX: os dois
-  // vizinhos do grupo já são gráficos (ChartBar em Desempenho, ChartLineUp em
-  // Evolução da IA), e um terceiro gráfico deixaria as três linhas do menu
-  // indistinguíveis de relance. Mesma família Phosphor, mesmo peso.
+  // anúncios (Análise → Meta Ads). Megaphone e não outro ChartX:
   Megaphone,
   // health dashboard
   WifiHigh,
@@ -167,9 +160,6 @@ export {
   // /admin/modulos: módulo opcional com tabela própria (ADR-0002)
   Stack,
   // atalhos do card (#3487): carrinho do app de pedidos e o link genérico.
-  // `LinkSimple` entra apelidado de `LinkIcon` porque `Link` é o do `next/link`
-  // em quase toda tela — dois identificadores iguais no mesmo import seriam
-  // erro de compilação na primeira tela que precisasse dos dois.
   ShoppingCart,
   LinkSimple as LinkIcon,
 } from "@phosphor-icons/react/dist/ssr";

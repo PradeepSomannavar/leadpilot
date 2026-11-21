@@ -1,28 +1,4 @@
-/**
- * REGISTRAR O RECEBIMENTO NA CONVERSA (issue #3509, degrau 1 — item 2).
- *
- * ─── O que a atendente faz, e o que o código faz ────────────────────────────
- *
- * 1. Na conversa, ela registra o valor a cobrar. O CRM cria o recebimento
- *    (`pendente`) e devolve o ENDEREÇO DE AVISO deste recebimento.
- * 2. No aplicativo do meio de pagamento, ela cria o link e cola esse endereço
- *    como "URL do Webhook". Manda o link ao cliente pelo Inbox, como sempre.
- * 3. Quando o cliente paga, o provedor chama o endereço, e o recebimento vira
- *    `paga` sem ninguém digitar nada (`lib/pagamentos/confirmar.ts`).
- *
- * O registro vem ANTES do link porque é o único jeito de o aviso saber de qual
- * recebimento fala: o id do pagamento que o provedor manda no aviso não existe
- * quando o link é criado (medido na InfinitePay em 31/10 e 03/11/2026), e a URL
- * configurada volta inteira em todo aviso.
- *
- * Nada aqui envia mensagem: quem envia é uma pessoa, sempre (cadeia
- * anti-banimento do produto).
- *
- * ─── A guarda ───────────────────────────────────────────────────────────────
- *
- * A CONVERSA É DESTA ORGANIZAÇÃO (`organization_id` no filtro): registrar por id
- * alheio gravando no próprio tenant seria cross-tenant por id.
- */
+/** REGISTRAR O RECEBIMENTO NA CONVERSA (issue #3509, degrau 1 — item 2). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -106,8 +82,7 @@ export async function registrarRecebimento(
   if (!conversa) return recusa("not_found", 404, "Conversation not found.");
 
   // O negócio aberto do CONTATO é o candidato a ser movido quando o pagamento
-  // confirmar. Nenhum ou mais de um: `lead_id` fica nulo — escolher sozinho entre
-  // dois negócios do mesmo contato é adivinhação.
+  // confirmar. Nenhum ou mais de um:
   const leadId = await negocioAbertoUnico(admin, entrada.organizationId, conversa.contact_id);
 
   const { token, hash } = novoTokenDoAviso();

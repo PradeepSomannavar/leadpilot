@@ -1,79 +1,7 @@
-/**
- * Contatos duplicados — quem é a MESMA pessoa cadastrada duas vezes.
- *
- * ─── Por que isto não é código morto num banco com índice único ─────────────
- * `contacts` tem três índices ÚNICOS PARCIAIS — telefone, e-mail normalizado e
- * hash de CPF — todos com `where ... and is_merged_into is null`. Num banco
- * saudável, portanto, duas linhas ATIVAS nunca repetem a MESMA string. A
- * duplicata real chega por dois caminhos que o índice não vê:
- *
- *  1. **Grafias diferentes do mesmo número.** `+553198966398` (12 dígitos, como
- *     o WhatsApp às vezes entrega o `wa_id`) e `+5531998966398` (13, como o
- *     brasileiro digita) são strings distintas para o Postgres e a mesma pessoa
- *     para o mundo. É o nono dígito, já tratado em `lib/channels/phone-variants`.
- *  2. **O conflito que a ingestão PARKOU de propósito.** Quando o webhook do
- *     WhatsApp descobre que o contato @lid tem um telefone que já pertence a
- *     outro contato vivo, `fn_upsert_wa_contact` não funde — grava o número em
- *     `source_metadata.telefone_em_conflito` e, nas palavras da própria
- *     migration, "a decisão de fundir fica para quem opera". Este módulo é o que
- *     leva essa decisão até quem opera.
- *
- * A igualdade EXATA continua sendo procurada porque o índice único é criado com
- * `if not exists` e o `update.sh` do clone roda **sem** `ON_ERROR_STOP`: numa
- * instalação onde a criação falhou (dados já duplicados na época), o índice
- * simplesmente não existe e a duplicata exata é possível. Procurar por ela custa
- * seis linhas e é a única coisa que enxerga esse clone. Vale igual para o
- * `uniq_contacts_org_cpf` sobre `cpf_hash` (baseline:2896): o mesmo argumento do
- * telefone e do e-mail é o que põe o CPF aqui.
- *
- *  3. **A mesma conta de WhatsApp em duas fichas.** O que identifica a conta NÃO é
- *     `contacts.phone_whatsapp`: essa coluna guarda a resposta "este telefone tem
- *     WhatsApp?" (`sim`/`nao`/`nao_sei`, 9043:64-71) e tratá-la como número faria
- *     todo contato `sim` virar a mesma pessoa. A conta é `wa_identity` (coluna
- *     gerada da 0027: `phone:+E164` | `lid:<dígitos>`) e `wa_lid` (gerada da
- *     0122: a correlação que sobrevive ao telefone). As duas têm índice único
- *     criado com `if not exists` — `uniq_contacts_org_wa_identity` (0027:146) e
- *     `uniq_contacts_org_wa_lid` (0122:90) —, então o mesmo raciocínio do clone
- *     vale aqui: onde o índice não nasceu, a mesma conta de WhatsApp aparece em
- *     duas fichas e nada mais as liga.
- *
- *     A metade `phone:` de `wa_identity` NÃO entra na régua: ela é a string do
- *     telefone, que o motivo `telefone` já cobre, e marcá-la de novo só faria todo
- *     par de telefone dizer "WhatsApp" na tela. Entra a metade `lid:` e entra
- *     `wa_lid` — normalizadas para a MESMA chave (`lid:<dígitos>`), porque a ficha
- *     que descobriu o telefone muda de `wa_identity` e só `wa_lid` continua ligando.
- *
- *     `contact_phones` (os telefones EXTRAS, 9043) não é lido: os gatilhos de "um
- *     número, uma ficha viva" recusam com 23505 o extra que repete o principal ou
- *     o extra de outra ficha viva — também na grafia sem o nono dígito
- *     (9043:215/230) —, então não existe par a encontrar ali. O par "gêmeo" entre
- *     dois PRINCIPAIS continua aceito de propósito e já aparece pelo motivo
- *     `telefone`.
- *
- * O `cpf_hash` é PII derivada: entra na comparação e **não** sai na resposta da
- * rota. Quem decide o que a tela recebe é a rota, não este módulo — mas o campo
- * existe no recorte porque a comparação precisa dele.
- *
- * ─── Vocabulário ────────────────────────────────────────────────────────────
- * Contato é contato em todo nicho — não passa pelo `vocabulary` do funil, que
- * renomeia lead/deal/won/lost. Nada aqui conhece "Paciente", "Cliente" ou etapa.
- */
+/** Contatos duplicados — quem é a MESMA pessoa cadastrada duas vezes. */
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
-/**
- * Por que estes dois registros caíram no mesmo grupo.
- *
- * `nome_parecido` é o único que NÃO é igualdade: o nome sugere, não prova (Spec 31,
- * B6/B7). Por isso a varredura o entrega em grupos separados, e a tela o mostra em
- * "Parecidos — confira", depois dos motivos fortes.
- *
- * `cpf` é igualdade de hash — o mesmo documento, já normalizado em sha256 pela
- * ingestão. Não é "CPF parecido": é o mesmo CPF.
- *
- * `whatsapp` é igualdade da CONTA do WhatsApp (`wa_identity` de lid e `wa_lid`,
- * normalizadas para `lid:<dígitos>`). Não confundir com `contacts.phone_whatsapp`,
- * que é a resposta "tem WhatsApp?" e não um número.
- */
+/** Por que estes dois registros caíram no mesmo grupo. */
 export type MotivoDeDuplicidade =
   | "telefone"
   | "email"
@@ -100,26 +28,15 @@ export interface ContatoParaDeduplicar {
   phone_number: string | null;
   /**
    * sha256 do CPF normalizado (`lib/contacts/cpf.ts`). Obrigatório no recorte de
-   * propósito: quem monta um contato para deduplicar tem de dizer o que sabe do
-   * CPF, senão a ausência do campo passa a significar "não tem CPF" e o par nunca
-   * é encontrado — foi assim que a rota ficou sem ler a coluna até a #4081.
-   * `null`/vazio nunca casa: vazio não é documento.
+   * propósito:
    */
   cpf_hash: string | null;
   /**
    * Identidade canônica do WhatsApp (`phone:+E164` | `lid:<dígitos>`), coluna
-   * GERADA da 0027. Obrigatória no recorte pelo mesmo motivo do `cpf_hash`: quem
-   * monta um contato para deduplicar tem de dizer o que sabe da conta, senão a
-   * ausência do campo passa a significar "não tem WhatsApp" e o par nunca é
-   * encontrado. Só a metade `lid:` interessa aqui — a metade `phone:` é o telefone,
-   * e quem o compara é `chaveDeTelefone`.
+   * GERADA da 0027. Obrigatória no recorte pelo mesmo motivo do `cpf_hash`:
    */
   wa_identity: string | null;
-  /**
-   * Correlação do WhatsApp que sobrevive ao telefone (coluna GERADA da 0122).
-   * É o que reencontra a ficha que nasceu `lid:` e depois ganhou número — nesse
-   * dia `wa_identity` vira `phone:…` e só esta coluna continua ligando as duas.
-   */
+  /** Correlação do WhatsApp que sobrevive ao telefone (coluna GERADA da 0122). */
   wa_lid: string | null;
   is_merged_into: string | null;
   is_anonymized: boolean;
@@ -145,8 +62,7 @@ export function chaveDeTelefone(valor: string | null | undefined): string {
 
 /**
  * Chave de agrupamento por e-mail, para o clone sem índice único.
- * O tipo é o recorte mínimo: a leitura da dispensa (`dispensar-par.ts`) monta só
- * estes campos, e não precisa fingir ser uma ficha inteira.
+ * O tipo é o recorte mínimo:
  */
 export function chaveDeEmail(contato: Pick<ContatoParaDeduplicar, "email" | "email_normalized">): string {
   const bruto = contato.email_normalized ?? contato.email;
@@ -159,33 +75,12 @@ export function telefoneEmConflito(contato: Pick<ContatoParaDeduplicar, "source_
   return typeof valor === "string" ? chaveDeTelefone(valor) : "";
 }
 
-/**
- * Chave de agrupamento por CPF: o hash que a ingestão gravou.
- *
- * Não há normalização a fazer aqui — `hashCpf` (`lib/contacts/cpf.ts`) já reduz o
- * documento a sha256 hex —, e é por isso que o vazio é a única coisa que precisa
- * de cuidado: `""` e `null` são a AUSÊNCIA de documento, e tratar a ausência como
- * chave agruparia toda a base de fichas sem CPF num cadastro só. Quem chama
- * descarta a chave vazia antes de montar o mapa.
- */
+/** Chave de agrupamento por CPF: o hash que a ingestão gravou. */
 export function chaveDeCpf(contato: Pick<ContatoParaDeduplicar, "cpf_hash">): string {
   return (contato.cpf_hash ?? "").trim();
 }
 
-/**
- * A conta de WhatsApp de um contato, na forma comparável: `lid:<dígitos>`.
- *
- * Duas fontes, UMA chave:
- *  - `wa_identity`, mas só a metade `lid:` — a metade `phone:` é o telefone, que
- *    `chaveDeTelefone` já compara e cujo motivo é `telefone`. Marcá-la aqui faria
- *    todo par de telefone exibir "WhatsApp" na tela.
- *  - `wa_lid`, que é o que sobra quando a ficha nasceu `lid:` e depois recebeu
- *    número (`wa_identity` vira `phone:…`, `wa_lid` não muda).
- *
- * Devolve lista porque as duas fontes podem coexistir e cada uma é um cruzamento
- * a mais; vem sem repetição. Lista VAZIA quando não há conta — e vazio nunca entra
- * no mapa, senão `"" === ""` agruparia toda a base sem WhatsApp num cadastro só.
- */
+/** A conta de WhatsApp de um contato, na forma comparável: `lid:<dígitos>`. */
 export function chavesDeWhatsapp(
   contato: Pick<ContatoParaDeduplicar, "wa_identity" | "wa_lid">,
 ): string[] {
@@ -197,25 +92,12 @@ export function chavesDeWhatsapp(
   return [...chaves];
 }
 
-/**
- * Um contato só é candidato se está VIVO.
- *
- * `is_merged_into` já resolvido sai porque a fusão dele acabou. Anonimizado sai
- * porque L-04 é irreversível: reencaixar a linha anonimizada num contato ativo
- * a traria de volta ao atendimento pela porta dos fundos.
- */
+/** Um contato só é candidato se está VIVO. */
 export function elegivelParaMesclagem(contato: ContatoParaDeduplicar): boolean {
   return contato.is_merged_into === null && !contato.is_anonymized;
 }
 
-/**
- * Agrupa os contatos em componentes conexos sobre "é a mesma pessoa".
- *
- * Componente conexo, e não um grupo por critério, porque os critérios se
- * encadeiam: A e B compartilham o telefone, B e C o e-mail — os três são a mesma
- * pessoa e oferecer duas fusões separadas produziria a segunda já inválida (a
- * primeira teria mesclado B). Union-find resolve isso em uma passada.
- */
+/** Agrupa os contatos em componentes conexos sobre "é a mesma pessoa". */
 export function encontrarContatosDuplicados(
   contatos: ContatoParaDeduplicar[],
 ): GrupoDeDuplicados[] {
@@ -314,10 +196,7 @@ export function encontrarContatosDuplicados(
 
 /**
  * Quem o produto sugere manter: o contato com atividade mais recente e, no
- * empate, o mais antigo. Atividade recente é o que o atendente tem aberto na
- * frente; a antiguidade desempata sem sortear.
- *
- * É SUGESTÃO — quem decide é quem opera, na tela. Nunca aplicada sozinha.
+ * empate, o mais antigo.
  */
 export function principalSugerido(grupo: GrupoDeDuplicados): string {
   const ordenado = [...grupo.contatos].sort((a, b) => {
@@ -329,13 +208,8 @@ export function principalSugerido(grupo: GrupoDeDuplicados): string {
 }
 
 /*
- * ─── Nome parecido (Spec 31, PR A) ──────────────────────────────────────────────
- *
  * Telefone e e-mail são igualdade; o nome não é. A mesma empresa entra com dois
- * telefones e vira duas fichas (B1), e é o nome que as liga — mas o nome sozinho
- * também junta gente diferente: a palavra do nicho ("Odontologia") casa com meia
- * base. Por isso a régua é de RARIDADE: só conta a palavra que aparece em poucas
- * fichas. Endereço, site e rede não entram aqui de propósito (B2–B4: 0 de 52 reais).
+ * telefones e vira duas fichas (B1), e é o nome que as liga — mas o nome sozinho …
  */
 
 /**
@@ -352,8 +226,7 @@ const LETRAS_MINIMAS_DO_NOME_CONTIDO = 6;
 
 /**
  * O nome que a varredura compara: o primeiro não vazio entre `name`, `display_name`
- * e `address_book_name`. A ficha que nasce do WhatsApp pode não ter `name` — e é
- * nesse caso que ler só `name` deixaria o par de fora.
+ * e `address_book_name`.
  */
 export function nomeDoContatoParaComparar(
   contato: Pick<ContatoParaDeduplicar, "name" | "display_name" | "address_book_name">,
@@ -381,9 +254,7 @@ export function palavrasDoNome(nome: string): string[] {
 
 /**
  * A chave de um PAR de fichas: os dois ids em ordem crescente, unidos por `:`.
- * A-B e B-A são o mesmo par. É a mesma forma em que a dispensa grava
- * `merge_queue.candidates` (em ordem crescente), por isso a comparação funciona
- * entre a varredura e o banco.
+ * A-B e B-A são o mesmo par.
  */
 export function parDeContatos(a: string, b: string): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
@@ -391,17 +262,7 @@ export function parDeContatos(a: string, b: string): string {
 
 /**
  * Os dois já estão ligados por motivo FORTE, pela mesma regra de
- * `encontrarContatosDuplicados`: mesmo telefone, mesmo e-mail, mesmo CPF, mesma
- * conta de WhatsApp, ou o telefone em conflito de um apontando para o outro. Um
- * par assim não é sugestão de nome e não se dispensa: "mesmo telefone ou mesmo
- * e-mail não se dispensa: junte as fichas" — e o CPF é a mesma coisa, com um
- * agravante: é o documento da pessoa. A conta de WhatsApp é o mesmo documento
- * pelo outro lado: é o endereço por onde a pessoa fala.
- *
- * Quem lê o par do banco tem de trazer `cpf_hash` e `wa_identity`/`wa_lid` na
- * consulta. Sem as colunas, os dois lados chegam `undefined`, `undefined ===
- * undefined` é verdadeiro e a régua passaria a recusar TODO par — por isso a
- * comparação exige chave não vazia.
+ * `encontrarContatosDuplicados`:
  */
 export function ligadosPorMotivoForte(
   a: Pick<
@@ -421,8 +282,7 @@ export function ligadosPorMotivoForte(
   const cpfA = chaveDeCpf(a);
   if (cpfA && cpfA === chaveDeCpf(b)) return true;
   // A conta de WhatsApp compara como CONJUNTO: as duas fontes (`wa_identity` de
-  // lid e `wa_lid`) são a mesma chave normalizada, e é o cruzamento delas que pega
-  // a ficha que mudou de identidade ao descobrir o telefone.
+  // lid e `wa_lid`) são a mesma chave normalizada, e é o cruzamento delas que pega …
   const whatsappA = chavesDeWhatsapp(a);
   if (whatsappA.length > 0 && chavesDeWhatsapp(b).some((chave) => whatsappA.includes(chave))) {
     return true;
@@ -433,25 +293,7 @@ export function ligadosPorMotivoForte(
   return Boolean(conflitoB && conflitoB === telefoneA);
 }
 
-/**
- * O par tem identidade FORTE que se CONTRADIZ? Se sim, o nome NÃO sugere nada.
- *
- * Uma só contradição conta, e é de documento: **CPF**. Dois hashes diferentes,
- * ambos presentes, são dois documentos — e documento é a prova mais forte que
- * existe de que a pessoa é outra. Nenhuma coincidência de nome junta o que o CPF
- * separa.
- *
- * Telefone NÃO entra aqui, e a razão é medida: a mesma pessoa tem fixo e celular,
- * e uma empresa tem linha comercial e WhatsApp. Tratar números diferentes como
- * contradição faria a sugestão por nome perder justamente o par que ela existe
- * para achar (o B1 da issue: a empresa com dois números). A regra "um número, uma
- * ficha" governa o AGRUPAMENTO forte, não a supressão da sugestão.
- *
- * Telefone IGUAL (ou a variante do nono dígito) nunca chega aqui: o par já é forte
- * e sai pelo agrupamento de `encontrarContatosDuplicados`. E o telefone que a
- * ingestão parkou em `telefone_em_conflito` do outro lado também já é motivo
- * forte — `ligadosPorMotivoForte` o reconhece.
- */
+/** O par tem identidade FORTE que se CONTRADIZ? Se sim, o nome NÃO sugere nada. */
 export function identidadeForteConflita(
   a: Pick<ContatoParaDeduplicar, "phone_number" | "cpf_hash">,
   b: Pick<ContatoParaDeduplicar, "phone_number" | "cpf_hash">,
@@ -463,21 +305,7 @@ export function identidadeForteConflita(
 
 /**
  * Pares de fichas que parecem a mesma empresa pelo NOME. Cada par é uma sugestão
- * separada — NÃO é union-find: A~B e B~C são duas sugestões, e a pessoa decide
- * cada uma. Quem já está no mesmo grupo forte (telefone, e-mail, CPF, conflito) não
- * entra aqui: ele já aparece no grupo forte.
- *
- * Um par entra quando:
- *  (a) divide DUAS OU MAIS palavras raras (até `TETO_DA_PALAVRA_RARA` fichas); ou
- *  (b) um nome inteiro, com 6 letras ou mais, aparece dentro do outro; ou
- *  (b') os nomes são idênticos — cai em (b), com o mesmo mínimo de 6 letras.
- *
- * O par entra **e sobrevive à contradição** de identidade forte
- * (`identidadeForteConflita`): dois CPFs diferentes não são o mesmo cadastro, e
- * sugerir a junção aí é o ruído que a opção da empresa existe para evitar.
- * Telefone diferente NÃO suprime — ver o comentário de `identidadeForteConflita`.
- *
- * `dispensados` são as chaves de `parDeContatos` que a pessoa já tirou da lista.
+ * separada — NÃO é union-find:
  */
 export function encontrarParecidosPorNome(
   contatos: ContatoParaDeduplicar[],
@@ -495,8 +323,7 @@ export function encontrarParecidosPorNome(
   }
 
   // Palavras de cada ficha e, para cada palavra, as fichas em que ela aparece.
-  // `push` e não `[...lista, id]`: "odontologia" em 2.000 fichas não pode copiar a
-  // lista a cada ficha (seria O(n²) só na cópia).
+  // `push` e não `[...lista, id]`:
   const palavrasDe = new Map<string, string[]>();
   const fichasDaPalavra = new Map<string, string[]>();
   for (const contato of vivos) {
@@ -538,10 +365,7 @@ export function encontrarParecidosPorNome(
   }
 
   // (b) Nome inteiro (igual ou contido). A comparação é DIRETA, sem índice, mas só entre nomes
-  // com ≥ 6 letras: são poucos, e no teto de 2.000 fichas a conta é ~2 milhões de
-  // comparações de string curta — aceitável para uma tela de limpeza.
-  // Nome IGUAL entra por aqui também (contido nos dois sentidos), e só com 6 letras
-  // ou mais: "João" e "João" da agenda do WhatsApp não são a mesma empresa.
+  // com ≥ 6 letras:
   const nomesLongos: Array<{ id: string; contido: string }> = [];
   for (const contato of vivos) {
     const palavras = palavrasDe.get(contato.id) ?? [];
@@ -570,8 +394,7 @@ export function encontrarParecidosPorNome(
     const cb = porId.get(b);
     if (!ca || !cb) continue;
     // Documento que se contradiz não é o mesmo cadastro: o nome não sugere. É
-    // a régua que separa a sugestão útil do ruído (dois CPFs). Telefone
-    // diferente não entra na régua.
+    // a régua que separa a sugestão útil do ruído (dois CPFs).
     if (identidadeForteConflita(ca, cb)) continue;
     const ordenados = [ca, cb].sort(
       (p, q) => p.created_at.localeCompare(q.created_at) || p.id.localeCompare(q.id),

@@ -1,18 +1,9 @@
-/**
- * As regras de conversão do Google Ads por ETAPA do funil (migration 0436).
- *
- * Uma regra diz: "quando um negócio entrar nesta etapa, mande esta ação de
- * conversão". O vocabulário — categorias, canais e o nome do evento no
- * livro-razão — mora aqui, uma vez, e a tela, a action e o consumidor leem
- * daqui. Os CHECK da tabela repetem as mesmas listas: são a segunda linha de
- * defesa, não a fonte.
- */
+/** As regras de conversão do Google Ads por ETAPA do funil (migration 0436). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * As categorias que o Google Ads aceita numa ação de conversão
- * (`ConversionActionCategory`). O rótulo é o que a pessoa lê; o valor é o que
- * vai para a API e para a coluna `category`.
+ * (`ConversionActionCategory`). O rótulo é o que a pessoa lê;
  */
 export const CATEGORIAS_DE_CONVERSAO = [
   { valor: "DEFAULT", rotulo: "Default" },
@@ -155,8 +146,7 @@ export async function lerRegraDaEtapa(
 
 /**
  * O negócio entrou pelo WhatsApp? A resposta é "tem conversa vinculada" — o
- * vínculo que o nascimento do lead grava (`crm_lead_links`, `target_kind =
- * conversation`). Lança em falha de leitura.
+ * vínculo que o nascimento do lead grava (`crm_lead_links`, `target_kind = …
  */
 export async function canalDoLead(
   admin: SupabaseClient,

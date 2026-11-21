@@ -1,9 +1,4 @@
-/**
- * Variáveis que o texto do e-mail aceita, e a prévia com um lead de exemplo.
- *
- * O nome da variável é português porque quem digita `{{primeiro_nome}}` no
- * corpo do e-mail é o vendedor, não o desenvolvedor.
- */
+/** Variáveis que o texto do e-mail aceita, e a prévia com um lead de exemplo. */
 
 export interface VariavelDoEmail {
   chave: string;

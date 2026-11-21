@@ -1,39 +1,6 @@
 /**
  * O webhook ÚNICO da instalação: um endpoint no provedor para todos os números
  * conectados com um clique, em vez de uma assinatura por número.
- *
- * ─── Por que um só ──────────────────────────────────────────────────────────
- *
- * O provedor limita as assinaturas por conta (50 por usuário na referência da
- * API; a guia de multi-cliente falava em 10) e recomenda, para quem atende
- * vários clientes, UM endpoint que roteia por conta. Com uma assinatura por
- * número, a conta da instalação — que pode ser compartilhada com outros
- * sistemas do mesmo dono — esgotava o teto em poucas dezenas de clientes.
- *
- * ─── O filtro é por PERFIL ──────────────────────────────────────────────────
- *
- * Cada organização tem o seu perfil (`garantirPerfil`), e o webhook só recebe os
- * perfis das conexões de um clique ativas. A documentação do provedor manda
- * preferir perfis: o id da conta muda quando a conta é reconectada, o do perfil
- * não. É também o que separa estes eventos dos de outros sistemas que usam a
- * mesma conta do provedor.
- *
- * ⚠️ LISTA VAZIA, NO PROVEDOR, QUER DIZER "TODOS OS PERFIS". Sem nenhuma conexão
- * ativa, o webhook é DESLIGADO (`isActive: false`), nunca atualizado com `[]`:
- * isso o abriria para todas as contas da instalação.
- *
- * ⚠️ O FILTRO ACEITA NO MÁXIMO 50 PERFIS (`profileIds`, items <= 50 na
- * referência da API). Passou disso, a assinatura fica SEM filtro — recebe todos
- * os perfis da conta — em vez de ser recusada: com a recusa, nenhuma conexão
- * nova entraria. É o desenho que o provedor recomenda para quem atende muitos
- * clientes, e a entrada da instalação já descarta, com 200 e sem gravar nada,
- * todo evento que não é de uma conexão de um clique ativa.
- *
- * ─── O segredo ──────────────────────────────────────────────────────────────
- *
- * Gerado uma vez e guardado cifrado em `platform_config`, sem passar pela tela
- * (fora do catálogo: ninguém precisa vê-lo nem trocá-lo à mão). É ele que a rota
- * de entrada da instalação confere em cada entrega.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
@@ -78,8 +45,7 @@ async function garantirSegredo(): Promise<{ segredo: string; novo: boolean }> {
 
 /**
  * Os perfis das conexões de um clique ATIVAS, ordenados e sem repetição. A
- * sessão que está saindo (`excluirSessao`) já não conta: a remoção recalcula o
- * filtro antes de arquivar a linha.
+ * sessão que está saindo (`excluirSessao`) já não conta:
  */
 export async function perfisDaInstalacao(
   admin: SupabaseClient,
@@ -188,14 +154,7 @@ async function aplicar(
   return id;
 }
 
-/**
- * Deixa o webhook da instalação com os perfis das conexões ativas. Recalcula
- * depois de escrever e repete (até 3 vezes) se outra conexão entrou ou saiu no
- * meio: o filtro é sempre o da base, nunca o de quem escreveu por último.
- *
- * Devolve o id da assinatura que entrega (ou `null` quando ficou desligada por
- * falta de conexões). Erro do provedor LANÇA; quem chama decide o que fazer.
- */
+/** Deixa o webhook da instalação com os perfis das conexões ativas. */
 export async function sincronizarWebhookDaInstalacao(
   admin: SupabaseClient,
   chave: string,

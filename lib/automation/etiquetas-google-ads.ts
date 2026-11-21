@@ -30,8 +30,7 @@ function objeto(valor: unknown): Record<string, unknown> | null {
 
 /**
  * Só lê a origem já carimbada no negócio. UTM/URL/clique isolado não prova a
- * plataforma e nunca vira etiqueta. A mesma lista segura da captação filtra
- * valores legados; aliases genéricos de ID ficam fora desta leitura.
+ * plataforma e nunca vira etiqueta.
  */
 export function etiquetasGoogleAds(contexto: Record<string, unknown>, campos: unknown): string[] {
   if (!Array.isArray(campos) || campos.length === 0) return [];

@@ -1,36 +1,15 @@
 /**
  * AS RÉGUAS DO LEMBRETE — quando um degrau está na hora, e o que fazer com o
  * link da reunião. Puras, sem banco, compartilhadas pelos DOIS lembretes:
- *
- * - o do CLIENTE (`app/api/v1/cron/agenda-reminder/route.ts`), que sai pela
- *   conversa dele;
- * - o do DONO (`lib/agenda/lembrete-ao-dono.ts`), que sai pelo número do aviso
- *   de agendamento.
- *
- * Moraram dentro da rota do cron até o lembrete do dono nascer. Uma segunda
- * cópia de `estaNaHora` divergiria no primeiro conserto — e é a regra que
- * decide se alguém recebe mensagem. A rota reexporta as duas, para quem já as
- * importava de lá.
  */
 
-/**
- * Está na hora de lembrar?
- *
- * Cedo demais não manda, tarde demais (já começou) também não.
- */
+/** Está na hora de lembrar? */
 export function estaNaHora(agora: Date, comeca: Date, antecedenciaMin: number): boolean {
   if (comeca.getTime() <= agora.getTime()) return false;
   return comeca.getTime() - antecedenciaMin * 60_000 <= agora.getTime();
 }
 
-/**
- * A hora deste degrau já tinha passado quando a reunião foi marcada?
- *
- * Issue #2223: reunião marcada às 18:30 para as 16h do dia seguinte tem o
- * degrau de 1440 min às 16:00 de hoje — instante anterior à existência da
- * própria linha. `<=`: marcado no MESMO instante da hora do degrau também é
- * descartado. Sem `marcadoEm` a guarda fica fora do caminho.
- */
+/** A hora deste degrau já tinha passado quando a reunião foi marcada? */
 export function vencidoNaMarcacao(comeca: Date, degrauMin: number, marcadoEm: Date | null | undefined): boolean {
   if (!marcadoEm) return false;
   return comeca.getTime() - degrauMin * 60_000 <= marcadoEm.getTime();
@@ -38,16 +17,7 @@ export function vencidoNaMarcacao(comeca: Date, degrauMin: number, marcadoEm: Da
 
 // ─── O link da reunião ──────────────────────────────────────────────────────
 
-/**
- * Quanto antes do início um lembrete ainda ESPERA o link do Meet ficar pronto.
- *
- * O Meet nasce `pending` e a criação no Google roda em segundo plano, com
- * novas tentativas (`meeting_next_attempt_at`). Um lembrete que sai sem o link
- * enquanto ele ainda pode chegar obriga a pessoa a procurar o link em outro
- * lugar — então o degrau espera. Mas esperar para sempre faria o aviso de
- * 1 hora nunca sair numa reunião cujo link travou: a 15 minutos do início o
- * lembrete sai mesmo sem link, dizendo que ele chega por aqui.
- */
+/** Quanto antes do início um lembrete ainda ESPERA o link do Meet ficar pronto. */
 export const ESPERA_PELO_LINK_ATE_MIN = 15;
 
 export type EstadoDoLink = "nao_e_meet" | "pronto" | "pendente" | "indisponivel";
@@ -58,14 +28,7 @@ export interface LinkDaReuniao {
   url: string | null;
 }
 
-/**
- * O link que um lembrete pode levar, a partir da linha do compromisso.
- *
- * Só `ready` com URL é link: `meeting_url` de um Meet ainda `pending` não é
- * prometido a ninguém (mesma régua de `lib/mcp/tools/agendamento.ts`, que só
- * devolve a URL com `meetingState === "ready"`). `video_link` é a sala que a
- * própria equipe escreveu no compromisso — ela é o link, sem estado.
- */
+/** O link que um lembrete pode levar, a partir da linha do compromisso. */
 export function linkDaReuniao(linha: {
   location_kind?: string | null;
   meeting_state?: string | null;
@@ -84,13 +47,7 @@ export function linkDaReuniao(linha: {
   return { estado: "indisponivel", url: null };
 }
 
-/**
- * O lembrete deve esperar o link nesta rodada?
- *
- * Sim enquanto o link está a caminho e ainda falta mais que
- * `ESPERA_PELO_LINK_ATE_MIN` para começar. Quem espera NÃO carimba nem
- * reivindica o degrau: a rodada seguinte o encontra pendente de novo.
- */
+/** O lembrete deve esperar o link nesta rodada? */
 export function esperaPeloLink(link: LinkDaReuniao, comeca: Date, agora: Date): boolean {
   if (link.estado !== "pendente") return false;
   return comeca.getTime() - agora.getTime() > ESPERA_PELO_LINK_ATE_MIN * 60_000;
@@ -107,25 +64,7 @@ export interface LembreteJaReivindicado {
   enviadoEm: string | null;
 }
 
-/**
- * Qual degrau do lembrete ao dono sai AGORA — ou `null`.
- *
- * - Só os degraus vencidos (`estaNaHora`) e que não venceram antes da
- *   marcação desta data (`vencidoNaMarcacao`, a régua do #2223).
- * - Se vários venceram juntos (marcou 3 h antes, cron parado), sai UM: o mais
- *   próximo do início. O mais antecipado perdeu a função, e a chave única da
- *   entrega é por degrau — o maior nunca é reivindicado depois do menor porque
- *   o menor vence sempre DEPOIS dele.
- * - **Anti-rajada na remarcação** (a mesma régua do #2249 do lembrete do
- *   cliente): empurrar a reunião 30 min depois de o aviso de 1 dia sair não
- *   gera um segundo aviso de 1 dia 30 min depois do primeiro. Um degrau novo só
- *   sai se o último lembrete ENVIADO deste destino ficou a pelo menos metade
- *   do intervalo do degrau antes da hora dele.
- *
- * A chave única do banco (compromisso, destino, degrau, início) é quem impede
- * o MESMO degrau da MESMA data de sair duas vezes; esta função decide só qual
- * degrau é candidato.
- */
+/** Qual degrau do lembrete ao dono sai AGORA — ou `null`. */
 export function degrauDoDonoAgora(input: {
   agora: Date;
   comeca: Date;

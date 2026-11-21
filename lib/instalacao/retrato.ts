@@ -1,12 +1,4 @@
-/**
- * O RETRATO da instalação, montado num lugar só.
- *
- * Nasceu dentro da rota `/api/v1/system/instalacao` e saiu de lá quando o
- * wizard passou a precisar da mesma resposta: uma tela que faz `fetch` na
- * própria aplicação para saber algo que o servidor já sabe paga uma volta de
- * rede por nada — e, pior, cria uma segunda montagem do mesmo retrato, que é
- * como as respostas do produto começaram a divergir em primeiro lugar.
- */
+/** O RETRATO da instalação, montado num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
@@ -20,9 +12,7 @@ export interface RetratoDaInstalacao {
     origemDaChave: "org" | "instalacao" | "nenhuma";
     /**
      * Há chave cadastrada que o provedor ainda não confirmou. NÃO é `origemDaChave`
-     * — o turno não consegue usá-la ainda —, mas também não é "nenhuma": dizer
-     * "falta a chave" a quem acabou de colá-la é a frase que manda a pessoa
-     * cadastrar de novo o que já está lá.
+     * — o turno não consegue usá-la ainda —, mas também não é "nenhuma":
      */
     chaveEmVerificacao: boolean;
     /** `id` para quem precisa DECIFRÁ-LA (a prova de saldo). O resto é só rótulo. */
@@ -71,19 +61,6 @@ export async function lerRetratoDaInstalacao(
 
   // Credencial cadastrada pela tela vence a chave da instalação — mesma
   // precedência que `resolveOrgLlmConfig` aplica no turno.
-  //
-  // ⚠️ VALIDADA E EM VERIFICAÇÃO SÃO ESTADOS DIFERENTES, e o filtro
-  // `.not("validated_at","is",null)` na consulta colapsava os dois em "nenhuma".
-  // O efeito, MEDIDO percorrendo o wizard: quem colava a chave no passo de
-  // treinar recebia "Não há chave para testar" no mesmo segundo, e o passo 1
-  // seguiria dizendo "Falta a chave da inteligência artificial" para uma
-  // organização que acabava de cadastrá-la. A validação roda em SEGUNDO PLANO,
-  // então essa janela existe sempre — ela é a experiência de quem acabou de
-  // colar a chave, não um caso de borda.
-  //
-  // A precedência não muda: só a VALIDADA vira `origemDaChave: "org"`, porque é
-  // ela que `loadCredential` aceita e que o turno consegue usar. O que passa a
-  // existir é a resposta honesta para o intervalo entre as duas coisas.
   const { data: credenciais } = await supabase
     .from("ai_provider_credentials")
     .select("id, label, api_key_last4, validated_at")

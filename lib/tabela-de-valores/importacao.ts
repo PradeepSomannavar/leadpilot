@@ -7,31 +7,7 @@ import type {
 } from "@/lib/tabela-de-valores/tipos";
 import { TEXTO_DO_MOTIVO, motivosDe } from "@/lib/tabela-de-valores/tipos";
 
-/**
- * A PRÉVIA DA IMPORTAÇÃO — o que entra, o que não entra e por quê.
- *
- * ─── Por que a prévia é obrigatória ──────────────────────────────────────
- *
- * A importação cria procedimento e preço numa tabela que o agente vai usar para
- * negociar. Gravar metade e avisar depois é o pior resultado possível: o
- * operador olha a tela, vê "tabela importada" e a negociação passa a oferecer
- * preço errado para quem ninguém sabe que faltou. Então a ordem é sempre:
- * LER → CLASSIFICAR → mostrar → só gravar com confirmação explícita.
- *
- * ─── Por que a chave é o SHA-256 do ARQUIVO ──────────────────────────────
- *
- * Importar a mesma planilha duas vezes é, quase sempre, o mesmo clique dado
- * duas vezes: duplo envio, aba recarregada, botão apertado de novo porque a
- * tela demorou. O hash do arquivo é a chave ESTÁVEL dessa intenção: igual
- * enquanto os bytes forem iguais, diferente quando a empresa manda a planilha
- * corrigida. O `unique (tabela_id, chave_do_arquivo)` no banco é a cerca; e o
- * `unique (tabela_id, codigo)` é a segunda, para o caso de a planilha ser a
- * mesma com outro nome de arquivo.
- *
- * Este módulo é PURO de propósito: recebe o que a planilha leu e o conjunto de
- * códigos que a tabela já tem, e não sabe consultar nada. Assim a prévia e a
- * confirmação classificam pela MESMA função — não há duas regras divergindo.
- */
+/** A PRÉVIA DA IMPORTAÇÃO — o que entra, o que não entra e por quê. */
 
 /** SHA-256 em hexadecimal, a chave estável do arquivo. */
 export function chaveDoArquivo(bytes: Uint8Array): string {
@@ -44,15 +20,7 @@ export interface OpcoesDaPrevia {
   codigos_na_tabela?: ReadonlySet<string>;
 }
 
-/**
- * Classifica o que a planilha leu contra o que a tabela já tem.
- *
- * A ORDEM importa. `ja_existe_na_tabela` só é perguntado DEPOIS das recusas da
- * própria linha: uma linha com limite menor que a partida é um erro que o
- * operador tem de consertar na planilha, mesmo que aquele código já esteja na
- * tabela — dizer "já existe" esconderia o defeito e ele reenviaria o arquivo
- * errado.
- */
+/** Classifica o que a planilha leu contra o que a tabela já tem. */
 export function montarPrevia(
   leitura: LeituraDaTabelaDeValores,
   opcoes: OpcoesDaPrevia,

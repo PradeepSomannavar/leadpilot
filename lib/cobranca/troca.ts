@@ -1,33 +1,6 @@
 /**
  * TROCAR DE PLANO — um caminho só, para a empresa (Plano e cobrança) e para o
  * dono (card do tenant). Spec da cobrança do revendedor §7e, §7g; D-3, D-4, D-13.
- *
- *   - teste grátis (estado `trial` e `trial_ate` no futuro): vale na hora; com
- *     provedor, o preço da 1ª cobrança muda junto. Divergência 44: a D-13 vale só
- *     enquanto nada foi pago — pagou dentro do teste (estado `ativa`), agenda;
- *   - a empresa só escolhe plano com `oferecido_ao_cliente` (Task 4A); o dono,
- *     qualquer um ativo (plano negociado);
- *   - depois do teste, upgrade PEDIDO PELA EMPRESA com provedor: cobra a
- *     diferença proporcional e só aplica preço/limites quando o pagamento é
- *     confirmado; conserva a data de renovação. A cobrança vale até essa data
- *     (`troca_reserva_ate`): depois dela, `sincronizar` a invalida. Ajuste abaixo
- *     do mínimo do provedor, downgrade e todo pedido do DONO (plano negociado,
- *     sem cobrar diferença) seguem agendados para a próxima cobrança paga;
- *   - pedir OUTRO plano com um ajuste em aberto (ou o dono pedir qualquer um)
- *     desiste dele: a cobrança é invalidada no provedor primeiro; já paga, não
- *     há desistência — o plano pago está sendo aplicado;
- *   - em dívida, ou teste vencido sem assinatura: recusa ("regularize antes");
- *   - teste com link de pagamento em aberto e sem assinatura: a sessão é
- *     expirada NO PROVEDOR e a troca vale na hora (#2609); sem a id da sessão
- *     guardada não há o que expirar, e a recusa continua até o link ser pago ou
- *     expirar (`checkout_em_aberto`);
- *   - uso acima do plano novo: recusa com a lista do que remover (D-4).
- * O provedor é chamado ANTES da escrita e fora de transação; a escrita é um
- * compare-and-set no plano E no agendamento lidos. Se a escrita não acontece
- * depois de o provedor ter aceitado, o preço volta ao que o banco registra
- * (`reconciliar`). Voltar ao plano atual (desfazer o agendamento) não passa pelas
- * portas de arquivado/oferecido/excedente: é só soltar o que já foi aceito.
- * Quem chama audita (o ator muda).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -93,9 +66,7 @@ const recusa = (status: number, code: string, message: string, details?: unknown
 
 /**
  * #2609 — melhor esforço: a sessão já expirou no provedor, e esta é a ÚLTIMA
- * chance de tirar o link morto da linha antes da recusa que se segue. O filtro na
- * `checkout_sessao_id` é o compare-and-set: linha que já gravou OUTRA sessão (ou
- * uma reserva em andamento, que zera a id) não é tocada.
+ * chance de tirar o link morto da linha antes da recusa que se segue.
  */
 async function limparSessaoExpirada(admin: SupabaseClient, orgId: string, sessaoId: string, agora: Date): Promise<void> {
   try {
@@ -121,10 +92,7 @@ async function lerPlanoCompleto(admin: SupabaseClient, id: string): Promise<Plan
 
 /**
  * Desiste da troca proporcional em curso. Devolve a RECUSA quando não dá, ou
- * `null` depois de limpar a linha (e `atual` junto, para quem chamou seguir).
- * Ordem do #2609: a cobrança morre no provedor ANTES de a linha esquecê-la —
- * esquecida e viva, ela seria paga sem nunca virar plano. O checkout cheio
- * (`checkout.ts`) também desiste: assinatura morta não tem o que ajustar.
+ * `null` depois de limpar a linha (e `atual` junto, para quem chamou seguir). …
  */
 export async function desistirDoAjuste(
   admin: SupabaseClient,
@@ -196,15 +164,12 @@ export async function trocarPlanoDaOrg(
     return recusa(422, "plano_invalido", "Choose an active plan with the same billing interval.");
   }
   // Migration 9332: a Stripe não muda a moeda de quem já assinou (o cliente fica
-  // preso à moeda da primeira assinatura), e a diferença proporcional entre real
-  // e dólar não tem conta honesta. Trocar de moeda é cancelar e assinar de novo.
+  // preso à moeda da primeira assinatura), e a diferença proporcional entre real …
   if (!desfazendo && novo.moeda !== antigo.moeda) {
     return recusa(422, "plano_invalido", "Choose a plan in the same currency as the current subscription.");
   }
   // Enquanto houver link de pagamento em aberto, o plano não muda — a menos que
-  // dê para expirá-lo no provedor (#2609): aí a troca vale na hora e o link
-  // antigo deixa de valer. Sem a id da sessão guardada (linha anterior à 0641)
-  // não há o que expirar, e o link continuaria valendo FORA: vale a recusa.
+  // dê para expirá-lo no provedor (#2609):
   const linkEmAberto = atual.checkout_url !== null && atual.checkout_expira_em !== null && Date.parse(atual.checkout_expira_em) > agora.getTime();
   const bloqueia = !desfazendo && emTeste && atual.provedor !== null && atual.provedor_assinatura_id === null && linkEmAberto;
   // O `atual.provedor !== null` repete uma condição de `bloqueia` de propósito:
@@ -229,10 +194,6 @@ export async function trocarPlanoDaOrg(
   }
 
   // Depois de validado o pedido (uma recusa não pode custar o ajuste de ninguém):
-  // um upgrade proporcional em aberto e um pedido de OUTRO plano (ou do dono, que
-  // nunca paga diferença): o pedido novo vence, mas só depois de a cobrança em
-  // aberto morrer no provedor — senão a reconciliação do pagamento aplicaria o
-  // destino antigo por cima do novo.
   if (atual.troca_id && (planoId !== atual.plano_troca_pendente_id || origem === "dono")) {
     const desistencia = await desistirDoAjuste(admin, orgId, atual, adaptadorDe, agora);
     if (desistencia) return desistencia;
@@ -245,8 +206,7 @@ export async function trocarPlanoDaOrg(
       plano: { id: p.id, nome: p.nome, precoCents: p.preco_cents, moeda: p.moeda, intervalo: p.intervalo },
     });
   // O preço no provedor tem de ser o do que o banco registra (agendado, senão o atual).
-  // Relê a linha (outra troca pode ter vencido a corrida); se a leitura falha, vale o que líamos.
-  // Devolve false quando não conseguiu desfazer: aí a divergência fica dita na resposta.
+  // Relê a linha (outra troca pode ter vencido a corrida);
   const reconciliar = async (): Promise<boolean> => {
     let alvo = atual.plano_agendado_id ?? atual.plano_id;
     const { data: relida } = await admin
@@ -259,10 +219,7 @@ export async function trocarPlanoDaOrg(
   const divergiu = "The price at the payment provider may differ from the recorded plan; check with whoever administers the system.";
 
   // #2609 — a sessão de pagamento aberta expira NO PROVEDOR antes da escrita,
-  // como todo chamado ao provedor (fora de transação, §7). Se ele não confirmar,
-  // a troca NÃO segue: o link antigo continuaria vivo com o preço do plano velho,
-  // que é exatamente o que a recusa `checkout_em_aberto` protegia. Transitório →
-  // 503 (tente de novo); o resto → a mesma recusa de sempre (o link continua em aberto).
+  // como todo chamado ao provedor (fora de transação, §7).
   if (sessaoAExperrar !== null) {
     try {
       await adaptadorDe(sessaoAExperrar.provedor).expirarSessao(sessaoAExperrar.id);
@@ -276,12 +233,10 @@ export async function trocarPlanoDaOrg(
   }
 
   // Upgrade da EMPRESA durante um período pago: cobra a diferença pelo tempo
-  // restante e só troca preço/limites quando o provedor confirma essa cobrança
-  // avulsa. O dono atribui plano negociado: agenda, como antes do #2846.
+  // restante e só troca preço/limites quando o provedor confirma essa cobrança …
   if (!emTeste && origem === "empresa" && novo.preco_cents > antigo.preco_cents && provedorDaTroca) {
     // Cobrança cheia em aberto (um Assinar que a leitura ainda não alcançou): o ajuste
-    // seria calculado sobre o período antigo da linha e cobraria em dobro. Só acontece
-    // com a linha atrasada — a leitura que vê a assinatura viva limpa o link.
+    // seria calculado sobre o período antigo da linha e cobraria em dobro.
     if (linkEmAberto) {
       return recusa(
         409,
@@ -382,9 +337,7 @@ export async function trocarPlanoDaOrg(
         plano_agendado_id: null,
         updated_at: agora.toISOString(),
         // O link em aberto sem assinatura foi EXPIRADO no provedor (#2609); o que
-        // sobra sai junto, e o próximo "Assinar" parte do plano gravado. Com a
-        // assinatura já no provedor (o Asaas a cria no Assinar), o provedor acabou de
-        // pôr o preço novo na fatura aberta: o link é o mesmo e fica.
+        // sobra sai junto, e o próximo "Assinar" parte do plano gravado.
         ...(atual.checkout_url && !provedorDaTroca ? { checkout_url: null, checkout_expira_em: null, checkout_sessao_id: null } : {}),
       }
     : { plano_agendado_id: novo.id === atual.plano_id ? null : novo.id, updated_at: agora.toISOString() };
@@ -398,9 +351,7 @@ export async function trocarPlanoDaOrg(
   const { data: gravada, error: erroDaGravacao } = await pedido.select("organization_id").maybeSingle();
   if (erroDaGravacao || !gravada) {
     // A sessão já morreu no provedor, mas a linha mudou no meio: o link local não
-    // pode sobreviver apontando para uma sessão morta (o "Assinar" devolveria um
-    // link morto). Limpa SÓ a linha que ainda carrega ESTA sessão — quem já gravou
-    // outra não tem o que perder. Melhor esforço: a recusa abaixo vale sozinha.
+    // pode sobreviver apontando para uma sessão morta (o "Assinar" devolveria um …
     if (sessaoAExperrar) await limparSessaoExpirada(admin, orgId, sessaoAExperrar.id, agora);
     // O provedor já aceitou o preço novo e o banco não o registrou: desfaz no provedor.
     const desfeito = !provedorDaTroca || (await reconciliar());

@@ -1,31 +1,4 @@
-/**
- * A ENTRADA ACEITA — o evento que a rota respondeu antes de processar.
- *
- * `_entrada-do-canal.ts` arquiva o corpo cru, confere assinatura e conta, MARCA a
- * linha do arquivo como aceita e responde 200. A ingestão roda depois da
- * resposta (`after()` do Next) por `processarDepoisDaResposta`, e o que não
- * terminar — o contêiner reiniciou no meio, o banco recusou — fica na linha
- * para o cron `webhook-replay` (`reprocessar-entradas-aceitas.ts`), que passa
- * pela MESMA `processarEntradaAceita`.
- *
- * ─── O estado, todo na linha de `webhook_events_log` ───────────────────────
- *
- *   status `received` + `valid_signature = true`  → aceita, processamento pendente
- *   status `processed`                            → a ingestão terminou
- *   status `error`                                → recusada pelo contrato; tentar de novo não muda nada
- *   status `dead`                                 → o reprocessamento desistiu, com aviso na Central
- *
- * `attempts` conta as tentativas que falharam (a de depois da resposta é a 1ª)
- * e `error_message` guarda a última falha. Sem coluna nova: `received` já era
- * "ainda não terminou", e `processed_at` nulo continua querendo dizer isso.
- *
- * A marca de aceita é `valid_signature = true` gravada ANTES da resposta. É ela
- * que separa a linha que o servidor aceitou da linha que só foi arquivada — se o
- * processo morrer entre o arquivo e a assinatura, a linha fica `received` com
- * `valid_signature` nulo, o provedor não recebeu resposta e reentrega, e o
- * reprocessamento não a toca: um corpo cuja assinatura ninguém conferiu nunca
- * vira mensagem.
- */
+/** A ENTRADA ACEITA — o evento que a rota respondeu antes de processar. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -46,8 +19,7 @@ export type DesfechoDaEntradaAceita =
 
 /**
  * Grava a aceitação na linha do arquivo. `false` quando não gravou — e aí a
- * rota NÃO responde 200: sem a linha marcada, nada garante que o evento será
- * processado se o processo morrer, e o provedor precisa reentregar.
+ * rota NÃO responde 200:
  */
 export async function aceitarEntrada(admin: SupabaseClient, arquivoId: string): Promise<boolean> {
   try {
@@ -76,9 +48,7 @@ export async function aceitarEntrada(admin: SupabaseClient, arquivoId: string): 
 
 /**
  * Roda a ingestão de uma entrada aceita e fecha a linha quando há desfecho.
- * Nunca lança: a falha volta como `falhou`, com a linha ainda `received`, e
- * quem chama decide o que fazer com ela. `retomada` é do reprocessamento: a
- * mensagem já gravada ainda pode estar sem os efeitos.
+ * Nunca lança:
  */
 export async function processarEntradaAceita(
   admin: SupabaseClient,
@@ -108,8 +78,7 @@ export async function processarEntradaAceita(
   }
 
   // Recusa do contrato: o mesmo corpo vai ser recusado sempre. A assinatura
-  // conferiu (a linha só é aceita depois dela), então `validSignature` fica
-  // `true` — marcá-la `false` mandaria procurar um segredo errado que não existe.
+  // conferiu (a linha só é aceita depois dela), então `validSignature` fica …
   await fecharArquivoDoWebhook(admin, entrada.arquivoId, {
     status: "error",
     validSignature: true,
@@ -120,8 +89,7 @@ export async function processarEntradaAceita(
 
 /**
  * Registra a tentativa que falhou, sem fechar a linha: ela continua `received`
- * para o reprocessamento achá-la. Best-effort — se nem isto grava, a linha já
- * está `received` e aceita, que é o que o reprocessamento procura.
+ * para o reprocessamento achá-la.
  */
 export async function registrarFalhaDaEntrada(
   admin: SupabaseClient,

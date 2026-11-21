@@ -1,63 +1,4 @@
-/**
- * O transporte de conversões da plataforma de anúncios da Meta.
- *
- * ESTE é o único arquivo do repo, fora de `lib/channels/`, que pode escrever o
- * nome do endpoint — e é por isso que ele existe separado: tudo que sabe o
- * formato do fio mora aqui, e some daqui para dentro se a plataforma mudar.
- *
- * ─── O que a plataforma exige, e o que ela perdoa ───────────────────────────
- *
- * Três regras que não são opinião e que quebram em produção quando ignoradas:
- *
- * 1. `Purchase` exige `value` E `currency`. Não é opcional. Mandar sem valor é
- *    rejeição; mandar `0` para "resolver" é pior, porque é ACEITO e ensina ao
- *    otimizador que a venda não vale nada. Por isso o chamador nem chega aqui
- *    sem valor — ele registra `sem_valor` e deixa visível na tela.
- *
- * 2. Evento com mais de 7 dias é recusado. O `event_time` é o `closed_at` do
- *    lead, então um backlog de drain maior que isso não vira "atrasado", vira
- *    PERDIDO. O teto está aqui e não no chamador porque o número é da
- *    plataforma, não da nossa feature.
- *
- * 3. Identidade. Para conversão vinda de anúncio clique-para-WhatsApp, o
- *    `ctwa_clid` é o que liga a venda ao clique — é ele que carrega a atribuição,
- *    e o telefone hasheado só reforça. A exceção é quem veio de anúncio para
- *    uma PÁGINA: aí o `ctwa_clid` não existe, e a identidade é o `fbc`/`fbp` do
- *    navegador (lead de FORMULÁRIO, #2317) ou, sem eles, só o telefone — a
- *    origem declarada muda (ver abaixo). Sem nenhum desses, é recusa.
- *    Mandar o clique da PÁGINA (`fbclid`, ou o `fbc` inteiro) no lugar do
- *    `ctwa_clid` foi o defeito que o #2317 corrigiu: o campo aceita a string,
- *    descreve outra coisa, e a venda não fica atribuída.
- *
- * 4. Página ou WABA (#2098). No mesmo evento `business_messaging` do canal
- *    `whatsapp`, a Meta exige `user_data.page_id` OU
- *    `user_data.whatsapp_business_account_id` — sem eles ela recusa com
- *    error_subcode 2804116 ("Falta a identificação da Página ou da conta do
- *    WhatsApp Business") e NENHUMA venda clique-para-WhatsApp passava. Os ids
- *    vêm da credencial (`meta/identidade.ts`, gravados pela tela de
- *    Conversões); o transporte manda o que existir e NUNCA inventa — id
- *    errado não é recusa melhor, é evento atribuído à conta de outra pessoa.
- *    Quando não há id, o envio segue e a recusa é da Meta; a frase dela vai
- *    para o `detail` do livro-razão, e não o "Invalid parameter" genérico.
- *
- * ─── Por que `business_messaging` e não `website` ───────────────────────────
- *
- * `action_source` descreve ONDE a conversão aconteceu, e a plataforma valida a
- * combinação: `business_messaging` é o que aceita `ctwa_clid` como identidade e
- * exige o `messaging_channel` junto. Declarar `website` passaria no envio e a
- * conversão não seria atribuída ao anúncio — o pior desfecho possível, porque
- * devolve 200 e não produz efeito nenhum.
- *
- * ─── Por que `system_generated` mesmo com `fbc`/`fbp` (#2317) ───────────────
- *
- * O lead de formulário TEM identidade de navegador, e mesmo assim o evento sai
- * `system_generated`: a venda não aconteceu no navegador, foi registrada no CRM
- * horas ou dias depois do preenchimento — `website` afirmaria um evento no site
- * que não existiu. O que viaja de página é só a identidade (`fbc`/`fbp`), e é
- * ela que liga a venda ao clique do anúncio. `business_messaging` continua fora
- * deste caso por um motivo mais duro: ele exige `ctwa_clid`, e o formulário não
- * tem um — passar o `fbclid` ali seria entregar ao campo a string errada.
- */
+/** O transporte de conversões da plataforma de anúncios da Meta. */
 import { createHash } from "node:crypto";
 
 import { VERSAO_PADRAO_DA_GRAPH } from "@/lib/graph-version";
@@ -73,10 +14,7 @@ import type {
 
 /**
  * Fixada no código, e não em env nova (item 9 do DoD pede env em dois lugares e
- * este eixo não deve herdar a variável do canal de mensagem — são credenciais e
- * ciclos de vida diferentes). Referencia o número do módulo único
- * (`lib/graph-version.ts`) em vez de copiá-lo: o eixo de anúncio usa a MESMA
- * versão do transporte de mensagens, mas não a variável dele.
+ * este eixo não deve herdar a variável do canal de mensagem — são credenciais e …
  */
 const VERSAO_DA_API = VERSAO_PADRAO_DA_GRAPH;
 
@@ -92,9 +30,7 @@ function hash(valor: string): string {
 
 /**
  * Um 4xx pode ser das duas naturezas, e a diferença decide retry vs. avisar o
- * humano. O código 190 (e a família 102/463) é token — humano. O 613 é
- * throttle: 4xx que se resolve sozinho, e tratá-lo como permanente faria o
- * sistema desistir de uma venda por causa de um pico de tráfego.
+ * humano. O código 190 (e a família 102/463) é token — humano.
  */
 function classifica4xx(codigo: number | null, mensagem: string): ResultadoDeEnvio {
   if (codigo === 613 || codigo === 80004) {
@@ -108,8 +44,7 @@ async function enviar(
   conversao: ConversaoOffline,
 ): Promise<ResultadoDeEnvio> {
   // Dois formatos e só dois: a compra, que exige valor (regra 1), e o evento de
-  // ETAPA, que sai com o nome padrão escolhido na regra e sem valor — o negócio
-  // ainda não foi vendido, e um valor ali ensinaria receita que não existiu.
+  // ETAPA, que sai com o nome padrão escolhido na regra e sem valor — o negócio …
   const ehCompra = conversao.evento === "Purchase";
   const nomeNoFio = ehCompra ? "Purchase" : conversao.eventoNaPlataforma?.trim();
   if (ehCompra ? conversao.valorCentavos === null : !nomeNoFio)
@@ -128,30 +63,9 @@ async function enviar(
   }
 
   // Com clique: anúncio clique-para-WhatsApp, `business_messaging` + `ctwa_clid`.
-  // Sem clique: a pessoa veio de anúncio para a PÁGINA e a venda fechou no CRM.
-  // `business_messaging` sem `ctwa_clid` é recusado, e `website` exige dados do
-  // navegador que o CRM não tem — `system_generated` é a origem declarada para
-  // venda registrada em sistema, casada pelo `fbc`/`fbp` e/ou pelo telefone em
-  // hash.
+  // Sem clique:
   const comClique = conversao.cliqueDeOrigem.trim() !== "";
-  // ─── A RÉGUA DA IDENTIDADE MUDOU (issue #3149) ────────────────────────────
-  //
-  // Até aqui valia o que o cabeçalho deste arquivo ainda registrava: no ramo SEM
-  // clique, o TELEFONE era a identidade, e o envio sem ele era recusado aqui
-  // mesmo, sem falar com a rede. O que mudou foi o que EXISTE para casar a
-  // venda: o lead de FORMULÁRIO (#2317) chega com `fbc`/`fbp` — a identidade que
-  // o navegador dele carrega — e `user_data.fbc` é identidade SUFICIENTE para a
-  // plataforma atribuir o evento. Recusar um envio que TEM identificador da Meta
-  // era perder a venda com a resposta na mão, e é exatamente o defeito que esta
-  // issue fecha. A troca é declarada, não silenciosa: o telefone continua
-  // reforçando quando existe.
-  //
-  // A RECUSA CONTINUA quando não há nenhuma das três identidades — sem clique,
-  // sem `fbc`/`fbp` e sem telefone, a Meta não tem como reconhecer o cliente, e
-  // um evento sem identificador nenhum não atribui venda: só ensina ao
-  // otimizador que aquela conversão não tem origem. A frase é a MESMA de antes
-  // (#3149 a preserva de propósito): é o texto que quem opera lê no livro-razão,
-  // e ele descreve exatamente este caso.
+  // Até aqui valia o que o cabeçalho deste arquivo ainda registrava:
   const identidadeDoNavegador = conversao.identidadeDoNavegador ?? null;
   const temIdentidadeDaMeta = Boolean(identidadeDoNavegador?.fbc || identidadeDoNavegador?.fbp);
   if (!comClique && !temIdentidadeDaMeta && !conversao.telefone) {
@@ -163,30 +77,15 @@ async function enviar(
   }
 
   const userData: Record<string, unknown> = comClique ? { ctwa_clid: conversao.cliqueDeOrigem } : {};
-  // ─── A identidade da PÁGINA (#2317) ───────────────────────────────────────
-  //
   // O lead que chegou por FORMULÁRIO trouxe o clique da landing page, e a
-  // identidade dele não é `ctwa_clid`: é o `fbc`/`fbp` que o pixel escreveu no
-  // navegador (o telefone em hash, logo abaixo, reforça). Só no ramo SEM
-  // clique — quem tem `ctwa_clid` veio de uma conversa e não tem cookie de
-  // página nosso. Sem estes dois campos o evento sai com o telefone e mais
-  // nada, e o lead sem telefone saía recusado (a régua acima).
+  // identidade dele não é `ctwa_clid`:
   if (!comClique && identidadeDoNavegador) {
     const { fbc, fbp } = identidadeDoNavegador;
     if (fbc) userData.fbc = fbc;
     if (fbp) userData.fbp = fbp;
   }
-  // ─── Página ou WABA, só no clique-para-WhatsApp (#2098) ────────────────────
-  //
   // A Meta cobra UM dos dois apenas quando a origem é `business_messaging` +
-  // canal `whatsapp`. No caminho da página (`system_generated`) os ids não são
-  // exigidos, e mandá-los lá acrescentaria dado que ninguém pediu.
-  //
-  // UM por envio, não os dois: a plataforma pede "o que estiver vinculado ao
-  // conjunto de dados", então mandar o par inteiro exibiria um id que talvez
-  // não seja deste dataset — e a página é a identidade do clique. A WABA entra
-  // só quando não há página. Sem nenhum dos dois: nada é acrescentado, o
-  // evento sai como antes e a recusa (com a frase da Meta) fica no livro-razão.
+  // canal `whatsapp`.
   if (comClique) {
     const pageId = credencial.meta?.pageId ?? null;
     const wabaId = credencial.meta?.whatsappBusinessAccountId ?? null;
@@ -279,10 +178,7 @@ async function enviar(
     if (typeof json.error?.code === "number") codigo = json.error.code;
     if (json.error?.message) mensagem = json.error.message;
     // A frase QUE A META MOSTRA AO USUÁRIO (#2098). O `message` dela é o
-    // "Invalid parameter" que não diz nada — foi exatamente isso que escondeu
-    // o page_id faltando por quanto tempo. Com `error_user_title` +
-    // `error_user_msg` o `detail` do livro-razão passa a nomear a causa, que é
-    // o que quem opera consegue corrigir. Cortado em 400, como o texto cru.
+    // "Invalid parameter" que não diz nada — foi exatamente isso que escondeu …
     if (json.error?.error_user_msg || json.error?.error_user_title) {
       const titulo = json.error.error_user_title?.trim();
       const frase = json.error.error_user_msg?.trim();

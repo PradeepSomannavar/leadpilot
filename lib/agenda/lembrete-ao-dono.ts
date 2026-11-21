@@ -1,47 +1,6 @@
 /**
  * O LEMBRETE AO DONO — o WhatsApp de quem atende é lembrado ANTES de cada
  * horário, nos mesmos degraus do lembrete do cliente, com o link da reunião.
- *
- * ## Por que existe
- *
- * O aviso de agendamento (`./aviso-de-agendamento.ts`) conta ao dono que um
- * horário foi MARCADO, e o resumo das 7h conta o dia. Nenhum dos dois o avisa
- * 1 hora antes de uma reunião marcada pela IA três dias atrás — e o link do
- * Meet dela estava só no Google Agenda. Quem vende por videochamada perde a
- * reunião assim.
- *
- * ## O que é REAPROVEITADO, e por quê
- *
- * O destino, a conexão e o caminho de envio são os do aviso de agendamento:
- * a mesma configuração (`config_aviso_de_agendamento`, mais `lembrar_antes`),
- * a mesma tabela de entregas (`tipo = 'lembrete'`), o mesmo `entrega_` — canal,
- * transporte, espaçamento do número, teto diário, destino que voltou a ser da
- * organização. Uma segunda versão do anti-ban divergiria no primeiro conserto.
- *
- * Os degraus são os do TIPO de atendimento (`reminder_minutes_before` +
- * `reminder_extra_offsets_minutes`), e só de tipo com lembrete ligado: é UMA
- * configuração para "24 h e 1 h antes", que vale para o cliente e para o dono.
- *
- * ## As garantias
- *
- * - **Sem aviso em dobro.** A entrega é reivindicada ANTES da rede pela chave
- *   única (organização, compromisso, destino, degrau, início). Duas rodadas
- *   concorrentes: uma envia, a outra lê `ja_resolvido`. Vários degraus vencidos
- *   juntos saem como UM (`degrauDoDonoAgora`).
- * - **Remarcação.** O início faz parte da chave: a data nova ganha os próprios
- *   lembretes. O lembrete pendente da data antiga é cancelado. Empurrar a
- *   reunião alguns minutos não gera um segundo aviso logo depois do primeiro
- *   (anti-rajada, a régua do #2249).
- * - **Cancelamento.** Só compromisso `confirmed` é lembrado; o que ficou
- *   pendente de um compromisso cancelado é cancelado na rodada.
- * - **Link pendente.** O lembrete espera o Meet ficar pronto até 15 min antes
- *   do início (`esperaPeloLink`); depois sai sem link, dizendo onde ele está.
- * - **Fuso.** A hora do texto e a madrugada são as do fuso da organização. Na
- *   madrugada (22h–7h) o lembrete NÃO é reivindicado: se ainda estiver na hora
- *   às 7h, sai; se a reunião já passou, o resumo das 7h cobre o dia.
- *
- * NENHUM DESFECHO É `error` (a mesma regra do aviso de agendamento): o cron
- * conta desfechos, e exceção é defeito de programa.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -106,8 +65,7 @@ export interface LembreteAoDonoDb {
   }): Promise<{ criada: boolean; entrega: EntregaDeAgendamento | null }>;
   /**
    * Cancela os lembretes PENDENTES que perderam o objeto: compromisso que não
-   * está mais `confirmed`, ou remarcado (início diferente do lembrado).
-   * Devolve quantos.
+   * está mais `confirmed`, ou remarcado (início diferente do lembrado). …
    */
   cancelaLembretesOrfaos(orgId: string): Promise<number>;
 }
@@ -257,10 +215,8 @@ async function lembraUmDestino(
   return await entrega_(deps, { orgId, channelSessionId, destino, entrega, agora, body });
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção. TODA consulta filtra `organization_id` À MÃO: o client
 // é o de service role, e a organização vem da varredura do cron.
-// ---------------------------------------------------------------------------
 
 const COLUNAS_DA_ENTREGA =
   "id, organization_id, appointment_id, evento, alvo, destino, status, tentativas, created_at, updated_at";

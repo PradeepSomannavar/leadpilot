@@ -1,24 +1,4 @@
-/**
- * Nono dígito brasileiro: a mesma pessoa chega com 12 ou 13 dígitos.
- *
- * ─── O problema, medido contra a WABA real em 2026-07-29 ─────────────────────
- *   envio (funcionou)        5531998966398   13 dígitos
- *   `wa_id` do inbound        553198966398   12 dígitos, sem o nono
- *
- * Sem tratar, o contato que recebe e o que responde viram DOIS — conversa
- * partida, histórico fragmentado, e silencioso.
- *
- * ─── O que o CRM guarda e mostra ────────────────────────────────────────────
- * Celular BR é sempre a forma COM o nono (`+5532984793302`). É o que o
- * brasileiro espera ler e copiar. Fixo (local 2–5) e número de outro país
- * ficam como chegaram — inventar um 9 num fixo fundiria duas pessoas.
- *
- * ─── O que o WhatsApp/WAHA aceitam ──────────────────────────────────────────
- * O wa_id registrado pode omitir o 9. A busca usa as DUAS grafias
- * (`phoneLookupVariants`); o envio pergunta ao transporte (`check-exists`)
- * qual delas existe, em `lib/waha/resolve-contact-whatsapp-id.ts`. Não
- * adivinhar o formato de envio a partir do cadastro.
- */
+/** Nono dígito brasileiro: a mesma pessoa chega com 12 ou 13 dígitos. */
 
 /** Só dígitos, sem `+`. */
 function digitsOf(raw: string): string {
@@ -28,8 +8,6 @@ function digitsOf(raw: string): string {
 /**
  * Formas pelas quais este número pode estar gravado. A primeira é sempre a original;
  * a segunda (quando existe) é a contraparte com/sem o nono dígito.
- *
- * Devolve E.164 **com `+`**, que é como `contacts.phone_number` guarda.
  */
 export function phoneLookupVariants(raw: string): string[] {
   const d = digitsOf(raw);
@@ -52,11 +30,6 @@ export function phoneLookupVariants(raw: string): string[] {
   }
 
   // 13 dígitos: 55 + DDD + 9 locais começando em 9 → a variante remove o nono.
-  //
-  // A checagem do que SOBRA é o que torna esta direção tão prudente quanto a outra.
-  // Sem ela, um `9` grudado num número de fixo (5531 9 3234-5678) geraria a variante
-  // 553132345678 — que é o fixo REAL de outra pessoa. Regra generosa na volta desfaz
-  // a cautela da ida, e a fusão de dois contatos não tem retorno.
   if (local.length === 9 && local.startsWith("9") && /^[6-9]/.test(local.slice(1))) {
     return [original, `+55${ddd}${local.slice(1)}`];
   }
@@ -64,12 +37,7 @@ export function phoneLookupVariants(raw: string): string[] {
   return [original];
 }
 
-/**
- * Forma canônica de CRM: celular BR sempre COM o nono dígito.
- *
- * Entre as variantes de busca, a mais longa é a que tem o 9. Fixo e estrangeiro
- * só têm uma variante — devolvem o próprio número.
- */
+/** Forma canônica de CRM: celular BR sempre COM o nono dígito. */
 export function canonicalPhoneBR(raw: string): string {
   const variants = phoneLookupVariants(raw);
   if (variants.length === 0) return raw.trim();
@@ -82,11 +50,7 @@ export function phoneForDisplay(raw: string | null | undefined): string {
   return canonicalPhoneBR(raw);
 }
 
-/**
- * Os dois números são a MESMA pessoa, considerando o nono dígito?
- *
- * Útil para asserção e para decidir merge.
- */
+/** Os dois números são a MESMA pessoa, considerando o nono dígito? */
 export function samePhone(a: string, b: string): boolean {
   const va = new Set(phoneLookupVariants(a));
   return phoneLookupVariants(b).some((v) => va.has(v));

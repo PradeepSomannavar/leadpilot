@@ -1,23 +1,4 @@
-/**
- * A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta.
- *
- * Sem rede e sem banco: quem chama injeta a geração. É o que permite exercitar
- * aqui os desfechos que só apareceriam em produção — o modelo devolvendo prosa,
- * cercando o JSON em crase, inventando um passo, ou não respondendo.
- *
- * ⚠️ A SUGESTÃO SAI DO MESMO CÉREBRO QUE VAI ATENDER. Quem chama passa o
- * provedor, o modelo e a chave da versão publicada do funcionário — não uma
- * configuração própria deste passo. Duas razões: o dono pediu para a sugestão vir
- * "da chave que ele escolheu", e uma sugestão que funciona com OUTRO modelo
- * esconderia justamente o defeito que ele precisa descobrir agora, no wizard, em
- * vez de no primeiro cliente.
- *
- * ⚠️ FALHA NUNCA DEVOLVE QUADRO VAZIO. Todo desfecho ruim cai num pacote pronto
- * do ramo, e o MOTIVO viaja junto para a tela dizer o que houve. O oposto —
- * devolver erro e deixar o passo sem quadro — largaria a pessoa com o funil de
- * e-commerce que o gatilho semeou, que é exatamente o defeito que este passo
- * existe para consertar.
- */
+/** A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta. */
 import { extrairObjetoJsonDoTexto } from "@/lib/agent-engine/texto/extrair-json-do-texto";
 import {
   normalizarProposta,
@@ -34,14 +15,7 @@ export interface ContextoDoNegocio {
   oQueFaz: string;
 }
 
-/**
- * Palavras que o próprio dono usaria — não nomes de vertical de mercado.
- *
- * Serve a dois fins: escolher o pacote quando a IA não responde, e escolher o
- * EXEMPLO que vai no pedido. Sem exemplo, "sugira um funil" volta com
- * "Prospecção", "Nutrição" e "Fundo de funil" — nomes de manual, não os que
- * estão na cabeça de quem atende no WhatsApp.
- */
+/** Palavras que o próprio dono usaria — não nomes de vertical de mercado. */
 const PISTAS: Record<string, RegExp> = {
   clinica:
     /\b(cl[ií]nic|consult[óo]ri|dentist|odonto|m[ée]dic|terapeut|psic[óo]log|fisioterap|est[ée]tic|sal[ãa]o|barbear|petshop|veterin[áa]ri|nutricion)/i,
@@ -52,12 +26,7 @@ const PISTAS: Record<string, RegExp> = {
   loja: /\b(loja|e-?commerce|revend|distribuidor|atacad|varej|vend[oa] produt|boutique|moda)/i,
 };
 
-/**
- * O pacote cujo vocabulário mais se parece com o do negócio.
- *
- * Empate resolve pela ordem de `PISTAS`, que é estável — não por sorteio nem
- * por ordem de chave de objeto sobre entrada do usuário.
- */
+/** O pacote cujo vocabulário mais se parece com o do negócio. */
 export function escolherPacotePorTexto(texto: string): PacoteDeFunil {
   for (const [id, pista] of Object.entries(PISTAS)) {
     if (pista.test(texto)) {
@@ -68,13 +37,7 @@ export function escolherPacotePorTexto(texto: string): PacoteDeFunil {
   return PACOTE_PADRAO;
 }
 
-/**
- * O pedido, em duas partes.
- *
- * O exemplo vai INTEIRO no pedido de propósito: descrever o formato em prosa
- * ("um array de objetos com nome e passo") produz JSON válido com conteúdo
- * genérico. Um exemplo concreto do ramo produz nomes que o dono reconhece.
- */
+/** O pedido, em duas partes. */
 export function pedidoDeSugestao(
   ctx: ContextoDoNegocio,
   exemplo: PacoteDeFunil,
@@ -107,19 +70,7 @@ export function pedidoDeSugestao(
   };
 }
 
-/**
- * Acha o JSON no que o modelo devolveu.
- *
- * Instrução de formato não é garantia de formato: modelos cercam o objeto em
- * ```json, abrem com "Claro! Aqui está:" e fecham com uma explicação — e alguns
- * REPETEM o objeto inteiro no meio da prosa. Recortar do primeiro `{` ao último
- * `}` (o parser antigo) atravessava os três casos de prosa, mas morria na
- * repetição: o recorte abrangia as DUAS cópias e o `JSON.parse` lançava. Sem
- * depender de o provedor suportar saída estruturada — a OpenRouter serve 400
- * modelos com suportes diferentes —, a leitura passa a ser a do parser robusto
- * `extrairJsonDoTexto`: primeiro objeto JSON parseável, nunca lança, `null`
- * quando não há nenhum (o desfecho de falha de quem chama não muda).
- */
+/** Acha o JSON no que o modelo devolveu. */
 export function extrairJson(texto: string): unknown {
   return extrairObjetoJsonDoTexto(texto);
 }
@@ -140,15 +91,7 @@ export type Sugestao =
 /** A geração, injetável — é o único ponto que toca a rede. */
 export type Gerar = (entrada: { system: string; prompt: string }) => Promise<string>;
 
-/**
- * Pede o quadro à IA e devolve algo aproveitável em TODOS os desfechos.
- *
- * O caminho de erro não distingue "modelo devolveu prosa" de "modelo devolveu
- * um funil sem coluna de fechamento": os dois viram a mesma frase na tela,
- * porque para quem instalou o sistema a diferença não muda nada — o que muda é
- * ter um quadro pronto na frente. O detalhe técnico fica no `porque` para quem
- * for investigar.
- */
+/** Pede o quadro à IA e devolve algo aproveitável em TODOS os desfechos. */
 export async function sugerirFunil(ctx: ContextoDoNegocio, gerar: Gerar): Promise<Sugestao> {
   const exemplo = escolherPacotePorTexto(`${ctx.nome} ${ctx.oQueFaz}`);
 

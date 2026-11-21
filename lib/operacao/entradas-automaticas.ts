@@ -1,21 +1,6 @@
 /**
  * As ENTRADAS AUTOMÁTICAS DE CONTATOS — por onde o mundo externo põe gente
  * dentro do CRM sem ninguém digitar (`webhook_sources`).
- *
- * ⚠️ POR QUE A REGRA SAIU DO `route.ts`. A tela e o agente de IA passam a operar
- * as mesmas fontes; SQL duplicado entre os dois faria o sistema mentir para um
- * deles (BRIEFING §3, Decisão 4). Aqui está a regra; a rota e a tool são fachadas.
- *
- * ⚠️ A VALIDAÇÃO DE TENANCY DO FUNIL É REGRA NOVA, E É OBRIGATÓRIA AQUI. A rota
- * usa o client do usuário e a RLS a protege de graça. A tool usa o **service
- * role**, que bypassa RLS: sem o `eq("organization_id", …)` explícito, um
- * `default_pipeline_id` de outro tenant passaria pela FK (que não conhece
- * organização) e a fonte nasceria despejando contatos no funil de outra empresa.
- * A rota ganha a mesma checagem de graça — defesa em profundidade, e o
- * comportamento dela não muda.
- *
- * ⚠️ `secret_encrypted` NUNCA SAI DAQUI. A leitura devolve `has_secret`, como a
- * rota sempre fez: o plaintext aparece uma vez, na resposta de quem o definiu.
  */
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -71,13 +56,7 @@ export interface FonteVisivel {
   last_change_at: string | null;
 }
 
-/**
- * ⚠️ LISTA EXPLÍCITA, E NÃO `*`, MAS COBRINDO O QUE A TELA JÁ USA. Enumerar é o
- * que garante que `secret_encrypted` só chega aqui para virar `has_secret` e
- * nunca escapa por descuido num `select("*")`. E a lista cobre `field_map`,
- * `redirect_to` e `kind` porque a tela de fontes os consome — trocar a projeção
- * "de passagem" numa refatoração é como uma tela quebra em silêncio.
- */
+/** ⚠️ LISTA EXPLÍCITA, E NÃO `*`, MAS COBRINDO O QUE A TELA JÁ USA. */
 const COLUNAS =
   "id, organization_id, name, is_active, kind, path_token, default_pipeline_id, default_stage_id, " +
   "redirect_to, field_map, form_fields, last_received_at, secret_encrypted, created_at, updated_at, " +
@@ -91,8 +70,7 @@ function semSegredo(linha: Record<string, unknown>): FonteVisivel {
     form_fields: Array.isArray(resto.form_fields) ? (resto.form_fields as WebhookFormField[]) : [],
     has_secret: secret_encrypted !== null,
     // Dois segredos, dois fatos: o da fonte (assinatura da captação pública) e o
-    // da página (leitura de leads na Graph API). Um booleano só faria a tela
-    // dizer "configurado" para a metade errada.
+    // da página (leitura de leads na Graph API).
     has_meta_page_token: meta_page_token_encrypted !== null && meta_page_token_encrypted !== undefined,
   };
 }
@@ -137,12 +115,7 @@ async function fonteDaOrg(
   return data as unknown as { id: string; name: string; path_token: string; is_active: boolean };
 }
 
-/**
- * Recusa o funil/etapa que não é desta organização — ver o aviso no topo.
- *
- * A etapa é conferida contra o funil TAMBÉM: uma etapa da org mas de outro funil
- * faria os contatos entrarem num quadro e caírem numa coluna de outro.
- */
+/** Recusa o funil/etapa que não é desta organização — ver o aviso no topo. */
 async function destinoValido(
   deps: DepsDaOperacao,
   pipelineId: string,
@@ -216,12 +189,7 @@ export async function criarEntradaAutomatica(
   await destinoValido(deps, input.default_pipeline_id, input.default_stage_id);
 
   // `path_token` é a identidade PÚBLICA da URL de captação — mesmo papel que o
-  // token de caminho que os adapters de canal já usam —, não um segredo forte.
-  // Por isso volta no corpo da resposta.
-  //
-  // Sem nomear provider aqui de propósito: `pnpm lint:channels` proíbe o nome
-  // fora de `lib/channels/` inclusive em comentário, e está certo — prosa é
-  // onde o acoplamento reaparece primeiro, porque ninguém a compila.
+  // token de caminho que os adapters de canal já usam —, não um segredo forte. …
   const pathToken = randomBytes(24).toString("base64url");
 
   const { data: created, error } = await deps.supabase
@@ -264,13 +232,7 @@ export async function criarEntradaAutomatica(
   return semSegredo(created as unknown as Record<string, unknown>);
 }
 
-/**
- * Liga ou desliga a entrada — o efeito é IMEDIATO sobre o mundo externo.
- *
- * Desligar faz o formulário que já está no ar do cliente parar de virar contato
- * (`lib/webhooks/inbound.ts` recusa fonte inativa). É por isso que a capacidade
- * equivalente do agente é classificada `critico`: ninguém vê acontecer.
- */
+/** Liga ou desliga a entrada — o efeito é IMEDIATO sobre o mundo externo. */
 export async function definirEntradaAtiva(
   deps: DepsDaOperacao,
   input: { id: string; ativa: boolean },
@@ -324,16 +286,7 @@ export interface RecebimentoDaEntrada {
   campos_recebidos: string[];
 }
 
-/**
- * O que chegou por uma entrada — a prova de que o formulário do cliente funciona.
- *
- * ⚠️ DEVOLVE OS NOMES DOS CAMPOS, NÃO OS VALORES. `payload_parsed` traz o que a
- * pessoa digitou no formulário: nome, telefone, e-mail. Isso é PII, e este
- * retorno vai para dentro do contexto de um modelo de linguagem. Quem precisa
- * do conteúdo tem o contato criado a partir dele, sob as regras de LGPD do repo;
- * quem precisa diagnosticar ("o formulário manda `full_name` e a fonte espera
- * `name`") precisa só das CHAVES — que é exatamente o que resolve o problema.
- */
+/** O que chegou por uma entrada — a prova de que o formulário do cliente funciona. */
 export async function recebimentosDaEntrada(
   deps: DepsDaOperacao,
   input: { id: string; limite: number },

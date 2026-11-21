@@ -9,9 +9,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 /**
  * O nome da empresa, com a MESMA régua nos dois caminhos que o aceitam: o
- * cadastro e a recuperação do primeiro acesso. Enquanto a regra morava dentro
- * do `signupSchema`, a segunda teria de repeti-la — e duas cópias divergem na
- * primeira mudança.
+ * cadastro e a recuperação do primeiro acesso.
  */
 export const organizationNameSchema = z
   .string()
@@ -38,25 +36,10 @@ export type SignupInput = z.infer<typeof signupSchema>;
 /**
  * Signup de quem foi CONVIDADO: a empresa já existe, então pedir o nome dela
  * seria pedir para a pessoa batizar a organização de outra gente.
- *
- * É um schema à parte, e não `org_name` opcional no de cima, de propósito: o
- * caminho normal continua exigindo o nome, com a mesma mensagem, e nada no
- * fluxo de quem abre a própria empresa afrouxa por causa deste.
  */
 export const signupComConviteSchema = z
   .object({
-    /**
-     * QUEM ENTRA POR CONVITE NUNCA TINHA ONDE DIZER O PRÓPRIO NOME.
-     *
-     * O dono da instalação preenche o nome no onboarding; quem é convidado pula
-     * o onboarding inteiro e ficava sem nome para sempre. Medido em produção em
-     * 2026-09-10: no diálogo de transferir conversa, o colega aparecia como
-     * "Atendente 528ebd09" — um pedaço do identificador interno, para a equipe
-     * toda, indefinidamente.
-     *
-     * É o campo de UMA linha que fecha isso na origem, em vez de cada tela
-     * inventar o próprio remendo para a ausência.
-     */
+    /** QUEM ENTRA POR CONVITE NUNCA TINHA ONDE DIZER O PRÓPRIO NOME. */
     full_name: z.string().trim().min(2, "Enter your name").max(120),
     email: z.string().email("Invalid email"),
     password: z.string().min(8, "Password must have at least 8 characters"),
@@ -78,23 +61,6 @@ export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 /**
  * A régua de senha do produto — UMA, usada por quem escolhe a própria senha e
  * por quem administra definindo a senha de outra pessoa (#3876).
- *
- * Duas cópias divergiriam na primeira mudança: um admin criaria usuários com
- * uma senha que a recuperação recusaria, ou o contrário. Quem cria usuário
- * importa daqui, não reescreve as regras.
- *
- * O TETO DA SENHA É DE 72 BYTES — E É BYTES, NÃO CARACTERES.
- *
- * O bcrypt, que o GoTrue usa por baixo, só considera os primeiros 72 bytes da
- * senha e recusa o resto com "Password cannot be longer than 72 characters".
- * Como acento conta 2 bytes em UTF-8 e emoji conta 4, uma senha de 38
- * caracteres pode estourar o limite que 72 letras ASCII não estouram — por
- * isso a régua é `TextEncoder`, e não `.max(72)`, que mede caracteres e
- * deixaria o caso multibyte passar até o erro genérico do provedor.
- *
- * `TextEncoder` em vez de `Buffer.byteLength` porque este schema também roda
- * no navegador (é o resolver do formulário de nova senha) e `Buffer` não
- * existe no bundle do cliente.
  */
 export const LIMITE_DA_SENHA_EM_BYTES = 72;
 export const SENHA_LONGA_DEMAIS = "Password too long: the limit is 72 bytes";
@@ -120,8 +86,7 @@ export const resetPasswordSchema = z
     password: senhaForteSchema,
     password_confirm: z.string(),
     // Código TOTP: só exigido quando a conta tem MFA (a sessão de recovery é
-    // AAL1 e o GoTrue pede AAL2 para trocar a senha). Opcional no schema; a
-    // action decide se é obrigatório.
+    // AAL1 e o GoTrue pede AAL2 para trocar a senha). Opcional no schema;
     mfa_code: z.string().optional(),
   })
   .refine((v) => v.password === v.password_confirm, {

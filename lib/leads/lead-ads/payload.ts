@@ -1,44 +1,4 @@
-/**
- * O LEAD DO FORMULÁRIO INSTANTÂNEO DA META — leitura PURA do que a Meta entrega.
- *
- * ═══ A FORMA DO PAYLOAD, E POR QUE A LEITURA É TÃO DESCONFIADA ═══
- *
- * O webhook do Lead Ads é um envelope de PÁGINA, o mesmo formato dos outros
- * webhooks da Meta (`object: "page"` → `entry[]` → `changes[]` → `value`). O que
- * interessa mora em `changes[].value`, e o filtro é `changes[].field ===
- * "leadgen"`: o mesmo endpoint recebe `feed`, `messages` e o que mais a página
- * assinar, e tratar tudo como lead faria a primeira mudança de contrato criar
- * contato em branco.
- *
- * `value.field_data[]` é a lista de RESPOSTAS do formulário, na forma
- * `{ name, values: [...] }` — o mesmo par que a API de recuperação de lead
- * devolve. Quando ela vem EMBUTIDA na entrega, é daqui que saem nome, telefone e
- * e-mail. Quando NÃO vem — que é o caso do aviso real: ele traz só os ids —, este
- * módulo devolve o lead com `respostas` vazia e **não** decide o desfecho: quem
- * busca as respostas na Graph API é `lib/leads/lead-ads/respostas-na-meta.ts`,
- * chamado pela rota, e é ela que recompõe a identidade com `leadComRespostas`.
- * A separação é a mesma de sempre: aqui é texto → dado, sem rede e sem banco.
- *
- * ─── Por que módulo puro, sem rede e sem banco ─────────────────────────────
- *
- * Porque é a única parte desta porta que pode ser provada com o payload real na
- * mão. A rota faz assinatura, tenant e escrita; o parser faz texto → dado. Um
- * parser que lesse o banco no meio não teria como ser testado contra o documento
- * da Meta, e é o documento que muda sem avisar.
- *
- * ─── O telefone sai NORMALIZADO, e isso é contrato ────────────────────────
- *
- * `normalizePhoneBR` é a mesma régua da ingestão de canal e da captação por
- * formulário (`lib/webhooks/inbound.ts` reexporta esta função): celular BR com o
- * nono dígito, E.164 com `+`, que é o que `contacts.phone_number` aceita
- * (`contacts_phone_e164_format`). Normalizar aqui — e não na rota — é o que faz
- * o reaproveitamento do contato ser por igualdade de forma, sem uma segunda
- * régua que divergiria na primeira mudança.
- *
- * Número que a régua não reconhece vira `null` e a resposta CRUA continua em
- * `respostas`/`campos`: perder o que a pessoa digitou seria pior que não casar
- * contato, e é do valor cru que quem depurar a fonte precisa.
- */
+/** O LEAD DO FORMULÁRIO INSTANTÂNEO DA META — leitura PURA do que a Meta entrega. */
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";
 
 /** Uma resposta do formulário, como a Meta manda: rótulo técnico + valores. */
@@ -86,15 +46,7 @@ export interface LeadDoFormulario {
   campos: Record<string, string>;
 }
 
-/**
- * Por que um `changes[]` de leadgen não virou lead. Nunca é silêncio.
- *
- * `sem_field_data` NÃO mora mais aqui: a leitura do corpo deixou de decidir o que
- * fazer quando as respostas não vêm — quem decide é a rota, DEPOIS de tentar a
- * busca autenticada (`respostas-na-meta.ts`). O vocabulário completo do que a
- * porta ignora (`sem_field_data`, `sem_respostas_na_meta`, `pagina_sem_dono`) é
- * da rota, que é quem conhece a configuração da fonte.
- */
+/** Por que um `changes[]` de leadgen não virou lead. Nunca é silêncio. */
 export type MotivoDoDescarte = "sem_leadgen_id";
 
 export interface LeadDescartado {
@@ -106,19 +58,7 @@ export type LeituraDoLeadAds =
   | { ok: false; motivo: "json_invalido" }
   | { ok: true; leads: LeadDoFormulario[]; descartados: LeadDescartado[] };
 
-/**
- * Os nomes de campo que carregam a IDENTIDADE da pessoa.
- *
- * A lista é fechada e conhecida, como `CHAVES_DE_ANUNCIO` em
- * `lib/webhooks/inbound.ts`: um formulário pode ter uma pergunta chamada
- * "telefone do responsável", e adivinhar por prefixo entregaria ao cadastro o
- * número errado. O que não está aqui continua indo para as respostas do
- * formulário — que é onde o dado fica visível.
- *
- * Comparadas DEPOIS de `chaveCanonica`, então acento, caixa e espaço não
- * importam: o mesmo formulário chega como `Full Name`, `full_name` ou
- * `Nome Completo` conforme quem montou.
- */
+/** Os nomes de campo que carregam a IDENTIDADE da pessoa. */
 const CAMPOS_DE_NOME = ["full_name", "nome_completo", "nome", "name"] as const;
 const CAMPOS_DE_TELEFONE = [
   "phone_number",
@@ -130,13 +70,7 @@ const CAMPOS_DE_TELEFONE = [
 ] as const;
 const CAMPOS_DE_EMAIL = ["email", "e_mail", "email_address", "correio_eletronico"] as const;
 
-/**
- * Chave comparável: sem acento, sem caixa, sem espaço nem pontuação.
- *
- * `normalize("NFD")` + remoção de diacríticos é o que faz "E-mail" e "e_mail"
- * caírem na mesma chave — e é o mesmo tratamento que `lib/contacts` usa para
- * etiqueta e busca.
- */
+/** Chave comparável: sem acento, sem caixa, sem espaço nem pontuação. */
 function chaveCanonica(bruto: string): string {
   return bruto
     .normalize("NFD")
@@ -157,15 +91,7 @@ function segundos(valor: unknown): number | null {
     : null;
 }
 
-/**
- * Os valores de um campo, como texto.
- *
- * A Meta usa `values` como LISTA porque um campo de múltipla escolha devolve mais
- * de um valor. `values` com um item — o caso de nome, telefone e e-mail — vira o
- * item; com vários, vira a lista unida por `, `, que é o que o card do negócio
- * sabe mostrar. Devolver só o primeiro descartaria resposta de quem marcou duas
- * opções, e o produto já perde dado demais em silêncio.
- */
+/** Os valores de um campo, como texto. */
 function valoresDoCampo(campo: CampoDoFormulario): string[] {
   const bruto = campo.values;
   if (!Array.isArray(bruto)) return [];
@@ -199,9 +125,6 @@ function primeiroCampo(
 /**
  * `first_name` + `last_name` — o par que a Meta usa quando o formulário pede os
  * dois em campos separados (é o padrão de formulário criado no Gerenciador).
- *
- * Fica como PLANO B: se o formulário tem `full_name`, ele é o nome que a pessoa
- * escreveu por inteiro, e é ele que a ficha mostra.
  */
 function nomeEmDuasPartes(respostas: RespostaDoFormulario[]): string | null {
   const primeiro = primeiroCampo(respostas, ["first_name", "nome"]);
@@ -210,23 +133,8 @@ function nomeEmDuasPartes(respostas: RespostaDoFormulario[]): string | null {
   return partes.length > 0 ? partes.join(" ") : null;
 }
 
-/**
- * Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado.
- *
- * `entryTime` viaja junto porque a janela da porta (`lib/leads/lead-ads/
- * assinatura.ts`) mede a entrega pelo instante do SINAL, que mora no `entry`, e
- * não em `value` — duas entradas de uma mesma entrega podem chegar com horas
- * diferentes, e é o sinal que diz se esta entrega ainda vale.
- */
-/**
- * As respostas de um `field_data` na forma normalizada `{ campo, valor }`.
- *
- * Exportada porque DOIS caminhos produzem esta lista: o aviso que já traz as
- * respostas embutidas e a resposta da busca autenticada na Graph API. Duas
- * leituras de `{ name, values }` divergiriam na primeira mudança de forma — e o
- * segundo caminho é o único que existe para o lead real, então a divergência
- * apareceria justamente nele.
- */
+/** Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado. */
+/** As respostas de um `field_data` na forma normalizada `{ campo, valor }`. */
 export function respostasDoFieldData(bruto: unknown): RespostaDoFormulario[] {
   const lista = Array.isArray(bruto) ? bruto : [];
   const respostas: RespostaDoFormulario[] = [];
@@ -242,19 +150,7 @@ export function respostasDoFieldData(bruto: unknown): RespostaDoFormulario[] {
   return respostas;
 }
 
-/**
- * O lead COM a identidade tirada das respostas.
- *
- * Existe separado porque o mesmo lead chega em dois tempos: os ids (leadgen, page,
- * form, ad, campanha, instante) vêm no aviso, e as respostas podem vir no aviso ou
- * da busca na Graph API. Esta função é o passo que transforma respostas em
- * `nome`/`telefone`/`email` e no que sobra em `campos` — uma régua só, aplicada
- * nos dois tempos, sem caminho paralelo que divirja.
- *
- * Com `respostas` vazia devolve o lead do mesmo jeito, com identidade nula: quem
- * decide que um lead sem respostas não entra é a rota, e ela precisa da linha
- * anônima para dizer QUAL lead foi ignorado e por quê.
- */
+/** O lead COM a identidade tirada das respostas. */
 export function leadComRespostas(
   base: LeadDoFormulario,
   respostas: RespostaDoFormulario[],
@@ -264,9 +160,7 @@ export function leadComRespostas(
   const doEmail = primeiroCampo(respostas, CAMPOS_DE_EMAIL);
 
   // Identidade sai das respostas para o cadastro; o que sobra continua sendo
-  // resposta do formulário e vai para `custom_fields`. A remoção é por CAMPO, e
-  // não por posição: um formulário que mande o telefone duas vezes não pode
-  // deixar a segunda cópia aparecendo como pergunta respondida.
+  // resposta do formulário e vai para `custom_fields`.
   const consumidos = new Set(
     [doNome?.campo, doTelefone?.campo, doEmail?.campo].filter((c): c is string => Boolean(c)),
   );
@@ -285,20 +179,13 @@ export function leadComRespostas(
     campos,
     nome: nome !== null && nome.trim() !== "" ? nome : null,
     // Sem número reconhecível o contato nasce sem telefone — o que NÃO pode
-    // acontecer é o número cru entrar na coluna, que tem CHECK de E.164 e
-    // derrubaria o INSERT inteiro.
+    // acontecer é o número cru entrar na coluna, que tem CHECK de E.164 e …
     telefone: normalizePhoneBR(doTelefone?.valor),
     email: email !== null && email.trim() !== "" ? email : null,
   };
 }
 
-/**
- * Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado.
- *
- * `entryTime` viaja junto porque a idade da entrega (`assinatura.ts`) é medida
- * pelo instante do SINAL, que mora no `entry`, e não em `value` — duas entradas de
- * uma mesma entrega podem chegar com horas diferentes.
- */
+/** Um `value` de leadgen vira lead — ou vira um DESCARTE nomeado. */
 function leadDoValor(
   valor: ValorDoLeadgen,
   entryTime: number | null,
@@ -324,14 +211,7 @@ function leadDoValor(
   return leadComRespostas(base, respostasDoFieldData(valor.field_data));
 }
 
-/**
- * O corpo CRU de uma entrega → leads + descartes nomeados.
- *
- * Nunca lança: `for...of` sobre número lança, e a lição está escrita em
- * `lib/channels/meta/envelope.ts` (o cast que não confere nada em execução subia
- * até o framework e a Meta reentregava em backoff um corpo que nunca melhora).
- * JSON malformado também não é exceção: é `json_invalido`.
- */
+/** O corpo CRU de uma entrega → leads + descartes nomeados. */
 export function lerLeadsDoFormularioMeta(corpo: string): LeituraDoLeadAds {
   let bruto: unknown;
   try {
@@ -361,8 +241,7 @@ export function lerLeadsDoFormularioMeta(corpo: string): LeituraDoLeadAds {
       if (!mudanca || typeof mudanca !== "object" || Array.isArray(mudanca)) continue;
       const { field, value } = mudanca as { field?: unknown; value?: unknown };
       // Só leadgen é assunto desta porta. `messages`, `feed` e `mention` chegam
-      // no MESMO endpoint assinado, e um 400 por causa deles faria a Meta
-      // reentregar para sempre um evento que não nos interessa.
+      // no MESMO endpoint assinado, e um 400 por causa deles faria a Meta …
       if (texto(field) !== "leadgen") continue;
       if (!value || typeof value !== "object" || Array.isArray(value)) continue;
 

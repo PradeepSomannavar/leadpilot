@@ -1,48 +1,4 @@
-/**
- * "NÃO TENHO INTERESSE" — a frase, reconhecida num lugar só.
- *
- * ═══ Por que este arquivo NÃO é `deteccao.ts` ═══
- *
- * `lib/opt-out/deteccao.ts` decide o PARAR: o que grava `is_blocked`, um estado que
- * corta toda mensagem para a pessoa, inclusive a resposta da equipe. "Não tenho
- * interesse" é outra coisa, e misturar as duas listas transformaria a objeção mais
- * comum de uma venda em bloqueio total. Aqui a frase só alimenta uma RECUSA DE
- * MARKETING (`contacts.consent.marketing`, lida por `recusaRegistrada`): a pessoa sai
- * da prospecção e das Campanhas, e continua podendo conversar com a equipe.
- *
- * ═══ Quem usa, e onde ═══
- *
- * Só a conversa de PROSPECÇÃO (`conversations.metadata.prospecting_campaign_id`,
- * em `lib/channels/pos-entrada.ts`). Fora dela, a mesma frase não grava nada: num
- * atendimento comum, "não tenho interesse nesse plano" é cliente escolhendo, não
- * pedindo para sair. A regra do dono é sobre abordagem fria.
- *
- * ═══ O que fica de fora, de propósito ═══
- *
- * A régua erra para o lado de NÃO gravar. O falso positivo fecha como Perdido, sem
- * ninguém ver, o negócio de quem estava comprando; o falso negativo só deixa o "não"
- * para a equipe registrar pelo botão da ficha ou da conversa.
- *
- * - "não quero" sozinho: "não quero pagar caro" e "não quero perder a vaga" são
- *   cliente interessado.
- * - a CONDIÇÃO ("se eu não tiver interesse…", "se for caro, não tenho interesse") e a
- *   dupla negação ("não é que não tenho interesse");
- * - a NEGAÇÃO CITADA ("quem disse que não tenho interesse?", "eu não disse que não
- *   tenho interesse");
- * - o COMPLEMENTO que escolhe ("não tenho interesse no plano mensal", "não me
- *   interessa o preço"). Só vale o complemento que aponta para a oferta inteira
- *   ("nisso", "no serviço de vocês", "em contratar");
- * - o SINAL DE INTERESSE em qualquer ponto da mensagem ("quero", "quanto fica", "me
- *   manda o preço", "claro que");
- * - o CONTRASTE que aponta para outra coisa ("não tenho interesse nesse, mas tem
- *   outro?"). O contraste com agradecimento ("não tenho interesse, mas obrigado")
- *   continua sendo recusa;
- * - a PERGUNTA, em qualquer pessoa ("não tenho interesse? claro que tenho!",
- *   "vocês não têm interesse em…?"). A única pergunta que acompanha a recusa é a da
- *   origem do número ("não tenho interesse, quem te passou meu número?").
- *
- * O vocabulário fica num arquivo próprio para que mexer nele nunca mude o PARAR.
- */
+/** "NÃO TENHO INTERESSE" — a frase, reconhecida num lugar só. */
 import { ehPedidoDeOptOut, normalizarTexto } from "@/lib/opt-out/deteccao";
 
 /** As formas da recusa, sobre o texto normalizado (minúsculas, sem acento). */
@@ -135,11 +91,7 @@ const CONTRASTE = /\b(?:mas|porem|so\s+que|contudo|entretanto|pero|sino)\b/u;
 const CONTRASTE_DE_AGRADECIMENTO =
   /\b(?:mas|porem|pero)\s+(?:muito\s+|muchas\s+)?(?:obrigad[oa]s?|valeu|agradeco|grat[oa]|gracias|brigad[oa])\b/u;
 
-/**
- * A mensagem diz que a pessoa não tem interesse?
- *
- * Só a frase: QUEM decide o que fazer com ela (e em que conversa) é quem chama.
- */
+/** A mensagem diz que a pessoa não tem interesse? */
 export function ehFraseDeSemInteresse(texto: string | null | undefined): boolean {
   if (!texto) return false;
   const normalizado = normalizarTexto(texto).replace(/\s+/gu, " ").trim();
@@ -170,17 +122,7 @@ export function ehFraseDeSemInteresse(texto: string | null | undefined): boolean
   return false;
 }
 
-/**
- * ADIAMENTO NÃO É RECUSA (decisão do dono, 15/11, doc 360 · 2A).
- *
- * "Não tenho interesse agora, me chama mês que vem" pede para voltar depois: gravar
- * recusa permanente e mandar o negócio para Perdido perdia a venda que o cliente
- * acabou de marcar para o mês seguinte. Com um marcador de tempo, a frase vira
- * TAREFA para o vendedor retomar (`lib/prospecting/resposta-da-prospeccao.ts`).
- *
- * "agora" sozinho é ambíguo ("não tenho interesse, agora me tira da lista"): ele só
- * conta colado à recusa ("interesse agora") ou como "agora não".
- */
+/** ADIAMENTO NÃO É RECUSA (decisão do dono, 15/11, doc 360 · 2A). */
 const MARCADOR_DE_ADIAMENTO = new RegExp(
   String.raw`\b(?:` +
     [

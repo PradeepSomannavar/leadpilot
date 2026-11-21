@@ -1,12 +1,6 @@
 /**
  * A régua do padrão do campo (#2730) no SERVIDOR: a regex vem da configuração
- * do funil e o texto vem de fora (API, IA), e a conferência roda no mesmo
- * processo que atende todas as organizações da instalação. Por isso ela tem
- * prazo: o que não termina em `PRAZO_DA_CONFERENCIA_MS` devolve `null`, e a
- * régua fecha a porta com a frase de padrão inválido.
- *
- * Só servidor: `node:vm` não existe no navegador, e o formulário usa a régua
- * de `padrao-do-campo.ts` com o `test` direto.
+ * do funil e o texto vem de fora (API, IA), e a conferência roda no mesmo …
  */
 import { createContext, Script } from "node:vm";
 

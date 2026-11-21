@@ -3,9 +3,7 @@ import type { ProposalItemInput } from "./tipos";
 
 /**
  * Total em centavos. Item sem preço (§5.2, "a definir") não entra na soma —
- * nem ele, nem o desconto dele. Cada item com preço trava em ZERO se o
- * desconto exceder o subtotal — nunca deixa um item negativo puxar o total
- * pra baixo do que os outros itens somam sozinhos.
+ * nem ele, nem o desconto dele.
  */
 export function calcularTotal(itens: readonly ProposalItemInput[]): number {
   return itens.reduce((acc, it) => {

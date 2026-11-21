@@ -1,32 +1,4 @@
-/**
- * Resend wrapper. Usado por: convites de team, LGPD (export + alarme de SLA).
- *
- * ── O remetente é do OPERADOR; o nome de exibição é da MARCA ─────────────────
- *
- * `RESEND_FROM_EMAIL` é um endereço de um domínio que precisa estar VERIFICADO
- * na conta Resend de quem instalou — é do operador, e nenhuma resolução de
- * marca muda isso. O que a marca resolve é o NOME de exibição (`fromName`),
- * que é o que o destinatário lê na caixa de entrada. É aqui que o white-label
- * do remetente acontece, e é só aqui.
- *
- * ── Por que vazio significa NÃO CONFIGURADO ─────────────────────────────────
- *
- * O fallback antigo era `"Deskcomm <noreply@deskcomm.app>"`. Num clone isso é
- * PIOR que nada: o domínio não está verificado na conta Resend do revendedor,
- * então TODO envio falha lá na Resend e volta como `send_failed` com mensagem
- * opaca — o operador vai caçar rede, contêiner e chave, quando o problema é uma
- * variável em branco. Tratar como não-configurado joga o fluxo no caminho
- * próprio dele: `EmailNotConfigured` → `pending_review` no worker de LGPD
- * (`workers/lgpd-export-worker.ts`), com o PDF para o operador entregar à mão,
- * e o convite mostrando o `accept_url` na tela (`app/api/v1/team/invite/route.ts`).
- * Esse caminho da LGPD só passou a funcionar com a migration 0651: até ela o
- * CHECK de `lgpd_requests.status` recusava `pending_review`, e o pedido ficava
- * em "Processando" para sempre.
- *
- * As duas chaves saíram do `process.env` cru e entraram no Zod (`lib/env.ts`).
- * Fora dele elas ficavam fora do `.env.example` e fora do `install.sh`, e o
- * `.env` é escrito com truncamento: chave posta à mão sumia no update seguinte.
- */
+/** Resend wrapper. Usado por: convites de team, LGPD (export + alarme de SLA). */
 import { Resend } from "resend";
 
 import { remetenteComNome } from "@/lib/email/remetente";
@@ -55,60 +27,28 @@ interface SendResult {
   details?: string;
 }
 
-/**
- * ⚠️ SEM memo de módulo, e a remoção é o ponto da mudança.
- *
- * Isto era `let _client` guardando o cliente do primeiro envio. Enquanto a chave
- * vinha do `.env` — congelada no boot — o memo era inócuo: o valor não mudava
- * durante a vida do processo. Agora ela vem do banco e PODE mudar pela tela, e o
- * mesmo memo passaria a ser um bug: o operador troca a chave, a tela diz
- * "salvo", e este processo segue mandando e-mail com a chave velha até alguém
- * reiniciar o servidor. Pior no `worker`, que é outro processo e nem veria a
- * escrita.
- *
- * Construir um `Resend` é montar um objeto com uma string; o custo de fazê-lo
- * por envio é irrelevante perto de uma chamada de rede ao provedor.
- */
+/** ⚠️ SEM memo de módulo, e a remoção é o ponto da mudança. */
 function criarCliente(key: string | null): Resend | null {
   if (!key || key.length < 10) return null;
   return new Resend(key);
 }
 
-/**
- * `null` = não há remetente utilizável. Nunca inventa um domínio nosso.
- *
- * O nome de exibição vem de campo de tela; quem o formata é `remetenteComNome`
- * (`lib/email/remetente.ts`), o mesmo do SMTP.
- */
+/** `null` = não há remetente utilizável. Nunca inventa um domínio nosso. */
 export function fromAddress(remetente: string | null, fromName?: string): string | null {
   const endereco = (remetente ?? "").trim();
   if (endereco.length === 0) return null;
   // ⚠️ O ENDEREÇO também é entrada não confiável desde a 0341, e antes não era.
-  //
-  // Enquanto ele vinha só do `.env`, mexer nele exigia SSH na VPS — quem podia
-  // fazer isso já tinha o servidor. Agora ele vem de um campo de tela, e um
-  // `\r\n` aqui emenda um cabeçalho novo no `From:` (um `Bcc:` para terceiro, por
-  // exemplo). O nome já era sanitizado por esse motivo; o endereço passa a ser
-  // pelo mesmo, e RECUSA em vez de limpar: endereço com caractere de cabeçalho
-  // não é um endereço a consertar, é um endereço a não usar. Falha fechada.
   if (/[<>"\r\n,;\s]/.test(endereco)) return null;
   return remetenteComNome(endereco, fromName);
 }
 
 /**
  * A Resend recusa domínio não verificado com uma mensagem própria, e o ramo
- * genérico `send_failed` a apagava. Classificar aqui é o que faz a diferença
- * entre "reinicie o container" e "verifique seu domínio na Resend" — a lição
- * já paga neste projeto: erro que não nomeia a causa vira caça ao fantasma.
+ * genérico `send_failed` a apagava.
  */
 /**
  * O classificador de erro da Resend, EXPORTADO para a conta da organização
  * (`lib/email/resend-da-organizacao.ts`) reusar o MESMO vocabulário.
- *
- * Sem exportar, o segundo envio (o da conta do cliente final) teria de repetir o
- * regex — e duas réguas de classificação divergiriam no dia em que a Resend
- * mudasse a mensagem, devolvendo `send_failed` genérico para um domínio não
- * verificado. Um lugar por vocabulário, como o `fromAddress` já é.
  */
 export function classificarErroResend(
   nome: string,
@@ -175,8 +115,7 @@ export async function sendEmail(args: SendArgs): Promise<SendResult> {
 
 /**
  * Chave E remetente. Só a chave não basta: com `RESEND_FROM_EMAIL` vazio todo
- * envio devolve `not_configured`, e uma tela que dissesse "e-mail configurado"
- * mandaria o operador esperar uma mensagem que nunca sai.
+ * envio devolve `not_configured`, e uma tela que dissesse "e-mail configurado" …
  */
 export async function isEmailConfigured(): Promise<boolean> {
   const [chave, remetente] = await Promise.all([

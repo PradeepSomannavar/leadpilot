@@ -1,28 +1,4 @@
-/**
- * Por que um serviço externo não foi alcançado — e por que a diferença importa.
- *
- * ─── O defeito que este arquivo existe para matar ────────────────────────────
- * `fetch` colapsa causas opostas numa única `TypeError: fetch failed`. Quem lê
- * só a mensagem não distingue "o endereço que me configuraram não existe" de "o
- * serviço caiu" — e, tendo que escrever UMA frase, escreve a segunda, que é a
- * hipótese simpática para quem configurou.
- *
- * Foi o que aconteceu com o transporte de mensagens em produção: o endereço
- * configurado não resolvia no DNS, e durante semanas o app respondeu "confirme
- * que o container está no ar" — mandando o dono reiniciar, toda vez, um
- * container que nunca tinha caído (medido: `restarts=0`, `Up 5 days`).
- * Endereço inexistente e serviço fora do ar pedem ações opostas: uma se conserta
- * na configuração, a outra no servidor. Uma frase só para as duas manda metade
- * das pessoas para o lugar errado, sempre.
- *
- * ─── Por que percorrer a cadeia de causas ────────────────────────────────────
- * O `code` real (`ENOTFOUND`, `ECONNREFUSED`) nunca está no erro de cima: o
- * undici embrulha o erro do socket em `cause`, e quando o host tem vários IPs
- * (A + AAAA) as tentativas viram um `AggregateError` cujos filhos é que carregam
- * o código. Ler só `erro.code` devolve `undefined` para TODOS os casos — um
- * instrumento que sempre responde "não sei" é indistinguível de um que sempre
- * responde "está tudo bem".
- */
+/** Por que um serviço externo não foi alcançado — e por que a diferença importa. */
 
 /** O que impediu o alcance, no nível que muda a AÇÃO de quem lê. */
 export type FalhaDeAlcance =
@@ -59,12 +35,7 @@ const POR_CODIGO: Record<string, FalhaDeAlcance> = {
   CERT_HAS_EXPIRED: "tls_recusado",
 };
 
-/**
- * O texto do erro também carrega o código, e às vezes é só o que sobra: o nosso
- * próprio timeout de health check é um `Error("timeout after 3000ms")` sem
- * `code`, e um erro serializado (log, resposta de API, `String(err)`) perde
- * `cause` no caminho.
- */
+/** O texto do erro também carrega o código, e às vezes é só o que sobra: */
 const POR_TEXTO: Array<[RegExp, FalhaDeAlcance]> = [
   [/ENOTFOUND|EAI_AGAIN|getaddrinfo/i, "endereco_nao_resolve"],
   [/ECONNREFUSED/i, "conexao_recusada"],
@@ -116,10 +87,6 @@ export function classificarFalhaDeAlcance(erro: unknown): FalhaDeAlcance {
 /**
  * A frase para quem não programa — e ela aponta ONDE mexer, porque essa é a
  * única diferença que o leitor precisa da classificação.
- *
- * `servico` entra por extenso, já com artigo ("o banco de dados", "o cache"),
- * para a frase servir a qualquer dependência sem virar template de placeholder —
- * e para este módulo, que é de rede, não precisar conhecer nenhuma delas.
  */
 export function explicarFalhaDeAlcance(falha: FalhaDeAlcance, servico: string): string {
   switch (falha) {
@@ -138,14 +105,7 @@ export function explicarFalhaDeAlcance(falha: FalhaDeAlcance, servico: string): 
   }
 }
 
-/**
- * O endereço que tentamos, sem nada que seja segredo: protocolo, host e porta.
- *
- * Existe porque o operador precisa ver PARA ONDE o sistema tentou ir — descobrir
- * que o endereço está errado sem poder lê-lo deixa o diagnóstico pela metade. O
- * caminho e a query ficam de fora: é neles que credencial viaja quando alguém a
- * põe na URL, e este valor é feito para ser exibido.
- */
+/** O endereço que tentamos, sem nada que seja segredo: protocolo, host e porta. */
 export function alvoDe(url: string): string {
   try {
     const u = new URL(url);
