@@ -78,7 +78,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 - [x] W2-EXP-04 (#6 — 701 entries, 10 terms)
 - [ ] W2-EXP-05
 - [x] W2-EXP-06 (#7 — 1551 entries, 8 terms)
-- [ ] W2-EXP-07
+- [x] W2-EXP-07 (#9 — 632 entries, 14 terms)
 - [ ] W2-EXP-08
 - [ ] W2-EXP-09
 - [ ] W2-PATHS
