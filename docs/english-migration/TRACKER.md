@@ -74,7 +74,7 @@ Shell/SQL comments — [tickets/W1-SH-SQL.md](tickets/W1-SH-SQL.md):
 
 - [x] W2-EXP-01 (#3 — 938 entries; 37 exported constants left for G1)
 - [ ] W2-EXP-02
-- [ ] W2-EXP-03
+- [x] W2-EXP-03 (#4 — 778 entries, 36 terms)
 - [ ] W2-EXP-04
 - [ ] W2-EXP-05
 - [ ] W2-EXP-06
