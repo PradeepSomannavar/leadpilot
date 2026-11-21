@@ -43,6 +43,7 @@
     ".next",
     "dist",
     "scripts/**",
+    "tools/english-migration/**",
     "**/*.test.ts",
     "**/*.test.tsx",
     "tests/**"

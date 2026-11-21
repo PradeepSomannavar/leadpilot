@@ -10,7 +10,7 @@ Branch: `feat/english-code` (from tag `checkpoint/ui-english` = `854d64ba1`).
 ## Phase 0 — freeze and set up
 - [x] P0.1 push `feat/english`, tag `checkpoint/ui-english`
 - [x] P0.2 branch `feat/english-code`, add PLAN.md + TRACKER.md + maps/
-- [ ] P0.3 install ts-morph in work folder; copy reusable tools into `tools/english-migration/`
+- [x] P0.3 install ts-morph in work folder; copy reusable tools into `tools/english-migration/`
 - [ ] P0.4 write `tools/english-migration/rename.ts` (symbol rename + move, dry-run)
 - [ ] P0.5 write `tools/english-migration/scan.ts` (Portuguese leftovers report)
 - [ ] P0.gate typecheck; tag `en-phase-0`
