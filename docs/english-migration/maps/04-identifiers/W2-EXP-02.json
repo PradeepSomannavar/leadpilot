@@ -580,7 +580,7 @@
     { "file": "lib/channels/assinatura-das-entregas.ts", "old": "AssinaturaDasEntregas", "new": "DeliverySignature" },
     { "file": "lib/channels/assinatura-das-entregas.ts", "old": "JANELA_DAS_ENTREGAS_EM_DIAS", "new": "DELIVERY_WINDOW_DAYS" },
     { "file": "lib/channels/assinatura-das-entregas.ts", "old": "lerAssinaturaDasEntregas", "new": "readDeliverySignature" },
-    { "file": "lib/channels/assinatura-das-entregas.ts", "old": "responderAssinatura", "new": "respondToSubscription" },
+    { "file": "lib/channels/assinatura-das-entregas.ts", "old": "responderAssinatura", "new": "evaluateDeliverySignatures" },
     { "file": "lib/channels/atribuicao-de-anuncio-oficial.ts", "old": "extrairAtribuicaoMeta", "new": "extractMetaAttribution" },
     { "file": "lib/channels/aviso-do-agendador.ts", "old": "CORPO_DO_AVISO_DO_AGENDADOR", "new": "SCHEDULER_NOTICE_BODY" },
     { "file": "lib/channels/aviso-do-agendador.ts", "old": "EstadoDoAgendador", "new": "SchedulerState" },
