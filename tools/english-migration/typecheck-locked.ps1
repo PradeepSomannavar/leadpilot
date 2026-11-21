@@ -16,7 +16,7 @@ while ($true) {
   }
 }
 try {
-  $env:NODE_OPTIONS = "--max-old-space-size=6144"
+  $env:NODE_OPTIONS = "--max-old-space-size=8192"
   pnpm -s typecheck
   $code = $LASTEXITCODE
 } finally {
