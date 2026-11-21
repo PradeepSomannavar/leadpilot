@@ -140,12 +140,12 @@ function scanIdentifiers() {
           ts.isTypeAliasDeclaration(n) || ts.isEnumDeclaration(n) || ts.isVariableDeclaration(n) || ts.isParameter(n) ||
           ts.isMethodDeclaration(n) || ts.isBindingElement(n))) {
         if (isPtIdent(name.text)) {
+          // exported = the declaration itself carries `export` (directly, or via its `export const` statement).
+          // Parameters and destructured bindings are never exported, even inside an exported function.
           let exported = false;
-          let p = n;
-          while (p && !ts.isSourceFile(p)) {
-            if (ts.canHaveModifiers(p) && (ts.getModifiers(p) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) { exported = true; break; }
-            if (ts.isBlock(p) || ts.isFunctionLike(p) && p !== n) break;
-            p = p.parent;
+          if (!ts.isParameter(n) && !ts.isBindingElement(n)) {
+            const holder = ts.isVariableDeclaration(n) ? n.parent?.parent : n; // VariableDeclaration → List → Statement
+            exported = !!holder && ts.canHaveModifiers(holder) && (ts.getModifiers(holder) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
           }
           out.push({ file: rel, name: name.text, kind: ts.SyntaxKind[n.kind], exported, line: sf.getLineAndCharacterOfPosition(name.getStart()).line + 1 });
         }
