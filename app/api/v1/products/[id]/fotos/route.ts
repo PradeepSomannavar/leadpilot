@@ -2,14 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/products/:id/fotos — sobe UMA foto (multipart `file`) e a põe no fim.
  * PUT  /api/v1/products/:id/fotos — `{ fotos: string[] }`: reordena e remove.
- *
- * Ideia de @vgamkt, a partir do #1130: o produto ganha foto, e o agente de IA a
- * manda junto quando apresenta o produto (`send_message` com `produto_codigo`).
- *
- * O arquivo vai para `catalog-photos` pelo service role (o bucket não tem policy
- * nenhuma); é o `requireRole("manager")` daqui que autoriza. O caminho é gerado
- * AQUI, nunca aceito do cliente — e o PUT só aceita caminhos que já estão na
- * linha. Regras e tetos em `lib/catalogo/fotos.ts`.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -116,8 +108,7 @@ export async function POST(
   }
 
   // ponytail: ler-e-gravar sem trava — dois uploads no MESMO segundo para o
-  // MESMO produto podem perder um caminho (o arquivo fica órfão no bucket, o
-  // produto segue íntegro). Se virar queixa, `array_append` numa RPC.
+  // MESMO produto podem perder um caminho (o arquivo fica órfão no bucket, o …
   const fotos = [...atuais, caminho];
   if (!(await gravarFotos(orgId, id, fotos))) {
     await apagarDoBucket(orgId, id, [caminho], requestId);

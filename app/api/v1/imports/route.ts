@@ -28,8 +28,6 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/v1/imports — lista lotes da org.
  * POST /api/v1/imports — upload CSV/XLSX + processa companies/people/contacts.
- *
- * O importador histórico de contatos (`/api/v1/contacts/import`) permanece.
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);

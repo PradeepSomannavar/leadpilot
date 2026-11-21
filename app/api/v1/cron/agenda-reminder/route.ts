@@ -1,134 +1,4 @@
-/**
- * O LEMBRETE DO COMPROMISSO — o consumidor que faltava.
- *
- * A migration 0177 declarou que `calendar_appointments.contact_id` é "quem
- * recebe o LEMBRETE", `calendar_event_types` ganhou `reminder_enabled` e
- * `reminder_minutes_before`, a tela oferece os dois — e nada nunca leu
- * `reminder_sent_at`. O comentário de `app/api/v1/agenda/agendamentos/_handler.ts`
- * fala desta rota no futuro do pretérito: "no dia em que o worker de lembrete
- * nascer". Este é o dia.
- *
- * Enquanto ele não existia, ligar o lembrete no tipo de agendamento não fazia
- * nada — e não fazia nada EM SILÊNCIO, que é o caro: quem configurou acreditou
- * que o paciente seria avisado. Coluna sem consumidor é o anti-pattern nº 3 do
- * CLAUDE.md deste repo, e este era um deles.
- *
- * ═══ O QUE ESTA ROTA DECIDE, E POR QUÊ ═══
- *
- * **Lembrete é transacional, não marketing.** Quem recusou receber campanha
- * continua recebendo aviso do próprio compromisso. `consent.marketing.declined_at`
- * NÃO barra: esconder de alguém que o pedido dele está pronto não é respeitar a
- * recusa, é perder a entrega. Bloqueio de contato (`is_blocked`) e ausência de
- * telefone barram, porque aí não há para onde mandar.
- *
- * **A janela de envio vale.** Um lembrete que chega às 6h da manhã é o tipo de
- * mensagem que faz o número ser denunciado. Fora da janela do canal a rodada
- * simplesmente não marca `reminder_sent_at`, e a próxima tenta de novo — o
- * adiamento é o silêncio, não uma fila nova.
- *
- * **FORA DA JANELA DE 24 H DO CLIENTE NÃO VIRA "ENVIADO" (issue #2595).** O
- * cron escolhia o primeiro canal WORKING e carimbava antes de enviar — e num
- * canal com hetero-restrição (o canal social do parceiro: `freeformOutsideWindow:
- * false` em `lib/channels/capabilities.ts`, e o comentário do arquivo mede que
- * a API aceita com 200 e a Meta recusa a ENTREGA com 131047) o lembrete de quem
- * reservou dias antes cairia fora da janela de 24 h da última mensagem do
- * contato, seria carimbado como enviado e ninguém veria a recusa. A régua é a
- * mesma de todo o resto do sistema — `estadoDaJanela` sobre
- * `conversations.last_inbound_at`, o insumo que `before-send` e `followup-turn`
- * já usam. O canal que não pode texto livre com a janela fechada NÃO é
- * escolhido e o degrau NÃO carimba. Um remetente explícito ou vinculado não
- * libera outro número; no automático só um elegível permite envio. Sem
- * remetente seguro, o pulo sai registrado (Central de avisos, log do cron +
- * `motivos` da resposta) e a próxima rodada tenta de novo — quando o cliente
- * escrever, a janela abre e o lembrete sai. Para o canal que PODE, ou para o
- * contato dentro da janela, nada muda.
- *
- * **O carimbo é da TENTATIVA, não da entrega.** `sendMessageHandler` marca
- * `failed`/`queued` na própria mensagem e devolve normalmente; o estado da
- * entrega vive lá. Se este carimbo esperasse a entrega, um contato com número
- * permanentemente inválido receberia uma tentativa a cada 5 minutos até a hora
- * do compromisso.
- *
- * **Compromisso que já começou não gera lembrete.** Avisar às 15h de uma
- * retirada das 14h não é lembrete, é ruído — e o carimbo some com a linha da
- * varredura seguinte de qualquer jeito.
- *
- * **Degrau cuja hora já passou ANTES da marcação nunca sai** (issue #2223).
- * Reunião marcada às 18:30 para as 16h do dia seguinte tem a véspera (1440 min)
- * às 16:00 de HOJE — duas horas e meia antes de existir. `estaNaHora` respondia
- * "sim" e a primeira varredura mandava o lembrete um minuto depois de o agente
- * confirmar a reunião. A hora que passou antes da linha existir não é atraso de
- * cron, é a ocasião que nunca houve: quem marca para daqui a 21h30 não tem
- * "vespera" para avisar. `degrausPendentes` descarta esse degrau contra
- * `created_at`; o atraso LEGÍTIMO de cron continua saindo, porque ali a hora
- * venceu DEPOIS de a linha existir — e é a diferença que os dois casos têm.
- *
- * **REMARCAÇÃO REPOSIÇÃO A REGUA (issue #2230).** `created_at` não muda quando a
- * reunião é movida, e uma reunião criada dias antes remarcada para menos de 24h
- * mantinha a véspera "vencida" desde a marcação ORIGINAL: a varredura de
- * minutos depois da remarcação mandava o aviso, com a hora do degrau tendo
- * passado antes da NOVA data existir. A régua deixa de ser "quando a linha
- * nasceu" e passa a ser "quando ESTA data foi marcada" — `starts_at_marked_at`,
- * gravado pelo gatilho `trg_starts_at_marked_at` (migration 0536) a cada
- * remarcação, com fallback em `created_at` para a linha nunca movida. As duas
- * alternativas que a issue levantou foram medidas e recusadas lá: `updated_at`
- * reescreve com o link do Meet e com cada revisão (mataria degrau ARMADO) e
- * `revision_started_at` vira também com status e conversa (confirmar um
- * compromisso já dentro de 24h mataria a véspera armada).
- *
- * **REMARCAÇÃO PARA MAIS LONGE REARMA O DEGRAU DA DATA NOVA (issue #2243).**
- * `reminder_sent_offsets_minutes` responde "quais degraus já saíram", e a
- * resposta não tem data: a véspera que saiu para a reunião ANTIGA continuava
- * suprimida depois que a reunião era movida para a semana seguinte — a data
- * nova ficava sem lembrete nenhum, em silêncio, e a lista seguia "correta".
- * A limpeza mora AQUI, na leitura, e não na escrita da remarcação: sem
- * migration nova, sem mexer na 0536 (#2239), e a regra vira exercitável sem
- * banco. A régua é o ÚLTIMO CARIMBO — `reminder_sent_at`, gravado ANTES do
- * envio (#2226) — e não o instante da remarcação: uma ocasião já disparada tem
- * alvo <= carimbo (o carimbo é da mesma rodada do envio, com `agora >= alvo`),
- * logo `alvo > carimbo` só é verdadeiro para ocasião que ainda não saiu, e o
- * alvo de um degrau carimbado só ultrapassa o carimbo quando o horário andou
- * para além do último envio. Rearmar pelo instante da remarcação reenviaria
- * ocasião já disparada; pelo carimbo não consegue. Duas guardas da triagem
- * (#2249) estreitam o rearme: só linha com `starts_at_marked_at` (remarcada
- * depois da 0536), e só quando o alvo novo fica a meio intervalo do degrau
- * ou mais depois do último envio — ver `degrausPendentes`. `reminder_sent_at` NÃO volta a
- * ser filtro de quem recebe (a 0254 proíbe, e o teste do cron prende): ele só
- * dá o instante de comparação para uma lista que guarda "quais" sem "quando".
- *
- * **O carimbo vai ANTES do envio.** O caso medido mandou o lembrete às
- * 18:35:01 e a MESMA mensagem saiu de novo às 18:40:01 — para o mesmo
- * compromisso, o mesmo degrau. O carimbo não chegava à linha por nenhum dos
- * dois caminhos que existiam: exceção no percurso do envio caía no `catch` que
- * só escrevia DEPOIS de enviar, e o `error` do próprio update era ignorado.
- * Carimbar depois transforma qualquer falha dessas em REENVIO, e reenvio em
- * sequência é o que faz o número ser denunciado — "envio em dobro é pior que
- * não-envio", a mesma régua do cron `recover-stuck-messages`. O carimbo segue
- * sendo da TENTATIVA (a entrega vive na mensagem); só a ordem mudou: agora ele
- * GARANTE o direito de enviar antes de o envio acontecer, e se ele não grava a
- * rodada NÃO envia.
- *
- * ⚠️ **O contato é resolvido DENTRO da organização do compromisso.** É a
- * preocupação literal do handler de agendamentos: "esta linha vira a organização
- * A mandando WhatsApp para o cliente da B". Aqui `organization_id` sai sempre da
- * linha do compromisso e filtra a busca do contato, da conversa e do canal —
- * nunca de parâmetro. O `route.test.ts` ao lado prende isso.
- *
- * ⚠️ **ESTA ROTA NASCE DORMENTE, E ISSO É DE PROPÓSITO.** A migration 0194
- * (`lembrete_nasce_desligado`) pôs `calendar_event_types.reminder_enabled` em
- * `default false` e zerou o histórico, justamente porque não havia disparador —
- * e escreveu por extenso que "ligar lembrete por padrão fica com o dono do
- * produto NO DIA em que o disparador nascer". Este é o disparador; a decisão
- * segue sendo dele, e nada aqui a toma por ele.
- *
- * Medido na main 58dcb811: `reminder_enabled` não aparece no `criarSchema` nem
- * no `alterarSchema` de `app/api/v1/agenda/tipos/route.ts`, não é projetado no
- * GET dessa rota, e não existe em `app/app/settings/tenant/agenda/`. Ou seja:
- * hoje ninguém consegue LIGAR o lembrete pela tela nem pela API. Enquanto isso
- * for verdade, a consulta abaixo devolve zero linhas em toda instalação — a
- * varredura é barata e o envio é nenhum. A superfície de configuração é o outro
- * meio do par, e falta escrevê-la (invariante 6 do Sistema Vivo).
- */
+/** O LEMBRETE DO COMPROMISSO — o consumidor que faltava. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -206,8 +76,7 @@ interface CompromissoAVencer {
   created_at: string | null;
   /**
    * Quando o `starts_at` ATUAL foi gravado — `null` = a linha nunca foi
-   * remarcada (#2230). Com ela a régua vira "quando ESTA data foi marcada";
-   * sem ela, vale `created_at`.
+   * remarcada (#2230).
    */
   starts_at_marked_at: string | null;
   location_details: string | null;
@@ -216,13 +85,7 @@ interface CompromissoAVencer {
   meeting_state?: string | null;
   meeting_url?: string | null;
   reminder_sent_offsets_minutes: number[] | null;
-  /**
-   * `reminder_sent_at` — instante do ÚLTIMO carimbo de envio (#2243): a
-   * referência contra a qual um degrau já carimbado volta a ser candidato
-   * quando a remarcação leva o horário para além do último envio. Não é
-   * filtro de quem recebe — a 0254 proíbe; é só o instante que a lista, que
-   * guarda "quais" sem "quando", não tem. `null` = a limpeza fica de fora.
-   */
+  /** `reminder_sent_at` — instante do ÚLTIMO carimbo de envio (#2243): */
   reminder_sent_at: string | null;
   calendar_event_types: TipoDoCompromisso | TipoDoCompromisso[] | null;
   /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
@@ -236,19 +99,7 @@ function tipoDe(linha: CompromissoAVencer): TipoDoCompromisso | null {
   return Array.isArray(t) ? (t[0] ?? null) : t;
 }
 
-/**
- * O texto do lembrete.
- *
- * Sem molde, sai a frase abaixo — o quê, quando e onde. Com molde, as
- * variáveis `{{nome}}`, `{{primeiro_nome}}`, `{{titulo}}`, `{{tipo}}`,
- * `{{dia}}`, `{{hora}}`, `{{endereco}}`, `{{quando}}` e `{{link}}` são preenchidas com
- * os mesmos dados; chave desconhecida fica no texto, para quem digitou
- * `{{foo}}` ver o erro em vez de uma mensagem manca.
- *
- * `reminder_body` / `reminder_bodies` do tipo vencem por degrau; senão
- * `reminder_template_name` aponta para um modelo da organização; senão, esta
- * frase.
- */
+/** O texto do lembrete. */
 export function aplicarMoldeDoLembrete(molde: string, pecas: Record<string, string>): string {
   return molde.replace(/\{\{\s*([a-zA-Z_]+)\s*\}\}/g, (literal, raw: string) => {
     const v = pecas[raw.toLowerCase()];
@@ -258,8 +109,7 @@ export function aplicarMoldeDoLembrete(molde: string, pecas: Record<string, stri
 
 /**
  * As peças do lembrete — as mesmas para o texto livre e para o modelo aprovado
- * (`lib/agenda/lembrete-por-modelo.ts`), para as duas saídas dizerem o mesmo dia
- * e a mesma hora.
+ * (`lib/agenda/lembrete-por-modelo.ts`), para as duas saídas dizerem o mesmo dia …
  */
 export function pecasDoLembrete(input: {
   nomeDoContato: string | null;
@@ -316,19 +166,7 @@ export function montarLembrete(input: {
   quando: Date;
   timezone: string;
   local: string | null;
-  /**
-   * O idioma da ORGANIZAÇÃO (`organizations.locale`), e não um literal.
-   *
-   * `tests/unit/i18n-a-data-segue-o-idioma.test.ts` proíbe `"pt-BR"` escrito à
-   * mão em formatação de data fora de `lib/i18n/datas.ts` — e o motivo não é
-   * estética: uma instalação em espanhol receberia o lembrete com "jueves, 03/09"
-   * no meio de uma frase em português, que é a tela meio traduzida que aquele
-   * guarda existe para impedir. Aqui vale em dobro, porque isto não é tela: é
-   * mensagem que sai para o WhatsApp de um cliente e não dá para desfazer.
-   *
-   * Opcional com o padrão do produto para a função seguir pura e testável sem
-   * banco — o mesmo desenho de `montarPares` em `lib/metrics/atrito.ts`.
-   */
+  /** O idioma da ORGANIZAÇÃO (`organizations.locale`), e não um literal. */
   idioma?: Idioma;
   /** Texto próprio do tipo. Vazio/nulo = a frase padrão. */
   molde?: string | null;
@@ -336,10 +174,7 @@ export function montarLembrete(input: {
   tipoNome?: string | null;
   /**
    * O estado do link da reunião (`linkDaReuniao`). Com link pronto ele SEMPRE
-   * vai na mensagem — inclusive com texto próprio que não usou `{{link}}`:
-   * quem escreveu o texto antes de o tipo virar Google Meet não pode fazer o
-   * cliente receber um lembrete de reunião online sem como entrar nela. Com o
-   * link ainda a caminho, a mensagem diz que ele chega pela conversa.
+   * vai na mensagem — inclusive com texto próprio que não usou `{{link}}` …
    */
   linkDaReuniao?: LinkDaReuniao | null;
 }): string {
@@ -362,11 +197,7 @@ export function montarLembrete(input: {
   }
 
   // Cada `t()` cobre só a parte FIXA da frase: nome, título, data e endereço
-  // são dado do tenant e nunca passam por tradução.
-  // A pontuação entra na CHAVE de propósito: em espanhol a exclamação abre a
-  // frase ("¡Hola"), e um `t("Oi")` solto com o `!` colado do lado de fora
-  // devolveria "Hola, Rose!" — meio traduzido, que é o defeito que o guarda de
-  // i18n existe para impedir.
+  // são dado do tenant e nunca passam por tradução. …
   const saudacao = nome ? `${t("Hi,")} ${nome}!` : t("Hi!");
   const onde = pecas.endereco ? ` ${t("Address")}: ${pecas.endereco}.` : "";
   const frase =
@@ -377,19 +208,7 @@ export function montarLembrete(input: {
 
 
 
-/**
- * Véspera que cairia no MESMO DIA da marcação, no fuso da organização.
- *
- * `vencidoNaMarcacao` pega quem marca DEPOIS da hora do degrau. Fica de fora
- * quem marca ANTES dela no mesmo dia: marcou hoje às 9h para amanhã às 14h, o
- * degrau de 1 dia vence hoje às 14h e o cliente recebe "lembrando do seu
- * compromisso amanhã" cinco horas depois de confirmar. Só degrau de 1 dia ou
- * mais: o aviso curto (1h antes) no dia da marcação continua útil — marcou às
- * 10h para as 18h, o aviso das 17h é lembrete de verdade.
- *
- * Sem `marcadoEm` ou sem fuso a guarda fica fora do caminho, pelo mesmo motivo
- * de `vencidoNaMarcacao`.
- */
+/** Véspera que cairia no MESMO DIA da marcação, no fuso da organização. */
 export function vesperaNoDiaDaMarcacao(
   comeca: Date,
   degrauMin: number,
@@ -397,10 +216,7 @@ export function vesperaNoDiaDaMarcacao(
   timezone: string | null | undefined,
 ): boolean {
   if (!marcadoEm || !timezone || degrauMin < 1440) return false;
-  // `organizations.timezone` é texto livre (Zod só limita o tamanho): um fuso
-  // inválido faz o `Intl` lançar RangeError, e aqui isso derrubaria a rodada
-  // inteira do cron, de TODAS as organizações. Sem fuso legível a guarda fica
-  // fora do caminho — o mesmo de hoje sem ela.
+  // `organizations.timezone` é texto livre (Zod só limita o tamanho):
   let dia: Intl.DateTimeFormat;
   try {
     dia = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
@@ -410,23 +226,7 @@ export function vesperaNoDiaDaMarcacao(
   return dia.format(new Date(comeca.getTime() - degrauMin * 60_000)) === dia.format(marcadoEm);
 }
 
-/**
- * Quais degraus de lembrete estão vencidos e ainda não saíram.
- *
- * Um tipo pode pedir mais de um aviso — um dia antes e de novo três horas antes,
- * por exemplo. O degrau principal é `reminder_minutes_before`; os demais vêm de
- * `reminder_extra_offsets_minutes`.
- *
- * ⚠️ **Devolve todos os vencidos, e quem chama manda UMA mensagem só.** Se o
- * cron ficou parado e dois degraus venceram no intervalo, o certo é avisar uma
- * vez e dar os dois por cumpridos: mandar dois textos em sequência — mesmo
- * diferentes — é o que faz a pessoa bloquear o número. O texto é o do degrau
- * mais próximo do compromisso (o "agora"); o mais antecipado já perdeu a
- * função quando o mais perto venceu.
- *
- * Pura e exportada pelo mesmo motivo que `estaNaHora`: é a regra que decide se
- * alguém recebe mensagem, e ela precisa ser exercitável sem banco.
- */
+/** Quais degraus de lembrete estão vencidos e ainda não saíram. */
 export function degrausPendentes(input: {
   agora: Date;
   comeca: Date;
@@ -436,87 +236,24 @@ export function degrausPendentes(input: {
   /**
    * `created_at` da linha — QUANDO A REUNIÃO ORIGINALMENTE FOI MARCADA
    * (issue #2223).
-   *
-   * `null`/ausente = a linha não diz (registro anterior à coluna, ou dublê de
-   * teste): a regra fica DESLIGADA e vale o comportamento antigo. Falha fechada
-   * na direção de não perder lembrete legítimo — só o degrau que PROVA ter
-   * vencido antes da marcação é descartado.
    */
   criadoEm?: Date | null;
   /**
    * `starts_at_marked_at` da linha — QUANDO ESTA DATA FOI MARCADA na última
    * remarcação (issue #2230).
-   *
-   * `created_at` não acompanha a remarcação, então uma reunião criada dias
-   * antes e movida para menos de 24h mantinha a véspera "vencida" desde a
-   * marcação ORIGINAL e saía minutos depois do agente confirmar o novo horário.
-   * Com esta coluna a régua vira o instante da remarcação — que, por construção,
-   * nunca é ANTERIOR a `criadoEm` (o gatilho só escreve em UPDATE), por isso
-   * `??` escolhe a mais recente e não há o que comparar.
-   *
-   * `null`/ausente = a linha nunca foi remarcada; cai em `criadoEm`, que é o
-   * comportamento de antes, sem mudança para dado legado.
    */
   remarcadoEm?: Date | null;
   /**
    * `reminder_sent_at` da linha — o instante do ÚLTIMO CARIMBO DE ENVIO
    * (issue #2243).
-   *
-   * A lista `jaEnviados` diz QUAIS degraus saíram, mas não QUANDO — e sem o
-   * quando não há como distinguir "a véspera da data antiga já saiu" de "a da
-   * data nova já saiu" depois que a remarcação move o horário. É o que a
-   * #2243 reporta: remarcada para mais longe, a véspera que já tinha saído
-   * seguia suprimida e a data nova ficava sem lembrete algum.
-   *
-   * A comparação é contra o carimbo, e não contra a remarcação: o carimbo é
-   * gravado ANTES do envio (#2226), na mesma rodada, com `agora >= alvo` —
-   * logo toda ocasião já disparada tem `alvo <= enviadoEm`, e `alvo >
-   * enviadoEm` só é verdadeiro para ocasião que ainda não saiu. Rearmar pelo
-   * instante da remarcação reenviaria ocasião disparada; pelo carimbo, não.
-   *
-   * `null`/ausente = a linha não diz quando saiu o último lembrete: a
-   * limpeza fica de fora e vale o comportamento antigo (falha fechada na
-   * direção de nunca reenviar).
    */
   enviadoEm?: Date | null;
   /** Fuso da organização — a régua de "mesmo dia" de `vesperaNoDiaDaMarcacao`. */
   timezone?: string | null;
 }): number[] {
   const enviados = new Set(input.jaEnviados ?? []);
-  // ─── REMARCAÇÃO PARA MAIS LONGE REARMA O DEGRAU DA DATA NOVA (#2243) ──────
-  //
   // Um degrau carimbado só volta a ser candidato quando o horário NOVO dele
-  // ficou DEPOIS do último carimbo: a remarcação andou para além do último
-  // envio, então a ocasião que a lista suprimia é a da data antiga, e a da
-  // data nova ainda não saiu. Sem isto a lista é eterna e a data nova nunca
-  // ganha lembrete — o defeito da issue.
-  //
-  // A referência é o carimbo: "o alvo deste degrau já tinha passado quando o
-  // último lembrete saiu?" — sim = saiu, mantém suprimido. A guarda 2 abaixo
-  // aperta esse "depois" para "meio intervalo do degrau depois".
-  // `enviados` é cópia em memória: a lista gravada continua sendo a
-  // autoridade do que saiu, e o carimbo da rodada a regrava como sempre.
-  //
-  // Duas guardas da triagem (#2249):
-  //
-  // 1. Só rearma linha com `remarcadoEm`. A 0536 nasceu sem backfill: linha
-  //    remarcada antes dela tem `starts_at_marked_at` NULL, a régua do #2239
-  //    cai em `created_at` e não vê a remarcação — rearmar ali soltaria, na
-  //    primeira rodada depois do update, uma véspera cuja hora já tinha
-  //    passado. E a lista que o backfill da 0254 escreveu (`[principal
-  //    ATUAL]`) não é envio do cron, então o carimbo não a data. Sem a
-  //    coluna, vale o comportamento de antes: não rearma.
-  // 2. Só rearma se o alvo novo ficou a pelo menos METADE DO INTERVALO do
-  //    degrau depois do último envio. Empurrar a reunião 30 min depois de a
-  //    véspera sair não pode gerar uma segunda véspera 30 min depois da
-  //    primeira — mandar dois textos em sequência é o que faz a pessoa
-  //    bloquear o número (a regra do cabeçalho desta função). A régua é o
-  //    intervalo do próprio degrau: "há pouco" para a véspera é horas, para
-  //    o aviso de 1h são minutos. Metade, e não o intervalo cheio: o envio
-  //    sai minutos DEPOIS do alvo (o cron roda a cada 5 min), então
-  //    "mesmo horário, no dia seguinte" — a remarcação mais comum — deixa o
-  //    alvo novo a 24h MENOS esses minutos do último envio, e a régua cheia
-  //    o recusaria, devolvendo a data nova ao silêncio da #2243.
+  // ficou DEPOIS do último carimbo:
   if (input.enviadoEm && input.remarcadoEm) {
     for (const degrau of [...enviados]) {
       const alvo = input.comeca.getTime() - degrau * 60_000;
@@ -540,15 +277,7 @@ export function degrausPendentes(input: {
     .sort((a, b) => b - a);
 }
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O portão abaixo é saída antecipada da ROTA INTEIRA: em instalação ociosa a
- * rota sai antes de tudo isto. `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova quando o que está de fato abaixo do portão diverge
- * desta lista — passo novo que não roda na instalação parada não pode nascer
- * sem alguém ver.
- */
+/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
@@ -578,9 +307,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // O PISO OCIOSO (#3731): Sem compromisso futuro não há lembrete de agenda a decidir.
-  // A saída vem antes de qualquer consulta da rodada, e o portão responde de um
-  // retrato em memória (`lib/cron/piso-ocioso.ts`): esta rota ia ao PostgREST a
-  // cada batida só para descobrir que a fila está vazia.
   if (await recursoOcioso("lembrete_de_agenda")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
@@ -592,9 +318,7 @@ async function handle(req: NextRequest): Promise<Response> {
       requestId,
     });
 
-  // `!inner` no tipo: só interessa compromisso cujo TIPO pede lembrete. O corte
-  // por `starts_at` usa a maior antecedência possível — o corte fino, que depende
-  // do `reminder_minutes_before` de cada linha, é `estaNaHora` logo abaixo.
+  // `!inner` no tipo: só interessa compromisso cujo TIPO pede lembrete.
   const { data, error } = await admin
     .from("calendar_appointments")
     .select(
@@ -627,11 +351,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to fetch appointments.", 500, { requestId });
   }
 
-  // Organização parada (suspensa, redigida, arquivada) não recebe lembrete: é
-  // mensagem que sai para o cliente dela (spec §1.3, "nada roda e nada sai").
-  // O corte já saiu no banco (o embed `!inner` + o filtro de status, acima);
-  // o `ehOperante` mais abaixo é cinto. Nunca uma lista de ids de paradas negada
-  // na URL — ela cortaria em `max_rows` sem aviso.
+  // Organização parada (suspensa, redigida, arquivada) não recebe lembrete:
 
   const linhas = (data ?? []) as unknown as CompromissoAVencer[];
   let enviados = 0;
@@ -685,9 +405,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     // O LINK DO MEET AINDA A CAMINHO: o degrau espera, SEM carimbar — a rodada
-    // seguinte o encontra pendente de novo. A 15 min do início ele sai mesmo
-    // sem link (`esperaPeloLink`), para o aviso curto não sumir numa reunião
-    // cujo link travou.
+    // seguinte o encontra pendente de novo.
     const link = linkDaReuniao(linha);
     if (esperaPeloLink(link, new Date(linha.starts_at), agora)) {
       pular("link_da_reuniao_pendente");
@@ -698,9 +416,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const org = linha.organization_id;
 
     // Antes do contato e da conversa: org parada não abre conversa nem carimba
-    // o compromisso (a que para DEPOIS do carimbo, na corrida com a porta de
-    // saída, consome o degrau — ver o `catch` do envio). Na reativação, o degrau que ainda estiver na janela sai
-    // normalmente; o que venceu parado não volta (reativação sem rajada).
+    // o compromisso (a que para DEPOIS do carimbo, na corrida com a porta de …
     if (!ehOperante(statusDaOrgEmbutida(linha.organizations))) {
       pular("org_nao_operante");
       continue;
@@ -736,8 +452,7 @@ async function handle(req: NextRequest): Promise<Response> {
       contato.phone_number,
     );
     // Fora da janela de 24 h, com UM número certo e um modelo aprovado dele no
-    // tipo, o lembrete sai pelo modelo (`lib/agenda/lembrete-por-modelo.ts`).
-    // Sem modelo configurado, nada muda: não envia, não carimba, avisa a equipe.
+    // tipo, o lembrete sai pelo modelo (`lib/agenda/lembrete-por-modelo.ts`). …
     const numeroForaDaJanela = escolha.canal ? undefined : escolha.foraDaJanela;
     const modelo: ModeloDoLembrete | null =
       numeroForaDaJanela && tipo.reminder_meta_template_id
@@ -756,8 +471,7 @@ async function handle(req: NextRequest): Promise<Response> {
     };
 
     // Os valores do modelo ANTES do aviso e do carimbo: um modelo que não fecha
-    // (pede o endereço e a reserva não tem) não consome o degrau, e a equipe
-    // continua avisada — o aviso só se resolve quando algo vai mesmo sair.
+    // (pede o endereço e a reserva não tem) não consome o degrau, e a equipe …
     const porModelo = modelo ? valoresDoModeloDoLembrete(modelo, pecasParaOModelo(dadosDoLembrete)) : null;
 
     await atualizarAvisoDeRemetente(admin, org, linha.id, escolha.canal || porModelo ? null : escolha.motivo);
@@ -770,8 +484,7 @@ async function handle(req: NextRequest): Promise<Response> {
         requestId,
       });
       // Modelo configurado que não serve (de outro número, não aprovado,
-      // apagado) ou que não fecha: o motivo diz isso, e não só "fora da janela"
-      // — quem lê o resumo da rodada precisa saber que a configuração existe.
+      // apagado) ou que não fecha:
       if (modelo) {
         pular("modelo_do_lembrete_sem_valores");
         continue;
@@ -806,26 +519,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     const corpo = montarLembrete({ ...dadosDoLembrete, molde, linkDaReuniao: link });
 
-    // ─── O CARIMBO ANTES DO ENVIO (issue #2223) ────────────────────────────
-    //
-    // Carimba TODOS os degraus vencidos, não só o que motivou este texto: os
-    // outros já venceram, e deixá-los pendentes faria a próxima rodada mandar a
-    // mesma mensagem de novo.
-    //
-    // E carimba ANTES de enviar. Com o carimbo depois do envio, qualquer
-    // exceção do caminho — `espacarEnvio`, `ensureConversation`,
-    // `sendMessageHandler` — caía no `catch` abaixo SEM escrever o carimbo, e a
-    // mensagem já saída voltava na varredura seguinte: é o mecanismo que a
-    // issue #2223 mediu (18:35:01 e de novo 18:40:01, idênticas) e o motivo de
-    // o carimbo ser a garantia ANTES, não o balanço DEPOIS. Agora o envio
-    // falhado NÃO reenvia — perder um lembrete é melhor que repetir um em
-    // sequência ("envio em dobro é pior que não-envio", a mesma régua do
-    // `recover-stuck-messages`). O carimbo segue sendo da TENTATIVA, não da
-    // entrega: o desfecho da entrega vive na mensagem.
-    //
-    // Se o carimbo não grava, a rodada NÃO envia. O erro era ignorado antes, e
-    // um update recusado em silêncio é a outra forma de o mesmo degrau sair
-    // toda varredura.
+    // Carimba TODOS os degraus vencidos, não só o que motivou este texto:
     const { error: erroCarimbo } = await admin
       .from("calendar_appointments")
       .update({
@@ -850,9 +544,7 @@ async function handle(req: NextRequest): Promise<Response> {
       await espacarEnvio(canal.id);
       const conversaId = await ensureConversation(admin, org, contato.id, canal.id);
       // `webhook_source` é o ator que esta base dá a envio nascido de worker —
-      // o mesmo que `lib/followup/enviar-texto-fixo.ts` usa. O `id` é
-      // o compromisso, para o audit da mensagem correlacionar com a linha que a
-      // originou.
+      // o mesmo que `lib/followup/enviar-texto-fixo.ts` usa.
       await sendMessageHandler(
         admin,
         {
@@ -877,9 +569,7 @@ async function handle(req: NextRequest): Promise<Response> {
       if (modelo) enviadosPorModelo += 1;
     } catch (err) {
       // A org parou entre a leitura da rodada e o envio: não é erro, é a
-      // suspensão (a porta de saída lança OrgNaoOperanteError). Nesta corrida o
-      // degrau JÁ foi carimbado (o carimbo vem antes do envio) e fica consumido
-      // sem ter saído: na reativação ele não volta, como o que venceu parado.
+      // suspensão (a porta de saída lança OrgNaoOperanteError).
       if (err instanceof OrgNaoOperanteError) {
         pular("org_nao_operante");
         continue;
@@ -895,8 +585,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não avisou ninguém NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`
-  // varre o AST de toda rota deste diretório atrás de `audit` incondicional.
+  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (enviados > 0) {
     await audit({
       action: "agenda.lembrete_enviado",

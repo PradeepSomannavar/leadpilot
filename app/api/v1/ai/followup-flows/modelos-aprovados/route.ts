@@ -1,11 +1,6 @@
 /**
  * GET /api/v1/ai/followup-flows/modelos-aprovados — os modelos aprovados do canal
  * que um passo de fluxo consegue enviar sozinho (viewer+, como a leitura do fluxo).
- *
- * É a lista do seletor de modelo no construtor. A de `/api/v1/channels/templates`
- * não serve: pede `admin` (quem edita fluxo é `manager`), não devolve o `id` que o
- * passo grava e inclui o que o fluxo não consegue mandar. A regra do que entra
- * mora em `lib/followup/modelos-aprovados.ts`.
  */
 import { randomUUID } from "node:crypto";
 

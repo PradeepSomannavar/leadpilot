@@ -25,14 +25,7 @@ import { ROLES, type Role } from "@/lib/schemas/team";
 import { rotuloDoPapel } from "@/lib/auth/types";
 import { copyToClipboard } from "@/lib/clipboard";
 
-/**
- * Criar a pessoa sem convite (#3876).
- *
- * A senha provisória é GERADA pelo servidor e aparece aqui uma única vez,
- * logo depois de criar — ela não fica guardada em lugar nenhum. A pessoa troca
- * no primeiro acesso; o aviso fica na tela para quem administra não tratar a
- * senha entregue como definitiva.
- */
+/** Criar a pessoa sem convite (#3876). */
 export function CriarUsuarioForm() {
   const t = useT();
   const [fullName, setFullName] = useState("");

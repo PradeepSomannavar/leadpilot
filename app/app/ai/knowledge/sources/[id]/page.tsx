@@ -11,22 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/**
- * LER UM MATERIAL DO ACERVO.
- *
- * A lista do acervo mostrada em grade só oferecia "Ver o que ele aprendeu" — os
- * pedaços do índice. Não havia porta nenhuma para o conteúdo legível do
- * material, e a equipe mantinha um sistema externo só para consultar o que já
- * estava guardado aqui dentro.
- *
- * O que a tela mostra vem de `lerConteudoDoMaterial`, que é a MESMA função que
- * a rota de API usa: um segundo caminho de leitura divergiria do que o agente
- * aprendeu, e a tela passaria a mostrar um texto que ele nunca viu.
- *
- * O papel é o mesmo da tela do acervo (`page.tsx:39`): abaixo de manager, a
- * leitura seria uma porta lateral para o material da empresa — e por isso ela
- * redireciona antes de ler qualquer coisa.
- */
+/** LER UM MATERIAL DO ACERVO. */
 export default async function MaterialPage({ params }: { params: Promise<{ id: string }> }) {
   const { id: sourceId } = await params;
 
@@ -100,8 +85,6 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
           </ul>
         ) : material.conteudo ? (
           // Texto corrido (documento enviado, texto colado, trecho indexado):
-          // as quebras de linha são do material, e reformatá-las mudaria o que
-          // a pessoa guardou.
           <div
             className="rounded-lg border border-border bg-surface p-4 text-sm break-words whitespace-pre-wrap"
             data-testid="material-texto"

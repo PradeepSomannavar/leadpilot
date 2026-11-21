@@ -1,72 +1,4 @@
-/**
- * O CASO QUE NINGUÉM ABRIU VOLTA A PEDIR PASSAGEM.
- *
- * Um caso em `awaiting_human` é a IA esperando uma pessoa destravar alguma
- * coisa, com um cliente do outro lado. Se ninguém olha, ele fica lá — e nada no
- * sistema avisa. O cliente espera para sempre e a única evidência de que ele
- * existiu é uma linha numa tela que ninguém abriu naquele dia.
- *
- * ⚠️ ISTO NÃO É HIPÓTESE. Medido num CRM em produção com o mesmo desenho de
- * fila (2026-09-14): **22 pedidos parados, o mais antigo há 17,6 dias**, e onze
- * deles eram gente pedindo para falar com uma pessoa. A fila era usada — 72 de
- * 102 pedidos foram resolvidos — e mesmo assim esses 22 ficaram para trás,
- * porque não havia nada que os trouxesse de volta.
- *
- * ═══ POR QUE ESTE VIGIA COBRA SÓ NA CENTRAL ═══
- *
- * O destinatário da cobrança é a EQUIPE, não o cliente. Um aviso na Central
- * (com o sino) chega a quem pode resolver, não consome janela de envio do
- * WhatsApp, não gasta o número e não corre o risco de a cobrança interna vazar
- * para fora. O sistema que originou este defeito mandava WhatsApp para a dona do
- * negócio; aqui o canal certo já existe.
- *
- * ⚠️ **Isto vale para a COBRANÇA REPETIDA, que é o que este cron faz — e deixou
- * de valer para o produto inteiro** (migration 0292). O WhatsApp da equipe
- * passou a ser avisado na ABERTURA do caso e na resposta do cliente ao pedido
- * da equipe (migration 9240), nunca em repetição por tempo, por opt-in de quem
- * administra (`config_aviso_de_caso`, tela `/app/ai/cases/avisos`). Decisão do
- * dono do produto: quem toca uma empresa não fica com o CRM aberto o dia todo,
- * fica com o WhatsApp aberto.
- *
- * Os dois NÃO se sobrepõem, e é por isso que este cron continua só na Central:
- * o aviso no WhatsApp sai na abertura e, desde a migration 9240, uma vez por
- * resposta do cliente ao que a equipe perguntou; a insistência sobre o caso que
- * ninguém abriu é daqui, tem teto de três e mora no sino. Mandar a cobrança
- * repetida por mensagem gastaria o número da organização três vezes por caso
- * esquecido — e o `followup_attempts` que segura o teto não protege um canal
- * que ele não conhece. Quem for "consertar" isto e ligar o WhatsApp aqui está
- * mudando essa decisão, não completando-a.
- *
- * ═══ POR QUE ELE PARA DE COBRAR ═══
- *
- * `followup_attempts` — coluna que existe desde a migration 0066 e que, até
- * aqui, **só tinha leitores** (as métricas do Índice de Atrito; a própria 0133
- * registra: "já conta a insistência e nenhuma tela lê"). Ela ganha o escritor
- * que faltava, e é ela que segura o teto.
- *
- * Três avisos e para. Quem ignorou três vezes não vai atender no quarto, e
- * alarme que nunca cala treina a equipe a ignorar o alarme certo — o mesmo
- * argumento que o dedup de `insertInboxItem` já faz no repositório.
- *
- * ═══ UM RELÓGIO POR ESPERA, E A CADÊNCIA É DA ORGANIZAÇÃO (migration 0766) ═══
- *
- * Ideia de @Atlasads (PR #2584). O teto passou a valer por ESPERA, e não pela
- * vida do caso: `followup_attempts` nunca zera, então um caso cobrado três
- * vezes que foi ao cliente e voltou nunca mais era lembrado. Agora quem decide
- * o que venceu é `fn_casos_parados_para_lembrar`: o aviso N de uma espera vence
- * em `espera_desde + N × intervalo`, e `espera_desde`/`cobrancas_na_espera`
- * voltam ao começo toda vez que o caso entra em `awaiting_human` (gatilho
- * `trg_caso_marca_inicio_da_espera`). O relógio deixou de ser `updated_at`.
- *
- * Intervalo, teto e o próprio liga/desliga moram em `organizations`
- * (`lembrete_caso_*`) e são escolhidos na Central por quem administra. O
- * default — ligado, 24 h, três avisos — é o comportamento de antes.
- *
- * ⚠️ O intervalo mínimo é UMA HORA porque este cron roda de hora em hora
- * (`7 * * * *` no scheduler). Rodá-lo a cada minuto apertaria também o braço
- * das passagens, que não tem relógio próprio e daria os três avisos dele em
- * três minutos.
- */
+/** O CASO QUE NINGUÉM ABRIU VOLTA A PEDIR PASSAGEM. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -93,8 +25,7 @@ interface CasoVencido {
 
 /**
  * Quanto tempo uma PASSAGEM pode ficar sem ninguém assumir antes do primeiro
- * aviso. O braço dos casos não usa mais esta constante: o intervalo dele é da
- * organização (`organizations.lembrete_caso_intervalo_horas`, migration 0766).
+ * aviso. O braço dos casos não usa mais esta constante:
  */
 const SILENCIO_ATE_COBRAR_MS = 24 * 60 * 60 * 1000;
 
@@ -110,21 +41,7 @@ function comoFaz(horas: number): string {
   return `${Math.max(1, Math.round(horas))} hours ago`;
 }
 
-/**
- * O MESMO "há N dias", mas montado a partir de PEDAÇOS TRADUZÍVEIS.
- *
- * `comoFaz` devolve a frase inteira já interpolada — `t("há 2 dias")` não casa
- * chave nenhuma no dicionário e devolveria o português para quem escolheu
- * espanhol, em silêncio, que é o modo de falha de i18n que esta casa já pagou.
- * Aqui o número fica fora da tradução e só as palavras passam por `t()`.
- * O "há" é uma chave com lacuna (`há {tempo}`), e não um pedaço solto, porque
- * a ordem é da língua: o inglês põe o marcador depois ("3 days ago").
- *
- * ⚠️ O braço dos CASOS continua usando `comoFaz` e continua saindo em português
- * para toda organização. É dívida ANTERIOR a esta onda e está declarada, não
- * consertada de carona: mudar o título daquele aviso mexeria num texto que
- * `central-avisos-*` já observa, e o lugar de decidir isso é o PR daquele braço.
- */
+/** O MESMO "há N dias", mas montado a partir de PEDAÇOS TRADUZÍVEIS. */
 function esperaEmPalavras(horas: number, t: (texto: string) => string): string {
   const dias = Math.floor(horas / 24);
   if (dias >= 1) return t("{tempo} ago").replace("{tempo}", `${dias} ${dias === 1 ? t("day") : t("days")}`);
@@ -144,8 +61,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const corte = new Date(agora - SILENCIO_ATE_COBRAR_MS).toISOString();
 
   // A conta do vencimento cruza o caso com a cadência da organização, e por isso
-  // mora no banco: um `.lt()` aqui não alcança `espera_desde + N × intervalo`, e
-  // um `limit` sem ela devolveria casos ainda não vencidos na frente dos vencidos.
+  // mora no banco:
   const { data, error } = await admin.rpc("fn_casos_parados_para_lembrar", {
     p_limite: LIMITE_DA_VARREDURA,
   });
@@ -164,8 +80,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const tentativa = caso.cobrancas_na_espera + 1;
 
     // Um aviso ABERTO por caso: enquanto o anterior não for resolvido, não
-    // nasce outro. Quem resolve o aviso sem resolver o caso é cobrado de novo
-    // quando o próximo vencer — e é `cobrancas_na_espera` que segura o teto.
+    // nasce outro.
     const { data: jaTem } = await admin
       .from("agent_inbox_items")
       .select("id")
@@ -206,9 +121,7 @@ async function handle(req: NextRequest): Promise<Response> {
     }
 
     // Os DOIS contadores sobem: `cobrancas_na_espera` segura o teto desta
-    // espera, e `followup_attempts` continua sendo o total da vida do caso, que
-    // o Índice de Atrito lê como insistência. Sem `updated_at` e sem `status`:
-    // o relógio é `espera_desde`, e só a entrada em `awaiting_human` o move.
+    // espera, e `followup_attempts` continua sendo o total da vida do caso, que …
     const { error: erroContador } = await admin
       .from("agent_cases")
       .update({ followup_attempts: caso.followup_attempts + 1, cobrancas_na_espera: tentativa })
@@ -260,18 +173,9 @@ async function handle(req: NextRequest): Promise<Response> {
   );
 }
 
-/* ───────────────────────────────────────────────────────────────────────────
- * O SEGUNDO BRAÇO — a passagem que ninguém assumiu
- * ────────────────────────────────────────────────────────────────────────── */
+/* O SEGUNDO BRAÇO — a passagem que ninguém assumiu */
 
-/**
- * O idioma da ORGANIZAÇÃO, com cache por rodada.
- *
- * Ninguém está logado quando um cron escreve, e o corpo do aviso é DADO na
- * Central — ela o mostra cru, de propósito, e há um teste que guarda isso. Então
- * a tradução acontece aqui, no instante do insert, e não na tela. Nunca lança:
- * aviso em português é infinitamente melhor que aviso nenhum.
- */
+/** O idioma da ORGANIZAÇÃO, com cache por rodada. */
 async function idiomaDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -294,36 +198,7 @@ async function idiomaDaOrganizacao(
   return idioma;
 }
 
-/**
- * VARRE AS PASSAGENS QUE NINGUÉM RECONHECEU E TRAZ O AVISO DE VOLTA.
- *
- * ═══ Por que este braço precisou existir ═══
- *
- * O reconhecimento da passagem (migration 0293) só acontece por GESTO de quem
- * chegou: alguém assume a conversa, ou a devolve ao automático. Ninguém cobra a
- * passagem em que ninguém chegou. E o braço de cima não cobre isso nem por
- * acidente: dos TREZE caminhos que passam conversa para uma pessoa, um único
- * nasce de caso — os outros doze (pedido explícito, ferramenta do modelo, teto
- * de gasto, sentimento, MCP, os cinco legados…) não têm `agent_case` nenhum.
- *
- * ⚠️ E a população não é hipótese: os 22 pedidos parados citados no topo deste
- * arquivo eram, em ONZE casos, gente pedindo para falar com uma pessoa.
- *
- * ═══ As três decisões, e o que cada uma evita ═══
- *
- *   · **Reusa o aviso `handoff` daquela conversa** (reabre o resolvido, atualiza
- *     o aberto) em vez de inserir um segundo. Dois avisos sobre o mesmo
- *     atendimento fazem a pessoa resolver um e continuar vendo o outro.
- *   · **Continua `warn`, nunca `critical`.** Há um cliente esperando, mas nada
- *     quebrou. O vermelho é para o que está fora do ar — usá-lo aqui o
- *     desvaloriza, que é o argumento que o braço de cima já faz.
- *   · **Para no terceiro.** `passagens_de_atendimento.cobrancas` (migration
- *     0294) segura o teto, pelo mesmo motivo de `agent_cases.followup_attempts`:
- *     quem ignorou três vezes não atende no quarto, e alarme que nunca cala
- *     treina a equipe a ignorar o alarme certo.
- *
- * Sem tabela nova, sem `kind` novo, sem evento novo.
- */
+/** VARRE AS PASSAGENS QUE NINGUÉM RECONHECEU E TRAZ O AVISO DE VOLTA. */
 async function cobrarPassagensEsquecidas(
   admin: ReturnType<typeof createAdminClient>,
   corte: string,
@@ -369,8 +244,7 @@ async function cobrarPassagensEsquecidas(
         : "");
 
     // O aviso mais recente daquela conversa, em QUALQUER estado: um resolvido
-    // sem ninguém ter assumido é o caso que mais importa — ele sumiu da tela sem
-    // o problema sumir junto.
+    // sem ninguém ter assumido é o caso que mais importa — ele sumiu da tela sem …
     const { data: existente } = await admin
       .from("agent_inbox_items")
       .select("id, status")

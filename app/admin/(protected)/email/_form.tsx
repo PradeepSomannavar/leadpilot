@@ -24,8 +24,7 @@ interface Props {
   readonly nomeDoRemetente: string;
   /**
    * SE existe senha gravada — nunca QUAL. Mesma disciplina de `temSegredoSalvo`
-   * em `/admin/google`: devolver o valor o serializaria no payload do RSC a cada
-   * render desta tela.
+   * em `/admin/google`:
    */
   readonly temSenhaSalva: boolean;
   /** De onde vieram os valores acima: o banco, o `.env` do servidor, ou nada. */
@@ -37,8 +36,7 @@ interface Props {
   readonly transporte: "smtp" | "resend" | "nenhum";
   /**
    * As chaves do SERVIÇO EXTERNO de envio, vindas do catálogo da instalação
-   * (`telaDona: "email"`). Chegam prontas do servidor — valor visível ou os
-   * quatro últimos do segredo, nunca o segredo inteiro.
+   * (`telaDona: "email"`).
    */
   readonly servicoExterno: readonly LinhaDaInstalacao[];
   readonly idioma: Idioma;
@@ -71,9 +69,7 @@ export function FormularioDeSmtp({
   const [ocupado, iniciar] = useTransition();
   /**
    * Só os campos de TEXTO. `security` tem tipo próprio e sai do `<select>` como
-   * `string`; escrevê-lo por aqui obrigaria a alargar o estado para `string` e a
-   * perder, no formulário, a única garantia que existe de que o valor enviado é
-   * um dos três que o banco aceita.
+   * `string`;
    */
   type CampoDeTexto = Exclude<keyof typeof form, "security">;
   const set = (chave: CampoDeTexto, valor: string) =>
@@ -93,8 +89,7 @@ export function FormularioDeSmtp({
         return;
       }
       // Três desfechos, três frases: "não deu" mandaria o operador conferir as
-      // quatro coisas de uma vez. É a mesma lição do `dominio_nao_verificado`
-      // da Resend — erro que não nomeia a causa vira caça ao fantasma.
+      // quatro coisas de uma vez.
       if (r.reason === "not_configured") {
         toast.error(t("Fill in and save the server and the sender before testing."));
       } else if (r.reason === "authentication_failed") {

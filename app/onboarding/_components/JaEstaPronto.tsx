@@ -2,20 +2,7 @@ import type { RetratoDaInstalacao } from "@/lib/instalacao/retrato";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * A primeira coisa que a pessoa lê no wizard: o que ela JÁ tem.
- *
- * Quem chega aqui acabou de instalar o sistema num servidor — escolheu a
- * inteligência artificial, colou a chave, subiu o WhatsApp — e era recebido por
- * um formulário em branco, como se tivesse acabado de chegar. Começar pelo que
- * já está pronto muda a pergunta de "quanto trabalho me espera?" para "o que
- * falta?".
- *
- * Cada linha é MEDIDA, nunca presumida. É o oposto do aviso que o painel de
- * provedores dá hoje ("tudo usa a chave que veio na instalação"), disparado sem
- * verificar se existe chave — a frase que tranquiliza enquanto o funcionário
- * está mudo.
- */
+/** A primeira coisa que a pessoa lê no wizard: o que ela JÁ tem. */
 export function JaEstaPronto({
   retrato,
   idioma,
@@ -31,9 +18,7 @@ export function JaEstaPronto({
     },
     {
       // Três estados, não dois: cadastrada-e-confirmada, cadastrada-e-sendo-
-      // conferida, e nenhuma. A do meio existe porque a validação roda em
-      // segundo plano — e dizer "falta a chave" a quem acabou de colá-la é a
-      // frase que manda a pessoa cadastrar de novo o que já está lá.
+      // conferida, e nenhuma.
       pronto: retrato.inteligencia.origemDaChave !== "nenhuma",
       texto:
         retrato.inteligencia.origemDaChave !== "nenhuma"

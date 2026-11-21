@@ -1,10 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/contacts/[id] — fetch single (handler em ../_handler.ts)
- * PATCH  /api/v1/contacts/[id] — update (handler em ../_handler.ts)
- * DELETE /api/v1/contacts/[id] — remove (handler em ../_handler.ts)
- *
- * Thin wrapper: auth + Zod + ok/fail. Decrypt CPF + LGPD irreversibility no handler.
+ * PATCH  /api/v1/contacts/[id] — update (handler em ../_handler.ts) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -25,10 +22,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Os telefones da ficha além do principal (Spec 31, B1), e o tipo e o WhatsApp
- * do principal, que o handler da ficha não seleciona. O filtro de organização é
- * EXPLÍCITO nas duas leituras: o cliente de sessão tem RLS, mas a regra do
- * repositório é não depender só dela. `wa_lid` fica de fora de propósito: é o
- * identificador do WhatsApp daquele número, e a API não precisa dele.
+ * do principal, que o handler da ficha não seleciona.
  */
 async function telefonesDaFicha(
   supabase: SupabaseClient,

@@ -1,19 +1,4 @@
-/**
- * OS LANÇAMENTOS — o dinheiro que não veio de comanda.
- *
- * Até aqui `financial_entries` só nascia de `fn_finalizar_comanda`. Consequência
- * prática: o relatório de faturamento tinha uma linha "Saiu" que era zero para
- * sempre, porque não havia como registrar aluguel, material ou salário. Metade
- * do financeiro existia.
- *
- * ⚠️ SÓ ENTRADA MANUAL, nunca de comanda. `origin` é gravado como `'manual'` e
- * não vem do corpo: deixar quem chama escolher `'sale'` permitiria criar uma
- * entrada que o relatório conta como venda sem existir comanda nenhuma por trás.
- *
- * ⚠️ CLIENT DE SESSÃO. A RLS já diz que escrever exige `agent`, e a rota cobra o
- * mesmo degrau de propósito — pedir `manager` aqui criaria uma segunda régua, e
- * quem chamasse com um token de servidor passaria pela RLS mesmo assim.
- */
+/** OS LANÇAMENTOS — o dinheiro que não veio de comanda. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -35,8 +20,7 @@ const criarSchema = z.object({
   account_plan_id: z.string().uuid().nullish(),
   direction: z.enum(["in", "out"]),
   // O CHECK do banco exige positivo, e quem dá o sinal é `direction`. Recusar
-  // zero aqui é o mesmo motivo: um lançamento de R$ 0,00 não é dinheiro, é ruído
-  // no extrato.
+  // zero aqui é o mesmo motivo:
   amount_cents: z.number().int().min(1).max(1_000_000_000),
   description: z.string().min(1).max(300),
   entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date."),
@@ -89,14 +73,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ─── A MOEDA É DA ORGANIZAÇÃO, NUNCA DO CORPO (#3379) ──────────────────
-  //
   // `financial_entries.currency` tem `default 'BRL'` e este insert não mandava
-  // nada: numa organização em dólar o lançamento manual de `1,300` gravava
-  // 130000 centavos em BRL — o número certo depois do #3378, com o rótulo de
-  // outra unidade na lista, que é o pior desfecho porque parece certo. Mesmo
-  // leitor da comanda (`moedaDaOrganizacao`), e o corpo nem declara o campo: o
-  // Zod o descarta antes de chegar aqui.
+  // nada:
   const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
@@ -112,9 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       entry_date: lido.data.entry_date,
       status: lido.data.status,
       // Nasce pago só se quem lançou disse que já pagou. `paid_at` acompanha o
-      // status e não vem do corpo: uma data de pagamento que não corresponde ao
-      // status é a linha que faz o relatório e o extrato contarem histórias
-      // diferentes.
+      // status e não vem do corpo:
       paid_at: lido.data.status === "paid" ? new Date().toISOString() : null,
       origin: "manual",
       created_by_user_id: authz.user.id,

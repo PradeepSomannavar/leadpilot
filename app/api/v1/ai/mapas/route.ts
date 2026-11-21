@@ -1,14 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * A chave de MAPAS da organização (Configurações › Provedores, cartão "Mapas").
- *
- *   GET    — estado: configurada?, 4 últimos caracteres, quando. Nunca a chave.
- *   PUT    — grava ou troca a chave (cifrada). Admin.
- *   DELETE — remove a chave: o pino volta a chegar só com o link. Admin.
- *
- * Com a chave, o pino de localização do WhatsApp ganha rua, cidade e região
- * aproximados (`lib/mapas/`). O botão "Testar" mora em `./testar`.
- */
+/** A chave de MAPAS da organização (Configurações › Provedores, cartão "Mapas"). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

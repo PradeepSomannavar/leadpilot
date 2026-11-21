@@ -74,10 +74,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const estadoDepois = aplicarMudancas(estadoAntes, parsed.data.mudancas);
 
   // C3 (revisão) — o assistente é mais um caminho que escreve item de
-  // proposta, e o preço de item de catálogo nunca pode vir de fora do
-  // servidor: sem isto, uma mudança "editar_item"/"preco_unitario_cents"
-  // gravava o valor sugerido pela IA (ou mandado no corpo) direto num item
-  // com product_id, furando a mesma regra que a criação/edição já cumprem.
+  // proposta, e o preço de item de catálogo nunca pode vir de fora do …
   const resolvido = await resolverItensDaProposta(
     supabase,
     authz.org.orgId,

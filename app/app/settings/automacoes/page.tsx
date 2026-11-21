@@ -1,16 +1,4 @@
-/**
- * Configurações → Automações (issue #2367).
- *
- * A PORTA do interruptor por empresa do passo `ai_decide`. O #2228 criou o
- * passo, opcional POR REGRA; o freio que desliga, de uma vez, todos os
- * `ai_decide` de uma organização ficou de fora por decisão do mantenedor — e
- * sem tela ele só existiria como `UPDATE` à mão no `organizations.settings`,
- * que é o anti-exemplo literal de "toda configuração tem superfície"
- * (`docs/doctrine/restricao-de-canal.md`).
- *
- * Gate = manager+, o mesmo da "Distribuição de atendimento": quem monta a
- * regra é quem decide se ela consulta o modelo.
- */
+/** Configurações → Automações (issue #2367). */
 import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
@@ -48,10 +36,7 @@ export default async function AutomacoesSettingsPage() {
   const settings = (data?.settings ?? null) as Record<string, unknown> | null;
   const automacoes = (settings?.[CHAVE_DAS_AUTOMACOES] ?? null) as Record<string, unknown> | null;
   const bruto = automacoes?.ai_decide;
-  // A mesma régua do leitor de runtime: só um `false` gravado desliga. Ausente
-  // ou lixo mostra LIGADO, que é o estado em que a tela abre para quem nunca
-  // mexeu aqui. Erro de LEITURA não chega aqui: vira o aviso abaixo — a tela
-  // não pode mentir sobre o que o motor vai fazer.
+  // A mesma régua do leitor de runtime: só um `false` gravado desliga.
   const ligado = typeof bruto === "boolean" ? bruto : AI_DECIDE_PADRAO;
   const idioma = user.idioma;
 

@@ -8,22 +8,7 @@ import { signOut } from "@/app/actions/auth/signOut";
 
 export const metadata = { title: "Access revoked" };
 
-/**
- * Tela terminal de quem TINHA acesso e não tem mais.
- *
- * Irmã de `/account-suspended` — mesmo formato, mesma razão de existir: um
- * estado bloqueado precisa de uma tela que o nomeie. Antes desta, quem tinha o
- * vínculo revogado caía em `/app` com a casca vazia e a frase *"Você não tem
- * nenhuma organização ativa. Configure sua organização ou aceite um convite"*,
- * com um link para criar uma empresa própria. Medido em 2026-09-10 numa
- * instalação real: a pessoa não é uma visitante nova, é alguém de quem o acesso
- * foi retirado, e oferecer criação de tenant ali é transformar uma revogação
- * numa porta de entrada.
- *
- * Não há e-mail de suporte aqui de propósito: quem revogou foi o administrador
- * DA ORGANIZAÇÃO, e é com ele que se resolve — mandar a pessoa escrever para o
- * suporte do produto seria o mesmo defeito que `/account-suspended` já pagou.
- */
+/** Tela terminal de quem TINHA acesso e não tem mais. */
 export default async function AcessoRevogadoPage() {
   // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
   // resolve o idioma direto, como `admin/forbidden/page.tsx`.

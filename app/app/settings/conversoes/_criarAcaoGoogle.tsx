@@ -3,9 +3,6 @@
 /**
  * Botão "Criar no Google": cria a ação de conversão (tipo importação de
  * cliques) na conta da organização e devolve o ID para o campo ao lado.
- *
- * Sem developer token na instalação o botão aparece DESLIGADO com a razão —
- * o ID continua podendo ser colado à mão, que é o caminho de sempre.
  */
 import { useTransition } from "react";
 import { toast } from "sonner";

@@ -1,11 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/checkout — o botão "Assinar" (spec da
- * cobrança do revendedor §7b). As três fases moram em `lib/cobranca/checkout.ts`,
- * que o "Gerar link de pagamento" do dono também usa. Aqui: sessão, módulo,
- * `Idempotency-Key` e corpo. O e-mail do cliente no provedor é o do admin da
- * empresa (`emailDoAdminDaEmpresa`), como na porta do dono: quem clica pode ser o
- * dono, admin provisório da empresa que criou, e o e-mail fica no provedor.
- * Empresa suspensa também assina (o hub leva aqui). A org vem da sessão.
+ * cobrança do revendedor §7b).
  */
 import { randomUUID } from "node:crypto";
 
@@ -80,8 +75,7 @@ export async function POST(req: NextRequest) {
     documentoBruto: corpo.data.documento,
     email,
     // A intenção só PROVA o direito de continuar; a chave é a do clique
-    // (`lib/api/client.ts`). Fixar o nonce reaproveitaria por 7 dias a sessão
-    // de checkout que o provedor já expirou.
+    // (`lib/api/client.ts`).
     chaveIdempotencia: chave ?? randomUUID(),
     urlDeVolta: corpo.data.volta === "contratacao" ? urlDaContratacao() : corpo.data.volta === "hub" ? urlDoHub() : urlDoPainelDaEmpresa(),
     actorUserId: authz.user.id,

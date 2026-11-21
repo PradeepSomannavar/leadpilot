@@ -325,16 +325,7 @@ export function PainelDasCondicoes({
   const mudar = (i: number, patch: Partial<LinhaDeCondicao>) =>
     onLinhas(linhas.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
-  /**
-   * #2727 — o desenho NÃO edita a regra que não sabe representar.
-   *
-   * A caixa de condições é uma fila combinada por E. Quando a regra gravada
-   * combina por "qualquer uma" (um grupo `{any}`), achatá-la aqui trocaria a
-   * regra inteira: quem disparava para alguns passaria a disparar para todos.
-   * Em vez de achar que o operador edita e gravar outra coisa, o painel MOSTRA o
-   * grupo, explica e manda para o formulário — e o salvar do desenho grava o
-   * grupo como está (`corpoDoDesenho`).
-   */
+  /** #2727 — o desenho NÃO edita a regra que não sabe representar. */
   if (grupoPreservado) {
     return (
       <div className="space-y-4" data-testid="condicoes-preservadas">
@@ -643,8 +634,7 @@ export function ResumoDaAutomacao({
   const t = useT();
   const caixaDeCondicoes = percurso.condicoes?.data.kind === "condicoes" ? percurso.condicoes.data : null;
   // A contagem tem de espelhar o que salva: `is_empty`/`is_not_empty` não pedem
-  // valor (contá-los por `value.trim()` devolvia 0 para uma regra que tem
-  // condição), e um grupo preservado conta as folhas dele.
+  // valor (contá-los por `value.trim()` devolvia 0 para uma regra que tem …
   const condicoes = caixaDeCondicoes
     ? caixaDeCondicoes.grupoPreservado
       ? contarCondicoes(caixaDeCondicoes.grupoPreservado)

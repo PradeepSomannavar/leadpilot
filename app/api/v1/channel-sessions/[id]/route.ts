@@ -1,23 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET /api/v1/channel-sessions/[id] — health check AO VIVO de um canal.
- *
- * Consulta o status real no WAHA, grava `last_health_check_at` (+ sincroniza
- * `status`) no DB e devolve o estado atual. É a fonte de verdade quando o
- * usuário abre a Central de Conexões ou está aguardando o QR ser escaneado.
- *
- * O health check ao vivo é do canal pareado por QR: o canal oficial não tem
- * sessão no transporte para consultar (`waha_session_name` é NULL nele, por
- * construção da união do `channel_sessions_provider_ref_check`), e perguntar
- * assim mesmo pediria `/api/sessions/null` ao WAHA.
- *
- * `?impact=1` acrescenta `deletion_impact` — o PREFLIGHT da exclusão. Vive num
- * parâmetro e não no corpo padrão porque esta rota é POLLADA enquanto o usuário
- * espera o QR, e o preflight custa seis contagens; quem precisa dele é o diálogo
- * de exclusão, uma vez, ao abrir. Contrato em `ChannelDeletionImpact`.
- *
- * Qualquer membro da org pode consultar. organization_id vem da sessão.
- */
+/** GET /api/v1/channel-sessions/[id] — health check AO VIVO de um canal. */
 import { assertWahaConnectionIdle, ChannelConnectionError } from "@/lib/channels/connect-waha";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -47,17 +29,13 @@ export const dynamic = "force-dynamic";
 /**
  * O que a exclusão deste canal vai fazer, e ao custo de quê — para o diálogo
  * poder dizer a verdade ANTES do clique.
- *
- * `outcome` é a decisão real da rota DELETE, calculada pela mesma função: se as
- * duas discordassem, a tela prometeria uma coisa e o servidor faria outra.
  */
 export interface ChannelDeletionImpact {
   /** `delete` apaga a linha; `archive` esconde o canal e preserva tudo abaixo. */
   outcome: "delete" | "archive";
   /**
    * Referências com ON DELETE RESTRICT: o Postgres RECUSA apagar a linha
-   * enquanto elas existirem. É o que torna o arquivamento obrigatório, não uma
-   * preferência.
+   * enquanto elas existirem.
    */
   history: {
     conversations: number;
@@ -65,24 +43,13 @@ export interface ChannelDeletionImpact {
     agent_versions: number;
     /**
      * Chamadas de voz (migration 0232). Entra em `history`, e não em
-     * `configuration`, porque é REGISTRO do que aconteceu com pessoas — não
-     * ajuste que se refaz. A FK nasceu `on delete cascade` e a lista aqui nem a
-     * enumerava: o diálogo mostrava zeros, oferecia "excluir", e o histórico de
-     * ligações sumia junto. A 0235 a tornou `on delete restrict`, então agora é
-     * o Postgres que garante o arquivamento — esta contagem existe para o
-     * diálogo poder DIZER isso antes do clique, em vez de o usuário descobrir
-     * por um 23503.
+     * `configuration`, porque é REGISTRO do que aconteceu com pessoas — não …
      */
     voice_calls: number;
   };
   /**
    * Referências com ON DELETE CASCADE que NÃO são estado de runtime: sumiriam em
-   * silêncio junto com a linha. `ai_routers` leva os `ai_router_members` dele
-   * atrás; `channel_knobs` é o ajuste anti-ban que o operador calibrou;
-   * `before_send_traces` é auditoria durável de decisão de envio.
-   *
-   * Warm-up, saúde, pacing e cópias recentes também cascateiam e NÃO entram aqui
-   * de propósito: são contadores derivados, que se regeneram sozinhos.
+   * silêncio junto com a linha.
    */
   configuration: { ai_routers: number; channel_knobs: number; before_send_traces: number };
 }
@@ -100,13 +67,6 @@ type DependentTable =
 /**
  * Conta tudo que está pendurado no canal, com o CLIENTE ADMIN e filtro explícito
  * de organização.
- *
- * O cliente do usuário não serve aqui: `ai_routers`, `channel_knobs` e
- * `before_send_traces` nasceram no apêndice do baseline e não têm policy de RLS
- * para o papel `authenticated`. Uma contagem que volta zero por falta de
- * permissão é indistinguível de "não há nada" — e o zero silencioso reabriria
- * exatamente o defeito que esta função existe para fechar. Com o admin, o filtro
- * de tenancy é responsabilidade nossa e vem de `orgId`, resolvido da sessão.
  */
 async function loadDeletionImpact(
   orgId: string,
@@ -114,8 +74,7 @@ async function loadDeletionImpact(
 ): Promise<ChannelDeletionImpact> {
   const admin = createAdminClient();
   // `select("*")` com `head` não devolve linha nenhuma — só o contador. Pedir uma
-  // coluna concreta quebraria em `channel_knobs`, cuja chave é (org, sessão): ela
-  // não tem `id`.
+  // coluna concreta quebraria em `channel_knobs`, cuja chave é (org, sessão):
   const count = async (table: DependentTable): Promise<number> => {
     const { count: n } = await admin
       .from(table)
@@ -202,9 +161,7 @@ export async function GET(
     const remote = await waha.getVerifiedSession(nomeSessao);
     liveStatus = remote?.status ?? "STOPPED";
     // O número vem do JID (`<phone>@c.us`), e a regra de quando ele VALE mora
-    // em `numeroObservadoDaSessao` — inclusive por que não basta gravar sempre.
-    // O que havia aqui só preenchia a coluna VAZIA, então um re-pareamento com
-    // outro aparelho deixava o banco mentindo para sempre.
+    // em `numeroObservadoDaSessao` — inclusive por que não basta gravar sempre. …
     phoneNumber = numeroObservadoDaSessao({
       jid: typeof remote?.me?.id === "string" ? remote.me.id : null,
       statusAoVivo: liveStatus,
@@ -234,10 +191,7 @@ export async function GET(
   const { error: syncErr } = await gravar(patch);
   if (syncErr) {
     // 23505 aqui só pode ser a trava de número único (0106): ESTE número já está
-    // ligado em OUTRO canal ativo da org. Descartar o erro — o que esta rota
-    // fazia — deixava o canal para sempre sem telefone, sem nada na tela dizendo
-    // por quê. Regrava sem o telefone (o carimbo de saúde não pode ser refém do
-    // conflito) e devolve o conflito nomeado.
+    // ligado em OUTRO canal ativo da org.
     if (syncErr.code !== "23505") {
       return fail("internal_error", syncErr.message, 500, { requestId });
     }
@@ -264,57 +218,7 @@ export async function GET(
   );
 }
 
-/**
- * DELETE /api/v1/channel-sessions/[id] — remove um canal da Central de Conexões.
- *
- * Duas saídas, escolhidas pelo banco e não por parâmetro:
- *
- *  - Canal com NADA pendurado: apaga a linha de verdade. O que some junto por
- *    CASCADE é estado de runtime (warm-up, saúde, pacing, cópias recentes), que
- *    se regenera.
- *  - Canal com HISTÓRICO ou CONFIGURAÇÃO: arquiva (`archived_at`). conversations,
- *    messages e ai_agent_versions referenciam channel_sessions com ON DELETE
- *    RESTRICT — o Postgres recusaria o DELETE, e forçá-lo significaria destruir o
- *    histórico de atendimento junto. Arquivar tira o canal da UI preservando tudo.
- *
- * ⚠️ CASCADE **não** é sinônimo de descartável, e a régua das "três FKs RESTRICT"
- * errava por causa disso: `ai_routers` (com os `ai_router_members` atrás),
- * `channel_knobs` e `before_send_traces` também apontam para cá em CASCADE, e são
- * configuração do usuário e auditoria. Um canal sem uma única conversa mas com um
- * roteador de IA montado passava por "virgem", e o DELETE levava o roteador junto
- * sem uma palavra. Por isso a pergunta é "há algo pendurado?", respondida por
- * `loadDeletionImpact` — a MESMA função que alimenta o preflight do `GET
- * ?impact=1`, para a tela não prometer um desfecho e o servidor executar outro.
- *
- * A revogação no provider acontece ANTES de mexer no DB (se falhar, a linha
- * continua íntegra e dá para tentar de novo) e é diferente por canal:
- *
- *  - Canal pareado por QR: logout + delete da sessão no WAHA. **Sem WAHA
- *    configurado a rota falha fechado (503)**, como as rotas irmãs deste módulo:
- *    devolver 200 sem revogar era prometer uma desconexão que não aconteceu e
- *    deixar a sessão órfã ativa, recebendo webhook de um canal que a UI já não
- *    mostra.
- *  - Canal oficial: não há sessão a deslogar — o que dá acesso é a CREDENCIAL
- *    gravada e a URL de webhook. As duas são invalidadas no mesmo patch do
- *    arquivamento (token apagado, `webhook_path_token` rotacionado) — e, ANTES
- *    disso, o override do webhook do número é desfeito na Meta (issue #1334),
- *    porque depois do patch não há mais credencial que autorize a chamada e a
- *    Meta ficaria entregando para sempre numa URL que virou 404. Sem isso a
- *    plataforma continuava entregando mensagem num canal "excluído": o webhook
- *    resolvia a sessão pelo token antigo e criava contato, conversa e mensagem
- *    num inbox onde o operador nem consegue responder (o arquivamento grava
- *    STOPPED).
- *  - Canal social (Zernio): a assinatura de webhook é por CHAVE, não por conta
- *    — arquivar/excluir sem removê-la deixava o provedor entregando para sempre
- *    numa URL que virou 404, sem erro do nosso lado (issue #2419). Ela é apagada
- *    ANTES do patch, pelo id gravado ou reconciliada pela URL do token quando o
- *    id faltar (`apagarAssinaturaSocial`), em best-effort no mesmo padrão do ramo
- *    oficial: provedor fora do ar vai para o log e para o metadata da auditoria,
- *    e NÃO desfaz a exclusão que o operador pediu. O `webhook_path_token` é
- *    rotacionado depois, para a URL antiga virar 404 como no `disconnect`.
- *
- * Admin only. organization_id vem da sessão — nunca do path/body.
- */
+/** DELETE /api/v1/channel-sessions/[id] — remove um canal da Central de Conexões. */
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -356,18 +260,12 @@ export async function DELETE(
     last_status_change_at: now,
   };
 
-  /**
-   * O que terminou sendo a devolução do webhook do número à Meta (issue #1334).
-   * Fica declarado fora dos ramos porque é o que vai para o metadata da auditoria
-   * — inclusive quando não havia credencial a usar.
-   */
+  /** O que terminou sendo a devolução do webhook do número à Meta (issue #1334). */
   let webhookOverride: "desfeito" | "sem_credencial" | "falhou" = "sem_credencial";
 
   /**
    * O que terminou sendo a assinatura de webhook no Zernio (issue #2419).
-   * Fica declarado fora dos ramos pelo mesmo motivo: vai para o metadata da
-   * auditoria inclusive quando não havia chave a usar — ou quando o provedor
-   * estava fora do ar e a exclusão seguiu em best-effort.
+   * Fica declarado fora dos ramos pelo mesmo motivo:
    */
   let socialWebhook: "apagada" | "sem_integracao" | "falhou" | "nao_social" = "nao_social";
   let parceiro: "desfeito" | "nada_a_desfazer" | "sem_credencial" | "falhou" | "nao_parceiro" = "nao_parceiro";
@@ -394,17 +292,8 @@ export async function DELETE(
       return fail("waha_error", wahaFriendlyError(err), 502, { requestId });
     }
   } else if (session.provider === CHANNEL_PROVIDER_SOCIAL) {
-    // ─── A ASSINATURA NÃO FICA ÓRFÃ NO ZERNIO (issue #2419) ───────────────────
-    //
     // A assinatura no Zernio é por chave, não por conta. Daqui para baixo a rota
-    // arquiva a linha e rotaciona o `webhook_path_token`: a URL antiga vira 404
-    // e a assinatura continuaria entregando nela para sempre, sem erro do nosso
-    // lado. `apagarAssinaturaSocial` remove a assinatura ANTES do patch — pelo
-    // id gravado, ou reconciliada pela URL do token quando o id faltar (#2364).
-    //
-    // Best-effort, no mesmo padrão do ramo da Meta logo abaixo: Zernio fora do
-    // ar ou chave já desvinculada vão para o log e para o metadata da auditoria
-    // (`social_webhook`), e NÃO desfazem a exclusão que o operador pediu.
+    // arquiva a linha e rotaciona o `webhook_path_token`:
     try {
       socialWebhook = await apagarAssinaturaSocial(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -418,14 +307,11 @@ export async function DELETE(
     }
 
     // A URL antiga precisa virar 404, como no `disconnect`: rotaciona o token
-    // DEPOIS de apagar a assinatura, que pode ter sido achada pela URL dele.
-    // (`meta_token_encrypted` não entra aqui de propósito: a linha social não
-    // usa essa coluna — a credencial que autoriza a chamada vive na integração.)
+    // DEPOIS de apagar a assinatura, que pode ter sido achada pela URL dele. …
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else if (session.provider === BOT_CHANNEL_PROVIDER) {
     // O robô de mensagens (#3486): o webhook dele aponta para esta instalação.
-    // Apaga lá ANTES do patch, que gira o token do caminho; best-effort como o
-    // ramo social, porque o robô é da conta da empresa.
+    // Apaga lá ANTES do patch, que gira o token do caminho;
     try {
       robo = await desligarRoboNoFornecedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -439,24 +325,8 @@ export async function DELETE(
     }
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else if (session.provider === PARTNER_CHANNEL_PROVIDER) {
-    // ─── O QUE A INSTALAÇÃO FEZ NO PROVEDOR PARCEIRO NÃO FICA ÓRFÃO ──────────
-    //
     // A conexão por um clique pôs o perfil da organização no webhook ÚNICO da
-    // instalação e conectou o número na conta DELA; a por chave própria pode ter
-    // tido o webhook do número registrado pela rota. `desfazerNoProvedor` tira o
-    // perfil do filtro (o webhook segue entregando as outras conexões) e
-    // desconecta o número — senão ele seguiria na fatura do provedor da
-    // instalação depois de sair do CRM —, ou apaga a assinatura do número na
-    // chave própria. Webhook colado à mão não é tocado.
-    //
-    // Antes do patch, que gira o token. Na chave própria é best-effort como o
-    // ramo social: provedor fora do ar vai para o log e para a auditoria
-    // (`parceiro`), e NÃO desfaz a exclusão que o operador pediu — o número é
-    // da conta da organização. Na conexão por um clique o número está na conta
-    // (e na fatura) da INSTALAÇÃO: arquivar ou apagar a linha assim mesmo
-    // levaria embora o único registro de que ele ainda está lá, e nada voltaria
-    // a desconectá-lo. Ali a exclusão falha fechada, como o ramo do WAHA, e a
-    // linha fica para o operador excluir de novo.
+    // instalação e conectou o número na conta DELA;
     try {
       parceiro = await desfazerNoProvedor(createAdminClient(), activeOrg.orgId, id);
     } catch (err) {
@@ -478,29 +348,8 @@ export async function DELETE(
     }
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   } else {
-    // ─── O OVERRIDE NÃO FICA ÓRFÃO NA META (issue #1334) ─────────────────────
-    //
     // Conectar o canal oficial aponta o webhook DESTE número
-    // (`meta_phone_number_id`) para a URL desta instalação, no app da Meta
-    // (`webhook_configuration.override_callback_uri`). Daqui para baixo a rota
-    // apaga a credencial e rotaciona o `webhook_path_token`: a URL antiga vira 404
-    // e a Meta continua entregando nela para sempre, sem erro do nosso lado — o
-    // operador só descobre quando alguém reclama que o canal "não recebe".
-    // `desfazerWebhookDoNumero` devolve o número à URL do app, o par exato do que
-    // a conexão fez. Vale para as DUAS saídas: no hard delete a linha some inteira
-    // e o override ficaria apontando para um canal que não existe mais.
-    //
-    // ⚠️ TEM de sair ANTES de zerar `meta_token_encrypted`: é a credencial da
-    // linha intacta que autoriza a chamada à Meta. Depois do patch não há mais
-    // como desfazer — o override fica vivo e o token, perdido.
-    //
-    // Best-effort, no mesmo padrão do fecho dos avisos logo abaixo: Meta fora do
-    // ar, token já revogado por lá ou rede caída vão para o log e para o metadata
-    // da auditoria, e NÃO desfazem a exclusão que o operador pediu.
-    //
-    // A inscrição na WABA (`subscribed_apps`) NÃO entra aqui de propósito: ela é
-    // por WABA, compartilhada com os outros números — inclusive de outra
-    // organização desta instalação — e desfazê-la apagaria o webhook deles.
+    // (`meta_phone_number_id`) para a URL desta instalação, no app da Meta …
     if (session.meta_token_encrypted && session.meta_phone_number_id) {
       try {
         const token = await decryptWebhookSecret(
@@ -509,8 +358,7 @@ export async function DELETE(
         );
         if (!token) {
           // Credencial ilegível (cifra de outro ambiente, por exemplo): sem token
-          // não há como falar com a Meta pela linha. Fica registrado que o override
-          // continuou lá, em vez de a auditoria dizer "tudo certo".
+          // não há como falar com a Meta pela linha.
           logger.warn(
             "Canal oficial sem credencial legível — o override do webhook do número fica na Meta",
             {
@@ -551,18 +399,13 @@ export async function DELETE(
     }
 
     // Revogação do canal oficial: a credencial some e a URL do webhook muda, então
-    // o que a plataforma tem configurado do outro lado deixa de valer. Só faz
-    // sentido no ramo que PRESERVA a linha — no hard delete ela some inteira.
+    // o que a plataforma tem configurado do outro lado deixa de valer.
     patch.meta_token_encrypted = null;
     patch.webhook_path_token = randomUUID().replace(/-/g, "");
   }
 
   // A linha da conexão pela instalação só é arquivada ou apagada pelo service
-  // role (gatilho da migration 9093): por fora desta rota, o número ficaria na
-  // conta da instalação sem passar por `desfazerNoProvedor`. A credencial do
-  // número oficial (`meta_token_encrypted`, zerada acima) também só é gravada
-  // pelo service role (migration 9104). O filtro de organização abaixo é o
-  // mesmo nos dois clientes, resolvido da sessão.
+  // role (gatilho da migration 9093):
   const escritor =
     session.zernio_credencial_da_instalacao === true || "meta_token_encrypted" in patch
       ? createAdminClient()
@@ -583,18 +426,8 @@ export async function DELETE(
     if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
   }
 
-  // ─── O AVISO NÃO FICA ÓRFÃO (issue #1023) ─────────────────────────────────
-  //
   // Arquivar/excluir tira o ÚNICO emissor que existia: a sessão que manda
-  // `session.status` para `sincronizarSaudeDaConexao` — e, no arquivamento, a
-  // própria rota de webhook passa a recusar evento do canal, por desenho. Sem
-  // esta chamada o crítico fica aberto para sempre, apontando para uma linha que
-  // a tela já não carrega ("Este contexto não está disponível para você"),
-  // enquanto a conexão NOVA do mesmo número aparece WORKING.
-  //
-  // Best-effort de propósito: o canal já saiu do transporte e a linha já mudou.
-  // Uma falha aqui não pode desfazer a exclusão que o operador pediu — mas o
-  // motivo vai para o log e o resultado para o metadata da auditoria.
+  // `session.status` para `sincronizarSaudeDaConexao` — e, no arquivamento, a …
   let avisosFechados: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
     avisosFechados = await resolverSaudeDaConexaoRemovida(createAdminClient(), {
@@ -612,11 +445,7 @@ export async function DELETE(
     });
   }
 
-  // ─── O AVISO DE PAUSA TAMBÉM NÃO FICA ÓRFÃO (issue #2389, critério 3) ─────
-  //
   // Mesma razão e mesma régua do bloco acima: arquivar/excluir tira o emissor.
-  // Com o item de pausa aberto, ele resolve com motivo `canal_arquivado` —
-  // nesta rodada, sem clique de ninguém (lição do #1023).
   await sincronizarAvisoDePausa(
     createAdminClient(),
     { id, organization_id: activeOrg.orgId },

@@ -35,33 +35,23 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * `mcp:read`/`mcp:write` faltavam nesta lista, e sem eles NENHUMA ferramenta
- * MCP funciona: toda chamada volta "Token missing required scope 'mcp:read'"
- * (lib/mcp/types.ts exige um dos dois em cada tool). Como esta tela é o único
- * lugar que emite token, o "CRM operável por agentes de IA via MCP" ficava
- * inalcançável — a API sempre aceitou os escopos; só o catálogo daqui os
- * escondia.
+ * MCP funciona:
  */
 const SCOPES: { id: string; label: string }[] = [
   { id: "mcp:read", label: "AI agents can READ the CRM (MCP)" },
   { id: "mcp:write", label: "AI agents can ACT in the CRM (MCP)" },
   // Sem isto o token nasce como 'agent' e as ferramentas de nível gerente
-  // (criar lead, atribuir conversa) respondem "Role 'agent' insufficient".
-  // O papel viaja junto dos escopos (ver lib/mcp/auth.ts) e também não
-  // aparecia em lugar nenhum da interface.
+  // (criar lead, atribuir conversa) respondem "Role 'agent' insufficient". …
   { id: "role:manager", label: "Treat the token as a manager (required to create and assign)" },
   // #2052: as portas de configuração cobram `tokenRole: "admin"` no token
-  // (`lib/api/auth-dual.ts`), e o papel do token SAI DESTES escopos
-  // (`lib/mcp/auth.ts`, `scopesRole` — sem nada aqui o padrão é `agent`).
-  // Sem esta linha o escopo existia na rota e ninguém conseguia concedê-lo:
-  // todo Bearer de configuração fechava em 403 `forbidden_role`.
+  // (`lib/api/auth-dual.ts`), e o papel do token SAI DESTES escopos …
   {
     id: "role:admin",
     label:
       "Treat the token as an administrator: the checked permissions act with administrator power (together with ACT in the CRM, it creates AI agents and drafts and configures, searches and pauses prospecting)",
   },
   // #2052 / PR #2194: configurar o agente é escopo PRÓPRIO, nunca `mcp:*`. Um
-  // token já emitido não ganha este poder na atualização: só quem cria um token
-  // novo marcando esta caixa. O rótulo diz o poder inteiro de propósito.
+  // token já emitido não ganha este poder na atualização:
   {
     id: "config:read",
     label:

@@ -8,17 +8,13 @@ import { HealthGrid } from "@/components/admin/tenants/HealthGrid";
 import { ArrowsClockwise } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantHealthClientProps {
   id: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function TenantHealthClient({ id }: TenantHealthClientProps) {
   const tagDoIdioma = useTagDeIdioma();

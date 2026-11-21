@@ -1,24 +1,4 @@
-/**
- * POST /api/v1/agenda/aviso/teste — "enviar teste" do aviso de agendamento.
- *
- * Manda de verdade, pela MESMA fila de condições do aviso de caso
- * (`lib/escalacao/aviso-de-teste.ts`): conexão arquivada, parada ou que só
- * manda modelo aprovado, transporte fora do ar, teto do aquecimento, destino
- * que voltou a ser número da organização. Só o texto muda — e, por não levar
- * link, ele não depende do endereço público.
- *
- * Balde PRÓPRIO de três por hora, por organização, separado do teste do aviso
- * de caso: são dois botões em duas telas, e um não deveria esgotar o outro. O
- * número é o mesmo, e o teto diário dele é medido pelo `pacing_ledger` — que
- * o teste também alimenta.
- *
- * Recusa devolve 200 com o motivo, como no aviso de caso: "o teste rodou e não
- * saiu, porque…" é a resposta que o botão pediu.
- *
- * Com um grupo salvo, o teste vai também ao grupo
- * (`lib/agenda/teste-do-aviso-de-agendamento.ts`), e a resposta traz o
- * desfecho dele em `grupo`, separado do número.
- */
+/** POST /api/v1/agenda/aviso/teste — "enviar teste" do aviso de agendamento. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -72,8 +52,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
 
   // A configuração SALVA e em vigor — com "usar o número do aviso de caso"
-  // resolvido do mesmo jeito que o envio real resolve. ⚠️ Service role: a
-  // organização vem da sessão e `carregaConfig` filtra `organization_id`.
+  // resolvido do mesmo jeito que o envio real resolve. ⚠️ Service role:
   const admin = createAdminClient();
   const avisoDb = createSupabaseAvisoDb(admin);
   let cfg: Awaited<ReturnType<ReturnType<typeof createSupabaseAvisoDeAgendamentoDb>["carregaConfig"]>>;

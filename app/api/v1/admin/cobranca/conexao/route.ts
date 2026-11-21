@@ -1,23 +1,6 @@
 /**
  * POST /api/v1/admin/cobranca/conexao — a ÚNICA escritora do provedor e das
  * credenciais da cobrança (spec da cobrança do revendedor §7a, §10).
- *
- * Ordem, e o porquê de cada passo vir antes do seguinte:
- *   1. portões (escrita de platform admin, chave ligada, corpo);
- *   2. endereço https público — sem ele o provedor não entrega aviso;
- *   3. a cifra do servidor — o webhook novo apaga o antigo, então o segredo
- *      novo PRECISA caber no banco antes de o provedor ser tocado;
- *   4. a guarda das assinaturas pagas (D-8): nem outro provedor, nem chave de
- *      teste no lugar da de produção, nem chave de OUTRA conta do mesmo
- *      provedor (um cliente que já paga tem de existir na conta da chave nova);
- *   5. testar a chave DIGITADA (nada é gravado antes de o provedor aceitá-la);
- *   6. publicação (teste → produção) só confirmada: quem assinou em teste
- *      volta ao teste grátis (D-7);
- *   7. criar o aviso de pagamento novo (no Asaas sem a API de avisos: devolver
- *      URL, token e eventos UMA vez, para o dono cadastrar à mão), gravar cifrado e SÓ ENTÃO apagar os
- *      antigos (gravação que falha desfaz o novo); converter; na publicação,
- *      apagar o aviso do modo de teste com a chave velha; auditar só os 4
- *      últimos e avisar todo dono com acesso total.
  */
 import { randomUUID } from "node:crypto";
 
@@ -101,8 +84,7 @@ export async function POST(req: NextRequest) {
   const { provedor, chave, confirmar_publicacao } = corpo.data;
   const nomes = CREDENCIAIS[provedor];
   // Chave antiga do Asaas, ainda válida, mas sem a marca do ambiente: não dá para
-  // saber se é sandbox ou produção. "Confira se copiou inteira" seria mentira para
-  // quem copiou certo; a frase diz o que fazer.
+  // saber se é sandbox ou produção.
   if (provedor === "asaas" && /^\$aact_(?!prod_|hmlg_)/.test(chave)) {
     return fail(
       "chave_recusada",
@@ -159,9 +141,6 @@ export async function POST(req: NextRequest) {
     );
   }
   // Chave de OUTRA conta do mesmo provedor, no mesmo modo de quem já assinou:
-  // a leitura de todas essas empresas pararia (ninguém suspenso, ninguém
-  // reativado), e o aviso da conta antiga passaria a levar 401. Um cliente
-  // que já paga tem de existir na conta da chave nova.
   const mesmoModo = contagem.get(`${provedor}:${teste.modo}`) ?? 0;
   const clienteConhecido = umCliente.get(`${provedor}:${teste.modo}`);
   if (mesmoModo > 0 && clienteConhecido !== undefined) {
@@ -202,8 +181,7 @@ export async function POST(req: NextRequest) {
     return falhaDoProvedor(e, requestId);
   }
   // Asaas sem a API de avisos: o token já foi sorteado pelo adaptador; o dono o
-  // cadastra à mão com a URL e os eventos que a resposta devolve UMA vez. Não há
-  // endpoint nosso no provedor para confirmar nem desfazer.
+  // cadastra à mão com a URL e os eventos que a resposta devolve UMA vez.
   const { segredo: segredoNovo, automatico, webhook } =
     "segredo" in preparo
       ? { segredo: preparo.segredo, automatico: preparo, webhook: "automatico" as const }
@@ -265,10 +243,7 @@ export async function POST(req: NextRequest) {
     );
   } else {
     // Manual: o aviso desta URL que já existia no Asaas (automático de antes, ou
-    // cadastrado à mão) leva o token VELHO e passaria a levar 401 em laço até o
-    // Asaas parar a fila. Tenta apagá-lo, DEPOIS de o token novo estar gravado;
-    // a conta que não deixa criar talvez não deixe apagar, e isso não muda o 200:
-    // a tela manda editar o aviso que existir.
+    // cadastrado à mão) leva o token VELHO e passaria a levar 401 em laço até o …
     await ad.removerWebhooks(url).catch((e: unknown) =>
       logger.warn("cobranca.webhook_manual_antigo_nao_apagado", { codigo: e instanceof ErroDoProvedor ? e.codigo : "desconhecido" }),
     );

@@ -1,26 +1,4 @@
-/**
- * POST /api/v1/webhooks/nuvemshop/store-redact
- *
- * Receives Nuvemshop `store/redact` LGPD webhook — the "nuclear" webhook
- * emitted when a merchant uninstalls the app. Signals a full tenant redact
- * within 30 days (D+15 SLA per BR business days).
- *
- * Flow (Spec 06 §5.6, CLAUDE.md LGPD rules L-01..L-06):
- *
- *  1. Read raw body for HMAC verification.
- *  2. Parse JSON and extract store_id.
- *  3. Resolve organization_id from tenant_integrations (NOT from body).
- *  4. Decrypt and verify HMAC SHA256 (timingSafeEqual).
- *  5. Idempotency: insert webhook_events_log; skip if duplicate (23505).
- *  6. Count active (non-anonymized) contacts → expected_contacts_count.
- *  7. Insert lgpd_requests (emergency=true, scope='tenant', SLA=15 BR biz days).
- *  8. Emit lgpd.redact_received with tenant-scope payload.
- *  9. Audit log (no PII — store_id + counts only).
- * 10. Return 200 within <5s.
- *
- * NOTE: organizations.status is NOT touched here — flipped by the redact worker
- * (S-08.05) after full cascade confirmation.
- */
+/** POST /api/v1/webhooks/nuvemshop/store-redact */
 
 import type { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -33,9 +11,7 @@ import { createLgpdRequest } from "@/lib/lgpd/repository";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface NuvemshopStoreRedactPayload {
   store_id?: number | string;
@@ -47,9 +23,7 @@ interface NuvemshopStoreRedactPayload {
   [k: string]: unknown;
 }
 
-// ---------------------------------------------------------------------------
 // HMAC verification (same pattern as Wave 1 customer-redact)
-// ---------------------------------------------------------------------------
 
 function verifyHmacSha256(
   rawBody: string,
@@ -72,9 +46,7 @@ function verifyHmacSha256(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Handler
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   // 1. Read raw body for HMAC

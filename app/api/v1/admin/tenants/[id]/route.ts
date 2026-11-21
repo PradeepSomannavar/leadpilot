@@ -15,9 +15,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/tenants/[id]
-// ---------------------------------------------------------------------------
 
 export async function GET(
   _req: NextRequest,
@@ -114,9 +112,7 @@ export async function GET(
       // fila de SLA da plataforma.
       .not("status", "in", "(completed,failed)"),
     // `llm_calls` e não `ai_invocations`: a migration 0130 deixou a segunda sem
-    // nenhum escritor (`lib/ai/log-invocation.ts` passou a gravar na primeira).
-    // Lendo a tabela morta, este contador viraria ZERO em 30 dias para todo
-    // tenant — com o dinheiro saindo. É o mesmo sintoma que a 0130 veio matar.
+    // nenhum escritor (`lib/ai/log-invocation.ts` passou a gravar na primeira). …
     admin
       .from("llm_calls")
       .select("*", { count: "exact", head: true })
@@ -178,15 +174,7 @@ export async function GET(
   return ok({ organization: org, counts, integrations }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH /api/v1/admin/tenants/[id] — dados cadastrais pelo admin da plataforma
-// ---------------------------------------------------------------------------
-//
-// Os MESMOS campos (e o mesmo schema) que o admin do tenant edita em
-// Configurações › Empresa, gravados pela mesma função
-// (`lib/tenants/dados-cadastrais.ts`). O que muda é a autoridade: aqui é a
-// plataforma, com escopo `full` e MFA de sessão, e a organização vem do PATH —
-// é o recurso que o admin da plataforma escolheu na lista, não uma org ativa.
 
 export async function PATCH(
   req: NextRequest,

@@ -1,32 +1,5 @@
 "use client";
-/**
- * A LISTA DOS ÚLTIMOS AVISOS — a superfície do registro de entregas.
- *
- * ## Por que ela não é opcional
- *
- * Doutrina do Sistema Vivo: mecanismo invisível é mecanismo que morre. Sem esta
- * lista, "os avisos estão saindo?" só se responde com `psql` — e num self-host
- * quem instalou não abre `psql`.
- *
- * ## Por que a FONTE é esta tabela, e não a Central
- *
- * A falha definitiva também abre um item na Central, mas a Central **não é a
- * fonte da verdade**: qualquer membro apaga um item dela pelo PostgREST hoje
- * (dívida anterior, declarada no motor). Uma tela que lesse "não há item
- * aberto" como "está tudo bem" mentiria justo para quem foi conferir.
- *
- * ## O destino sai MASCARADO, e a máscara é do servidor
- *
- * Quem lê esta lista pode ser `manager` (a RLS da tabela), e o telefone do
- * plantão não é assunto de quem só quer saber se o aviso saiu. A rota já manda
- * `destino_mascarado`; o número inteiro nunca entra no wire desta lista.
- *
- * ## O laço de retorno vive aqui embaixo
- *
- * Invariante 7: a feature declara o que muda quando ela erra. O contraste é
- * intra-organização — casos avisados × casos não avisados —, porque num
- * self-host existe UMA organização e contraste entre contas não existe.
- */
+/** A LISTA DOS ÚLTIMOS AVISOS — a superfície do registro de entregas. */
 import Link from "next/link";
 import { format } from "date-fns";
 
@@ -38,13 +11,7 @@ import type { EntregaNaTela } from "@/lib/escalacao/tela-do-aviso";
 import type { LacoDoAviso } from "@/lib/escalacao/laco-do-aviso";
 import { ArrowSquareOut } from "@/lib/ui/icons";
 
-/**
- * A palavra que descreve cada estado da entrega para quem não programa.
- *
- * Tabela rasa de módulo: é assim que o guarda de espanhol resolve `t(X[k])` e
- * cobra tradução de cada uma. `pendente` diz "ainda tentando" e não "pendente",
- * que para um leigo parece coisa parada esperando ELE.
- */
+/** A palavra que descreve cada estado da entrega para quem não programa. */
 const SITUACAO_DA_ENTREGA = {
   pendente: "Trying to send",
   enviado: "Delivered",
@@ -139,10 +106,6 @@ export function EntregasDoAviso({
 /**
  * "O aviso adiantou alguma coisa?" — a única pergunta que justifica o recurso
  * continuar existindo.
- *
- * Os dois grupos contam do MESMO marco (a abertura do caso), que é o instante
- * em que o cliente começou a esperar. O atraso da própria entrega aparece
- * separado, porque é outra pergunta.
  */
 function LacoDeRetorno({ laco }: { laco: LacoDoAviso }) {
   const t = useT();

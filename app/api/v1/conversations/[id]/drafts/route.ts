@@ -31,18 +31,6 @@ const ENDPOINT = "/api/v1/conversations/[id]/drafts";
 /**
  * POST /api/v1/conversations/[id]/drafts — a porta de criação do rascunho
  * sugerido por integração (issue #1611).
- *
- * Devolve a URL; NUNCA envia mensagem. Quem recebe o link abre a conversa com o
- * texto no `Composer` e o aviso de origem, e só um clique de gente manda.
- *
- * Auth-dual (sessão OU Bearer `dsk_...` com escopo `mcp:write`) — a mesma
- * metade que `POST /api/v1/conversations/open-with-contact` já aceita, porque a
- * conversa pode nascer ali. O rate limit por token é o mesmo das outras portas
- * que aceitam Bearer (`tetoDeEscritaDoToken`): o que não é contado na rota não
- * é contado em lugar nenhum.
- *
- * Com `Idempotency-Key`, `comIdempotencia` reserva a chave ANTES do efeito: a
- * retentativa da integração recebe o recibo em vez de criar o segundo rascunho.
  */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -106,8 +94,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   /**
    * O efeito. Lança em falha de propósito: recibo de operação que falhou seria
-   * pior que não ter idempotência — o cliente retentaria e receberia o replay
-   * de uma criação que nunca existiu.
+   * pior que não ter idempotência — o cliente retentaria e receberia o replay …
    */
   async function criar(): Promise<Resposta> {
     const resultado = await criarRascunho(supabase, {

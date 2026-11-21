@@ -35,9 +35,7 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function relativeTime(iso: string | null, locale: Locale): string {
   if (!iso) return "";
@@ -53,9 +51,7 @@ function contactName(row: AdminConversationRow, t: (texto: string) => string): s
   return row.contacts?.name?.trim() || row.contacts?.phone_number || t("No name");
 }
 
-// ---------------------------------------------------------------------------
 // Status filter options
-// ---------------------------------------------------------------------------
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All" },
@@ -64,9 +60,7 @@ const STATUS_OPTIONS = [
   { value: "resolved", label: "Resolved" },
 ] as const;
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function InboxList() {
   const localeDaData = useLocaleDeData();

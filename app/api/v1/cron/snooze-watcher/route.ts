@@ -1,21 +1,4 @@
-/**
- * GET/POST /api/v1/cron/snooze-watcher — Onda 5.3 (snooze por conversa).
- *
- * Varre conversas com `snooze_until` vencido (<= now). Para cada uma, limpa
- * o snooze SEMPRE (evita reprocessar no próximo tick). Se o lead NÃO
- * respondeu desde que o snooze foi criado (last_inbound_at <= snoozed_at, ou
- * nunca respondeu) e a conversa não está closed/archived, reabre
- * (status='open') e cria um aviso interno `snooze_expired` — nada é enviado
- * ao cliente.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed).
- *
- * NOTA DE DEPLOY: não há `vercel.json` neste repo (self-host). O kit
- * self-host precisa agendar esta rota (ex.: a cada 5 min) no container
- * `scheduler` com o Bearer secret configurado — sem isso o snooze nunca
- * expira sozinho.
- */
+/** GET/POST /api/v1/cron/snooze-watcher — Onda 5.3 (snooze por conversa). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -39,15 +22,7 @@ interface DueConversation {
   status: string;
 }
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O portão abaixo é saída antecipada da ROTA INTEIRA: em instalação ociosa a
- * rota sai antes de tudo isto. `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova quando o que está de fato abaixo do portão diverge
- * desta lista — passo novo que não roda na instalação parada não pode nascer
- * sem alguém ver.
- */
+/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const nowIso",
@@ -69,9 +44,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // O PISO OCIOSO (#3731): Uma conversa com soneca vencida é o único trabalho desta rodada.
-  // A saída vem antes de qualquer consulta da rodada, e o portão responde de um
-  // retrato em memória (`lib/cron/piso-ocioso.ts`): esta rota ia ao PostgREST a
-  // cada batida só para descobrir que a fila está vazia.
   if (await recursoOcioso("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
@@ -94,8 +66,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   for (const c of conversations) {
     // Comparar como Date, não string: dois timestamptz ISO com formatos sutilmente
-    // diferentes (Z vs +00:00, frações de precisão distinta) quebrariam a ordem
-    // lexicográfica — e esta comparação decide se a conversa reabre.
+    // diferentes (Z vs +00:00, frações de precisão distinta) quebrariam a ordem …
     const leadReplied = !!(
       c.last_inbound_at &&
       c.snoozed_at &&
@@ -106,9 +77,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const fields = willReopen ? { ...clear, status: "open", last_message_at: nowIso } : clear;
 
     // O clear É o claim atômico: `.not("snooze_until","is",null)` garante que só
-    // quem ainda vê o snooze não-nulo processa a row. Se dois ticks concorrentes
-    // (double-schedule / curl manual durante o cron) leem a mesma row, só o
-    // primeiro atualiza — o segundo recebe 0 linhas e pula, sem aviso duplicado.
+    // quem ainda vê o snooze não-nulo processa a row.
     const { data: claimed } = await admin
       .from("conversations")
       .update(fields)

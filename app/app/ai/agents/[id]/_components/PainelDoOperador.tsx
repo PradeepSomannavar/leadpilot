@@ -1,18 +1,5 @@
 "use client";
-/**
- * O painel do papel OPERADOR (spec 16 §3.2 e §6).
- *
- * A tela precisa fazer três coisas que a versão anterior não fazia, e as três
- * saíram da medição, não de gosto:
- *
- *   1. **Dizer onde cada configuração ATUA.** O defeito de 30% de vazamento
- *      nasceu de um único contexto servindo dois destinatários; a tela que
- *      configura isso não pode repetir a confusão apresentando tudo junto.
- *   2. **Dizer a CONSEQUÊNCIA de desligar**, não o nome do que se desliga.
- *      "Desabilitar agente operador" não informa nada a um dono de clínica.
- *   3. **Não mentir sobre o alcance.** O que está aqui é o que ESTE papel usa —
- *      lista própria (`operator_tool_ids`), nunca a do Conversador.
- */
+/** O painel do papel OPERADOR (spec 16 §3.2 e §6). */
 import * as React from "react";
 
 import { Card } from "@/components/ui/card";
@@ -43,19 +30,7 @@ interface Props {
   disabled?: boolean;
 }
 
-/**
- * O PAPEL FUNCIONANDO — as três medidas que a spec 16 §7 prometeu.
- *
- * O painel era 100% formulário: dizia o que o papel FARIA e nada sobre o que ele
- * fez. Um mecanismo que age no CRM a cada conversa e não tem nenhum retorno
- * visível é o invariante 7 aberto — "quando o sistema erra, o que muda nele?"
- * ficava sem resposta, e "se ele parar de agir, alguém vê" era falso.
- *
- * Cada número aqui responde "e daí?": a taxa de ação diz se o papel está
- * trabalhando; as promessas sem dono são a lista do que pode morrer; e
- * "quis agir e não pôde" é o único que aponta uma ação de configuração — por isso
- * vem com o caminho, não só com a contagem.
- */
+/** O PAPEL FUNCIONANDO — as três medidas que a spec 16 §7 prometeu. */
 function ComoOPapelEstaIndo({ agentId }: { agentId: string | null }) {
   const t = useT();
   const m = useOperatorMetrics(true, agentId);

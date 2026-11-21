@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/media — upload outbound (multipart).
- * Storage-first: sobe pro bucket whatsapp-media; o envio da mensagem
- * referencia o storage_path (o WAHA recebe signed URL, nunca base64).
+ * Storage-first: sobe pro bucket whatsapp-media;
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -33,12 +32,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { id: conversationId } = await ctx.params;
 
   // spec 13 §4: escrita é agent+ (viewer é read-only). Esta rota era a ÚNICA de
-  // escrita em conversations/[id]/* sem o gate — e como a policy de SELECT deixa
-  // o viewer enxergar toda conversa da org, o papel mais fraco do tenant tinha
-  // escrita irrestrita no bucket (50 MB por arquivo, com service_role). A irmã
-  // claim/route.ts:35 é o modelo literal.
-  // Sessão de navegador OU token de servidor: é o primeiro passo do envio de
-  // mídia, e quem envia por token precisa subir o arquivo antes de mandar.
+  // escrita em conversations/[id]/* sem o gate — e como a policy de SELECT deixa …
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "conversation_media",
@@ -47,19 +41,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
   // Rota que aceita Bearer (PUBLIC_PATHS): o que não for contado aqui não é
-  // contado em lugar nenhum — mesmo teto das irmãs que já aplicam sobre
-  // resolveAuthDual. Upstream de mídia é exatamente o tipo de escrita em laço
-  // que o teto existe para conter (cada upload sobe arquivo de até 50 MB).
+  // contado em lugar nenhum — mesmo teto das irmãs que já aplicam sobre …
   const teto = await tetoDeEscritaDoToken(authz, "conversation_media", requestId);
   if (teto) return teto;
   // O ramo do token não carrega idioma de usuário: cai no padrão do produto.
   const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // O client vem de `authz`, não de `createClient()`: no ramo do token NÃO HÁ
-  // cookie de sessão, então um client de sessão seria anônimo e a RLS devolveria
-  // zero linha — a conversa existente viraria 404 e o upload por token, que é a
-  // capacidade que este PR entrega, nunca funcionaria. Quem protege aqui é o
-  // filtro explícito de `organization_id` logo abaixo, que vale nos dois ramos.
+  // cookie de sessão, então um client de sessão seria anônimo e a RLS devolveria …
   const supabase = authz.supabase;
 
   // RLS (no ramo da sessão) + filtro explícito: a conversa precisa ser da org ativa.
@@ -104,11 +93,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const bruto = Buffer.from(await file.arrayBuffer());
 
   // Nota de voz gravada no browser sai em `webm` (o Chrome não grava ogg), e o
-  // canal oficial recusa depois de aceitar — `131053 Media upload error`, que
-  // culpa a URL quando o problema é o container. Converter AQUI faz todo canal
-  // receber um arquivo válido, e o mesmo áudio poder ser reenviado depois sem
-  // repetir o trabalho. Falha devolve o original: o canal que converte sozinho
-  // continua funcionando como sempre.
+  // canal oficial recusa depois de aceitar — `131053 Media upload error`, que …
   const audio = await transcodificarNotaDeVoz({ buffer: bruto, mime, notaDeVoz });
   const mimeFinal = audio.mime;
   const buffer = audio.buffer;
@@ -127,14 +112,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     {
       storage_path: storagePath,
       // O nome como a pessoa o escolheu (#4457). O caminho acima é aleatório de
-      // propósito; sem devolver o original aqui, o envio só tinha o basename
-      // para mandar ao WhatsApp — e o cliente recebia `out-3f9a2b.pdf`. Lido do
-      // `File`, que é a última ponta que ainda o conhece, e passado pela mesma
-      // guarda da ingestão (`nomeDeArquivoLimpo`: sem invisíveis, com teto).
+      // propósito;
       media_filename: nomeDeArquivoLimpo(file.name),
       // O mime e o tamanho do arquivo QUE FOI GUARDADO, não os que chegaram.
-      // Devolver o original seria mandar o canal buscar um `webm` que já não
-      // existe — o mesmo defeito, um passo adiante.
       media_mime: mimeFinal,
       media_size_bytes: buffer.length,
       kind: verdict.kind,

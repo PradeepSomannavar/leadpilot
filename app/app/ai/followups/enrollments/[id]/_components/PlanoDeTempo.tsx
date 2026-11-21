@@ -12,18 +12,7 @@ interface Props {
   decididoRelativo: string | null;
 }
 
-/**
- * O tempo que o agente escolheu, e se ele bateu no seu limite.
- *
- * `clampado` ganha destaque de propósito: quer dizer "a IA queria mais tempo do
- * que você permitiu", e isso é informação sobre a SUA CONFIGURAÇÃO, não sobre a
- * execução — quem lê precisa saber que mexer no nó mudaria o resultado. Sem a
- * marca, a tela mostraria o teto como se fosse escolha, que é exatamente o
- * defeito que o modo adaptativo tinha antes de existir de verdade.
- *
- * Sem plano, NÃO desenha bloco nenhum: fluxo v1 e espera fixa não tiveram
- * decisão de IA, e um vazio ali sugeriria que houve uma e se perdeu.
- */
+/** O tempo que o agente escolheu, e se ele bateu no seu limite. */
 export function PlanoDeTempoBloco({ plano, nos, decididoRelativo }: Props) {
   const t = useT();
   if (!plano) return null;

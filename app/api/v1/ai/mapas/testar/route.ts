@@ -1,14 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * "Testar" a chave de Mapas: geocodifica um ponto público fixo (`PONTO_DE_TESTE`) e
- * diz o que o Google respondeu. Com `api_key` no corpo, testa ESSA chave antes de
- * gravar; sem ela, testa a gravada.
- *
- * Existe porque os dois erros mais comuns de quem cria a chave — a Geocoding API
- * não habilitada no projeto, e a restrição de IP que não inclui o servidor —
- * só aparecem numa chamada de verdade (medido em 28/09/2026: "This API is not
- * activated on your API project"). Sem este botão, a chave errada ficaria
- * gravada e o pino seguiria sem endereço, sem ninguém saber por quê.
+ * diz o que o Google respondeu.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

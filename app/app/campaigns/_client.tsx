@@ -1,11 +1,5 @@
 "use client";
-/**
- * A lista de campanhas (PRD §24).
- *
- * Mostra o que decide o próximo clique: em que pé está, para quantas pessoas,
- * quantas saíram e quando. Quem quiser o detalhe abre a campanha — a lista não
- * tenta ser o painel.
- */
+/** A lista de campanhas (PRD §24). */
 import Link from "next/link";
 import { useMemo, useState } from "react";
 

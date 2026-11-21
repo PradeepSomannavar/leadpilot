@@ -10,20 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * POST /api/v1/ai/credentials/test — A CONECTIVIDADE, ANTES DE SALVAR (#1642).
- *
- * O provedor personalizado é o único em que o ENDEREÇO é escolha do operador,
- * então há algo a provar antes de gravar que os nativos não têm: a tela testa
- * `GET {base}/models` (timeout 10s) e mostra sucesso ou erro na hora; a
- * gravação só acontece depois. É a MESMA função que a validação em segundo
- * plano roda sobre a linha gravada — mesmo endereço, mesma chave, mesma
- * resposta —, então o que a tela aprova é o que o runtime vai usar.
- *
- * A chave entra no corpo e sai daqui sem log, sem audit e sem eco na resposta:
- * o retorno é `{ ok, models, error }` e `error` é um CÓDIGO, nunca o corpo que
- * o provedor devolveu (que poderia repetir a credencial).
- */
+/** POST /api/v1/ai/credentials/test — A CONECTIVIDADE, ANTES DE SALVAR (#1642). */
 const testSchema = z.object({
   base_url: z.string().trim().min(1).max(500),
   api_key: z.string().trim().min(8).max(2048),

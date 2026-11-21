@@ -49,8 +49,7 @@ interface Props {
   template?: MessageTemplate | null;
   /**
    * Os grupos da organização (#3245). Vazio = o recurso não existe para esta
-   * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o
-   * formulário: quem nunca criou grupo vê o formulário de sempre.
+   * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o …
    */
   grupos?: GrupoDeRespostas[];
 }
@@ -85,37 +84,6 @@ interface UpdateInput {
 /**
  * O FORMULÁRIO DA RESPOSTA RÁPIDA (#3009 sobre a tela da #2526/#2833) — texto,
  * imagem e áudio, cada um OPCIONAL e combinável.
- *
- * ─── O que mudou, e por quê ─────────────────────────────────────────────────
- *
- * Havia um seletor de TIPO ("Texto" ou "Áudio") que era um modo do formulário:
- * no modo texto a mensagem era `required` e não havia campo de áudio; no modo
- * áudio não havia texto nem imagem. O preço disso, medido contra o que a #3009
- * pede: só imagem não existia (o texto era obrigatório) e NENHUMA combinação
- * com áudio existia — texto+áudio, imagem+áudio e texto+imagem+áudio.
- *
- * Agora são três seções independentes, na mesma tela, e o que o operador
- * preencher é o que a resposta leva. O dado não mudou de forma: `body` é o
- * texto e `midias` é a lista de arquivos (imagem OU áudio), como desde a #2526 —
- * o que mudou é que o formulário deixou de impor UM modo.
- *
- * Quem diz se o conjunto é uma resposta rápida válida é `lerRespostaRapida`
- * (`lib/inbox/resposta-rapida.ts`): a MESMA régua que a barra do Inbox desenha
- * e que o envio consulta. Sem ela, três seções independentes permitiriam salvar
- * uma resposta sem nada — o botão que não prepara nada.
- *
- * ─── A ordem das escritas, que continua importando ──────────────────────────
- *
- *   CRIAR    primeiro o template, depois os arquivos: a rota de upload precisa
- *            do id. Falha de confirmação conserva a linha: um upload pode ter
- *            persistido mesmo sem entregar a resposta ao formulário. O diálogo
- *            fecha para que outro clique não crie uma segunda resposta.
- *   EDITAR   o áudio NOVO substitui o antigo pela mesma rota, inclusive no teto
- *            de cinco, sem apagar o que funcionava antes do sucesso. As
- *            imagens sobem DEPOIS do PATCH que remove (o teto de 5 vale a cada
- *            upload — #2526). "Sai" é medido contra o que o FORM conhece, não
- *            contra a prop `template`: no retry depois de um upload que falhou,
- *            o form já sabe que a imagem removida saiu.
  */
 export function TemplateFormDialog({ open, onOpenChange, canShare, template, grupos = [] }: Props) {
   const t = useT();
@@ -138,13 +106,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   /**
    * A LISTA persistida da resposta rápida e as mudanças ainda pendentes:
    * motivo:
-   *
-   *  `midiasGravadas` o snapshot completo, atualizado pela resposta de CADA
-   *              escrita. Áudio/preview e o próximo CAS leem essa mesma lista.
-   *  `removidas` o que o operador tirou NESTA edição: nada sai do bucket antes
-   *              do Salvar — cancelar tem de devolver o template inteiro.
-   *  `novas`     os arquivos escolhidos, que só sobem no Salvar (a rota gera o
-   *              caminho e devolve a lista gravada).
    */
   const [midiasGravadas, setMidiasGravadas] = React.useState<MidiaDeTemplate[]>([]);
   const [removidas, setRemovidas] = React.useState<string[]>([]);
@@ -201,19 +162,12 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   const audiosFinais = outrosAudios.length + (arquivo || (audioAtual && !removerAudio) ? 1 : 0);
   /**
    * O TETO DE 5 MÍDIAS (#2526) conta TUDO o que a resposta leva. Desde a #3009 o
-   * áudio é uma mídia como as imagens, não um modo à parte: 5 imagens + 1 áudio
-   * estouraria o CHECK do banco, e a tela tem de dizer isso ANTES do upload.
-   * Áudio escolhido para TROCAR o atual ocupa uma vaga, não duas.
+   * áudio é uma mídia como as imagens, não um modo à parte:
    */
   const total = mantidas.length + novas.length + audiosFinais;
   const estourou = total > MAXIMO_DE_MIDIAS;
 
-  /**
-   * O preview da mídia JÁ gravada sai da própria rota de leitura. O índice é a
-   * POSIÇÃO na linha — inclusive quando há uma entrada de áudio antes das
-   * imagens: `gravadas` filtra o áudio, mas a rota serve por posição na lista
-   * do banco.
-   */
+  /** O preview da mídia JÁ gravada sai da própria rota de leitura. */
   function urlDaGravada(midia: MidiaDeTemplate): string {
     const indice = listaDa.findIndex((m) => m.storage_path === midia.storage_path);
     return `/api/v1/message-templates/${template?.id}/midias/${indice}`;
@@ -251,8 +205,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
       return;
     }
     // M4A (o padrão do gravador do iPhone e do Mac) e WebM a rota recusa com
-    // 415. Recusar AQUI, antes de o template existir, é o que impede a criação
-    // de deixar uma resposta rápida sem o conteúdo que o operador escolheu.
+    // 415.
     if (/^audio\/(mp4|x-m4a|m4a|webm)$/.test(file.type)) {
       toast.error(t("The audio must be OGG, MP3, AAC, AMR or WAV."));
       return;
@@ -268,10 +221,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     e.preventDefault();
     /**
      * A RÉGUA, ANTES DE QUALQUER ESCRITA (#3009). As três seções são opcionais,
-     * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso
-     * criaria o botão que não prepara nada na barra do Inbox. A contagem sai dos
-     * CAMPOS (no cadastro o template ainda não existe; um arquivo escolhido
-     * ainda é `File`) e a pergunta é a mesma que a barra e o envio fazem.
+     * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso …
      */
     const leitura = lerRespostaRapida({
       texto: body,
@@ -292,8 +242,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
         };
         let audioPendente = arquivo;
         // A troca é uma única escrita da lista pela rota de upload, mesmo no
-        // teto5. Recusa anterior à escrita conserva a versão anterior; perda
-        // da confirmação exige recarregar, sem apagar objetos por hipótese.
+        // teto5. Recusa anterior à escrita conserva a versão anterior;
         if (audioPendente && audioAtual) {
           receberLista(await upload.mutateAsync({
             templateId: template.id,
@@ -350,9 +299,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           grupo_id: grupoId === SEM_GRUPO ? null : grupoId,
         });
         // A partir daqui o template JÁ existe: deixar o diálogo aberto faria o
-        // próximo clique criar um segundo. O `finally` fecha mesmo quando o
-        // upload falha — a mídia que não subiu entra pela edição, que é onde
-        // ela aparece de qualquer forma.
+        // próximo clique criar um segundo.
         const subir = [...novas, ...(arquivo ? [arquivo] : [])];
         let persistidas = criado.data.midias ?? [];
         try {
@@ -366,8 +313,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           throw erro;
         } finally {
           // Ausência de confirmação não prova ausência de conteúdo. Inclusive
-          // um 409 pode ter preservado a mídia de outro escritor. Sem rollback
-          // atômico comprovado, conservar é preferível a apagar essa referência.
+          // um 409 pode ter preservado a mídia de outro escritor.
           qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
           onOpenChange(false);
         }

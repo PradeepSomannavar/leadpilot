@@ -1,10 +1,4 @@
-/**
- * DELETE /api/v1/campaign-suppressions/:id — tira o número da lista de exclusão.
- *
- * Tirar daqui NÃO desfaz opt-out: se a pessoa pediu para parar, `is_blocked`
- * continua valendo e nenhuma campanha a alcança. São duas listas, e esta é só a
- * da operação.
- */
+/** DELETE /api/v1/campaign-suppressions/:id — tira o número da lista de exclusão. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

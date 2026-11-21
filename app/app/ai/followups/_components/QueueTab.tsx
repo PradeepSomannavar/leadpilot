@@ -53,9 +53,7 @@ interface Props {
 
 /**
  * Os status filtráveis, na ordem em que fazem sentido para quem opera: primeiro
- * o que está andando, depois o que parou, depois o que terminou. O RÓTULO vem de
- * `rotuloDoStatus` — a tabela morava aqui, e a segunda tela que mostrasse status
- * (o dossiê) nasceria com a segunda cópia.
+ * o que está andando, depois o que parou, depois o que terminou.
  */
 const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
   "active",
@@ -72,21 +70,9 @@ const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
 ];
 
 // Aqui "vivo" INCLUI o dormente, e é o oposto de LIVE_STATUSES da reatividade:
-// quem espera a data do retorno tem de aparecer na fila. Um acompanhamento que
-// some da tela por 28 dias é uma ilha — ninguém sabe que ele existe nem o
-// cancela quando a cliente já voltou por outro caminho. A lista em si mora em
-// `STATUS_CANCELAVEIS` (lib/followup/vocabulario.ts), a mesma que o dossiê e a
-// rota leem desde o #3434: três cópias à mão foi o que deixou o dossiê de fora.
+// quem espera a data do retorno tem de aparecer na fila.
 
-/**
- * O que ainda dá para desmarcar.
- *
- * A fila mostrava promessa e enrollment lado a lado e só oferecia o botão para o
- * segundo: o agente prometia voltar, a pessoa via na tela e não tinha o que
- * fazer. As duas famílias são canceláveis agora, por rotas diferentes — o
- * significado do cancelamento não é o mesmo, e um comando único atingiria a
- * linha errada em silêncio.
- */
+/** O que ainda dá para desmarcar. */
 function podeCancelar(row: FollowupQueueRow): boolean {
   return row.source === "enrollment" ? statusCancelavel(row.status) : row.status === "agendada";
 }

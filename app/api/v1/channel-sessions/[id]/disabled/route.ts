@@ -53,9 +53,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     metadata: { disabled: parsed.data.disabled },
   });
   // O aviso da Central nasce e morre na MESMA rodada do clique (issue #2389):
-  // pausar abre um item com o canal, o autor e o horário; retomar resolve o
-  // MESMO item com o motivo no corpo, sem ninguém clicar. Best-effort e nunca
-  // lançante — a pausa já foi gravada pela RPC acima.
+  // pausar abre um item com o canal, o autor e o horário;
   await sincronizarAvisoDePausa(
     createAdminClient(),
     { id, organization_id: auth.org.orgId },

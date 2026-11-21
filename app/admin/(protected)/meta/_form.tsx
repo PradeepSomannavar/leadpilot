@@ -59,8 +59,7 @@ export function FormularioDaMeta({
   const [chave, setChave] = useState("");
   /**
    * O token recém-gerado vive SÓ aqui, na memória desta aba. Recarregar a página
-   * o perde — e isso é o desenho, não um defeito: a tela diz para copiar agora e
-   * oferece gerar outro.
+   * o perde — e isso é o desenho, não um defeito:
    */
   const [tokenNovo, setTokenNovo] = useState<string | null>(null);
   const [confirmandoTroca, setConfirmandoTroca] = useState(false);

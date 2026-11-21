@@ -1,17 +1,4 @@
-/**
- * GET /api/v1/cron/kb-conversations-batch
- *
- * Daily cron entry point for the conversations RAG ingestion (S-06.07).
- * Iterates active agents (one per org) and runs the anonymizer + chunker +
- * embedder + KB version build for each.
- *
- * Auth: `Authorization: Bearer <INTERNAL_CRON_SECRET>`. The secret is
- * env-gated and OPTIONAL: when absent, the endpoint refuses every request
- * (fail-closed) so a misconfigured deploy does not silently expose the cron.
- *
- * The legacy `INTERNAL_SECRET` is also accepted to keep parity with other
- * internal cron callers.
- */
+/** GET /api/v1/cron/kb-conversations-batch */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -55,9 +42,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // Organização parada (suspensa, redigida, arquivada) não gasta embedding: o
-  // provedor cobra por token, e quem paga é o dono da instalação. O corte sai no
-  // banco (o embed `!inner` + o filtro de status); o `ehOperante` abaixo é
-  // cinto. Nunca uma lista de ids de paradas negada na URL.
+  // provedor cobra por token, e quem paga é o dono da instalação.
 
   const agents = (agentRows ?? []) as AgentRow[];
   // Pick one agent per org (first active wins) to avoid double-ingesting.
@@ -98,14 +83,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não ingeriu, não sinalizou, não pulou e não falhou nada não é
-  // mutação e não ocupa linha de auditoria (mesmo critério do snooze-watcher e
-  // do recover-stuck-messages). `orgsProcessed` fica de propósito FORA da
-  // condição: ele conta organizações VISITADAS, e visitar uma organização sem
-  // conversa nova é exatamente o nada que esta guarda existe para não registrar.
-  //
-  // `failures` entra: uma rodada em que toda organização estourou tem os três
-  // contadores em zero, e sem esta cláusula ficaria idêntica, na trilha, à
-  // rodada de uma instalação sem conversa nenhuma.
+  // mutação e não ocupa linha de auditoria (mesmo critério do snooze-watcher e …
   const houveEfeito =
     totalProcessed > 0 || totalFlagged > 0 || totalSkipped > 0 || failures.length > 0;
   if (houveEfeito) {

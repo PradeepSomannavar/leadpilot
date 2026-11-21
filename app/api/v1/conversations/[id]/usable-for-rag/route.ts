@@ -1,21 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/[id]/usable-for-rag
- *
- * Agent-toggle for the RAG opt-in flag (LGPD L-08). When enabled, the
- * conversation becomes eligible for the daily kb-conversations-batch cron,
- * which anonymizes + chunks + embeds the dialogue into the agent's KB.
- *
- * Desmarcar (enabled=false) também tira de `ai_chunks` os trechos que a
- * ingestão já gravou desta conversa (#3042, migration 0688): só zerar a flag
- * impede as ingestões futuras, e o retriever continuaria trazendo o que já foi
- * aprendido. Desmarcar e marcar de novo não reingere na hora: a conversa volta
- * ao acervo no próximo lote.
- *
- * Auth: cookie session, role >= agent.
- * Audit: action `conversation.usable_for_rag_toggled` with prev/next values
- * (and `trechos_removidos` when disabling).
- */
+/** POST /api/v1/conversations/[id]/usable-for-rag */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";

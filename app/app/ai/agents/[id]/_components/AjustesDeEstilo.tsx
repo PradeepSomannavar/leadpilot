@@ -8,18 +8,13 @@ import { useSetStyleAdjustment, useStyleAdjustments } from "@/hooks/ai/useStyleA
 /**
  * Configuração da ORGANIZAÇÃO, embora apareça junto do papel de segurança do
  * agente: todos os agentes publicados passam pela mesma borda de envio.
- *
- * O texto visível reaproveita chaves já traduzidas da própria tela. O item em si
- * é deliberadamente simbólico (`— → ,`): a regra fechada fica legível em PT e ES
- * sem criar uma linguagem de localizar/substituir livre.
  */
 export function AjustesDeEstilo() {
   const t = useT();
   const consulta = useStyleAdjustments();
   const gravar = useSetStyleAdjustment();
   // `?.ajustes?.find`: enquanto a consulta não volta, `data` existe sem `ajustes`
-  // no cache de outra chave, e o `.find` direto estourava a tela inteira
-  // (medido em tests/unit/painel-de-seguranca.test.tsx, 3 casos).
+  // no cache de outra chave, e o `.find` direto estourava a tela inteira …
   const atual = consulta.data?.ajustes?.find((item) => item.ajuste === "sem_travessao_longo");
   const ligado = atual?.enabled ?? false;
   const podeEditar = consulta.data?.podeEditar ?? false;

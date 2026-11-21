@@ -1,38 +1,4 @@
-/**
- * BLOQUEAR UM DIA — a porta que faltava para uma tabela que já era respeitada.
- *
- * `calendar_availability_exceptions` existe desde a migration 0177, com RLS,
- * índices e comentários, e `lib/agenda/consulta.ts` a lê em toda consulta de
- * horários livres. Só que **nenhuma rota, tela ou action jamais escreveu nela**:
- * a capacidade estava pronta no motor e era inalcançável por quem usa o produto.
- *
- * O efeito prático é o oposto do anti-pattern nº 3 do CLAUDE.md (evento sem
- * consumidor): aqui havia consumidor sem produtor. Quem precisasse fechar a
- * agenda num feriado não tinha como — a alternativa era marcar um compromisso
- * falso de dia inteiro, que polui a agenda, conta como atendimento e aparece na
- * timeline do lead.
- *
- * ═══ O QUE ESTA ROTA DECIDE ═══
- *
- * **Autorização é da RLS, não daqui.** Usa o client de SESSÃO (`createClient`),
- * nunca o admin: a policy `calendar_availability_exceptions_write` já diz que
- * escreve quem é dono da agenda (`user_id = auth.uid()`) ou manager+. Repetir
- * essa regra em TypeScript criaria uma segunda fonte da mesma verdade, e a que
- * roda aqui seria a pior das duas. `requireRole("agent")` é só a borda de
- * autenticação.
- *
- * **`user_id` não vem do corpo quando é o próprio.** Ele existe como campo
- * opcional para o manager fechar a agenda de outra pessoa; ausente, é `auth.uid()`.
- * Aceitá-lo cru do body sem a RLS atrás seria escrever na agenda alheia — e é a
- * RLS que barra, não uma checagem nossa.
- *
- * **Dia inteiro é `0..1440`, não `null`.** O schema explica por quê: numa UNIQUE,
- * `NULL` não colide com `NULL`, então dois "dia 12 bloqueado" passariam os dois.
- *
- * **`is_unavailable` tem os DOIS sentidos.** `true` fecha (feriado, férias);
- * `false` ABRE uma faixa que a jornada semanal não tem — o sábado excepcional.
- * A tabela foi desenhada para os dois, e expor só o fechar desperdiçaria metade.
- */
+/** BLOQUEAR UM DIA — a porta que faltava para uma tabela que já era respeitada. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -93,8 +59,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (linhas.length === 0) return ok([], { requestId });
 
   // `comeca`/`termina` são ACRÉSCIMO, para a grade da Agenda pintar a faixa
-  // fechada sem refazer a conta do motor (`lib/agenda/fechamentos-na-grade.ts`).
-  // Quem já lia esta rota (a lista de "Dias fora da rotina") segue igual.
+  // fechada sem refazer a conta do motor (`lib/agenda/fechamentos-na-grade.ts`). …
   const fusos = await fusosDasPessoas(supabase, authz.org.orgId, [
     ...new Set(linhas.map((l) => l.user_id)),
   ]);
@@ -120,10 +85,6 @@ type LinhaListada = {
 /**
  * O fuso em que o MOTOR lê as exceções de cada pessoa — o da jornada dela —, e o
  * da organização para quem não tem jornada legível.
- *
- * Falha de leitura aqui NÃO derruba a lista: os instantes são enfeite da grade,
- * e a lista de "Dias fora da rotina" não depende deles. Quem não teve o fuso
- * lido cai no da organização, que é o que a pessoa viu ao cadastrar.
  */
 async function fusosDasPessoas(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -181,8 +142,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (error) {
     // 23505 é a UNIQUE (mesma pessoa, mesmo dia, mesma faixa): recusa esperada,
-    // não erro de sistema. 42501 é a RLS dizendo que esta pessoa não escreve na
-    // agenda daquela outra.
+    // não erro de sistema.
     if (error.code === "23505") {
       return fail("conflict", t("There's already a block for this day and time."), 409, {
         requestId,
@@ -226,9 +186,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   if (!lido.success) return fail("validation_failed", t("invalid id."), 422, { requestId });
 
   // ⚠️ DELETE de verdade, e é a exceção consciente à regra "nada é apagado" do
-  // CLAUDE.md. Um bloqueio não é fato histórico: é uma regra que vale enquanto
-  // está lá. Guardá-lo desativado só criaria a pergunta "este feriado valeu ou
-  // não?" para sempre — e o audit log acima já registra que existiu e por quem.
+  // CLAUDE.md. Um bloqueio não é fato histórico:
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("calendar_availability_exceptions")

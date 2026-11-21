@@ -15,11 +15,7 @@ import { cookies, headers } from "next/headers";
 import { logger } from "@/lib/logger";
 import { esquecerDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
 
-/**
- * Sair de todos os dispositivos também encerra os avisos de todos eles: as
- * inscrições de push da pessoa (em todas as organizações) são apagadas antes
- * das sessões. Ver `encerrarPushDeTodosOsAparelhos`.
- */
+/** Sair de todos os dispositivos também encerra os avisos de todos eles: */
 export async function signOutEverywhere(): Promise<void> {
   const supabase = await createClient();
   const {
@@ -31,8 +27,7 @@ export async function signOutEverywhere(): Promise<void> {
   if (user) {
     await encerrarPushDeTodosOsAparelhos(user.id, requestId);
     // Sair de todos é recomeçar do zero: nenhum navegador fica dispensado do
-    // código. Como o push acima, falhar aqui não pode impedir a saída — as
-    // sessões morrem do mesmo jeito; fica o registro para quem investigar.
+    // código.
     await esquecerDispositivosConfiaveis(user.id).catch((e: unknown) =>
       logger.warn("dispositivos_confiaveis_signout_global_failed", {
         userId: user.id,

@@ -1,11 +1,4 @@
-/**
- * GET /api/v1/campaigns/:id/recipients — quem recebeu, quem não, e por quê.
- *
- * Paginação keyset server-side: uma campanha de 5.000 não vira 5.000 linhas no
- * browser. O telefone NÃO volta nesta lista — quem opera reconhece a pessoa pelo
- * nome, e devolver o número de todo mundo numa tela de acompanhamento espalha
- * PII sem finalidade. O detalhe do contato tem tela própria.
- */
+/** GET /api/v1/campaigns/:id/recipients — quem recebeu, quem não, e por quê. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

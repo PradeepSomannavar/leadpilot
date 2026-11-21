@@ -2,19 +2,7 @@ import { respostaDePonte } from "@/lib/auth/ponte-de-volta";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { FORMATO_DO_ESTADO } from "@/lib/channels/estado-da-volta";
 
-/**
- * A VOLTA da página de cadastro do provedor parceiro (conexão por um clique).
- *
- * Chega por navegação de outro site, então o cookie de sessão (Strict) não vem:
- * esta rota é pública e NÃO grava nada. Ela só repassa à tela de Conexões, por
- * uma ponte same-origin (`respostaDePonte`), o que a volta trouxe — e cada
- * valor passa por um formato fixo antes, porque vai parar numa URL nossa. Quem
- * conclui é a tela, autenticada, chamando `POST …/partner/um-clique`, e lá o
- * servidor confere a assinatura do estado e a conta no provedor.
- *
- * O estado vem no CAMINHO, e não na query, porque o provedor ACRESCENTA a query
- * dele (`?connected=…&accountId=…`) ao endereço de volta.
- */
+/** A VOLTA da página de cadastro do provedor parceiro (conexão por um clique). */
 const BASE = "/app/connections?aba=parceiro";
 const ID = /^[a-f0-9]{24}$/;
 const CODIGO = /^[a-z_]{1,60}$/;

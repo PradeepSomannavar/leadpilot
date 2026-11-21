@@ -1,36 +1,4 @@
-/**
- * O RESUMO DAS 7H do aviso de agendamento no WhatsApp do dono (migration 0753).
- *
- * ═══ POR QUE DE DEZ EM DEZ MINUTOS, E NÃO UMA VEZ AO DIA ═══
- *
- * "7h" é o relógio de parede de CADA organização. A rodada varre só quem ligou
- * o aviso e, dentro de `aplicaResumoDoDia`, só age na organização cujo relógio
- * está entre 7h e 10h. A janela de três horas existe para o dia em que o
- * número está parado às 7h: o resumo sai assim que ele volta, e não amanhã. A
- * linha `unique (organization_id, dia)` garante que sai UMA vez.
- *
- * ═══ O MESMO ENVIO DO AVISO ═══
- *
- * As deps vêm de `criarDepsDoAvisoDeAgendamento` — o mesmo transporte, o mesmo
- * `pacing_ledger` (espaçamento e teto diário do número), a mesma recusa do
- * destino que é número da organização. Dois caminhos de envio divergiriam no
- * primeiro conserto.
- *
- * ═══ E O LEMBRETE AO DONO, NA MESMA RODADA ═══
- *
- * Quem ligou `lembrar_antes` (migration 9326) recebe, pelo mesmo número, um
- * lembrete antes de cada horário, nos degraus do tipo de atendimento e com o
- * link da reunião (`lib/agenda/lembrete-ao-dono.ts`). Dez minutos é a
- * resolução: o aviso de 1 hora chega entre 60 e 50 minutos antes.
- *
- * ═══ AUDITORIA SÓ QUANDO HOUVE EFEITO ═══
- *
- * Cada resumo que SAI (ou falha em definitivo) é auditado UMA vez, dentro do
- * motor, por `agenda.aviso_whatsapp_enviado`/`_falhou`. A rodada em si não
- * escreve linha: a batida das 3h da manhã que não tinha o que fazer não é
- * mutação, e a que enviou já deixou o rastro do envio — uma segunda linha por
- * rodada seria a mesma notícia duas vezes.
- */
+/** O RESUMO DAS 7H do aviso de agendamento no WhatsApp do dono (migration 0753). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

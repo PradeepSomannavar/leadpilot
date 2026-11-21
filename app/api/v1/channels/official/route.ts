@@ -2,24 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/channels/official — estado da conexão oficial + o que colar na Meta.
  * POST /api/v1/channels/official — VALIDA a credencial e só então grava.
- *
- * O `POST` valida contra a Graph API **antes** de persistir. Gravar primeiro e
- * descobrir depois é o que faz o operador achar que conectou e só entender que não na
- * primeira mensagem que não sai — com o lead do outro lado esperando.
- *
- * O `POST` é também o caminho de VOLTA: conectar por cima de um canal oficial que
- * foi excluído RESSUSCITA a linha (`lib/channels/reactivate.ts`). Sem isso o
- * update devolvia status/credencial/número e deixava `archived_at` no lugar — e o
- * canal "conectado" ficava invisível para o webhook, para o ingest, para os
- * seletores e para o envio, todos filtrados por essa coluna.
- *
- * Ressuscitar NÃO devolve a URL de webhook antiga: a exclusão rotacionou o
- * `webhook_path_token` de propósito (é o que corta a entrega da plataforma), e a
- * volta mantém a nova. É por isso que a tela mostra o que colar na Meta depois de
- * conectar — inclusive na reconexão, onde o endereço mudou.
- *
- * O token é cifrado pelas MESMAS RPCs do resto do repo (`lib/webhooks/secrets.ts`) e
- * **nunca volta** num GET: uma vez gravado, a tela mostra que existe, não qual é.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
@@ -65,14 +47,7 @@ interface DesfechoGravado {
   meta_webhook_override_em: string | null;
 }
 
-/**
- * O desfecho do registro do webhook desta sessão, lido em consulta PRÓPRIA.
- *
- * Separado do select principal de propósito: as três colunas chegam na migration
- * 0311, e num banco sem ela o select inteiro voltaria 42703 — a tela perderia o
- * canal (conectado, número, URL) por causa de um EXTRA. Aqui a ausência só significa
- * "estado do registro indisponível".
- */
+/** O desfecho do registro do webhook desta sessão, lido em consulta PRÓPRIA. */
 async function lerDesfechoDoWebhook(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
@@ -88,30 +63,7 @@ async function lerDesfechoDoWebhook(
   return data as DesfechoGravado | null;
 }
 
-/**
- * O token de verificação que esta tela pode MOSTRAR — e de onde vem o que vale.
- *
- * Isto lia `process.env.META_WEBHOOK_VERIFY_TOKEN` direto, e a migration 0257
- * tornou a leitura errada nos dois sentidos: com o App da Meta cadastrado pela
- * tela de administração, o handshake passa a conferir o token do BANCO, e esta
- * rota seguia mostrando o do `.env` (que a Meta recusaria) ou, sem `.env`,
- * "defina no servidor" para quem já tinha configurado tudo.
- *
- * O valor do banco NÃO é devolvido: ele é mostrado uma vez, na resposta da
- * action que o gera (`app/actions/settings/updateMetaApp.ts`), e aqui quem
- * responde é o admin de UM tenant, não quem administra a instalação. O do `.env`
- * continua sendo mostrado, como sempre foi — é o mesmo valor, na mesma rota.
- *
- * Por que "o que vale é igual ao do `.env`" basta para rotular a origem como
- * `ambiente`: o token em vigor (`lib/channels/meta/app.ts`) é OU o do banco OU o
- * do `.env` — o do banco só vale com o par inteiro decifrado; fora disso vale o
- * que o `.env` tiver, até pela metade. Então a igualdade só engana num caso: o
- * token do banco coincidir com o do `.env`. E o do banco ninguém escolhe — é
- * gerado pelo servidor com 32 bytes aleatórios —, então coincidir exige alguém
- * ter COPIADO o token gerado para o `.env`. Nesse caso o rótulo erra a origem,
- * mas o valor exibido é o mesmo que já está no `.env`, que esta rota sempre
- * mostrou: não sai nada que antes não saía.
- */
+/** O token de verificação que esta tela pode MOSTRAR — e de onde vem o que vale. */
 async function tokenDeVerificacaoParaATela(): Promise<{
   verifyToken: string | null;
   verifyTokenOrigem: "ambiente" | "instalacao" | null;
@@ -132,11 +84,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   const admin = createAdminClient();
   // Canal ARQUIVADO não conta como conectado. A linha sobrevive à exclusão como
-  // âncora das FKs, e sem este filtro a tela dizia "conectado" (com a URL de
-  // webhook já rotacionada, portanto morta) para um canal que o operador acabou
-  // de excluir — e oferecia "Trocar credencial" onde deveria oferecer "Conectar".
-  // O POST, ao contrário, PRECISA enxergar a linha arquivada: é ela que ele
-  // ressuscita.
+  // âncora das FKs, e sem este filtro a tela dizia "conectado" (com a URL de …
   const consultar = () =>
     admin
       .from("channel_sessions")
@@ -161,12 +109,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // `hasToken` em vez do token: uma vez gravado, a tela mostra que EXISTE, nunca
     // qual é. Devolver o segredo para preencher o campo seria vazá-lo a cada render.
     hasToken: Boolean(data?.meta_token_encrypted),
-    /**
-     * DE ONDE veio esta conexão (#4074): `embedded_signup` ou `token_manual`.
-     * `null` = coluna ausente (banco anterior à 9328) ou valor desconhecido —
-     * a tela não rotula o que ninguém registrou. `inferida` marca as linhas
-     * anteriores à coluna, que só podiam ter nascido do formulário.
-     */
+    /** DE ONDE veio esta conexão (#4074): `embedded_signup` ou `token_manual`. */
     origem: origem?.ok
       ? { valor: origem.origem, rotulo: origem.rotulo, inferida: origem.inferida }
       : null,
@@ -183,15 +126,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
           callbackUrl: `${base}/api/v1/webhooks/meta/${data.webhook_path_token}`,
           ...(await tokenDeVerificacaoParaATela()),
           // A porta para quem PODE abrir a tela da instalação — mesma regra do
-          // link de `/admin/google` na Agenda. Para o admin de um tenant qualquer
-          // o link seria um 404; a tela diz a ele quem procurar.
+          // link de `/admin/google` na Agenda.
           configurarEm: authz.user.is_platform_admin && !authz.user.support ? "/admin/meta" : null,
           // `smb_message_echoes`: o que a empresa manda pelo app WhatsApp Business
-          // num número em coexistência. Sem coexistência a Meta não o envia, então
-          // assinar é inofensivo para quem não usa.
-          // `smb_app_state_sync`: o que a empresa faz no ENDEREÇO do app (contato
-          // criado/editado), que vira cadastro no CRM. Mesma régua: sem
-          // coexistência a Meta não envia.
+          // num número em coexistência.
           fields: [
             "messages",
             "message_template_status_update",
@@ -202,9 +140,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       : null,
     /**
      * E o que a instalação já fez SOZINHA (fatia F1): o webhook deste número está
-     * registrado na Meta ou ainda não? `registrado: false` com `erro` é estado
-     * esperado e não falha da conexão — o canal ENVIA normalmente; o que depende
-     * disto é a ENTREGA. A tela mostra o motivo e oferece tentar de novo.
+     * registrado na Meta ou ainda não? `registrado:
      */
     webhookRegistro: data
       ? {
@@ -239,10 +175,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // VALIDA ANTES DE GRAVAR — a rota não sabe com quem fala; ela pergunta se a
   // credencial presta e o canal responde.
-  //
-  // `wabaId` junto desde a fatia F1: a checagem do número sozinha aceita o par
-  // trocado (número de uma conta, id de outra), e o registro do webhook logo abaixo
-  // apontaria o override de um número que esta instalação não controla.
   const validacao = await validateMetaCredentials({
     phoneNumberId: phone_number_id,
     token,
@@ -266,9 +198,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // A busca NÃO filtra `archived_at`: um canal oficial excluído é exatamente o
-  // que este POST precisa achar para trazer de volta. Ignorá-lo criaria uma
-  // SEGUNDA linha oficial na org — e a linha velha continuaria segurando o par
-  // (org, número) na trava da 0106.
+  // que este POST precisa achar para trazer de volta.
   const buscarExistente = (colunas: string) =>
     admin
       .from("channel_sessions")
@@ -295,25 +225,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     meta_token_encrypted: cifrado,
     phone_number: validacao.displayPhoneNumber ? `+${validacao.displayPhoneNumber.replace(/\D/g, "")}` : null,
     // O nome do provedor só batiza a conexão; depois dela o nome é do operador
-    // (Renomear), e salvar a credencial de novo não o apaga. Mesma regra do
-    // `coalesce(display_name, ...)` do pareamento por QR.
+    // (Renomear), e salvar a credencial de novo não o apaga.
     display_name: existente?.display_name || (validacao.verifiedName ?? "Official channel"),
     status: "WORKING",
   };
 
   // `update` quando já existe em vez de upsert: a trava única de (org,
-  // phone_number) não serve de árbitro de `ON CONFLICT` aqui. Era DEFERRABLE
-  // (medido ao criar a sessão de teste da Fase 3b, e o Postgres recusa
-  // constraint deferível na inferência); a migration 0107 a trocou por um índice
-  // único PARCIAL (`where archived_at is null`), que só seria inferível se a
-  // cláusula repetisse o predicado — e o cliente do PostgREST não expõe isso.
-  // Mudou a razão, não a escolha.
-  //
-  // O update passa por `reactivateChannelSession` porque reconectar é
-  // ressuscitar: o mesmo patch que devolve status, credencial e número tem que
-  // devolver a linha à vida, ou o canal fica "conectado" na tela e excluído para
-  // todo o resto do sistema. Para o canal que já estava ativo é um no-op — e a
-  // auditoria de volta sai de lá, junto da ressurreição, não daqui.
+  // phone_number) não serve de árbitro de `ON CONFLICT` aqui.
   let idDaSessao: string | null = existente?.id ?? null;
   let webhookPathToken: string | null = existente?.webhook_path_token ?? null;
   let error: { message?: string | null } | null = null;
@@ -335,10 +253,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     ));
   } else {
     // `select("id, webhook_path_token")` porque o registro do webhook logo abaixo
-    // precisa dos DOIS: o id para gravar o desfecho na mesma linha, e o token porque
-    // é ele que compõe a URL que a Meta vai chamar. O INSERT não os devolve sozinho,
-    // e reler a linha por (org, provider) seria uma segunda ida ao banco pelo dado
-    // que este INSERT acabou de criar.
+    // precisa dos DOIS:
     const inserida = await admin
       .from("channel_sessions")
       .insert({
@@ -362,15 +277,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   }
 
-  // ─── DE ONDE nasceu esta conexão (#4074) ──────────────────────────────────
   // Esta rota é a porta do TOKEN COLADO À MÃO, e a origem dela é constante de
-  // código — nunca lida do corpo do request. Procedência que o cliente escolhe
-  // não é procedência: sem isso, a próxima porta (Embedded Signup) e esta
-  // ficariam indistinguíveis para a auditoria e para a tela.
-  //
-  // DEPOIS da gravação e best-effort: a coluna chega na migration 9328, e num
-  // banco anterior a ela o canal continua conectado (o desfecho vira
-  // `origemGravada: false`, não erro).
+  // código — nunca lida do corpo do request.
   const origem =
     idDaSessao !== null
       ? await registrarOrigemDaConexao(admin, {
@@ -380,14 +288,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         })
       : null;
 
-  // ─── O webhook DESTE número, registrado pela própria instalação (fatia F1) ──
   // DEPOIS de gravar, nunca antes: o GET de verificação da Meta chega no instante
-  // em que o override é registrado e procura a sessão pelo `webhook_path_token` —
-  // registrar antes de a linha existir devolveria 404 e a Meta marcaria o webhook
-  // como inválido, que é pior que não registrar.
-  //
-  // E o desfecho volta na RESPOSTA, não só no log: quem colou as credenciais precisa
-  // saber que o canal envia mas ainda não entrega, com o motivo em mãos.
+  // em que o override é registrado e procura a sessão pelo `webhook_path_token` …
   const webhook =
     idDaSessao && webhookPathToken
       ? await registrarWebhookDaSessao({

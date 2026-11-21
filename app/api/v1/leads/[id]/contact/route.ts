@@ -30,8 +30,7 @@ export async function POST(
   const user = authz.user;
   const activeOrg = authz.org;
   // O documento do titular é validado pela régua do PAÍS da organização (issue
-  // #1033): quem decide é a coluna `organizations.country`, nunca o corpo da
-  // requisição — mesma doutrina da moeda em `lib/catalogo/moeda-da-org.ts`.
+  // #1033):
   const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
 
   let input;
@@ -52,9 +51,7 @@ export async function POST(
       supabase,
       {
         organization_id: activeOrg.orgId,
-        // O PAPEL vem da SESSÃO (nunca do corpo), como na rota de contatos: no
-        // "Só os seus" é ele que dá ao Atendente a conversa do contato novo
-        // (#3479). Sem ele, a conversa nascia sem dono e sumia da Inbox.
+        // O PAPEL vem da SESSÃO (nunca do corpo), como na rota de contatos:
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,

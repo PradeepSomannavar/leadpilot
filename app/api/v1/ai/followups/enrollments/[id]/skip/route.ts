@@ -1,13 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followups/enrollments/:id/skip (manager+) — pula o passo em
- * que o follow-up está e o coloca no passo seguinte, para ser avaliado no
- * próximo tick.
- *
- * Body opcional: `{ "edge_id": "<id da saída>" }`. Um nó pode ter mais de uma
- * saída (o de classificação tem uma por classe) e escolher a de maior
- * prioridade no automático seria decidir pelo operador o rumo do atendimento —
- * com mais de um caminho, a rota devolve 422 com as opções e quem clica escolhe.
+ * que o follow-up está e o coloca no passo seguinte, para ser avaliado no …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

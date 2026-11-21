@@ -22,16 +22,7 @@ const NENHUMA = "nenhuma";
 /** O marcador das frases com número; fora do JSX porque não é prosa. */
 const N = "{n}";
 
-/**
- * A IA COM QUE AS EMPRESAS NOVAS NASCEM (migration 9096).
- *
- * Mesmo desenho dos cartões vizinhos: a escolha salva na hora, volta no erro, e
- * o registro de quem trocou fica na auditoria. O que muda é o RESUMO embaixo —
- * a tela diz o que a próxima empresa vai receber (quantas funções, quais
- * modelos, qual padrão e o que fica de fora), com a mesma regra que o gatilho do
- * banco aplica (`lib/ai/molde-de-ia.ts`). Sem ele, "Copiar a IA de <empresa>" seria
- * uma promessa que a pessoa só confere criando uma empresa de teste.
- */
+/** A IA COM QUE AS EMPRESAS NOVAS NASCEM (migration 9096). */
 export function FormularioDoMoldeDeIa({
   inicial,
   empresas,

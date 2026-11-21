@@ -35,8 +35,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Formata no SERVIDOR, com fuso fixo: no cliente, o HTML servido (fuso do
- * contêiner) e a hidratação (fuso do navegador) divergiriam. Mesmo motivo e
- * mesma escolha de `/admin/marca` e `/admin/google`.
+ * contêiner) e a hidratação (fuso do navegador) divergiriam.
  */
 function instanteLegivel(iso: string | null, tag: string): string | null {
   if (!iso) return null;
@@ -47,41 +46,7 @@ function instanteLegivel(iso: string | null, tag: string): string | null {
   });
 }
 
-/**
- * A tela onde o dono da instalação decide COMO ela se comporta, sem SSH.
- *
- * ── O defeito que ela fecha (issue #1034) ───────────────────────────────────
- *
- * As chaves que decidem o comportamento de uma instalação JÁ EM OPERAÇÃO — o
- * kill switch do orçamento de IA, a exigência de assinatura no webhook do
- * canal, o modo do portão de divulgação e a camada semântica de promessa — só
- * existiam no `.env`: quem instalou a VPS era o único que conseguia mudá-las,
- * por SSH. É a decisão de produto escondida atrás de infraestrutura.
- *
- * ── Por que `/admin`, e não `/app/settings` ─────────────────────────────────
- *
- * O objeto é a INSTALAÇÃO inteira, não uma empresa. Num revendedor que hospeda
- * várias organizações, deixar o admin de um tenant desligar o bloqueio de gasto
- * mudaria o comportamento de TODOS os clientes daquele servidor. Mesmo
- * argumento de `/admin/cadastro`, `/admin/marca` e `/admin/google` — esta tela
- * é irmã das três, e usa o mesmo `traduzir`/`_form` das irmãs.
- *
- * ── Por que `notFound()`, e não `redirect('/403')` ──────────────────────────
- *
- * Para quem não administra a instalação, esta tela não faz parte do produto. O
- * layout de `(protected)` já roda `requirePlatformAdmin()`, então o gate abaixo
- * é redundante HOJE; ele fica porque a garantia precisa ser local, e um layout
- * pode ser movido. Mesma decisão, mesma frase, de `/admin/cadastro`.
- *
- * ── Por que ela virou "Recursos opcionais" (doc 80) ─────────────────────────
- *
- * Os módulos se ligavam aqui, e a porta se chamava "Comportamento": o
- * mantenedor procurou onde ligar recursos e não achou. Agora são três blocos —
- * Módulos, Comportamento e o que Depende do servidor (só leitura, detectado
- * pelos mesmos leitores das telas de cada recurso). Os dois primeiros continuam
- * gravando pelos formulários de sempre; a lista de recursos é
- * `lib/recursos-opcionais/catalogo.ts`.
- */
+/** A tela onde o dono da instalação decide COMO ela se comporta, sem SSH. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
@@ -98,8 +63,7 @@ export default async function Page() {
     lerMoldeDeIa(admin),
   ]);
   // O molde de IA das empresas novas (migration 9096). Leitura que falhou vira
-  // "nenhum" na tela, com a lista travada: o seletor não oferece escolha sobre
-  // um estado que ninguém leu.
+  // "nenhum" na tela, com a lista travada:
   const moldeAtual = molde ?? null;
   const [empresasDoMolde, resumoDoMolde] = await Promise.all([
     molde === undefined ? Promise.resolve(null) : empresasParaMolde(admin, moldeAtual),
@@ -111,8 +75,7 @@ export default async function Page() {
   // (pelo banco): dá para desligar, e quem nunca ligou não vê interruptor que recusa.
   const escondidos = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !ligados.includes(m));
   // `telefonia: null` porque esta tela é da INSTALAÇÃO: o sinal de telefonia é
-  // por organização (o tronco salvo) e não existe um "da instalação toda" para
-  // ler. `null` é "não lido", nunca "desligado".
+  // por organização (o tronco salvo) e não existe um "da instalação toda" para …
   const fontes = { modulos: ligados, settings: null, servidor, telefonia: null };
 
   // Os módulos que NÃO se ligam por interruptor aqui (módulo de tabela, ADR-0002)

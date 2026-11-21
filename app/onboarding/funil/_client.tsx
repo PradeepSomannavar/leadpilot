@@ -12,13 +12,7 @@ import { MAX_ETAPAS, MIN_ETAPAS, type PropostaDeFunil } from "@/lib/onboarding/p
 import { PACOTES } from "@/lib/onboarding/pacotes-de-funil";
 import type { Sugestao } from "@/lib/onboarding/sugerir-funil";
 
-/**
- * O quadro proposto, editável antes de existir.
- *
- * ⚠️ O QUE SE GRAVA É O QUE ESTÁ NA TELA. A proposta viaja de volta no envio, em
- * vez de ser regerada no servidor: um modelo com temperatura devolve um quadro
- * diferente a cada chamada, e a pessoa aprovaria um texto e receberia outro.
- */
+/** O quadro proposto, editável antes de existir. */
 export function QuadroClient({
   atual,
   sugestao,
@@ -36,9 +30,7 @@ export function QuadroClient({
   const [pending, startTransition] = useTransition();
 
   // Coluna sem nome é DESCARTADA por `normalizarProposta` — e descartar em
-  // silêncio o que a pessoa acabou de acrescentar seria a falha calada clássica:
-  // ela clica em salvar, avança, e a coluna simplesmente não existe. Barrar aqui
-  // é o preço de ter o botão "Adicionar coluna".
+  // silêncio o que a pessoa acabou de acrescentar seria a falha calada clássica …
   const semNome = quadro.etapas.some((e) => !e.nome.trim());
 
   function renomear(i: number, nome: string) {
@@ -49,14 +41,7 @@ export function QuadroClient({
     setQuadro((q) => ({ ...q, etapas: q.etapas.filter((_, j) => j !== i) }));
   }
 
-  /**
-   * A coluna nova entra ANTES da primeira coluna de desfecho, não no fim.
-   *
-   * Percorrendo o wizard como dono: a IA propôs sete colunas para uma clínica e
-   * esqueceu "Confirmação da véspera" — que é etapa de trabalho, e no fim da
-   * lista ficaria depois de "Marcou consulta" e "Sumiu ou desistiu". Um quadro
-   * cuja última coluna vem depois do fechamento não é lido como funil.
-   */
+  /** A coluna nova entra ANTES da primeira coluna de desfecho, não no fim. */
   function adicionar() {
     setQuadro((q) => {
       const corte = q.etapas.findIndex((e) => e.passo === "won" || e.passo === "lost");

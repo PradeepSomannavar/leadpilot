@@ -1,34 +1,4 @@
-/**
- * GET /api/v1/metrics/funil — análise do funil (issue #1750).
- *
- * Três perguntas que o painel não respondia: quantos passam de cada etapa para
- * a seguinte, quanto tempo leva do primeiro contato ao fechamento, e de que
- * origem vêm os que fecham. A conta é `lib/metrics/funil.ts`; aqui só se lê e
- * se monta — nenhuma tabela nova, nenhum SQL em banco de produção: as
- * passagens saem das atividades `stage_changed` que o relógio de etapa já
- * grava (dependência declarada no corpo da issue).
- *
- * Escopo = a PRÓPRIA RLS, igual às rotas irmãs de métricas: leitura com o
- * client de sessão, então `crm_leads` (`fn_can_view_lead`) e
- * `crm_lead_activities` (policy que passa pelo mesmo `fn_can_view_lead`)
- * filtram sozinhos — atendente vê só os próprios negócios, gestor vê a
- * organização (spec 13, decisão G1-06e). A org vem do cookie validado, NUNCA
- * do query. Read-only ⇒ sem audit.
- *
- * CONTRA-MÉTRICA NO MESMO CORPO (doutrina `03-medida-do-proposito.md` §3.3):
- * a taxa de conversão só responde sozinha se vier junto com o custo de
- * empurrá-la — turnos até o desfecho e opt-outs. Os dois números já saem de
- * `fn_atrito_metrics` na MESMA janela, então este payload os repete em vez de
- * recalcular: mesma fonte, mesmo denominador, zero SQL novo. Se a RPC falhar,
- * a contra-métrica vem `null` com a razão escrita — nunca some e nunca vira 0.
- *
- * ─── As duas parcelas do período (fatia 2, item 1, da #3602) ────────────────
- * `valores_do_periodo` devolve "vendido único" (`value_cents`) e "recorrência
- * nova mensal" (`recurring_value_cents` dos ganhos da janela) SEPARADOS, mais a
- * contagem de negócios com recorrência. É aditivo: org que não usa recorrência
- * recebe zero nos dois e nada mais muda. Nunca existe um campo com a soma das
- * duas — a régua mora em `lib/metrics/valores-do-periodo.ts`.
- */
+/** GET /api/v1/metrics/funil — análise do funil (issue #1750). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -150,11 +120,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const orgId = activeOrg.orgId;
 
   // Seis leituras na mesma janela. A de leads vem em DOIS filtros (criados e
-  // encerrados) e o resultado é unido por id: é a base declarada do relatório,
-  // "criados OU encerrados na janela", sem depender de `.or()` com dois
-  // predicados compostos. As TRÊS de linha são paginadas (`lerPaginado`), cada
-  // uma ordenada pela coluna da própria janela e depois por `id`: sem isso o
-  // PostgREST corta em `max_rows` (1000) e devolve um pedaço arbitrário.
+  // encerrados) e o resultado é unido por id:
   const [
     leituraDeAtividades,
     leituraDeCriados,
@@ -227,10 +193,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // `stage_changed` tem DUAS grafias no repositório: as rotas de movimento
-  // gravam `from_stage_id/to_stage_id`; o agente, o handoff e a agenda gravam
-  // `{ de, para }` (lib/leads/agent-stage-sync.ts, handoff-stage-move.ts,
-  // appointment-stage-move.ts). Ler só a primeira descartava em silêncio
-  // justamente os movimentos feitos pela IA.
+  // gravam `from_stage_id/to_stage_id`;
   const atividades: AtividadeDeEtapa[] = leituraDeAtividades.linhas
     .map((a) => {
       const p = (a.payload && typeof a.payload === "object" ? a.payload : {}) as {
@@ -301,16 +264,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   const truncado =
     leituraDeAtividades.truncado || leituraDeCriados.truncado || leituraDeEncerrados.truncado;
 
-  // ─── As DUAS parcelas do período (fatia 2, item 1, da #3602) ──────────────
-  //
   // O funil somava `value_cents` (na matriz por origem) e não conhecia
-  // `recurring_value_cents`: para quem vende setup + mensalidade, o painel
-  // mostrava só o setup e a recorrência nova do mês não aparecia em número
-  // nenhum. O bloco abaixo lê os ganhos da janela — os MESMOS que a leitura de
-  // encerrados já trouxe, sem consulta nova — e devolve "vendido único" e
-  // "recorrência nova (mensal)" lado a lado. Nunca somados: cada um no seu
-  // campo, e `unico.centavos`/`recorrente_mensal.centavos` ficam `null` quando
-  // a janela mistura moedas (aí vale `por_moeda`).
+  // `recurring_value_cents`:
   const valoresDoPeriodo = separarValoresDoPeriodo({
     negocios: leituraDeEncerrados.linhas,
     janela: { from: de, to: ate },

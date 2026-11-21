@@ -30,17 +30,13 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 import { copyToClipboard } from "@/lib/clipboard";
 import { formatCents } from "@/lib/money";
 
-// ---------------------------------------------------------------------------
 // Schema (mirrors server Zod; client keeps it in sync)
-// ---------------------------------------------------------------------------
 
 const formSchema = z.object(tenantCreationFields);
 
 type FormValues = z.infer<typeof formSchema>;
 
-// ---------------------------------------------------------------------------
 // Slug helper
-// ---------------------------------------------------------------------------
 
 function slugify(value: string): string {
   return value
@@ -52,9 +48,7 @@ function slugify(value: string): string {
     .slice(0, 40);
 }
 
-// ---------------------------------------------------------------------------
 // CNPJ mask
-// ---------------------------------------------------------------------------
 
 function maskCnpj(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 14);
@@ -66,9 +60,7 @@ function maskCnpj(value: string): string {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
 }
 
-// ---------------------------------------------------------------------------
 // Form component
-// ---------------------------------------------------------------------------
 
 /** Um plano ativo de `cobranca_planos`, como o formulário o oferece. */
 export interface PlanoParaEscolher {
@@ -97,8 +89,7 @@ export function NewTenantForm({
   cobranca: { ligada: boolean; planos: readonly PlanoParaEscolher[] };
   /**
    * O molde de IA da instalação (migration 9096), quando há um: a empresa que
-   * nascer deste formulário recebe a IA dele. Dito AQUI, no momento de criar,
-   * e não só em Recursos opcionais — é aqui que a pessoa decide criar.
+   * nascer deste formulário recebe a IA dele.
    */
   moldeDeIa?: { nome: string } | null;
   /** Módulo `agencias` (doc 321). Desligado, o bloco some e o pedido não leva `agencia`. */

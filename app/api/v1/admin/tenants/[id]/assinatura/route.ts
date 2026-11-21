@@ -1,22 +1,6 @@
 /**
  * /api/v1/admin/tenants/[id]/assinatura — o dono da instalação decide se esta
  * empresa paga, e por qual plano (spec da cobrança do revendedor §7g).
- *
- *  - POST {plano_id}: empresa sem linha (isenta) passa a pagar → linha `trial`
- *    com os dias do plano. Linha existente → 409 `state_conflict`.
- *  - PATCH {plano_id}: troca de plano pelo MESMO caminho da empresa
- *    (`lib/cobranca/troca.ts`, §7e): em teste grátis vale na hora; depois do
- *    teste, com provedor, fica agendada para a próxima cobrança paga.
- *  - DELETE: torna isenta. Linha SEM provedor → apagada. Linha COM provedor →
- *    só depois de `lerSituacao` mostrar zero assinaturas vivas (senão 409
- *    `assinatura_viva_no_provedor`; leitura que falha → 503, nada apagado). O
- *    filtro do DELETE repete o que foi lido: um checkout concorrente não é
- *    apagado por baixo. A suspensão por cobrança sai junto.
- *
- * Nenhuma grava `vencida_desde`, e só o POST grava `estado`/`trial_ate` (no
- * nascimento): quem os escreve depois é `sincronizar` e a régua (§3.2).
- * Todas: escrita de platform admin, 404 com a chave desligada, audit;
- * `organization_id` só do PATH.
  */
 import { type NextRequest, type NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -49,10 +33,7 @@ type Aberta = { admin: SupabaseClient; ator: string; tenantId: string; requestId
 
 /**
  * O portão das três depois do acompanhamento: escrita de platform admin, chave,
- * id. Mora NESTE arquivo para a cerca `admin-escrita-exige-scope-full` ver a
- * chamada. O `requireSupportWrite` fica no corpo de cada handler, antes deste
- * portão: a cerca `suporte-cobertura-de-efeitos` lê o corpo do handler, não o
- * de quem ele chama.
+ * id.
  */
 async function abrir({ params }: Rota): Promise<Aberta | { resposta: NextResponse<ApiError> }> {
   const { id: tenantId } = await params;

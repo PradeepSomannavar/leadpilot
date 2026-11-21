@@ -55,9 +55,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // value_cents do lead NÃO muda aqui (spec §16.2 — negócio perdido guarda
-  // quanto valia; zerar apagaria o histórico de quanto se deixou na mesa).
-  // D10: proposta órfã (negócio apagado, `lead_id` nulo) decide normalmente —
-  // só não há negócio para registrar atividade nele.
+  // quanto valia;
   if (proposta.lead_id) {
     await emitLeadActivity(supabase, {
       organizationId: authz.org.orgId,
@@ -75,11 +73,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // N2 — a decisão resolve a proposta: o retorno automático agendado no envio
-  // não é mais necessário. Best-effort de verdade (achado Importante da
-  // revisão final da C3b+E1): a decisão JÁ foi gravada no UPDATE acima — um erro
-  // de banco aqui (instabilidade ao cancelar) não pode virar 500 nem comer a
-  // auditoria abaixo, senão a tela mostra erro para uma decisão que já vale,
-  // e um retry recebe 409 (status já não é mais 'enviada').
+  // não é mais necessário.
   if ((proposta as { retorno_id: string | null }).retorno_id) {
     try {
       await cancelaRetornoNoCrm(

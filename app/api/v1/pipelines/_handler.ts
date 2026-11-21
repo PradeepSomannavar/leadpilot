@@ -1,10 +1,4 @@
-/**
- * Core handlers para /api/v1/pipelines.
- *
- * Não há Route Handler REST para list pipelines no MVP — pipelines são
- * carregados em Server Components via cookie session. Este handler existe
- * para o MCP server (S-13.04) ler pipelines como uma tool de leitura.
- */
+/** Core handlers para /api/v1/pipelines. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -37,17 +31,7 @@ export async function listPipelinesHandler(
   q: ListPipelinesQuery = {},
 ): Promise<{ pipelines: PipelineRow[] }> {
   // ⚠️ O FILTRO DE ORGANIZAÇÃO É O QUE SEPARA OS TENANTS AQUI, e ele faltava.
-  // O `ctx.organization_id` chegava e não era usado: quem tem UMA organização não
-  // notava (a RLS já limitava), mas o produto é multi-tenant e um usuário pode ser
-  // membro de várias — aí a policy autoriza TODAS e a lista vinha misturada, sem
-  // dizer de quem era cada funil. Medido em QA: o manager da `e2e-test-org`, com
-  // ela ativa, recebeu como primeiro item um funil da `e2e-segunda-org`; a tela de
-  // entradas automáticas oferece essa lista para escolher o destino dos contatos.
-  //
-  // A tool MCP já se defendia filtrando o RESULTADO em JS (`lib/mcp/tools/pipelines.ts`)
-  // — o remendo estava no chamador, e o outro chamador não o tinha. Filtrar aqui
-  // é a correção na origem; a defesa em profundidade da tool fica redundante e
-  // inofensiva, que é como defesa em profundidade deve ficar.
+  // O `ctx.organization_id` chegava e não era usado:
   let query = supabase
     .from("crm_pipelines")
     .select(

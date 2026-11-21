@@ -26,27 +26,9 @@ import {
 } from "@/lib/plataformas-de-anuncio/meta/tabela-de-campanhas";
 import type { LinhaDeCampanha } from "@/lib/plataformas-de-anuncio/types";
 
-/**
- * As 16 colunas.
- *
- * ─── A regra que atravessa o arquivo inteiro: ausência vira "—" ─────────────
- *
- * Nenhum `?? 0` aqui. Campanha que não veiculou volta da plataforma sem `cpm`,
- * sem `ctr` e sem `cpc`, e campanha sem vídeo volta sem as métricas de vídeo —
- * quatro das sete campanhas da conta sondada estavam no primeiro caso. Escrever
- * "0,00%" onde não houve medição é uma afirmação falsa com aparência de dado, e
- * quem lê não tem como distinguir de um zero real. "—" é a verdade e não custa
- * nada.
- */
+/** As 16 colunas. */
 
-/**
- * `effective_status` → português.
- *
- * O vocabulário é da plataforma e vale a pena traduzir por inteiro: os valores
- * compostos (`CAMPAIGN_PAUSED`, `ADSET_PAUSED`) são justamente os que explicam
- * por que uma campanha "ativa" não está entregando, que é a pergunta que traz
- * alguém a esta tela.
- */
+/** `effective_status` → português. */
 const ESTADO_LEGIVEL: Record<string, string> = {
   ACTIVE: "Active",
   PAUSED: "Paused",
@@ -92,13 +74,7 @@ function Percentual({
 }: {
   valor: number | null;
   casas?: number;
-  /**
-   * Por que a célula está vazia, quando ela está vazia por FALTA e não por zero.
-   *
-   * Vem da ressalva da leitura (`avisos` da resposta): "—" sozinho não separa
-   * "a plataforma não devolveu esta métrica" de "esta campanha não mediu", e é
-   * essa diferença que muda a ação de quem opera.
-   */
+  /** Por que a célula está vazia, quando ela está vazia por FALTA e não por zero. */
   titulo?: string;
 }) {
   if (valor === null)
@@ -120,22 +96,9 @@ function Percentual({
 
 interface Props {
   linhas: LinhaDeCampanha[];
-  /**
-   * A moeda da CONTA, não a da instalação.
-   *
-   * Um token pode alcançar conta em USD e conta em BRL ao mesmo tempo. Formatar
-   * tudo em real mostraria "R$ 364,63" para um gasto que foi em dólar — número
-   * errado com aparência de certo, que é o pior erro possível numa tela de
-   * custo. Vem de `/me/adaccounts`, por conta.
-   */
+  /** A moeda da CONTA, não a da instalação. */
   moeda: string;
-  /**
-   * Ressalvas da leitura, como a rota as devolve (`avisos`).
-   *
-   * Hoje só a coluna do Connect rate usa isto: quando a plataforma recusa os
-   * campos da métrica, o número é AUSENTE (não zero) e a célula precisa dizer
-   * isso no hover, em vez de mostrar um "—" mudo que parece medição faltando.
-   */
+  /** Ressalvas da leitura, como a rota as devolve (`avisos`). */
   avisos?: string[];
 }
 
@@ -145,14 +108,7 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
 
   /**
    * A ordenação é ESCOLHA DE LEITURA, não dado: mora no componente e não
-   * atravessa a requisição. Quem lembra dela é o NAVEGADOR (#4480), pelo mesmo
-   * `localStorage` do grupo fechado do menu — coluna de preferência no servidor
-   * ficou fora do escopo da issue.
-   *
-   * A leitura é num `useEffect`, nunca no inicializador do estado: no servidor
-   * não há `localStorage`, e ler na inicialização faria o HTML servido divergir
-   * do primeiro render do cliente (erro de hidratação). Antes do efeito vale
-   * `ORDEM_PADRAO`, que é também a ordem em que `linhas` já chega.
+   * atravessa a requisição.
    */
   const [criterio, setCriterio] = useState<CriterioDeOrdenacao>(ORDEM_PADRAO);
   useEffect(() => {
@@ -166,8 +122,7 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
 
   /**
    * "Só ativas" (#4412) recorta a lista JÁ ORDENADA: o filtro não mexe na
-   * ordem, então marcar a caixa mantém o que o seletor escolheu. Desmarcada por
-   * padrão, e sem memória entre visitas — guardar a escolha é outra fatia.
+   * ordem, então marcar a caixa mantém o que o seletor escolheu.
    */
   const [soAtivas, setSoAtivas] = useState(false);
   const linhasVisiveis = useMemo(
@@ -183,8 +138,7 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
 
   /**
    * A ressalva da leitura, quando existe: é o `title` do "—" da coluna do
-   * Connect rate. Sem ela, "não veio da plataforma" e "mediu zero" ficam
-   * idênticos na tela — e o erro invisível é pior que o visível.
+   * Connect rate.
    */
   const ressalvaDoConnectRate = avisos?.length ? avisos.join(" ") : undefined;
 
@@ -212,15 +166,6 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
   /**
    * O `start_time` da plataforma (`2026-08-14T00:00:00-0300`) → "dd/MM/yyyy", no
    * idioma de quem lê.
-   *
-   * O DIA vem do próprio texto, não do instante: a plataforma escreve a hora no
-   * fuso da CONTA de anúncios, e é nesse fuso que o Gerenciador mostra a data.
-   * Converter para o fuso do navegador faria a campanha que começou à meia-noite
-   * de São Paulo aparecer na véspera para quem abre a tela de outro fuso.
-   *
-   * Texto que não começa por uma data de calendário válida vira "—", como nas
-   * outras colunas — e nunca chega ao `format`, que LANÇA com data inválida e
-   * derrubaria a tabela inteira por causa de uma célula.
    */
   const inicio = (valor: string | null) => {
     const traco = <span className="text-muted-foreground">{TRACO}</span>;
@@ -293,11 +238,7 @@ export function TabelaDeCampanhas({ linhas, moeda, avisos }: Props) {
         a página segue parada, que é o combinado do produto para conteúdo largo.
       */}
       {linhasVisiveis.length === 0 ? (
-        /*
-          O filtro esvaziou a tabela, mas a conta TEM campanhas no período: a
-          frase diz isso, para ninguém confundir com conta vazia — e os controles
-          seguem acima, para desmarcar a caixa ali mesmo.
-        */
+        /* O filtro esvaziou a tabela, mas a conta TEM campanhas no período: */
         <p className="rounded-md border p-4 text-sm text-muted-foreground">
           {t("No active campaign in this period.")}
         </p>

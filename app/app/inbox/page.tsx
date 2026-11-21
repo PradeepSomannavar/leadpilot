@@ -23,9 +23,7 @@ export default async function InboxPage({
   if (!activeOrg) {
     const idioma = user.idioma;
     // As duas saídas que a frase anterior oferecia — "aceite um convite" e
-    // "contate o admin" — não existem para quem INSTALOU o sistema: não há
-    // convite e o admin é ele. Este é o estado terminal do primeiro acesso que
-    // falhou, e o link é a única porta para fora dele.
+    // "contate o admin" — não existem para quem INSTALOU o sistema:
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-center text-sm text-muted-foreground">
         <p>
@@ -42,22 +40,12 @@ export default async function InboxPage({
   }
   const { id, rascunho } = await searchParams;
   // A preferência do painel do contato recolhido é lida AQUI, no servidor, pelo
-  // mesmo motivo do `sidebar_collapsed` (`app/app/layout.tsx`): sem isto o
-  // primeiro render traz o painel aberto e a grade só se ajusta depois da
-  // hidratação — a conversa nasce estreita e pula para larga.
+  // mesmo motivo do `sidebar_collapsed` (`app/app/layout.tsx`):
   const painelRecolhido = (await cookies()).get("inbox_painel_recolhido")?.value === "1";
-  // A LATERAL DESTA PESSOA (#3008): quais módulos e em que ordem. Vem do
-  // metadata da própria pessoa, lido no servidor pela mesma razão do recolhido
-  // acima — a lateral não pode nascer completa e "pular" para a escolhida
-  // depois da hidratação. Sem preferência gravada (o caso comum), devolve o
-  // padrão do produto, que é exatamente a lateral de hoje.
+  // A LATERAL DESTA PESSOA (#3008): quais módulos e em que ordem.
   const { modulos: modulosDaLateral } = await carregarModulosDaLateral();
   // ?rascunho= é a ponta da caixa de entrada da issue #1611: o texto mora no
-  // servidor, e a URL só carrega o ID. Aqui a leitura acontece com a SESSÃO do
-  // atendente (RLS), então um rascunho de outra organização vira
-  // "não encontrado" por construção. Os três recusos (outra conversa, já usado,
-  // vencido) viram aviso — a issue pede a conversa abrindo "sem texto e com
-  // aviso", e silenciar faria o atendente achar que o texto nunca existiu.
+  // servidor, e a URL só carrega o ID.
   let avisoDeRascunho: AvisoDeRascunho | null = null;
   if (rascunho && id) {
     const db = await createClient();

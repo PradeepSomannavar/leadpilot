@@ -6,11 +6,7 @@ import { leituraAtrasada, type DadosDaVisaoGeral, type PassoDoChecklist } from "
 import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/**
- * No topo de /admin/cobranca, em TODAS as abas, enquanto a chave é de teste: o
- * leigo que terminou os passos em teste acha que acabou, e a Stripe recusa
- * cartão real em modo de teste — as empresas não pagariam e seriam suspensas.
- */
+/** No topo de /admin/cobranca, em TODAS as abas, enquanto a chave é de teste: */
 export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idioma: Idioma }) {
   if (modo !== "teste") return null;
   return (
@@ -25,8 +21,7 @@ export function FaixaDoModoDeTeste({ modo, idioma }: { modo: string | null; idio
 
 /**
  * A Visão geral (spec §7a, §9): o que falta até a primeira cobrança, se a
- * cobrança está viva, e o que é problema do dono. Sem hooks: desenhada pelo
- * servidor, no idioma de quem abriu.
+ * cobrança está viva, e o que é problema do dono. Sem hooks:
  */
 export function VisaoGeral({
   dados,

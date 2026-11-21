@@ -1,23 +1,6 @@
 "use server";
 
-/**
- * LIGAR OU DESLIGAR A ENTRADA AUTOMÁTICA NO FUNIL (#3603, fatia 1).
- *
- * Um interruptor: `{ ativa }`. O que ele liga e como é lido estão em
- * `lib/schemas/settings.ts` (`entradaAutomaticaNoFunilDeclarada`); quem APLICA é
- * `lib/leads/entrada-automatica-no-funil.ts`. O destino do card NÃO é escolhido
- * aqui — é o mesmo da entrada (opção (a), decidida na thread do #3616).
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirAiDecideDaEmpresa` e `definirVendaPeloCanal`: pelo client de sessão, o
- * UPDATE de um admin de tenant em `organizations` casa ZERO linhas e o PostgREST
- * devolve sucesso — a tela diria "salvo" e nada teria sido gravado. O id vem de
- * `resolveActiveOrg`, nunca de argumento.
- *
- * ⚠️ `settings` é jsonb COMPARTILHADO: ler, mesclar no nível da chave e gravar.
- * Um `update({ settings: { entrada_automatica_no_funil } })` ingênuo apagaria
- * `branding`, `conversions`, `crm` e o resto em silêncio.
- */
+/** LIGAR OU DESLIGAR A ENTRADA AUTOMÁTICA NO FUNIL (#3603, fatia 1). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

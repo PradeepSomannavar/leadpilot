@@ -12,9 +12,7 @@ import { CanvasDaAutomacao } from "./CanvasDaAutomacao";
 
 /**
  * O designer de automações (fase 1): abre uma automação gravada — ou uma nova,
- * com `id = "nova"` — no canvas. Lê da MESMA lista que a aba Automações usa
- * (`useAutomationRules`), então não há rota nova na API, e grava pelas mesmas
- * mutações do editor em lista.
+ * com `id = "nova"` — no canvas.
  */
 export function DesignerDeAutomacao({ id }: { id: string }) {
   const t = useT();

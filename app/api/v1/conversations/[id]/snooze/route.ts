@@ -2,16 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST   /api/v1/conversations/[id]/snooze — define lembrete ("avise se o lead não responder em X h").
  * DELETE /api/v1/conversations/[id]/snooze — cancela o lembrete ativo.
- *
- * Reabertura + aviso interno no vencimento é responsabilidade do cron
- * `snooze-watcher` — nada é enviado ao cliente aqui.
- *
- * `.eq("organization_id", org.orgId)` é defesa extra; a RLS
- * `conversations_tenant_isolation_all` já cobre o UPDATE por membro da org.
- * `.select("id").maybeSingle()` confirma que a linha existia e era escrevível —
- * sem isso, um UPDATE barrado pela RLS afeta 0 linhas mas ainda retornaria
- * sucesso + audit falso (mutação que não ocorreu). Mesma lição do DELETE de
- * message-templates.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

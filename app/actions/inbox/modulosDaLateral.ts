@@ -1,20 +1,6 @@
 "use server";
 
-/**
- * GRAVAR E LER A LATERAL DO INBOX DE CADA PESSOA (#3008) — as duas metades.
- *
- * A preferência mora no `raw_user_meta_data` do próprio usuário, e não numa
- * tabela: é a MESMA casa das outras escolhas que a pessoa faz sobre o próprio
- * produto (`lembretes_de_tarefa` do #2529, `locale` e `timezone` do perfil).
- * Cada uma grava a dela com a própria sessão (`updateUser`), ninguém lê a de
- * ninguém, e não há migration — nem RLS nova, nem GRANT novo.
- *
- * `updateUser` faz merge por chave de TOPO: o resto do metadata (nome, idioma,
- * avatar, lembretes) não é tocado. O que se regrava inteiro é o valor desta
- * chave — a lista completa, já normalizada por `normalizarModulos`, porque a
- * lista é a única fonte da ordem e um recorte parcial voltaria a esconder
- * módulos que a pessoa não desligou.
- */
+/** GRAVAR E LER A LATERAL DO INBOX DE CADA PESSOA (#3008) — as duas metades. */
 
 import { revalidatePath } from "next/cache";
 
@@ -55,8 +41,7 @@ export async function salvarModulosDaLateral(
   if (supportWriteError(authUser.support)) return { ok: false, erro: "somente_leitura" };
 
   // Normaliza ANTES de gravar: a mesma régua da leitura. Assim o metadata
-  // guarda sempre a lista completa, com os ids que faltaram no fim — e um
-  // cliente que mande só os visíveis não apaga a ordem dos escondidos.
+  // guarda sempre a lista completa, com os ids que faltaram no fim — e um …
   const modulos = normalizarModulos(parsed.data);
 
   const supabase = await createClient();
@@ -80,8 +65,7 @@ export async function salvarModulosDaLateral(
     resourceType: "user",
     resourceId: authUser.id,
     // A ORDEM e a VISIBILIDADE, não o metadata inteiro: são elas que respondem
-    // "por que a tela desta pessoa parece diferente" sem arrastar nome, idioma
-    // nem telefone para o histórico legível por quem administra a instalação.
+    // "por que a tela desta pessoa parece diferente" sem arrastar nome, idioma …
     metadata: {
       visiveis: modulos.filter((m) => m.visivel).map((m) => m.id),
       escondidos: modulos.filter((m) => !m.visivel).map((m) => m.id),
@@ -95,14 +79,7 @@ export async function salvarModulosDaLateral(
   return { ok: true, modulos };
 }
 
-/**
- * O que a lateral desenha ao abrir — a preferência gravada, já normalizada.
- *
- * Lê com a sessão da pessoa (`getUser`), e não com `service_role`: a
- * preferência é dela, e a RLS do próprio auth basta. Sem sessão devolve o
- * padrão, como `carregarTaskReminderPrefs` faz — a tela precisa desenhar
- * alguma coisa, e o padrão é a lateral de hoje.
- */
+/** O que a lateral desenha ao abrir — a preferência gravada, já normalizada. */
 export async function carregarModulosDaLateral(): Promise<{
   ok: boolean;
   modulos: ModuloDaLateral[];

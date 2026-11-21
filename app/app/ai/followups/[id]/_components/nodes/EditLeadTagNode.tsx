@@ -9,8 +9,7 @@ import { NodeCard } from "./NodeCard";
 
 /**
  * O nó `edit_lead_tag` no canvas (#2065) — "editar lead (tag)", a fatia de
- * edição que entra neste PR. "Informação" e "disparar campanha" ficaram de fora
- * e são o passo seguinte da issue.
+ * edição que entra neste PR.
  */
 export function EditLeadTagNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();

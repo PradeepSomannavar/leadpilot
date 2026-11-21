@@ -7,19 +7,7 @@ import { DossieDoFollowup } from "./_components/DossieDoFollowup";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O dossiê de UM follow-up.
- *
- * Rota própria e não painel lateral: é o endereço que se manda para um colega
- * ("olha o que aconteceu com este lead"), e sobrevive ao F5 no meio de uma
- * intervenção. A porta é a linha da fila (`/app/ai/followups`, aba Fila) — como
- * toda tela de detalhe deste app, ela não entra em `lib/navigation/registry.ts`,
- * e `tests/unit/navegacao-completude.test.ts` não a cobra porque o segmento é
- * `[id]`: menu para um enrollment específico não existe.
- *
- * Leitura é de qualquer membro (a fila também é); intervir é `manager+`, e o
- * gate real está em cada rota — o `canWrite` daqui só decide o que aparece.
- */
+/** O dossiê de UM follow-up. */
 export default async function DossieDoFollowupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireAuth();

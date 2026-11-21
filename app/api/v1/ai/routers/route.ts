@@ -2,11 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/routers — lista routers da org (agent+), com member_count.
  * POST /api/v1/ai/routers — cria router (admin), audit `ai.router_created`.
- *
- * Intent Router (Fase 3 do épico harness — spec 2026-07-23, migration 0085).
- * organization_id vem SEMPRE da sessão/token — nunca do body. Unique parcial
- * index (channel_session_id where is_active) garante 1 router ativo por sessão
- * — violação vira 409 tratado, não 500 cru.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -35,9 +30,7 @@ const createRouterSchema = z.object({
     "context_message_count must be an integer between 0 and 16"),
 });
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -45,10 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     resource: "ai_routers",
     role: "agent",
-    // Roteador é configuração de IA (decide qual agente responde): pelo token
-    // vale a regra de #2194 — escopo próprio `config:*` com token de admin, e
-    // token já emitido não ganha poder novo. Inclui a lista, que expõe
-    // channel_session_id e fallback_agent_id.
+    // Roteador é configuração de IA (decide qual agente responde):
     scope: "config:read",
     tokenRole: "admin",
   });
@@ -84,9 +74,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok({ routers: result }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // POST
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -127,14 +115,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
 
   // Arquivado não é destino válido — a linha só sobrevive por causa das FKs.
-  //
-  // Tolerante à coluna ausente, e o erro NÃO vira 404. Esta consulta produziu o
-  // 404 mais enganoso do produto: num banco sem a migration 0106 o PostgREST
-  // devolve 42703, `data` vem null, e descartar o `error` transformava "a
-  // consulta falhou" em "esse número não é seu" — sobre um número WORKING que a
-  // tela ao lado listava. O usuário só podia concluir que o CRM tinha perdido o
-  // canal dele. Falhar aberto na informação: se não deu para verificar, dizemos
-  // que não deu, em vez de afirmar a ausência (ver lib/channels/archived).
   const base = () =>
     admin
       .from("channel_sessions")

@@ -89,8 +89,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // O PATCH parcial (só o gatilho, ou só as ações) monta o laço de #1528 pela
-  // porta do lado: o schema só o vê quando os dois vêm juntos. Desligar a regra
-  // (só `is_active`) nunca é barrado.
+  // porta do lado: o schema só o vê quando os dois vêm juntos.
   const gravada = existing as { trigger_event: string; actions: { type: string }[] | null };
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.actions !== undefined) &&
@@ -102,17 +101,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("invalid_request", t(MENSAGEM_DO_LACO_DE_LEAD), 400, { requestId });
   }
 
-  // ── A ETAPA DE PERDA EXIGE MOTIVO — RECUSADA NO CADASTRO (#4297) ───────────
-  //
   // Mesma régua do POST, e só quando o PATCH TRAZ ações: regra antiga que
-  // aponta para a etapa de perda sem motivo continua sendo salva quando o que
-  // muda é o nome ou o interruptor — ela é que falha em execução, com o código
-  // real no recibo (`lost_reason_required`). Regravar as ações é o momento de
-  // exigir o campo.
-  //
-  // Depois do laço do #1528 de propósito: aquele veto é estrutural e não custa
-  // banco, este custa uma leitura de `crm_stages` — e o que fecha a regra antes
-  // já respondeu.
+  // aponta para a etapa de perda sem motivo continua sendo salva quando o que …
   if (parsed.data.actions !== undefined) {
     const etapasDaRegra = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
     if ("erro" in etapasDaRegra) return fail("internal_error", etapasDaRegra.erro, 500, { requestId });
@@ -128,10 +118,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // A condição `campo_alterado` (#1749) lê `event.fields`, que só o gatilho de
-  // "negócio alterado" carrega. O schema da criação cobra o par inteiro; aqui é
-  // o par MESCLADO — no PATCH parcial (só o gatilho, ou só as condições) o
-  // schema não vê os dois lados, e trocar `lead.updated` por outro gatilho
-  // deixaria a condição gravada e a regra decorativa, sem erro nenhum.
+  // "negócio alterado" carrega. O schema da criação cobra o par inteiro;
   const condicoesGravadas = (existing as { conditions?: Conditions | null }).conditions ?? undefined;
   if (
     (parsed.data.trigger_event !== undefined || parsed.data.conditions !== undefined) &&
@@ -144,8 +131,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Gatilho por data num campo do contato (#2791) nunca dispara: a regra que
-  // chega assim — pela API, ou antiga sendo regravada ou religada — é recusada.
-  // Desligar e renomear não passam por aqui.
+  // chega assim — pela API, ou antiga sendo regravada ou religada — é recusada. …
   if (
     parsed.data.trigger_event !== undefined ||
     parsed.data.trigger_config !== undefined ||
@@ -164,10 +150,6 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041);
-  // secret_enc existente (round-trip do editor) passa intacto.
-  // A autoria vai junto de TODA escrita, pelo mesmo helper que o agente usa: uma
-  // regra ligada é o estado mais perigoso do sistema, e a tela precisa dizer
-  // quem a ligou (migration 0101).
   const patch: Record<string, unknown> = {
     ...parsed.data,
     updated_at: new Date().toISOString(),

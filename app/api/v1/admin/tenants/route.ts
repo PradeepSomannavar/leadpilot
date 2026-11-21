@@ -12,13 +12,7 @@ import { lerPlano } from "@/lib/cobranca/dono";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { querySchema, listarTenants } from "./_lista";
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/tenants
-//
-// `querySchema`, os cursores e o `WHERE` moram em `_lista.ts`: é o MESMO
-// leitor que `export/route.ts` usa, para exportar devolver o que a tela mostra
-// (issue #2777). Ver o cabeçalho de lá.
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -72,9 +66,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// ---------------------------------------------------------------------------
 // POST /api/v1/admin/tenants
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
   const supportDenied = await requireSupportWrite();
@@ -110,9 +102,7 @@ export async function POST(req: NextRequest) {
 
   const admin = createAdminClient();
   // Spec da cobrança §2.1/§9 (D-2): com a cobrança ligada, o dono escolhe um
-  // plano de cobrança (ou nenhum: isenta) e o rótulo antigo `settings.plan`
-  // deixa de ser gravado. Desligada, tudo segue como antes, e `plano_id` é
-  // recusado aqui, com nome (a função SQL também o recusa).
+  // plano de cobrança (ou nenhum:
   const cobrancaLigada = await moduloLigado(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
     const plano = cobrancaLigada ? await lerPlano(admin, parsed.data.plano_id) : null;
@@ -143,8 +133,7 @@ export async function POST(req: NextRequest) {
   });
   if (error) {
     // Corrida: a chave desligou ou o plano foi arquivado entre a leitura acima e
-    // a função (Task 5 levanta 22023 com a mensagem). Sem isto, o 22023 caía no
-    // "slug já existe" abaixo.
+    // a função (Task 5 levanta 22023 com a mensagem).
     if (error.code === "22023" && /cobranca_desligada|plano_invalido/.test(error.message ?? "")) {
       const desligou = (error.message ?? "").includes("cobranca_desligada");
       return fail(

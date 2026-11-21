@@ -26,9 +26,6 @@ export default async function OrgMemoryPage() {
   const supabase = await createClient();
 
   // #4171 — as QUATRO leituras abaixo descartavam o `error` no destructuring:
-  // com o banco fora do ar, a tela mostrava a mesma coisa que "não existe nada
-  // publicado" ("Nenhuma versão publicada ainda"), escondendo memória que os
-  // agentes seguiam usando. Cada falha agora vira estado próprio.
   const { data: pointer, error: erroDoPonteiro } = await supabase
     .from("org_memory_pointers")
     .select("version_id")

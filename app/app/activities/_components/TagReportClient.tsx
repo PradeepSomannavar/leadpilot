@@ -25,23 +25,12 @@ import { useTagReport } from "@/hooks/reports/useTagReport";
 import { esperaLegivel, type LinhaDeEtiqueta } from "@/lib/reports/etiquetas";
 import { Tag } from "@/lib/ui/icons";
 
-/**
- * A PERGUNTA: qual assunto ocupou a operação neste período.
- *
- * Mesmo desenho de estados da aba Atividades (carregando, erro, vazio) — duas
- * abas com dois vocabulários de "sem dado" seriam a mesma tela contada em duas
- * línguas. Nada aqui recalcula: volume, desfecho, espera e `fatia` vêm todos da
- * rota (#1888), que já declarou o denominador.
- *
- * Sem CSV na primeira versão: o corpo da #1891 diz "não medido", então é
- * decisão de produto pendente, não código faltando.
- */
+/** A PERGUNTA: qual assunto ocupou a operação neste período. */
 const PERIODOS = [7, 30, 90] as const;
 
 /**
  * Célula de número que, no celular, vira "Rótulo valor" dentro do cartão da
- * etiqueta: o cabeçalho some abaixo de `md` e o rótulo vem do `data-rotulo`.
- * Só classes `max-md:` — no computador é a tabela de sempre.
+ * etiqueta:
  */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
@@ -89,9 +78,7 @@ export function TagReportClient() {
 
   if (sem_dados) {
     // Duas ausências, ditas pela rota: sem etiqueta em uso é vocabulário que
-    // ninguém escreveu; sem conversa etiquetada é período que não teve fio.
-    // Só o motivo escolhe a frase — adivinhar pelo tamanho da lista mentiria
-    // num dos dois casos.
+    // ninguém escreveu;
     return (
       <div className="flex flex-col gap-6">
         {seletor}

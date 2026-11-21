@@ -1,25 +1,6 @@
 /**
  * GET /api/v1/plataformas-de-anuncio/google/callback — a volta do
  * consentimento do Google Ads.
- *
- * Confere o `state`, troca o código por tokens, cifra e grava só o refresh
- * token. Irmã de `app/api/v1/agenda/google/callback/route.ts`, mais enxuta:
- * não há escopo opcional para conferir (um só, obrigatório) e
- * não há descoberta de conta primária — a conta e a ação de conversão são
- * digitadas à mão na tela, depois deste passo.
- *
- * É retorno de NAVEGADOR: todo desfecho volta para
- * `/app/settings/conversoes` com `?erro=<código>` ou `?ok=1`, nunca JSON.
- *
- * ─── A ORDEM DOS PASSOS É CONTRATO — mesma disciplina do irmão ────────────
- * 1. `error` na query ANTES de tudo: "Cancelar" não é falha.
- * 2. `state` ANTES do `code`: sem organização não há o que auditar.
- *    Depois dele, o cookie de vínculo (o navegador que volta é o que saiu) e,
- *    só então, a régua de suporte e a queima do nonce.
- * 3. troca do código DEPOIS da verificação do `state`: nunca gasta o `code`
- *    (uso único) antes de saber que o retorno é legítimo.
- * 4. cifra ANTES do upsert: gravar o refresh token em claro por um instante
- *    é gravá-lo em claro.
  */
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -100,11 +81,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
 
   // O retorno vale UMA vez: o nonce do `state` é queimado ANTES da troca, na
-  // mesma tabela e pela mesma razão do callback do Google Agenda
-  // (`app/api/v1/agenda/google/callback/route.ts`). Antes da troca porque o
-  // `code` do Google é de uso único: queimar depois o gastaria antes de saber
-  // que o `state` era repetido. Qualquer erro recusa, não só o `23505`: sem
-  // gravar não há uso único a garantir.
+  // mesma tabela e pela mesma razão do callback do Google Agenda …
   const { error: erroDoNonce } = await admin.from("calendar_oauth_nonces").insert({
     nonce: estado.nonce,
     organization_id: estado.organizationId,
@@ -125,8 +102,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
   if (!leitura.token.refresh_token) {
     // Reconexão sem `prompt=consent` ter funcionado (extremamente raro, já que
-    // sempre pedimos): sem refresh token não há o que gravar — a conexão
-    // funcionaria por uma hora e morreria calada.
+    // sempre pedimos):
     return voltar(base, { erro: "sem_refresh_token" }, req);
   }
 

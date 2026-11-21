@@ -19,23 +19,7 @@ import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";
 import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import type { ConfigOf } from "./shared";
 
-/**
- * O nó `move_lead` (#2065) — escolher para qual etapa o card vai.
- *
- * A etapa é ESCOLHIDA, nunca digitada (a mesma decisão do `ValorDeEtapa` da
- * condição): o motor grava `stage_id` e o `moveLeadHandler` compara ids — texto
- * digitado nunca casa. O seletor é o mesmo do construtor (funis agrupados, uma
- * leitura só via `EtapasDoFluxoProvider`), e o candidato só vira nó vivo quando
- * passa no `moveLeadConfigSchema`.
- *
- * Destino em etapa de perda exige o motivo da perda no próprio bloco: sem ele
- * o publish recusa (`motivo_da_perda_ausente`), porque o motor seria recusado
- * com 422 e o fluxo seguiria como se o card tivesse andado. As opções são as
- * MESMAS da janela "Marcar como perdido" do quadro (canônicos + motivos do
- * funil) — nada de segunda lista. Trocar de etapa descarta o motivo que não
- * está nas opções do funil de destino, para não guardar um motivo que o
- * publish recusaria (`motivo_da_perda_invalido`).
- */
+/** O nó `move_lead` (#2065) — escolher para qual etapa o card vai. */
 export function MoveLeadForm({
   config,
   onChange,
@@ -63,8 +47,6 @@ export function MoveLeadForm({
           const destino = etapas.find((e) => e.stageId === stageId);
           const motivoMantido = (config.lost_reason ?? "").trim();
           // Só mantém o motivo se ele existe nas opções do funil DE DESTINO:
-          // motivo de outro funil passaria no seletor vazio e cairia no
-          // `motivo_da_perda_invalido` do publish, longe de quem pode corrigir.
           const opcoesDoDestino = opcoesDeMotivoDePerda(motivosDoFunil(destino?.settingsDoFunil ?? null));
           const parsed =
             destino?.isPerda === true && motivoMantido && opcoesDoDestino.some((o) => o.valor === motivoMantido)

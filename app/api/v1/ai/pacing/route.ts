@@ -1,13 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * Épico Operação Visível (F2ii) — knobs do anti-ban por conexão.
- *
- * GET  → todas as conexões da org com knobs efetivos (override sobre default),
- *        overrides crus, defaults e bounds (a tela explica sem cravar números).
- * PUT  → upsert de channel_knobs para UMA conexão + teto diário em
- *        channel_sessions.daily_message_limit (fonte única — regra dura nº 3).
- *        Campo null = volta ao default conservador do engine.
- */
+/** Épico Operação Visível (F2ii) — knobs do anti-ban por conexão. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -38,8 +30,7 @@ const KNOB_COLUMNS =
 
 /**
  * `organizations.timezone`, para a tela mostrar o fuso em que o motor avalia a
- * janela de quem não escolheu um no número (`fusoDaJanela`). Falha vira `null`
- * e a tela cai no padrão — é exibição, não pode derrubar a ficha.
+ * janela de quem não escolheu um no número (`fusoDaJanela`).
  */
 async function lerFusoDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
@@ -119,17 +110,10 @@ export async function PUT(req: NextRequest): Promise<Response> {
     ...camposDiretos
   } = parsed.data;
   // `skip_warmup` é pergunta da TELA; a coluna guarda a forma que o motor lê.
-  // A tradução mora aqui, num lugar só: a tela não deveria precisar conhecer o
-  // formato dos degraus para dizer "este número já está aquecido".
+  // A tradução mora aqui, num lugar só:
   const knobFields = {
     ...camposDiretos,
-    // `null` na data é "não estou declarando", NUNCA "grave nulo": esta é a
-    // única coluna `not null` da tabela, e um null explícito ANULA o
-    // `default now()` em vez de cair nele — 23502, e a ficha inteira deixava de
-    // salvar para quem nunca informou a data (toda instalação nova). Omitindo,
-    // a linha nova nasce com `now()` (idade 0 — o "recém-criado" que a tela
-    // promete) e a linha existente preserva a data que já tem, em vez de
-    // rejuvenescer o número em silêncio de volta ao teto de 20 envios/dia.
+    // `null` na data é "não estou declarando", NUNCA "grave nulo":
     ...(number_activated_at != null ? { number_activated_at } : {}),
     ...(skip_warmup !== undefined
       ? { warmup_daily_caps: skip_warmup ? [...WARMUP_PULADO] : null }
@@ -190,11 +174,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { requestId },
     );
   }
-  // A janela da RESPOSTA é validada pelo mesmo par-resultante (0495). Sem isto,
-  // a tela aceitaria `resposta_start_hour=22, end=7`, que o motor traduz em
-  // "nunca responde" — e o operador só descobriria quando o cliente parasse de
-  // receber resposta, que é o sintoma que ele não consegue ligar para a tela.
-  // `0..24` passa por `windowIsValid` (0 < 24): é assim que se declara "responde 24h".
+  // A janela da RESPOSTA é validada pelo mesmo par-resultante (0495).
   if (!windowIsValid(eff.respostaStartHour, eff.respostaEndHour)) {
     return fail(
       "validation_failed",
@@ -204,8 +184,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     );
   }
   // Atraso humano (0499), pelo mesmo par-resultante: com os dois gravados o
-  // CHECK do banco recusaria e a tela leria um 500 genérico; com só o mínimo
-  // acima do teto padrão, o clamp ignoraria o mínimo sem aviso.
+  // CHECK do banco recusaria e a tela leria um 500 genérico;
   if (eff.atrasoMinimoMs > eff.atrasoMaximoMs) {
     return fail(
       "validation_failed",
@@ -225,9 +204,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { onConflict: "organization_id,channel_session_id" },
     );
     if (upErr) {
-      // O motivo cru vai em `details`, não na `message` que o operador lê: foi a
-      // ausência dele que transformou um `not null` num diagnóstico de horas —
-      // nem a tela nem o log diziam QUAL campo o banco recusou.
+      // O motivo cru vai em `details`, não na `message` que o operador lê:
       return fail("internal_error", t("Failed to save the knobs."), 500, {
         requestId,
         details: { motivo: upErr.message },
@@ -235,20 +212,6 @@ export async function PUT(req: NextRequest): Promise<Response> {
     }
 
     // #3383 — A JANELA MUDA AGORA, NÃO NO PRÓXIMO CONTATO.
-    //
-    // Quem estava na fila esperando a abertura ANTIGA (job adiado pelas 7h
-    // enquanto o administrador abre para 0h–24h) só seria relido quando outro
-    // contato escrevesse — e a mensagem desse contato, pior, viajava de carona
-    // justamente no job adiado (drain: "rajada coalescida em job pendente").
-    // A reavaliação acontece AQUI, no salvar: `soltarAdiadosDaSessao` lê o par
-    // `resposta_start_hour`/`resposta_end_hour` que acabou de ser gravado (a
-    // mesma régua do motor, fuso do tenant) e, se ele está ABERTO, põe
-    // `run_after = now()` nos jobs pendentes dessa conexão.
-    //
-    // Janela fechada = ninguém mexe: o adiamento de hoje segue valendo, com o
-    // MESMO horário que o motor calculou. Falha aqui nunca derruba o PUT — os
-    // knobs já foram salvos, e o próximo contato (ou a abertura no relógio)
-    // completa o serviço com um warn no log.
     try {
       const soltos = await soltarAdiadosDaSessao(getRequestPool(), {
         organizationId: org.orgId,

@@ -1,16 +1,5 @@
 "use client";
-/**
- * TestPanel — dry-run de uma version (S-13.12).
- *
- * O teste é uma CONVERSA (#4424): cada envio leva a mensagem nova + os turnos
- * anteriores no corpo do POST `:test` (admin-only), e o painel mostra turno a
- * turno o que a IA respondeu e quais ferramentas usou. O rascunho da conversa
- * vive só no estado desta tela — sem tabela nova; recarregar recomeça.
- *
- * Não toca o canal, não cria messages.outbound e não altera cliente algum.
- * Quando `INTERNAL_AGENT_RUN_STUB=true` o backend devolve trace stub com
- * `stub: true`; o componente mostra um aviso amigável.
- */
+/** TestPanel — dry-run de uma version (S-13.12). */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -44,14 +33,7 @@ interface Props {
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
   readOnly?: boolean;
-  /**
-   * Os canais da organização, para o modo de teste do canal DESTA versão.
-   *
-   * Vem por prop do mesmo jeito que no editor: o resumo (`acessoDaAi`) já chega
-   * pronto de `listSelectableChannels`, e a lista de telefones só é buscada por
-   * quem pode ver (administrador). Sem isso, o teste da aba dava resposta verde
-   * para um número que o WhatsApp real nunca atenderia (#3976).
-   */
+  /** Os canais da organização, para o modo de teste do canal DESTA versão. */
   channelSessions?: ChannelSessionLite[];
 }
 
@@ -78,8 +60,7 @@ interface TestResponse {
     restrictions?: string[];
     /**
      * #4424 — as ferramentas que o turno REALMENTE chamou (as de leitura rodam de
-     * verdade na prévia). Vem do mesmo coletor que grava o traço do turno; antes
-     * o painel só enxergava as ações PROPOSTAS.
+     * verdade na prévia). Vem do mesmo coletor que grava o traço do turno;
      */
     ferramentas?: Array<{
       nome: string;
@@ -108,9 +89,7 @@ interface TurnoDoTeste {
 
 /**
  * Os limites que o painel e a rota compartilham (#4424). O histórico do teste
- * vive só no estado desta tela: ele é recortado AQUI para caber no teto e viaja
- * no corpo do POST. Se a tela mandasse a conversa inteira, a rota recusaria com
- * 400 — e, pior, cada disparo custaria mais tokens sem necessidade.
+ * vive só no estado desta tela:
  */
 const LIMITE_DE_MENSAGENS_DO_HISTORICO = 30;
 const LIMITE_DE_CARACTERES_DO_HISTORICO = 20_000;
@@ -118,11 +97,7 @@ const LIMITE_DE_CARACTERES_POR_MENSAGEM = 4000;
 
 /**
  * A conversa do teste no formato que a rota aceita: cada turno vira a mensagem
- * do cliente e a resposta da IA (quando houve). O recorte é do FIM para o
- * começo — o passado mais recente é o que importa —, respeitando 30 mensagens e
- * 20.000 caracteres no total.
- *
- * Exportada para o teste poder exercitar o recorte sem montar a tela inteira.
+ * do cliente e a resposta da IA (quando houve).
  */
 export function historicoDaConversa(
   turnos: TurnoDoTeste[],
@@ -159,10 +134,6 @@ export function historicoDaConversa(
 /**
  * O que as verificações disseram sobre a resposta — e o que elas NÃO puderam
  * dizer.
- *
- * Este componente mostra o resultado da checagem textual suplementar. O motor
- * de prévia executa verificações próprias com contexto simulado; nenhuma delas
- * é prova de que o envio real esteja liberado.
  */
 function Verificacoes({ g }: { g: NonNullable<TestResponse["data"]["guardrails"]> }) {
   const t = useT();
@@ -225,23 +196,13 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   // Etiquetas SIMULADAS da conversa (spec 27): texto separado por vírgula; o servidor normaliza.
   const [contactTags, setContactTags] = React.useState("");
   const [pending, setPending] = React.useState(false);
-  /**
-   * A CONVERSA do teste (#4424). Cada disparo acrescenta um turno; o anterior
-   * continua na tela e os dois (cliente e IA) voltam no corpo do próximo POST.
-   * Nada disso é persistido: recarregar a página recomeça a conversa, e não há
-   * tabela nova — o estado da tela é o único dono do rascunho.
-   */
+  /** A CONVERSA do teste (#4424). Cada disparo acrescenta um turno; */
   const [turnos, setTurnos] = React.useState<TurnoDoTeste[]>([]);
   const result = turnos.length > 0 ? turnos[turnos.length - 1]!.resultado : null;
 
   /**
    * O número desta versão está em modo de teste? O teste da aba NÃO passa pelo
-   * canal (é dry-run), então ele respondia normalmente para um número que o
-   * WhatsApp real descartaria — "testei aqui e funcionou, no celular não".
-   *
-   * O resumo vem com a página; a LISTA de telefones só é buscada por quem pode
-   * editá-la (administrador). `readOnly` falso e canal em modo de teste com
-   * lista é a única combinação que pede a lista.
+   * canal (é dry-run), então ele respondia normalmente para um número que o …
    */
   const canalDaVersao =
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
@@ -279,8 +240,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
     try {
       const body: Record<string, unknown> = { sample_message: pergunta };
       // #4424 — o turno novo viaja com os anteriores. Sem isso, a IA avaliava
-      // cada mensagem sozinha: não dava para ver objeção, mudança de assunto
-      // nem volta ao preço. O recorte respeita o teto que a rota impõe.
+      // cada mensagem sozinha:
       const history = historicoDaConversa(turnos);
       if (history.length > 0) body.history = history;
       if (contactName.trim() || contactPhone.trim()) {
@@ -297,16 +257,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
       const res = await apiClient.post<TestResponse>(
         `/api/v1/ai/agents/${agent.id}/versions/${target.id}/test`,
         body,
-        // ⚠️ O padrão do cliente é 10s, e um turno de agente NÃO cabe nele: o
-        // teste roda o motor inteiro (classificador de etapa, jailbreak, o
-        // agente com as ferramentas, checkpoint, verificação de promessa).
-        // Medido numa instalação real: 14,5s só na chamada ao modelo. Com 10s,
-        // o resultado nunca chegava — o painel ficava em "Nenhum teste
-        // executado ainda" enquanto o servidor terminava e devolvia para
-        // ninguém (issue #783).
-        //
-        // 120s é o teto do orçamento de passos do agente, não um chute
-        // confortável: acima disso o problema é o agente, não a espera.
+        // ⚠️ O padrão do cliente é 10s, e um turno de agente NÃO cabe nele:
         { timeoutMs: 120_000 },
       );
       setTurnos((anteriores) => [...anteriores, { pergunta, resultado: res.data }]);
@@ -509,14 +460,7 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   );
 }
 
-/**
- * Um turno da conversa de teste (#4424).
- *
- * Mostra o que o admin digitou, o que a IA respondeu e — o ponto do pedido — o
- * que ela USOU para responder: as ferramentas chamadas (as de leitura rodam de
- * verdade na prévia) e as ações que ficaram só propostas. Nada aqui é enviado a
- * cliente algum; o turno inteiro roda em modo dry-run.
- */
+/** Um turno da conversa de teste (#4424). */
 function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: number }) {
   const t = useT();
   const { resultado } = turno;
@@ -525,9 +469,7 @@ function TurnoDoTesteCard({ turno, indice }: { turno: TurnoDoTeste; indice: numb
   const propostas = resultado.proposals ?? [];
   /**
    * Os vetos das travas neste turno (#4592). É o único lugar em que o texto
-   * barrado aparece com o CÓDIGO da trava: antes só existia em `impediments` na
-   * resposta da API, e quem testava não distinguia "o agente errou a frase" de
-   * "a trava cortou a frase certa".
+   * barrado aparece com o CÓDIGO da trava:
    */
   const impedimentos = resultado.impediments ?? [];
   return (

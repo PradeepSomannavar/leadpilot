@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * Épico Operação Visível (F1) — transição de status de um aviso do agente.
- * PATCH { status: 'ack' | 'resolved' | 'open' } — org-scoped, auditado.
- * Reabrir (→'open') é permitido: resolver por engano não pode esconder alerta.
+ * PATCH { status:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -63,12 +62,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
   if (error) {
     // `23505` — um índice único parcial das migrations 0491/0527/0538 recusou a
-    // virada para `open`: já existe um aviso ABERTO com a mesma chave nesta
-    // organização (mesmo kind e mesmo título, ou mesma conversa). É 409 e não
-    // 500: a ação pedida não cabe no estado atual, e "falha ao atualizar"
-    // esconderia que foi o próprio banco que impediu o duplicado que a issue
-    // #880 veio fechar. Reabrir sem um aberto igual continua passando — o índice
-    // parcial deixa a linha resolvida sair de lá e voltar quando reabre.
+    // virada para `open`:
     if (error.code === "23505") {
       return fail(
         "state_conflict",

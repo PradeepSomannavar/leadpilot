@@ -13,20 +13,7 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * "NÃO TEM INTERESSE" pela ficha do contato (decisão D3).
- *
- * POST grava a recusa de marketing com o motivo "sem interesse" e encerra o negócio
- * aberto e o follow-up da prospecção; DELETE desfaz a recusa (aba LGPD). A regra e os efeitos moram
- * em `lib/lgpd/registrar-sem-interesse.ts`, a mesma que a conversa de prospecção usa.
- *
- * ## Por que papéis diferentes
- *
- * Marcar é `agent`: é quem está na conversa e ouviu o "não". Gravar uma recusa só
- * diminui o que o sistema faz com o contato. Desfazer é `admin`, a mesma régua do
- * "Desbloquear": volta a permitir ofertas a quem disse que não quer, e quem clica
- * responde pela decisão. As duas ficam na auditoria (`lgpd.consent_changed`).
- */
+/** "NÃO TEM INTERESSE" pela ficha do contato (decisão D3). */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   // A guarda de efeito fica DENTRO de cada handler: o gate `suporte-cobertura-de-efeitos`
   // lê o corpo de POST/DELETE e não enxerga através de função compartilhada.

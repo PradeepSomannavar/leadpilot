@@ -1,28 +1,6 @@
 "use client";
 
-/**
- * O bloco de ESTADO — o que satisfaz o invariante 6 do Sistema Vivo.
- *
- * Uma feature de marca que só tem campos é indistinguível de uma que nunca foi
- * instalada no dia em que ela degrada: o operador vê a cor do produto, conclui
- * que o campo não funciona e vai embora. Este bloco existe para que TODO estado
- * do sistema tenha uma frase na tela:
- *
- *   - de onde veio cada campo (o `.env` ou esta tela — `seeded_from_env`);
- *   - quanto contraste a cor de fato entrega, medido, com veredito;
- *   - o que o sistema ajustou por conta própria, e por quê;
- *   - se a marca PAROU de ser aplicada — `fallback_at`, o alarme que
- *     `registrarEstadoDaMarca` acende no caminho de render e apaga sozinho
- *     quando a resolução volta a passar.
- *
- * ── O que aqui é AO VIVO e o que é o que está GRAVADO ─────────────────────────
- *
- * Contraste e ajustes descrevem a cor que está NO CAMPO — é assim que a pessoa
- * decide antes de salvar. Origem e alarme descrevem o que está GRAVADO no banco,
- * porque essas duas só mudam depois de salvar. Os títulos dizem qual é qual: um
- * bloco que mistura as duas leituras é como se ensina alguém a não confiar na
- * tela.
- */
+/** O bloco de ESTADO — o que satisfaz o invariante 6 do Sistema Vivo. */
 
 import type { Marca, TokensDoTema } from "@/lib/branding/contraste";
 import { Card } from "@/components/ui/card";
@@ -48,8 +26,7 @@ interface Props {
   readonly derivada: Marca | null;
   /**
    * A derivação que pinta o TEMA ESCURO: a da segunda cor quando ela existe
-   * (#2482), senão a mesma `derivada`. O contraste "No modo escuro" mede o
-   * botão que o escuro pinta, não um que a cor principal já não pinta.
+   * (#2482), senão a mesma `derivada`.
    */
   readonly derivadaEscura: Marca | null;
   readonly avisos: readonly Aviso[];
@@ -57,15 +34,7 @@ interface Props {
   readonly seriaAplicada: boolean;
 }
 
-/**
- * O par que interessa a quem lê: o texto escrito EM CIMA da cor dos botões.
- *
- * `--color-accent-fg` é calculado (preto ou branco, o que ler melhor), então
- * este número responde à única pergunta que a pessoa tem sobre a própria cor —
- * "dá para ler o que está escrito no botão?". Os outros pares medidos (bordas,
- * contorno de foco) não têm frase própria: quando algum deles reprova, o motor
- * emite `accent_sem_contraste_possivel` e a lista de ajustes já o diz.
- */
+/** O par que interessa a quem lê: o texto escrito EM CIMA da cor dos botões. */
 function contrasteDoTexto(tokens: TokensDoTema) {
   return tokens.pares.find((p) => p.papel === "--color-accent-fg") ?? null;
 }
@@ -91,8 +60,7 @@ function origemEmPortugues(
   t: (texto: string) => string = (texto) => texto,
 ): string {
   // `banco` com `seeded_from_env` ligado NÃO é escolha de ninguém: é o valor do
-  // arquivo de instalação copiado para a tabela na primeira leitura. Chamar isso
-  // de "definido nesta tela" faria a origem mentir logo na instalação nova.
+  // arquivo de instalação copiado para a tabela na primeira leitura.
   if (origem === "banco") {
     return definidoNestaTela
       ? t("set on this screen")

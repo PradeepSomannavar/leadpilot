@@ -19,11 +19,7 @@ export default async function ConnectWhatsappPage() {
   const wahaConfigured = getWahaClient() !== null;
 
   // Receber pelo canal oficial exige DOIS segredos, não um — a regra e o porquê
-  // moram em `lib/channels/meta/webhook.ts`, ao lado de quem os consome. Agora os
-  // dois podem vir do BANCO (`platform_meta_app`, migration 0257) e não só do
-  // `.env`: `fontesDoAppDaMeta()` devolve a fonte VENCEDORA, sem misturar as duas
-  // — App Secret de um lado com verify token do outro é um app que não existe, e
-  // esta tela diria que está tudo pronto.
+  // moram em `lib/channels/meta/webhook.ts`, ao lado de quem os consome.
   const oficialPodeReceber = metaPodeReceber(await fontesDoAppDaMeta());
   // We don't try to start the session at SSR — client kicks off the call
   // (and shows graceful banner if WAHA is not reachable).

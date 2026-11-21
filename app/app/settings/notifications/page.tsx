@@ -13,44 +13,11 @@ import { ConteudoNaTelaBloqueada } from "./_tela-bloqueada";
 
 export const dynamic = "force-dynamic";
 
-/**
- * A TELA PRECISA SABER O QUE ESTA INSTALAÇÃO CONSEGUE FAZER.
- *
- * O backend sempre soube: `GET /api/v1/notifications/push` devolve
- * `enabled: false` sem o par VAPID, e o `PUT` recusa com 503 «Web Push não
- * configurado nesta instalação». Quem não perguntava era esta página.
- *
- * O efeito, num primeiro deploy — que é o estado em que NENHUMA instalação tem
- * as chaves —, era o pior tipo de silêncio:
- *
- *  1. a página afirmava «Push (Chrome) já funcionam» de forma incondicional;
- *  2. a pessoa ligava o interruptor de Push e o navegador pedia permissão —
- *     um incômodo real, cobrado do usuário;
- *  3. ela concedia, e `syncPushSubscription()` fazia `return` em silêncio
- *     (`if (!cfg?.data?.enabled || !publicKey) return`);
- *  4. o interruptor ficava ligado, sem nada avisando que a metade que ela
- *     queria — ser avisada com a aba FECHADA — não ia acontecer.
- *
- * E não havia, em lugar nenhum do produto, como descobrir que faltavam duas
- * variáveis no `.env`. Informação que existe no servidor e não chega a quem
- * decide é o mesmo que informação ausente.
- *
- * ⚠️ O INTERRUPTOR CONTINUA LIGÁVEL DE PROPÓSITO, e isto não é descuido: sem
- * VAPID o aviso na bandeja AINDA funciona enquanto a aba está aberta — é
- * `lib/notifications/emit.ts` (pelo service worker ou por `new Notification()`),
- * que não depende de inscrição nenhuma. Desabilitar o controle tiraria capacidade que a
- * instalação tem. O que faltava era dizer a verdade sobre a metade que ela
- * não tem, e como consegui-la.
- *
- * Server component de propósito: `vapidPronto()` é lido no servidor, então a
- * primeira pintura já sai correta — sem fetch, sem estado intermediário em que
- * a tela promete o que não cumpre.
- */
+/** A TELA PRECISA SABER O QUE ESTA INSTALAÇÃO CONSEGUE FAZER. */
 export default async function NotificationsPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`), sem reler o `locale` cru.
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => traduzir(texto, idioma);
   const pushPronto = vapidPronto();

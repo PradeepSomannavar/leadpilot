@@ -1,20 +1,4 @@
-/**
- * Um lançamento: pagar, ou apagar enquanto ainda não é dinheiro.
- *
- * ⚠️ PAGO É IMUTÁVEL, e quem garante isso é o TRIGGER
- * `fn_lancamento_pago_e_imutavel`, não esta rota. As checagens aqui existem para
- * a recusa chegar com nome e em português; se alguém contornar a rota, o banco
- * continua recusando.
- *
- * ⚠️ DELETE SÓ DE PENDENTE, e é o mesmo raciocínio do item de comanda aberta: um
- * lançamento pendente ainda não é dinheiro que passou. Depois de pago ele é
- * história, e o caminho de desfazer é um contra-lançamento — nunca o delete.
- *
- * ⚠️ LANÇAMENTO DE COMANDA NÃO SE MEXE POR AQUI. `origin <> 'manual'` é recusado
- * mesmo quando pendente: quem o criou foi a finalização, e apagá-lo deixaria a
- * comanda finalizada sem a entrada correspondente — os dois números divergindo
- * em silêncio, que é exatamente o que o módulo inteiro existe para impedir.
- */
+/** Um lançamento: pagar, ou apagar enquanto ainda não é dinheiro. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

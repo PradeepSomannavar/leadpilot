@@ -1,101 +1,6 @@
 /**
  * GET|POST /api/v1/webhooks/meta-lead-ads/[token] — o lead do formulário
  * instantâneo da Meta entrando no funil (issue #3768, fatias 1 e 1-bis).
- *
- * ═══ O QUE ESTA ROTA É, E O QUE ELA NÃO É ═══════════════════════════════════
- *
- * É a PORTA: resolve a fonte pelo `path_token` e pelo `page_id`, confere a
- * assinatura da plataforma em FALHA FECHADA, completa as respostas quando o aviso
- * vem sem elas (busca autenticada, opção da fonte), e entrega o corpo ao parser
- * puro (`lib/leads/lead-ads/payload.ts`), que diz quais leads entraram. A escrita
- * fica em `lib/leads/lead-ads/entrada.ts`.
- *
- * NÃO é a conexão: tela de OAuth, escolha de página, listagem de formulários e
- * sincronização de campanhas continuam FORA desta fatia (declarado no fio da
- * issue). O que a fatia 1-bis acrescentou está abaixo, ponto por ponto.
- *
- * ═══ 1. O `GET` DE VERIFICAÇÃO (`hub.challenge`) ════════════════════════════
- *
- * A plataforma confere a URL cadastrada como destino ANTES de entregar nada, e a
- * conferência é um `GET` com `hub.mode=subscribe`, `hub.verify_token` e
- * `hub.challenge` — e o endpoint tem de devolver o desafio em TEXTO PURO. A rota
- * do canal oficial (`app/api/v1/webhooks/meta/[token]`) serve esse mesmo
- * handshake, mas ela resolve a sessão do canal pelo token do path e responde 404
- * para o `path_token` de uma fonte de captação: a URL nova não passaria por lá.
- * Por isso o `GET` mora aqui também, com o verificador de lá (`verificationChallenge`).
- *
- * ⚠️ O `GET` NÃO resolve a fonte. O desafio prova posse do verify token, que é da
- * INSTALAÇÃO (`platform_meta_app`, via `appDaMeta()`), e não de uma fonte; exigir
- * que o token do path resolvesse uma fonte faria a conferência falhar para a URL
- * de uma fonte que ainda não foi salva — que é o estado normal de quem está
- * configurando. Quem responde 404 é o `POST`, que escreve.
- *
- * ═══ 2. DE QUEM É O LEAD: `page_id`, E NÃO O TOKEN DO PATH ══════════════════
- *
- * A plataforma tem UMA URL de destino para o objeto `page`, e ela vale para todas
- * as páginas do App. Um token por fonte, sozinho, deixaria todas as páginas
- * entregando na fonte de quem cadastrou a URL. O dono do lead é a coluna
- * `webhook_sources.meta_page_id` (migration 9320), casada com o `entry[].id` do
- * aviso:
- *
- *   1. fonte que declara aquela página → é a dona, MESMO que o token da URL seja
- *      de outra fonte (e de outra organização — é o caso de uma instalação com
- *      duas empresas e um App só);
- *   2. página que nenhuma fonte declara → a fonte do token é a dona, e só quando
- *      ela não declara página nenhuma (configuração de uma página só, a de quem
- *      nunca preencheu a coluna). Fonte que declara OUTRA página não herda lead
- *      de página alheia: herdar seria escrever na empresa errada;
- *   3. nada disso → o lead é IGNORADO com motivo nomeado, e a resposta é 200 (ver
- *      adiante). `pagina_sem_dono` é configuração faltando; `pagina_desligada` é
- *      a fonte dona com o interruptor desligado.
- *
- * `uniq_webhook_sources_meta_page` (índice único parcial) é o que impede o caso
- * ambíguo: duas fontes com a mesma página não existem no banco.
- *
- * ═══ 3. O SEGREDO DA ASSINATURA É O DO APP, NÃO UMA CÓPIA POR FONTE ═════════
- *
- * Quem assina a entrega é o App da Meta, e o App Secret é da INSTALAÇÃO: ele mora
- * em `platform_meta_app` e é lido por `appDaMeta()` (banco primeiro, `.env` como
- * piso), que é a mesma leitura do webhook do canal oficial. Uma cópia por fonte
- * seria uma segunda verdade sobre o mesmo segredo: trocar o segredo no painel da
- * plataforma deixaria a fonte com o valor velho, e o sintoma seria `401` em toda
- * entrega sem ninguém ligar uma coisa à outra. Segredo que não existe (nada no
- * banco e nada no `.env`) RECUSA com `segredo_ausente` — falha fechada.
- *
- * ═══ 4. A JANELA NÃO RECUSA MAIS — ELA CARIMBA ══════════════════════════════
- *
- * A plataforma reentrega o que não recebe 2xx, em backoff, por HORAS. Uma
- * instalação fora do ar por dez minutos acordava com uma fila de reentregas
- * assinadas; a janela de cinco minutos recusava todas com 401, e o lead se perdia
- * de vez. A repetição que a janela tentava conter já é contida pela idempotência
- * de `leadgen_id` (índice único `uniq_crm_leads_org_source_external`). Então a
- * entrega antiga entra, e a idade vai no RASTRO: log `recebido_com_atraso` e a
- * chave `recebido_com_atraso_segundos` no `utm` da linha de captação. O 401 fica
- * reservado ao que não tem conserto: assinatura ausente, inválida, ou segredo que
- * não decifra. Ver `lib/leads/lead-ads/assinatura.ts`.
- *
- * ═══ 5. AS RESPOSTAS: BUSCA AUTENTICADA, DESLIGADA POR PADRÃO ═══════════════
- *
- * O aviso real não traz `field_data`. Sem ele, nenhum lead real entra — e é por
- * isso que a busca na Graph API (`lib/leads/lead-ads/respostas-na-meta.ts`) faz
- * parte desta entrega. Ela é opção da FONTE (`meta_lead_retrieval`), DESLIGADA por
- * padrão e ligada por quem administra, com o critério da doc 235: no núcleo,
- * desligada por padrão, e só aparece quando funciona de ponta a ponta.
- *
- * Desligada, um aviso sem respostas é IGNORADO com motivo `sem_field_data`.
- * Ligada e sem token, `sem_token_da_pagina`; ligada e a plataforma não respondeu,
- * `sem_respostas_na_meta` com o motivo da falha no `detalhe`. Em NENHUM desses
- * casos o lead entra com dado inventado.
- *
- * ═══ POR QUE 200 EM TANTA COISA ═════════════════════════════════════════════
- *
- * A plataforma reentrega o que não recebe 2xx, em backoff. 4xx/5xx, portanto, é
- * uma AFIRMAÇÃO: "este corpo ainda pode dar certo, tente de novo". Ela é verdadeira
- * para falha nossa (500) e para JSON quebrado (400), e é FALSA para tudo o que esta
- * rota recusa de propósito — evento que não é leadgen, lead sem as respostas,
- * página sem dono, reentrega do mesmo `leadgen_id`. Recusar essas com erro faria a
- * plataforma martelar para sempre um corpo que nunca vai melhorar, e é o mesmo
- * raciocínio escrito no cabeçalho de `webhooks/meta/[token]`.
  */
 import { randomUUID } from "node:crypto";
 
@@ -130,24 +35,19 @@ interface RouteCtx {
 
 /**
  * Teto do corpo. O formulário da Meta é pequeno (três a vinte respostas), então
- * 1 MB é folga larga — e é o mesmo teto da cobrança, para não existirem dois
- * números de "aviso grande demais" no produto.
+ * 1 MB é folga larga — e é o mesmo teto da cobrança, para não existirem dois …
  */
 const LIMITE_DO_CORPO = 1_048_576;
 
 /**
  * Teto de entregas por minuto por endereço. A rota é pública e lê o banco antes
- * da assinatura; o teto corta quem martela. É mais largo que o da captação
- * (`webhooks/in`, 60) porque o App tem UMA URL para todas as páginas da
- * instalação — e o 429 não perde lead: a plataforma reentrega o que não recebe 2xx.
+ * da assinatura; o teto corta quem martela.
  */
 const ENTREGAS_POR_MINUTO = 300;
 
 /**
  * O motivo do lead ignorado, como a tela "Leads recebidos" o mostra. Só os
- * ignorados que TÊM fonte dona entram lá: o de página sem dona não é de
- * organização nenhuma, e gravá-lo na fonte do endereço escreveria o aviso de uma
- * página alheia na empresa errada — ele fica só no log.
+ * ignorados que TÊM fonte dona entram lá:
  */
 const MOTIVO_NA_TELA: Partial<Record<string, MotivoDaRecusa>> = {
   sem_field_data: "lead_ads_sem_respostas",
@@ -228,13 +128,7 @@ interface IgnoradoComDona {
   ignorado: LeadIgnorado;
 }
 
-/**
- * `GET` — o handshake de verificação da URL.
- *
- * Responde o desafio em TEXTO PURO quando o `hub.verify_token` confere, e 403
- * quando não confere (ou quando a instalação ainda não configurou o token). Ver o
- * cabeçalho: este `GET` não resolve a fonte de propósito.
- */
+/** `GET` — o handshake de verificação da URL. */
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   // `ctx.params` é lido mesmo sem uso: em App Router o parâmetro do path compõe a
   // rota, e ignorá-lo deixaria um `await` implícito para quem ler depois.
@@ -246,8 +140,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
   if (challenge === null) return fail("forbidden", "verify_token doesn't match.", 403);
 
   // Texto puro, sem o wrapper `{data:…}` da nossa API: a plataforma compara o
-  // corpo com o desafio que enviou, e um envelope JSON reprova a URL.
-  // O carimbo do X-Request-Id não toca no corpo: só acrescenta o cabeçalho (#4107).
+  // corpo com o desafio que enviou, e um envelope JSON reprova a URL. …
   return comIdDaRequisicao(
     new NextResponse(challenge, {
       status: 200,
@@ -267,10 +160,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   }
   const admin = createAdminClient();
 
-  // A fonte do path é o ENDEREÇO, não o dono do lead (ver o cabeçalho, §2). Ela
-  // resolve o tenant quando não há página, e é o que responde 404 para URL
-  // desconhecida — quem chama é público, e um `organization_id` no corpo seria
-  // escrita na empresa que o atacante escolhesse.
+  // A fonte do path é o ENDEREÇO, não o dono do lead (ver o cabeçalho, §2).
   const { data: fonteDoToken, error: erroDaFonte } = await admin
     .from("webhook_sources")
     .select(COLUNAS_DA_FONTE)
@@ -284,9 +174,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
     return fail("internal_error", "Couldn't read the source.", 500, { requestId });
   }
   if (!fonteDoToken || (fonteDoToken as unknown as Record<string, unknown>).is_active !== true) {
-    // 404 para token desconhecido E para fonte desligada, com a mesma frase: a
-    // diferença entre "não existe" e "existe e está desligada" é informação de
-    // quem opera, e não de quem chama.
+    // 404 para token desconhecido E para fonte desligada, com a mesma frase:
     return fail("not_found", "unknown webhook token", 404, { requestId });
   }
   const fonteDaUrl = fonteDaPorta(fonteDoToken as unknown as Record<string, unknown>);
@@ -299,11 +187,8 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
     return fail("payload_too_large", "Notification too large.", 413, { requestId });
   }
 
-  // ─── A PORTA: assinatura ──────────────────────────────────────────────────
-  //
   // A assinatura vem PRIMEIRO e sobre o corpo CRU — antes de qualquer parse,
-  // porque parsear corpo não confiável para depois recusá-lo é trabalho de graça.
-  // O segredo é o do APP (ver o cabeçalho, §3): banco primeiro, `.env` como piso.
+  // porque parsear corpo não confiável para depois recusá-lo é trabalho de graça. …
   const { appSecret } = await appDaMeta();
   const recusaDaAssinatura = assinaturaDaMetaConfere(
     corpo,
@@ -312,8 +197,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   );
   if (recusaDaAssinatura !== null) {
     // Rastro com o MOTIVO e sem o corpo: o corpo é de quem não se autenticou, e
-    // ele pode carregar PII de terceiro. Sem org também — não há tenant provado
-    // do outro lado desta linha.
+    // ele pode carregar PII de terceiro.
     logger.warn("[lead-ads] entrega recusada na assinatura", {
       request_id: requestId,
       webhook_source_id: fonteDaUrl.id,
@@ -335,8 +219,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   const leitura = lerLeadsDoFormularioMeta(corpo);
   if (!leitura.ok) {
     // 400 e não 200: JSON fora do contrato não é "evento que não nos interessa",
-    // é o fio ter mudado — e o 200 generoso desta rota existe para o segundo
-    // caso, não para o primeiro.
+    // é o fio ter mudado — e o 200 generoso desta rota existe para o segundo …
     return fail("invalid_request", "invalid_json", 400, { requestId });
   }
 
@@ -415,15 +298,13 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
       });
     }
     // Só a entrega ATRASADA carrega o carimbo: o nome do campo é "recebido com
-    // atraso de N segundos", e gravar `0` numa entrega no prazo faria todo lead
-    // normal parecer atrasado para quem lê o `utm` depois.
+    // atraso de N segundos", e gravar `0` numa entrega no prazo faria todo lead …
     aEntrar.push({ lead: completo, fonte, atrasoSegundos: idade.atrasada ? idade.segundos : null });
   }
 
   for (const { lead, fonte, ignorado } of comDona) {
     // Quem opera a fonte vê o lead que a plataforma avisou e não entrou, com o
-    // motivo, na tela "Leads recebidos" — sem abrir log de servidor. Só ids e o
-    // diagnóstico: as respostas não existem neste ponto (é por isso que não entrou).
+    // motivo, na tela "Leads recebidos" — sem abrir log de servidor.
     await registrarCaptacao(admin, {
       organizationId: fonte.organizationId,
       webhookSourceId: fonte.id,
@@ -462,8 +343,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
       });
     } catch (erro) {
       // A recusa já está em `webhook_lead_captures` (com o motivo de gente) e no
-      // log; o status é o do erro para que quem depura a fonte veja qual é. 200
-      // aqui esconderia um funil apagado atrás de "recebido".
+      // log; o status é o do erro para que quem depura a fonte veja qual é.
       if (erro instanceof ApiError) {
         return fail(erro.code, erro.message ?? "recusado", erro.status, { requestId });
       }
@@ -473,8 +353,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
 
   for (const ignorado of ignorados) {
     // O descarte é NOMEADO e fica registrado: um lead que a plataforma avisou e
-    // não entrou é a informação que quem opera a campanha precisa ter. Silêncio
-    // aqui faria "não chegou nada" e "chegou sem as respostas" terem a mesma cara.
+    // não entrou é a informação que quem opera a campanha precisa ter.
     logger.warn("[lead-ads] lead ignorado antes da escrita", {
       request_id: requestId,
       webhook_source_id: fonteDaUrl.id,
@@ -496,16 +375,7 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
   );
 }
 
-/**
- * As fontes que reivindicam as páginas desta entrega, por `page_id`.
- *
- * Uma consulta só, e ela NÃO filtra `is_active`: a fonte desligada precisa ser
- * encontrada para o lead ser ignorado com o motivo certo (`pagina_desligada`) em
- * vez de cair no fallback da URL e entrar na organização errada.
- *
- * `null` = a leitura falhou (quem chama responde 500, para a plataforma
- * reentregar); mapa vazio = nenhuma página reivindicada.
- */
+/** As fontes que reivindicam as páginas desta entrega, por `page_id`. */
 async function fontesDasPaginas(
   admin: ReturnType<typeof createAdminClient>,
   pageIds: Array<string | null>,
@@ -533,13 +403,7 @@ async function fontesDasPaginas(
   return mapa;
 }
 
-/**
- * A dona do lead — as três regras do cabeçalho (§2), nesta ordem.
- *
- * `null` = nenhuma fonte é dona, e o lead é ignorado com motivo nomeado. Devolver
- * a fonte da URL "no escuro" escreveria o lead de uma página alheia na
- * organização de quem cadastrou o endereço.
- */
+/** A dona do lead — as três regras do cabeçalho (§2), nesta ordem. */
 function donaDoLead(
   lead: LeadDoFormulario,
   fonteDaUrl: FonteDaPorta,
@@ -553,14 +417,7 @@ function donaDoLead(
   return null;
 }
 
-/**
- * Completa as respostas de um lead pela busca autenticada.
- *
- * Só é chamada quando o aviso chegou sem `field_data`, e a decisão de chamar é da
- * fonte (`meta_lead_retrieval`). O token é decifrado UMA vez por entrega mesmo
- * com vários leads da mesma página: a decifra é uma RPC, e um lote de dez leads
- * não deve pagar dez vezes.
- */
+/** Completa as respostas de um lead pela busca autenticada. */
 async function completarRespostas(
   admin: ReturnType<typeof createAdminClient>,
   fonte: FonteDaPorta,

@@ -29,8 +29,7 @@ export interface MarcaGravada {
   readonly logo_url: string | null;
   /**
    * O ARQUIVO subido pela tela. Não vai no `Salvar`: tem rota própria
-   * (`/api/v1/marca/logo`) porque o que atravessa é multipart e porque o
-   * ponteiro é gravado por escritor próprio.
+   * (`/api/v1/marca/logo`) porque o que atravessa é multipart e porque o …
    */
   readonly logo_path: string | null;
   readonly accent_hex: string | null;
@@ -46,8 +45,7 @@ interface Props {
   readonly nomeEmVigor: string;
   /**
    * O logo EM VIGOR nesta instalação, já resolvido pelo servidor (arquivo subido
-   * acima da URL do arquivo de instalação). `null` = nenhuma camada tem logo, e a
-   * interface aparece com o nome em texto.
+   * acima da URL do arquivo de instalação).
    */
   readonly logoEmVigor: string | null;
   readonly logoEscuroEmVigor?: string | null;
@@ -97,18 +95,7 @@ export function FormularioDaMarca({
   const hexEscuroLimpo = hexEscuro.trim();
   const hexEscuroValido = hexEscuroLimpo.length === 0 || ehHexValido(hexEscuroLimpo);
 
-  /**
-   * A resolução AO VIVO, pelo mesmo caminho que o servidor usa no render.
-   *
-   * `resolverMarca` e não `derivarMarca` direto: assim o envelope, a validação e
-   * os motivos que a pessoa vê aqui são exatamente os que o `app/layout.tsx`
-   * produzirá depois de salvar. Duas montagens diferentes divergiriam justamente
-   * no caso de borda — e o caso de borda é o que esta tela existe para mostrar.
-   *
-   * A derivação inteira (duas caminhadas de contraste sobre todos os pares) roda
-   * a cada tecla, e isso é barato: são milhares de conversões de cor, não
-   * milhões, e o `useMemo` já corta a repetição enquanto o hex não muda.
-   */
+  /** A resolução AO VIVO, pelo mesmo caminho que o servidor usa no render. */
   const resolvida = useMemo(
     () =>
       resolverMarca(
@@ -128,8 +115,7 @@ export function FormularioDaMarca({
   );
 
   // A mesma serialização que decide se a cor chega ao `<style>` da página —
-  // rodada aqui para a tela poder dizer "esta cor não seria aplicada" ANTES de
-  // salvar, em vez de o operador descobrir pelo alarme de fallback depois.
+  // rodada aqui para a tela poder dizer "esta cor não seria aplicada" ANTES de …
   const serializacao = useMemo(() => cssDaMarca(resolvida.cor), [resolvida.cor]);
 
   const derivada = resolvida.cor?.derivada ?? null;
@@ -139,14 +125,7 @@ export function FormularioDaMarca({
    */
   const derivadaEscura = resolvida.cor?.corEscura?.derivada ?? derivada;
 
-  /**
-   * Em que degrau da escada cada papel pousou.
-   *
-   * O clamp não é zelo: com deslocamento grande o índice aritmético SAI do
-   * array (`#f5c518` anda +3 no modo claro e leva os papéis para além do 10), e
-   * o motor já resolve isso prendendo nas pontas — `stop()`, em `rampa.ts`. A
-   * tira tem de marcar o degrau que de fato pinta, não um que não existe.
-   */
+  /** Em que degrau da escada cada papel pousou. */
   const degraus = useMemo(() => {
     // Os DOIS têm de ser não-nulos: `derivadaEscura` é `?? derivada`, então a
     // guarda de cima estreita a variável errada e o TS não infere o par.
@@ -162,8 +141,7 @@ export function FormularioDaMarca({
   }, [derivada, derivadaEscura]);
 
   // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
-  // lê — e não a partir do tom padrão de cada modo, que é a referência do motor.
-  // Ver o comentário de `DistanciaAteSuaCor` em `lib/branding/linguagem.ts`.
+  // lê — e não a partir do tom padrão de cada modo, que é a referência do motor. …
   const distancia = useMemo<DistanciaAteSuaCor>(() => {
     if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
     const suaCor = degraus.suaCor;
@@ -188,8 +166,7 @@ export function FormularioDaMarca({
       {
         rotulo: t("Buttons in dark mode"),
         // #2482: o escuro deriva da SEGUNDA semente quando ela existe.
-        // #2687: e o `indice` abaixo é o degrau DELA — sem dizer a escala, a
-        // tira marcava o degrau do escuro sobre a escada da cor principal.
+        // #2687:
         hex: derivadaEscura.escuro.accent,
         indice: degraus.escuro,
         escala: derivadaEscura.rampa,
@@ -203,25 +180,14 @@ export function FormularioDaMarca({
 
     const candidato: PlatformBrandingInput = {
       app_name: nome.trim() || null,
-      // `logo_url` volta COMO ESTÁ, e continua não sendo editável aqui: ele é a
-      // URL colada no arquivo de instalação (`APP_LOGO_URL`), que sobrevive como
-      // rede de rollback — o `agent.sh` reverte a imagem, nunca o banco. O que a
-      // tela edita agora é o ARQUIVO (`logo_path`), que vence essa URL dentro da
-      // mesma camada. Mandar o valor gravado é o que impede o `upsert` de
-      // apagá-lo.
+      // `logo_url` volta COMO ESTÁ, e continua não sendo editável aqui:
       logo_url: gravada.logo_url,
       accent_hex: hexLimpo || null,
       // O par da cor (#2482): vazio vira `null`, que é "apague" — os dois
       // temas voltam a derivar da cor principal.
       accent_dark_hex: hexEscuroLimpo || null,
       // `logo_path` NÃO entra aqui, e a ausência é a decisão: quem grava o
-      // arquivo é `/api/v1/marca/logo`, e o `upsert` desta action não inclui a
-      // coluna — então salvar o nome não pode apagar o logo. (Na camada da
-      // ORGANIZAÇÃO o mesmo problema exigiu um forward-fix na função SQL, porque
-      // lá a escrita substitui o objeto `branding` inteiro.)
-      // Idem: `show_powered_by` não tem nenhum consumidor no produto hoje —
-      // medido, zero ocorrências fora do schema e da tabela. Um interruptor que
-      // não muda nada em tela nenhuma é pior que a ausência dele.
+      // arquivo é `/api/v1/marca/logo`, e o `upsert` desta action não inclui a …
       show_powered_by: gravada.show_powered_by,
     };
 
@@ -242,8 +208,6 @@ export function FormularioDaMarca({
       }
       toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
       // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
-      // o texto cru é o que torna o problema diagnosticável para quem tem acesso
-      // ao servidor. Falhar fechado na ação, aberto na informação.
       if (!ERRO_EM_PORTUGUES[resultado.error]) setErroTecnico(resultado.error);
     });
   }

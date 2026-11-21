@@ -44,24 +44,7 @@ export function AgentInboxList({ canResolve, podeDisparar = false }: { canResolv
   const resolveAll = useResolveAllInboxItems();
   const disparar = useDispararAcoesParadas();
 
-  /*
-   * QUEM NÃO ALCANÇA A CENTRAL NÃO LÊ "NENHUM AVISO EM ABERTO" (issue #3147).
-   *
-   * A Central exige o papel `agent` (PAPEL_MINIMO_DA_CENTRAL, o mesmo que as três
-   * rotas passam a `requireRole`). Para um `viewer` a consulta fica DESABILITADA
-   * (`enabled`) e a API responderia 403 — então a tela não tinha dado nenhum e
-   * caía no estado vazio, imprimindo uma frase FALSA: existem avisos abertos, o
-   * papel é que não os alcança. A segurança estava certa; a frase é que mentia.
-   *
-   * O gate é `podeConsultar` — o MESMO booleano que desabilita a consulta, vindo
-   * do hook —, e não uma segunda leitura de papel: duas fontes poderiam discordar
-   * e a discordância recria o defeito. Ele é equivalente a PAPEL_MINIMO_DA_CENTRAL
-   * porque `ai.inbox.view` mapeia para `agent` (ACTION_MIN_ROLE, AuthProvider).
-   *
-   * Sem as abas junto: as duas mostrariam a mesma frase (não há lista a alternar,
-   * a leitura está desabilitada) e um controle que não controla nada é a mesma
-   * família do defeito — a tela oferecendo o que ela não faz.
-   */
+  /* QUEM NÃO ALCANÇA A CENTRAL NÃO LÊ "NENHUM AVISO EM ABERTO" (issue #3147). */
   if (!podeConsultar) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-16 text-center">

@@ -1,18 +1,4 @@
-/**
- * GET/POST /api/v1/cron/proposta-travada — D3.
- *
- * Proposta entra em `enviando` ao ter o número alocado (send/route.ts). Se o
- * processo morrer entre a alocação e a resposta do WhatsApp, a linha fica
- * `enviando` para sempre — o mesmo defeito que `recover-stuck-messages`
- * (issue #129) resolveu para mensagem, aqui para proposta.
- *
- *   - volta `rascunho` toda proposta `enviando` mais velha que 5 min,
- *     RETENDO numero/ano (o número já foi reservado; devolver o abriria
- *     buraco na sequência) e gravando `ultima_falha_envio`;
- *   - abre UM aviso por organização por rodada (`agent_inbox_items`, kind
- *     `proposta_travada`, migration 0401);
- *   - não reenvia nada — mesma doutrina do `recover-stuck-messages`.
- */
+/** GET/POST /api/v1/cron/proposta-travada — D3. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -59,11 +45,7 @@ export async function recuperarPropostasTravadas(
   if (travadas.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
 
   // `queued` (canal sem credencial; o agent-engine reagenda por
-  // SEND_QUEUED_RETRY_MS) NÃO é presa de verdade — a mensagem ainda vai sair
-  // sozinha. Reverter aqui derrubaria um envio que só está demorando, e o
-  // próximo clique em "Enviar" mandaria a mesma proposta duas vezes (I1).
-  // Sem `message_id`: o processo morreu antes de sequer tentar — essa É a
-  // presa de verdade, revertida sem checar mensagem nenhuma.
+  // SEND_QUEUED_RETRY_MS) NÃO é presa de verdade — a mensagem ainda vai sair …
   const idsDeMensagem = travadas.map((p) => p.message_id).filter((id): id is string => id !== null);
   const statusPorMensagem = new Map<string, string>();
   if (idsDeMensagem.length > 0) {
@@ -81,9 +63,7 @@ export async function recuperarPropostasTravadas(
 
   for (const [orgId, props] of porOrg) {
     // `.eq("status", "enviando")` no UPDATE é o claim atômico: se a mensagem
-    // confirmou entre o SELECT e o UPDATE, a linha já não está `enviando` e
-    // não é tocada — sem isso, o cron reverteria um envio que na verdade
-    // chegou ao cliente.
+    // confirmou entre o SELECT e o UPDATE, a linha já não está `enviando` e …
     const { data: updated, error: updErr } = await admin
       .from("crm_proposals")
       .update({
@@ -111,8 +91,7 @@ export async function recuperarPropostasTravadas(
       body:
         `They stayed more than ${STUCK_AFTER_MS / 60000} minutes in sending and went back to draft, with the number kept. Check the WhatsApp connection and resend manually — nothing was resent automatically.`,
       // "proposal" é a chave de `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
-      // — não o nome da tabela. Errar aqui faz o botão "Abrir proposta" nunca
-      // aparecer (falha fechada, sem erro visível).
+      // — não o nome da tabela.
       ref_kind: "proposal",
       ref_id: props[0]?.id ?? null,
     });
@@ -124,11 +103,7 @@ export async function recuperarPropostasTravadas(
   return { scanned: travadas.length, revertidas, organizations: organizacoesComAviso };
 }
 
-/**
- * Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` lê o AST e reprova se divergir:
- * passo novo aqui embaixo NÃO roda numa instalação sem proposta em `enviando`.
- */
+/** Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo. */
 const PASSOS_DEPOIS_DO_PORTAO = ["let result", "try", "if (result.revertidas > 0)", "return"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
@@ -137,10 +112,7 @@ async function handle(req: NextRequest): Promise<Response> {
   if (!autorizaCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
 
   // #3694 (crédito: @webtecnica): instalação sem NENHUMA proposta em `enviando`
-  // saía vazia 117 de 117 vezes. O sinal do piso ocioso é a mesma condição da
-  // consulta abaixo (`status = 'enviando'`) — o corte de 5 min continua sendo da
-  // rodada real, porque o sinal sem ele é mais largo. Esperar o TTL de 30 s aqui
-  // não custa nada: a proposta só é "presa" depois de 5 min.
+  // saía vazia 117 de 117 vezes.
   if (await recursoOcioso("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecuperarResult;

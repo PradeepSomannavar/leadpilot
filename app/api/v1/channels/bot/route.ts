@@ -18,25 +18,6 @@ import { basePublicaDaInstalacao } from "@/lib/webhooks/url-publica";
 /**
  * GET  /api/v1/channels/bot — estado da conexão do robô.
  * POST /api/v1/channels/bot — VALIDA o token, registra o webhook e só então grava.
- *
- * O caminho e o corpo NÃO citam o provider: quem é, como se chamam as colunas,
- * como se valida o token e como se registra a URL moram em
- * `lib/channels/bot/`, e é o `lint:channels` (invariante 1 da doutrina
- * `restricao-de-canal.md`) que cobra isso — ele reprova nome de provider fora
- * de `lib/channels/`, e esta rota é justamente o lugar onde ele seria tentador.
- *
- * O canal é MÓDULO OPCIONAL da instalação (doc 216, A): com `canal_bot`
- * desligado em `/admin/sistema`, as duas respondem 404 — antes de ler o corpo.
- *
- * Nenhuma das duas respostas devolve o token do robô nem o segredo do webhook: a
- * tela sabe que eles existem (`has_token`), não quais são.
- *
- * ─── Por que conectar é UM passo, e não dois ───────────────────────────────
- *
- * O `setWebhook` não é opcional: um robô cuja URL não foi registrada recebe a
- * mensagem do cliente no aplicativo e nunca a entrega aqui. Se a tela tivesse
- * "conectar" e depois "registrar", o segundo seria esquecido — e o sintoma ("o
- * cliente escreveu e não apareceu nada") não aponta para ele.
  */
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

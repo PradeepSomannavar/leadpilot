@@ -3,15 +3,6 @@
 /**
  * O INTERRUPTOR DA #4138: a tela Contatos › Duplicados também sugere pares pelo
  * NOME, ou mostra só os motivos fortes?
- *
- * Salva no clique — é uma chave só, sem formulário em volta, e nada é resscrito
- * em nenhum sentido: a leitura acontece na varredura, na hora em que a tela de
- * duplicados abre. Por isso não há diálogo de confirmação.
- *
- * ⚠️ O TEXTO DIZ OS DOIS LADOS, e não é enfeite: quem liga precisa saber que a
- * seção "Parecidos — confira" volta e que ela é SUGESTÃO (o nome não prova nada,
- * e nada é fundido sozinho); quem deixa desligado precisa saber o que perde — em
- * base de empresa, o mesmo nome com dois telefones é o único caminho medido.
  */
 
 import { useState, useTransition } from "react";

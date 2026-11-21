@@ -25,13 +25,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * O painel responde UMA pergunta do dono do negócio: "o que meu agente aprendeu
- * este mês, e o que melhorou?". Por isso a tela é uma narrativa em quatro
- * blocos, nesta ordem — aprendeu → fez → mudou o resultado → o que ainda trava —
- * e não uma grade de indicadores.
- *
- * Regra de escrita: TODO número leva uma frase dizendo o que ele significa.
- * Quem construiu o sistema entende "handoff rate"; o dono da clínica entende
- * "casos que precisaram de uma pessoa". A tela é escrita para o segundo.
+ * este mês, e o que melhorou?".
  */
 
 // DÓLAR: `outcome.cost_cents` vem de `llm_calls`, que `pricing.ts` grava em centavo de USD.
@@ -39,25 +33,14 @@ const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" 
 
 /**
  * O bloco se chama "o que MUDOU", mas o payload traz um período só — não há
- * comparação embutida. Em vez de prometer uma variação que a tela não calcula,
- * a descrição diz como o dono do negócio consegue a comparação com as próprias
- * mãos. Prometer a mais é o defeito que esta fase passou o dia consertando.
+ * comparação embutida.
  */
 const DESCRICAO_RESULTADO =
   "What happened with your deals in this period. To see if it improved, change the dates above and compare with the previous month.";
 
 /**
  * Os três primeiros números deste bloco vêm de `lead_state_transitions`, e o
- * ÚNICO escritor dessa tabela no repo é a máquina de estados do agente
- * (`lib/agent-engine/agent/lead-state.ts`). Atendente arrastando cartão no
- * Kanban não gera linha nenhuma ali. Sem esta ressalva, um mês em que a equipe
- * fechou doze negócios na mão apareceria como "0" num bloco chamado "o que
- * mudou no resultado" — e o dono do negócio concluiria que o mês foi zero.
- *
- * O vocabulário também é deliberado: o bloco 4 usa "funil"/"etapa" para
- * `crm_pipelines`/`crm_stages` e "passo do atendimento" para o estado do agente.
- * Chamar isto de "avanço no funil" faria a mesma tela dizer que os cartões
- * andaram e que os cartões não andam.
+ * ÚNICO escritor dessa tabela no repo é a máquina de estados do agente …
  */
 const SIGNIFICA_GANHOS =
   "Clients the agent marked as closed. Deals your team closed manually, by moving the card on the board, aren't included here.";
@@ -65,28 +48,21 @@ const SIGNIFICA_PERDIDOS =
   "Clients the agent marked as lost — a necessary counterpoint, because wins without losses next to them are misleading. It also doesn't count what your team marked manually.";
 /**
  * "Avanço" prometeria DIREÇÃO, e o dado não tem: `stage_transitions` é o total
- * de transições, e o grafo do funil do agente permite `qualquer → lost`. Num mês
- * de 1 ganho e 5 perdas, 6 das transições seriam justamente os desfechos — e 5
- * delas, perdas contadas como avanço. A redação neutra é a única fiel.
+ * de transições, e o grafo do funil do agente permite `qualquer → lost`.
  */
 const SIGNIFICA_MUDANCAS =
   "How many times the agent recorded that a client moved to a different step in the conversation — the sign that the conversation moved forward, not just happened. It includes changes to closed and to lost, so don't read it as progress only. Cards moved manually on the board aren't included here.";
 
 /**
  * O numerador soma DUAS fontes com garantias diferentes: o runtime atual
- * deduplica por episódio aberto; o antigo só ignora repetição dentro de 5s com a
- * mesma razão. "Conta uma vez só" seria verdade para metade do número, e "modo
- * antigo do sistema" seria jargão que o dono da clínica não sabe se o afeta — a
- * frase entrega a CONSEQUÊNCIA (leia como estimativa) e para por aí.
+ * deduplica por episódio aberto;
  */
 const SIGNIFICA_AJUDA =
   "Conversations the agent handed off to a human agent, per 100 messages received. Read it as an estimate: in general the same case counts only once, even if the client asks for help several times, but in some conversations it may count more than once.";
 
 /**
  * Uma ajuda em 5.000 mensagens é 0,02 a cada 100 — com uma casa decimal isso
- * vira "0", que lê como "nunca precisou de gente". É o mesmo zero lisonjeiro
- * dos outros números do bloco, só que produzido pelo formatador. Exportada por
- * ser o único jeito de alcançar o ramo `< 0,1`: a org de prova não o produz.
+ * vira "0", que lê como "nunca precisou de gente".
  */
 export function taxaDeAjuda(rate: number, t: (texto: string) => string = (texto) => texto): string {
   if (rate <= 0) return "0";
@@ -97,24 +73,14 @@ export function taxaDeAjuda(rate: number, t: (texto: string) => string = (texto)
 
 /**
  * Sem atendimento nenhum no período, "0 casos precisaram de uma pessoa" LÊ como
- * "sua IA deu conta de tudo" — a mentira mais lisonjeira que este bloco poderia
- * contar, e a mais fácil de acreditar. O zero continua lá (é o valor certo); o
- * que muda é a frase que diz do que ele é feito.
+ * "sua IA deu conta de tudo" — a mentira mais lisonjeira que este bloco poderia …
  */
 const DESCRICAO_RESULTADO_SEM_ATIVIDADE =
   "There was no activity in this period, so the zeros below mean \"nothing happened,\" not \"it went badly.\" Change the dates above to a period with activity.";
 
 /**
  * A escolha da descrição olha SÓ `messages_received`, e recebe o `outcome`
- * inteiro de propósito: é o que torna sabotável — se alguém voltar a somar
- * `cost_cents` aqui, o teste fica vermelho.
- *
- * O guarda anterior usava custo como SUBSTITUTO de "houve atendimento", e
- * substituto não é evidência: `llm_calls` inclui `connection_test` (script de
- * ops) e as chamadas do flywheel, cujo cron julga turnos PASSADOS e carimba o
- * custo no dia em que rodou. Num período sem atendimento nenhum, o custo do cron
- * apagaria justamente a ressalva que existe para impedir a leitura lisonjeira.
- * O fato exato já era calculado na rota; só faltava chegar ao payload.
+ * inteiro de propósito:
  */
 export function descricaoResultado(
   outcome: EvolutionPayload["outcome"],
@@ -176,12 +142,7 @@ function StatCard({
   );
 }
 
-/**
- * Estado vazio que ENSINA. Um traço mudo aqui seria falha de produto: num tenant
- * recém-instalado o vazio é a REGRA, não a exceção, e é a primeira coisa que o
- * dono do negócio vê. Então o vazio diz o que é aquilo, por que está vazio, e
- * qual é a tela onde ele deixa de estar.
- */
+/** Estado vazio que ENSINA. Um traço mudo aqui seria falha de produto: */
 function Vazio({
   texto,
   acoes,
@@ -407,8 +368,7 @@ function Conteudo({ payload }: { payload: NonNullable<ReturnType<typeof useEvolu
 
   const soma = (s: Array<{ value: number }>) => s.reduce((a, p) => a + p.value, 0);
   // Contagens SEPARADAS, não um booleano só: cada frase de "nada travando" é uma
-  // afirmação sobre uma fonte diferente, e um guarda único as autorizaria todas
-  // com a evidência de uma. Ver o comentário em EvolutionGaps.
+  // afirmação sobre uma fonte diferente, e um guarda único as autorizaria todas …
   const buscas = soma(activity.series.knowledge_searches);
   const decisoes = soma(activity.series.router_decisions);
 
@@ -450,9 +410,7 @@ function Conteudo({ payload }: { payload: NonNullable<ReturnType<typeof useEvolu
           <div className="mt-3">
             {learned.timeline.length === 0 ? (
               // Um só texto, e não dois: a linha do tempo é montada das MESMAS três
-              // fontes dos três contadores acima, então `timeline.length === 0` é
-              // equivalente a "os três contadores são zero". O ramo "aprendeu algo
-              // mas não tem data" era inalcançável.
+              // fontes dos três contadores acima, então `timeline.length === 0` é …
               <Vazio
                 texto={t(
                   "Your agent hasn't learned anything in this period yet. It learns three ways: you publish a rule in AI Memory, you approve an improvement suggestion in the agent's Proposals tab, or you install a skill in AI Skills.",

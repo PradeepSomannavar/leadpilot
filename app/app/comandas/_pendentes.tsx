@@ -1,20 +1,5 @@
 "use client";
-/**
- * ATENDIMENTOS QUE ACONTECERAM E FICARAM SEM COMANDA.
- *
- * No sistema de origem, um agente externo disparava isto às 20h — e a medição
- * mostrou que era a única das 22 capacidades dele realmente viva. Aqui ela é uma
- * lista que alguém confere e fatura, que é o que ela sempre deveria ter sido.
- *
- * ⚠️ NADA VEM MARCADO. Faturar é irreversível (o desfazer é estorno, um por um),
- * e uma lista pré-marcada transforma "conferir" em "clicar em faturar". Quem
- * confere marca.
- *
- * ⚠️ O ATENDIMENTO SEM PREÇO APARECE, mas não pode ser marcado. Escondê-lo faria
- * o atendimento sumir das duas telas — não estaria aqui nem viraria comanda —, e
- * ninguém descobriria que ele existe. Aparecendo com o aviso, a pessoa sabe que
- * precisa abrir a comanda à mão ou pôr preço no serviço.
- */
+/** ATENDIMENTOS QUE ACONTECERAM E FICARAM SEM COMANDA. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -28,16 +13,7 @@ export type Pendente = {
   contact_id: string | null;
   service_name: string | null;
   suggested_price_cents: number | null;
-  /**
-   * A moeda do preço sugerido (#1531).
-   *
-   * Hoje a rota de pendentes NÃO devolve moeda: `calendar_event_types` não tem
-   * coluna de moeda (0358) e todo preço nasce na da organização, então a linha
-   * vem sem `currency` e a tela usa `moeda` (a da organização). O campo existe
-   * porque é o contrato que impede a tela de somar dois centavos de moedas
-   * diferentes no dia em que ele passar a chegar — somar sem olhar é
-   * justamente o defeito da issue.
-   */
+  /** A moeda do preço sugerido (#1531). */
   currency?: string | null;
 };
 
@@ -55,9 +31,7 @@ export function AtendimentosSemComanda({
   formas: FormaDePagamento[];
   /**
    * A moeda da organização (#1531): é a de TODO preço sugerido de hoje
-   * (`calendar_event_types` não tem coluna de moeda — 0358) e a régua do
-   * total. Nada aqui escreve `"BRL"` em duro: uma organização em euro vivia
-   * mostrando `R$` no balcão por causa dessa string.
+   * (`calendar_event_types` não tem coluna de moeda — 0358) e a régua do …
    */
   moeda: string;
   podeLancar: boolean;
@@ -84,8 +58,7 @@ export function AtendimentosSemComanda({
     (p) => marcados.has(p.appointment_id) && p.suggested_price_cents !== null,
   );
   // SOMA POR MOEDA (#1531): R$ 5.000,00 mais 5.000,00 € não são 10.000 de
-  // nada. Cada moeda no seu balde, lado a lado, sem conversão — com uma moeda
-  // só o texto é exatamente o de antes.
+  // nada.
   const total = somaPorMoeda(
     marcadosComPreco,
     (p) => p.suggested_price_cents,

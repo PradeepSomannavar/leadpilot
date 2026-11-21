@@ -1,29 +1,6 @@
 /**
  * Configurações → Meta Ads. Onde o token de LEITURA da conta de anúncios é
  * conectado.
- *
- * ─── Por que uma tela separada de Configurações › Conversões ────────────────
- *
- * As duas conectam "a Meta", e juntá-las é tentador. São credenciais
- * diferentes, com escopos diferentes na plataforma (uma escreve conversões, a
- * outra lê `ads_read`), guardadas em tabelas diferentes pelas razões no
- * cabeçalho da migration 0214 — e com consequências diferentes quando falham:
- * um token de leitura vencido deixa uma tela vazia; o de conversões vencido faz
- * a empresa parar de reportar vendas sem ninguém perceber.
- *
- * Uma tela só, com dois campos de token que se parecem, é como alguém cola o
- * token errado no campo errado e passa uma semana achando que a integração
- * quebrou.
- *
- * ─── Por que ADMIN CLIENT para ler ──────────────────────────────────────────
- *
- * `ad_insights_connections` tem RLS ligada com ZERO policies e grants revogados
- * de anon/authenticated (0214). Pelo client de sessão esta página mostraria
- * "não conectado" para todo mundo — o gate de papel abaixo é o que autoriza, e a
- * leitura privilegiada acontece no servidor.
- *
- * O token NÃO é lido aqui, nem decifrado: `existeConexaoDeLeitura` responde
- * apenas se a linha existe. A tela nunca mostra o token de volta.
  */
 import { redirect } from "next/navigation";
 

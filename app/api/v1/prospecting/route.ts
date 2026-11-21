@@ -77,8 +77,7 @@ function failure(error: unknown, requestId: string) {
       requestId,
       headers,
       // `details` é o caminho para a tela oferecer "abrir essa campanha" em vez
-      // de só mostrar a frase — sem ele o 409 do número ocupado obrigava o
-      // operador a procurar a campanha a pé.
+      // de só mostrar a frase — sem ele o 409 do número ocupado obrigava o …
       ...(error instanceof ProspectingError && error.detalhes
         ? { details: error.detalhes }
         : {}),
@@ -109,9 +108,7 @@ export async function GET(req: NextRequest) {
       db.query("select organization_id from prospecting_settings where organization_id=$1", [org]),
       db.query(
         // #4359: as NÃO arquivadas vêm primeiro porque a lista é limitada a 50 e a
-        // tela separa as duas. Sem esta ordem, uma campanha arquivada ontem roubaria
-        // a vaga de uma que ainda está trabalhando — e a arquivada só apareceria no
-        // fim do rolo, longe do filtro que a mostra.
+        // tela separa as duas.
         "select id,name,search,config,status,search_status,run_id,cost_usd,result_count,skipped_count,error,next_send_at,created_at,channel_session_id from prospecting_campaigns where organization_id=$1 order by (config->>'arquivada_em' is null) desc, created_at desc limit 50",
         [org],
       ),
@@ -132,8 +129,7 @@ export async function GET(req: NextRequest) {
         [org],
       ),
       // O idioma da ORGANIZAÇÃO, a mesma fonte do rodapé que o worker envia: a dica
-      // da tela cita a frase enviada, não a do idioma da interface. `settings` traz
-      // a personalização da prospecção (voz e vocabulário).
+      // da tela cita a frase enviada, não a do idioma da interface.
       db.query<{ settings: unknown; locale: string | null }>(
         "select settings, locale from organizations where id=$1",
         [org],
@@ -145,9 +141,7 @@ export async function GET(req: NextRequest) {
       .then((p) => p !== null)
       .catch(() => false);
     // `configured` libera a busca na tela. O `local-http` (#2942) não grava chave
-    // por organização (a URL é da instalação), então a linha em
-    // prospecting_settings nunca existe para ele. Escolha desconhecida cai na
-    // régua antiga: a busca falha fechado no POST, a lista não cai aqui.
+    // por organização (a URL é da instalação), então a linha em …
     const configured =
       !!settings.rows.length ||
       !(await provedorExigeCredencialDaOrganizacao(db, org).catch(() => true));
@@ -202,9 +196,7 @@ export async function POST(req: NextRequest) {
     );
   const body = parsed.data;
   // Lista de PERMISSÃO, não de negação: iniciar e retomar campanha ENVIAM
-  // mensagem a quem nunca falou com a empresa, e a #1875 pede o envio sob
-  // controle humano. Ação nova da prospecção nasce fechada ao token até alguém
-  // decidir abri-la aqui.
+  // mensagem a quem nunca falou com a empresa, e a #1875 pede o envio sob …
   if (auth.via === "token" && !ACOES_ABERTAS_AO_TOKEN.has(body.action))
     return fail(
       "forbidden",
@@ -249,9 +241,7 @@ export async function POST(req: NextRequest) {
       auditMetadata = { operation: body.action, previous, next };
     } else if (body.action === "edit_briefing") {
       // Mesma régua do ritmo (#4570): só campanha pausada. O texto e as ofertas são
-      // lidos da config a cada turno, então o que se grava aqui alcança as próximas
-      // conversas — e o histórico já trocado não é reescrito. A auditoria guarda o
-      // texto anterior, que é o único registro de como a campanha falava antes.
+      // lidos da config a cada turno, então o que se grava aqui alcança as próximas …
       const { previous, next } = await editBriefing(pool, org, body.id, {
         instruction: body.instruction,
         qualification: body.qualification,
@@ -327,8 +317,7 @@ export async function POST(req: NextRequest) {
       };
     } else if (body.action === "prever_abordagem") {
       // Gera a copy, GUARDA a prévia no candidato (B1) e audita. Deixou de ser
-      // somente leitura: a copy que a pessoa revisa vira o rascunho que o tick
-      // envia, e a gravação precisa de trilha.
+      // somente leitura:
       const linhas = await pool.query(
         "select pc.id, pc.data, pc.status, pc.contact_id, pc.campaign_id, c.config, c.search from prospecting_candidates pc join prospecting_campaigns c on c.organization_id=pc.organization_id and c.id=pc.campaign_id where pc.organization_id=$1 and pc.campaign_id=$2 and pc.id=$3",
         [org, body.id, body.candidate_id],
@@ -345,10 +334,7 @@ export async function POST(req: NextRequest) {
         | undefined;
       if (!linha) throw new ProspectingError("Candidate not found.", 404);
       // A geração mora em `gerarPreviaDoCandidato` (B2), a MESMA que o preparo
-      // automático do tick chama: o que o operador revisa aqui e o que o sistema
-      // guarda sozinho saem do mesmo código. Esta rota só traduz o motivo em HTTP.
-      // Campanha ainda sem agente (busca nova): a prévia usa o agente PADRÃO da
-      // organização, como o preparo automático — o botão e o tick não divergem.
+      // automático do tick chama:
       const configDaCampanha = campaignConfigSchema.safeParse(linha.config);
       const padrao =
         configDaCampanha.success && configDaCampanha.data.agent_id
@@ -375,9 +361,7 @@ export async function POST(req: NextRequest) {
       }
       const { previa, estrategia, score } = gerada;
       // A prévia é ancorada na CHAVE da auditoria, nunca num instante solto.
-      // FAIL-OPEN: se a gravação falhar, a pessoa ainda recebe a copy
-      // (`salva:false`) — perder a prévia por erro de escrita seria pior do que
-      // não guardá-la. O log NUNCA carrega o TEXTO.
+      // FAIL-OPEN:
       let salva = false;
       try {
         await gravarPrevia(pool, {
@@ -408,11 +392,7 @@ export async function POST(req: NextRequest) {
       result = { mensagem: gerada.texto, estrategia, score, salva };
     } else if (body.action === "verificar_sites") {
       // "Verificar agora" (spec 24): ADIANTA o que o preparo automático do tick
-      // faria sozinho (`prepararCandidatos`) — o MESMO enriquecimento, com teto de
-      // 30 candidatos e prazo de lote por dentro, então a requisição termina e o
-      // lock não fica preso. Diferente do tick, esta rota segura o bloqueio da
-      // organização enquanto roda; o tick não. Pode ser chamado de novo enquanto
-      // houver "A verificar".
+      // faria sozinho (`prepararCandidatos`) — o MESMO enriquecimento, com teto de …
       const enriquecido = await withProspectingLock(pool, org, async (db) =>
         enriquecerSitesPendentes(db, org, requestId, Date.now() + 120_000, body.id),
       );
@@ -424,11 +404,7 @@ export async function POST(req: NextRequest) {
       };
     } else if (body.action === "completar_fichas") {
       // "Completar fichas" (spec 26 §3.3): para cada candidato da campanha que já tem
-      // contato, acrescenta à ficha os links que faltam (o que a pessoa digitou fica).
-      // Teto de 100 GRAVAÇÕES por clique: quem já está completo não escreve e não conta
-      // no teto, então clicar de novo avança. `faltam` = quem ainda precisa depois do
-      // teto, medido só por leitura (mesmo predicado da escrita). Ordem por id: a mesma
-      // em todo clique. Toda leitura e escrita filtra `organization_id` (fonte: a sessão).
+      // contato, acrescenta à ficha os links que faltam (o que a pessoa digitou fica). …
       const TETO_DE_GRAVACOES = 100;
       const resumo = await withProspectingLock(pool, org, async (db) => {
         const candidatos = (
@@ -467,9 +443,7 @@ export async function POST(req: NextRequest) {
       };
     } else if (body.action === "arquivar" || body.action === "desarquivar") {
       // #4359 — ARQUIVAR NÃO EXCLUI. O único efeito é o marcador `config.arquivada_em`
-      // (e a pausa de uma campanha que estava `running`): negócio, conversa,
-      // candidato e custo ficam intactos. Fechada ao token, porque esconder campanha
-      // é gesto de quem está lendo a lista.
+      // (e a pausa de uma campanha que estava `running`):
       const arquivamento =
         body.action === "arquivar"
           ? await arquivarCampanha(pool, org, body.id)
@@ -492,15 +466,11 @@ export async function POST(req: NextRequest) {
         ).rows[0];
         if (!c?.config) throw new ProspectingError("Paused campaign not found.", 404);
         // #4359: campanha ARQUIVADA não retoma pelo servidor. Ela saiu da lista para
-        // não ser mais vista; voltar a enviar sem passar pelo "desarquivar" seria uma
-        // campanha invisível disparando mensagem. Desarquivar primeiro devolve o
-        // cartão à lista, e aí o Retomar vira um gesto de quem está vendo a campanha.
+        // não ser mais vista;
         if (arquivadaEm(c.config))
           throw new ProspectingError("Unarchive the campaign before resuming.", 409);
         const config = await validateConfig(db, org, c.config);
-        // A MESMA régua do `start` (#3896): a retomada também é do NÚMERO. Com
-        // a checagem só no início, retomar uma campanha pausada continuava
-        // travada pela organização — o caminho inverso do mesmo defeito.
+        // A MESMA régua do `start` (#3896): a retomada também é do NÚMERO.
         await assertCanalLivre(db, org, body.id, config.channel_session_id);
         try {
           await db.query(
@@ -509,8 +479,7 @@ export async function POST(req: NextRequest) {
           );
         } catch (error) {
           // 23505 = `prospecting_one_running_canal`: alguém ocupou o número
-          // entre a checagem e o UPDATE. Vira o MESMO 409 com o nome de quem
-          // ocupa — nunca um 500.
+          // entre a checagem e o UPDATE.
           if ((error as { code?: string }).code === "23505")
             await assertCanalLivre(db, org, body.id, config.channel_session_id);
           throw error;

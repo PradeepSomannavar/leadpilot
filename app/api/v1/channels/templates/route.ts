@@ -1,29 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET   /api/v1/channels/templates — o espelho local + o CONTRATO derivado de cada um.
- * POST  /api/v1/channels/templates — sincroniza com a Graph API; e CRIA, EDITA ou APAGA
- *                                    uma definição pelo CRM (#3635).
- * PATCH /api/v1/channels/templates — salva (ou esquece) o link da mídia de um modelo.
- *
- * O contrato vai derivado no payload, e não guardado no banco, de propósito: guardar
- * o derivado criaria a segunda fonte da verdade que esta fase inteira existe para
- * eliminar. A tela e o montador de envio chamam a MESMA `deriveTemplateContract`.
- *
- * Nenhum campo aqui é "quantidade de parâmetros". O número é consequência dos slots;
- * se algum dia aparecer um campo editável com esse nome, o desenho vazou.
- *
- * ─── Criar/editar/apagar: o modelo pertence à CONTA (#3635) ─────────────────
- *
- * Até aqui quem usa o canal oficial DIRETO saía do CRM, criava no Gerenciador do
- * WhatsApp, esperava a aprovação e voltava para "Sincronizar" — enquanto o canal
- * de parceiro já fazia tudo pela tela. As três ações entram nesta rota pelo
- * mesmo motivo que o sync já está nela: terminam no espelho, e separá-las
- * obrigaria a tela a saber que criar também sincroniza.
- *
- * A plataforma é chamada pelo MESMO cliente do parceiro
- * (`lib/channels/templates-graph.ts`), parametrizado por host/token; o que muda
- * aqui é a credencial, que é a da SESSÃO oficial (`resolveMetaCreds`) e a WABA
- * dela (`metaWabaDoNumero`). Aprovação e sincronização não mudaram.
+ * GET /api/v1/channels/templates — o espelho local + o CONTRATO derivado de cada um.
+ * POST /api/v1/channels/templates — sincroniza com a Graph API;
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
@@ -75,20 +53,10 @@ export interface TemplateView {
     /**
      * A chave de `template_values` para ESTE slot, montada por `slotKey` — a
      * mesma função que o montador do payload de envio usa.
-     *
-     * A `key` sozinha não endereça: um carrossel de dois cards tem dois slots
-     * com a mesma `key`, e um cabeçalho de mídia colide com o `{{1}}` do corpo.
-     * A tela teria de remontar o prefixo a partir de `onde`, que é rótulo
-     * humano ("cabeçalho", "botão 1 (url)") e não sobrevive a isso. Montar a
-     * chave de dois jeitos é o mismatch voltando pela porta dos fundos.
      */
     valueKey: string;
   }>;
-  /**
-   * Texto de cada componente que carrega parâmetro, INTEIRO e uma vez só.
-   * Antes a tela mostrava o corpo repetido a cada slot, cada linha destacando o
-   * seu e deixando o vizinho cru — correto e ilegível. A UI marca os `{{n}}`.
-   */
+  /** Texto de cada componente que carrega parâmetro, INTEIRO e uma vez só. */
   previews: Array<{ onde: string; text: string }>;
   /** A definição crua — de onde sai o texto que vai no corpo do envio. */
   components: unknown[];
@@ -99,8 +67,7 @@ export interface TemplateView {
   savedValues: Record<string, string>;
   /**
    * O modelo é DA CONTA OFICIAL desta conexão — o único que esta tela pode
-   * editar ou apagar. O espelho é da organização inteira: o modelo do parceiro
-   * aparece na lista, mas editar/apagar aqui miraria a WABA oficial pelo nome.
+   * editar ou apagar. O espelho é da organização inteira:
    */
   daConexao: boolean;
 }
@@ -132,20 +99,7 @@ type OrgGate =
   | { autorizado: true; orgId: string; userId: string; idioma: Idioma }
   | { autorizado: false; resposta: NextResponse };
 
-/**
- * Quem pode ──────────────────────────────────────────────────────────────────
- *
- * Ler (`agent`): esta lista é a que alimenta o seletor da janela fechada no
- * inbox, e quem atende é quem precisa dela — a rota do canal intermediado já
- * funciona assim (`partner/templates`: "Ler (agent): é a lista que o seletor do
- * inbox usa"). Aqui ela pedia `admin` em TODOS os métodos, e o `agent` levava
- * `403 forbidden_role`: o `useQuery` do painel ficava sem `data`, a lista
- * filtrada por `APPROVED` virava `[]` e o seletor aparecia VAZIO — a #2328.
- *
- * Escrever (`admin`): sincronizar modelos e gravar link de mídia mexem na
- * configuração do canal da empresa (e por isso seguem bloqueados em sessão de
- * suporte). Mesmo recorte do canal intermediado.
- */
+/** Quem pode ────────────────────────────────────────────────────────────────── */
 async function orgOrFail(requestId: string, papel: "agent" | "admin"): Promise<OrgGate> {
   const authz = await requireRole(papel, { requestId, resource: "channels_templates" });
   if (!authz.ok) return { autorizado: false, resposta: authz.response };
@@ -197,13 +151,6 @@ export async function GET(): Promise<NextResponse> {
       })),
       previews: textPreviews(row.components),
       // A DEFINIÇÃO crua, como a rota do canal intermediado já devolve.
-      //
-      // `previews` não serve para isto: ele filtra por `{{` (só interessa
-      // mostrar o que tem variável), então um modelo SEM variável sai com a
-      // lista vazia — e são exatamente esses que o operador consegue disparar
-      // sem preencher nada. O seletor da janela fechada monta o corpo da
-      // mensagem a partir daqui; sem o campo, ele caía no NOME TÉCNICO do
-      // modelo e era isso que o cliente recebia.
       components: (row.components as unknown[]) ?? [],
       // Filtrado pelo contrato de HOJE: link salvo para um cabeçalho que deixou
       // de ser mídia não pode pré-preencher nada.
@@ -219,8 +166,7 @@ export async function GET(): Promise<NextResponse> {
 
   return ok({
     // `null` aqui não é "erro": é o estado de quem não tem canal oficial ATIVO —
-    // nunca conectou, ou conectou e excluiu —, e a tela precisa distingui-lo de
-    // "conectado, porém sem template".
+    // nunca conectou, ou conectou e excluiu —, e a tela precisa distingui-lo de …
     waba: sessao?.wabaId ?? null,
     templates,
   });
@@ -228,10 +174,7 @@ export async function GET(): Promise<NextResponse> {
 
 /**
  * O corpo do POST. Sem `acao` é SINCRONIZAR — é o contrato que a tela já usava
- * (`{}`) desde antes desta fatia, e mudá-lo quebraria o botão "Sincronizar" de
- * toda instalação. `components` viaja cru até a plataforma: ela é quem valida o
- * formato e devolve o motivo; aqui só se garante a forma e o vocabulário fechado
- * da categoria.
+ * (`{}`) desde antes desta fatia, e mudá-lo quebraria o botão "Sincronizar" de …
  */
 const corpoSchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
@@ -261,16 +204,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // A credencial vem da SESSÃO que o operador conectou na tela, com o ambiente só
-  // como RESERVA — a mesma porta que `send`, `checkHealth` e `fetchInboundMedia` já
-  // usam. Antes disto este 400 olhava só `META_SYSTEM_USER_TOKEN`: numa instalação que
-  // conectou o número pela TELA, "Sincronizar modelos" respondia
-  // `400 missing_meta_token` a quem tinha credencial salva e visível na própria tela,
-  // e o 2º número oficial da instalação nunca sincronizava um modelo.
-  //
-  // A ORDEM dos desfechos NÃO muda: sem canal oficial a resposta continua
-  // `no_meta_channel`; com canal e sem credencial nenhuma (nem na sessão, nem no
-  // ambiente) continua `missing_meta_token` 400 — o que muda é só de ONDE a
-  // credencial sai quando existe.
+  // como RESERVA — a mesma porta que `send`, `checkHealth` e `fetchInboundMedia` já …
   const creds = await resolveMetaCreds(createAdminClient(), {
     organizationId: r.orgId,
     phoneNumberId: sessao.phoneNumberId ?? "",
@@ -294,19 +228,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   const corpo = parsed.data;
 
-  /**
-   * OS LIMITES E O EXEMPLO DE CADA VARIÁVEL SÃO CONFERIDOS AQUI (#3635).
-   *
-   * Antes disto `components` viajava cru até a plataforma. Um corpo de 1500
-   * caracteres e um `{{2}}` sem amostra saíam daqui como se estivessem bons, e a
-   * recusa voltava horas depois com um erro genérico — sem dizer qual campo
-   * estourou nem qual variável ficou sem exemplo. Cada tentativa de adivinhar
-   * custa um ciclo de revisão inteiro.
-   *
-   * O 422 sai NOMEANDO o campo (e o número da variável), no mesmo formato de
-   * erro do resto da rota; a plataforma não é chamada. Só criar e editar têm
-   * componentes — sincronizar não passa por aqui.
-   */
+  /** OS LIMITES E O EXEMPLO DE CADA VARIÁVEL SÃO CONFERIDOS AQUI (#3635). */
   if (corpo.acao === "criar" || corpo.acao === "editar") {
     const conteudo = lerConteudo(corpo.components);
     const problema = problemasDoModelo({
@@ -332,9 +254,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    // A gestão (editar/apagar) precisa do `sessionRef` desta conexão: no canal
-    // oficial ele é o `phone_number_id`, e é por ele que a credencial e a WABA
-    // são resolvidas. Sem número gravado não há conta a alcançar.
+    // A gestão (editar/apagar) precisa do `sessionRef` desta conexão:
     if (corpo.acao !== "sincronizar" && !sessao.phoneNumberId) {
       return fail("failed_precondition", t("The official connection has no number saved."), 409, {
         requestId,
@@ -348,9 +268,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         sessionRef: sessao.phoneNumberId ?? "",
         wabaOficial: sessao.wabaId,
       };
-      // A plataforma acha o modelo pelo NOME dentro da WABA oficial. Um homônimo
-      // de outra conexão (o parceiro) listado no espelho não pode virar edição —
-      // ou apagamento, que é irreversível — na conta oficial.
+      // A plataforma acha o modelo pelo NOME dentro da WABA oficial.
       if ((await linhasDoModeloNaConexao(createAdminClient(), escopo, corpo)).length === 0) {
         return fail("not_found", t("This template doesn't belong to this connection's official account."), 404, { requestId });
       }
@@ -401,10 +319,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     // Sincroniza sempre — inclusive depois de criar: a definição nasce em
-    // revisão, e o operador precisa VER que ela existe e está pendente. Sem
-    // isso ele criaria a mesma de novo, achando que não salvou. Depois de
-    // editar, é isso que traz o estado de volta para PENDING; depois de apagar,
-    // a linha já saiu do espelho (a plataforma não a devolve).
+    // revisão, e o operador precisa VER que ela existe e está pendente.
     const counts = await syncTemplates({
       organizationId: r.orgId,
       wabaId: sessao.wabaId,
@@ -415,8 +330,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "sync_failed";
     // Permissão de gestão de modelo (`whatsapp_business_management`) é problema
-    // ACIONÁVEL e não pode sair como "não deu": a conta precisa do escopo, e
-    // quem lê isso tem de saber a quem pedir.
+    // ACIONÁVEL e não pode sair como "não deu":
     if (erroDePermissaoDeGestao(err)) {
       return fail(
         "forbidden",
@@ -456,14 +370,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 /**
  * Salva o link da mídia de um modelo, para o painel da janela fechada
  * pré-preencher no próximo disparo. Valor vazio esquece o link.
- *
- * Só slot de mídia e só `https://` — ver `lib/channels/meta/valores-salvos.ts`.
- * Mesmo papel do sync (`admin`), e bloqueado em sessão de suporte, porque
- * escreve na configuração do canal.
- *
- * Grava em TODAS as linhas do mesmo nome e idioma da organização: a tela lista
- * o modelo uma vez só, e dois números oficiais com a mesma definição
- * divergiriam em silêncio se só um recebesse o link.
  */
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const supportDenied = await requireSupportWrite();

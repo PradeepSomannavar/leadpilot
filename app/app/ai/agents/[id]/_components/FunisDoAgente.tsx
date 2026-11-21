@@ -1,23 +1,5 @@
 "use client";
-/**
- * EM QUE FUNIS ESTE ASSISTENTE PODE MEXER (spec 17 passo 3).
- *
- * Medido na produção: uma organização com 4 funis e 5 assistentes de negócios
- * diferentes — um SDR, dois de suporte e uma atendente de clínica. Qualquer um
- * alcançava qualquer funil.
- *
- * Três coisas que esta tela faz de propósito:
- *
- *  1. **Nomeia o estado vazio.** Nenhum funil marcado é um estado LEGÍTIMO (é o
- *     default, e é falha fechada), mas quem liga o papel e não marca nada
- *     concluiria que quebrou. A frase diz o que acontece, não o que falta.
- *  2. **Avisa quando o funil de ENTRADA está de fora.** É o caso que produz um
- *     estado novo e silencioso: o sistema cria um card por conversa todo dia num
- *     funil que o assistente é proibido de tocar, enquanto ele conversa
- *     normalmente. "Atendido e não registrado" não existe hoje.
- *  3. **Não usa jargão.** Nada de "escopo" nem de nome de coluna: o dono do
- *     negócio lê "mexer em negócio", que é o que de fato acontece.
- */
+/** EM QUE FUNIS ESTE ASSISTENTE PODE MEXER (spec 17 passo 3). */
 import Link from "next/link";
 import * as React from "react";
 
@@ -56,9 +38,7 @@ export function FunisDoAgente({ funis, value, onChange, cobertura, disabled = fa
 
   const funilDeEntrada = funis.find((f) => f.is_default);
   // O aviso mais importante desta tela, e o menos óbvio: o funil de entrada é
-  // onde o sistema cria um card por conversa nova (spec 17 passo 1). Se ele
-  // ficar de fora, o assistente conversa e os cards se acumulam sem que ele
-  // possa tocá-los.
+  // onde o sistema cria um card por conversa nova (spec 17 passo 1).
   const entradaDeFora = Boolean(funilDeEntrada && !marcados.has(funilDeEntrada.id) && value.length > 0);
 
   // Funis que o assistente cuida e não sabe percorrer: promessa que não se

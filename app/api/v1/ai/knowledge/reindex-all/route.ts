@@ -1,22 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/knowledge/reindex-all
- *
- * Reindexa TODOS os materiais ativos da organização de uma vez, emitindo
- * `knowledge_source.updated` por fonte (o worker re-processa; nada é apagado).
- *
- * Por que existe: depois de cadastrar a chave, ou de uma leva de materiais
- * que falhou, reindexar fonte a fonte numa loja com dezenas de materiais é onde
- * a pessoa desiste no meio. O worker PULA a fonte cujo conteúdo não mudou
- * (`content_hash`, migration 0409), então "Preparar tudo" não reembeda à toa.
- *
- * Auth: cookie session, role >= manager (o mesmo papel do reindexar de UMA
- * fonte). `organization_id` vem do JWT, nunca do corpo — e a rota não lê corpo
- * nenhum, então não há entrada externa para validar.
- *
- * Audita (`ai.knowledge_reindex_all`) quando há material; sem material não
- * houve mutação e não há o que auditar.
- */
+/** POST /api/v1/ai/knowledge/reindex-all */
 import { randomUUID } from "node:crypto";
 
 import { enfileirarTodosOsMateriais } from "@/lib/ai/knowledge/reprepara-tudo";

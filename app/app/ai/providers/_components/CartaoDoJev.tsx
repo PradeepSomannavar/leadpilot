@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * O cartão "Jev — decisões rápidas", no painel de provedores.
- *
- * O Jev não conversa com o cliente — só decide coisas pequenas, e hoje só uma:
- * se o cliente está irritado. Por isso ele não aparece no "Modelo padrão" nem
- * no seletor de cada ponto (escolhido ali, todo atendimento morreria), e ganha
- * este cartão, que leva quem nunca ouviu falar dele da chave até os números:
- * pegar a chave, colar, testar, concordar com o envio para fora do país, ligar,
- * comparar com a IA de sempre e, só então, deixá-lo decidir.
- *
- * Os dados vêm de `GET /api/v1/ai/jev`; o estado mostrado é derivado deles, e
- * nunca guardado aqui, para a tela não discordar da rota que o worker obedece.
- *
- * Ligado, ele lista as TAREFAS (`lib/ai/decisao/tarefas.ts`), cada uma com o
- * seu estado e o seu "Deixar o Jev decidir": deixar decidir o clima não é
- * deixar decidir a tarefa seguinte.
- */
+/** O cartão "Jev — decisões rápidas", no painel de provedores. */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -64,15 +48,13 @@ export interface DadosDoJev {
   tarefas: Array<{ id: string; rotulo: string; oQueOJevFaz: string }>;
   /**
    * O estado de cada tarefa, como a rota o resolve. Ausente na resposta da
-   * imagem anterior (a página aberta durante um rollback): nela a única tarefa
-   * é o clima, e o estado dele é o `modo`.
+   * imagem anterior (a página aberta durante um rollback):
    */
   por_tarefa?: TarefaNoCartao[];
   tem_ia_de_sempre: boolean;
   /**
    * A IA de sempre do ROTEADOR, a mesma pergunta que o turno faz antes de deixar
-   * o Jev rotear sozinho (`temIaDeSempre`). Ausente (imagem anterior) vale `false`:
-   * sem saber, o cartão não oferece o modo que dispensaria a reserva.
+   * o Jev rotear sozinho (`temIaDeSempre`).
    */
   roteador_tem_ia_de_sempre?: boolean;
   numeros: {
@@ -100,16 +82,12 @@ export interface DadosDoJev {
   ultima_falha: { motivo: string | null; em: string; tarefa?: string | null } | null;
   /**
    * DE ONDE O JEV RESPONDE hoje (`@/lib/ai/decisao/origem`): a TypeSafe direto,
-   * ou via OpenRouter. Ausente na resposta da imagem anterior (a página aberta
-   * durante um rollback) e vale o caminho de sempre — TypeSafe direto, que é o
-   * único que aquela imagem conhece.
+   * ou via OpenRouter.
    */
   origem?: OrigemDoJev;
   /**
    * O que a empresa já tem na OpenRouter, para o cartão oferecer REAPROVEITAR
-   * em vez de exigir uma chave TypeSafe separada. `disponivel` é a credencial
-   * OpenRouter validada da empresa; `rotulo` é o nome que ela deu à credencial.
-   * Ausente na imagem anterior: sem ele, não se oferece nada.
+   * em vez de exigir uma chave TypeSafe separada.
    */
   openrouter?: { disponivel: boolean; rotulo: string | null };
   pode_editar: boolean;
@@ -130,12 +108,7 @@ export interface TarefaNoCartao {
    * resposta da imagem anterior: lá só o clima a tinha, em `numeros.observacao`.
    */
   observacao?: Concordancia | null;
-  /**
-   * Só as tarefas em cascata, que o Jev responde onde a regra de hoje disse não:
-   * em quantas MENSAGENS ele percebeu o pedido que ela não reconheceu, e as
-   * conversas das mais recentes (o endereço já vem pronto da rota). Ausente na
-   * imagem anterior.
-   */
+  /** Só as tarefas em cascata, que o Jev responde onde a regra de hoje disse não: */
   percebidos?: { dias: number; mensagens: number; conversas: Array<{ href: string; em: string }> } | null;
   /**
    * A camada de segurança que ela acompanha está desligada para a empresa: o
@@ -149,14 +122,12 @@ export interface TarefaNoCartao {
   sem_roteador?: boolean;
   /**
    * As de pedido numa empresa em que o atendimento automático não roda em
-   * número nenhum: ninguém no ar sem pausa, ou o atendimento com um sistema de
-   * fora. O worker só as pergunta onde ele roda. Ausente na imagem anterior.
+   * número nenhum:
    */
   sem_atendente?: "externo" | "ninguem_no_ar" | null;
   /**
    * A do follow-up numa empresa sem follow-up publicado com o passo
-   * "Classificar (IA)": ninguém lê a resposta do cliente, e ela não tem o que
-   * comparar. Ausente na imagem anterior.
+   * "Classificar (IA)":
    */
   sem_fluxo?: boolean;
 }
@@ -180,8 +151,7 @@ function concordanciaDa(tarefa: TarefaNoCartao, d: DadosDoJev): Concordancia | n
 
 /**
  * Como a tarefa volta ao ligar o Jev (`ao_ligar`, da rota). Na resposta da
- * imagem anterior só o clima existe, pelo `modo` — que sozinho mentia: o clima
- * desligado guarda o `modo` de antes, e o cartão prometia "volta decidindo".
+ * imagem anterior só o clima existe, pelo `modo` — que sozinho mentia:
  */
 function estadoAoLigar(tarefa: TarefaNoCartao, d: DadosDoJev): EstadoDaTarefa {
   if (tarefa.ao_ligar) return tarefa.ao_ligar;
@@ -205,9 +175,7 @@ function tarefasDoCartao(d: DadosDoJev): TarefaNoCartao[] {
 
 /**
  * O corpo do PATCH que põe a tarefa num estado. O clima muda pelo `modo`, o
- * nome da onda 1: com a página aberta durante um rollback, a imagem anterior
- * entende o pedido — e `{ tarefa: "clima" }` chegaria ao mesmo lugar nesta.
- * Pausar não tem nome no `modo`, e vai sempre por `tarefa`.
+ * nome da onda 1:
  */
 function corpoDaMudanca(tarefa: TarefaNoCartao, estado: EstadoDaTarefa) {
   if (tarefa.id === TAREFA_DO_CLIMA.id && estado !== "desligada") {
@@ -251,8 +219,7 @@ function estadoDoJev(d: DadosDoJev): Estado {
 
 /**
  * "Decidindo" com uma tarefa ainda só observando. O selo e a frase do cartão
- * inteiro não podem falar por todas: o clima observando com a manipulação
- * decidindo é o caminho natural depois do selo "Novo" e de um clique.
+ * inteiro não podem falar por todas:
  */
 function decideEmParte(d: DadosDoJev): boolean {
   return tarefasDoCartao(d).some((t) => roda(t) && !decide(t));
@@ -264,18 +231,12 @@ function decideEmParte(d: DadosDoJev): boolean {
  */
 const doRegistro = (tarefaId: string) => TAREFAS_DO_JEV.find((x) => x.id === tarefaId);
 
-/**
- * A tarefa em cascata não decide nada no lugar da regra de hoje: o estado
- * `decidindo` dela abre um aviso na Central, e a tela o chama "Avisar a
- * equipe" — nunca "Deixar o Jev decidir", que prometeria passar a conversa ou
- * bloquear o contato.
- */
+/** A tarefa em cascata não decide nada no lugar da regra de hoje: */
 const avisaAEquipe = (tarefaId: string) => doRegistro(tarefaId)?.familia === "cascata";
 
 /**
  * A tarefa oferece "Deixar o Jev decidir" (ou "Avisar a equipe")? A que só
- * observa nesta versão, não — e a rota recusaria o pedido. Uma tarefa que esta
- * página não conhece (de uma versão mais nova) segue com o botão, como antes.
+ * observa nesta versão, não — e a rota recusaria o pedido.
  */
 const podeDecidir = (tarefaId: string) => {
   const registro = doRegistro(tarefaId);
@@ -284,17 +245,13 @@ const podeDecidir = (tarefaId: string) => {
 
 /**
  * A tarefa DECIDE algo no lugar do mecanismo de hoje. A em cascata, avisando a
- * equipe, não: o cliente não sente nada, e o estado do cartão inteiro (selo,
- * frase, texto de antes de ligar) a conta como quem não decide. Só a linha
- * dela diz "Avisa a equipe".
+ * equipe, não:
  */
 const decide = (t: TarefaNoCartao) => t.estado === "decidindo" && !avisaAEquipe(t.id);
 
 /**
  * As tarefas que rodam, pela família: as que o Jev compara com a IA de sempre,
- * e as em cascata, que só contam as mensagens com um pedido que a regra de hoje
- * não reconheceu (e, em "Avisar a equipe", abrem aviso). A frase do cartão não
- * pode falar de comparar nem da "sua IA de sempre" quando só estas rodam.
+ * e as em cascata, que só contam as mensagens com um pedido que a regra de hoje …
  */
 function oQueRoda(d: DadosDoJev): { comparam: number; daParaDeixarDecidir: boolean; cascata: number; avisando: boolean } {
   const rodando = tarefasDoCartao(d).filter(roda);
@@ -340,8 +297,7 @@ function fraseDecidindo(d: DadosDoJev, t: (texto: string) => string): string {
 
 /**
  * Como o Jev está no ponto `pontoId`, para a linha do cartão do ponto — pelo
- * estado da tarefa dele. Decidindo, a linha é a da tarefa (`aoDecidirNoPonto`):
- * "o modelo abaixo é a reserva" só é verdade no clima.
+ * estado da tarefa dele.
  */
 /**
  * O modo do roteador que VALE: sob demanda só onde a empresa tem a IA de sempre
@@ -356,9 +312,7 @@ const origemDoCartao = (d: DadosDoJev): OrigemDoJev => d.origem ?? "typesafe";
 
 /**
  * O provedor da credencial que ESTA origem consome (`lib/ai/decisao/origem`): a
- * chave do Jev na TypeSafe, ou a credencial OpenRouter da empresa. É o que a
- * frase de recusa e o diálogo de colar a chave precisam saber para apontar a
- * conta certa — via OpenRouter, "cadastre na TypeSafe" pediria a coisa errada.
+ * chave do Jev na TypeSafe, ou a credencial OpenRouter da empresa.
  */
 const provedorDaCredencialDoCartao = (d: DadosDoJev): ProvedorComChave =>
   origemDoCartao(d) === "openrouter" ? "openrouter" : PROVEDOR_DO_JEV;
@@ -380,11 +334,7 @@ export function jevNoPonto(
 
 type Resposta = { data?: DadosDoJev; error?: { message?: string } };
 
-/**
- * Uma leitura da rota. A recusa dela já vem escrita para leigo; o que o
- * navegador diz numa falha de rede ("Failed to fetch") é inglês e não diz nada,
- * e um corpo sem mensagem (proxy) não tem o que mostrar além do fato.
- */
+/** Uma leitura da rota. A recusa dela já vem escrita para leigo; */
 async function buscarDadosDoJev(
   t: (texto: string) => string,
 ): Promise<{ dados: DadosDoJev } | { erro: string }> {
@@ -530,19 +480,7 @@ function SeloDoEstado({ estado, emParte }: { estado: Estado; emParte: boolean })
   return <Badge variant="neutral">{t("Off")}</Badge>;
 }
 
-/**
- * DE ONDE O JEV RESPONDE (`lib/ai/decisao/origem`).
- *
- * O Jev é o mesmo modelo nos dois caminhos, e o que muda é o ENDEREÇO, o NOME do
- * modelo e a CHAVE: a TypeSafe direto, com uma chave só para ele, ou via
- * OpenRouter, reaproveitando a credencial OpenRouter que a empresa já cadastrou
- * para a conversa — sem segunda conta e sem segunda chave (issue #2947).
- *
- * A troca é um PATCH com `origem`, e a rota só a aceita com a credencial da
- * origem nova já validada: sem isto, trocar para OpenRouter numa empresa sem
- * chave de lá deixaria o Jev mudo. A recusa da rota já vem escrita para leigo, e
- * é ela que explica o que falta.
- */
+/** DE ONDE O JEV RESPONDE (`lib/ai/decisao/origem`). */
 function DeOndeResponde({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => Promise<void> }) {
   const t = useT();
   const { mudar, enviando } = useMudarOJev(recarregar);
@@ -658,8 +596,7 @@ function SemChave({ dados, recarregar }: { dados: DadosDoJev; recarregar: () => 
             aoSalvar={() => {
               void recarregar();
               // O teste da chave roda depois da resposta (ver a rota de criar), com
-              // teto de 5 s: as releituras pegam o resultado sem a pessoa
-              // recarregar a tela, até no teste mais lento.
+              // teto de 5 s:
               setTimeout(() => void recarregar(), 3000);
               setTimeout(() => void recarregar(), 8000);
             }}
@@ -693,8 +630,7 @@ function ProblemaDaChave({ dados, recarregar }: { dados: DadosDoJev; recarregar:
   const t = useT();
   const [testando, setTestando] = useState(false);
   // O nome na frase de recusa acompanha a origem: via OpenRouter, quem recusou
-  // foi a OpenRouter (issue #2947) — dizer "a TypeSafe recusou" à chave errada
-  // mandaria a pessoa conferir a conta errada.
+  // foi a OpenRouter (issue #2947) — dizer "a TypeSafe recusou" à chave errada …
   const pelaOpenRouter = origemDoCartao(dados) === "openrouter";
   const erro = descreverErroDeValidacao(dados.chave.erro_de_validacao, provedorDaCredencialDoCartao(dados));
   const motivo = !dados.chave.existe
@@ -812,9 +748,7 @@ function ProntoParaLigar({ dados, recarregar }: { dados: DadosDoJev; recarregar:
   const climaSozinho = !dados.tem_ia_de_sempre && doClima !== undefined && doClima.aoLigar !== "desligada";
   const climaPausadoSemIa = !dados.tem_ia_de_sempre && doClima?.aoLigar === "desligada";
   // O que vai rodar ao ligar, pela família — a frase é verdadeira para isso,
-  // como a do cartão ligado (`fraseObservando`): nos pedidos do cliente não há
-  // IA de sempre nem o que comparar, e com só eles rodando a frase de comparar
-  // era falsa por inteiro.
+  // como a do cartão ligado (`fraseObservando`):
   const vaoRodar = tarefas.filter(({ tarefa, aoLigar }) => aoLigar !== "desligada" && !parada(tarefa));
   const comparam = vaoRodar.filter(({ tarefa }) => !avisaAEquipe(tarefa.id));
   const pedidos = vaoRodar.filter(({ tarefa }) => avisaAEquipe(tarefa.id));
@@ -978,8 +912,7 @@ function Ligado({
   const tagDoIdioma = useTagDeIdioma();
   const { mudar, enviando } = useMudarOJev(recarregar);
   // A tarefa cujo "Deixar o Jev decidir" espera confirmação. Só decidir pede:
-  // pausar e voltar a observar só tiram o Jev do caminho do cliente. Fechado, o
-  // diálogo guarda a tarefa: o texto não some durante a animação de saída.
+  // pausar e voltar a observar só tiram o Jev do caminho do cliente.
   const [aConfirmar, setAConfirmar] = useState<{ tarefa: TarefaNoCartao; aberto: boolean } | null>(null);
   const n = dados.numeros;
 
@@ -994,10 +927,7 @@ function Ligado({
   const segundos = new Intl.NumberFormat(tagDoIdioma, { maximumFractionDigits: 1 });
   const inteiro = new Intl.NumberFormat(tagDoIdioma);
   // Só com o Jev medindo de verdade a linha de cada tarefa mostra o estado e o
-  // botão — e em pausa também, que é de onde se religa a tarefa desligada. E
-  // decidindo sozinho: o clima decide sem reserva, mas as outras tarefas rodam
-  // como sempre, e sem a linha delas a única saída de uma tarefa nova era
-  // desligar o Jev inteiro.
+  // botão — e em pausa também, que é de onde se religa a tarefa desligada.
   const rodando = estado === "observando" || estado === "decidindo" || estado === "em_pausa" || estado === "sozinho";
   const todasPausadas = tarefasDoCartao(dados).every((t) => t.estado === "desligada");
   const falha = dados.ultima_falha;
@@ -1361,11 +1291,7 @@ function Ligado({
   );
 }
 
-/**
- * "Deixar o Jev decidir" muda o atendimento de toda mensagem seguinte: antes de
- * o clique valer, o efeito daquela tarefa (do registro, `aoConfirmarDecidir`) e
- * o caminho de volta.
- */
+/** "Deixar o Jev decidir" muda o atendimento de toda mensagem seguinte: */
 function ConfirmarDecidir({
   modoRoteador,
   pedido,
@@ -1457,13 +1383,7 @@ function ConcordanciaDaTarefa({
 
 /**
  * "Nos últimos 30 dias, o Jev percebeu N mensagens pedindo … em que a regra de
- * hoje não reconheceu o pedido." — e, quando há, as conversas das mais
- * recentes, para quem quer ver o que o cliente disse. Cada link diz de quando é
- * a mensagem: cinco "Abrir conversa" iguais não diriam qual é qual.
- *
- * A frase é traduzida INTEIRA (a do registro, para nenhuma, uma ou várias) e só
- * então recebe os números: o `{n}` em destaque é onde a tradução o pôs. O zero
- * tem frase própria, sem número: "percebeu 0 mensagens" lia-se como defeito.
+ * hoje não reconheceu o pedido." — e, quando há, as conversas das mais …
  */
 function PercebidosDaTarefa({
   tarefa,

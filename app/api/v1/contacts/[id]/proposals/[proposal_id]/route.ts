@@ -1,27 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/contacts/[id]/proposals/[proposal_id]
- *
- * O humano decide sobre o dado que a IA ouviu: `accept` grava no cadastro,
- * `dismiss` recusa. **Os DOIS são auditados** — recusa é sinal, não ausência
- * dele. "Vi e decidi não gravar" é o que diz onde a IA erra (invariante 7 do
- * sistema vivo), e sem registro isso fica idêntico a "ninguém olhou".
- *
- * ⚠️ A TRAVA É O `eq("status","pending")` DENTRO DO UPDATE.
- *
- * Entre a tela renderizar e alguém clicar, a proposta pode ter vencido, sido
- * decidida por um colega, ou apagada porque o contato foi anonimizado. Ler e
- * depois escrever deixaria a janela aberta; o UPDATE condicional fecha a corrida
- * no banco, e quem perde recebe 409 com a razão — em vez de aplicar, em nome de
- * quem clicou, uma decisão que o sistema já tinha encerrado.
- *
- * ⚠️ A GRAVAÇÃO PASSA PELO HANDLER DE CONTATOS, não por um UPDATE direto.
- *
- * `patchContactHandler` já barra contato anonimizado com 403
- * (`lgpd_anonymization_irreversible`), já faz o merge de consentimento por
- * finalidade e já emite o audit com `old_`/`new_`. Escrever direto aqui
- * duplicaria as três regras — e a cópia é que fica para trás.
- */
+/** POST /api/v1/contacts/[id]/proposals/[proposal_id] */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -129,8 +107,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         proposal_id: p.id,
         campo: p.campo,
         // O valor recusado entra no audit porque é o que permite entender o
-        // padrão de erro da IA depois — e ele já estava no banco de qualquer
-        // forma, na linha da proposta.
+        // padrão de erro da IA depois — e ele já estava no banco de qualquer …
         valor_recusado: p.valor_proposto,
         motivo: motivo ?? null,
       },
@@ -147,13 +124,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       {
         [p.campo]: p.valor_proposto,
         // A BASE LEGAL, gravada no mesmo ato (spec 17 §4b).
-        //
-        // Escopo `transactional` por L-05, cuja exceção já cobre comunicação
-        // transacional originada pelo próprio cliente: um dado que a pessoa
-        // digitou espontaneamente num atendimento que ELA iniciou é esse caso.
-        //
-        // O formato é o que `lib/lgpd/export-collector.ts` já LÊ — o leitor
-        // existia e o escritor nunca tinha sido escrito.
         consent: {
           transactional: {
             granted: true,
@@ -166,10 +136,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   } catch (err: unknown) {
     if (err instanceof ApiError) {
       // 403 de contato anonimizado chega aqui. A proposta já foi marcada
-      // `accepted` pelo UPDATE acima — e fica assim de propósito: houve uma
-      // decisão humana, e ela é fato mesmo que a escrita tenha sido barrada.
-      // Reverter para `pending` reapresentaria o botão e convidaria ao mesmo
-      // clique, sem que nada tivesse mudado.
+      // `accepted` pelo UPDATE acima — e fica assim de propósito:
       return fail(err.code, err.message ?? t("Couldn't save."), err.status, { requestId });
     }
     return fail("internal_error", t("It wasn't possible to save the data."), 500, { requestId });
@@ -186,8 +153,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       proposal_id: p.id,
       campo: p.campo,
       // O par que a L-06 exige, tirado da PROPOSTA: `valor_anterior` foi
-      // capturado quando ela nasceu, então existe mesmo que o campo tenha
-      // mudado no meio do caminho.
+      // capturado quando ela nasceu, então existe mesmo que o campo tenha …
       old_value: p.valor_anterior,
       new_value: p.valor_proposto,
       legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",

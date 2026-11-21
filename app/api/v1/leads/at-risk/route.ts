@@ -1,15 +1,6 @@
 /**
  * Radar de Risco (desilhamento C1 — doutrina do sistema vivo). GET → demandas
- * ABERTAS (`crm_leads.status='open'`) que esfriaram, para o humano ver o que está
- * morrendo sem ninguém olhar. Enriquece com follow-up agendado (`cron_jobs` kind='at')
- * — se a IA prometeu voltar, a demanda está "em voo", não abandonada. Ver
- * docs/doctrine/sistema-vivo.md.
- *
- * A montagem do radar vive em `lib/leads/radar-de-risco.ts`, compartilhada com a
- * capacidade que a IA usa para consultar quem esfriou (IA 360 · wave 2): a tela e
- * o agente têm de dizer a MESMA coisa sobre o mesmo negócio.
- *
- * Client de sessão preserva RLS; organização e papel vêm de requireRole, nunca do body.
+ * ABERTAS (`crm_leads.status='open'`) que esfriaram, para o humano ver o que está …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

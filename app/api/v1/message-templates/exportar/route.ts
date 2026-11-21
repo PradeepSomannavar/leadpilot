@@ -1,36 +1,6 @@
 /**
  * GET /api/v1/message-templates/exportar — as respostas rápidas COMPARTILHADAS
  * da organização ativa, como arquivo (issue #1995).
- *
- * ─── Por que esta rota existe ───────────────────────────────────────────────
- *
- * Abrir a segunda clínica do mesmo segmento hoje é redigitar a operação: o
- * produto não tinha nenhuma porta de saída para CONFIGURAÇÃO (as que existem —
- * `contacts/export`, `conversations/[id]/export`, `audit/export`,
- * `admin/tenants/export` — levam DADO, não estrutura). O primeiro recorte é o
- * único que não exige decisão de negócio: ver `lib/templates/blueprint.ts`
- * para a medição que escolheu a resposta rápida e para o que fica fora.
- *
- * ─── Só as COMPARTILHADAS ───────────────────────────────────────────────────
- *
- * `owner_user_id is null`. As pessoais pertencem a um usuário da organização de
- * ORIGEM e não têm dono no destino: importá-las seria dar a um estranho o
- * script de um vendedor, e não há campo no arquivo que diga de quem elas são.
- * Quem quer levar as próprias respostas compartilha antes — é o mesmo ato que
- * as torna visíveis para o time.
- *
- * ─── Papel `manager` ────────────────────────────────────────────────────────
- *
- * A mesma régua do export de contatos e do de auditoria: levar configuração
- * embora não é rotina de atendimento (exportar é o primeiro passo de sair do
- * produto). As compartilhadas já são escritas só por `manager`+, então o papel
- * do export e o da escrita batem.
- *
- * ─── A leitura é a MESMA da tela ────────────────────────────────────────────
- *
- * `ordem asc` + os dois desempates do `GET /api/v1/message-templates`: o arquivo
- * tem de sair na ordem que o operador montou, senão o import reproduz outra
- * operação — a ordem é a informação que mais se perde numa migração.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -81,8 +51,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const linhas = (data ?? []) as unknown as LinhaExportavel[];
   // Arquivo vazio não é blueprint: quem importa não teria o que aplicar, e a
-  // tela mostraria "importei zero" como se tivesse dado certo. 409 porque o
-  // pedido está certo e o ESTADO é que não tem o que exportar.
+  // tela mostraria "importei zero" como se tivesse dado certo.
   if (linhas.length === 0) {
     return fail(
       "state_conflict",
@@ -93,8 +62,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // Acima do teto o import recusaria o próprio arquivo. Exportar assim seria
-  // entregar um arquivo que nenhuma instalação aceita — então a recusa é aqui,
-  // dizendo o limite, e não lá, com uma frase sobre título e corpo.
+  // entregar um arquivo que nenhuma instalação aceita — então a recusa é aqui …
   if (linhas.length > TETO_DE_ITENS_DO_BLUEPRINT) {
     return fail(
       "state_conflict",

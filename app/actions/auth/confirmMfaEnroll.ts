@@ -20,10 +20,6 @@ export type ConfirmMfaEnrollResult =
 /**
  * Confirms a TOTP enrollment by issuing a challenge + verifying the code, then
  * generates 10 single-use recovery codes (sha256-hashed, stored as bytea).
- *
- * Recovery codes are returned ONCE to the caller for display — never stored
- * plaintext. Caller is responsible for showing them to the user with copy /
- * download / acknowledge UX.
  */
 export async function confirmMfaEnroll(
   code: string,
@@ -87,8 +83,7 @@ export async function confirmMfaEnroll(
   });
   if (verifyErr) {
     // Aqui é onde o código de 6 dígitos é recusado: o motivo do provedor é a
-    // única pista de que o relógio do celular, o fator ou a janela do desafio
-    // são o problema. O código TOTP em si NUNCA entra no log — nem o segredo.
+    // única pista de que o relógio do celular, o fator ou a janela do desafio …
     logger.error("[mfa-confirmacao] o provedor recusou o código do fator", {
       factor_id: factorId,
       code: verifyErr.code,

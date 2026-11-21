@@ -26,10 +26,6 @@ const MAX_RECUSADAS_NA_RESPOSTA = 100;
 /**
  * POST /api/v1/prospecting/importar — cria uma campanha em rascunho a partir de uma planilha
  * (.csv ou .xlsx) do operador. Multipart, por isso fora da união JSON de `/api/v1/prospecting`.
- *
- * Só sessão: a rota NÃO está em `lib/auth/public-paths.ts` (o bearer fica de fora de propósito,
- * como em `reanalisar_site`) e, se um token chegar mesmo assim, leva 403. Nada do formulário
- * vira organização: ela vem da autenticação.
  */
 export async function POST(req: NextRequest) {
   const support = await requireSupportWrite();
@@ -103,9 +99,7 @@ export async function POST(req: NextRequest) {
   if ("erro" in planilha)
     return fail("validation_failed", planilha.erro, 422, { requestId, headers });
   // A CLASSIFICAÇÃO ACONTECE ANTES DE QUALQUER ESCRITA. Aqui, e de novo dentro do lock da
-  // importação: entre a prévia e o clique em "Importar" o telefone pode ter virado contato ou
-  // o titular pode ter pedido a exclusão. Quem responde as duas perguntas é a mesma função
-  // (`previaDaPlanilha`), então a prévia não pode prometer um número que a escrita não cumpre.
+  // importação:
   const pool = getRequestPool();
   const { request_id, previa: somentePrevia, ...resto } = campos.data;
   let previa: PreviaDaImportacao;
@@ -172,8 +166,6 @@ export async function POST(req: NextRequest) {
         resourceType: "prospecting",
         resourceId: resultado.campaign.id,
         // Contagens apenas: sem nome de arquivo (pode ter nome de pessoa) e sem dado de linha.
-        // `motivos` guarda QUANTOS saíram por cada razão — o suficiente para a LGPD provar que
-        // a supressão rodou, sem gravar telefone nem nome de quem ficou de fora.
         metadata: {
           operation: "importar_planilha",
           arquivo_bytes: file.size,

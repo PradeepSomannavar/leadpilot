@@ -1,31 +1,4 @@
-/**
- * A PRÓXIMA OCORRÊNCIA DA TAREFA QUE SE REPETE (#4595) — a varredura.
- *
- * "Toda segunda às 9h, ligar para a carteira" é uma tarefa que hoje nasce à
- * mão toda semana. A regra mora em `crm_tasks.recurrence` (migration 9369) e a
- * conta inteira mora em `lib/tarefas/recorrencia.ts`; esta rota é só o relógio.
- *
- * ═══ POR QUE ELE NÃO É UMA CÓPIA DO `recurring-entries` ═══
- *
- * Aquele repete lançamento financeiro por dia do MÊS e grava em
- * `financial_entries`. O molde de lá que vale aqui é outro: a idempotência não
- * é desta rotina, é do índice único `(recurrence_source_id, due_date)`. Duas
- * rodadas no mesmo minuto chegam juntas no `on conflict do nothing` e só uma
- * grava; a segunda devolve `ja_existiam += 1`, que é o desfecho correto e não
- * um erro.
- *
- * ═══ O QUE ELE NÃO FAZ ═══
- *
- * Não cria tarefa para série desligada (`recurrence.ativa = false`), não toca
- * na série que já tem ocorrência futura, e não gera atrasadas em lote: uma
- * ocorrência por série por rodada. Cron parado por uma semana não despeja sete
- * tarefas atrasadas de uma vez — quem vê a lista não saberia o que fazer com
- * elas.
- *
- * A hora que aparece na tarefa é a hora de PAREDE da organização, e o instante
- * sai de `instanteDe` com o `organizations.timezone` de cada uma: rodar isto em
- * UTC marcaria a ligação das 9h para as 6h de Brasília.
- */
+/** A PRÓXIMA OCORRÊNCIA DA TAREFA QUE SE REPETE (#4595) — a varredura. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -49,8 +22,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   try {
     // Organização parada (suspensa, redigida, arquivada) não gasta nem fala —
-    // a série dela fica guardada e volta a gerar quando a org voltar. A lista
-    // vem da MESMA régua dos outros crons, não de uma condição escrita aqui.
+    // a série dela fica guardada e volta a gerar quando a org voltar.
     const paradas = new Set(await idsDeOrgsParadas(createAdminClient()));
     const resultado = await gerarOcorrencias(portaDaAplicacao(), new Date(), paradas);
     if (resultado.criadas > 0) {

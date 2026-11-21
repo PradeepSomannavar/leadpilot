@@ -3,8 +3,7 @@
 import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
 /**
  * Aba "Propostas" do agente (Operação Visível F3): melhorias que o flywheel
- * destilou das conversas reais. NADA se aplica sozinho — o botão é o gate
- * humano; aplicar cria uma versão NOVA do agente (publish-por-ponteiro).
+ * destilou das conversas reais.
  */
 import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";

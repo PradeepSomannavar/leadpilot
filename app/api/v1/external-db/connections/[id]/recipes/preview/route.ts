@@ -1,17 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/external-db/connections/:id/recipes/preview (admin)
- *
- * Executa UMA instância de receita com parâmetros de busca vindos do corpo
- * (Zod da receita) e devolve as linhas para a tela. Só-leitura, pela mesma
- * armadura do dialeto (transação READ ONLY + timeouts, tetos da conexão).
- *
- * Auditoria só com contagens (`external_db.recipes.previewed`: linhas, colunas,
- * truncado) — nunca valores.
- *
- * A organização vem do contexto autenticado, nunca do corpo. Uma instância de
- * outra organização ou inexistente → "não encontrada".
- */
+/** POST /api/v1/external-db/connections/:id/recipes/preview (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -131,8 +119,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   });
 
   // A montagem valida a busca contra o mapeamento da instância: um filtro que
-  // a instância não filtra é ERRO, nunca a lista inteira como se tivesse sido
-  // aplicado.
+  // a instância não filtra é ERRO, nunca a lista inteira como se tivesse sido …
   let sql = "";
   let valores: unknown[] = [];
   try {

@@ -1,29 +1,4 @@
-/**
- * /api/v1/channel-schedules — agendar (e listar) a janela de manutenção (#2388).
- *
- * ─── O que a janela é, e o que ela NÃO é ────────────────────────────────────
- *
- * Um registro com autor, horário de início e fim, escopo (um canal ou a
- * organização inteira) e estado. Ela NÃO pausa ninguém aqui: quem pausa e quem
- * retoma é o cron `channel-pause-scheduler`, pela MESMA escrita da pausa manual
- * (`fn_definir_pausa_de_canal`, a peça da qual `fn_definir_canal_desativado`
- * delega). Guardar a intenção em uma linha — e não acionar na hora — é o que
- * permite a retomada automática existir: quem agenda vai dormir.
- *
- * ─── Por que o horário vira instante AQUI e não lá ───────────────────────────
- *
- * A tela manda hora de PAREDE no fuso DA ORGANIZAÇÃO ("das 23h às 2h" é o que
- * o operador quer dizer); a conversão para instante absoluto acontece nesta
- * fronteira, com `organizations.timezone` lido do banco — nunca com o fuso do
- * navegador nem com UTC fixo. Assim a janela atravessa a virada de horário de
- * verão certa dos dois lados (critério 7) e o cron compara instantes, sem
- * saber o que é fuso.
- *
- * ─── Recusas com mensagem clara (critério 4) ─────────────────────────────────
- *
- * Janela no passado, fim antes do início e janela maior que 24h são recusadas
- * com a frase dizendo o que fazer — nunca um "validation failed" seco.
- */
+/** /api/v1/channel-schedules — agendar (e listar) a janela de manutenção (#2388). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -40,14 +15,7 @@ export const dynamic = "force-dynamic";
 /** Uma janela de manutenção não vira plano: acima de 24h é outra coisa. */
 export const DURACAO_MAXIMA_MS = 24 * 60 * 60 * 1000;
 
-/**
- * A régua de horários da janela, compartilhada por criar e EDITAR.
- *
- * Devolve a frase que diz o que fazer (critério 4), ou `null` quando a janela
- * é válida. Fica fora dos handlers porque as duas rotas recusam o MESMO — uma
- * janela no passado, fim antes do início, duração acima de 24h — e duplicar a
- * régua seria deixar as duas divergirem no dia em que uma mudasse.
- */
+/** A régua de horários da janela, compartilhada por criar e EDITAR. */
 export function validarJanela(inicio: Date, fim: Date): string | null {
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) {
     return "Invalid time: use the ISO format with a timezone.";

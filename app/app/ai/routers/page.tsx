@@ -43,11 +43,7 @@ export default async function RoutersPage() {
     member_count: counts.get(r.id) ?? 0,
   }));
 
-  // #4340 — a lista conta o número, não só a linha de `ai_routers`: roteador
-  // apontando para número arquivado sai INATIVO, e número que ficou sem
-  // roteador (o novo, depois da troca) aparece com o aviso. Sem esta leitura a
-  // tela mostrava um roteador verde para um número que não existe mais e
-  // escondia justamente o número que recebe as conversas.
+  // #4340 — a lista conta o número, não só a linha de `ai_routers`:
   const estado = lerEstadoDosRoteadores(routers, channelSessions);
 
   return (

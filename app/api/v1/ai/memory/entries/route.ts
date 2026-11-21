@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * Épico Operação Visível (F1) — POST: cria entrada manual de memória da org
- * (migration 0067). source='manual', status='active' direto (sem gate de
- * proposta — quem cria é já manager+).
+ * (migration 0067).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,8 +20,7 @@ const postSchema = z.object({
   body: z.string().min(1).max(10_000),
   /**
    * #2369 — último dia em que o aprendizado vale (YYYY-MM-DD), no fuso da
-   * organização. Ausente ou `null` = sem prazo, que é o caso de toda entrada
-   * criada antes desta coluna: nenhum cliente antigo muda de comportamento.
+   * organização.
    */
   valid_until: z.string().date().nullable().optional(),
 });

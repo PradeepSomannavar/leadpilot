@@ -1,11 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/credentials/:id/revalidate (admin)
- *
- * Decifra a credential, faz ping síncrono ao provider e atualiza
- * `validated_at` / `validation_error` / `models_available`. Diferente do POST
- * de criação, aqui esperamos o resultado pra devolver ao usuário (botão "Test").
- */
+/** POST /api/v1/ai/credentials/:id/revalidate (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -70,10 +64,7 @@ export async function POST(
   }
 
   // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): não existe endpoint de
-  // CHAVE para pingar — a única prova que este provider aceita é o refresh
-  // aceito. A renovação passa pela TRAVA DO BANCO (nenhum outro processo pode
-  // rodar o POST ao mesmo tempo) e regrava o par na MESMA linha, com
-  // `validated_at` renovado.
+  // CHAVE para pingar — a única prova que este provider aceita é o refresh …
   if (row.provider === PROVEDOR_POR_ASSINATURA) {
     const renovado = await renovarComTravaDeBanco({
       admin,
@@ -86,20 +77,7 @@ export async function POST(
       },
     });
     if (renovado.ok) {
-      // ─── RELIGAR NÃO PODE QUEBRAR O PUBLISH (#3371, fatia 6) ────────────────
-      //
-      // Este ramo devolvia a credencial sem tocar em `models_available`: a lista
-      // ficava VAZIA até alguém abrir o seletor de modelos, e o primeiro
-      // "Publicar" respondia `422 model_not_found` — foi exatamente o que
-      // aconteceu ao religar a conta do cliente Obralivre, poucos segundos
-      // depois de a tela dizer que estava tudo certo.
-      //
-      // A listagem já existe e é a MESMA que o seletor usa; ela também grava o
-      // espelho `models_available` da credencial ativa. Chamada aqui, ela usa o
-      // token que a renovação acabou de gravar — e, pela fatia 5, não rotaciona
-      // de novo para isso. Falha na listagem NÃO derruba a revalidação: o login
-      // está bom, e transformar um 200 em 409 mandaria o operador reconectar uma
-      // conta que acabou de voltar.
+      // Este ramo devolvia a credencial sem tocar em `models_available`:
       try {
         await listarModelosDaAssinatura(activeOrg.orgId);
       } catch (erro) {

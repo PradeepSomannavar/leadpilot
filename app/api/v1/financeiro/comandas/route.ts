@@ -1,15 +1,4 @@
-/**
- * A COMANDA — abrir e listar.
- *
- * A migration 0240 trouxe as tabelas e as duas funções que movem dinheiro
- * (`fn_finalizar_comanda`, `fn_estornar_comanda`), e ninguém as chamava: o
- * módulo inteiro existia sem porta. Estas rotas são a porta.
- *
- * ⚠️ CLIENT DE SESSÃO, nunca o admin — e aqui não é só doutrina, é requisito.
- * `fn_finalizar_comanda` começa por `auth.uid() is null` e recusa; chamada com a
- * service key ela levanta `comanda_forbidden`. A RLS diz quem lê e quem escreve,
- * e `requireRole` é só a borda de autenticação.
- */
+/** A COMANDA — abrir e listar. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -32,8 +21,7 @@ const LIMITE_MAXIMO = 200;
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
@@ -63,8 +51,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   // O total de uma comanda ABERTA é derivado dos itens, sempre. `total_cents` só
-  // é gravado na finalização, e ler a coluna antes disso mostraria zero numa
-  // comanda com itens — o tipo de número errado que o operador acredita.
+  // é gravado na finalização, e ler a coluna antes disso mostraria zero numa …
   const comandas = (data ?? []).map((c) => {
     const itens = (c.sale_items ?? []) as Array<{ total_cents: number }>;
     const soma = itens.reduce((acc, i) => acc + Number(i.total_cents), 0);
@@ -81,8 +68,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -102,11 +88,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const org = authz.org.orgId;
 
   // IDEMPOTÊNCIA POR AGENDAMENTO, antes de qualquer escrita.
-  //
-  // O índice único da 0243 é a garantia de verdade (duas requisições simultâneas
-  // não passam pelas duas consultas). Este atalho existe para o caso comum, o
-  // toque repetido, devolver a comanda que já existe em vez de um 409 que a tela
-  // teria de traduzir.
   if (lido.data.appointment_id) {
     const { data: existente } = await supabase
       .from("sales")
@@ -124,10 +105,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (erroNumero) return fail("internal_error", erroNumero.message, 500, { requestId });
 
   // A MOEDA VEM DA ORGANIZAÇÃO, nunca do corpo e nunca do default da coluna.
-  // Sem isto a comanda nascia em BRL (default `'BRL'` de `sales.currency`) em
-  // toda organização que opera em euro, e a tela mostrava R$ ao lado do € que
-  // a própria lista de pendentes exibia — dois números para o mesmo
-  // atendimento (#2160). O corpo nem declara `currency`: o Zod descarta.
   const moeda = await moedaDaOrganizacao(supabase, org);
 
   const { data, error } = await supabase

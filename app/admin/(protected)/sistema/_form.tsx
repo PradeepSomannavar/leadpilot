@@ -23,9 +23,10 @@ import type {
 } from "@/lib/instalacao/comportamento";
 import type { ModuloOpcional, MODULOS_OPCIONAIS_POR_FLAG } from "@/lib/instalacao/modulos";
 
-/** Só os módulos que esta tela liga/desliga — nunca "honorarios" (módulo de
- * tabela, ADR-0002): `updateModuloDaInstalacao` não aceita esse valor, e o tipo
- * aqui existe pra isso dar erro em build, não silenciosamente em runtime. */
+/**
+ * Só os módulos que esta tela liga/desliga — nunca "honorarios" (módulo de
+ * tabela, ADR-0002):
+ */
 type ModuloPorFlag = (typeof MODULOS_OPCIONAIS_POR_FLAG)[number];
 
 /** O marcador das frases da assinatura; fora do JSX porque não é prosa. */
@@ -33,9 +34,7 @@ const MOMENTO = "{momento}";
 
 /**
  * O que as últimas entregas do WhatsApp disseram sobre a assinatura (doc 99,
- * opção A), com os instantes já formatados pelo servidor. `null` = a leitura
- * falhou, e a tela não diz nada. A regra do "sim" mora em
- * `lib/channels/assinatura-das-entregas.ts`.
+ * opção A), com os instantes já formatados pelo servidor.
  */
 export interface AssinaturaNaTela {
   readonly assinadas: boolean | null;
@@ -45,13 +44,7 @@ export interface AssinaturaNaTela {
 
 /**
  * Cada interruptor salva na hora, sem botão de confirmar — mesmo desenho do
- * formulário da política de cadastro, e pelo mesmo motivo: é reversível com um
- * clique e o registro de quem trocou (e de qual valor para qual) fica na trilha
- * de auditoria, que é onde a pergunta "por que a IA não parou?" é respondida.
- *
- * A gravação manda o estado INTEIRO das quatro chaves, e não só a que mudou: é
- * um `upsert` de uma linha só, e mandar o estado todo evita que duas telas
- * abertas se sobrescrevam em campos que ninguém tocou.
+ * formulário da política de cadastro, e pelo mesmo motivo:
  */
 export function FormularioDeComportamento({
   inicial,
@@ -72,8 +65,7 @@ export function FormularioDeComportamento({
     const anterior = valores;
     setErro(null);
     // Otimista, e com volta explícita no erro: sem a volta, uma falha de
-    // gravação deixaria a tela dizendo "desligado" com a proteção ligada — o
-    // pior estado possível para uma configuração de comportamento.
+    // gravação deixaria a tela dizendo "desligado" com a proteção ligada — o …
     setValores({ ...valores, [campo]: valor });
     startTransition(async () => {
       const r = await updateComportamento({ ...valores, [campo]: valor });
@@ -241,8 +233,7 @@ export function FormularioDeComportamento({
 
 /**
  * Os MÓDULOS OPCIONAIS da instalação — desligados por padrão, e é aqui, e só
- * aqui, que se ligam (doc 24: liga/desliga de configuração geral tem tela, sem
- * `.env`). Mesmo desenho do cartão de cima: salva no clique, volta no erro.
+ * aqui, que se ligam (doc 24:
  */
 /** Cada módulo, como ele aparece aqui. O texto diz o que ligar ABRE, não só o nome. */
 export const MODULOS_NA_TELA: ReadonlyArray<{
@@ -252,25 +243,12 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
   descricao: string;
   /**
    * Onde o módulo aparece quando ele NÃO cria porta no menu do CRM. Só os que
-   * não têm porta declaram; para os outros, `OndeAparece` lê o caminho do
-   * próprio menu (`ondeOModuloAparece`) e esta linha não existe.
-   *
-   * O texto é literal AQUI, e não lido de uma tabela em `lib/`, porque é a
-   * forma que as duas catracas de espanhol conseguem ler — a mesma de
-   * `descricao`, logo acima. `t()` sobre parâmetro destrinchado
-   * (`([k, texto]) => t(texto)`) é reprovado por "parâmetro livre", e `t()`
-   * sobre `const` local, por "chave montada em runtime". Quem garante que
-   * nenhum módulo fica sem resposta é `tests/unit/porta-do-modulo-ligado.test.tsx`,
-   * que cruza esta lista com as portas reais do menu.
+   * não têm porta declaram;
    */
   foraDoMenu?: string;
   /**
    * Quando o módulo não cria porta própria mas LIBERA um painel dentro de uma tela que já existe,
    * aqui vai o `href` dessa tela — e o caminho é DERIVADO (`caminhoDaPorta`), nunca escrito.
-   *
-   * A primeira versão escrevia o caminho dentro do `foraDoMenu`, e errou: dizia
-   * "Agente de IA › Credenciais" quando `/app/ai/credentials` também é só-no-hub. Caminho à mão
-   * envelhece e ninguém percebe — hoje uma guarda proíbe `›` em `foraDoMenu`.
    */
   painelEm?: string;
 }> = [
@@ -436,18 +414,7 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
   },
 ];
 
-/**
- * ONDE O MÓDULO APARECE — a frase que faltava na tela do interruptor.
- *
- * O defeito: quem administra a instalação ligava um módulo aqui, ia ao CRM, não
- * achava nada e concluía que o interruptor não funcionou. Às vezes com razão
- * (dois módulos não criam porta nenhuma no menu do CRM), às vezes sem — a porta
- * existia, dentro de Configurações, onde ninguém procurou.
- *
- * O caminho é LIDO DO MENU (`ondeOModuloAparece`), nunca escrito aqui: uma
- * segunda lista de endereços divergiria na primeira tela que mudasse de grupo, e
- * a tela passaria a mandar o operador para o lugar errado com ar de certeza.
- */
+/** ONDE O MÓDULO APARECE — a frase que faltava na tela do interruptor. */
 function OndeAparece({
   modulo,
   ligado,
@@ -465,9 +432,6 @@ function OndeAparece({
   const portas = ondeOModuloAparece(modulo);
 
   // Sem porta E sem texto declarado é o único estado que a tela não sabe narrar;
-  // aí ela cala, em vez de inventar um caminho e mandar o operador procurar no
-  // lugar errado. O invariante de `tests/unit/porta-do-modulo-ligado.test.tsx`
-  // reprova esse estado na raiz, para nenhum módulo novo chegar assim.
   if (portas.length === 0) {
     if (!foraDoMenu) return null;
     const painel = painelEm ? caminhoDaPorta(painelEm) : null;
@@ -580,11 +544,10 @@ export function FormularioDeModulos({
               <OndeAparece
                 modulo={m.modulo}
                 ligado={estado.has(m.modulo)}
-                /* Traduzido AQUI, e não dentro de `OndeAparece`: a catraca do
-                   espanhol recusa `t()` sobre parâmetro de função (seria dado de
-                   runtime, que não está em dicionário nenhum) e aceita
-                   `t(m.campo)` sobre a linha do módulo — a mesma forma de
-                   `t(m.descricao)`, logo acima. O componente recebe texto pronto. */
+                /*
+                 * Traduzido AQUI, e não dentro de `OndeAparece`: a catraca do
+                 * espanhol recusa `t()` sobre parâmetro de função (seria dado de …
+                 */
                 foraDoMenu={m.foraDoMenu ? t(m.foraDoMenu) : undefined}
                 painelEm={m.painelEm}
               />

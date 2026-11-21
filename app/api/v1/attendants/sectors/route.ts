@@ -2,16 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/attendants/sectors — setores de atendimento da org (qualquer membro).
  * POST /api/v1/attendants/sectors — cria um setor (manager+).
- *
- * A leitura dos setores vai pelo client da sessão: a RLS de `attendant_sectors`
- * é org-wide (migration 0801). O contador `member_count` conta só filiação
- * ativa e por isso lê vínculos e filiações pelo admin client. A escrita vai pelo admin client, porque a tabela
- * não concede escrita a `authenticated` — então a org vem de fonte confiável
- * (activeOrg do cookie) e é filtrada à mão, nunca lida do corpo.
- *
- * Nome repetido na mesma org (índice `attendant_sectors_org_name_unique`) é
- * 409 `sector_name_taken`: é a idempotência natural da criação — repetir o
- * POST não cria um segundo "Suporte".
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -40,12 +30,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   // O contador usa a MESMA régua do roster da aba Atendimento
-  // (`carregarRosterDeAtendimento`): filiação ATIVA (`revoked_at is null`) e
-  // papel agent+. Revogar ou rebaixar a viewer não apaga o vínculo (só apagar a
-  // filiação apaga, pela FK), e sem as duas condições o setor contaria quem a
-  // aba Atendimento já não mostra. A RLS de user_organizations mostra a
-  // manager/viewer só a própria linha, então a filiação ativa é lida pelo admin
-  // client, com a org de fonte confiável (activeOrg do cookie) filtrada à mão.
+  // (`carregarRosterDeAtendimento`):
   const supabase = await createClient();
   const admin = createAdminClient();
   const [sectors, members, active] = await Promise.all([
@@ -67,17 +52,14 @@ export async function GET(_req: NextRequest): Promise<Response> {
   );
   const countBySector = new Map<string, number>();
   // (9062) N filas por atendente: a lista de ids vem junto do contador, porque a
-  // tela de membros da fila precisa saber QUEM já está nela — antes, um
-  // atendente só podia estar num setor e isso não precisava ser dito.
+  // tela de membros da fila precisa saber QUEM já está nela — antes, um …
   for (const m of members.data ?? []) {
     if (!activeUserIds.has(m.user_id)) continue;
     countBySector.set(m.sector_id, (countBySector.get(m.sector_id) ?? 0) + 1);
   }
 
   // Sem `member_user_ids`: quem lista as filas de uma PESSOA é
-  // `/attendants/availability` (e é de lá que a tabela da Equipe lê). Devolver
-  // aqui também seria o segundo leitor da mesma pergunta — e payload que
-  // ninguém consome é o que o #3697 tirou da publicação em tempo real.
+  // `/attendants/availability` (e é de lá que a tabela da Equipe
   return ok(
     (sectors.data ?? []).map((s) => ({ ...s, member_count: countBySector.get(s.id) ?? 0 })),
     { requestId },

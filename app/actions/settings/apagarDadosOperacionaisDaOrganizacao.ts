@@ -35,22 +35,6 @@ export type ApagarDadosOperacionaisResult =
 /**
  * Zona de perigo de Configurações › Organização: apaga de vez mensagens,
  * conversas, leads, contatos, agendamentos e pedidos da organização ATIVA.
- *
- * Capacidade extraída da contribuição de @maugarciasa (PR #556).
- *
- * Três coisas que esta action não pode delegar a ninguém:
- *
- *  1. `organization_id` sai de `resolveActiveOrg(authUser)` — cookie de sessão
- *     validado no servidor — e nunca do input. O client abaixo é o de service
- *     role (bypassa RLS): sem esse filtro, um DELETE aqui esvazia o banco
- *     inteiro, não só uma organização.
- *  2. A confirmação por NOME é conferida no servidor, contra o
- *     `display_name` lido do banco. No original ela morava só no componente,
- *     e uma server action é um endpoint público: quem chamasse a função direto
- *     pulava o diálogo inteiro.
- *  3. A auditoria é daqui. Um DELETE não deixa rastro sozinho — a linha em
- *     `api_audit_log` (append-only) é o único registro de que a organização
- *     foi zerada, por quem, e de quanto.
  */
 export async function apagarDadosOperacionaisDaOrganizacao(input: {
   confirmNome: string;
@@ -109,9 +93,7 @@ export async function apagarDadosOperacionaisDaOrganizacao(input: {
   });
 
   // As telas que o reset esvazia. `/app/pipelines` é o quadro de um funil
-  // (`/app/pipelines/[id]`), e o `layout: "page"` alcança as rotas dinâmicas
-  // debaixo dele — sem isso o RSC servido pelo cache mostraria os cartões que
-  // acabaram de sair do banco.
+  // (`/app/pipelines/[id]`), e o `layout:
   revalidatePath("/app/settings/tenant");
   revalidatePath("/app/inbox");
   revalidatePath("/app/contacts");

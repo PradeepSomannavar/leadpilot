@@ -38,9 +38,7 @@ import type { ConfigOf } from "./shared";
 
 /**
  * Trocar de campo pode deixar o operador órfão: `gte` faz sentido em "passos
- * dados" e nunca é verdadeiro em "etiqueta". Em vez de manter na tela uma
- * escolha que o motor ignora, cai no primeiro operador que o campo novo
- * oferece.
+ * dados" e nunca é verdadeiro em "etiqueta".
  */
 function operadorValidoPara(campo: CampoDaCondicao, atual: OperadorDaCondicao): OperadorDaCondicao {
   if (comparador(campo, atual).oferecido) return atual;
@@ -91,13 +89,7 @@ export function ConditionForm({
   /** Troca de modo pendente de confirmação, com quantas ligações ela deixa órfãs. */
   const [trocaPendente, setTrocaPendente] = useState<{ modo: Branching; orfas: number } | null>(null);
 
-  /**
-   * Recebe um OBJETO com o que mudou, e não a lista posicional de campos: era
-   * justamente por remontar a config com `{ combinator, checks }` e mais nada
-   * que qualquer campo novo morria na primeira edição do nó — o modo se apagava
-   * sozinho e as bolinhas sumiam. Campo novo aqui entra como chave, não como
-   * mais um parâmetro que alguém esquece de repassar.
-   */
+  /** Recebe um OBJETO com o que mudou, e não a lista posicional de campos: */
   const commit = (next: {
     combinator?: Combinador;
     branching?: Branching;
@@ -248,8 +240,6 @@ export function ConditionForm({
                   const texto = e.target.value;
                   const next = checks.map((c, i) =>
                     // Sem texto o campo SOME da regra em vez de virar string vazia:
-                    // o schema pede 1 a 60, e um rótulo vazio reprovaria a config
-                    // inteira só porque o usuário apagou o que tinha escrito.
                     i === idx ? { ...c, ...(texto === "" ? { label: undefined } : { label: texto }) } : c,
                   );
                   setChecks(next);
@@ -262,22 +252,19 @@ export function ConditionForm({
               onValueChange={(v) => {
                 const campo = v as CampoDaCondicao;
                 // O valor NÃO sobrevive à troca de campo: "3" de passos virava a
-                // etapa "3", e o id de uma etapa virava uma etiqueta — regra com
-                // cara de pronta que nunca decide. Recomeça "a preencher".
+                // etapa "3", e o id de uma etapa virava uma etiqueta — regra com …
                 const next = checks.map((c, i) => {
                   if (i !== idx) return c;
                   const trocado = {
                     ...c,
                     field: campo,
                     op: operadorValidoPara(campo, c.op),
-                    // A regra de data começa em 0 dias = "hoje ou já passou",
-                    // que é o caso que quase todo mundo quer; os outros campos
-                    // recomeçam "a preencher".
+                    // A regra de data começa em 0 dias = "hoje ou já passou", que
+                    // é o caso que quase todo mundo quer;
                     value: campo === "lead_date" ? 0 : "",
                   };
                   // A chave só pertence à regra de data: deixá-la para trás
-                  // guardaria `fim_teste` numa regra de etiqueta, e o publish
-                  // recusaria uma regra que a tela mostra como pronta.
+                  // guardaria `fim_teste` numa regra de etiqueta, e o publish …
                   if (campo !== "lead_date") delete (trocado as { key?: string }).key;
                   return trocado;
                 });
@@ -317,8 +304,7 @@ export function ConditionForm({
             </Select>
             {CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "etapa" ? (
               // A etapa é ESCOLHIDA, nunca digitada: o motor compara o
-              // `stage_id`, e um campo de texto pedia ao dono da clínica que
-              // digitasse o nome — "PAGO" —, que nunca casa com nada.
+              // `stage_id`, e um campo de texto pedia ao dono da clínica que …
               <ValorDeEtapa
                 valor={String(check.value).trim()}
                 funis={funis}
@@ -328,8 +314,7 @@ export function ConditionForm({
               />
             ) : CAMPOS_DA_CONDICAO[check.field].tipoDeValor === "dias" ? (
               // DUAS entradas, porque a regra de data tem duas partes: QUAL
-              // campo do negócio guarda a data, e QUANTOS dias de prazo. Sem a
-              // primeira o publish recusa a regra (`campo_de_data_ausente`).
+              // campo do negócio guarda a data, e QUANTOS dias de prazo.
               <div className="grid gap-2">
                 <Input
                   aria-label={t("Deal field with the date")}
@@ -426,10 +411,7 @@ export function ConditionForm({
 
 /**
  * O seletor de etapa da regra, agrupado por funil. O valor gravado que não é
- * etapa ativa aparece como AVISO, não como opção: um fluxo anterior ao seletor
- * guardou o nome digitado ("PAGO"), e a etapa pode ter sido apagada ou arquivada
- * depois de escolhida. Nos dois casos a regra nunca decide nada — o publish
- * recusa, e a tela diz por quê antes.
+ * etapa ativa aparece como AVISO, não como opção:
  */
 function ValorDeEtapa({
   valor,

@@ -18,8 +18,7 @@ export function DoneClient({
   pecas: PecaDoSistema[];
   /**
    * Existe ao menos um agente PUBLICADO nesta organização (não-arquivado, com
-   * `published_version_id`)? É a página que lê o banco e passa — este componente
-   * é cliente e não tem como perguntar sem um fetch que faria a tela piscar.
+   * `published_version_id`)? É a página que lê o banco e passa — este componente …
    */
   noAr: boolean;
 }) {
@@ -32,18 +31,7 @@ export function DoneClient({
    */
   const semIa = itens.some((i) => i.segmento === "setup-ai" && !i.feito);
 
-  /**
-   * A CONCORDÂNCIA COM A REALIDADE.
-   *
-   * O fim do wizard era uma frase fixa: "Tudo pronto! Seu funcionário já está
-   * de pé" — dita também para quem pulou o passo da IA e para quem ficou com o
-   * atendente em rascunho. O wizard prometia o que não tinha entregue, e a
-   * pessoa só descobria isso no primeiro cliente que ninguém respondeu.
-   *
-   * O que decide é o BANCO (`noAr`), não a contagem de pendências: publicar é
-   * o que coloca o atendente no ar, e pular um passo que não depende da IA
-   * (telefone, equipe) não tira ninguém do ar.
-   */
+  /** A CONCORDÂNCIA COM A REALIDADE. */
   const titulo = noAr ? t("All set!") : t("Almost there!");
   const resumo = !noAr
     ? semIa

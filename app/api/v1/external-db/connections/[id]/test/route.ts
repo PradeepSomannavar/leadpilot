@@ -1,18 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/external-db/connections/:id/test (admin)
- *
- * Abre um `Client` descartável (não polui o cache de pools), roda `select 1` e
- * grava o resultado em `last_tested_*`. A resposta é 200 mesmo quando o teste
- * FALHA: o resultado é dado para a tela, não erro do pedido — quem quis testar
- * recebeu a informação que pediu.
- *
- * O erro gravado é truncado e passa pelo mesmo `mensagemSegura` do núcleo: a
- * mensagem do driver pode citar host/porta, nunca a senha.
- *
- * O aviso (`last_test_aviso`) é gravado junto: sucesso sem aviso limpa o antigo;
- * falha grava `null` (sem conexão não há o que avisar).
- */
+/** POST /api/v1/external-db/connections/:id/test (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

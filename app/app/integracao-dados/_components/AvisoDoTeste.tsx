@@ -10,10 +10,7 @@ import {
 
 /**
  * O aviso do último teste, em amarelo e SEPARADO do erro: o teste passou, mas há
- * algo que a pessoa deveria saber (por exemplo, que o usuário do banco pode
- * escrever). O servidor grava as frases conhecidas de `grants.ts` unidas por
- * espaço; cada uma vira uma linha traduzida POR CONSTANTE (o gate de i18n não
- * aceita `t(variável)`). Texto que não é nenhuma delas aparece como veio.
+ * algo que a pessoa deveria saber (por exemplo, que o usuário do banco pode …
  */
 export function AvisoDoTeste({ aviso }: { aviso: string | null }) {
   const t = useT();

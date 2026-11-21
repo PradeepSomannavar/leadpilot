@@ -22,10 +22,7 @@ import { DownloadSimple, UploadSimple } from "@/lib/ui/icons";
 
 /**
  * A PORTA DO BLUEPRINT DE FUNIS (#1995, fatia 2) — exportar os funis com as
- * etapas num arquivo e aplicá-lo nesta ou noutra organização. As rotas são
- * `GET /api/v1/pipelines/exportar` e `POST /api/v1/pipelines/importar`, as duas
- * `manager+` — a mesma régua da página de Configurações › Funis, que é quem
- * desenha os botões. O par de respostas rápidas é `BlueprintDeRespostas.tsx`.
+ * etapas num arquivo e aplicá-lo nesta ou noutra organização.
  */
 
 /** O teto do servidor (`TAMANHO_MAXIMO` da rota de import), conferido antes de subir. */
@@ -37,8 +34,7 @@ function nomeDoAnexo(disposicao: string | null): string {
 
 /**
  * `fetch` + Blob, e não `<a href>`: a rota devolve o arquivo cru quando dá
- * certo e o envelope de erro quando não dá — um link navegaria até o JSON do
- * 409 em vez de mostrar a frase.
+ * certo e o envelope de erro quando não dá — um link navegaria até o JSON do …
  */
 function ExportarFunisButton() {
   const t = useT();

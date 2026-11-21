@@ -1,16 +1,5 @@
 "use client";
-/**
- * O balcão.
- *
- * Lista à esquerda, comanda aberta à direita, na mesma tela. Não são duas
- * páginas porque quem está no balcão precisa lançar um item e ver o total mudar
- * sem perder de vista a fila do dia.
- *
- * ⚠️ O TOTAL DE UMA COMANDA ABERTA VEM DA API, e não de uma soma local paralela.
- * `sales.total_cents` só é gravado na finalização, e a rota devolve o derivado —
- * recalcular aqui criaria um segundo número para a mesma pergunta, e o da tela
- * seria o que a pessoa acredita.
- */
+/** O balcão. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -98,8 +87,7 @@ export function Comandas({
   const recarregar = () => {
     void qc.invalidateQueries({ queryKey: ["comandas"] });
     // A lista de pendentes encolhe a cada comanda aberta a partir de um
-    // agendamento. Sem invalidar, o atendimento recém-faturado continuaria
-    // oferecido para faturar de novo.
+    // agendamento.
     void qc.invalidateQueries({ queryKey: ["comandas", "pendentes"] });
     // A finalização dá o ponto de fidelidade. Sem invalidar, o saldo ao lado do
     // número da comanda continuaria mostrando o de antes da venda.
@@ -168,8 +156,7 @@ export function Comandas({
   const moeda = comanda?.currency ?? "BRL";
 
   // O saldo de pontos do cliente, ao lado da comanda dele. Sem isto, quem está
-  // no balcão teria de abrir a ficha em outra tela para saber se o prêmio já
-  // pode ser dado — e, na prática, não perguntaria.
+  // no balcão teria de abrir a ficha em outra tela para saber se o prêmio já …
   const fidelidade = useQuery({
     queryKey: ["fidelidade", comanda?.contact_id],
     enabled: Boolean(comanda?.contact_id),
@@ -290,9 +277,7 @@ export function Comandas({
               <FormularioDeItem
                 tipos={tipos.data ?? []}
                 // A régua do preço digitado é a da COMANDA aberta, que é a mesma
-                // com que a tela escreve o total ao lado (#3367). Comanda nova
-                // nasce na moeda da organização (#2160), então as duas coincidem;
-                // uma comanda de antes da troca de moeda continua lida na dela.
+                // com que a tela escreve o total ao lado (#3367).
                 moeda={moeda}
                 onIncluir={(corpo) => incluirItem.mutate(corpo)}
                 pendente={incluirItem.isPending}
@@ -337,9 +322,7 @@ function FormularioDeItem({
   const [tipoId, setTipoId] = useState("");
 
   // O preço é digitado na moeda da comanda e convertido AQUI. `parseReaisToCents`
-  // lê o separador pela régua dessa moeda (#3367) e devolve null no que não é
-  // dinheiro, e o botão fica desabilitado — em vez de mandar `NaN` para uma rota
-  // que lança venda.
+  // lê o separador pela régua dessa moeda (#3367) e devolve null no que não é …
   const cents = parseReaisToCents(preco, moeda);
   const podeIncluir = descricao.trim().length > 0 && cents !== null && !pendente;
 
@@ -367,14 +350,11 @@ function FormularioDeItem({
           data-testid="item-servico"
           onChange={(e) => {
             setTipoId(e.target.value);
-            // A descrição acompanha o serviço escolhido, e continua editável: o
-            // que vai para a linha da venda é o TEXTO, congelado, porque o nome
-            // do serviço muda e a venda de ontem não.
+            // A descrição acompanha o serviço escolhido, e continua editável:
             const escolhido = tipos.find((x) => x.id === e.target.value);
             if (escolhido?.name) setDescricao(escolhido.name);
             // O preço padrão é SEMENTE, e por isso só preenche quando existe e
-            // não sobrescreve o que alguém já digitou: quem digitou um valor
-            // antes de escolher o serviço tinha um motivo.
+            // não sobrescreve o que alguém já digitou:
             if (escolhido?.default_price_cents != null && preco.trim() === "") {
               setPreco((escolhido.default_price_cents / 100).toFixed(2));
             }
@@ -438,8 +418,7 @@ function Fechamento({
   const escolhida = formas.find((f) => f.id === formaId);
 
   // O ponto de fidelidade só existe se a comanda tem cliente: `loyalty_ledger`
-  // exige `contact_id`, e oferecer o campo numa comanda avulsa seria um controle
-  // que aceita número e não guarda nada.
+  // exige `contact_id`, e oferecer o campo numa comanda avulsa seria um controle …
   const pontosNumero = Number(pontos);
   const pontosValidos = pontos === "" || (Number.isInteger(pontosNumero) && pontosNumero >= 0);
 

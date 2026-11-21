@@ -2,11 +2,6 @@
 /**
  * Os ACESSOS que um contato deu a servidores MCP externos (OAuth por contato,
  * migration 9095) — a seção da ficha do contato, só para `admin`.
- *
- * A lista mostra servidor, escopos, desde quando e último uso. O token nunca:
- * nem aqui, nem no log, nem na auditoria. "Revogar" chama o `revocation_endpoint`
- * do terceiro (RFC 7009, melhor esforço) e esvazia a credencial no banco.
- * Organização da SESSÃO; contato e credencial conferidos dentro dela.
  */
 import { revalidatePath } from "next/cache";
 

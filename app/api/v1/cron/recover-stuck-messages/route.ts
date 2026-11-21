@@ -1,43 +1,4 @@
-/**
- * GET/POST /api/v1/cron/recover-stuck-messages — issue #129.
- *
- * Mensagem outbound nasce com `status='sending'` e só sai desse estado quando
- * quem envia confirma (ack do canal, resposta do worker). Quando o envio nunca
- * acontece, a linha fica `sending` PARA SEMPRE — e o que o self-hoster vê no
- * inbox é uma mensagem eternamente "enviando": um sinal de progresso para algo
- * que não vai acontecer.
- *
- * Essa é a pior forma de falha num produto que a pessoa instala sozinha numa
- * VPS: não há ninguém monitorando, então ela conclui que o produto é lento, não
- * que está quebrado, e nunca abre um chamado. O `CLAUDE.md` e o PRD 03 prometem
- * este cron desde o começo (regra de negócio W-12); ele simplesmente não
- * existia — o `git grep` só achava a promessa, nunca a rota.
- *
- * O que ele faz, e o que deliberadamente NÃO faz:
- *
- *   - marca `failed` toda outbound `sending` mais velha que 5 min (o prazo do
- *     `CLAUDE.md`), gravando `error_code`/`error_message` para quem investigar;
- *   - emite `message.failed` por mensagem, como manda a regra W-12. Não dá para
- *     contar com o trigger: `trg_messages_emit_event` é AFTER **INSERT**, então
- *     mudança de status não emite nada — o evento que a regra promete só existe
- *     se este cron o emitir;
- *   - abre UM aviso por organização por rodada na Central de avisos
- *     (`agent_inbox_items`, kind `message_send_stuck`), porque marcar `failed`
- *     em silêncio troca uma falha invisível por outra: a bolha muda de ícone
- *     numa conversa que ninguém tem motivo para reabrir;
- *   - avisa (sem tocar na linha) a outbound `queued` vencida numa conexão que
- *     JÁ VOLTOU a WORKING — a espera que ninguém vê (`avisarEsperaEsquecida`,
- *     abaixo);
- *   - **não reenvia nada.** Reenviar exigiria saber POR QUE não foi, e o envio
- *     em dobro é pior que o não-envio: o cliente recebe a mesma mensagem duas
- *     vezes. Retry é decisão de quem lê o aviso.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed).
- *
- * NOTA DE DEPLOY: não há `vercel.json` neste repo (self-host). O agendamento
- * vive no serviço `scheduler` do `docker-compose.prod.yml`.
- */
+/** GET/POST /api/v1/cron/recover-stuck-messages — issue #129. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -56,37 +17,21 @@ import { recursoOcioso } from "@/lib/cron/piso-ocioso";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Prazo do `CLAUDE.md` (seção de canal) e da regra W-12. Não é chute: é maior que
- * qualquer envio legítimo (o throttle anti-ban trabalha em segundos) e menor
- * que a paciência de quem está olhando a tela.
- */
+/** Prazo do `CLAUDE.md` (seção de canal) e da regra W-12. Não é chute: */
 export const STUCK_AFTER_MS = 5 * 60 * 1000;
 
-/**
- * Quanto tempo uma mensagem pode esperar antes de virar aviso.
- *
- * Mais folgado que o de `sending` de propósito: esperar é legítimo enquanto a
- * conexão está caída, e só vira problema quando ela volta e a mensagem fica.
- */
+/** Quanto tempo uma mensagem pode esperar antes de virar aviso. */
 const ESPERA_ESQUECIDA_MS = 15 * 60 * 1000;
 
 /**
  * O prazo da `queued` que pode ter nova tentativa agendada. O reenvio
- * desacelerado faz até 5 pedidos (o inicial + `MAX_REENVIOS`), e cada um espera
- * até 5 min — ou até `TETO_DA_ESPERA_DA_FILA_MS` atrás de outra mensagem da
- * mesma conversa, porque esse teto conta do pedido, não da mensagem. Antes
- * disso o aviso diria "parada" de uma mensagem que ainda vai sair. Só a linha
- * que esperava a conexão (`channel_session_not_working`) fica com os 15 min:
- * ela não tem tentativa nenhuma agendada.
+ * desacelerado faz até 5 pedidos (o inicial + `MAX_REENVIOS`), e cada um espera …
  */
 const ESPERA_COM_TENTATIVA_MS = (MAX_REENVIOS + 1) * TETO_DA_ESPERA_DA_FILA_MS;
 
 /**
  * Passado isto a mensagem sai do radar. A `queued` não tem quem a tire desse
- * estado, então sem teto a primeira rodada depois de atualizar acusaria todo o
- * histórico da instalação. E com a janela de 24 h fechada o canal oficial já
- * recusa o reenvio: o aviso não teria saída.
+ * estado, então sem teto a primeira rodada depois de atualizar acusaria todo o …
  */
 const ESPERA_TETO_MS = 24 * 60 * 60 * 1000;
 
@@ -135,46 +80,7 @@ export interface RecoverResult {
   esperando: number;
 }
 
-/**
- * AS QUE FICARAM ESPERANDO NUM CANAL QUE JÁ VOLTOU.
- *
- * ─── O defeito, medido numa instalação real ─────────────────────────────────
- *
- *   20:00:16  a conexão oficial sai de WORKING
- *   20:00:22  o operador manda um texto   → queued
- *   20:01:19  o operador manda um áudio   → queued
- *   20:05:01  a conexão volta
- *             ...e nada nunca as reintentou
- *
- * Duas mensagens de cliente, escritas à mão, que nunca saíram — e nada na tela
- * dizia isso. `queued` não parece erro: parece "indo".
- *
- * ─── Por que este cron não as MARCA como falha ──────────────────────────────
- *
- * Porque `queued` tem dono no canal por QR — o agent-engine reagenda, e falhar
- * a linha perderia mensagem que ia sair. A doutrina do repo está certa ali. O
- * que ela não previu é o canal cujo dono NÃO o alcança: `redriveQueued` fala um
- * transporte só e pula quem não é dele, então para o canal oficial ninguém
- * reagenda a mensagem que esperava a conexão voltar. (A que esperava porque o
- * canal pediu para DESACELERAR tem dono — `lib/messaging/reenvio-desacelerado.ts`
- * — e este aviso é a rede dela quando o pedido de nova tentativa se perde.)
- *
- * Aqui a linha não é tocada. O que muda é que ela deixa de ser invisível: se
- * está esperando há tempo demais E a conexão já voltou, alguém precisa saber —
- * porque nesse estado o motivo original não existe mais, e o único desfecho
- * possível é ninguém receber a mensagem.
- *
- * Reenviar automaticamente ficou de fora de propósito: reenviar é a decisão de
- * quem escreveu, e o texto pode não fazer mais sentido meia hora depois.
- *
- * ─── O aviso não volta sozinho ──────────────────────────────────────────────
- *
- * A linha segue `queued` depois de o operador resolver o aviso, então "não há
- * aviso aberto" não basta: a rodada seguinte recriaria o que ele acabou de
- * fechar. Quem reabre é mensagem que venceu DEPOIS do último aviso; a que venceu
- * antes já estava coberta por ele. Comparar com a CRIAÇÃO da mensagem perderia a
- * que nasceu antes do aviso e venceu depois dele.
- */
+/** AS QUE FICARAM ESPERANDO NUM CANAL QUE JÁ VOLTOU. */
 async function avisarEsperaEsquecida(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,
@@ -281,8 +187,7 @@ export async function recoverStuckMessages(
   const cutoff = new Date(now.getTime() - STUCK_AFTER_MS).toISOString();
 
   // O corte é por `created_at`, como a regra W-12 escreve — e não por `sent_at`,
-  // que é o campo que o caminho de envio reescreve. Medir a idade pela coluna
-  // que outro código atualiza faria a mensagem rejuvenescer e escapar do cron.
+  // que é o campo que o caminho de envio reescreve.
   const { data, error } = await admin
     .from("messages")
     .select(
@@ -297,10 +202,7 @@ export async function recoverStuckMessages(
 
   const stuck = (data ?? []) as StuckMessage[];
   if (stuck.length === 0) {
-    // Sair aqui seria pular a varredura de espera — e ela é o caso COMUM: o
-    // normal é não haver nada preso em `sending` e haver mensagem esperando
-    // num canal que já voltou. A primeira versão deste conserto tinha esse
-    // buraco, e teria deixado o defeito exatamente onde estava.
+    // Sair aqui seria pular a varredura de espera — e ela é o caso COMUM:
     const esperando = await avisarEsperaEsquecida(admin, now, requestId);
     return { scanned: 0, failed: 0, organizations: 0, esperando };
   }
@@ -314,9 +216,7 @@ export async function recoverStuckMessages(
 
   for (const [orgId, mensagens] of porOrg) {
     // O `.eq("status","sending")` no UPDATE É o claim atômico: se o envio
-    // concluiu entre o SELECT e o UPDATE (corrida real — o ack pode chegar a
-    // qualquer momento), a linha já não está `sending` e não é tocada. Sem
-    // isso, este cron marcaria como falha uma mensagem que o cliente recebeu.
+    // concluiu entre o SELECT e o UPDATE (corrida real — o ack pode chegar a …
     const { data: updated, error: updErr } = await admin
       .from("messages")
       .update({
@@ -349,12 +249,7 @@ export async function recoverStuckMessages(
     orgsComAviso.push(orgId);
 
     // W-12 promete o evento `message.failed`. O trigger não serve: ele é AFTER
-    // INSERT, então mudar o status não emite nada. Só as linhas que ESTE tick
-    // realmente marcou — emitir pelas que a corrida levou seria evento de uma
-    // falha que não houve.
-    // O MESMO contrato do envio e do webhook da Meta (`emitirFalhaDeEntrega`,
-    // #1614): quem integra assina um `message.failed` só, e a condição
-    // `event.erro.codigo = send_timeout` casa aqui como casa lá.
+    // INSERT, então mudar o status não emite nada.
     const porMensagem = new Map(mensagens.map((m) => [m.id, m]));
     await Promise.all(
       marcadasAgora.map(({ id }) => {
@@ -376,9 +271,7 @@ export async function recoverStuckMessages(
     );
 
     // Um aviso por org por rodada, não um por mensagem: quando um worker cai, o
-    // que trava não é uma mensagem, é o envio inteiro — N avisos idênticos
-    // enterrariam a Central de avisos exatamente no dia em que ela mais precisa
-    // ser lida.
+    // que trava não é uma mensagem, é o envio inteiro — N avisos idênticos …
     const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
       organization_id: orgId,
       kind: "message_send_stuck",
@@ -415,15 +308,7 @@ export async function recoverStuckMessages(
   };
 }
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O portão abaixo é saída antecipada da ROTA INTEIRA: em instalação ociosa a
- * rota sai antes de tudo isto. `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova quando o que está de fato abaixo do portão diverge
- * desta lista — passo novo que não roda na instalação parada não pode nascer
- * sem alguém ver.
- */
+/** O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",
   "try",
@@ -440,9 +325,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // O PISO OCIOSO (#3731): Sem mensagem `sending` antiga não há envio travado para marcar.
-  // A saída vem antes de qualquer consulta da rodada, e o portão responde de um
-  // retrato em memória (`lib/cron/piso-ocioso.ts`): esta rota ia ao PostgREST a
-  // cada batida só para descobrir que a fila está vazia.
   if (await recursoOcioso("mensagem_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverResult;

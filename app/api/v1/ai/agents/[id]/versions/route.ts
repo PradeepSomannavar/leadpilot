@@ -2,13 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/agents/:id/versions  — list (manager+).
  * POST /api/v1/ai/agents/:id/versions  — create new draft (admin) = "Save".
- *
- * Spec 10 §4.4. Calcula próximo version_number = max(version_number)+1 com
- * unique constraint cobrindo a corrida; em caso de 23505, tenta novamente uma
- * vez.
- *
- * Auth: sessão de navegador OU Bearer `dsk_...` (api_tokens), resolvidos por
- * `lib/api/auth-dual.ts` — a org sai do JWT (sessão) ou da linha do token.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -129,10 +122,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .maybeSingle();
 
     // ⚠️ FALHA FECHADA: `credential_id: null` significa "usa a chave da
-    // instalação". Se ela não existir para este provedor, a versão seria
-    // publicada para morrer em toda mensagem — e o dono só descobriria com o
-    // primeiro cliente. O schema valida FORMA; quem conhece o ambiente do
-    // servidor é esta rota.
+    // instalação".
     if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
@@ -142,10 +132,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       );
     }
 
-    // O escopo aponta para coisas que EXISTEM nesta organização. Sem esta
-    // conferência, um id de outra organização (ou de um material apagado) entra
-    // no array, a versão é publicada, e o assistente não acha nada — sem erro,
-    // com a tela mostrando a marcação como se estivesse valendo.
+    // O escopo aponta para coisas que EXISTEM nesta organização.
     const escopo = await validarEscopoDaVersao(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
@@ -192,8 +179,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         voz_enabled: v.voz_enabled,
         voz_quando: v.voz_quando,
         // Mesmo descarte silencioso da rota de criação de agente: o corpo aceita
-        // e o INSERT ignorava. Criar uma versão nova pela API com escopo ou
-        // acervo produzia uma versão vazia, com 201.
+        // e o INSERT ignorava.
         operator_enabled: v.operator_enabled,
         operator_model: v.operator_model,
         operator_tool_ids: v.operator_tool_ids,

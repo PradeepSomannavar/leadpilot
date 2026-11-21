@@ -16,32 +16,7 @@ import { proximosStatus } from "@/lib/ouvidoria/transicao";
 
 import { MudarStatus } from "./_status";
 
-/**
- * O DETALHE DA MANIFESTAÇÃO (#3611, fatia 3) — onde o relato aparece.
- *
- * ─── Por que a leitura é a MESMA da fatia 1 ────────────────────────────────
- *
- * A página não monta o `select` do relato: chama
- * `lerManifestacaoDaOuvidoria`, a porta da fatia 1, que já carrega a barreira de
- * sessão e o predicado de organização. Uma segunda leitura escrita aqui seria a
- * chance de uma delas esquecer a organização — e a que esquece é a que ninguém
- * abre. A tela também NÃO é a autorização: quem chega aqui já passou pela
- * barreira, e a action cobra de novo.
- *
- * ─── O que "não encontrada" significa na tela ──────────────────────────────
- *
- * Existe, é de outra empresa e id malformado são a MESMA resposta
- * (`not_found`), de propósito: distinguir contaria ao vizinho que a linha
- * existe. A tela diz "não encontrada" para os três — e não "sem permissão para
- * esta manifestação", que já seria a informação que o sigilo não quer dar.
- *
- * ─── Por que as opções de status vêm do SERVIDOR ───────────────────────────
- *
- * `proximosStatus` mora em `lib/ouvidoria/transicao.ts`, que carrega o registro
- * (e o `node:crypto` dele). O formulário é cliente e não pode importar aquilo —
- * então o servidor calcula as opções e as passa como dado. O efeito colateral é
- * bom: a tela oferece exatamente o que a action aceita, sem cópia da régua.
- */
+/** O DETALHE DA MANIFESTAÇÃO (#3611, fatia 3) — onde o relato aparece. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 

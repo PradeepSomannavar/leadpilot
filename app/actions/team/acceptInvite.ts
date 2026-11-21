@@ -1,15 +1,5 @@
 "use server";
-/**
- * Server Action: accept a team invite token.
- *
- * Steps:
- *   1. Verify HMAC token (signature + expiry).
- *   2. Get current authenticated user from cookie session.
- *   3. Email mismatch → return error (UI tells user to sign out / use the right account).
- *   4. INSERT user_organizations (organization_id, user_id, role, accepted_at, invited_by assinado).
- *      Replay preserva vínculo ativo; revogado exige convite posterior à revogação.
- *   5. Audit `member.accepted` and redirect to /app/inbox.
- */
+/** Server Action: accept a team invite token. */
 import { permanentAccessError, readSupportContext } from "@/lib/impersonate/support";
 import { redirect } from "next/navigation";
 
@@ -54,10 +44,6 @@ export async function acceptInviteAction(token: string): Promise<AcceptInviteRes
   }
 
   // Org, papel e convidador vêm EXCLUSIVAMENTE do token assinado; usuário do JWT.
-  //
-  // A linha de `team_invites` (a revogação e o fechamento do convite) é tratada
-  // dentro de `aplicarConvite`, e não aqui: `/auth/confirm` chama a MESMA função
-  // e precisa das duas coisas. Ver o cabeçalho de `lib/auth/aplicar-convite.ts`.
   const resultado = await aplicarConvite({ userId: user.id, payload });
   if (!resultado.ok) return { ok: false, error: resultado.motivo };
 

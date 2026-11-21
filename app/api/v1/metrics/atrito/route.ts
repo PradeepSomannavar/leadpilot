@@ -2,26 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET /api/v1/metrics/atrito — o Índice de Atrito (spec 17; doutrina
  * `docs/doctrine/sistema-vivo/03-medida-do-proposito.md`).
- *
- * Mede o PROPÓSITO declarado ("menor atrito possível para os dois lados"), que
- * até aqui não tinha número nenhum: `/metrics/attendants` devolve won, lost,
- * conversas e 1ª resposta — atividade e conversão.
- *
- * Escopo = a PRÓPRIA RLS, igual à rota irmã: `fn_atrito_metrics` é SECURITY
- * INVOKER e roda com o client user-scoped (cookie session), então as seis
- * tabelas lidas já filtram por `fn_user_org_ids()`. A org vem do cookie
- * validado, NUNCA do body/query. Read-only ⇒ sem audit.
- *
- * A RÉGUA DO ABANDONO (Fase 2) vem de `organizations.settings->'atrito'->
- * 'abandono_horas'` (default 72) e volta no payload, para a tela exibi-la junto
- * do número: índice cuja definição muda sem aviso destrói a única coisa que ele
- * tinha, que é comparabilidade no tempo (doutrina §3.4, regra 4).
- *
- * Piso de rota = `agent`, mesmo de `/metrics/attendants`: quem opera precisa
- * enxergar o custo do que opera. Sem filtro por atendente — atrito é
- * propriedade do sistema, não performance individual, e quebrá-lo por pessoa
- * convidaria exatamente o uso que a doutrina §3.6 desaconselha (otimização
- * local que degrada o todo).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -52,8 +32,7 @@ const querySchema = z.object({
 
 /**
  * Shape vazio para org sem dado no período. Os campos que dependem de
- * denominador nascem `null`, nunca `0` — a tela mostra "—". Devolver zero aqui
- * seria afirmar "nenhum atrito" onde o certo é "não medido" (doutrina §3.4).
+ * denominador nascem `null`, nunca `0` — a tela mostra "—".
  */
 const VAZIO: Omit<AtritoRaw, "escopo"> = {
   cliente: {
@@ -71,8 +50,7 @@ const VAZIO: Omit<AtritoRaw, "escopo"> = {
     esperas_medidas: 0,
     espera_resposta_p90_s: null,
     // Zero nos DOIS: a razão é calculada em `montarPares`, e denominador zero
-    // devolve `null` lá. Pôr `null` aqui seria a segunda representação da mesma
-    // ausência, e a primeira a divergir.
+    // devolve `null` lá.
     repeticao_pos_passagem: 0,
     passagens_medidas: 0,
   },
@@ -127,10 +105,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // A RÉGUA é lida pelo ADMIN client com filtro explícito de organization_id
-  // (mesmo padrão de /api/v1/settings/routing): `organizations` só aceita
-  // escrita de platform admin e a leitura por sessão pode casar 0 linhas — o
-  // que faria a régua cair no default em SILÊNCIO, com cara de configuração.
-  // A RPC abaixo continua no client de SESSÃO, para herdar a RLS.
+  // (mesmo padrão de /api/v1/settings/routing):
   const admin = createAdminClient();
   const { data: orgRow } = await admin
     .from("organizations")
@@ -182,18 +157,7 @@ const patchSchema = z.object({
   abandono_horas: z.number().int().min(1).max(24 * 90),
 });
 
-/**
- * PATCH — muda a régua do abandono.
- *
- * Piso `manager`, e não `agent`: mudar a régua muda o número de TODOS os
- * períodos exibidos daí em diante. Quem opera precisa ver o custo do que opera
- * (GET em `agent`); redefinir o que conta como perda é decisão de quem responde
- * pelo resultado.
- *
- * Escrita pelo ADMIN client com filtro explícito de organization_id: com o
- * client de sessão o update casa 0 linhas e o PostgREST devolve SUCESSO — a
- * tela diria "salvo" e nada teria sido gravado.
- */
+/** PATCH — muda a régua do abandono. */
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;

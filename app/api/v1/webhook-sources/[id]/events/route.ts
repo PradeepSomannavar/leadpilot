@@ -1,7 +1,6 @@
 /**
  * GET /api/v1/webhook-sources/[id]/events — feed de recebimentos da fonte
- * (últimos 20), pra UI mostrar "chegou / não chegou" em tempo quase real
- * depois do botão "Enviar lead de teste".
+ * (últimos 20), pra UI mostrar "chegou / não chegou" em tempo quase real …
  */
 import { randomUUID } from "node:crypto";
 

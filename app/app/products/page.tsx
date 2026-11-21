@@ -30,23 +30,7 @@ import { FonteDoFeed } from "./_fonte-do-feed";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Products" };
 
-/**
- * O CATÁLOGO DA LOJA — onde o preço que a IA responde é cadastrado.
- *
- * ─── Por que esta tela precisa existir ───────────────────────────────────
- *
- * A ferramenta `crm_search_products` já vinha ligada em todo agente novo, e
- * lia uma tabela que ninguém nunca preencheu. O efeito não era silêncio: era o
- * agente respondendo "não tenho nada com esse nome no catálogo" para uma loja
- * com o estoque cheio. Ferramenta que devolve vazio para 100% das lojas é pior
- * que ferramenta ausente — ela mente com autoridade.
- *
- * ─── Quem pode o quê ─────────────────────────────────────────────────────
- *
- * `viewer` VÊ o catálogo: saber quanto custa é informação de operação, e quem
- * atende precisa dela. Cadastrar e alterar preço é `manager`, e a rota cobra de
- * novo — a tela esconder o botão é cortesia, não autorização.
- */
+/** O CATÁLOGO DA LOJA — onde o preço que a IA responde é cadastrado. */
 export default async function ProdutosPage({
   searchParams,
 }: {
@@ -60,8 +44,7 @@ export default async function ProdutosPage({
   const podeEditar = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
 
   // Busca e página moram na URL: o servidor traz só a página pedida, de TODO o
-  // catálogo. Antes eram os 500 primeiros, filtrados no navegador — o resto não
-  // aparecia nem pela busca (ver `lib/catalogo/busca-da-tela.ts`).
+  // catálogo.
   const parametros = await searchParams;
   const busca = (parametros.busca ?? "").trim();
   const pagina = paginaDaUrl(parametros.pagina);
@@ -79,8 +62,7 @@ export default async function ProdutosPage({
   let produtos: Produto[] = [];
   let total = 0;
   // Termo abaixo do piso (uma letra, só pontuação) NÃO vai ao banco e não lista
-  // nada — o mesmo desfecho da rota e da busca de contatos. Ignorar o termo
-  // mostraria o catálogo inteiro com a palavra na caixa: ruído que parece resposta.
+  // nada — o mesmo desfecho da rota e da busca de contatos.
   if (busca === "" || filtro !== null) {
     const { data, count, error } = await consultaDoCatalogo(false)
       .order("ativo", { ascending: false })
@@ -89,9 +71,7 @@ export default async function ProdutosPage({
       .range(...intervaloDaPagina(pagina));
 
     // Página além da última (apagaram o último produto dela, ou o link é antigo):
-    // vai para a última que existe, com a mesma busca. Os dois jeitos de o
-    // PostgREST dizer isso — 416 quando o início passa do total, e 206 vazio
-    // quando começa EXATAMENTE nele — dão no mesmo lugar.
+    // vai para a última que existe, com a mesma busca.
     const alemDoFim = error?.code === FAIXA_ALEM_DO_FIM || (!error && pagina > 1 && (data ?? []).length === 0);
     if (alemDoFim) {
       const agora = error ? (await consultaDoCatalogo(true)).count : count;
@@ -104,9 +84,7 @@ export default async function ProdutosPage({
     total = count ?? produtos.length;
   }
 
-  // O bucket é privado: a tela recebe URL assinada de 1 h, montada aqui. Só
-  // caminho que é DO produto (ver `fotoPertenceAoProduto`) — a assinatura é
-  // por service role, e a linha é gravável pelo PostgREST.
+  // O bucket é privado: a tela recebe URL assinada de 1 h, montada aqui.
   const caminhos = produtos.flatMap((p) =>
     (p.fotos ?? []).filter((c) => fotoPertenceAoProduto(c, activeOrg.orgId, p.id)),
   );

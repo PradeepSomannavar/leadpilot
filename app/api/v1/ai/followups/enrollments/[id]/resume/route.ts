@@ -2,11 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followups/enrollments/:id/resume (manager+) — devolve ao
  * relógio o follow-up que uma pessoa pausou.
- *
- * A espera volta pelo que FALTAVA quando a pausa começou, não pela data
- * original: segurar por uma semana um fluxo que ia falar em 4h devolve 4h de
- * espera, e não uma mensagem imediata. O restante foi congelado no evento da
- * pausa (`lib/followup/intervencao.ts`).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

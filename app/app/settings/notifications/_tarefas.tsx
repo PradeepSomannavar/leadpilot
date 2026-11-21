@@ -1,19 +1,6 @@
 "use client";
 
-/**
- * OS LEMBRETES DE TAREFA (#2529) — a metade da tela.
- *
- * Um card próprio, e não mais linhas na tabela de categorias, porque este
- * aviso é de outra natureza: a tabela decide se a ABA ABERTA faz toast e
- * bandeja, e esta decide se um CRON, com o site fechado, procura a pessoa.
- * Misturar os dois na mesma tabela prometeria que desligar a linha da tabela
- * parasse o lembrete — e não pararia: o cron lê o servidor, não o navegador.
- *
- * O padrão renderizado é o do produto (`preferenciaPadraoDeLembrete`), o mesmo
- * que o servidor devolve quando não há nada gravado — os dois lados nascem com
- * o MESMO objeto, então a primeira pintura não diverge (a regra do #690), e a
- * preferência salva entra depois, quando a action responde.
- */
+/** OS LEMBRETES DE TAREFA (#2529) — a metade da tela. */
 import { useEffect, useState } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -61,8 +48,7 @@ export function TaskReminderPrefs() {
     if (!r.ok) {
       setErro(r.erro);
       // A gravação recusada volta ao que o SERVIDOR tem, não ao que estava na
-      // tela: sem isso, um interruptor que parece ligado e não está seria a
-      // mesma mentira do silêncio que esta feature conserta.
+      // tela:
       const atual = await carregarTaskReminderPrefs();
       if (atual.ok) setPref(atual.preferencia);
     }
@@ -102,9 +88,7 @@ export function TaskReminderPrefs() {
             value={pref.antecedencia_min}
             disabled={salvando}
             onChange={(e) => {
-              // O `<select>` só oferece as três antecedências válidas; a guarda
-              // é do TIPO, não da tela — valor que a régua não aceita não vira
-              // chamada nenhuma.
+              // O `<select>` só oferece as três antecedências válidas;
               const min = Number(e.target.value);
               if (ehAntecedenciaValida(min)) void salvar({ ...pref, antecedencia_min: min });
             }}

@@ -1,18 +1,4 @@
-/**
- * Configurações › Sua empresa › Recursos opcionais.
- *
- * A TELA QUE FALTAVA (pedido do mantenedor, doc 73; desenho no doc 80): tudo o
- * que esta empresa pode ligar, num lugar só, com o estado e um botão que leva à
- * tela onde a chave mora. Antes, cada chave vivia perto do assunto dela, em pelo
- * menos nove telas, e ninguém sabia que existia.
- *
- * SÓ LEITURA, de propósito: ligar daqui criaria um segundo caminho de escrita
- * para a mesma chave. Quem liga continua sendo a tela do assunto.
- *
- * Gate = manager+. O admin vê tudo com "Ajustar"; o gerente vê a lista inteira,
- * mas só ganha o botão onde a tela de destino o aceita — link que morre em /403
- * ensina a não clicar. Atendente e leitor não veem: não decidem nada daqui.
- */
+/** Configurações › Sua empresa › Recursos opcionais. */
 import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";

@@ -1,19 +1,4 @@
-/**
- * Configurações → Meta de vendas (issue #3025, fatia 1).
- *
- * ─── Por que a porta fica em Configurações, e não no Desempenho ─────────────
- * O Desempenho é onde se LÊ o progresso — a tela de uso diário, aberta por
- * ATTENDANT e manager. Definir o alvo é decisão de quem administra a empresa, e
- * ela se toma uma vez por mês. Mesma separação das vizinhas: o número se lê em
- * Análise, e se ajusta em Configurações.
- *
- * ─── `manager+`, e a tela diz por quê ───────────────────────────────────────
- * `definirMetaMensal` é quem autoriza na action; aqui o gate é a MESMA
- * régua (o dono da instalação entra), e quem estiver abaixo vai para /403 em vez
- * de ver um formulário que não salva. O ponto de leitura é o client de SESSÃO:
- * a RLS de `crm_metas` deixa qualquer membro LER a meta da empresa, então o
- * valor atual aparece sem client privilegiado nenhum.
- */
+/** Configurações → Meta de vendas (issue #3025, fatia 1). */
 import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";

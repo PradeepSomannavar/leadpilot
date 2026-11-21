@@ -10,9 +10,10 @@ export const maxDuration = 30;
 
 const bodySchema = z.object({ modulo: z.string().min(1).max(40) });
 
-/** Instala um módulo NA INSTÂNCIA (ADR-0002, D3) — administrador da instalação, nunca por
- * organização. Corpo e cabeçalho seguem o mesmo contrato das extensões: `Idempotency-Key`
- * decide se um pedido repetido reexecuta ou só devolve o recibo anterior. */
+/**
+ * Instala um módulo NA INSTÂNCIA (ADR-0002, D3) — administrador da instalação, nunca por
+ * organização. Corpo e cabeçalho seguem o mesmo contrato das extensões:
+ */
 export async function POST(request: Request): Promise<Response> {
   try {
     const denied = await requireSupportWrite();

@@ -17,50 +17,7 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * CONTATO PESSOAL — marcar e desmarcar (spec 21, fatia 1).
- *
- * ## Por que esta rota existe
- *
- * Quem usa o mesmo número para vender e para a vida entrega os dois mundos
- * para a mesma operação: a IA assume conversa que era de gente, o inbox
- * mistura trabalho com vida, e o funil ganha card que nunca foi oportunidade.
- * A marca `contacts.is_personal` (migration 0563) tira o contato da operação —
- * e é esta rota que a liga e desliga.
- *
- * ## Por que `manager`, e não `admin`
- *
- * Diferença medida e proposital contra o desbloqueio (`unblock/route.ts`
- * exige `admin`): desfazer descadastro reabre um canal que o cliente fechou
- * (direito do titular, LGPD). Pessoal é decisão operacional — esconder uma
- * conversa da operação — e gerente pode (spec decisão 1, D3 do plano).
- *
- * ## Por que SEM exceção para gerente no envio
- *
- * Gerente marca e desmarca, mas não envia para marcado — o veto de envio
- * (`sendMessageHandler`, fatia 2) recusa em todo papel, sem exceção.
- *
- * ## O que a rota NÃO faz
- *
- * Não apaga conversa, mensagem, negócio nem histórico: marcar esconde, tudo
- * continua no banco, e desmarcar relista (spec decisão 2). A ÚNICA remoção é a
- * dos trechos já ingeridos no RAG (#2394): ali o vetor é uma cópia operacional
- * do conteúdo, e a conversa original fica. Desmarcar NÃO reativa follow-up,
- * campanha nem prospecção (D8 — espelha o desbloqueio, que também não reativa o
- * que o bloqueio cancelou), e também não reingere o que saiu do acervo: a
- * conversa volta ao RAG quando alguém a marcar de novo como útil. Quem marcou e
- * quando fica só em auditoria + timeline, sem coluna extra no contato
- * (spec §3.6).
- *
- * ## Ordem dos efeitos do marcar (fixa, toda nesta rota)
- *
- * 1) `update contacts is_personal=true`; 2) cancela follow-ups (parada total,
- * como o bloqueio); 3) cancela retornos avulsos; 4) saída de campanha com
- * status/motivo próprios (nunca `opted_out`); 5) prospecção vira pulada com
- * motivo próprio; 6) fecha conversas + tira do atendente; 7) remove os trechos
- * já ingeridos no RAG (#2394); 8) auditoria + timeline. Sem negócio aberto, a
- * timeline é pulada em silêncio e a auditoria continua valendo como prova (D6).
- */
+/** CONTATO PESSOAL — marcar e desmarcar (spec 21, fatia 1). */
 
 interface EfeitosDoMarcar {
   followups_cancelados: number;
@@ -81,13 +38,7 @@ const SEM_EFEITO: EfeitosDoMarcar = {
   trechos_de_rag_removidos: 0,
 };
 
-/**
- * O negócio aberto do contato, para ancorar a timeline.
- *
- * `crm_lead_activities.lead_id` é NOT NULL: sem negócio aberto não há linha
- * possível — e aí não há nem tentativa (D6), só auditoria. Quando o alvo é
- * ambíguo, NÃO adivinha: o mesmo `resolveActiveLeadForContact` que o motor usa.
- */
+/** O negócio aberto do contato, para ancorar a timeline. */
 async function negocioAbertoDoContato(
   admin: SupabaseClient,
   orgId: string,
@@ -112,14 +63,7 @@ async function negocioAbertoDoContato(
   return rota.routed ? rota.leadId : null;
 }
 
-/**
- * A linha na timeline — falha BAIXO, mas falha CONTADA.
- *
- * A mutação (marcar/desmarcar) já aconteceu quando chegamos aqui: bloquear a
- * operação porque a timeline caiu deixaria o contato refém do registro. Mas a
- * perda vira `event_log` via `registraFalhaDeAtividade` — nunca silêncio.
- * Sem negócio aberto, nem tenta (D6): a auditoria é a prova.
- */
+/** A linha na timeline — falha BAIXO, mas falha CONTADA. */
 async function registraNaTimeline(
   admin: SupabaseClient,
   entrada: {
@@ -190,11 +134,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Idempotente na PROVA, não nos efeitos: quem já era pessoal não gera nova
-  // auditoria nem nova linha de timeline (recontar a história a cada clique
-  // duplicaria a prova sem fato novo) — mas os efeitos SEMPRE rodam, porque
-  // são condicionais e viram no-op quando já aplicados. Sem isso, uma falha no
-  // meio dos efeitos deixaria a prova pela metade para sempre: a retentativa
-  // bateria no "já é pessoal" e nunca completaria o que faltou.
+  // auditoria nem nova linha de timeline (recontar a história a cada clique …
   const eraPessoal = (contato as { is_personal?: boolean }).is_personal === true;
 
   let marcado = contato as { id: string; display_name: string | null; is_personal: boolean };
@@ -219,15 +159,11 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const agora = new Date().toISOString();
 
   // O negócio aberto é resolvido ANTES dos efeitos: a auditoria dos retornos
-  // avulsos carrega o `lead_id` (mesmo contrato da rota de cancel de promessa)
-  // e a timeline o usa como âncora. Resolver não escreve nada.
+  // avulsos carrega o `lead_id` (mesmo contrato da rota de cancel de promessa) …
   const leadId = await negocioAbertoDoContato(admin, orgId, id);
 
   // 2) Follow-ups: parada total, como o bloqueio — vivos + dormente + coletando
-  // (os mesmos de `STATUS_ALCANCADOS_PELO_OPT_OUT`, `lib/followup/reactivity.ts`).
-  // `outcome` reaproveita `opted_out` porque o CHECK da coluna é fechado
-  // (`converted|replied|exhausted|opted_out|handoff`); o que distingue pessoal
-  // de STOP é o `cancel_reason` próprio (`pessoal`), nunca o outcome.
+  // (os mesmos de `STATUS_ALCANCADOS_PELO_OPT_OUT`, `lib/followup/reactivity.ts`). …
   const { data: inscricoes } = await admin
     .from("followup_enrollments")
     .select("id, status, current_node_id")
@@ -273,8 +209,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   // 3) Retornos avulsos (`cron_jobs`, promessas): cancela o pendente para não
-  // deixar lixo que dispararia depois. Mesma trava do cancel manual
-  // (`enabled = true` + `cancelled_at is null` no WHERE).
+  // deixar lixo que dispararia depois.
   const { data: retornos } = await admin
     .from("cron_jobs")
     .select("id")
@@ -316,11 +251,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   // 4) Saída de campanha com status/motivo PRÓPRIOS (D7): `personal` +
-  // `contato_pessoal`, nunca `opted_out` — a taxa "pediu para parar" não mexe.
-  // Marca a saída sem remover a linha, como o pedido de saída faz (mesmo
-  // conjunto de status de `fecharPorOptOut`, `lib/campanhas/resposta.ts`).
-  // `opted_out_at` NÃO é carimbado de propósito: aquela coluna é métrica de
-  // STOP, e pessoal não é STOP.
+  // `contato_pessoal`, nunca `opted_out` — a taxa "pediu para parar" não mexe. …
   const { data: saidas, error: campanhaErro } = await admin
     .from("campaign_recipients")
     .update({
@@ -340,8 +271,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   efeitos.campanha_saidas = (saidas ?? []).length;
 
   // 5) Prospecção vira pulada com motivo PRÓPRIO: `skipped` por outra razão não
-  // volta pela remarcação do operador (`lib/prospecting/store.ts`), então o
-  // motivo importa — `contato_pessoal` nunca ressuscita pela caixa de seleção.
+  // volta pela remarcação do operador (`lib/prospecting/store.ts`), então o …
   const { data: pulados, error: prospeccaoErro } = await admin
     .from("prospecting_candidates")
     .update({ status: "skipped", error: "contato_pessoal", updated_at: agora })
@@ -356,11 +286,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
   efeitos.prospeccao_pulada = (pulados ?? []).length;
 
-  // 6) Para cada conversa aberta: solta do atendente E fecha. A ordem é
-  // `release` antes de `close` porque `fn_conversation_assign` com destino
-  // nulo volta o status para `open` — fechar antes seria desfeito na linha
-  // seguinte. `p_enforce_expected=false` porque quem marca não é
-  // necessariamente o dono da conversa.
+  // 6) Para cada conversa aberta: solta do atendente E fecha.
   const { data: abertas } = await admin
     .from("conversations")
     .select("id, status, assigned_to_user_id")
@@ -413,12 +339,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   // 7) RAG (spec 21, etapa 9 + issue #2394): zerar `usable_for_rag` só impede
-  // ingestões FUTURAS destas conversas (o lote novo também exclui pessoal na
-  // leitura). Os trechos JÁ ingeridos continuam em `ai_chunks` e alcançáveis
-  // pelo retriever — `retrieve_top_k_chunks` não lê `usable_for_rag`. A função
-  // remove os que saíram das conversas DESTE contato e devolve a contagem; a
-  // mesma forma da #1957 na LGPD. Desmarcar não reingere (D8): a conversa volta
-  // ao acervo quando alguém a marcar de novo como útil para o RAG.
+  // ingestões FUTURAS destas conversas (o lote novo também exclui pessoal na …
   const { error: ragErro } = await admin
     .from("conversations")
     .update({ usable_for_rag: false })
@@ -446,9 +367,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   // 7) Espelha o registro do desbloqueio (`unblock/route.ts`): mesmo
-  // `resourceType`, mesmo `contact_id` no metadata. O telefone NÃO entra —
-  // auditoria não é lugar de dado pessoal, e o `contact_id` já identifica.
-  // Os contadores de efeitos entram para a prova dizer O QUE foi desarmado.
+  // `resourceType`, mesmo `contact_id` no metadata.
   await audit({
     action: "contact.marked_personal",
     actorUserId: authz.user.id,
@@ -525,9 +444,7 @@ export async function DELETE(_req: NextRequest, ctx: Context): Promise<Response>
   }
 
   // NADA mais (D8): desmarcar NÃO reativa follow-up, campanha nem prospecção —
-  // o que o marcar cancelou continua cancelado, e tudo volta a APARECER por
-  // filtro (decisão 2 da spec). As mensagens nunca foram tocadas, então a
-  // volta encontra o histórico inteiro.
+  // o que o marcar cancelou continua cancelado, e tudo volta a APARECER por …
   await audit({
     action: "contact.unmarked_personal",
     actorUserId: authz.user.id,

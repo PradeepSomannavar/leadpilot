@@ -1,6 +1,4 @@
-/**
- * POST /api/v1/voice/calls/[id]/accept — atende uma chamada recebida (§5.2).
- */
+/** POST /api/v1/voice/calls/[id]/accept — atende uma chamada recebida (§5.2). */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -37,8 +35,7 @@ export async function POST(
   if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // Já conectada COM ESTA PESSOA na linha: atender de novo é o mesmo desfecho,
-  // e responder sucesso é honesto. Já conectada com OUTRA pessoa é o caso
-  // abaixo — e não é sucesso nenhum.
+  // e responder sucesso é honesto.
   if (call.status === "connected" && call.ownerUserId === user.id) {
     return ok({ id, status: "connected" }, { requestId });
   }
@@ -51,12 +48,6 @@ export async function POST(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // 409 DEIXA DE VIRAR SUCESSO.
-    //
-    // O upstream responde 409 quando outro operador ganhou a corrida pela mesma
-    // chamada. Traduzir isso em `ok({status:"connected"})` fazia quem PERDEU
-    // ver "conectado" na tela enquanto o áudio ia para o colega: a pessoa
-    // falava sozinha, com o painel de chamada em andamento aberto na frente
-    // dela. Perder a corrida é um desfecho legítimo e tem de ser dito.
     if (msg.includes("409") || msg.includes("already")) {
       return fail("voice_call_taken", "Someone else already answered this call.", 409, { requestId });
     }

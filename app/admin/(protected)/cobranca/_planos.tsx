@@ -81,8 +81,7 @@ function camposDe(p: PlanoDaTela): Campos {
 
 /**
  * Planos da instalação (spec da cobrança §9, aba Planos): criar, editar,
- * arquivar e marcar o plano do cadastro. Quem recusa de verdade é a rota (e o
- * CHECK); o formulário só evita a ida e volta no erro óbvio.
+ * arquivar e marcar o plano do cadastro.
  */
 export function PlanosDaInstalacao({ planos }: { planos: readonly PlanoDaTela[] }) {
   const t = useT();

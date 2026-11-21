@@ -1,8 +1,7 @@
 "use client";
 /**
  * Assinatura do emissor (#2066): a porta de `settings.assinatura_mensagens`.
- * Sem este cartão o recurso só ligava por SQL. A regra mora em
- * `lib/messaging/assinatura.ts`; a gravação, em `/api/v1/settings/assinatura`.
+ * Sem este cartão o recurso só ligava por SQL.
  */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";

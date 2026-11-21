@@ -1,35 +1,4 @@
-/**
- * GET /api/v1/contacts/duplicates — quem é a MESMA pessoa cadastrada duas vezes.
- *
- * A detecção é PURA (`lib/contacts/duplicados.ts`) e roda aqui, no servidor,
- * sobre a página de contatos vivos que a RLS deixa o usuário ver. Não é um
- * `select` esperto: os índices únicos parciais de `contacts` — telefone, e-mail
- * normalizado e hash de CPF — já impedem duas linhas ativas com a MESMA string,
- * então o que sobra para o produto é a grafia diferente do mesmo número (o nono
- * dígito), o telefone que a ingestão do WhatsApp parkou em
- * `source_metadata.telefone_em_conflito` e a duplicata exata de CPF no clone em
- * que o índice não nasceu (`if not exists` num `update.sh` sem `ON_ERROR_STOP`).
- * Nenhuma dessas é comparação que o índice garante, e é por isso que a regra vive
- * em TypeScript testável em vez de virar SQL que ninguém relê.
- *
- * Há um segundo motivo, que NÃO é igualdade: `nome_parecido` (Spec 31). Ele vem
- * DEPOIS dos fortes, com o mesmo formato, e é sugestão para conferir — o nome
- * sozinho não prova nada. Os pares que a pessoa dispensou ("não são a mesma
- * empresa") saem da lista para todo papel, porque a leitura da dispensa usa o
- * cliente administrador, filtrado pela organização da sessão.
- *
- * ─── O que sai daqui e o que não sai ─────────────────────────────────────────
- * `cpf_hash` é lido pelo SERVIDOR (a comparação precisa dele), só para as fichas
- * que a sessão já viu, e NÃO é devolvido: é PII derivada, e a tela de conferência
- * mostra pessoa, telefone e e-mail — não hash de documento. O mesmo vale para `wa_identity`/`wa_lid`:
- * identificam a CONTA do WhatsApp, não a pessoa para quem se liga; a tela mostra
- * `phone_number`. O mapeamento do
- * `ok(...)` abaixo é a lista fechada do que o cliente recebe; campo novo em
- * `contacts` não vaza por acidente.
- *
- * `viewer` pode LISTAR (é leitura de contato, que ele já enxerga na tabela);
- * quem funde é `manager`, e esse gate está na rota de POST /contacts/merge.
- */
+/** GET /api/v1/contacts/duplicates — quem é a MESMA pessoa cadastrada duas vezes. */
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -51,28 +20,10 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Teto de linhas varridas.
- *
- * A varredura é O(n) e roda sobre contatos VIVOS — mas ela é uma tela de
- * limpeza, não um relatório: numa base grande, devolver "os 5.000 grupos" não
- * ajuda ninguém a decidir nada e custa memória do contêiner do self-hoster.
- * Quem passa daqui limpa em levas, e a resposta diz que truncou (`varreu_tudo`)
- * em vez de calar — silêncio aqui leria como "não há mais duplicata".
- */
+/** Teto de linhas varridas. */
 const TETO_DE_VARREDURA = 2000;
 
-/**
- * Tamanho de cada página da varredura.
- *
- * Igual ao `max_rows = 1000` do `supabase/config.toml` — o mesmo teto que o
- * `win-rates` e o relatório de Perdas (#2560) já respeitam. Um `.limit(2001)`
- * NÃO lê 2.001: o PostgREST corta a resposta em `max_rows` sem erro nenhum, e
- * o `varreu_tudo` respondia `true` com a base inteira cortada em 1.000 linhas.
- * Numa instalação com `max_rows` MENOR que esta página, a página curta também
- * não é tratada como fim: o fim é provado pelo `count` exato ou por página
- * VAZIA (`lib/agenda/protecao-followup.ts`).
- */
+/** Tamanho de cada página da varredura. */
 const TAMANHO_DA_PAGINA = 1000;
 
 const COLUNAS_DO_CONTATO =
@@ -119,10 +70,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
 
   // Varredura PAGINADA por `range`, com ordem estável (`created_at`, `id`): o
-  // fim é provado pelo `count` exato ou por página VAZIA. Página curta não é
-  // fim — numa instalação com `max_rows` menor que a página, ela vem curta sem
-  // ser o fim. O `+1` além do teto é o que prova que existia mais do que a
-  // varredura alcança.
+  // fim é provado pelo `count` exato ou por página VAZIA.
   const linhas: Omit<ContatoParaDeduplicar, "cpf_hash">[] = [];
   let totalDeVivos: number | null = null;
   let acabou = false;
@@ -151,16 +99,7 @@ export async function GET(): Promise<Response> {
     totalDeVivos !== null ? totalDeVivos <= TETO_DE_VARREDURA : linhas.length <= TETO_DE_VARREDURA;
 
   // As dispensas e o CPF são lidos com o cliente administrador, filtrado pela
-  // organização da SESSÃO (nunca do pedido): a policy de `merge_queue` só deixa gestor
-  // ler, e o par dispensado tem de sumir para todo papel que vê esta lista. Se a leitura
-  // falhar, a rota falha — mostrar a lista sem as dispensas faria um par tirado voltar
-  // calado, e sem o CPF faria o par de mesmo documento sumir sem aviso.
-  //
-  // A OPÇÃO DA EMPRESA (#4138) é lida na MESMA ida ao banco: `settings.crm.
-  // duplicados_por_nome`, desligada por padrão (`duplicadosPorNomeLigado` — só o
-  // booleano `true` liga). Desligada, a varredura por nome não roda E as dispensas
-  // nem são lidas: o par dispensado só existe para esconder uma sugestão que não
-  // existe mais, e ler 5.000 linhas de `merge_queue` para nada é custo sem uso.
+  // organização da SESSÃO (nunca do pedido):
   let dispensados: Set<string>;
   let varridos: ContatoParaDeduplicar[];
   let sugestaoPorNome: boolean;

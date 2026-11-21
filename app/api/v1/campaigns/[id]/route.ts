@@ -1,11 +1,6 @@
 /**
  * GET   /api/v1/campaigns/:id — a campanha, com os números do snapshot.
  * PATCH /api/v1/campaigns/:id — edita o RASCUNHO.
- *
- * Só rascunho aceita edição: depois da preparação, cada destinatário carrega o
- * texto congelado com que foi preparado, e mudar a campanha ali faria a tela
- * mostrar um texto e a fila enviar outro. Para editar, volta-se ao rascunho
- * (o que invalida a lista) — e isso só vale enquanto nada saiu.
  */
 import { randomUUID } from "node:crypto";
 
@@ -89,8 +84,7 @@ export async function PATCH(
   const entrada = parsed.data;
 
   // Client ADMIN na escrita (ver o comentário em `campaigns/route.ts`): o papel
-  // `authenticated` só tem SELECT. O GET acima segue na sessão de propósito —
-  // ali a RLS é a segunda tranca, de graça.
+  // `authenticated` só tem SELECT.
   const supabase = createAdminClient();
   const carregada = await carregarCampanha(supabase, authz.org.orgId, id);
   if (!carregada.ok) {
@@ -99,15 +93,6 @@ export async function PATCH(
   const campanha = carregada.campanha;
 
   // ═══ Duas classes de campo, duas permissões ═══
-  //
-  // CONTEÚDO e PÚBLICO só mudam em rascunho: depois da preparação cada
-  // destinatário carrega o texto congelado, e editar ali faria a tela mostrar um
-  // texto e a fila enviar outro.
-  //
-  // RITMO muda em qualquer estado vivo, e isso é deliberado: quem vê a campanha
-  // andando rápido demais precisa poder desacelerá-la AGORA. Obrigar a duplicar
-  // a campanha para trocar um intervalo é obrigar a recomeçar o envio — ou, pior,
-  // a deixar correndo do jeito errado porque recomeçar custa caro.
   const CAMPOS_DE_RITMO = [
     "channel_session_ids",
     "intervalo_segundos",
@@ -179,11 +164,6 @@ export async function PATCH(
   }
 
   // ═══ O conteúdo segue o que o número aceita (migration 0710) ═══
-  //
-  // Trocar o número, o modelo, o mapa de variáveis ou os números extras passa
-  // pela MESMA decisão da criação: texto livre no QR, modelo aprovado e
-  // conferido no oficial, um número só quando há modelo. Trocar de número sem
-  // dizer o modelo descarta o anterior — cada número tem os próprios modelos.
   const tocaConteudo = (
     [
       "channel_session_id",
@@ -249,10 +229,7 @@ export async function PATCH(
   }
 
   // ═══ A velocidade segue o conteúdo (migrations 0711 e 0712) ═══
-  // Rápida e broadcast só com modelo. Pedida num número por QR, recusa; uma
-  // campanha que trocou para um número por QR volta a gradual (a única que ali
-  // existe). O broadcast pede ainda o número que o faz e variáveis de texto fixo
-  // — e por isso a decisão roda também quando o modelo ou o mapa mudam.
+  // Rápida e broadcast só com modelo. Pedida num número por QR,
   if (entrada.velocidade !== undefined || tocaConteudo) {
     const canalAlvo =
       (mudanca.channel_session_id as string | null | undefined) ?? campanha.channel_session_id;
@@ -287,8 +264,7 @@ export async function PATCH(
   }
 
   // O compare-and-set prende o estado que foi CONFERIDO acima — não o literal
-  // `draft`: ajuste de ritmo numa campanha `running` tem de passar, e continua
-  // recusando se o estado mudou entre a conferência e a escrita.
+  // `draft`:
   const { data, error } = await supabase
     .from("campaigns")
     .update(mudanca)

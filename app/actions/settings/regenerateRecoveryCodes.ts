@@ -35,13 +35,9 @@ export async function regenerateRecoveryCodes(): Promise<RegenerateRecoveryCodes
   if (!hasFactor) return { ok: false, error: "mfa_not_enrolled" };
 
   // Exige o código provado NESTA sessão (`aal2`), como desligar a verificação:
-  // códigos novos desligam o fator pela porta da recuperação, então uma sessão
-  // só com a senha — ou de um dispositivo confiável — não pode emiti-los.
   if ((await sessionAal()) !== "aal2") return { ok: false, error: "mfa_required" };
 
-  // A tabela só aceita escrita do client de serviço (migration 0755): sem ele a
-  // instalação não tem como gravar os códigos, e a resposta diz isso em vez de
-  // tentar pelo client do usuário.
+  // A tabela só aceita escrita do client de serviço (migration 0755):
   if (!isServiceRoleConfigured()) return { ok: false, error: "service_unavailable" };
 
   const codes = generateRecoveryCodes();

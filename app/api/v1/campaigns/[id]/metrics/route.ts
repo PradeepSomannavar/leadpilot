@@ -1,23 +1,4 @@
-/**
- * GET /api/v1/campaigns/:id/metrics — o funil da campanha.
- *
- * As contagens saem dos DESTINATÁRIOS, que são a fonte da verdade; os contadores
- * de `campaigns` são cache do snapshot e não entram na conta de execução. O funil
- * é contado por CARIMBO (`sent_at`, `delivered_at`, …) e não por `status`: quem
- * respondeu vale `replied`, mas também foi entregue e lido — contar por status
- * faria a taxa de entrega CAIR quando a campanha vai bem.
- *
- * Sem RPC e sem `count(*) filter`: o PostgREST não expõe agregação condicional,
- * e criar uma função de banco para isto seria uma peça a mais para manter. A
- * consulta traz só id, estados e carimbos (sem PII) e conta em memória, com
- * teto — acima dele a resposta diz que é parcial em vez de mentir.
- *
- * Uma resposta é cortada pelo `max_rows` do PostgREST, mesmo com `.limit`
- * maior. Por isso a leitura segue por id até a página vazia; página curta não
- * prova o fim. O cursor não desloca linhas quando uma anterior é excluída.
- * São leituras sucessivas, não um snapshot: estados e linhas podem mudar
- * durante a chamada. `parcial` sinaliza linhas além do teto observado.
- */
+/** GET /api/v1/campaigns/:id/metrics — o funil da campanha. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -97,8 +78,7 @@ export async function GET(
 
   if (linhas.length === 0) {
     // Zero linhas pode ser campanha não preparada OU campanha de outra
-    // organização. As duas respondem igual de propósito: a segunda não deve
-    // revelar que existe.
+    // organização. As duas respondem igual de propósito:
     const { data: existe } = await supabase
       .from("campaigns")
       .select("id")

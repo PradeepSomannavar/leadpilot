@@ -84,9 +84,6 @@ function doRascunho(
 /**
  * As fotos de UM produto: pôr, tirar e trocar a ordem. A primeira é a capa, e é
  * na ordem daqui que o atendente de IA as manda ao cliente.
- *
- * Toda mudança vai ao servidor e volta pelo `router.refresh()`: as URLs são
- * assinadas pela página, e a lista que vale é a do banco.
  */
 function FotosDoProduto({ produto, urls }: { produto: Produto; urls: Record<string, string> }) {
   const t = useT();
@@ -253,11 +250,7 @@ export function ProdutosClient({
   const [carregando, iniciarNavegacao] = React.useTransition();
 
   // A URL pode mudar sem passar pela caixa: Voltar/Avançar do navegador, ou um
-  // link. A página não remonta quando só as searchParams mudam, então a caixa
-  // precisa acompanhar — senão o debounce abaixo via a caixa diferente da URL e
-  // mandava de volta para a busca antiga. Quando a URL muda POR CAUSA da caixa
-  // (o termo já é o mesmo, sem os espaços das pontas), nada a fazer: reescrever
-  // a caixa tiraria o espaço que a pessoa acabou de digitar.
+  // link.
   const [buscaDaUrl, setBuscaDaUrl] = React.useState(buscaInicial);
   if (buscaInicial !== buscaDaUrl) {
     setBuscaDaUrl(buscaInicial);
@@ -396,8 +389,6 @@ export function ProdutosClient({
 
       {podeEditar ? (
         // Rota de API que devolve o arquivo com `content-disposition:
-        // attachment` — é download, não navegação de página, e `<Link>` do Next
-        // faria navegação de cliente para algo que não é tela.
         <div className="mb-4">
           <a
             href="/api/v1/products/import"
@@ -634,9 +625,7 @@ export function ProdutosClient({
               </span>
               {podeEditar ? (
                 // Grupo próprio para as ações: sozinhas elas não cabem ao lado do
-                // preço em 375 px, e como itens soltos da linha quebravam em
-                // qualquer lugar. Aqui elas descem juntas (w-full abaixo de `md`)
-                // e, se nem assim couberem, quebram entre si em vez de vazar.
+                // preço em 375 px, e como itens soltos da linha quebravam em …
                 <div
                   className="flex items-center gap-4 max-md:w-full max-md:flex-wrap max-md:justify-end max-md:gap-x-2 max-md:gap-y-1"
                 >
@@ -674,8 +663,7 @@ export function ProdutosClient({
             ) : null}
             {podeEditar && editando === p.id ? (
               // `key` porque o painel fica na MESMA posição do DOM ao trocar de
-              // produto: sem ela o React reaproveita o estado e o formulário
-              // abriria preenchido com o produto anterior.
+              // produto:
               <EdicaoDoProduto
                 key={p.id}
                 produto={p}

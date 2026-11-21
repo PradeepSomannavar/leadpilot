@@ -14,8 +14,7 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
 
 /**
  * Tela dos fluxos de ATENDIMENTO (superfície `atendimento`). Diferente dos
- * Follow-ups (retomada, disparada por relógio), estes fluxos conduzem perguntas
- * durante a conversa. Reusa o mesmo editor/lista, recortado por superfície.
+ * Follow-ups (retomada, disparada por relógio), estes fluxos conduzem perguntas …
  */
 export default async function AtendimentoFlowsPage() {
   const user = await requireAuth();

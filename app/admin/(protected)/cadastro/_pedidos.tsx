@@ -17,8 +17,7 @@ const ERROS: Record<string, string> = {
 
 /**
  * A fila do modo `com_aprovacao` (migration 0383). Aprovar cria a empresa e
- * torna quem pediu administrador dela; recusar é final para aquela conta.
- * Depois da decisão a action revalida a página, e a linha some da lista.
+ * torna quem pediu administrador dela;
  */
 export function PedidosPendentes({ pedidos }: { pedidos: PedidoPendente[] }) {
   const t = useT();

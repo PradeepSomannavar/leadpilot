@@ -1,11 +1,4 @@
-/**
- * POST /api/v1/webhooks/in/[token] — captação pública de leads.
- *
- * Mesmo padrão do webhook WAHA per-tenant: path_token resolve o tenant
- * (fonte confiável — nunca o body), loga em webhook_events_log e NÃO executa
- * ação síncrona além de criar o lead (motor de regras consome lead.created
- * via event_log). Aceita JSON e form-urlencoded na mesma URL.
- */
+/** POST /api/v1/webhooks/in/[token] — captação pública de leads. */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -67,9 +60,7 @@ interface RouteCtx {
 const RATE_LIMIT_PER_MIN = 60;
 
 // ponytail: mirrors the default phone aliases in lib/webhooks/inbound.ts —
-// duplicated (not exported there) only so the route can flag a phone-looking
-// field that failed normalizePhoneBR, for observability. Keep in sync if that
-// list changes.
+// duplicated (not exported there) only so the route can flag a phone-looking …
 const PHONE_ALIASES_FOR_LOGGING = ["phone", "telefone", "whatsapp", "celular", "phone_number", "tel"];
 
 function findRawPhoneIfUnnormalized(payload: Record<string, unknown>, fieldMap: FieldMap): string | null {
@@ -85,15 +76,7 @@ function findRawPhoneIfUnnormalized(payload: Record<string, unknown>, fieldMap: 
   return null;
 }
 
-/**
- * O que um lead JÁ GRAVADO tem de diferente do que este envio trouxe (#2316).
- *
- * Por CHAVE, e com o mesmo tratamento do merge atômico (`fn_lead_anotar_campos`):
- * o banco guarda `custom_fields` com tipos mistos — o campo numérico vira
- * número na coluna e string no envio —, então a comparação é pelo texto dos
- * dois lados. `100` gravado e `"100"` reenviado são o MESMO dado: um envio
- * assim é reenvio, não atualização.
- */
+/** O que um lead JÁ GRAVADO tem de diferente do que este envio trouxe (#2316). */
 function camposQueMudaram(
   atuais: Record<string, unknown>,
   novos: Record<string, unknown>,
@@ -105,23 +88,7 @@ function camposQueMudaram(
   return mudou;
 }
 
-/**
- * A etapa que este envio PEDIU (#2316), resolvida no funil do PRÓPRIO lead.
- *
- * `stage` é campo reservado do corpo (id ou nome — o nome é o que quem integra
- * tem em mãos), e só devolve o que anda para FRENTE: o webhook é um evento de
- * fora, e um evento velho (ou um campo fixo no formulário, que manda a mesma
- * etapa em todo envio) não pode puxar o card para trás. `null` = nada a mover.
- *
- * Uma leitura só, e ela faz as duas coisas: resolve o alvo (id ou nome) e
- * ordena os dois — `position` de `crm_stages` é a única régua de "para frente"
- * que o produto tem.
- *
- * O filtro de `organization_id` usa a organização JÁ resolvida pela fonte
- * (`path_token`, fonte confiável — nunca o body): o service role contorna a RLS
- * por desenho, então o escopo do tenant é declarado aqui (anti-pattern 10,
- * régua da R3 do gate de tenant).
- */
+/** A etapa que este envio PEDIU (#2316), resolvida no funil do PRÓPRIO lead. */
 async function etapaAlvoDoEnvio(
   admin: SupabaseClient,
   organizationId: string,
@@ -204,9 +171,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   // A ORIGEM, lida uma vez e usada em todos os desfechos abaixo — inclusive nos
-  // que recusam. Quem publicou um formulário que não está entrando precisa ver
-  // que a batida CHEGOU e por que morreu; sem isto o registro só existe quando
-  // deu certo, que é exatamente quando ninguém precisa dele.
+  // que recusam.
   const origemDaCaptacao = {
     remoteIp: ipDoClienteParaInet(req.headers),
     userAgent: req.headers.get("user-agent"),
@@ -221,11 +186,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const sigHeader = req.headers.get(HEADER_ASSINATURA_DE_ENTRADA);
   // secret cifrado at-rest (migration 0041). A fonte que TEM segredo exige
-  // assinatura; se esta instalação não consegue decifrá-lo (chave mestra
-  // ausente/trocada, dado corrompido), não há como conferir — e o que não se
-  // confere não entra. Mesma regra da autenticação do WAHA
-  // (lib/waha/webhook-auth.ts): falha FECHADA. O operador vê o motivo em
-  // "Leads recebidos" e recadastra a assinatura da fonte.
+  // assinatura;
   let sourceSecret: string | null = null;
   let recusa: MotivoDaRecusa | null = null;
   if (source.secret_encrypted) {
@@ -283,53 +244,33 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   });
 
   // Respondi manda `{ form: {...}, respondent: { answers: {...} } }` — dois
-  // níveis aninhados que o mapeador genérico descarta por desenho (ele só lê
-  // chave de topo). Detecta a forma UMA vez aqui; `respondiMapped` alimenta
-  // tanto o idempotency key quanto o mapeamento de campos mais abaixo.
+  // níveis aninhados que o mapeador genérico descarta por desenho (ele só lê …
   const respondiMapped: RespondiMapped | null = isRespondiPayload(payload)
     ? mapRespondiPayload(payload)
     : null;
 
   // RD Station manda `{ leads: [ {...} ] }` — mesmo problema do Respondi (o
-  // mapeador genérico só lê chave de topo). Detecta a forma UMA vez; alimenta
-  // o idempotency key e o mapeamento de campos abaixo. Respondi tem
-  // precedência: um payload nunca é dos dois.
+  // mapeador genérico só lê chave de topo). Detecta a forma UMA vez;
   const rdStationMapped: RdStationMapped | null =
     respondiMapped === null && isRdStationPayload(payload)
       ? mapRdStationPayload(payload)
       : null;
 
   // Elementor Pro manda `fields[<id>][value]` (colchetes, uma linha por
-  // propriedade) — mesmo problema: nenhuma chave de topo chama `nome`. Fica por
-  // último na precedência porque a detecção é por forma estrita, e nenhum
-  // payload é de duas origens.
+  // propriedade) — mesmo problema: nenhuma chave de topo chama `nome`.
   const elementorMapped: ElementorMapped | null =
     respondiMapped === null && rdStationMapped === null && isElementorPayload(payload)
       ? mapElementorPayload(payload)
       : null;
 
   // Idempotência (spec §5): `external_id` é campo reservado do envio — quem
-  // integra via sistema (Zapier/n8n/loja) manda o ID único do disparo e o
-  // reenvio automático (retry por timeout) NUNCA duplica o lead. O índice
-  // uniq_crm_leads_org_source_external garante a corrida; aqui vai o fast-path.
-  // Respondi não manda `external_id` de topo — manda `respondent.respondent_id`
-  // aninhado; sem este fallback, um retry do Respondi (timeout, reenvio manual)
-  // criaria um segundo lead para a mesma resposta de formulário.
+  // integra via sistema (Zapier/n8n/loja) manda o ID único do disparo e o …
   const externalIdRaw = payload["external_id"];
   const externalId =
     typeof externalIdRaw === "string" && externalIdRaw.trim()
       ? externalIdRaw.trim().slice(0, 255)
       // O MESMO corte do ramo acima. A assimetria era de uma linha e o desfecho
-      // não: `uniq_crm_leads_org_source_external` é btree, e btree recusa chave
-      // que não caiba em ~2.704 bytes. Medido em Postgres 17 real, com conteúdo
-      // INCOMPRESSÍVEL (o pglz comprime `repeat('a')` e mascara o limite): a
-      // partir de ~2.669 bytes o INSERT sai com sqlstate 54000, o handler
-      // devolve 500 e NENHUM lead entra.
-      //
-      // Não é alcançável pelo Respondi real — o `respondent_id` do formulário é
-      // uuid de 36 chars, ~60× abaixo do limiar. É higiene de simetria: dois
-      // ramos do mesmo `?:` produzindo a mesma coluna com regras diferentes é o
-      // tipo de coisa que só aparece quando alguém manda um corpo fabricado.
+      // não:
       : (respondiMapped?.externalId?.slice(0, 255) ??
         rdStationMapped?.externalId?.slice(0, 255) ??
         null);
@@ -343,23 +284,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   /**
    * O lead que já existe com este `external_id` — com o que o reenvio precisa
-   * para decidir entre ATUALIZAR (#2316) e reenvio comum: os campos que o card
-   * já tem, o funil e a etapa onde ele está.
-   *
-   * Traz o CONTATO junto, e não só o id do lead: a linha de captação precisa do
-   * vínculo para a LGPD alcançá-la. O gatilho de anonimização casa por
-   * `contact_id` — uma captação gravada sem ele guarda nome, telefone e o
-   * formulário inteiro de alguém que pediu anonimização, por 365 dias, enquanto
-   * o produto afirma que a pessoa foi anonimizada.
+   * para decidir entre ATUALIZAR (#2316) e reenvio comum:
    */
   type LeadExistente = {
     id: string;
     contactId: string | null;
     /**
      * A fonte que CRIOU este card (#2316). É a coluna durável
-     * `crm_leads.webhook_source_id` (migration 0683), e não o histórico de
-     * captação nem o `source_metadata`: o primeiro é podado em 365 dias e não
-     * existe para os cards antigos, e o segundo é jsonb de terceiros.
+     * `crm_leads.webhook_source_id` (migration 0683), e não o histórico de …
      */
     webhookSourceId: string | null;
     title: string | null;
@@ -382,26 +314,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   /**
    * O card que este `external_id` JÁ IDENTIFICA (#2316) — a régua que manda no
    * reenvio e no `stage` reservado.
-   *
-   * Duas leituras, nesta ordem (review do #3366):
-   *
-   * 1. `source = "webhook"`: o card que ESTA rota criou, com o índice único
-   *    `uniq_crm_leads_org_source_external` por trás. É a busca de sempre e ela
-   *    não muda;
-   * 2. `webhook_source_id = <ESTA fonte>`: o card de OUTRA origem que ESTA
-   *    fonte ADOPTOU e carimbou (#3357). O card da conversa nasce com
-   *    `source = "whatsapp"` (`ORIGEM_DO_WHATSAPP`, em
-   *    `lib/channels/origem-do-negocio.ts`), e o carimbo grava nele o `id` e a
-   *    fonte — então o id gravado NUNCA é achado pela leitura 1. Sem esta
-   *    segunda leitura o segundo envio do mesmo id não acha o card adotado, o
-   *    envio cai na procura de card aberto de novo e, se o contato tiver outro
-   *    card aberto mais novo, atualiza o card errado; o `stage` reservado
-   *    (#2316) também morria ignorado neste caminho.
-   *
-   * A leitura 2 só roda quando a 1 devolve `null`, e é restrita à ESTA fonte:
-   * `webhook_source_id` é justamente o que diz de quem é o carimbo, então um
-   * card `source = "webhook"` de OUTRA fonte com o mesmo id não ganha da
-   * ordenação.
    */
   const findLeadByExternalId = async (): Promise<LeadExistente | null> => {
     if (!externalId) return null;
@@ -427,25 +339,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   const fieldMap = (source.field_map ?? {}) as FieldMap;
   // external_id não é dado do lead — sai do payload antes do mapeamento pra
-  // não virar custom_field (o log de recebimento acima preserva o original).
-  // `stage` é o OUTRO campo reservado (#2316): é o jeito de quem integra pedir
-  // movimento de etapa no card que o `external_id` aponta, e ele só existe
-  // nesse caminho — fora dele o envio não tem card para onde apontar.
+  // não virar custom_field (o log de recebimento acima preserva o original). …
   const { external_id: _reservedExternalId, stage: _reservedStage, ...payloadForMapping } = payload;
   /** O que o envio pediu de etapa, lido do corpo CRU. */
   const etapaPedida =
     typeof _reservedStage === "string" && _reservedStage.trim() ? _reservedStage.trim() : null;
   // O mapeamento vem ANTES da deduplicação (era depois) porque o histórico
-  // registra os DADOS também do envio repetido — sem isso, o retry de uma
-  // ferramenta apareceria na tela como uma linha sem nome nem telefone, e quem
-  // olha não distinguiria "reenvio do mesmo lead" de "formulário vazio".
-  // `mapInboundPayload` é puro, então adiantá-lo não muda desfecho nenhum.
-  //
-  // O `respondiMapped ??` é do PR #326: sem ele o payload aninhado do Respondi
-  // volta a cair no mapeador genérico, que é o defeito que aquele PR conserta.
-  // O `rdStationMapped ??` é a mesma figura para o envelope `leads[]` do RD
-  // Station (achado 2026-09-08), e o `elementorMapped ??` para os campos em
-  // colchetes do Elementor. Ordem: Respondi, RD Station, Elementor, genérico.
+  // registra os DADOS também do envio repetido — sem isso, o retry de uma …
   const mapped =
     respondiMapped ??
     rdStationMapped ??
@@ -495,39 +395,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     utm: mapped.source_metadata,
   };
 
-  /**
-   * O fecho de um reenvio: o `external_id` já aponta para um card (#2316).
-   *
-   * A régua tem DUAS perguntas antes da terceira, e as duas são portões:
-   *
-   * 1. a fonte tem a OPÇÃO LIGADA? Ela nasce DESLIGADA (`update_existing_lead_on_capture`,
-   *    migration 0683) — atualizar card é integração entre sistemas, e a issue
-   *    #2316 pediu a opção por fonte justamente por isto. Desligada, o envio
-   *    repetido é o que sempre foi: `duplicado`, card intocado;
-   * 2. o card é DESTA fonte? A busca é por organização + `external_id`, então
-   *    sem esta pergunta a fonte A reescreveria o card que nasceu na B. `null`
-   *    (card sem origem carimbada) também não deixa passar: na dúvida, não
-   *    escreve.
-   *
-   * Passados os dois, a régua é o DADO, não o id:
-   * - o envio trouxe campo NOVO (valor pago, área, etapa mais à frente) → o
-   *   card é ATUALIZADO com o mesmo merge atômico do `updateLeadHandler` e a
-   *   mesma etapa do `moveLeadHandler`, e o desfecho é `atualizado`;
-   * - o envio repetiu o que já estava gravado → idempotência de sempre: nada
-   *   muda, `duplicado`, 200 com o lead existente. A ferramenta que reenviou
-   *   por timeout recebe sucesso e para de tentar.
-   *
-   * O portão 1 é o que protege a edição MANUAL: sem ele, o vendedor que corrige
-   * o título ou um campo à mão e depois recebe um retry (ou um evento antigo)
-   * da ferramenta tem a correção sobrescrita — a comparação é com o valor
-   * atual, então o envio conta como "dado novo". Com a opção desligada, quem
-   * não liga continua exatamente como antes do #2316.
-   *
-   * Serve para os DOIS caminhos que encontram o card — o fast-path de
-   * deduplicação e a corrida do retry, em que o índice único derruba o segundo
-   * INSERT. E nos DOIS o histórico é gravado com o vínculo do lead e do
-   * contato: é a linha de captação que o gatilho de anonimização alcança.
-   */
+  /** O fecho de um reenvio: o `external_id` já aponta para um card (#2316). */
   const fecharReenvio = async (
     lead: LeadExistente,
     contactIdDoEnvio: string | null,
@@ -549,17 +417,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     if (!source.update_existing_lead_on_capture) return fecharComoReenvio();
     // PORTÃO 2 — só o card que ESTA fonte criou.
     if (lead.webhookSourceId !== source.id) return fecharComoReenvio();
-    // PORTÃO 3 — card de titular ANONIMIZADO não recebe dado de volta. A
-    // `fn_lgpd_cascade_redact_contact` limpa título, campos e tags do card, mas
-    // mantém `external_id` e `webhook_source_id`: sem esta pergunta, o próximo
-    // envio da integração passaria pelos portões 1 e 2, tudo pareceria "novo" e
-    // o nome e os campos do titular voltariam — a anonimização é irreversível.
-    // Leitura que falha também fecha como reenvio: na dúvida, não escreve.
-    //
-    // Fronteira: a anonimização também alcança o card por `crm_lead_links`
-    // (`target_kind='contact'`), e este portão só olha o `contact_id`. Hoje
-    // nada no produto grava esse vínculo; se passar a gravar, a causa raiz é
-    // zerar `webhook_source_id` no passo 5 da `fn_lgpd_cascade_redact_contact`.
+    // PORTÃO 3 — card de titular ANONIMIZADO não recebe dado de volta.
     if (lead.contactId) {
       const { data: titular, error: erroTitular } = await admin
         .from("contacts")
@@ -572,9 +430,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
     const campos = camposQueMudaram(lead.customFields, mapped.custom_fields);
     // O título vem do nome só nos caminhos que usam o mapeador genérico (RD
-    // Station e Elementor também): o Respondi tem formato próprio de título,
-    // e compará-lo com o nome de hoje faria TODO retry do Respondi virar
-    // "atualizado".
+    // Station e Elementor também):
     const tituloMudou = !respondiMapped && !!mapped.name && mapped.name !== lead.title;
     const etapaAlvo = await etapaAlvoDoEnvio(
       admin,
@@ -606,8 +462,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
             ...(Object.keys(campos).length > 0 ? { custom_fields: campos } : {}),
           },
           // #3508: o formulário é de terceiro e a lista do funil é nossa — o
-          // valor que não casa entra como veio, em vez de transformar o card
-          // num loop de retry de quem integra.
+          // valor que não casa entra como veio, em vez de transformar o card …
           { manterForaDaLista: true },
         );
       }
@@ -615,13 +470,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         await moveLeadHandler(admin, ctxDoLead, lead.id, { to_stage_id: etapaAlvo });
       }
     } catch (err) {
-      // O card JÁ existe e este envio veio de uma ferramenta que reenvia: a
-      // recusa do UPDATE (régua de campos, contato de pessoal, etapa que o
-      // funil não deixa) transformaria este card num loop de retry sem que
-      // nada do dado novo chegasse. O que não pôde ser aplicado fica no log —
-      // e o PRÓXIMO evento tenta de novo, porque o desfecho é do envio, não da
-      // escrita. `registrarCaptacao` não lança, então a linha sai de qualquer
-      // jeito, com o vínculo.
+      // O card JÁ existe e este envio veio de uma ferramenta que reenvia:
       logger.error("[webhooks.in] reenvio com dado novo não pôde atualizar o card", {
         organizationId: source.organization_id,
         webhookSourceId: source.id,
@@ -649,9 +498,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   if (!mapped.name && !mapped.phone && !mapped.email) {
     // O desfecho mais importante de registrar: quem colou o endereço num
-    // formulário com nomes de campo que não reconhecemos recebe 400 e, até
-    // aqui, NENHUM rastro na tela. A pessoa só sabia que "não chegou nada" —
-    // sem saber que a batida chegou, nem com que campos.
+    // formulário com nomes de campo que não reconhecemos recebe 400 e, até …
     await registrarCaptacao(admin, {
       ...fonteDaCaptacao,
       ...origemDaCaptacao,
@@ -665,21 +512,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   // Contato: upsert por telefone (se houver) — reusa a coluna E.164 canônica.
-  // is_merged_into null: contato mesclado não deve ser reaproveitado (o índice
-  // único uniq_contacts_org_phone só cobre a linha ativa por telefone).
+  // is_merged_into null:
   /**
    * O que ESTE envio afirma sobre consentimento — ou nada, que é o caso mais
    * importante de acertar.
-   *
-   * `detectedVia: "not_found"` significa que o formulário **não tem a pergunta**
-   * de autorização. O mapeador devolve `granted: false` ali (leitura defensiva
-   * correta: silêncio nunca vira concessão), mas isso não é a pessoa dizendo
-   * "não" — é ninguém tendo perguntado. Carimbar recusa nesse caso bloquearia
-   * a automação de todo formulário do Respondi que não faz a pergunta, que é
-   * exatamente o erro que este PR existe para não cometer, um nível acima.
-   *
-   * `null` = este envio não afirma nada, e a coluna fica como está (no default,
-   * ou no que um envio anterior gravou).
    */
   const consentDoEnvio = (() => {
     if (!respondiMapped) return null;
@@ -692,9 +528,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   let contactId: string | undefined;
   // Nome do contato JÁ EXISTENTE que este envio casou (não o que acabou de
-  // criar — um contato novo nunca conflita com ele mesmo). `undefined` =
-  // ninguém existia antes; alimenta a checagem de conflito de identidade da
-  // classificação inicial (lib/leads/classificacao-inicial.ts).
+  // criar — um contato novo nunca conflita com ele mesmo).
   let existingContactName: string | null | undefined;
   // Nasceu neste request? O INSERT já grava o consentimento com a forma certa;
   // a reconciliação abaixo existe só para quem JÁ era contato.
@@ -704,17 +538,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   type ContatoAchado = { data: { id: string; name: string | null } | null };
 
   // Os dois índices de busca ficam FORA do `if (mapped.phone)` porque o e-mail
-  // também é identificador de contato (#3719). Antes desta divisão o bloco
-  // inteiro só existia com telefone, e um formulário que coleta nome e e-mail
-  // criava o card com `contact_id = null` — a pessoa não aparecia em Contatos.
+  // também é identificador de contato (#3719).
 
   // ⚠️ QUAL GRAFIA VENCE é decidido por `escolherContatoCanonico`, e não pelo
-  // banco. Isto era `.in(variantes).limit(1)` SEM `order by`: com as duas
-  // grafias do mesmo celular ainda vivas — estado que a migration `0198`
-  // admite ao chamar o próprio passo 3 de "piso de segurança para o unique" —
-  // o Postgres devolvia qualquer uma das duas. A resposta do cliente entrava
-  // no cadastro errado, o follow-up não a reconhecia, e a mesma pergunta saía
-  // de novo.
+  // banco. Isto era `.in(variantes).limit(1)` SEM `order by`:
   const selectActiveByPhone = async (): Promise<ContatoAchado> => ({
     data: mapped.phone
       ? await encontrarContatoPorTelefoneComNome(admin, source.organization_id, mapped.phone)
@@ -722,10 +549,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   });
 
   // uniq_contacts_org_email (baseline.sql) é um SEGUNDO índice único parcial,
-  // independente de uniq_contacts_org_phone — um INSERT pode colidir nele
-  // mesmo com telefone inédito (mesma pessoa manda e-mail repetido, telefone
-  // novo). email_normalized é coluna GERADA (`lower(trim(email))`), então a
-  // comparação replica exatamente essa normalização — não `email` bruto.
+  // independente de uniq_contacts_org_phone — um INSERT pode colidir nele …
   const selectActiveByEmail = (): PromiseLike<ContatoAchado> | null => {
     if (!mapped.email) return null;
     return admin
@@ -737,35 +561,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       .maybeSingle();
   };
 
-  /**
-   * O ENVIO COMPLETA O CONTATO QUE REAPROVEITA (#3719).
-   *
-   * A captação só sabia preencher contato na hora de CRIÁ-LO. Quem chegava
-   * depois — o segundo formulário da mesma pessoa, o contato que a tela ou a
-   * importação criou antes — era reaproveitado e ficava como estava: o
-   * telefone do envio era DESCARTADO quando o vencedor vinha pelo índice de
-   * e-mail, e o card novo caía num contato sem número. Daí para frente nada
-   * que dependa de WhatsApp (envio pelo CRM, agente de IA, follow-up,
-   * confirmação de agendamento) funcionava para esse lead.
-   *
-   * As quatro guardas são o desenho, não zelo:
-   *
-   *  - `is(coluna, null)`: só o que FALTA é preenchido. Um número existente
-   *    nunca é trocado por outro do formulário — quem digitou o número na tela
-   *    sabe mais do que o campo de uma landing page.
-   *  - `organization_id`: mesma régua do resto da rota. Telefone e e-mail são
-   *    únicos POR ORGANIZAÇÃO; sem este filtro o UPDATE alcançaria a ficha de
-   *    outro tenant, que é o pior erro possível aqui.
-   *  - `is_personal = false` e `is_anonymized = false`: contato marcado como
-   *    pessoal está FORA da operação — o card dele é recusado logo adiante
-   *    (`createLeadHandler`), e completar a ficha antes disso deixaria o
-   *    contato pessoal alterado por uma captação que nem entrou. Anonimizado
-   *    é titular de LGPD: nada de formulário volta a preencher a ficha dele.
-   *  - o erro NÃO é engolido em silêncio: `23505` significa que o valor já é
-   *    de OUTRO contato ativo da mesma organização (os dois índices únicos
-   *    parciais de `contacts`) — a captação segue com o vínculo que já tinha,
-   *    ninguém é sobrescrito, e o desfecho fica no log com o código.
-   */
+  /** O ENVIO COMPLETA O CONTATO QUE REAPROVEITA (#3719). */
   const completarDoEnvio = async (
     contato: string,
     coluna: "phone_number" | "email",
@@ -797,16 +593,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     return Boolean(gravado);
   };
 
-  /**
-   * O CONTATO GANHOU TELEFONE POR ESTE ENVIO — e a automação precisa saber.
-   *
-   * `contact.phone_added` é a transição que as regras com esse gatilho esperam
-   * (`lib/schemas/webhooks.ts`), com a MESMA forma do PATCH de contato
-   * (`app/api/v1/contacts/_handler.ts`, bloco do #2812): emitido DEPOIS da
-   * gravação, porque a guarda `checarGuardasDeContato` mata com `no_phone`
-   * quem chega sem número — emitir antes entregaria à regra um contato ainda
-   * vazio, e o defeito seria mudo (sem erro, sem log, sem run).
-   */
+  /** O CONTATO GANHOU TELEFONE POR ESTE ENVIO — e a automação precisa saber. */
   const completarTelefoneDoEnvio = async (contato: string): Promise<void> => {
     if (!mapped.phone) return;
     if (!(await completarDoEnvio(contato, "phone_number", mapped.phone))) return;
@@ -829,16 +616,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   };
 
   // Consentimento explícito só quando o Respondi confirmou concessão — recusa
-  // NUNCA vira concessão por omissão. E a recusa é GRAVADA, não omitida: o
-  // DEFAULT da coluna já é `granted_at: null`, então omitir deixava "nunca
-  // perguntamos" e "disse não" com a mesma forma no banco, e quem lê para
-  // decidir envio não tinha como separar os dois (ver
-  // buildContactConsentDenial). Vale para os DOIS INSERTs abaixo.
-  // O TENANT É DECLARADO ONDE A LINHA NASCE, não escondido no helper: a régua
-  // de R1 (`tests/unit/admin-client-exige-filtro-de-tenant.test.ts`) lê a
-  // cadeia e a declaração do payload, e um `camposDoContatoNovo(…)` dentro do
-  // `insert` é opaco para ela — foi assim que os dois INSERTs abaixo passaram a
-  // criar contato em tabela tenant-aware sem `organization_id` visível.
+  // NUNCA vira concessão por omissão. E a recusa é GRAVADA, não omitida:
   const camposDoContatoNovo = (nome: string) => ({
     name: nome,
     email: mapped.email,
@@ -853,8 +631,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       contactId = existing.id as string;
       existingContactName = existing.name as string | null;
       // Achado pelo TELEFONE: ele é o identificador e manda. O e-mail do envio
-      // só completa a ficha se ela não tiver nenhum — e nunca troca o que já
-      // existe.
+      // só completa a ficha se ela não tiver nenhum — e nunca troca o que já …
       if (mapped.email) await completarDoEnvio(contactId, "email", mapped.email);
     } else {
       const { data: created, error: insertErr } = await admin
@@ -869,12 +646,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       if (insertErr) {
         if (insertErr.code === "23505") {
           // Corrida OU duplicidade real: outro contato já existe com o mesmo
-          // TELEFONE (corrida clássica: dois POSTs concorrentes) ou com o
-          // mesmo E-MAIL (telefone inédito, e-mail repetido — o caso que
-          // órfãava o lead antes desta linha, achado em 2026-08-25 rodando os
-          // testes do fix do Respondi). Telefone primeiro — é o identificador
-          // mais confiável do produto; e-mail só como fallback, e só quando o
-          // payload realmente trouxe um.
+          // TELEFONE (corrida clássica:
           const { data: winnerByPhone } = await selectActiveByPhone();
           if (winnerByPhone) {
             contactId = winnerByPhone.id as string;
@@ -886,10 +658,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
             contactId = (winnerByEmail?.id as string | undefined) ?? undefined;
             existingContactName = (winnerByEmail?.name as string | null | undefined) ?? undefined;
             // ⭐ O SEGUNDO DEFEITO DO #3719 ESTAVA AQUI. O vencedor veio pelo
-            // índice de E-MAIL, e o telefone DESTE envio era inédito: sem a
-            // linha abaixo ele era descartado, e o card novo ficava ligado a
-            // um contato sem número — justamente o lead que pediu material e
-            // depois preencheu o formulário de orçamento com o mesmo e-mail.
+            // índice de E-MAIL, e o telefone DESTE envio era inédito:
             if (contactId) await completarTelefoneDoEnvio(contactId);
           }
         } else {
@@ -907,10 +676,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   } else if (mapped.email) {
     // Sem telefone, o E-MAIL é o único identificador do envio — e é o caso
-    // mais comum de uma isca (material, newsletter, e-book). Antes disto o
-    // bloco inteiro de contato era pulado e o card nascia com
-    // `contact_id = null`: a pessoa não aparecia em Contatos, não entrava em
-    // segmentação e não tinha histórico unificado.
+    // mais comum de uma isca (material, newsletter, e-book).
     const byEmail = selectActiveByEmail();
     const { data: existing } = byEmail ? await byEmail : { data: null };
     if (existing) {
@@ -927,10 +693,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         .maybeSingle();
       if (insertErr) {
         if (insertErr.code === "23505") {
-          // Dois envios simultâneos do mesmo e-mail sem telefone: o índice
-          // uniq_contacts_org_email derruba o segundo INSERT e o contato do
-          // primeiro é o vencedor — o card não pode ficar sem contato por
-          // causa de uma corrida.
+          // Dois envios simultâneos do mesmo e-mail sem telefone:
           const concorrente = selectActiveByEmail();
           const { data: winner } = concorrente ? await concorrente : { data: null };
           contactId = (winner?.id as string | undefined) ?? undefined;
@@ -950,28 +713,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
-  /**
-   * A ATRIBUIÇÃO DE ANÚNCIO do lead de formulário (issues #2317 e #3149).
-   *
-   * Quem anuncia para uma landing page com formulário não tinha a origem
-   * estampada no contato: `fbclid`, `fbc`, `fbp`, `gclid`, `ad_id`, `adset_id` e
-   * `campaign_id` viravam campo personalizado do card, e `lib/conversoes` não
-   * sabia de que clique veio a venda.
-   *
-   * A entrada é `mapped.source_metadata`, e não o payload cru, para haver UM
-   * caminho só: o mapeador GENÉRICO e os DEDICADOS (Elementor, RD Station,
-   * Respondi) já entregam as chaves de anúncio ali — cada um lendo na forma do
-   * seu fornecedor. Assim o extrator (`extrairAtribuicaoDoInbound`) é o mesmo
-   * nos três, e um fornecedor novo não precisa de uma segunda regra aqui.
-   *
-   * A gravação é a MESMA função do clique-pro-WhatsApp
-   * (`estamparAtribuicaoDoContato` → `fn_estampar_atribuicao_de_anuncio`), com a
-   * guarda de primeiro toque no banco — sem regra paralela. A falha é tolerada
-   * dentro dela: perder a atribuição é ruim, perder a captação é pior.
-   *
-   * Sem contato resolvido não há onde carimbar: o envio sem telefone (e sem
-   * e-mail) segue criando o lead sem contato, como sempre.
-   */
+  /** A ATRIBUIÇÃO DE ANÚNCIO do lead de formulário (issues #2317 e #3149). */
   if (contactId) {
     const atribuicao = extrairAtribuicaoDoInbound(mapped.source_metadata);
     if (atribuicao) {
@@ -979,24 +721,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
-  /**
-   * O contato que JÁ EXISTIA também recebe a resposta DESTE envio.
-   *
-   * O bloco acima só grava consentimento no INSERT. Quem já era contato — a
-   * segunda submissão da mesma pessoa, o lead que veio antes por outro canal —
-   * ficava com a resposta anterior, ou com nenhuma. Vale nos dois sentidos, e
-   * o pior é o segundo: quem CONCEDEU num envio e RECUSOU no seguinte
-   * continuaria marcado como tendo concedido.
-   *
-   * Escreve o objeto inteiro (as 3 finalidades), como o INSERT: a coluna é um
-   * mapa de finalidades e este webhook só capta `marketing`; `transactional` e
-   * `profiling` seguem null como o default. Só para envio do Respondi — um
-   * webhook genérico não pergunta consentimento e não tem o que afirmar.
-   *
-   * Falha aqui não derruba a captação: o contato já está resolvido e o lead
-   * ainda vai entrar. Perder o carimbo é ruim; perder a captação é pior. Fica
-   * no log, como as demais bordas desta rota.
-   */
+  /** O contato que JÁ EXISTIA também recebe a resposta DESTE envio. */
   if (consentDoEnvio && contactId && !contatoNasceuAqui) {
     const { error: eConsent } = await admin
       .from("contacts")
@@ -1014,14 +739,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   // Classificação inicial (só Respondi por ora — os motivos de
-  // desqualificação/revisão e o campo de orçamento são específicos do form
-  // "Imobiliárias e Incorporadoras"; um webhook genérico não tem
-  // `custom_fields.viable_investment_range` nem `consent` estruturado do
-  // mesmo jeito). Escreve em `custom_fields` do PRÓPRIO lead sendo criado —
-  // não dispara automação nenhuma, não manda mensagem: é dado, não ação.
-  // "revisao_humana" (conflito de identidade, spam, incoerência de
-  // investimento) também não bloqueia nada — quem controla envio é
-  // guarda-do-contato.ts, que não lê classificação nenhuma.
+  // desqualificação/revisão e o campo de orçamento são específicos do form …
   let classificacaoInicial: ResultadoClassificacaoInicial | null = null;
   if (respondiMapped) {
     classificacaoInicial = classificarLeadInicial({
@@ -1048,67 +766,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   /**
-   * ── O CONTATO CASADO JÁ TEM CARD ABERTO NESTE FUNIL: A CAPTAÇÃO O REUSA (#3101, #3357) ──
-   *
    * O defeito medido em v1.86.0: a captação criava card NOVO em todo envio sem
-   * `external_id`, mesmo quando o contato casado (por telefone ou e-mail) já
-   * tinha negócio ABERTO no MESMO funil — um contato chegou a TRÊS cards
-   * abertos no mesmo funil, e quem olha três cards do mesmo cliente não sabe
-   * qual dos três a equipe está tocando.
-   *
-   * A régua é a MESMA que a ação `create_or_move_lead` já usa para o gatilho de
-   * contato (#958): o negócio ABERTO do contato no funil da fonte é ATUALIZADO
-   * com o que este envio trouxe e MOVIDO para a etapa da fonte quando ela está
-   * à frente, em vez de nascer outro. O degrau é o mesmo módulo (`negocioAbertoDoContato`) — duas
-   * implementações de "card aberto do contato" divergiriam na primeira mudança
-   * de uma delas.
-   *
-   * Três portões, nesta ordem:
-   *
-   * 1. **é uma OPÇÃO DA FONTE, e nasce DESLIGADA** (migration 0722). Desligada,
-   *    o comportamento de hoje não muda um byte — o envio cria o card como
-   *    sempre criou. É o critério de aceite da issue: quem nunca ligar não vê
-   *    diferença nenhuma;
-   * 2. **o `external_id` QUE JÁ EXISTE manda** (#3357). Quando o id do envio já
-   *    aponta para um card, quem responde é o `findLeadByExternalId` lá de cima
-   *    e a régua de #2316 continua sendo a única: nem se chega a procurar card
-   *    aberto. O id identifica o card, e é esse card que a atualização alcança —
-   *    reusar OUTRO card ali trocaria a idempotência por envio (um lead por
-   *    `external_id`) por uma atualização inesperada;
-   * 3. **o card aberto é desta fonte (ou de nenhuma) e não responde por OUTRO
-   *    id** (#3366; a pergunta do id só existe no envio COM id). Dois ids
-   *    para o mesmo contato são DOIS cards por desenho (#2316): cada id tem a
-   *    sua idempotência e o seu card. Um card carimbado com o id A não é
-   *    adotado pelo envio do id B — o envio de B cria o card de B, como criava
-   *    antes deste PR. Sem este portão o envio de B atualizava o card de A sem
-   *    nunca ser gravado nele (o carimbo é compare-and-set) e o evento
-   *    seguinte do id B ia atrás do card aberto MAIS NOVO do contato: o mesmo
-   *    id podia trocar de alvo a cada card novo;
-   * 4. **o card é o do contato NESTE funil** — escrever por cima do card aberto
-   *    em OUTRO funil seria trocar de quadro sem passar pela transferência
-   *    (#992), que encerra a origem com motivo próprio.
-   *
-   * O PRIMEIRO envio de um `external_id` INÉDITO é o caso que o #3357 mediu: o id
-   * ainda não aponta para card nenhum, o contato tem o card da conversa aberto no
-   * funil da fonte, e a captação abria um SEGUNDO card — um contato com dois
-   * negócios abertos, o da conversa parado, e os eventos seguintes do mesmo id
-   * mexendo só no card novo. Agora esse card aberto é adotado como qualquer
-   * outro e o `external_id` é CARIMBADO nele (o bloco abaixo): daí em diante o id
-   * aponta para o card que a equipe já está tocando, os envios seguintes caem no
-   * fast-path do #2316 e a idempotência por id continua valendo. Sem o carimbo o
-   * próximo evento abriria o segundo card de novo, um turno depois.
-   *
-   * Ligar a opção exige assinatura configurada na fonte — a mesma régua da
-   * opção irmã (`lib/webhooks/assinatura-autorizacao.ts`), conferida no PATCH.
-   *
-   * Não há aqui o portão de titular anonimizado da opção irmã: o card é achado
-   * pelo contato que ESTE envio casou, e a anonimização apaga telefone e e-mail
-   * do contato (`fn_lgpd_cascade_redact_contact`) — um titular anonimizado não
-   * casa com envio nenhum.
-   *
-   * O desfecho é `atualizado` — o mesmo vocabulário do #2316, que a migration
-   * 0683 já aceita no CHECK —, e a linha de captação sai com o vínculo do lead e
-   * do contato: é ela que o gatilho de anonimização alcança.
+   * `external_id`, mesmo quando o contato casado (por telefone ou e-mail) já …
    */
   const cardAberto = await cardAbertoQueACaptacaoReusa(admin, {
     opcaoDaFonteLigada: Boolean(source.reuse_open_lead_on_capture),
@@ -1117,12 +776,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     pipelineId: source.default_pipeline_id as string,
   });
   // O portão 3 do comentário acima, em duas perguntas (colunas lidas pelo
-  // `negocioAbertoDoContato`):
-  // - o card é desta fonte ou de nenhuma? Card de OUTRA fonte de webhook não é
-  //   reusado — com ou sem id no envio;
-  // - com id no envio: o card ainda não tem identidade de integração, ou já
-  //   responde por ESTE id (a corrida de dois primeiros envios: o vencedor
-  //   carimbou entre o `findLeadByExternalId` e esta leitura).
+  // `negocioAbertoDoContato`) …
   const daFonteOuDeNenhuma =
     !cardAberto?.webhook_source_id || cardAberto.webhook_source_id === source.id;
   if (
@@ -1130,32 +784,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     daFonteOuDeNenhuma &&
     (!externalId || !cardAberto.external_id || cardAberto.external_id === externalId)
   ) {
-    /**
-     * O `external_id` DO ENVIO VAI PARA O CARD ADOTADO (#3357).
-     *
-     * Só se chega aqui com id INÉDITO: o `findLeadByExternalId` da linha de cima
-     * já respondeu `null` para este id, e é este o PRIMEIRO envio que o traz. Sem
-     * o carimbo, o card adotado ficaria sem identidade de integração e o evento
-     * seguinte — o mesmo id — abriria o SEGUNDO card que a issue mediu: o card
-     * da conversa parado ao lado do card do teste, um contato com dois negócios
-     * abertos no mesmo funil.
-     *
-     * Carimbado, o vínculo fica igual ao de um card criado por esta rota: o
-     * próximo envio cai no fast-path do #2316 e ATUALIZA este card em vez de
-     * abrir outro. O desfecho deste envio não muda (`atualizado`).
-     *
-     * Compare-and-set (`.is("external_id", null)`): com o portão 3 lá de cima o
-     * card já SEMPRE nasce aqui sem id — o que sobra é a CORRIDA de dois
-     * primeiros envios simultâneos, que acham o mesmo card aberto ainda sem
-     * identidade. O perdedor não reescreve o id do vencedor: trocar a
-     * identidade faria o retry DO OUTRO abrir um terceiro card.
-     *
-     * Falha aqui é tolerada, como nas demais bordas desta rota: o card já está
-     * adotado e o dado do envio entra nele logo abaixo. O que se perde, e só no
-     * caso do índice único recusar (outra requisição carimbou primeiro), é a
-     * idempotência DESTE id — o próximo envio casa no card do vencedor. Derrubar
-     * a captação por causa do carimbo seria pior que perdê-lo.
-     */
+    /** O `external_id` DO ENVIO VAI PARA O CARD ADOTADO (#3357). */
     if (externalId) {
       const { error: erroDoCarimbo } = await admin
         .from("crm_leads")
@@ -1174,17 +803,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       }
     }
     // Só o que MUDOU vai para o card — a MESMA comparação do reenvio (#2316).
-    // O objeto inteiro desfaria a correção que a equipe fez à mão num campo
-    // que este envio nem trouxe.
     const campos = camposQueMudaram(cardAberto.custom_fields, mapped.custom_fields);
     // O título segue a régua da opção irmã: escrito só quando o nome do envio
-    // difere do que o card tem, e nunca no Respondi, que tem formato próprio
-    // de título ("Empresa — Nome", `respondiLeadTitle`) — compará-lo com o nome
-    // reescreveria o título a cada envio.
+    // difere do que o card tem, e nunca no Respondi, que tem formato próprio …
     const tituloMudou = !respondiMapped && !!mapped.name && mapped.name !== cardAberto.title;
     // A etapa é a MESMA em que o card novo nasceria (`default_stage_id`), e só
-    // para a FRENTE: a etapa da fonte é fixa e chega em todo envio, e um card
-    // que a equipe já levou adiante não pode voltar para o começo do funil.
+    // para a FRENTE:
     const etapaDestino = await etapaAlvoDoEnvio(
       admin,
       source.organization_id as string,
@@ -1216,12 +840,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         await moveLeadHandler(admin, ctxDoCard, cardAberto.id, { to_stage_id: etapaDestino });
       }
     } catch (err) {
-      // O card JÁ existe e o envio veio de uma ferramenta que reenvia: a
-      // recusa do UPDATE (régua de campos, contato de pessoal, etapa que o
-      // funil não deixa) transformaria o card num loop de retry de quem
-      // integra sem que o dado novo chegasse. Mesma régua do reenvio (#2316):
-      // o que não pôde ser aplicado fica no log, e `registrarCaptacao` não
-      // lança — a linha sai de qualquer jeito, com o vínculo.
+      // O card JÁ existe e o envio veio de uma ferramenta que reenvia:
       logger.error("[webhooks.in] captação que reusa o card aberto não pôde atualizá-lo", {
         organizationId: source.organization_id,
         webhookSourceId: source.id,
@@ -1258,9 +877,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     custom_fields: mapped.custom_fields,
     source_metadata: { ...mapped.source_metadata, webhook_source_id: source.id },
     // A coluna que responde "de quem é este card" para a atualização por
-    // integração (migration 0683). Vai junto do `source_metadata` porque é o
-    // MESMO fato em dois lugares: o jsonb é o registro histórico do envio, e a
-    // coluna é o que a régua lê — durável, tipada e indexada.
+    // integração (migration 0683).
     webhook_source_id: source.id,
     ...(externalId ? { external_id: externalId } : {}),
   };
@@ -1276,24 +893,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       },
       leadInput,
       // O lead de formulário entra no funil mesmo com campo exigido em branco
-      // (#2295) e mesmo com valor fora do `padrao` do campo (#2730): ver as
-      // duas opções no handler. E `manterForaDaLista` (#3508) é a terceira: o
-      // valor que não casa com a opção entra como veio; o que casa vira o
-      // `value` da opção.
+      // (#2295) e mesmo com valor fora do `padrao` do campo (#2730):
       { exigirCamposDaEtapa: false, exigirPadraoDoCampo: false, manterForaDaLista: true },
     );
   } catch (err) {
     if (err instanceof ApiError) {
       // Corrida do retry: dois POSTs simultâneos com o mesmo external_id
-      // passam ambos pelo fast-path; o índice único derruba o segundo INSERT
-      // (23505) — re-seleciona o vencedor e fecha com a MESMA régua de #2316:
-      // dado novo atualiza o vencedor, payload idêntico segue idempotente.
+      // passam ambos pelo fast-path;
       if (externalId && err.message?.includes("uniq_crm_leads_org_source_external")) {
         const vencedor = await findLeadByExternalId();
         if (vencedor) {
           // O contato desta requisição quando existe (foi resolvido acima);
-          // o do vencedor como plano B — o que importa é a linha ter vínculo,
-          // para o gatilho de anonimização alcançá-la.
           return fecharReenvio(vencedor, contactId ?? null);
         }
       }
@@ -1303,9 +913,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         ...dadosDaCaptacao,
         contactId: contactId ?? null,
         outcome: "recusado",
-        // O rótulo diz o que REALMENTE falhou (#2297, caminho 4): o mesmo
-        // `erro_ao_criar_lead` para tudo mentia sobre qualquer recusa que não
-        // fosse de funil ou de etapa.
+        // O rótulo diz o que REALMENTE falhou (#2297, caminho 4):
         rejectReason: motivoDaRecusaDaCriacao(err),
       });
       return fail(err.code, err.message ?? "erro", err.status, { requestId });
@@ -1329,9 +937,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   });
 
   // Recusa de consentimento é sinal, não ausência de sinal (mesma regra da
-  // timeline pra veto/handoff): registrada aqui pra quem olha o dossiê saber
-  // POR QUE nenhuma automação de 1º toque disparou pra este lead — nunca pra
-  // autorizar contato, só pra deixar a recusa visível.
+  // timeline pra veto/handoff):
   if (respondiMapped && !respondiMapped.consent.granted) {
     const atividade = await emitLeadActivity(admin, {
       organizationId: source.organization_id,
@@ -1359,10 +965,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   // Classificação inicial: desqualificação e pedido de revisão humana também
-  // são sinal, não ausência de sinal — mesmo raciocínio de consent_declined
-  // acima. "classificado" com uma classe (A/B/C/D/nao_avaliado) NÃO gera
-  // atividade própria: o valor já fica visível em custom_fields, e uma
-  // classificação normal não é um evento que precisa de linha na timeline.
+  // são sinal, não ausência de sinal — mesmo raciocínio de consent_declined …
   if (classificacaoInicial && classificacaoInicial.status !== "classificado") {
     const tipo = classificacaoInicial.status === "desqualificado" ? "lead_disqualified" : "lead_needs_review";
     const atividadeClassificacao = await emitLeadActivity(admin, {
@@ -1398,10 +1001,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   });
 
   // ELEGIBILIDADE DA IA (caso 1): uma submissão do Respondi é uma origem
-  // elegível — autoriza o contato a ser atendido automaticamente. Só tem efeito
-  // nos canais com o gate `allowlist` ligado; canal 'open' ignora a coluna.
-  // Consent explicitamente NEGADO não autoriza (LGPD); `not_found` (o formulário
-  // não pergunta) autoriza — mesma régua do `consentDoEnvio` acima.
+  // elegível — autoriza o contato a ser atendido automaticamente.
   const consentNegado =
     respondiMapped != null &&
     respondiMapped.consent.detectedVia !== "not_found" &&

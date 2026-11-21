@@ -37,11 +37,7 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 const ALL = "__all__";
 
-/**
- * Célula de número que, no celular, vira "Rótulo valor" dentro do cartão: o
- * cabeçalho some abaixo de `md` e o rótulo vem do `data-rotulo` da própria
- * célula. Só classes `max-md:` — no computador é a tabela de sempre.
- */
+/** Célula de número que, no celular, vira "Rótulo valor" dentro do cartão: */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 function attendantLabel(a: AttendantMetric, t: (texto: string) => string): string {
@@ -62,9 +58,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   const team = useTeamMembers({ enabled: canCompare });
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
-  // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`). Fixada
-  // uma vez por montagem: remontar a cada render refaria o pedido sem mudança
-  // nenhuma de dado.
+  // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`).
   const [janelaDaMeta] = useState(() => janelaDoMes(mesLocal()));
   const metasDoMes = useMetasDoMes(janelaDaMeta);
   const estadoDaMeta: EstadoDaMeta = metasDoMes.isLoading
@@ -75,16 +69,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
         ? "vazio"
         : "ok";
 
-  // ─── CARREGANDO: a SILHUETA da tela, não a palavra "Carregando…" ──────────
-  //
   // Era `<p>Carregando…</p>`: uma linha de texto cinza no alto de uma tela
-  // vazia. Esqueleto com a forma certa faz a espera parecer continuação;
-  // retângulo genérico — ou uma frase — faz parecer que a página trocou. É o
-  // que o resto do produto já faz (`app/app/kanban/loading.tsx` desenha 5
-  // colunas × 3 cards, `components/agenda/estados.tsx` desenha a grade).
-  //
-  // As três faixas abaixo são as três seções reais: o filtro de atendente, os
-  // painéis de atrito/perdas/previsão, e a tabela por atendente.
+  // vazia.
   if (isLoading) {
     return (
       <div
@@ -105,16 +91,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     );
   }
 
-  // ─── ERRO: diz o que houve e oferece saída ────────────────────────────────
-  //
   // Era `<p class="text-destructive">Erro ao carregar métricas.</p>` — uma frase
-  // vermelha solta no alto de uma tela em branco, sem ícone, sem explicação e
-  // sem nada para clicar. Visto na captura de 360px: a tela inteira era o
-  // título, a descrição e aquela linha.
-  //
-  // O `EmptyState` da casa é o mesmo componente que as telas vazias usam, então
-  // a tela de erro passa a ter a mesma forma das outras — e um "Tentar de novo"
-  // que de fato refaz a consulta, em vez de pedir F5.
+  // vermelha solta no alto de uma tela em branco, sem ícone, sem explicação e …
   if (isError || !data) {
     return (
       <EmptyState

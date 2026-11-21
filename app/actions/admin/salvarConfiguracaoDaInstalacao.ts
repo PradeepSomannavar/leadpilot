@@ -8,51 +8,12 @@ import { MENSAGEM_DA_RECUSA_DE_ESCRITA } from "@/lib/auth/recusa-de-escrita-de-a
 import { acharChave } from "@/lib/instalacao/catalogo";
 import { estadoParaTela, gravarPelaTela, voltarAoAmbiente, type EstadoParaTela } from "@/lib/instalacao/config";
 
-/**
- * `ok: true` carrega o ESTADO NOVO da chave, relido depois da escrita.
- *
- * A tela aplica esse estado direto, em vez de depender do `router.refresh()`.
- * Medido neste repo (memória `project_router_refresh_perde_corrida`): o refresh
- * disparado depois de uma mutação é atropelado pelos prefetches RSC da barra
- * lateral e a tela fica no estado ANTERIOR cerca de metade das vezes — com o
- * dado já gravado no banco. A bateria E2E do painel reprovou exatamente assim,
- * duas rodadas seguidas: o operador clicava "Voltar ao padrão" e a tela seguia
- * dizendo "Definido aqui nesta tela". Aplicar o corpo da resposta é
- * determinístico por construção; o refresh continua, só que ninguém depende dele.
- */
+/** `ok: true` carrega o ESTADO NOVO da chave, relido depois da escrita. */
 export type ResultadoDaGravacao =
   | { ok: true; estado: EstadoParaTela }
   | { ok: false; erro: string };
 
-/**
- * Grava uma chave da instalação pela tela.
- *
- * ── O gate é `requirePlatformAdminEscrita()`, e a razão é a mesma de `updateBranding` ─
- *
- * Server Action não é rota: não passa por `requireRole` nem pelo layout de
- * `/admin`. Um POST direto na action, com sessão de um platform admin, entraria
- * sem o gate — e aqui o banco NÃO tem como fechar o buraco, porque a escrita vai
- * pelo `service_role` e o Postgres não enxerga a sessão do GoTrue. O objeto
- * editado é a INSTALAÇÃO inteira, não uma organização: num revendedor, deixar
- * isso com o admin de um tenant seria dar a um cliente as credenciais dos
- * outros.
- *
- * ── A chave vem do CATÁLOGO, nunca do corpo da requisição ────────────────────
- *
- * `acharChave()` resolve o nome contra a lista declarada em código. Sem isso, o
- * corpo poderia nomear QUALQUER chave — inclusive uma `de_partida` ou uma
- * `chave_mestra`, que a tela não oferece de propósito. É a mesma doutrina de
- * resolver `organization_id` de fonte confiável e nunca do body.
- *
- * ── O audit registra o FATO, jamais o VALOR ──────────────────────────────────
- *
- * `api_audit_log` é append-only por schema — nenhum papel tem GRANT de UPDATE ou
- * DELETE, nem o `service_role`. Um segredo que entre ali não sai mais: fica cinco
- * anos, legível por quem puder ler a tabela. E o molde que um implementador
- * copiaria (`app/api/v1/agenda/configuracao/route.ts`) passa `metadata:
- * parsed.data` inteiro. Aqui vai só o nome da chave e os últimos 4 caracteres —
- * o suficiente para auditar "quem trocou o quê e quando" sem guardar o segredo.
- */
+/** Grava uma chave da instalação pela tela. */
 export async function salvarConfiguracaoDaInstalacao(
   chave: string,
   valor: string,
@@ -64,11 +25,7 @@ export async function salvarConfiguracaoDaInstalacao(
   const doCatalogo = acharChave(chave);
   if (!doCatalogo || doCatalogo.controle !== "edita" || doCatalogo.telaDona === "cobranca") {
     // Falha fechada: chave fora do catálogo, ou que a tela mostra só como
-    // diagnóstico, não é editável nem por caminho alternativo. As da cobrança
-    // (`telaDona: "cobranca"`) têm escritora própria — a Conexão confere a chave
-    // com o provedor, registra o webhook e recusa trocar o provedor de quem tem
-    // assinatura viva; a Régua valida 5–30 dias. Por aqui passariam sem nada
-    // disso (spec da cobrança do revendedor §7a, §10).
+    // diagnóstico, não é editável nem por caminho alternativo.
     return { ok: false, erro: "This setting can't be changed here." };
   }
 

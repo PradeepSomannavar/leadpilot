@@ -2,18 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET /api/v1/external-db/connections/:id/sources (qualquer autenticado)
  * PUT /api/v1/external-db/connections/:id/sources (admin)
- *
- * As FONTES LIBERADAS da conexão: o modo (`all` | `list`) e a lista do que o
- * assistente e a grade podem ler. O `PUT` troca o modo E a lista inteira de uma
- * vez — um UPDATE atômico, sem estado pela metade — e por isso é naturalmente
- * idempotente: repetir o mesmo corpo grava o mesmo estado (não há
- * `Idempotency-Key`).
- *
- * NÃO exige que a fonte exista no banco de origem na hora de gravar: o catálogo
- * ao vivo pode estar fora do ar, e a tela marca "não encontrada no banco" a
- * fonte que sumiu. A organização vem do contexto autenticado, nunca do corpo.
- *
- * O audit guarda CONTAGENS (modo e número de fontes) — nunca nomes.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

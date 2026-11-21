@@ -1,36 +1,4 @@
-/**
- * GET /api/v1/leads/[id]/timeline
- *
- * A timeline do NEGÓCIO — irmã da timeline do CONTATO, e não a mesma coisa.
- *
- * POR QUE ESTA ROTA EXISTE: o dossiê usava a timeline do contato, que é
- * indexada por `contact_id`. Lead SEM contato não tinha porta de entrada
- * nenhuma, e o dossiê de um negócio com quatro atividades dizia na tela "Nada
- * aconteceu com este negócio ainda". Medido: 14 de 55 leads sem contato (25%) e
- * 126 de 198 atividades pertencendo a eles (64%) — não é caso de canto, é a
- * maioria do que está registrado.
- *
- * E o defeito não estava NA peça: a timeline do contato está correta sobre o
- * contato. Ela foi reusada como dossiê do negócio, que é outro substantivo.
- * Vazio por falta de EIXO se lê idêntico a vazio por falta de ACONTECIMENTO — e
- * a frase estava na frente do cliente afirmando o que não era verdade.
- *
- * A CLÁUSULA: âncora no lead, unida com `contact_id = <contato do lead> and
- * lead_id is null`.
- *
- *  - o segundo lado NÃO é redundante hoje só porque está vazio: ele preserva a
- *    atividade que nasce da conversa e não de um negócio específico, que é o que
- *    o eixo por contato protegia. Se um dia nascer, ela aparece;
- *  - o irmão fica de fora POR CONSTRUÇÃO: atividade do negócio B tem
- *    `lead_id = B`, e não casa com nenhum dos dois lados. A rota do contato,
- *    por puxar todos os leads dele, somava no dossiê de A o que era de B;
- *  - lead sem contato passa a ter porta com o primeiro lado sozinho.
- *
- * ⚠️ NÃO "SIMPLIFIQUE" O SEGUNDO LADO. Hoje ele casa zero linhas, e é
- * exatamente por isso que parece removível. A escolha NÃO foi feita pela
- * contagem de hoje: contagem responde sobre o que existe, não sobre o que o
- * código permite, e aqui o zero estava dos dois lados do argumento.
- */
+/** GET /api/v1/leads/[id]/timeline */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -100,10 +68,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .limit(limit + 1);
 
   // A cláusula mora em `timeline-query` — não aqui — porque é ela que os testes
-  // prendem. Ela leva a ORGANIZAÇÃO dona junto do eixo do dossiê: todos os
-  // índices de `crm_lead_activities` começam por `organization_id`, e uma
-  // consulta que não diz a empresa não usa nenhum deles. Os dois lados do
-  // dossiê continuam intactos; o irmão continua fora por construção.
+  // prendem. Ela leva a ORGANIZAÇÃO dona junto do eixo do dossiê:
   q = q.or(filtroDaPagina(orgId, leadId, contactId));
 
   if (types.length > 0) q = q.in("type", types);

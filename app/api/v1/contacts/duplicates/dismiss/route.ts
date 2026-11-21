@@ -1,18 +1,4 @@
-/**
- * POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A).
- *
- * Tira da lista de Duplicados, para TODA a organização, um par de fichas que o
- * NOME sugeriu. A dispensa é a linha de `merge_queue` (`discarded`,
- * `nao_sao_a_mesma`) gravada por `dispensarParDeContatos`, sob trava: dispensar de
- * novo, ou com o par invertido, não grava segunda linha.
- *
- * Só par de nome se dispensa. Mesmo telefone, mesmo e-mail ou mesmo CPF é
- * `par_forte` (422): a sugestão forte não some por clique — junta-se as fichas.
- *
- * Esta rota é a porta: autoriza, valida, chama, audita. Mesmo papel da fusão
- * (`manager`), mesmo `requireSupportWrite` antes do efeito. A organização é a da
- * SESSÃO: um `organization_id` no corpo não tem campo no schema e é descartado.
- */
+/** POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -81,8 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Audit SÓ quando houve efeito: repetir a dispensa de um par já dispensado não
-  // mudou nada, e uma linha de trilha por clique repetido seria ruído. Metadado só
-  // com os ids — nunca nome nem telefone.
+  // mudou nada, e uma linha de trilha por clique repetido seria ruído.
   if (resultado.criada) {
     const [primeiroId] = resultado.candidatos;
     await audit({

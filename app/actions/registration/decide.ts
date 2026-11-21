@@ -24,15 +24,6 @@ export type DecideRegistrationResult =
 /**
  * O administrador da INSTALAÇÃO aprova ou recusa um pedido de empresa nova
  * (modo `com_aprovacao`, migration 0383). Desenho de @betoarts, PR #714.
- *
- * Aprovar é o único ponto em que a empresa nasce, e ela nasce pelo MESMO
- * caminho do cadastro aberto (`ensureTenantForUser`): nome do pedido, a pessoa
- * como `admin` dela. Nada de organização, papel ou vínculo vem do cliente —
- * a entrada é só o id do pedido e a decisão.
- *
- * O gate é `is_platform_admin`, não `admin` de tenant: o pedido é anterior a
- * qualquer organização, e quem decide quem entra na instalação é quem a
- * administra. Mesma régua de `updateSignupMode.ts`.
  */
 export async function decideRegistrationRequest(
   input: z.input<typeof entradaSchema>,
@@ -59,8 +50,7 @@ export async function decideRegistrationRequest(
   if (aprovar) {
     const { data: conta } = await admin.auth.admin.getUserById(pedido.user_id);
     // Sem confirmação feita pelo provedor de auth, o endereço não foi provado —
-    // e aprovar entregaria uma empresa a quem digitou o e-mail de outra pessoa.
-    // Este módulo nunca confirma e-mail; só confere o que o provedor já fez.
+    // e aprovar entregaria uma empresa a quem digitou o e-mail de outra pessoa. …
     if (!conta.user || !conta.user.email_confirmed_at) {
       return { ok: false, error: "account_unavailable" };
     }

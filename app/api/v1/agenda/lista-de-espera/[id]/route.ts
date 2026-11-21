@@ -1,10 +1,4 @@
-/**
- * LISTA DE ESPERA — a resposta da pessoa à oferta, registrada pela equipe.
- *
- * `aceitar` confirma pela porta de alteração da agenda, com a sessão: é ela que
- * recusa compromisso que já caiu e que cobra a aprovação humana do serviço que a
- * exige. `recusar` passa a vaga ao próximo. `sair` tira a pessoa da fila.
- */
+/** LISTA DE ESPERA — a resposta da pessoa à oferta, registrada pela equipe. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";

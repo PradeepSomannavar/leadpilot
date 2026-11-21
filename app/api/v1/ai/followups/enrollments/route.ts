@@ -1,22 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/followups/enrollments — lista enrollments da org ativa
- *   (any member), filtros opcionais `?status=` e `?contact_id=` (uuid).
- * POST /api/v1/ai/followups/enrollments — enrollment (`agent`+ COM posse, #3746);
- *   lógica em `lib/followup/enroll.ts`.
- *
- * ─── O POST era `manager`+ e o botão ficava no painel da conversa (#3746) ───
- *
- * O lugar de decidir "inscrever este cliente no fluxo" é a conversa, e é o
- * Atendente quem está nela. O piso caiu para `agent` e veio com ESCOPO DE
- * POSSE, a mesma régua do PATCH da carteira (`lib/carteira/posse.ts`): o
- * Atendente inscreve o cliente cuja conversa está atribuída a ele ou que já
- * está na carteira dele. Fora disso, 403 `fora_da_posse`. `manager`+ segue
- * podendo tudo.
- *
- * O GET, com `?contact_id=`, também devolve `meta.pode_inscrever` — a resposta
- * da MESMA régua. É o que a seção de follow-up do painel lê para oferecer (ou
- * não) o botão: a tela não decide por papel, e não promete o que a rota recusa.
+ * (any member), filtros opcionais `?status=` e `?contact_id=` (uuid). …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -56,8 +41,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("invalid_request", t("Invalid status."), 400, { requestId });
   }
   // O recorte por contato é do servidor: a porta de follow-up do painel da
-  // conversa (#3178) lê só o contato aberto, em vez de baixar a org inteira e
-  // esbarrar no `max_rows` do PostgREST.
+  // conversa (#3178) lê só o contato aberto, em vez de baixar a org inteira e …
   const contactId = req.nextUrl.searchParams.get("contact_id");
   if (contactId !== null && !z.string().uuid().safeParse(contactId).success) {
     return fail("invalid_request", t("Invalid contact_id."), 400, { requestId });
@@ -76,8 +60,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   // #3746 — a capacidade que a TELA lê, respondida pelo servidor com a régua do
-  // POST. Só é calculada quando a tela pediu um contato: a fila de follow-ups
-  // (org inteira) não pergunta "posso inscrever este aqui?".
+  // POST. Só é calculada quando a tela pediu um contato:
   let meta: { pode_inscrever: boolean } | undefined;
   if (contactId) {
     try {
@@ -109,8 +92,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
   // Piso de papel: `agent`+. Quem pode inscrever ESTE contato é a régua de
-  // posse abaixo — o papel sozinho não separa "meu cliente" de "cliente do
-  // colega" (#3746).
+  // posse abaixo — o papel sozinho não separa "meu cliente" de "cliente do …
   const authz = await requireRole("agent", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -131,10 +113,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // #3746 — A POSSE, no servidor. A conversa do payload é o escopo: o Atendente
-  // inscreve o cliente que ele atende (a conversa está com ele) ou que já está
-  // na carteira dele. Sem `conversation_id` — a fila de follow-ups, que inscreve
-  // fora de uma conversa — vale qualquer conversa do contato atribuída a ele.
+  // #3746 — A POSSE, no servidor. A conversa do payload é o escopo:
   const admin = createAdminClient();
   const posse = await conferirPosse({
     acao: "follow_up",

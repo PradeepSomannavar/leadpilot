@@ -1,37 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/lgpd/requests/[id]/art12
- *
- * O AVISO DE RECUSA OU PRORROGAÇÃO do art. 12.º do RGPD (n.os 3 e 4). A norma
- * manda informar o titular, com o MOTIVO, no prazo de um mês contado do
- * recebimento: sem motivo escrito não há aviso nenhum a mandar, e é a própria
- * rota que recusa (`MotivoObrigatorio`/422) em vez de entregar e-mail pela
- * metade.
- *
- * ─── A PORTA É FECHADA PARA ORGANIZAÇÃO BRASILEIRA ──────────────────────────
- *
- * O aviso vale só para organizações FORA do Brasil (decisão de produto de
- * 2026-10-16). Organização brasileira recebe a recusa ANTES de qualquer efeito
- * — nenhum e-mail, `due_at` intacto e nenhum `lgpd.art12_notice_sent` —, e a
- * recusa é o produto, não um erro. A guarda irmã, do aviso de apagamento, mora
- * no worker.
- *
- * O TERCEIRO aviso do art. 12.º — o de apagamento concluído — não passa por
- * aqui: ele sai sozinho do worker de anonimização, depois que a cascata
- * termina (`workers/lgpd-redact-worker.ts`, #2342). Esta rota é a boca do
- * operador, para os dois desfechos que ele decide.
- *
- * Body: `{ kind: "refusal" | "extension", reason: string }` — o `reason` é o
- * motivo que vai ESCRITO no e-mail. A prorrogação empurra `due_at` um mês para
- * frente (art. 12.º, n.º 5: até dois meses adicionais, informados com motivo);
- * a recusa não toca prazo nenhum.
- *
- * Idempotência pela PRÓPRIA LINHA: um segundo `POST` do mesmo desfecho devolve
- * 200 com `duplicate: true` e não manda o segundo e-mail. O marcador mora em
- * `request_payload.art12` (nenhuma tela o lê ainda).
- *
- * Auth: cookie session, role >= admin (ou platform admin).
- */
+/** POST /api/v1/lgpd/requests/[id]/art12 */
 import { createHash, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -105,16 +73,8 @@ export async function POST(
   const orgId = authz.org.orgId;
   const admin = createAdminClient();
 
-  // ─── A PORTA FECHADA, ANTES DE TOCAR EM QUALQUER COISA ────────────────────
-  //
   // O aviso do art. 12.º vale só para organizações FORA do Brasil (decisão de
-  // produto de 2026-10-16): no Brasil nada muda por enquanto, porque a promessa
-  // feita quando Portugal entrou foi "o Brasil fica exatamente igual", e texto
-  // jurídico com o artigo errado chegando a titular real é pior que nenhum
-  // texto. A recusa é o PRODUTO, não um erro — e ela vem ANTES de todo efeito:
-  // nenhum e-mail, `due_at` intacto e nenhum `lgpd.art12_notice_sent` gravado.
-  // Por isso o país é lido aqui, antes até do corpo da requisição; a guarda
-  // irmã, do worker de apagamento, mora em `workers/lgpd-redact-worker.ts`.
+  // produto de 2026-10-16):
   const perfil = await perfilDaOrganizacao(admin, orgId);
   if (perfil.codigo === PAIS_PADRAO) {
     return fail(
@@ -172,9 +132,7 @@ export async function POST(
   const anterior = (payload["art12"] ?? null) as MarcaArt12 | null;
   if (anterior && anterior.kind === kind) {
     // Mesmo desfecho já avisado: o titular não recebe o mesmo e-mail duas vezes.
-    // (`...anterior` vem ANTES de `kind`: o tipo do marcador já o declara, e o
-    // spread por último apagaria a propriedade — as duas declarações são o mesmo
-    // valor, garantido pela comparação acima.)
+    // (`...anterior` vem ANTES de `kind`:
     return ok(
       { request_id: pedido.id, ...anterior, kind, duplicate: true },
       { requestId },
@@ -188,8 +146,7 @@ export async function POST(
   }
 
   // O endereço do titular: do contato, e do payload do pedido como fallback —
-  // o webhook da plataforma entrega o e-mail mesmo quando o contato local não
-  // tem nenhum. A mesma ordem do worker de apagamento.
+  // o webhook da plataforma entrega o e-mail mesmo quando o contato local não …
   let emailTitular: string | null = null;
   if (pedido.contact_id) {
     const { data: contato } = await admin
@@ -256,12 +213,6 @@ export async function POST(
 
   // A prorrogação empurra o prazo de resposta (n.º 5): nunca para TRÁS do que a
   // linha já prometia — um vencimento mais distante não encurta prazo de ninguém.
-  //
-  // A comparação é entre DIAS CIVIS, pelo helper do dia, e não entre instantes: a
-  // coluna `due_at` guarda o DIA que o motor contou (meia-noite UTC), e comparar
-  // o instante de `prazoDeUmMes(agora)` com ele decidiria por horas do relógio —
-  // o mesmo dia apareceria como dia diferente. O valor GRAVADO volta à meia-noite
-  // UTC do dia novo, para a coluna seguir sendo um dia civil.
   const diaDoNovoPrazo = diaDoPrazo(prazoDeUmMes(agora));
   const diaDoPrazoAtual = diaDoPrazo(pedido.due_at);
   const empurraOPrazo =
@@ -295,8 +246,7 @@ export async function POST(
       dentro_do_prazo: marcaArt12.dentro_do_prazo,
       request_type: pedido.request_type,
       // O motivo NÃO entra cru no audit: o texto completo fica em
-      // `request_payload.art12`. Aqui fica só a impressão digital, para
-      // correlação.
+      // `request_payload.art12`.
       motivo_hash: createHash("sha256").update(reason).digest("hex").slice(0, 12),
       prorrogou_prazo: novoPrazo !== null,
     },

@@ -3,45 +3,6 @@
 /**
  * O cartão "servidor de ferramentas externo no atendimento" (#2147, opção A) —
  * e, desde a #3586, também a ESCOLHA por ferramenta (item 6 do mesmo desenho).
- *
- * ── O que este cartão fazia e o que faltava ────────────────────────────────
- *
- * Ele era só um interruptor: gravava `config.mcp_externo_no_atendimento` e
- * nunca tocava em `tool_ids`. O runtime monta ferramenta remota com DUAS
- * condições (`lib/ai/runtime/tools.ts`, bloco "Ferramentas remotas ESCOLHIDAS"):
- * a flag do servidor E alguma escolha `mcp_externo:*` no `tool_ids` da versão.
- * Com o interruptor ligado e nenhuma escolha, o agente não recebia ferramenta
- * nenhuma — e o servidor não via requisição nenhuma, nem `tools/list`. Quem
- * relatou a #3586 viu exatamente isso: "Testar conexão" com 4 requisições no log
- * do servidor, atendimento real com 0.
- *
- * ── De onde vem a lista ────────────────────────────────────────────────────
- *
- * Da action `listarFerramentasMcpExternas` — a MESMA chamada que o "Testar
- * conexão" da tela de cadastro faz. Não existe uma segunda forma de falar com o
- * servidor: quem lista é `carregarServidorMcpExterno`, com o guard anti-SSRF e a
- * chave cifrada que só o servidor conhece.
- *
- * ── A marca é do ADMINISTRADOR, nunca do servidor ──────────────────────────
- *
- * `annotations.readOnlyHint` é DECLARAÇÃO do sistema alheio, não garantia: um
- * ERP que se diga `readOnly` num `cancelar_pedido` passaria como leitura e
- * executaria durante uma conversa. Por isso a marca nasce **escrita** — falha
- * fechado — e só vira `leitura` quando o administrador escolhe, ferramenta por
- * ferramenta. A declaração do servidor serve para uma coisa só: decidir se a
- * opção `leitura` pode ser OFERECIDA. A decisão continua sendo de quem clica.
- *
- * ── Por que a escolha passa pelo `onChangeToolIds` e não é PATCH aqui ──────
- *
- * `tool_ids` é da VERSÃO, e o editor o salva pelo mesmo botão que salva o resto
- * do formulário (`saveAgentDraftAction`). Gravar a escolha por fora, num PATCH
- * direto, deixaria o formulário com a lista velha em memória: o "Salvar" logo
- * depois reescreveria a versão sem as remotas — o administrador veria a marca
- * desaparecer sem erro nenhum. Por isso o cartão entrega os ids para o
- * formulário, como o `ToolPicker` faz.
- *
- * O interruptor continua sendo PATCH imediato (é `config` do agente, não da
- * versão) — comportamento de antes, com a mesma rota admin-only.
  */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";

@@ -1,9 +1,5 @@
 "use client";
-/**
- * RunsTable — tabela de execuções com Realtime (S-13.12).
- *
- * Mostra a página mais recente (limit 25). Click numa row → drawer com trace.
- */
+/** RunsTable — tabela de execuções com Realtime (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";

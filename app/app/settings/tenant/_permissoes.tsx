@@ -13,19 +13,6 @@ import { ROTULO_DO_PAPEL, type Role } from "@/lib/auth/types";
 /**
  * Configurações › Organização › Permissões — quem pode ver o texto que o
  * contato apagou (#4500).
- *
- * Duas coisas nesta tela são o desenho de segurança, não enfeite:
- *
- *   1. Ela abre com a lista VAZIA quando ninguém configurou. Nenhum perfil vem
- *      marcado — nem Administrador. É o que faz a feature nascer sem tirar
- *      acesso de ninguém, e o que obriga uma decisão explícita.
- *   2. A lista é da ORGANIZAÇÃO ATIVA: a action grava na linha da org resolvida
- *      pelo servidor, nunca num id que veio da tela. Duas empresas na mesma
- *      instalação configuram separado.
- *
- * O texto explicativo diz o que o clique faz (auditoria de cada acesso), porque
- * quem marca "Gerente" está autorizando leitura de conteúdo que o cliente
- * apagou — e isso precisa estar dito na tela, não só no código.
  */
 export function PerfisDoTextoRetidoForm({ inicial }: { inicial: Role[] }) {
   const t = useT();

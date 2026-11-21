@@ -1,29 +1,4 @@
-/**
- * Cron — fecha as propostas que ninguém decidiu (spec 17 §4b).
- *
- * Duas filas, um relógio: `contact_field_proposals` (o dado do cliente que a IA
- * ouviu na conversa) e `lead_field_proposals` (o campo do CARD que a IA leu num
- * documento, #3316). As duas nasceram com `expires_at` obrigatório e as duas
- * precisam de quem cobre o prazo.
- *
- * A 0123 fez `expires_at` obrigatório. **Prazo que ninguém cobre é pior que
- * prazo nenhum**: promete um limite que não existe, e a pendência fica na ficha
- * para sempre — um badge permanente que simula atenção e adia a decisão em vez
- * de cobrá-la. Esta rota é quem cumpre a promessa daquela coluna.
- *
- * ⚠️ AS ORGS SAEM DE `contact_field_proposals`, NÃO DE `crm_leads`.
- *
- * A tentação era pendurar isto no `risk-watcher`, que já varre organizações no
- * mesmo tick. Mas ele lista quem tem LEAD ABERTO — e uma organização pode ter
- * proposta pendente sem nenhum negócio no funil (contato que só conversou).
- * Nessas, a proposta nunca venceria, e o sintoma seria invisível: "nada
- * venceu" tem a mesma cara de "nada vencia ainda".
- *
- * Rota própria e AGENDADA no mesmo commit: `tests/unit/cron-routes-scheduled.test.ts`
- * compara o diretório de rotas com o crontab e fica vermelho se alguma ficar
- * órfã. O comentário do `risk-watcher` conta o que acontece sem isso — uma rota
- * com teste e doc que ninguém chamava, por meses.
- */
+/** Cron — fecha as propostas que ninguém decidiu (spec 17 §4b). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -63,14 +38,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // ⏳ A fila do CARD (#3316) entra na MESMA varredura, e não numa rota nova.
-  //
-  // `lead_field_proposals` nasceu com `expires_at` obrigatório e — no head do
-  // #3415 — sem NENHUM consumidor: a proposta vencida continuava `pending`,
-  // continuava aparecendo na tela e continuava bloqueando o índice único
-  // parcial. O consumidor é este cron, que já existe, já está agendado no
-  // entrypoint do scheduler e já paga o custo de acordar de hora em hora; uma
-  // rota nova custaria uma linha de crontab, um teste de rota agendada e mais
-  // uma coisa para o self-hoster esquecer.
   const { data: rowsDoCard, error: erroDoCard } = await admin
     .from("lead_field_proposals")
     .select("organization_id")
@@ -79,8 +46,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   if (erroDoCard) {
     // Falha aqui NÃO derruba o vencimento das propostas de dado do contato (as
-    // de cima já foram lidas): uma tabela que ainda não existe num clone antigo
-    // não pode congelar a fila que já rodava.
+    // de cima já foram lidas):
     logger.error("[contact-proposals-watcher] query do card falhou", {
       error: erroDoCard.message,
       requestId,
@@ -106,8 +72,7 @@ async function handle(req: NextRequest): Promise<Response> {
       itens += r.itensDeCaixa;
     } catch (e) {
       // Uma org que falha NÃO derruba as outras: um tenant com dado estranho
-      // congelaria o vencimento de todos, e o sintoma ("nada venceu") seria
-      // indistinguível de "não havia o que vencer".
+      // congelaria o vencimento de todos, e o sintoma ("nada venceu") seria …
       comErro.push(org);
       logger.error("[contact-proposals-watcher] org falhou", {
         organizationId: org,
@@ -135,8 +100,7 @@ async function handle(req: NextRequest): Promise<Response> {
       proposals_expired: vencidas,
       inbox_items: itens,
       // Nome próprio, e não somado em `proposals_expired`: uma varredura que
-      // vence 0 propostas de contato e 7 do card tem de poder dizer isso. Somar
-      // os dois faria "a fila do card parou de vencer" parecer tráfego normal.
+      // vence 0 propostas de contato e 7 do card tem de poder dizer isso.
       lead_field_proposals_expired: vencidasNoCard,
       orgs_with_error: comErro.length,
     },

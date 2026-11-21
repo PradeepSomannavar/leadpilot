@@ -1,47 +1,6 @@
 "use server";
 
-/**
- * MUDAR O STATUS DE UMA MANIFESTAÇÃO (#3611, fatia 3).
- *
- * ─── Por que o UPDATE passa pelo service role ──────────────────────────────
- *
- * A migration 9040 revogou `update` de `authenticated` em
- * `ouvidoria_manifestacoes` e concedeu escrita só a `service_role`. Isso é
- * deliberado e está escrito em `tests/invariants/ouvidoria-registro-privado.test.ts`
- * (fato 3): sem a revogação, qualquer administrador "corrigiria" o texto de uma
- * manifestação pelo PostgREST e a trilha não saberia — que é justamente o dado
- * que a issue chama de sigiloso. Então a mudança de status é a única escrita do
- * módulo feita pela tela, e ela paga o preço: **passa por aqui e grava
- * auditoria**. Sem o `audit()` esta action seria um buraco na razão pela qual a
- * tabela não tem UPDATE para `authenticated`.
- *
- * ─── A ordem, e por que ela não pode mudar ────────────────────────────────
- *
- * 1. valida a forma do pedido (`z.strictObject`: id, status, motivo — nada mais);
- * 2. a barreira da ouvidoria (`lib/ouvidoria/acesso.ts`, a MESMA da leitura):
- *    sem sessão, em acompanhamento, sem organização ou abaixo de `admin`, nada
- *    acontece — nem leitura;
- * 3. LÊ a manifestação pelo cliente de SESSÃO (`lib/ouvidoria/leitura.ts`, a
- *    leitura da fatia 1). Não é redundância: é ela que diz o status de HOJE, e
- *    sem ela não há transição a conferir — só um status a sobrescrever. E é a
- *    RLS da 9040 que responde "não é sua" nesta etapa;
- * 4. confere a transição (`lib/ouvidoria/transicao.ts`) — para frente um degrau,
- *    para trás com motivo, nada para o mesmo lugar;
- * 5. escreve com o cliente de SERVIÇO, com TRÊS predicados: organização, id e o
- *    status lido no passo 3. O terceiro é compare-and-set: se outra pessoa
- *    concluiu a manifestação entre o passo 3 e o 5, o UPDATE casa ZERO linhas e
- *    a resposta é `conflito` em vez de uma trilha que diz que Ana mudou de
- *    "em análise" para "concluída" quando o estado real era outro;
- * 6. grava a auditoria (`ouvidoria.status_updated`) com `de`, `para` e o motivo
- *    da reabertura — o motivo não é coluna, e não é desta fatia criar uma (sem
- *    migration): ele mora na trilha.
- *
- * ─── O que a action NÃO devolve ────────────────────────────────────────────
- *
- * Nunca o texto do relato. Quem precisa dele chama `lerManifestacaoDaOuvidoria`
- * (fatia 1). Uma resposta de escrita que ecoa o dado sigiloso amplia a
- * superfície sem servir a nada.
- */
+/** MUDAR O STATUS DE UMA MANIFESTAÇÃO (#3611, fatia 3). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -56,8 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * O pedido. `strictObject` de propósito: `organization_id`, `protocolo` e
- * `texto` não são campos desta action. Organização vem de `resolveActiveOrg`;
- * protocolo e texto são imutáveis depois do registro.
+ * `texto` não são campos desta action.
  */
 const pedidoSchema = z.strictObject({
   id: z.uuid(),
@@ -141,8 +99,7 @@ export async function mudarStatusDaManifestacao(
   }
 
   // Passo 6: a trilha. `audit` é fire-and-forget (nunca lança e nunca desfaz a
-  // escrita) — a razão de ele vir DEPOIS do UPDATE confirmado é que registrar
-  // uma mudança que não aconteceu seria pior que não registrar nada.
+  // escrita) — a razão de ele vir DEPOIS do UPDATE confirmado é que registrar …
   await audit({
     action: "ouvidoria.status_updated",
     actorUserId: acesso.user.id,

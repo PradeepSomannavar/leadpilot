@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * O controle de valor das condições do CONTATO (#3814).
- *
- * As duas condições novas não pedem texto livre: pedem "sim" ou "não" — e a de
- * agenda aceita, opcionalmente, o prazo em dias e o tipo de atendimento. O
- * `value` gravado é um texto só (`sim`, `nao`, `sim|7`, `sim|7|Manutenção`; ver
- * `lerValorDeHorario` em `lib/automation/conditions.ts`), então quem decompõe e
- * remonta é ESTE componente — os dois editores (`RuleEditor`, no formulário, e
- * `PainelDaCaixa`, no desenho) desenham o mesmo controle em vez de manterem
- * cada um a sua cópia.
- *
- * O texto DIGITADO é estado local: enquanto a pessoa digita "12" o valor
- * gravado passa por "1", e derivar o campo do valor faria o cursor pular. O que
- * não passa na faixa (0, 400, "abc") fica visível no campo e NÃO é gravado; ao
- * sair do campo ele volta ao que está gravado, para a tela nunca mostrar um
- * prazo que a regra não tem.
- */
+/** O controle de valor das condições do CONTATO (#3814). */
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -40,9 +24,6 @@ import {
 /**
  * O valor do contato como a pessoa LÊ (cartão do desenho e lista de grupo
  * preservado): `Sim`, `Sim · 7 dias`, `Não · 7 dias · Manutenção`.
- *
- * O jsonb guarda `sim|7|Manutenção`; mostrar isso na tela do cartão seria pedir
- * que o operador lesse o formato do banco.
  */
 export function valorDaCondicaoNaTela(valor: string, t: (chave: string) => string): string {
   const regra = lerValorDeHorario(valor);
@@ -64,8 +45,7 @@ export function ValorDaCondicaoDoContato({
 }) {
   const t = useT();
   // Valor que não é do formato (linha recém-criada, ou jsonb antigo) começa em
-  // "sim": é a resposta que a maioria das regras quer, e a porta confere ao
-  // salvar de qualquer jeito.
+  // "sim":
   const regra: RegraDeHorario = lerValorDeHorario(valor) ?? {
     resposta: "sim",
     dias: null,

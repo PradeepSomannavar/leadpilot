@@ -1,35 +1,4 @@
-/**
- * GET/PUT /api/v1/voice/opt-in — a chamada de voz desta organização está ligada?
- *
- * ═══ O QUE ESTA ROTA LIGA, E POR QUE ELA EXISTE ═══
- *
- * A chamada de voz (spec 18) vincula um SEGUNDO APARELHO ao mesmo número de
- * WhatsApp que já atende, por um caminho que não é o oficial. O risco não é o
- * aparelho ser desconectado — é a CONTA ser bloqueada, e com ela o canal onde a
- * empresa vende.
- *
- * Antes desta rota a única trava era "ninguém escaneou o QR ainda", e a aba
- * aparecia para todo admin de toda instalação. Isso não é opt-in: é a decisão
- * sendo tomada por quem nunca foi perguntado.
- *
- * ═══ DUAS PERGUNTAS, NÃO UMA ═══
- *
- * `WACALLS_API_BASE_URL` responde CAPACIDADE (o serviço está de pé?), a linha
- * em `org_voice_calls` responde CONSENTIMENTO (esta organização aceita?). A
- * combinação é `&&`, e o argumento inteiro está em `lib/voice/opt-in.ts`. O GET
- * devolve as duas separadas de propósito: sem isso a tela diria "desligada" e
- * mandaria o admin clicar um botão que não resolveria nada quando o problema é
- * a instalação.
- *
- * ═══ CLIENT DE SESSÃO, NÃO SERVICE ROLE ═══
- *
- * `org_voice_calls` tem `org_voice_calls_select`/`org_voice_calls_admin_write`
- * via `fn_user_org_ids()` + `fn_role_at_least` (migration 0234), então a RLS já
- * faz a tenancy E o papel. Service role aqui trocaria uma garantia do banco por
- * um filtro manual — a vizinhança do anti-pattern 10 do CLAUDE.md. O filtro por
- * `organization_id` continua explícito no SQL porque o usuário pode pertencer a
- * mais de uma organização, e a RLS deixaria passar as duas.
- */
+/** GET/PUT /api/v1/voice/opt-in — a chamada de voz desta organização está ligada? */
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -60,8 +29,7 @@ export async function GET(): Promise<Response> {
   const db = await createClient();
 
   // Falha FECHADA na informação de estado: dizer "ligada" porque a leitura
-  // estourou faria a tela oferecer parear um número cujo consentimento ninguém
-  // conseguiu confirmar.
+  // estourou faria a tela oferecer parear um número cujo consentimento ninguém …
   let escolha, riscoAceitoEm;
   try {
     ({ escolha, riscoAceitoEm } = await lerEscolhaDaOrg(db, org.orgId));
@@ -81,13 +49,7 @@ export async function GET(): Promise<Response> {
 
 const corpoDoPut = z.object({
   enabled: z.boolean(),
-  /**
-   * Ligar exige aceitar o risco EXPLICITAMENTE, no mesmo corpo.
-   *
-   * Não é cerimônia: é o que separa "o admin leu o que pode acontecer com a
-   * conta" de "alguém chamou a rota". Desligar nunca exige nada — pôr atrito
-   * para sair de uma decisão de risco é o desenho errado.
-   */
+  /** Ligar exige aceitar o risco EXPLICITAMENTE, no mesmo corpo. */
   riscoAceito: z.boolean().optional(),
 });
 
@@ -123,8 +85,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   // Ligar num ambiente sem o serviço grava uma escolha que não vira capacidade
-  // nenhuma, e a tela mostraria "ligada" com o botão de parear devolvendo 503.
-  // Recusar aqui é dizer a verdade uma vez, em vez de mentir e falhar depois.
+  // nenhuma, e a tela mostraria "ligada" com o botão de parear devolvendo 503. …
   if (corpo.enabled && !instalacaoOfereceVoz(env.WACALLS_API_BASE_URL)) {
     return fail(
       "voice_indisponivel_na_instalacao",
@@ -139,16 +100,6 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const db = await createClient();
 
   // ═══ DESLIGAR DESCONECTA DE VERDADE ═══
-  //
-  // Gravar `enabled=false` e parar aí esconderia a aba e deixaria o segundo
-  // aparelho vinculado ao número, do lado do WhatsApp, para sempre — o
-  // interruptor viraria um rótulo sobre nada, e o risco que ele existe para
-  // encerrar continuaria correndo.
-  //
-  // Vem ANTES da escrita de propósito: se o WaCalls falhar, a organização
-  // continua marcada como ligada e a pessoa vê o erro. O contrário — gravar
-  // "desligada" e falhar em desconectar — deixaria a tela dizendo que o risco
-  // acabou com o aparelho ainda lá.
   let aparelhoDesconectado = false;
   if (!corpo.enabled) {
     const wacalls = getWacallsClient();
@@ -222,9 +173,6 @@ export async function PUT(req: NextRequest): Promise<Response> {
     metadata: { enabled: corpo.enabled },
   });
 
-  // `aparelhoDesconectado` viaja porque a TELA não pode inventá-lo. Sem este
-  // campo ela diria "e o aparelho foi desconectado" também no caso em que não
-  // havia serviço a quem pedir o logout — uma frase tranquilizadora sobre algo
-  // que não aconteceu, exatamente onde o assunto é risco.
+  // `aparelhoDesconectado` viaja porque a TELA não pode inventá-lo.
   return ok({ ...gravado, aparelhoDesconectado }, { requestId });
 }

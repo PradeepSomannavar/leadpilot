@@ -22,10 +22,7 @@ import { CHAVE_DOS_TEMPLATES } from "@/hooks/inbox/useMessageTemplates";
 
 /**
  * A PORTA DO BLUEPRINT DE RESPOSTAS RÁPIDAS (#1995) — exportar as
- * compartilhadas num arquivo e aplicá-lo noutra organização que ainda não
- * tenha nenhuma. As rotas são `GET /api/v1/message-templates/exportar` e
- * `POST /api/v1/message-templates/importar`; as duas pedem `manager+`, e por
- * isso quem desenha os botões é `TemplatesClient`, só com `canShare`.
+ * compartilhadas num arquivo e aplicá-lo noutra organização que ainda não …
  */
 
 /** O teto do servidor (`TAMANHO_MAXIMO` da rota de import), conferido antes de subir. */
@@ -39,8 +36,7 @@ function nomeDoAnexo(disposicao: string | null): string {
 
 /**
  * Baixa o arquivo. `fetch` + Blob, e não `<a href>`: a rota devolve o arquivo
- * cru quando dá certo e o envelope de erro quando não dá — um link navegaria
- * até o JSON do 409 em vez de mostrar a frase.
+ * cru quando dá certo e o envelope de erro quando não dá — um link navegaria …
  */
 export function ExportarRespostasButton() {
   const t = useT();

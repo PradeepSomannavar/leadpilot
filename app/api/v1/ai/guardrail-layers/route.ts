@@ -1,32 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET/PUT /api/v1/ai/guardrail-layers — as verificações que são escolha da organização.
- *
- * A maior parte da cadeia que confere a mensagem antes de sair é determinística,
- * custa zero e **não é escolha de ninguém** — por isso não existe aqui: uma rota
- * que aceitasse desligá-la seria a porta para queimar o número do cliente por um
- * PUT, mesmo que a tela não oferecesse o botão.
- *
- * Há escolha real em `CAMADAS_CONFIGURAVEIS`: as duas que consultam um modelo e
- * custam por mensagem, a afirmação clínica (só serve a saúde) e a restrição
- * comercial (o negócio decide se a IA pode falar de preço).
- *
- * ═══ AUSÊNCIA DE LINHA NÃO É "DESLIGADO" ═══
- *
- * O GET devolve `null` para a camada que a organização nunca escolheu, e o
- * `padraoDoAmbiente` ao lado. É o que permite a tela dizer "ligada — vem da
- * configuração do servidor" em vez de mostrar um interruptor desligado que
- * mentiria sobre o estado real.
- *
- * ═══ CLIENT DE SESSÃO, NÃO SERVICE ROLE ═══
- *
- * `org_guardrail_layers` tem `tenant_isolation_org_guardrail_layers_all` via
- * `fn_user_org_ids()` (migration 0142), então a RLS já faz a tenancy. Usar
- * service role aqui trocaria uma garantia do banco por um filtro manual — a
- * vizinhança do anti-pattern 10 do CLAUDE.md. O filtro por `organization_id`
- * continua explícito no SQL porque o usuário pode pertencer a mais de uma
- * organização, e a RLS deixaria passar as duas.
- */
+/** GET/PUT /api/v1/ai/guardrail-layers — as verificações que são escolha da organização. */
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -120,8 +93,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     resourceType: "org_guardrail_layers",
     // A chave é (organização, camada) — não há uuid a referenciar, e mandar o
-    // nome da camada numa coluna uuid é o defeito que já custou duas trilhas de
-    // auditoria neste repo.
+    // nome da camada numa coluna uuid é o defeito que já custou duas trilhas de …
     resourceId: null,
     metadata: { layer: corpo.layer, enabled: corpo.enabled },
   });

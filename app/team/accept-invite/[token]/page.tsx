@@ -1,13 +1,4 @@
-/**
- * /team/accept-invite/[token] — public route (added to PUBLIC_PATHS).
- *
- * Behavior matrix:
- *  - Invalid/expired token         → render error
- *  - Unauthenticated user          → render CTA → /login?next=...
- *  - Authenticated, email mismatch → render mismatch + sign-out CTA
- *  - Authenticated, email match    → form posts to Server Action which inserts
- *                                    membership and redirects to /app/inbox
- */
+/** /team/accept-invite/[token] — public route (added to PUBLIC_PATHS). */
 import Link from "next/link";
 
 import { verifyInviteToken } from "@/lib/auth/invite-token";
@@ -29,11 +20,7 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   const { token } = await params;
 
   // Rota pública, fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá,
-  // então resolve o idioma direto, como `admin/forbidden/page.tsx`. Buscado
-  // ANTES do teto de tentativas e da validação do token porque toda ramificação
-  // abaixo (inclusive as de erro) precisa do mesmo idioma — quem ainda não tem
-  // conta cai no ramo sem `user` e usa o `Accept-Language` do navegador antes
-  // do padrão (`idiomaDoVisitante`).
+  // então resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
@@ -44,9 +31,7 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   const t = (texto: string) => traduzir(texto, idioma);
 
   // O gargalo de enumeração é AQUI, não no aceite: a rota é pública e cada
-  // GET testa um token. Sem teto, varrer o espaço de tokens sai de graça
-  // (issue #64). Barrar antes de verificar mantém a resposta indistinguível
-  // entre token válido e inválido para quem está varrendo.
+  // GET testa um token.
   if (await authRateLimited("invite_accept", null, AUTH_LIMITS.invite_accept)) {
     return (
       <Shell idioma={idioma}>
@@ -143,9 +128,7 @@ export default async function AcceptInvitePage({ params }: PageProps) {
 }
 
 // Toda ramificação passa por aqui, então é aqui que o idioma chega ao
-// `IdiomaProvider` — o único que acerta o `lang` do documento (ver
-// `admin/forbidden/page.tsx`). Sem ele, o convite em espanhol saía com
-// `lang="pt-BR"`, na primeira tela que o convidado vê.
+// `IdiomaProvider` — o único que acerta o `lang` do documento (ver …
 function Shell({ idioma, children }: { idioma: Idioma; children: React.ReactNode }) {
   return (
     <IdiomaProvider locale={idioma}>

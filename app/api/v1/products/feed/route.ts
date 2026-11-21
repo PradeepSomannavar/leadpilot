@@ -1,45 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/products/feed — a revenda publica o estoque, o catálogo acompanha.
- *
- * ─── O que esta rota é ──────────────────────────────────────────────────────
- *
- * A INTERFACE da fonte de catálogo (issue #3587, fatia 2). Ela recebe o feed de
- * três jeitos, e essa é a diferença entre conferir e sincronizar:
- *
- *  - `url`  — o endereço que a revenda publica. A rota busca, planeja e (se
- *             `dry_run: false`) aplica. É também o que o cron `catalog-feed-sync`
- *             passa a rodar sozinho: a fonte fica gravada em
- *             `catalog_feed_sources`, uma por organização.
- *  - `conteudo` — o texto do feed, colado ou vindo de um teste da integração.
- *  - `itens`    — a lista já parseada, para quem integra pelo ERP.
- *
- * `dry_run` é o PADRÃO (`true`), porque a operação mexe no preço que o agente de
- * IA responde ao cliente: quem chama vê o plano ANTES, e só quem manda
- * `dry_run: false` escreve. No `dry_run` não há INSERT, UPDATE nem DELETE — nem
- * da fonte.
- *
- * ─── O que NUNCA acontece aqui ──────────────────────────────────────────────
- *
- * Nada é APAGADO. O item que saiu do feed vira `ativo = false` (ver
- * `lib/catalogo/feed-aplicacao.ts`): histórico de conversa e proposta apontam
- * para a linha do produto, e apagar deixaria a proposta apontando para o nada.
- *
- * ─── A organização vem do COOKIE ────────────────────────────────────────────
- *
- * `requireRole("manager")` resolve a organização ativa do cookie validado
- * contra o membership — nunca do corpo. Um `organization_id` no corpo é
- * descartado pelo schema (zod), e é assim que tem de ser: aceitar o do corpo
- * seria escrever no catálogo de outra loja com o papel de `manager` da própria.
- *
- * `manager` e não `viewer` porque isto é preço de venda: papel de leitura não
- * altera catálogo (a mesma régua de `POST /api/v1/products` e da planilha).
- *
- * ─── Módulo opcional (doc 322, A) ───────────────────────────────────────────
- *
- * Desligado `catalogo_por_feed` (o padrão), a rota responde 404 antes de
- * qualquer leitura ou busca de URL, como as rotas dos outros módulos.
- */
+/** POST /api/v1/products/feed — a revenda publica o estoque, o catálogo acompanha. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -72,8 +32,7 @@ export const MAXIMO_DE_ITENS = 5_000;
 
 /**
  * Campo do produto → chave do item no feed. Explicitamente listado (e não
- * derivado de `CAMPOS_DO_FEED`) porque o schema é a fronteira: campo novo no
- * domínio não deve entrar na API sem alguém decidir que entra.
+ * derivado de `CAMPOS_DO_FEED`) porque o schema é a fronteira:
  */
 const mapeamentoSchema = z
   .object({
@@ -202,11 +161,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const moeda = await moedaDaOrganizacao(supabase, orgId);
 
-  /**
-   * O banco da aplicação. Cada método devolve `null` quando deu certo: o
-   * desfecho é por ITEM, e um produto que o banco recusou (código repetido numa
-   * linha manual, por exemplo) não pode abortar a rodada dos outros.
-   */
+  /** O banco da aplicação. Cada método devolve `null` quando deu certo: */
   const banco: BancoDoFeed = {
     criar: async (linha: LinhaDoProduto) => {
       const { error } = await supabase.from("catalog_products").insert(linha);
@@ -246,7 +201,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     falhas: resultado.falhas.length,
   };
 
-  // ─── A fonte fica gravada para o cron ─────────────────────────────────────
   // Só quando a rodada APLICOU e só quando veio por URL: um `dry_run` que
   // gravasse a fonte deixaria o cron sincronizando o que ninguém conferiu.
   let fonteSalva: boolean | null = null;

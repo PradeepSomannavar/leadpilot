@@ -1,22 +1,4 @@
-/**
- * GET /api/v1/contacts/[id]/timeline
- *
- * Returns polymorphic timeline (`crm_lead_activities`) for a contact, merging
- * direct `contact_id` activities with activities attached to leads owned by
- * this contact. Two RLS-scoped queries client-side (supabase-js does not
- * compose `.or` with subqueries cleanly), then merge → sort → cursor-paginate.
- *
- * Filters:
- *   - type: repeatable query param (?type=order_created&type=message_inbound)
- *   - cursor: opaque base64 of (performed_at, id)
- *   - limit: 1..100 (default 50)
- *
- * ESTA ROTA NÃO É O DOSSIÊ DO NEGÓCIO. Ela é a vida do CONTATO, e por isso
- * soma os negócios dele — o que no dossiê de UM negócio apareceria como
- * história do irmão. O dossiê usa `leads/[id]/timeline`, ancorada no lead;
- * as duas dividem as peças de `lib/leads/timeline-query.ts` e divergem só na
- * cláusula, que é justamente onde a diferença mora.
- */
+/** GET /api/v1/contacts/[id]/timeline */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -97,19 +79,7 @@ export async function GET(
       .order("id", { ascending: false })
       .limit(FETCH);
     // #4324 — a EMPRESA dona, junto do eixo. `contact_id` e `lead_id` são
-    // únicos por instalação, então este filtro não muda o que uma instalação
-    // correta devolve; ele muda duas coisas que importam:
-    //
-    //  1. o PLANO — todos os índices de `crm_lead_activities` começam por
-    //     `organization_id` (`supabase/baseline.sql:2736`, `:2740`, `:2744`), e
-    //     uma consulta que não diz a empresa não desce por nenhum deles;
-    //  2. a linha ERRADA — um `crm_lead_activities.contact_id` que aponte para
-    //     contato de outra empresa (o gatilho da tabela confere a organização do
-    //     LEAD, não a do contato) voltaria como se fosse deste dossiê.
-    //
-    // Aqui NÃO precisa do `and(...)` que a rota do negócio usa: os filtros desta
-    // consulta são `.eq`/`.in`, e o PostgREST os conjunta com o `.or` do cursor.
-    // O `organization_id` vem da linha do contato, que veio pela RLS do chamador.
+    // únicos por instalação, então este filtro não muda o que uma instalação …
     q = q.eq("organization_id", contactRow.organization_id);
     if (Array.isArray(values)) q = q.in(column, values);
     else q = q.eq(column, values);
@@ -135,12 +105,7 @@ export async function GET(
     return fail("internal_error", leadRes.error.message, 500, { requestId });
   }
 
-  // Cast duplo porque a lista de colunas agora é montada com `join()`: o
-  // supabase-js infere o shape a partir da STRING LITERAL do select, e a
-  // string dinâmica apaga essa inferência (vira GenericStringError[]). A troca
-  // é deliberada — perde-se uma inferência que já não protegia contra o bug
-  // real (campo do tipo fora do SELECT compilava verde) e ganha-se o portão de
-  // exaustividade acima, que protege.
+  // Cast duplo porque a lista de colunas agora é montada com `join()`:
   const merged = new Map<string, TimelineItem>();
   for (const row of (directRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
   for (const row of (leadRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
@@ -156,10 +121,7 @@ export async function GET(
   const pageRows = hasMore ? sorted.slice(0, limit) : sorted;
 
   // Quem agiu, com NOME — resolvido aqui, na borda, e não na tela. É a mesma
-  // decisão do dono agente no board: o dado de exibição viaja com a linha, em
-  // vez de a tela ter de descobrir sozinha (e mostrar "Agente" genérico quando
-  // não descobre). Sem filtro de is_active/archived: quem AGIU agiu, mesmo que
-  // o agente tenha sido desligado depois.
+  // decisão do dono agente no board:
   const page = await comNomeDoAtor(supabase, contactRow.organization_id, pageRows);
   const last = page[page.length - 1];
   const nextCursor =

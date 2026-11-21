@@ -12,16 +12,7 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MODOS_DE_VALOR_DA_VENDA, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
 
-/**
- * Salva PARA ONDE o Google Ads reporta — a conta e a ação de conversão.
- *
- * Irmã de `updateAdPlatformConnection.ts` (a da Meta), separada porque o
- * refresh token não entra aqui: ele chega pelo fluxo OAuth
- * (`/api/v1/plataformas-de-anuncio/google/connect` → `.../callback`), que é a
- * ÚNICA porta de escrita dele. Esta action só grava os três identificadores
- * que o OAuth não descobre sozinho — ver o cabeçalho da migration 0307 — e o
- * interruptor de habilitado, mesmo par admin+MFA da irmã.
- */
+/** Salva PARA ONDE o Google Ads reporta — a conta e a ação de conversão. */
 export type UpdateGoogleAdsConnectionResult =
   | { ok: true }
   | {
@@ -90,10 +81,7 @@ export async function updateGoogleAdsConnection(
   const loginCustomerId = parsed.data.login_customer_id?.trim() || null;
 
   // `update`, não `upsert`: a linha só existe depois do OAuth (a rota de
-  // callback já fez o upsert com o refresh token). Chegar aqui sem linha é
-  // tentar configurar uma conexão que nunca foi autorizada, e um `upsert`
-  // criaria uma linha `enabled=true` sem refresh token nenhum — exatamente o
-  // estado "conectada e não funciona" que a tela existe para não permitir.
+  // callback já fez o upsert com o refresh token).
   const { data, error } = await admin
     .from("ad_platform_connections")
     .update({
@@ -118,8 +106,7 @@ export async function updateGoogleAdsConnection(
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
   // A CATRACA DA ISSUE #144: `update` sem `.select()` devolve sucesso mesmo
-  // casando ZERO linhas. Sem conexão OAuth ainda, `data` vem vazio — e é
-  // exatamente o caso "autorize o Google primeiro" que a tela precisa dizer.
+  // casando ZERO linhas.
   if (!data || data.length === 0) {
     return { ok: false, error: "erro_ao_gravar", details: "connect with Google first" };
   }

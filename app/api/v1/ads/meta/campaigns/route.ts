@@ -1,20 +1,4 @@
-/**
- * GET /api/v1/ads/meta/campaigns — a tabela de campanhas do período.
- *
- * DUAS chamadas à plataforma por requisição, e não é desperdício: o endpoint de
- * insights não expõe `effective_status`, então "Status" e "Veiculação" só
- * existem no endpoint de campanhas. É a razão de a leitura custar 2 unidades de
- * cota por atualização, e de a tela ter debounce no botão.
- *
- * As duas vão em paralelo porque não dependem uma da outra — o cruzamento
- * acontece depois, em `montarTabelaDeCampanhas`, que é puro e testado sem rede.
- *
- * Sem cache, deliberadamente: o botão da tela se chama "Atualizar" e promete
- * número de agora. `force-dynamic` aqui, `cache: "no-store"` no fetch de lá.
- *
- * Read-only ⇒ sem audit (mesma regra de `metrics/attendants`). Piso `manager`,
- * mesmo de `accounts`.
- */
+/** GET /api/v1/ads/meta/campaigns — a tabela de campanhas do período. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -36,8 +20,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const querySchema = z
   .object({
     // `act_` obrigatório: o identificador cru (sem prefixo) é aceito por alguns
-    // endpoints e não por outros, e deixar os dois formatos circularem faria a
-    // conta selecionada na tela não bater com a chave do cache do cliente.
+    // endpoints e não por outros, e deixar os dois formatos circularem faria a …
     account_id: z.string().regex(/^act_\d+$/, "conta no formato act_<id>"),
     from: z.string().regex(DATA, "data no formato AAAA-MM-DD").optional(),
     to: z.string().regex(DATA, "data no formato AAAA-MM-DD").optional(),
@@ -52,14 +35,7 @@ function comoData(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/**
- * Últimos 7 dias, terminando ONTEM.
- *
- * Não termina hoje de propósito: o dia corrente está incompleto e a plataforma
- * ainda reprocessa atribuição dele por horas. Incluí-lo faria o CPA de hoje
- * parecer alto de manhã e melhorar sozinho à tarde — um número que muda sem
- * ninguém mexer em nada é o que ensina o operador a não confiar na tela.
- */
+/** Últimos 7 dias, terminando ONTEM. */
 function periodoPadrao(): { from: string; to: string } {
   const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const seteDiasAntes = new Date(ontem.getTime() - 6 * 24 * 60 * 60 * 1000);
@@ -98,8 +74,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   ]);
 
   // A primeira falha manda. As duas chamadas falham pela MESMA causa quase
-  // sempre (token, permissão, cota), e reportar as duas produziria dois avisos
-  // na tela dizendo a mesma coisa.
+  // sempre (token, permissão, cota), e reportar as duas produziria dois avisos …
   if (!campanhas.ok) return respostaDeFalha(campanhas.falha, campanhas.detalhe, { requestId });
   if (!insights.ok) return respostaDeFalha(insights.falha, insights.detalhe, { requestId });
 
@@ -111,17 +86,9 @@ export async function GET(req: NextRequest): Promise<Response> {
       periodo: { from: de, to: ate },
       account_id: contaId,
       // Quando a leitura aconteceu de verdade. A tela estampa isto embaixo do
-      // botão: sem carimbo, uma tabela que falhou ao atualizar é visualmente
-      // idêntica a uma que acabou de atualizar.
+      // botão:
       lido_em: new Date().toISOString(),
-      /**
-       * Ressalvas da leitura, para a tabela poder explicar uma coluna vazia.
-       *
-       * Vazio (o caminho normal) = nada a avisar. Hoje só a repetição sem os
-       * campos do Connect rate escreve aqui — e a tabela usa isto no `title`
-       * do "—": sem a ressalva, número ausente e zero ficam idênticos na tela,
-       * que é o erro invisível que a repetição existe para não criar.
-       */
+      /** Ressalvas da leitura, para a tabela poder explicar uma coluna vazia. */
       avisos: insights.aviso ? [insights.aviso] : [],
     },
     { requestId },

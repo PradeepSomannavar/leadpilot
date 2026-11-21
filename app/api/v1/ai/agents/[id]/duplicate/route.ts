@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/agents/:id/duplicate (admin)
- *
- * Spec 10 §4.3. Cria novo agent kind='mcp_agent' clonando o "current draft"
- * (versão draft mais recente; se não houver, clona a published). A nova versão
- * vira v1 status='draft' do novo agent. O nome é o primeiro livre na
- * organização: " (cópia)", " (cópia 2)"… — duplicar o mesmo agente duas vezes
- * não pode tentar o mesmo nome (o índice é `unique (organization_id, name)`).
- *
- * Não copia: published_version_id, archived_at, runs, audit history.
- */
+/** POST /api/v1/ai/agents/:id/duplicate (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -77,8 +67,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceId: (result.agent as { id: string }).id,
     requestId,
     // `source_version_id` responde "cópia de QUAL versão?" — a nova (`result.version`)
-    // não responde isso. Foi perdido na reescrita que extraiu o helper e voltou aqui
-    // porque o audit é append-only: linha emitida pobre não se enriquece depois.
+    // não responde isso.
     metadata: {
       source_agent_id: id,
       source_version_id: result.sourceVersionId,

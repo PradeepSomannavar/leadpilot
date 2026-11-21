@@ -2,9 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/ai/knowledge/sources/[id]  — update knowledge source
  * DELETE /api/v1/ai/knowledge/sources/[id]  — soft-delete (status='archived')
- *
- * Auth: cookie session. Role >= manager required.
- * organization_id is ALWAYS resolved from the authenticated session — never from body/path.
  */
 
 import { randomUUID } from "node:crypto";
@@ -19,9 +16,7 @@ import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
 
 export const dynamic = "force-dynamic";
 
-// ---------------------------------------------------------------------------
 // Zod schema for PATCH
-// ---------------------------------------------------------------------------
 
 const faqItemSchema = z.object({
   question: z.string().min(1),
@@ -36,9 +31,7 @@ const patchSourceSchema = z.object({
   source_metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-// ---------------------------------------------------------------------------
 // Shared: resolve auth + role gate
-// ---------------------------------------------------------------------------
 
 async function resolveContext(requestId: string) {
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
@@ -46,13 +39,7 @@ async function resolveContext(requestId: string) {
   return { authUser: authz.user, activeOrg: authz.org };
 }
 
-// ---------------------------------------------------------------------------
 // GET — o material e o conteúdo que dá para editar
-// ---------------------------------------------------------------------------
-//
-// Existe para o diálogo de edição não ter de adivinhar o que já está lá. Sem
-// ele, "Editar conteúdo" abriria um campo vazio e salvar apagaria a FAQ inteira
-// — o pior desfecho possível para um botão chamado "editar".
 
 export async function GET(
   _req: NextRequest,
@@ -95,9 +82,7 @@ export async function GET(
   return ok({ ...(fonte as unknown as Record<string, unknown>), items: itens ?? [] }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(
   req: NextRequest,
@@ -152,13 +137,6 @@ export async function PATCH(
   const tipo = canonizarTipoDeFonte(ksRow.source_type);
 
   // `items` SÓ tem efeito em `faq`. A conferência vem antes de QUALQUER escrita.
-  //
-  // A recusa anterior testava `!aceitaTextoColado(tipo)`, e `documento` aceita
-  // texto colado — na CRIAÇÃO, onde o texto vira arquivo. No PATCH isso passava
-  // pela recusa, não entrava no ramo do FAQ e terminava em `200 { id }`: quem
-  // integra por API achava que tinha trocado o conteúdo e nada mudou. E a
-  // recusa vinha DEPOIS do `update` de nome/metadata, então um 422 em
-  // `{ name, items }` já tinha gravado o nome novo. Recusa alta, antes de tudo.
   if (input.items !== undefined && tipo !== "faq") {
     return fail(
       "unprocessable_entity",
@@ -244,8 +222,7 @@ export async function PATCH(
   }
 
   // A trilha responde "quem mudou o que o agente diz aos clientes". Só ids,
-  // nomes de campo e contagem — o texto do material nunca entra: a tabela é
-  // append-only e a cascata da LGPD não a alcança.
+  // nomes de campo e contagem — o texto do material nunca entra:
   void audit({
     action: "ai.knowledge_source_updated",
     actorUserId: authUser.id,
@@ -266,9 +243,7 @@ export async function PATCH(
   );
 }
 
-// ---------------------------------------------------------------------------
 // DELETE — soft-delete (status='archived')
-// ---------------------------------------------------------------------------
 
 export async function DELETE(
   _req: NextRequest,
@@ -303,13 +278,6 @@ export async function DELETE(
 
   const admin = createAdminClient();
   // `is_active` JUNTO, e não só `status`.
-  //
-  // Nenhuma linha do repo jamais escreveu `is_active = false`. Enquanto existia
-  // o índice único `(agent_id, source_type) WHERE is_active`, isso deixava o
-  // "slot" ocupado por um material arquivado PARA SEMPRE: recriar devolvia 409 e
-  // não havia caminho nenhum de volta. O índice saiu na 0181 e a incoerência
-  // dos dois campos sairia junto — a constraint
-  // `ai_knowledge_sources_arquivada_nao_e_ativa` agora recusa arquivar pela metade.
   const { error: archiveErr } = await admin
     .from("ai_knowledge_sources")
     .update({ status: "archived", is_active: false })

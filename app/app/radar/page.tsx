@@ -13,8 +13,7 @@ export default async function RadarPage() {
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`), sem reler o `locale` cru.
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => traduzir(texto, idioma);
 

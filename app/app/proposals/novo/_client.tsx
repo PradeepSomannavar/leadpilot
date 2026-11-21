@@ -51,9 +51,7 @@ interface NewProposalClientProps {
 
 /**
  * A validade padrão de uma proposta: HOJE + 15 dias, contando no calendário de
- * quem usa a tela (#2935). A soma acontece em data LOCAL e só então é
- * formatada; `toISOString()` convertia para UTC e, depois das 21h em Brasília,
- * o "hoje + 15" saía com 16 dias.
+ * quem usa a tela (#2935).
  */
 export function validadePadrao(agora: Date = new Date()): string {
   const d = new Date(agora);

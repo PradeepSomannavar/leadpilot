@@ -1,14 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET    /api/v1/ai/routers/:id — detalhe do router + membros (agent+).
- * PATCH  /api/v1/ai/routers/:id — atualiza campos (admin), audit `ai.router_updated`;
- *   com `channel_session_id`, move o roteador para o número novo (#4340), audit
- *   `ai.router_channel_moved` (só sai de número removido — ver a régua no módulo).
- * DELETE /api/v1/ai/routers/:id — remove o router (admin), audit `ai.router_deleted`.
- *   Cascade FK (migration 0085) já apaga ai_router_members junto.
- *
- * organization_id sempre da sessão/token — nunca do path/body.
- */
+/** GET /api/v1/ai/routers/:id — detalhe do router + membros (agent+). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -39,16 +30,12 @@ const patchRouterSchema = z.object({
   fallback_agent_id: z.string().uuid().nullable().optional(),
   /**
    * #4340 — mover o roteador INTEIRO (intenções, destinos, reserva) para o
-   * número novo. O corpo é o mesmo do formulário; a diferença é a régua em
-   * `moverRoteadorParaNumero`: só sai de número ARQUIVADO e só entra em número
-   * vivo e sem roteador, com auditoria "de X para Y".
+   * número novo. O corpo é o mesmo do formulário;
    */
   channel_session_id: z.string().uuid().optional(),
   /**
    * #4363 — a frase que o CLIENTE lê quando o roteador troca de agente
-   * automaticamente. `null`/`""` = desligada (o padrão, e o comportamento de
-   * antes). Mesmo teto do CHECK da 9367: aqui a régua responde 422 com o motivo,
-   * em vez de deixar o banco recusar a linha inteira.
+   * automaticamente.
    */
   passagem_ao_cliente: z.string().max(1200).nullable().optional(),
   config: z
@@ -65,9 +52,7 @@ const patchRouterSchema = z.object({
     ),
 });
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
@@ -115,9 +100,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   return ok({ router, members: members ?? [] }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -163,9 +146,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const admin = createAdminClient();
 
   // #4340 — a troca de número vem PRIMEIRO e tem régua própria. Ela não é um
-  // campo do formulário: é o gesto de resgatar um roteador cujo número foi
-  // removido. Se falhar, nada mais do patch é aplicado (o operador pediu uma
-  // coisa só e ela não aconteceu).
+  // campo do formulário:
   let mudancaDeNumero: { de: string; para: string; movido: boolean } | null = null;
   if (patch.channel_session_id !== undefined) {
     const resultado = await moverRoteadorParaNumero(admin, {
@@ -220,9 +201,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.is_active !== undefined) update.is_active = patch.is_active;
   if (patch.fallback_agent_id !== undefined) update.fallback_agent_id = patch.fallback_agent_id;
   if (patch.passagem_ao_cliente !== undefined) {
-    // `""` e espaço em branco são DESLIGADO, não uma mensagem vazia: a mesma
-    // régua do leitor (`normalizarPassagemAoCliente`), para que a tela possa
-    // "salvar vazio" sem gravar uma frase que ninguém escreveu.
+    // `""` e espaço em branco são DESLIGADO, não uma mensagem vazia:
     const frase = patch.passagem_ao_cliente?.trim() ?? "";
     update.passagem_ao_cliente = frase === "" ? null : frase;
   }
@@ -271,8 +250,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (Object.keys(update).length === 0) {
     // Só a troca de número veio no corpo: a linha já foi gravada (e auditada)
-    // por `moverRoteadorParaNumero`. Devolver os dois ids deixa o cliente
-    // conferir o movimento sem uma segunda leitura.
+    // por `moverRoteadorParaNumero`.
     return ok({ id, ...(mudancaDeNumero ?? {}) }, { requestId });
   }
 
@@ -304,9 +282,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok({ id }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // DELETE
-// ---------------------------------------------------------------------------
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();

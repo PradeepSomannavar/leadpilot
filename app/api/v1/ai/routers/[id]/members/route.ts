@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PUT /api/v1/ai/routers/:id/members — substitui a lista INTEIRA de membros
- * do router (admin), audit `ai.router_members_updated`. `position` = índice
- * do array recebido. organization_id sempre da sessão/token.
+ * do router (admin), audit `ai.router_members_updated`.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -88,9 +87,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   let db: PoolClient | undefined;
   // #2624: consulta que estoura o query_timeout rejeita a promessa SEM destruir o
-  // socket (pg 8.23, fora do modo pipeline). Liberado com release() sem erro, este
-  // cliente volta ao pool com a transação antiga de pé e é reemprestado nela —
-  // o catch marca o erro e o finally lê dele (mesma direção do #2621).
+  // socket (pg 8.23, fora do modo pipeline).
   let erroNaTransacao: Error | undefined;
   try {
     if (process.env.SUPABASE_DB_URL) {
@@ -122,8 +119,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         { requestId },
       );
     // As FKs compostas da 0542 recusam funil/etapa de outra empresa (ou já
-    // excluído). Agente e roteiro são conferidos antes, então o 23503 aqui é
-    // o destino — erro de quem configura, não do servidor.
+    // excluído).
     if (code === "23503")
       return fail(
         "validation_failed",

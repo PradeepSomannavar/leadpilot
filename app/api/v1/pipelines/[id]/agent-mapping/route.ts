@@ -2,21 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET/PUT /api/v1/pipelines/[id]/agent-mapping — quem diz ao agente onde ficam
  * as etapas DESTE funil.
- *
- * A ponte é `crm_stages.agent_stage_hint` (migration 0084): ela já move cards em
- * produção, mas até agora nenhuma tela escrevia nessa coluna. Esta rota é a
- * escrita; as regras vivem em `lib/leads/agent-mapping.ts` (puras, testadas) e
- * aqui só há transporte.
- *
- * Auth: sessão por cookie, papel manager+ (é configuração do funil, não leitura
- * de card). `organization_id` sai do JWT — nunca do body. O client é o do
- * usuário, então a RLS vale; o filtro explícito de `organization_id` é a
- * convenção do repo e a rede que sobra se a policy mudar.
- *
- * ⚠️ O PUT É TOTAL E IDEMPOTENTE. O corpo descreve o estado desejado dos SETE
- * passos — `null` explícito é "não mover", não "não mexi nisso". Um delta
- * parcial reabriria o caso em que a tela ocupa uma etapa e desmapeia em silêncio
- * o passo que ela declarava.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -39,15 +24,13 @@ interface RouteCtx {
 
 /**
  * `.min(1)` e não `.uuid()`: um id que não é uuid ainda é "etapa que não faz
- * parte deste funil", e a regra pura responde isso em português com o nome do
- * passo. O erro do Zod seria uma mensagem de transporte para um engano de tela.
+ * parte deste funil", e a regra pura responde isso em português com o nome do …
  */
 const escolha = z.string().min(1).nullable();
 
 /**
  * `satisfies` é a guarda de compilação do contrato total: se `LEAD_STAGES`
- * ganhar um passo e esta lista não, o `tsc` quebra aqui em vez de a rota aceitar
- * um mapa incompleto em produção.
+ * ganhar um passo e esta lista não, o `tsc` quebra aqui em vez de a rota aceitar …
  */
 const bodySchema = z.object({
   mapeamento: z
@@ -65,26 +48,11 @@ const bodySchema = z.object({
 
 /**
  * Estado do funil como a tela precisa dele. Devolve `null` quando o pipeline não
- * é desta organização — para o chamador isso é 404, e é a MESMA resposta de um
- * pipeline inexistente: dizer "existe, mas não é seu" já é vazar a existência.
- *
- * `is_archived = false` porque o board não mostra etapa arquivada e o índice
- * único do banco a ignora: oferecê-la seria deixar o tenant configurar um
- * mapeamento invisível.
- *
- * A ordem por `position` é a ordem do funil na tela — a mesma do board. Sem ela
- * o tenant escolheria etapas numa lista embaralhada. `position` não entra no
- * `select` porque o PostgREST ordena por coluna que não foi projetada.
+ * é desta organização — para o chamador isso é 404, e é a MESMA resposta de um …
  */
 /**
  * A etapa como ESTA rota a lê: a régua do mapeamento mais a autoria da última
  * mudança de configuração.
- *
- * ⚠️ A AUTORIA NÃO ENTRA EM `EtapaDoMapa`. Aquele tipo é o contrato do
- * MAPEAMENTO (o que decide qual etapa representa qual passo do assistente), e
- * `validarMapeamento`/`diffParaUpdates` trabalham em cima dele. Autoria é sobre
- * quem mexeu, não sobre o que a etapa significa — misturar as duas coisas faria
- * a regra do mapeamento carregar um campo que ela nunca lê.
  */
 type EtapaComAutoria = EtapaDoMapa & {
   /** Chance de fechamento calibrada pelo gestor, 0–100; `null` = sem calibração. */
@@ -147,10 +115,7 @@ function mapaDeEtapas(etapas: EtapaDoMapa[]): Record<LeadStage, string | null> {
 
 function corpo(etapas: EtapaComAutoria[], fluxos: FluxosPorEtapa | null) {
   // #3603 — `fluxos` é a lista read-only de «quais fluxos disparam ao entrar
-  // nesta etapa», anexada pela MESMA função que o GET das etapas usa. Ela viaja
-  // aqui porque ESTA é a leitura que a tela de etapas faz (ver `useStages`): sem
-  // isso a tela precisaria abrir uma segunda lista de etapas só para saber dos
-  // fluxos, e as duas listas divergiriam no primeiro ajuste.
+  // nesta etapa», anexada pela MESMA função que o GET das etapas usa.
   const comFluxos = anexaFluxos(
     etapas.map((e) => ({
       id: e.id,
@@ -162,8 +127,7 @@ function corpo(etapas: EtapaComAutoria[], fluxos: FluxosPorEtapa | null) {
       win_probability: e.win_probability ?? null,
       avisar_na_central: e.avisar_na_central === true,
       // A janela de esfriando viaja na MESMA leitura: a tela de etapas é quem
-      // a edita, e sem ela aqui o campo nasceria sempre vazio — uma edição
-      // apagaria a configuração gravada sem ninguém perceber.
+      // a edita, e sem ela aqui o campo nasceria sempre vazio — uma edição …
       expected_duration_hours: e.expected_duration_hours ?? null,
       last_change_actor_kind: e.last_change_actor_kind ?? null,
       last_change_at: e.last_change_at ?? null,
@@ -173,8 +137,7 @@ function corpo(etapas: EtapaComAutoria[], fluxos: FluxosPorEtapa | null) {
 
   return {
     // `anexaFluxos` só cria o campo quando a leitura dos fluxos respondeu:
-    // ausente é "não carregou", lista vazia é "não há nenhum". A tela trata os
-    // dois diferente, e igualá-los mentiria em um dos casos.
+    // ausente é "não carregou", lista vazia é "não há nenhum".
     etapas: comFluxos,
     mapeamento: mapaDeEtapas(etapas),
   };
@@ -193,8 +156,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const funil = await lerFunil(supabase, authz.org.orgId, pipelineId);
     if (!funil) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — uma consulta só para o funil inteiro (não uma por etapa). Falha
-    // aqui NÃO derruba a leitura do mapeamento: a resposta sai sem `fluxos` e a
-    // tela omite a linha em vez de afirmar «nenhum fluxo».
+    // aqui NÃO derruba a leitura do mapeamento:
     let fluxos: FluxosPorEtapa | null = null;
     try {
       fluxos = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
@@ -251,9 +213,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { mapeamento } = parsed.data;
 
   // ⚠️ VALIDAR ANTES DE TOCAR O BANCO. O CHECK da 0084 é a rede de segurança, não
-  // a primeira linha: um `23514` cru chega ao dono da clínica como "violates
-  // check constraint crm_stages_hint_coerente_com_won_lost". As mensagens daqui
-  // são texto de tela — vão inteiras para o corpo, sem reescrita.
+  // a primeira linha:
   const veredito = validarMapeamento(mapeamento, funil.etapas);
   if (!veredito.ok) {
     return fail("unprocessable_entity", veredito.erros[0]!, 422, {
@@ -265,14 +225,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const updates = diffParaUpdates(funil.etapas, mapeamento);
 
   // ⚠️ EM SEQUÊNCIA, NA ORDEM DO DIFF. O índice único `uniq_crm_stages_pipeline_hint`
-  // é imediato: as liberações precisam estar gravadas antes das ocupações, senão
-  // o banco recusa. Disparar em paralelo desfaz essa proteção.
-  //
-  // Ceiling conhecido: não há transação — se um update falhar no meio, os
-  // anteriores ficam. É recuperável porque este PUT é total e idempotente
-  // (reenviar o mesmo mapa converge) e a resposta de erro não mente sobre o
-  // estado; a saída definitiva seria uma função SQL, que só vale a pena se isto
-  // deixar de ser uma tela de configuração ocasional.
+  // é imediato:
   for (const u of updates) {
     const { error } = await supabase
       .from("crm_stages")
@@ -283,10 +236,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     if (!error) continue;
 
     // As duas recusas do banco significam a mesma coisa para o usuário: o funil
-    // mudou entre a leitura e a gravação. Nenhuma das duas pode chegar à tela
-    // como texto do Postgres — `violates check constraint
-    // crm_stages_hint_coerente_com_won_lost` é exatamente a mensagem que a
-    // camada pura existe para evitar, e devolvê-la no 500 a traria de volta.
+    // mudou entre a leitura e a gravação.
     const nome = funil.etapas.find((e) => e.id === u.stageId)?.name ?? "escolhida";
     const conflito: Record<string, string> = {
       "23505": `The «${nome}» stage already represents that step of the conversation.`,
@@ -319,8 +269,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     const depois = await lerFunil(supabase, orgId, pipelineId);
     if (!depois) return fail("not_found", t("Pipeline not found."), 404, { requestId });
     // #3603 — a resposta do PUT SUBSTITUI o cache da tela, então ela carrega a
-    // lista de fluxos igual ao GET: sem isso, salvar o mapeamento faria a linha
-    // dos fluxos sumir até o próximo recarregamento.
+    // lista de fluxos igual ao GET:
     let fluxos: FluxosPorEtapa | null = null;
     try {
       fluxos = await carregaFluxosPorEtapa(supabase, orgId);

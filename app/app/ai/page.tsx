@@ -8,17 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "AI agent" };
 
-/**
- * Hub da área de IA.
- *
- * Substitui as abas que só apareciam para quem JÁ estava dentro de `/app/ai/*`:
- * Conhecimento, Credenciais, Uso, Casos e Alertas eram invisíveis de qualquer
- * outro lugar do sistema. Aqui as dez telas aparecem juntas, na jornada de quem
- * opera um agente — montar, ensinar, acompanhar.
- *
- * Passa `locale` (o padrão do `NavHub` é pt-BR): sem isso o hub inteiro ficava
- * em português mesmo com idioma=es — títulos, seções e descrições.
- */
+/** Hub da área de IA. */
 export default async function AiHubPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

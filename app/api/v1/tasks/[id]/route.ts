@@ -2,15 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/tasks/[id] — edita uma tarefa.
  * DELETE /api/v1/tasks/[id] — apaga uma tarefa.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code), sem o fallback para
- * `custom_fields.tasks` — o motivo inteiro está no cabeçalho de
- * `app/api/v1/tasks/route.ts`.
- *
- * ⚠️ O `.eq("organization_id", ...)` não é decoração: sem ele o PATCH casaria
- * 0 linhas numa tarefa de outra organização e o PostgREST devolveria `PGRST116`
- * — que esta rota já traduz para 404, o desfecho certo. Mantê-lo explícito é a
- * regra do CLAUDE.md e o que segura o dia em que alguém trocar o client.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -80,9 +71,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   if (parsed.data.assigned_to) {
     // A chave estrangeira de `assigned_to` é só para `auth.users`: sem esta conferência, um id de
-    // outra organização (ou de quem saiu da equipe) gravaria sem erro. A régua
-    // e o porquê do filtro de organização estão em `lib/tarefas/responsavel.ts`
-    // (SQL direto na porta de `lib/db` — o pool NÃO passa por RLS).
+    // outra organização (ou de quem saiu da equipe) gravaria sem erro.
     const veredito = await conferirResponsavel(
       portaDaAplicacao(),
       authz.org.orgId,
@@ -124,8 +113,6 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   }
 
   // A situação ANTES da edição decide se esta é a vez em que a tarefa fechou.
-  // Sem ler antes, marcar "concluída" duas vezes emitiria duas linhas na
-  // timeline do negócio — e a segunda seria mentira.
   const { data: antes, error: erroDaLeitura } = await supabase
     .from("crm_tasks")
     .select("status")
@@ -138,11 +125,6 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   }
 
   // ═══ A SÉRIE: desligar é gravar `null` (#4595) ═══
-  //
-  // A tela manda a regra inteira de volta quando a pessoa muda dias ou hora, e
-  // `null` quando ela desmarca "repetir". Normalizar aqui é o que impede o JSON
-  // torto de chegar ao banco: dia fora de 0–6 ou lista vazia é recusa nomeada,
-  // não série que nunca gera.
   const alteracao: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.recurrence !== undefined) {
     if (parsed.data.recurrence === null) {
@@ -180,18 +162,7 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   const tarefa = data as unknown as Tarefa;
 
-  /*
-   * A TRANSIÇÃO, quando houve uma (#4028).
-   *
-   * O `campos` dizia QUAIS campos mudaram, não PARA ONDE. Para o quadro isso é
-   * o registro que importa: arrastar o cartão é a única ação da tela de Tarefas
-   * que muda o estado da linha, e sem `de`/`para` o audit responderia "alguém
-   * tocou nesta tarefa" a quem perguntasse "quem a concluiu, e quando". O
-   * QUANDO é o `created_at` da própria linha de audit; o QUEM é o ator.
-   *
-   * Só entra quando `status` veio no corpo: editar o título não pode gravar uma
-   * transição que não existiu (`de: "pending", para: "pending"`).
-   */
+  /* A TRANSIÇÃO, quando houve uma (#4028). */
   const transicao =
     parsed.data.status !== undefined
       ? { de: (antes as { status?: string } | null)?.status ?? null, para: tarefa.status }
@@ -234,8 +205,7 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
 
   const supabase = await createClient();
   // `.select()` no delete para saber se ALGUMA linha saiu. Sem isso, apagar uma
-  // tarefa de outra organização devolveria 200 — e a tela sumiria com a linha
-  // do próprio usuário na próxima recarga, sem que nada tivesse sido apagado.
+  // tarefa de outra organização devolveria 200 — e a tela sumiria com a linha …
   const { data, error } = await supabase
     .from("crm_tasks")
     .delete()

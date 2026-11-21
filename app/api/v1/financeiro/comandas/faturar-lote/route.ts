@@ -1,23 +1,4 @@
-/**
- * FATURAR EM LOTE os atendimentos que ficaram sem comanda.
- *
- * O segundo passo da rotina: a lista foi conferida em
- * `comandas/pendentes`, e aqui ela vira dinheiro.
- *
- * ⚠️ CADA ATENDIMENTO É UMA TRANSAÇÃO PRÓPRIA, e isso é deliberado. Um lote de
- * trinta que aborta inteiro porque o décimo tem problema deixa a pessoa sem
- * saber o que aconteceu e com trinta para reconferir. Aqui cada linha tem
- * desfecho próprio, e a resposta diz qual foi o de cada uma.
- *
- * ⚠️ O PREÇO VEM DO CATÁLOGO, NUNCA DO CORPO. Aceitar valor por atendimento
- * daria a quem chama a rota o poder de faturar qualquer quantia em nome de um
- * atendimento passado, sem ninguém digitar nada numa tela. Tipo sem preço é
- * pulado com motivo — o lote não inventa número.
- *
- * ⚠️ UMA FORMA DE PAGAMENTO PARA O LOTE INTEIRO. É a mesma decisão do sistema de
- * origem, e pelo mesmo motivo: deixar a forma variar por linha abre espaço para
- * a errada entrar sem ninguém notar, e o erro só aparece depois, no financeiro.
- */
+/** FATURAR EM LOTE os atendimentos que ficaram sem comanda. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -47,8 +28,7 @@ const corpoSchema = z.object({
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -85,10 +65,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const numeros: number[] = [];
 
   // A MOEDA VEM DA ORGANIZAÇÃO, lida UMA vez para o lote inteiro — cada linha
-  // nasce na mesma unidade que a organização declarou. Sem isto a comanda
-  // nascia em BRL (default `'BRL'` de `sales.currency`) em toda organização
-  // que opera em euro, e o faturamento em lote escrevia a venda no bloco BRL
-  // do relatório (#2160). O corpo nem declara `currency`: o Zod descarta.
+  // nasce na mesma unidade que a organização declarou.
   const moeda = await moedaDaOrganizacao(supabase, org);
 
   for (const ag of agendamentos ?? []) {
@@ -135,9 +112,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     // 2. o item, com o preço do catálogo e a descrição congelada. Atendente e
-    // percentual entram aqui: sem eles `fn_finalizar_comanda` não gera comissão.
-    // O atendente é o DONO do agendamento, nunca quem roda o lote (a recepção
-    // levaria a comissão do serviço que outro prestou). Sem dono, sem comissão.
+    // percentual entram aqui:
     const { error: erroItem } = await supabase.from("sale_items").insert({
       organization_id: org,
       sale_id: comanda.id,
@@ -155,9 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     if (erroItem) {
       // A comanda fica ABERTA, e é o desfecho certo: ela aparece na lista do
-      // balcão para alguém terminar à mão. Cancelá-la aqui esconderia o
-      // problema e devolveria o atendimento para a fila de pendentes, onde o
-      // próximo lote tentaria de novo e falharia de novo.
+      // balcão para alguém terminar à mão.
       pular("erro_no_item");
       logger.error("[faturar-lote] item falhou", {
         sale_id: comanda.id,

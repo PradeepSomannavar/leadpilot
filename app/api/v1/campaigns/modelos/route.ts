@@ -1,20 +1,6 @@
 /**
  * GET /api/v1/campaigns/modelos?channel_session_id=… — o que uma campanha pode
  * mandar por ESTE número (migration 0710, issue #1330 fatia 4).
- *
- * Devolve o modo do número (`text` = texto livre, número por QR; `template` =
- * modelo aprovado, número oficial; `null` = canal que não faz campanha), se ele
- * faz broadcast (`transmissao`, migration 0712) e, no
- * oficial, os modelos espelhados DESTA conexão com as variáveis de cada um —
- * o rótulo, o tipo e as origens que servem — para a tela montar o mapa sem
- * reimplementar o contrato.
- *
- * Nenhuma outra rota servia: a de modelos do oficial não filtra por conexão, e
- * a do parceiro não devolve as variáveis. Dois números espelhando o mesmo nome
- * com conteúdos diferentes é o caso que a conexão resolve (`modelosDaConexao`).
- *
- * Só lê, com a sessão do usuário: a RLS de `meta_templates` e de
- * `channel_sessions` é a segunda tranca, e a organização vem do papel.
  */
 import { randomUUID } from "node:crypto";
 

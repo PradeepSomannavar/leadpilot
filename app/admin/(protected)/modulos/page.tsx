@@ -9,15 +9,7 @@ import { listarModulos } from "@/lib/modulos/service";
 export const metadata = { title: "Installation modules" };
 export const dynamic = "force-dynamic";
 
-/**
- * MÓDULOS OPCIONAIS COM TABELA PRÓPRIA (ADR-0002).
- *
- * Diferente de uma extensão (catálogo remoto, pacote baixado, ativação por organização), um
- * módulo é instalado uma vez NA INSTÂNCIA pelo administrador da instalação — sem organização
- * para escolher, porque D3 é claro: "o corte é por instalação". Por isso esta tela tem
- * escrita (o botão Instalar), ao contrário da vizinha `extensoes/`, que é só leitura porque
- * instalar extensão já tem lar em `/app/extensions`.
- */
+/** MÓDULOS OPCIONAIS COM TABELA PRÓPRIA (ADR-0002). */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();

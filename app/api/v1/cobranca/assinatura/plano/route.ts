@@ -1,8 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/plano — a empresa troca de plano (spec §7e):
- * o MESMO caminho do card do dono (`lib/cobranca/troca.ts`). Em teste grátis
- * vale na hora; upgrade pago exige confirmação do proporcional; downgrade vale
- * na próxima renovação — e a tela diz a data.
+ * o MESMO caminho do card do dono (`lib/cobranca/troca.ts`).
  */
 import { randomUUID } from "node:crypto";
 

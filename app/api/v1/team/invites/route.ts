@@ -1,14 +1,4 @@
-/**
- * GET /api/v1/team/invites — convites da organização ativa (migration 0238).
- *
- * O que a aba "Membros" da tela de Equipe não mostrava: convite enviado,
- * pendente, expirado ou revogado — e se o e-mail chegou a sair. Manager+ lê
- * (RLS `team_invites_select`); as ações (reenviar / revogar) são admin.
- *
- * `status` é derivado aqui, não vem do banco. `accept_url` só acompanha convite
- * em aberto (pendente/expirado) — é o link copiável que o admin usa quando o
- * e-mail não saiu.
- */
+/** GET /api/v1/team/invites — convites da organização ativa (migration 0238). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

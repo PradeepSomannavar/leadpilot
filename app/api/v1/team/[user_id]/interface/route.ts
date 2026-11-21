@@ -39,9 +39,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
       requestId,
     });
   // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no
-  // meio do UPDATE e o guarda de novo. A invalidação de baixo, depois do
-  // commit, cobre o intervalo que sobra.
+  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
   invalidarUsuario(user_id);
 
   const { data, error } = await db

@@ -1,47 +1,6 @@
 /**
  * GET /api/v1/metrics/metas — a meta do mês e o progresso contra ela
  * (issue #3025, fatia 1).
- *
- * ─── A pergunta que a tela não sabia responder ──────────────────────────────
- * O Desempenho mostrava só o realizado. "Estamos em quantos por cento da meta?"
- * não tinha resposta porque não havia DENOMINADOR: o alvo vivia na cabeça de
- * quem cobra o time. Esta rota lê o alvo cadastrado (`crm_metas`, migration
- * 0756) e conta o realizado na MESMA janela — nunca em janelas diferentes, que
- * fechariam a conta errado na virada do mês.
- *
- * ─── O realizado é "negócio GANHO fechado dentro da janela" ─────────────────
- * `status = 'won'` e `closed_at` em `[from, to)` — o par que a tela chama de
- * venda. Não é `created_at` (o negócio pode ter nascido em julho e fechado em
- * setembro; a venda é de setembro) e não é `value_cents` (somar VALOR é a fatia
- * 2, declarada fora). A leitura é com o client de sessão, então a RLS escopa a
- * organização por si.
- *
- * ─── Contagem por `count` exato, não por linhas ─────────────────────────────
- * `.select("id", { count: "exact", head: true })`: o PostgREST conta no banco e
- * devolve só o número. Trazer as linhas para contar daria 1000 no teto do
- * `max_rows` (`supabase/config.toml`) e um mês com 1.200 vendas apareceria como
- * 1.000 — o truncamento silencioso que a rota de funil documenta em `lerPaginado`.
- *
- * ─── Sem meta NÃO é zero ────────────────────────────────────────────────────
- * Sem linha em `crm_metas`, a resposta sai com `metas: []`, `motivo:
- * "sem_meta"` e uma `explicacao`. Zero significaria "realizou nada", que é uma
- * afirmação FALSA — a empresa pode ter vendido 30 e simplesmente não ter alvo.
- * A explicação sai no idioma de quem pediu (o `t` de sempre), porque quem a
- * escreveu foi o servidor.
- *
- * ─── As duas parcelas do período (fatia 2, item 1, da #3602) ────────────────
- * A meta continua contando VENDAS GANHAS, e valor não entra no percentual. Ao
- * lado dela a rota passa a devolver `valores_do_periodo`: "vendido único"
- * (`value_cents`) e "recorrência nova mensal" (`recurring_value_cents` dos
- * ganhos com `recurring_period = 'monthly'`), SEPARADOS, mais a contagem de
- * negócios com recorrência. Nada é somado entre as duas parcelas — a régua é
- * `lib/metrics/valores-do-periodo.ts`, a mesma que o funil usa. Aditivo e
- * retrocompatível: quem não preenche recorrência recebe zero nos dois números e
- * o resto da resposta é o de antes. Sai mesmo sem meta cadastrada: "não há
- * alvo" não é motivo para esconder quanto entrou no mês.
- *
- * A org vem do cookie validado (`requireRole`), NUNCA do query. Read-only ⇒ sem
- * audit.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -77,14 +36,7 @@ interface LinhaCrua {
   name: string;
 }
 
-/**
- * O 1º dia do mês da janela pedida, como `YYYY-MM-01`.
- *
- * Sai do TEXTO da ISO, não do instante convertido para UTC: a string carrega o
- * fuso de quem pediu (`2026-09-01T00:00:00-03:00`), e é o mês DELE que a meta
- * precisa casar. Converter para UTC faria quem está em UTC+13 pedir setembro e
- * receber a meta de agosto.
- */
+/** O 1º dia do mês da janela pedida, como `YYYY-MM-01`. */
 function primeiroDiaDoMes(iso: string): string {
   return `${iso.slice(0, 7)}-01`;
 }
@@ -132,9 +84,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const orgId = activeOrg.orgId;
 
   // As metas do MÊS (o da janela) na organização ativa. `pipeline_id is null` é
-  // a meta da empresa e vem primeiro; metas por funil (fatia seguinte) também
-  // são lidas se existirem — mostrar o que está gravado é mais honesto do que
-  // esconder por causa do recorte da fatia.
+  // a meta da empresa e vem primeiro;
   const { data: metasCruas, error: erroMetas } = await supabase
     .from("crm_metas")
     .select("id, periodo, indicador, pipeline_id, alvo")
@@ -161,8 +111,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   for (const meta of metas) {
     const alvo = Number(meta.alvo);
     // Linha impossível pelo schema (`crm_metas_alvo_positivo`, `alvo > 0`):
-    // se chegar aqui, NÃO se inventa percentual nem se mostra 0% — a resposta
-    // é uma falha de dados, não uma medida.
     if (!Number.isInteger(alvo) || alvo <= 0) {
       return fail(
         "internal_error",
@@ -199,14 +147,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  // ─── Os ganhos da janela, em LINHAS, para as duas parcelas (#3602) ────────
-  //
   // Depois do laço de propósito: a PRIMEIRA leitura de `crm_leads` desta rota
-  // continua sendo a contagem `head: true` do realizado, que não traz linha
-  // nenhuma e por isso não serve para somar valor. Esta leitura é própria, e é
-  // PAGINADA: sem `.range()` o PostgREST corta a resposta em `max_rows` (1000)
-  // sem erro nenhum, e um mês com 1.200 vendas apareceria como se fossem 1.000.
-  // `truncado` viaja na resposta para ninguém ler um piso como se fosse o total.
+  // continua sendo a contagem `head:
   const leituraDeValores = await lerPaginado<NegocioComValor>((inicio, fim, contar) =>
     supabase
       .from("crm_leads")

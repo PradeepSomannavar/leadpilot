@@ -18,21 +18,7 @@ import type { Produto } from "@/lib/schemas/produtos";
 
 import { CatalogProductAiPresentation } from "./_apresentacao-ia";
 
-/**
- * O FORMULÁRIO DE EDIÇÃO — o que a tela nunca teve.
- *
- * A tela só deixava criar, importar, desativar e mexer nas fotos; para
- * consertar um preço ou uma descrição era preciso reimportar a planilha, e a
- * planilha de propósito não grava nem `descricao` nem `ativo`. O `PATCH`
- * `/api/v1/products/:id` já aceitava mudança parcial desde o começo — faltava
- * quem o chamasse.
- *
- * As duas decisões têm régua própria, em `lib/catalogo/edicao-do-produto.ts`
- * (teste sem DOM): grava só o que mudou, e `origem` externa abre tudo
- * somente leitura com o aviso de que o lugar de editar é a origem — a próxima
- * sincronização sobrescreveria. Fotos seguem livres pelo botão de sempre: a
- * integração não mexe nelas.
- */
+/** O FORMULÁRIO DE EDIÇÃO — o que a tela nunca teve. */
 export function EdicaoDoProduto({
   produto,
   urlsDasFotos,

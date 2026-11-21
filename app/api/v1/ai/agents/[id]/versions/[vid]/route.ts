@@ -2,8 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET   /api/v1/ai/agents/:id/versions/:vid  — fetch (manager+).
  * PATCH /api/v1/ai/agents/:id/versions/:vid  — edit (admin) — apenas se status='draft'.
- *
- * Spec 10 §4.4. Versões published/superseded/archived são imutáveis (409).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -157,12 +155,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (patch.split_max_chars !== undefined) update.split_max_chars = patch.split_max_chars;
   if (patch.inbound_debounce_ms !== undefined) update.inbound_debounce_ms = patch.inbound_debounce_ms;
   if (patch.reply_min_interval_ms !== undefined) update.reply_min_interval_ms = patch.reply_min_interval_ms;
-  // Os dois escopos da versão entravam só no schema, não neste objeto: o PATCH
-  // respondia 200 com a lista antiga e o agente seguia sem o funil ou sem o
-  // material. Integrações por token chegam aqui; a tela usa
-  // `saveAgentDraftAction`, que já gravava.
-  // Criar uma versão nova gravava (`lib/ai/agents/create-draft.ts`); editar,
-  // não.
+  // Os dois escopos da versão entravam só no schema, não neste objeto:
   if (patch.pipeline_ids !== undefined) update.pipeline_ids = patch.pipeline_ids;
   if (patch.knowledge_source_ids !== undefined)
     update.knowledge_source_ids = patch.knowledge_source_ids;

@@ -79,13 +79,10 @@ const nodeTypes: NodeTypes = {
   repeat: RepeatNode,
   action: ActionNode,
   // `internal_task` estava na paleta, no schema, no publish e no motor — e não
-  // aqui (#1540): o React Flow caía no fallback da caixa desconhecida, sem
-  // rótulo e sem formulário. Completar o nó é esta linha mais o formulário do
-  // painel (`forms/InternalTaskForm`).
+  // aqui (#1540):
   internal_task: InternalTaskNode,
   // #2065 — as duas caixas novas da issue: sem estas linhas o React Flow cai
-  // no fallback da caixa desconhecida (o mesmo defeito do #1540 medido ali em
-  // cima), sem rótulo e sem formulário.
+  // no fallback da caixa desconhecida (o mesmo defeito do #1540 medido ali em …
   move_lead: MoveLeadNode,
   edit_lead_tag: EditLeadTagNode,
   end: EndNode,
@@ -113,13 +110,11 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>(initial.edges);
   const [savedGraph, setSavedGraph] = useState<FlowGraph>(initialData.draft_graph ?? EMPTY_GRAPH);
   // As configurações do GRAFO (palavras-gatilho, teto de tentativas, prazo do
-  // roteiro) não vivem em nó nenhum: sem este estado, salvar o rascunho as
-  // apagava — `fromReactFlow` só conhece nós e arestas.
+  // roteiro) não vivem em nó nenhum:
   const [settings, setSettings] = useState<FlowGraph["settings"]>(initialData.draft_graph?.settings);
   const surface = initialData.surface ?? "followup";
   // Continue after the largest persisted suffix. Starting again at 1 makes a
-  // newly-created node/edge reuse an existing React Flow key and visually
-  // replace a connection in older drafts.
+  // newly-created node/edge reuse an existing React Flow key and visually …
   const nextId = useRef(nextSequenceId(initial.nodes.map((node) => node.id)));
   const nextEdgeId = useRef(nextSequenceId(initial.edges.map((edge) => edge.id)));
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -178,10 +173,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const selectedEdgeTarget = selectedEdge ? (nodes.find((n) => n.id === selectedEdge.target) ?? null) : null;
 
   // Wire label: derived at render time from `data.condition`, never persisted on the edge
-  // itself — `condition` alone stays the source of truth the mapper round-trips.
-  // Num nó que ramifica o texto vem do RAMO (o rótulo que o usuário leu na
-  // bolinha de onde arrastou), não da condição crua: `conditionLabel` sozinho
-  // mostraria o id do ramo, que não é palavra nenhuma para quem não programa.
+  // itself — `condition` alone stays the source of truth the mapper round-trips. …
   const edgesForRender = useMemo(
     () =>
       edges.map((e) => {
@@ -203,8 +195,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   );
 
   // Quais saídas do nó selecionado já têm aresta. Quem sabe isso é o canvas —
-  // o formulário não vê o grafo, e sem esse dado ele trocaria o modo do nó
-  // deixando ligações órfãs sem conseguir dizer quantas.
+  // o formulário não vê o grafo, e sem esse dado ele trocaria o modo do nó …
   const ramosLigadosDoSelecionado = useMemo(() => {
     if (!selectedNode) return [];
     const source = toFlowNode(selectedNode);
@@ -217,9 +208,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const onConnect = useCallback(
     (connection: Connection) => {
       // A bolinha de onde o usuário arrastou É a saída escolhida: o React Flow
-      // devolve o id do ramo em `sourceHandle`. Antes a aresta nascia sempre
-      // `always` e o usuário tinha que ir ao painel dizer de novo, de qual regra
-      // ela saía — o que, com uma bolinha só, era impossível de expressar.
+      // devolve o id do ramo em `sourceHandle`.
       const source = nodes.find((n) => n.id === connection.source);
       const fromBranch =
         source && connection.sourceHandle
@@ -376,11 +365,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
             defaultEdgeOptions={{ type: "smoothstep" }}
             connectionLineType={ConnectionLineType.SmoothStep}
             // Enquadrar só o que já existia ao abrir. Num fluxo vazio o XYFlow
-            // guarda o enquadramento para quando o PRIMEIRO nó for medido — e
-            // enquadrar um nó só é ampliá-lo ao zoom máximo (2x): quem acabou de
-            // criar o fluxo clica em "Gatilho" e a tela salta para 200%, com os
-            // nós seguintes nascendo fora da vista (medido no trace do e2e
-            // followup-cartoes: scale 1 → 2 logo após o primeiro clique).
+            // guarda o enquadramento para quando o PRIMEIRO nó for medido — e …
             fitView={initial.nodes.length > 0}
           >
             <Background />

@@ -1,16 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/:id/rollback  body: { version_id }
- * Aponta o pointer pra uma version já existente (manager+), sem criar uma
- * version nova.
- *
- * Linhagem (migration 0056): version precisa ter `pointer_id = este pointer`
- * — não basta ser da mesma org. Versions com pointer_id null (órfãs, nunca
- * promovidas a active por nenhum pointer) nunca são alvo de rollback.
- *
- * Só troca active_version_id — NÃO força status='active'. Se o fluxo estava
- * 'disabled', continua 'disabled' (rollback muda o QUE seria publicado, não
- * o estado de ativação do pointer).
+ * Aponta o pointer pra uma version já existente (manager+), sem criar uma …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

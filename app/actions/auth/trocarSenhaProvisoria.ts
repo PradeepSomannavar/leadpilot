@@ -20,33 +20,7 @@ export type TrocaSenhaProvisoriaResult = {
   details?: Record<string, unknown>;
 };
 
-/**
- * A troca OBRIGATÓRIA do primeiro acesso (#3876).
- *
- * ─── Por que uma action própria, e não `updatePassword` ────────────────────
- *
- * `app/actions/auth/updatePassword.ts` é o fim do fluxo de RECUPERAÇÃO: ele
- * encerra a sessão e manda a pessoa para `/login?reset=success`, porque ali a
- * senha nova precisa ser provada num login limpo. Aqui é o contrário — a
- * pessoa acabou de entrar com a senha provisória e deve continuar dentro do
- * produto, agora com a senha dela. O que os dois compartilham é a RÉGUA da
- * senha (`resetPasswordSchema`), importada, não reescrita.
- *
- * ─── O gate que isto destrava ──────────────────────────────────────────────
- *
- * Enquanto `user_organizations.senha_provisoria` for `true`, o servidor recusa
- * `/api/v1` (`requireRole`) e o layout de `/app` redireciona para cá. A troca
- * bem-sucedida APAGA a marca — é o único lugar do app que escreve nessa coluna
- * depois da criação — e derruba o snapshot de permissões da pessoa, senão o
- * cache curto (30 s) continuaria dizendo "deve trocar" com a senha já trocada.
- *
- * ─── A senha, em repouso e no log ──────────────────────────────────────────
- *
- * Ela vai do corpo para o GoTrue e não é escrita em lugar nenhum: nem audit
- * (metadata leva só as organizações destravadas), nem log, nem resposta. O
- * `error.message` do GoTrue NÃO é devolvido nem registrado cru — ele pode citar
- * o corpo da requisição.
- */
+/** A troca OBRIGATÓRIA do primeiro acesso (#3876). */
 export async function trocarSenhaProvisoria(
   input: ResetPasswordInput,
 ): Promise<TrocaSenhaProvisoriaResult> {
@@ -96,12 +70,7 @@ export async function trocarSenhaProvisoria(
   }
 
   // Quem escreve é o service-role: a coluna não tem caminho de escrita para o
-  // usuário comum (ver o cabeçalho de `lib/auth/senha-provisoria.ts`). O filtro
-  // é por `user_id` E pelas organizações que a PRÓPRIA SESSÃO declarou
-  // pendentes — os dois vêm de `loadAuthUser`, nunca do corpo da requisição. O
-  // `organization_id` explícito não muda o resultado (só esses vínculos estão
-  // pendentes) e mantém a escrita de service-role dentro do escopo que a cerca
-  // de tenant exige de toda cadeia privilegiada.
+  // usuário comum (ver o cabeçalho de `lib/auth/senha-provisoria.ts`).
   const admin = createAdminClient();
   const { error: limpaErr } = await admin
     .from("user_organizations")
@@ -112,9 +81,7 @@ export async function trocarSenhaProvisoria(
 
   if (limpaErr) {
     // A senha nova JÁ valeu. Deixar a marca de pé tranca a pessoa num laço
-    // (login → troca → mesma senha recusada), então a falha é declarada e
-    // registrada; a próxima tentativa com uma senha diferente repete os dois
-    // passos e fecha o estado.
+    // (login → troca → mesma senha recusada), então a falha é declarada e …
     logger.error("trocar-senha: senha trocada, mas a marca do primeiro acesso não caiu", {
       user_id: user.id,
       request_id: requestId,

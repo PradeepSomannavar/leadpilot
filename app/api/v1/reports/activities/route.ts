@@ -1,28 +1,4 @@
-/**
- * GET /api/v1/reports/activities — o que aconteceu na operação num período.
- *
- * Lê `crm_lead_activities` no eixo do PERÍODO, coisa que até aqui não existia:
- * o barramento só era legível por negócio (`/leads/[id]/timeline`) e por contato
- * (`/contacts/[id]/timeline`), então "o que a equipe fez esta semana" obrigava a
- * abrir negócio por negócio.
- *
- * ## Escopo — a própria RLS, e por isso o client é o do USUÁRIO
- *
- * `fn_activity_report` é SECURITY INVOKER (migration 0215). Chamada com o client
- * de sessão (cookie validado), a policy `crm_lead_activities_select` (0042) faz
- * o recorte: `agent` em modo 'own' recebe só as atividades dos negócios dele,
- * viewer/manager/admin recebem a organização. Trocar isto pelo admin client
- * "porque é só leitura" derrubaria o recorte por atendente sem erro nenhum na
- * tela — o relatório simplesmente passaria a mostrar demais.
- *
- * O admin client aparece uma vez só, e para o que a RLS não resolve: `auth.users`
- * não é legível por `authenticated`, e sem ele o ranking de quem trabalhou seria
- * uma lista de UUIDs. Mesmo padrão de `/api/v1/metrics/attendants`.
- *
- * ## Read-only ⇒ sem audit
- *
- * Não há mutação; a doutrina de audit cobre POST/PATCH/DELETE.
- */
+/** GET /api/v1/reports/activities — o que aconteceu na operação num período. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -44,16 +20,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * O teto de 90 dias não é timidez: `fn_activity_report` monta uma série com uma
- * linha por dia e varre a janela inteira para contar. Numa VPS de 2 GB — a
- * máquina que a doutrina de packaging assume — um "desde sempre" é o pedido que
- * derruba o banco, e ele chegaria pela query string de qualquer um.
+ * linha por dia e varre a janela inteira para contar.
  */
 const DIAS_MAXIMOS = 90;
 
 /**
  * O corte da lista. O relatório NÃO é a timeline: quem quer o histórico inteiro
- * de um negócio abre o negócio, e cada linha aponta para lá. O que o corte não
- * pode é mentir — daí `truncado` chegar à tela.
+ * de um negócio abre o negócio, e cada linha aponta para lá.
  */
 const LIMITE_DE_LINHAS = 200;
 
@@ -61,8 +34,7 @@ const querySchema = z.object({
   days: z.coerce.number().int().min(1).max(DIAS_MAXIMOS).default(7),
   /**
    * Fuso IANA do navegador de quem lê. Agrupar o dia em UTC joga a atividade
-   * das 21h de Brasília no dia seguinte — o relatório afirmaria trabalho num
-   * dia em que ninguém trabalhou.
+   * das 21h de Brasília no dia seguinte — o relatório afirmaria trabalho num …
    */
   tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
     message: "Unknown time zone.",
@@ -114,9 +86,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const nomes = await resolveNomes(supabase, activeOrg.orgId, bruto);
 
   // O vocabulário do funil PADRÃO da organização. O relatório é org-wide, então
-  // não há um funil a que ele pertença — e o padrão é o que a organização
-  // escolheu como a sua palavra. Sem isto, a tela cairia num literal ("Negócio")
-  // e o produto deixaria de servir cinco nichos com o mesmo código.
+  // não há um funil a que ele pertença — e o padrão é o que a organização …
   const { data: funil } = await supabase
     .from("crm_pipelines")
     .select("vocabulary")
@@ -135,11 +105,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   );
 }
 
-/**
- * Id → nome, para pessoas e agentes. Degrada com `null` em vez de falhar: sem
- * o service role (dev), sem a pessoa (conta apagada) ou sem o agente, o
- * `actorName` cai no rótulo genérico e a linha continua honesta.
- */
+/** Id → nome, para pessoas e agentes. Degrada com `null` em vez de falhar: */
 async function resolveNomes(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
@@ -157,9 +123,6 @@ async function resolveNomes(
 
   if (idsDeAgente.length > 0) {
     // Client do usuário de novo — e AINDA ASSIM com `organization_id` escrito:
-    // quem pertence a duas organizações passa na RLS das duas, e a doutrina
-    // manda toda query que cruza tabela tenant-aware dizer o inquilino em voz
-    // alta em vez de terceirizar o recorte.
     const { data } = await supabase
       .from("ai_agents")
       .select("id, name")

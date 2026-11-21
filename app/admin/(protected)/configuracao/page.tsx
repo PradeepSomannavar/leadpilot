@@ -15,14 +15,7 @@ import { PainelDeConfiguracao } from "./_form";
 export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
 
-/**
- * A ordem dos grupos é a ordem em que a instalação DÓI, não a alfabética.
- *
- * E-mail primeiro porque é o que falta em toda instalação nova — sem ele não sai
- * convite para a equipe nem recuperação de senha, e a pessoa descobre isso
- * quando já precisava. Depois o que ela pode querer conferir; por último o que
- * ela não troca aqui, que é referência e não tarefa.
- */
+/** A ordem dos grupos é a ordem em que a instalação DÓI, não a alfabética. */
 const ORDEM: readonly {
   grupo: GrupoDaInstalacao;
   titulo: string;
@@ -55,10 +48,7 @@ const ORDEM: readonly {
     titulo: "Artificial intelligence",
     resumo: "How automated support works.",
     // A IA com que as empresas NOVAS nascem (migration 9096) é uma coluna de
-    // `platform_settings`, e quem a grava é Recursos opcionais — mas é aqui,
-    // na tela que se chama "Configuração da instalação", que quem procura
-    // "configurar a IA das empresas" chega primeiro. Mesmo motivo do ponteiro
-    // do e-mail, logo acima.
+    // `platform_settings`, e quem a grava é Recursos opcionais — mas é aqui …
     ponteiro: {
       href: "/admin/sistema#molde-de-ia",
       texto: "The AI new companies start with is chosen in Optional features →",
@@ -73,21 +63,12 @@ export interface LinhaDaTela {
 
 export default async function Page() {
   const usuario = await loadAuthUser();
-  // Gate local redundante com o layout de `(protected)`, de propósito: um layout
-  // pode ser movido, e a única regra que não depende de vizinho é a que a
-  // própria página aplica. `notFound()` e não 403 — para quem não administra a
-  // instalação, esta tela não faz parte do produto.
+  // Gate local redundante com o layout de `(protected)`, de propósito:
   if (!usuario?.is_platform_admin) notFound();
   const idioma = normalizarIdioma(usuario.locale);
 
   // Uma ida ao banco por chave, em paralelo. Sem cache de propósito — ver o
-  // cabeçalho de `lib/instalacao/config.ts`: com memo, a tela mostraria o valor
-  // velho depois de uma troca, atrás de um aviso de sucesso.
-  // ⚠️ SÓ O QUE MORA AQUI. A chave e o remetente do serviço externo de e-mail
-  // saíram desta tela para `/admin/email` (DEC-009, opção A): "como o meu
-  // servidor manda e-mail" é um assunto só, e estava dividido em duas telas.
-  // O filtro é o catálogo, não uma lista escrita aqui — assim não há como as
-  // duas telas mostrarem a mesma chave.
+  // cabeçalho de `lib/instalacao/config.ts`:
   const daTela = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
   const linhas: LinhaDaTela[] = await Promise.all(

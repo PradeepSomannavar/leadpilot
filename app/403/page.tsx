@@ -8,8 +8,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export default async function ForbiddenPage() {
   // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Pode chegar aqui
-  // sem sessão (link direto, robô), por isso `user` é opcional.
+  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },

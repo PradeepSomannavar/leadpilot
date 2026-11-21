@@ -18,32 +18,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/**
- * "Perguntar ao acervo" — a superfície do OPERADOR sobre a MESMA busca que a IA faz.
- *
- * Não reimplementa retrieval: chama `buscarConhecimento`, que o próprio docblock
- * define como "operação única, compartilhada". Duas implementações divergiriam em
- * limiar e em top-K, e o sistema passaria a responder diferente para a IA e para o
- * humano sobre o MESMO acervo — que é exatamente o defeito que a casa já corrigiu
- * uma vez (limiares 0,40 / 0,72 / 0,72 unificados na migração 0097).
- *
- * `organization_id` sai da sessão autenticada (`requireRole`), NUNCA do corpo —
- * mesma regra documentada em `lib/ai/knowledge/busca.ts`.
- *
- * Devolve `motivo` junto de um `trechos` possivelmente vazio, porque "a base não
- * tem essa informação" e "a base tem algo perto, mas não o bastante" são situações
- * que pedem ações opostas (reformular × perguntar para humano) e não podem chegar
- * iguais a quem pergunta. Sem isso a tela promete "sem resultado" para uma busca
- * que quase acertou.
- */
+/** "Perguntar ao acervo" — a superfície do OPERADOR sobre a MESMA busca que a IA faz. */
 
 const QUANTIDADE_PADRAO = 6;
 const QUANTIDADE_MAXIMA = 10;
 
 /**
  * Cada pergunta gasta um embedding pago na chave do self-hoster. Mesmo padrão
- * da conversa do caso (`ai/cases/[id]/chat`): teto por PESSOA e por
- * ORGANIZAÇÃO — "12 por pessoa" com 20 pessoas seria 240 chamadas por minuto.
+ * da conversa do caso (`ai/cases/[id]/chat`):
  */
 const TETO_POR_USUARIO = 12;
 const TETO_POR_ORGANIZACAO = 60;
@@ -69,11 +51,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
   // A rota MUTA: a F2 da #1869 grava a pergunta em `knowledge_searches`.
-  // Sem esta guarda, o modo support_readonly seria ignorado por um handler que
-  // escreve — quem está acompanhando em leitura veria linhas novas nascendo
-  // métrica da própria instalação. `requireSupportWrite` (retorno não-nulo é a
-  // recusa) cuida do MODO DE ACOMPANHAMENTO; o `requireRole` abaixo cuida do
-  // PAPEL. Um não substitui o outro.
   const support = await requireSupportWrite();
   if (support) return support;
 
@@ -226,28 +203,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 }
 
-/**
- * Grava a pergunta do OPERADOR em `knowledge_searches` — F2 da #1869.
- *
- * ## Por que existe
- *
- * Só o caminho do agente gravava (`search-knowledge.ts:122`). O gráfico de
- * `/app/ai/evolution` conta linhas SEM filtrar (`aggregate.ts:201`), então uma
- * linha humana aparece sozinha — mas só aparece se alguém gravar. `author_kind`
- * (`'human'`) é o que a torna distinguível depois; `agent_id is null` não
- * serviria, porque é `on delete set null` desde a 0181.
- *
- * ## Por que nunca pode derrubar a busca
- *
- * O `catch` do handler devolveria 500 "não foi possível consultar o acervo" para
- * uma busca que CONTEÚM aconteceu e cujos trechos já estão na mão. É o defeito
- * de "prometer primeiro e desmentir depois" que o docblock desta página avisa —
- * só que no sentido inverso: aqui a tela mentiria sobre a própria falha.
- *
- * Mesma decisão do insert do agente (que é engolido de propósito lá, com o
- * `warn` encurtado para não vazar a pergunta no log — esta tabela nunca guarda
- * o texto, decisão da 0086).
- */
+/** Grava a pergunta do OPERADOR em `knowledge_searches` — F2 da #1869. */
 async function registrarBuscaHumana(
   supabase: Awaited<ReturnType<typeof createClient>>,
   p: {

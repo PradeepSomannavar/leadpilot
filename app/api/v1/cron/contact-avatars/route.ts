@@ -1,49 +1,4 @@
-/**
- * contact-avatars — baixa e mantém atualizada a foto de perfil dos contatos.
- *
- * POR QUE UM CRON, E NÃO NA INGESTÃO
- * O webhook de entrada precisa responder rápido: baixar e subir uma imagem no meio
- * dele atrasaria a gravação da mensagem e, num pico, faria o canal reenfileirar.
- * Aqui vale a mesma regra do resto do repo — trabalho pesado sai do caminho
- * quente e vira varredura periódica.
- *
- * POR QUE O ARQUIVO, E NÃO A URL
- * O canal devolve uma URL assinada do CDN do WhatsApp, com `oe=<expiração>` no
- * fim. Medido numa instalação real: 9 dias. Guardar a URL faria todo avatar
- * sumir da tela em pouco mais de uma semana, sem erro nenhum. Então o arquivo
- * vai para o bucket privado `whatsapp-media`, como já se faz com a mídia das
- * mensagens, e a tela pede URL assinada na hora.
- *
- * ORDEM DA VARREDURA: `avatar_updated_at nulls first` — quem nunca teve foto
- * entra antes de quem só está desatualizado. O rosto que falta incomoda mais
- * que o rosto velho.
- *
- * DE QUAL CONEXÃO
- * A foto vem da conexão por onde o contato FALA — e não de qualquer conexão
- * ativa da empresa. Antes, a rota escolhia a primeira `channel_sessions`
- * `WORKING` da organização (sem ordem, sem ligação com o contato). Quando a
- * empresa tem WhatsApp E Instagram/Facebook ligados, o banco às vezes devolvia
- * a linha social (`waha_session_name` nulo, provider `zernio_social`): o `ref`
- * saía nulo, o cron gravava "sem foto" e só revisitava o contato em 7 dias.
- * Medido: 40 de 163 contatos de uma empresa marcados "sem foto", e o WhatsApp
- * devolvia foto para eles quando perguntado direto. Agora, para cada contato, lê
- * a conversa mais recente dele, pega a sessão dessa conversa (só se `WORKING`
- * e não arquivada), resolve o `sessionRef` dessa sessão e pede a foto ao adapter
- * dela. Conversa cuja sessão está parada, arquivada, sem `sessionRef` ou com
- * adapter sem `fetchProfilePictureUrl` → carimba sem foto, sem tentar outra.
- *
- * A regra é: conversa do contato; sem conversa nenhuma, a conexão de mensagem
- * da empresa que sabe buscar foto. O contato SEM conversa é comum (POST
- * /contacts, importação de contatos e de leads, webhook de entrada, importação
- * B2B, a linha de voz) e não tem conversa para indicar a conexão. Para ele, e só
- * para ele, a rota lista as conexões de mensagem `WORKING` da empresa, em ordem
- * de criação, e fica com a primeira que sabe buscar foto. Quem descarta a social
- * é essa checagem de capacidade (`fetchProfilePictureUrl` presente), não o
- * `sessionRef`, que na social existe. O defeito antigo era pegar UMA conexão
- * qualquer, sem ordem e sem perguntar se ela busca foto.
- *
- * Auth: Bearer INTERNAL_SECRET (fail-closed), igual aos demais crons.
- */
+/** contact-avatars — baixa e mantém atualizada a foto de perfil dos contatos. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -79,21 +34,7 @@ interface ContactRow {
   avatar_storage_path: string | null;
 }
 
-/**
- * Identidade do contato → o chatId que o adapter espera.
- *
- * A ORDEM daqui é a de `resolveWahaChatId` (lib/waha/send.ts) e de `chatIdOf`
- * (session-reconciler) DEPOIS do passo que só eles têm: o número da última
- * mensagem recebida (Spec 31, B4). Aquele passo é do ENVIO — responder pelo
- * número por onde a pessoa escreveu; aqui a foto é a DA FICHA, então este cron
- * segue no principal de propósito. Do `wa_lid` em diante a ordem é a mesma:
- * `wa_lid` primeiro, `wa_identity` depois, telefone por último. Esta função só
- * lia `wa_identity` — que é GERADA com o telefone antes
- * do lid (migration 0122). Num número BR cujo wa_id não tem o nono dígito, isso
- * produzia `55AA9BBBBCCCC@c.us`, endereço inexistente: o provider devolvia
- * `profilePictureURL: null`, o job carimbava "sem foto" e o avatar nunca vinha.
- * O lid não depende do telefone, por isso vem na frente.
- */
+/** Identidade do contato → o chatId que o adapter espera. */
 function chatIdDoContato(c: ContactRow): string | null {
   if (c.wa_lid) return `${c.wa_lid}@lid`;
   if (c.wa_identity?.startsWith("lid:")) return `${c.wa_identity.slice(4)}@lid`;
@@ -125,12 +66,6 @@ async function handle(req: NextRequest): Promise<Response> {
   const cutoff = new Date(Date.now() - REFRESH_AFTER_DAYS * 86_400_000).toISOString();
 
   // Nunca buscados (null) OU buscados há mais de REFRESH_AFTER_DAYS.
-  //
-  // `is_anonymized` fora é OBRIGATÓRIO, não otimização: sem esse filtro, um
-  // contato anonimizado por pedido LGPD voltaria a ser varrido no refresh
-  // seguinte e o cron BAIXARIA O ROSTO DELE DE NOVO — reintroduzindo, sozinho e
-  // periodicamente, o dado pessoal que acabara de ser apagado. A anonimização é
-  // declarada irreversível no produto; esta linha é o que sustenta isso.
   const { data: contatos, error: queryError } = await admin
     .from("contacts")
     .select("id, organization_id, wa_identity, wa_lid, phone_number, avatar_storage_path")
@@ -157,15 +92,6 @@ async function handle(req: NextRequest): Promise<Response> {
     const chatId = chatIdDoContato(c);
     // Carimba mesmo sem conseguir resolver o chatId: sem isso o contato voltaria
     // em TODA rodada do cron, para sempre, batendo no canal à toa.
-    //
-    // `is_anonymized = false` no UPDATE não repete o filtro do SELECT — fecha uma
-    // corrida. Entre a seleção do lote e esta gravação há I/O de rede por contato
-    // (canal, download, upload), e a anonimização em escopo de tenant percorre
-    // centenas de contatos enquanto isto roda. Se o pedido LGPD alcançar este
-    // contato no meio do caminho, sem esta cláusula o cron gravaria o rosto de
-    // volta num contato JÁ anonimizado — e o filtro do SELECT nunca mais o
-    // escolheria para corrigir. Devolve as linhas afetadas para que quem chamou
-    // saiba se a gravação valeu.
     const carimbar = async (path: string | null): Promise<boolean> => {
       const { data: afetadas } = await admin
         .from("contacts")
@@ -231,18 +157,14 @@ async function handle(req: NextRequest): Promise<Response> {
       const adapter = s ? getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider) : null;
       if (!s || !sessionRef || !adapter?.fetchProfilePictureUrl) {
         // Sem sessão válida, sem `sessionRef` ou adapter sem `fetchProfilePictureUrl`
-        // → "sem canal". Quem TEM conversa não cai para outra conexão; só o
-        // contato sem conversa nenhuma usa a conexão da empresa (acima).
+        // → "sem canal". Quem TEM conversa não cai para outra conexão;
         await carimbar(null);
         semFoto++;
         continue;
       }
 
       // Pelo adapter, nunca falando com o canal direto: a doutrina
-      // `restricao-de-canal` proíbe nomear provider fora de lib/channels/, e o
-      // `pnpm lint:channels` reprova o build se acontecer. Testar a PRESENÇA do
-      // método é como se pergunta "este canal sabe fazer isso?" sem perguntar
-      // qual canal é.
+      // `restricao-de-canal` proíbe nomear provider fora de lib/channels/, e o …
       const profilePictureURL = await adapter.fetchProfilePictureUrl({
         organizationId: c.organization_id,
         sessionRef,
@@ -269,8 +191,7 @@ async function handle(req: NextRequest): Promise<Response> {
       }
 
       // Caminho estável por contato: `upsert` sobrescreve a foto antiga em vez
-      // de acumular um arquivo órfão por refresh (7 dias × N contatos viraria
-      // lixo pago no bucket).
+      // de acumular um arquivo órfão por refresh (7 dias × N contatos viraria …
       const path = `${c.organization_id}/avatars/${c.id}.jpg`;
       const { error: upErr } = await admin.storage
         .from("whatsapp-media")
@@ -284,10 +205,7 @@ async function handle(req: NextRequest): Promise<Response> {
       const gravou = await carimbar(path);
       if (!gravou) {
         // O contato foi anonimizado enquanto baixávamos a foto dele. O arquivo
-        // já subiu, então bloquear a gravação não basta: sem isto o objeto ficaria
-        // no bucket sem ponteiro nenhum — pior que o defeito original, porque
-        // invisível. Devolvemos à fila de redação, o mesmo caminho que a cascata
-        // usa, e o worker de limpeza remove.
+        // já subiu, então bloquear a gravação não basta:
         await admin.from("storage_redaction_queue").upsert(
           {
             organization_id: c.organization_id,

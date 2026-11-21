@@ -1,31 +1,6 @@
 /**
  * GET/POST /api/v1/cron/followup-flow-worker — Onda 4 (Task 4.2) + Onda 8
  * (Task 8.1, gatilho de silêncio).
- *
- * Drena os enrollments due de `followup_enrollments` via `runFollowupTick`
- * (lib/followup/engine.ts) — o motor único de relógio do sistema de
- * follow-up. Trigger Postgres NUNCA faz HTTP; este cron TS é quem consome via
- * admin client, no mesmo contrato dos demais crons.
- *
- * Depois do tick, `runSilenceSweep` (lib/followup/silence-sweep.ts) NO MESMO
- * tick — gatilho TIME-DRIVEN (varredura periódica, não event-driven): acha
- * pointers `trigger_config.kind='silence'` ativos, decide o agente pelo grafo
- * (`decidirAgenteDoEnrollmentAutomatico`: texto fixo segue sem agente; nó de
- * IA exige agente publicado armando o pointer — e, desde o #3852, publicado no
- * NÚMERO da conversa do silencioso; sem agente naquele número o contato de
- * fluxo de IA não é inscrito), acha contatos silenciosos e cria enrollment.
- * Falha do sweep NUNCA aborta a resposta do tick (try/catch isolado, só loga)
- * — o cron sempre devolve o resultado de `runFollowupTick`.
- *
- * No fim, drena texto fixo pendente (`enviarTextoFixoPendente`) — o mesmo
- * atalho do relógio HTTP. Onde não há `agent-worker` (instalação sem o
- * contêiner `worker`), sem isto o job `followup_turn` fica `pending` e o
- * no_reply nunca vira mensagem. O ledger (job_id, seq) impede envio em dobro no
- * self-host, onde o worker também consome a fila.
- *
- * Auth: Bearer INTERNAL_CRON_SECRET|INTERNAL_SECRET, fail-closed. Audit
- * agregada por tick (`followup.worker_run` + `followup.silence_sweep_run`),
- * sem organization_id (roda pra todas as orgs).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -71,22 +46,7 @@ async function handle(req: NextRequest): Promise<Response> {
     enqueueJob,
   };
 
-  // ─── O QUE TEM TRABALHO NESTA INSTALAÇÃO (#3694, crédito: @webtecnica) ────
-  //
-  // Três das consultas vazias medidas na issue moram nesta rota: o claim do
-  // follow-up (1,0/min, 120/120 vazias), os pointers do silêncio (1,0/min) e a
-  // fila do follow-up (1,0/min). As três saem do retrato do piso ocioso
-  // (lib/cron/piso-ocioso.ts): uma leitura pelo pool `pg` por janela de 30 s,
-  // dividida com os outros crons de minuto, sem gastar requisição ao PostgREST.
-  //
-  // Não é o `if (await recursoOcioso(...)) return` das outras rotas: cada sinal
-  // desliga só a SUA etapa, e o resto da batida segue.
-  //
-  // O que NÃO é gated aqui, de propósito: a varredura de confirmação de
-  // presença (RPC, mutação de agenda) e `encerrarRoteirosVencidos` (RPC, muda
-  // estado de roteiro). As duas MUTAM mesmo sem nada vencido no follow-up, não
-  // estavam na medição da issue e ficam fora — rodada que fecha roteiro vencido
-  // é efeito, não consulta vazia.
+  // Três das consultas vazias medidas na issue moram nesta rota:
   const [followupLigado, silencioLigado, filaLigada] = await Promise.all([
     recursoTemTrabalho("followup"),
     recursoTemTrabalho("followup_silencio"),
@@ -94,10 +54,7 @@ async function handle(req: NextRequest): Promise<Response> {
   ]);
 
   // A varredura de confirmação de presença pega carona neste cron, mas é OUTRO
-  // assunto: antes, um erro só nela devolvia 500 ANTES do motor rodar, e o
-  // follow-up de todas as orgs parava junto com a agenda. Agora a falha fica
-  // isolada aqui (log + Sentry + trilha) e volta na resposta em
-  // `confirmation_sweep`, sem esconder — mas sem derrubar o tick.
+  // assunto:
   const confirmationSweep = await varrerConfirmacoesDePresenca(admin, requestId);
 
   // Tick que não chegou a rodar é indistinguível, na resposta, de um tick sem
@@ -113,40 +70,12 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // ─── QUEM CRIA TRABALHO AVISA (#3694) ──────────────────────────────────────
-  //
   // O retrato vale 30 s. Para o que NASCE FORA deste processo
-  // (gatilho no banco, `agent-worker` em outro contêiner) o atraso é o preço
-  // declarado do cache — no máximo um tique, porque o cron é de minuto. Para o
-  // que nasce AQUI, não: esta mesma batida inscreve contatos (varredura de
-  // silêncio) e enfileira `followup_turn` (tick), e a batida seguinte tem de
-  // enxergar isso na hora. Sem a invalidação, o cache responde o retrato de
-  // ANTES do trabalho que esta rota acabou de criar — e o motor fica parado o
-  // resto da janela, que é exatamente "sair cedo atrasando trabalho real".
-  //
-  // Medido no e2e `followup-journey.spec.ts`: o enrollment nascia na varredura e
-  // os POSTs seguintes (mais rápidos que a janela) liam `followup: false` do
-  // cache e devolviam 200 sem reclamar a inscrição.
+  // (gatilho no banco, `agent-worker` em outro contêiner) o atraso é o preço …
   let houveMovimento = Boolean(summary.claimed || summary.advanced || summary.scheduled);
 
   // Só audita tick que MEXEU em alguma coisa. Auditar toda batida enchia o
-  // api_audit_log — que é append-only e tem retenção de 5 anos — de linhas
-  // vazias: numa instalação parada, medido nesta VPS, 95% das entradas eram
-  // heartbeat de cron (1.175 de 1.236 em ~9h), afogando as ações reais na tela
-  // de auditoria. Liveness de worker é assunto de log/monitoramento, não de
-  // trilha de auditoria.
-  //
-  // `claim_falhou` entra na condição porque é o ÚNICO caso em que todos os
-  // contadores são zero e ainda assim algo aconteceu: o claim não chegou ao
-  // banco. Sem esta cláusula o tick que falhou é idêntico, na trilha, ao tick de
-  // uma instalação sem nada a fazer.
-  //
-  // O emissor NUNCA foi o buraco: `claim_falhou` e o `logger.error` existem em
-  // `runFollowupTick` desde f66f0ddb, com teste. O que faltava era o outro lado
-  // — anti-pattern 3 do CLAUDE.md, evento sem consumer: o campo criado para
-  // separar "o banco não respondeu" de "não havia nada a fazer" era emitido e
-  // ninguém o lia. Quem vier depois precisa saber onde estava o defeito, senão
-  // vai procurar no lugar que já estava certo.
+  // api_audit_log — que é append-only e tem retenção de 5 anos — de linhas …
   if (
     summary.claim_falhou ||
     summary.claimed ||
@@ -171,12 +100,7 @@ async function handle(req: NextRequest): Promise<Response> {
         gateDb: createSupabaseFollowupGateDb(admin),
         clock: () => new Date(),
       });
-      // `skipped_cooldown` NÃO entra aqui de propósito (revisão do PR): por
-      // definição ele é "nada aconteceu" — incluí-lo faria o audit log escrever
-      // uma linha por tick (1×/min) durante toda a janela de cooldown de cada
-      // enrollment concluído, o mesmo anti-padrão que este arquivo já existe
-      // para evitar (ver "Audit log" no CLAUDE.md, o histórico do
-      // routing-worker/attendant-heartbeat).
+      // `skipped_cooldown` NÃO entra aqui de propósito (revisão do PR):
       if (sweepSummary.enrolled) houveMovimento = true;
       if (sweepSummary.enrolled || sweepSummary.pointers_gated_out || sweepSummary.skipped_existing) {
         void audit({
@@ -214,9 +138,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // ponytail: instalação sem `agent-worker` (relógio HTTP, cron puro) não tem
-  // quem consuma a fila. Sem este dreno o no_reply avança o grafo e a mensagem
-  // seguinte fica pending. Teto: jobs sem fixed_body (mode ai_message) continuam
-  // precisando do worker.
+  // quem consuma a fila.
   if (filaLigada) {
     try {
       await enviarTextoFixoPendente(admin);
@@ -227,8 +149,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Depois de TODAS as etapas que criam trabalho — varredura, tick e dreno —,
-  // uma invalidação só cobre a batida inteira: a seguinte relê os recursos e
-  // entra no tick sem esperar a janela vencer.
+  // uma invalidação só cobre a batida inteira:
   if (houveMovimento) invalidarRetrato();
 
   return ok(
@@ -251,12 +172,7 @@ type ResultadoDaVarreduraDeConfirmacao = { ok: true; avisos: number } | { ok: fa
 
 /**
  * Roda `fn_appointment_confirmation_sweep` sem nunca lançar. Cobre os dois
- * jeitos de falhar: `error` devolvido pelo PostgREST e exceção do próprio
- * client (rede, fetch abortado) — os dois teriam o mesmo efeito de parar o tick.
- *
- * A falha AUDITA (mesma action, `falhou: true`), como o `claim_falhou` do
- * motor: senão a rodada que não conseguiu varrer fica idêntica, na trilha, à
- * rodada que não tinha aviso a abrir.
+ * jeitos de falhar:
  */
 async function varrerConfirmacoesDePresenca(
   admin: ReturnType<typeof createAdminClient>,
@@ -305,8 +221,7 @@ async function varrerConfirmacoesDePresenca(
 
 /**
  * Sentry por import DINÂMICO com `.catch`, como em
- * `app/api/v1/cron/webhook-log-retention/route.ts`: sem SENTRY_DSN a import
- * pode nem carregar, e o aviso não pode virar a segunda falha da rodada.
+ * `app/api/v1/cron/webhook-log-retention/route.ts`:
  */
 function avisaSentry(err: unknown, requestId: string): void {
   const detalhe = err instanceof Error ? err.message : String(err);

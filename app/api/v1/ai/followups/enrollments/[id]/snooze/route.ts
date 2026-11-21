@@ -1,11 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followups/enrollments/:id/snooze (manager+) — remarca o
- * próximo passo para o horário que a pessoa escolheu, sem tirar o follow-up do
- * relógio nem mudar o passo em que ele está.
- *
- * Body: `{ "next_eval_at": "<ISO>" }` — futuro e no máximo 90 dias, o mesmo
- * teto do nó de espera do construtor (`waitConfigSchema`).
+ * próximo passo para o horário que a pessoa escolheu, sem tirar o follow-up do …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

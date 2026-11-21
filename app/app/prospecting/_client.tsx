@@ -68,8 +68,7 @@ type Campaign = {
   next_send_at: string;
   /**
    * O NÚMERO desta campanha (#3896). Duas campanhas em conexões diferentes
-   * rodam juntas, então a conexão deixa de ser dedutível: sem ela no cartão,
-   * duas campanhas "Em andamento" parecem a mesma coisa repetida.
+   * rodam juntas, então a conexão deixa de ser dedutível:
    */
   channel_session_id: string | null;
 };
@@ -81,8 +80,7 @@ type Candidate = {
   status?: string;
   /**
    * Quando a abordagem foi TENTADA (#4360). É o que separa "está na fila" de
-   * "já foi abordada" quando o status voltou para `queued` depois de uma falha:
-   * a empresa que já recebeu mensagem não entra no CSV da lista.
+   * "já foi abordada" quando o status voltou para `queued` depois de uma falha …
    */
   attempted_at?: string | null;
   phone?: string | null;
@@ -154,8 +152,7 @@ const TRECHO_DA_PREVIA = 140;
 
 /**
  * A campanha tem agente configurado a ponto de o servidor gerar prévia? É o MESMO
- * `safeParse` que `gerarPreviaDoCandidato` faz: a tela só promete "Gerando
- * prévia…" onde o servidor de fato vai gerar: com agente na campanha, ou com o agente padrão da organização.
+ * `safeParse` que `gerarPreviaDoCandidato` faz:
  */
 function campanhaGeraPrevia(c: Campaign, previaPadrao: boolean): boolean {
   if (!opcoesDoPreparo(c.search).gerarPrevia) return false;
@@ -164,9 +161,7 @@ function campanhaGeraPrevia(c: Campaign, previaPadrao: boolean): boolean {
 
 /**
  * Há agente com que gerar a prévia À MÃO (botão "Prévia da abordagem")? É o que
- * `prever_abordagem` exige no servidor: o agente da campanha ou o padrão da
- * organização. O interruptor "Gerar a prévia" decide só o automático — desligado,
- * o botão continua valendo (doc 163, B: quem quiser a prévia a gera por ele).
+ * `prever_abordagem` exige no servidor:
  */
 function campanhaPodeGerarPrevia(c: Campaign, previaPadrao: boolean): boolean {
   // Campanha sem agente (busca nova) também gera: o servidor usa o agente PADRÃO
@@ -181,10 +176,7 @@ function campanhaEmAndamento(c: Campaign): boolean {
 
 /**
  * Ainda há o que o preparo automático faz — site por verificar ou prévia por
- * gerar? Governa o recarregamento: enquanto houver, a lista se completa sozinha;
- * quando os dois zeram, o polling PARA (recarregar a cada 10 s para sempre seria
- * tráfego sem leitor). Só entram as empresas marcadas de campanhas que o servidor
- * atende — desmarcada e campanha concluída nunca zerariam.
+ * gerar? Governa o recarregamento:
  */
 function algoPorPreparar(estado: State, agoraIso: string): boolean {
   const atendidas = new Map(
@@ -268,8 +260,7 @@ function PreviaNaLinha({
 export function ProspectingClient() {
   const t = useT();
   // A régua da leitura (contador, score, veredito da linha) usa o MESMO relógio
-  // desta renderização: o veredito efetivo é puro, não faz sentido calcular com
-  // instantes diferentes na mesma tela.
+  // desta renderização:
   const agora = new Date().toISOString();
   // Ordenação da fila: recentes (padrão) ou score (spec 24). Antes da query:
   // o `queryKey` lê o valor no render.
@@ -283,10 +274,7 @@ export function ProspectingClient() {
         )
       ).data,
     // A fila se completa sozinha enquanto o preparo automático tiver o que fazer
-    // (site por verificar OU prévia por gerar); com os dois zerados, o polling
-    // para — recarregar a cada 10s para sempre seria tráfego sem leitor.
-    // Busca ou envio em andamento também recarrega: a busca nova começa com a
-    // lista VAZIA, e sem isto a tela ficava em "0 empresas" até o F5.
+    // (site por verificar OU prévia por gerar);
     refetchInterval: (consulta) => {
       const estado = consulta.state.data as State | undefined;
       if (!estado) return false;
@@ -300,15 +288,10 @@ export function ProspectingClient() {
   const searchAttempt = useRef<{ fingerprint: string; id: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A campanha que ocupa o número (409 `prospecting_channel_busy`, #3896). Só
-  // aparece enquanto o aviso na tela for o DELA — `aviso` amarra os dois, e
-  // qualquer outro `setError` a esconde sem precisar limpá-la em cada caminho.
+  // A campanha que ocupa o número (409 `prospecting_channel_busy`, #3896).
   const [ocupante, setOcupante] = useState<{ id: string; aviso: string } | null>(null);
   // O AGENTE a corrigir quando a recusa é dele (issue #4118). Mesmo contrato do
-  // `ocupante`: `aviso` amarra o botão à frase, e qualquer outro `setError` o
-  // esconde sem limpar estado em cada caminho. Antes, o aviso mandava publicar o
-  // agente "com a ferramenta e acesso ao funil" e deixava a pessoa procurando o
-  // agente na lista.
+  // `ocupante`:
   const [agenteDoAviso, setAgenteDoAviso] = useState<{ id: string; aviso: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [key, setKey] = useState("");
@@ -341,8 +324,7 @@ export function ProspectingClient() {
   } | null>(null);
   const [recusadasDaImportacao, setRecusadasDaImportacao] = useState<RecusadaDaLinha[]>([]);
   // O texto digitado no campo de etiquetas, cru: a lista normalizada não pode ser o valor do
-  // campo, senão a vírgula que o operador acabou de digitar some e ele não consegue pôr a segunda.
-  // Um texto por campanha: guardar um só apagaria o aviso de A ao digitar em B e voltar.
+  // campo, senão a vírgula que o operador acabou de digitar some e ele não consegue pôr a segunda. …
   const [tagsDigitadas, setTagsDigitadas] = useState<Record<string, string>>({});
   const [campaignDrafts, setCampaignDrafts] = useState<Record<string, CampaignConfig>>({});
   const [manualCampaigns, setManualCampaigns] = useState<Record<string, boolean>>({});
@@ -374,9 +356,7 @@ export function ProspectingClient() {
   const [confirmandoBriefing, setConfirmandoBriefing] = useState(false);
   const campaign = data?.campaigns.find((c) => c.id === selected) ?? data?.campaigns[0];
   // #4359: a lista principal e o filtro das arquivadas são as duas metades do MESMO
-  // conjunto. Uma campanha arquivada sai da principal e aparece no filtro — nunca
-  // some das duas. A seleção acima continua olhando TODAS: quem arquivou com o
-  // cartão aberto vê o próprio cartão, com o aviso de que ele saiu da lista.
+  // conjunto.
   const campanhasDaLista = campanhasVisiveis(data?.campaigns ?? [], verArquivadas);
   const quantasArquivadas = (data?.campaigns ?? []).filter(
     (c) => arquivadaEm(c.config) !== null,
@@ -385,8 +365,7 @@ export function ProspectingClient() {
   const configGuardada =
     campaign?.config ?? (campaign && campaignDrafts[campaign.id]) ?? emptyConfig;
   // Campanha ainda sem configuração gravada: as etiquetas do contato vêm pré-preenchidas com o
-  // nicho da busca (spec 27), e é esse valor que o "Iniciar" manda. Campanha já gravada fica
-  // como está, e um rascunho que o operador já mexeu também.
+  // nicho da busca (spec 27), e é esse valor que o "Iniciar" manda.
   const config: CampaignConfig =
     campaign && !campaign.config && configGuardada.contact_tags === undefined
       ? {
@@ -398,16 +377,13 @@ export function ProspectingClient() {
     (campaign && tagsDigitadas[campaign.id]) ?? (config.contact_tags ?? []).join(", ");
   const etiquetasComProblema = problemaNasEtiquetas(textoDasEtiquetas);
   // O texto da saída (#4370) é validado no IDIOMA da instalação: o schema recusa
-  // o texto sem NENHUMA palavra de saída, mas só aqui se sabe qual palavra a
-  // pessoa daqui responde (PARAR em pt-BR, BAJA em espanhol). Recusar antes de
-  // enviar é o que impede a tela de prometer uma saída que o detector não pega.
+  // o texto sem NENHUMA palavra de saída, mas só aqui se sabe qual palavra a …
   const problemaDoTextoDaSaida = problemaNoTextoDaSaidaNoIdioma(
     config.texto_da_saida,
     data?.organization_locale,
   );
   // "Configurada" é a campanha que TEM agente escolhido. Config parcial salva
-  // pelo meio (instrução/qualificação sem agente) NÃO trava a etapa 2: medido na
-  // VPS, 3 rascunhos assim ficavam sem como ser iniciados.
+  // pelo meio (instrução/qualificação sem agente) NÃO trava a etapa 2:
   const configCompleta = campaign?.config?.agent_id ? campaign.config : null;
   const funil = config.pipeline_id;
   const manual = !!campaign && (manualCampaigns[campaign.id] || !!configCompleta);
@@ -479,9 +455,7 @@ export function ProspectingClient() {
         return false;
       }
       // A recusa do AGENTE (issue #4118): `details.agent_id` é o agente que o
-      // servidor leu na versão publicada, não o que está escolhido no formulário
-      // agora — se a pessoa trocou o campo depois de iniciar, o link continua
-      // certo. Sem `agent_id`, o aviso é só texto, como antes.
+      // servidor leu na versão publicada, não o que está escolhido no formulário …
       if (e instanceof ApiError && e.code === "prospecting_agent_incompleto") {
         const aviso = e.message;
         setError(aviso);
@@ -507,9 +481,7 @@ export function ProspectingClient() {
   }
   /**
    * #4359 — ARQUIVAR/ DESARQUIVAR. Sem confirmação e sem apagar nada: é um clique
-   * reversível, então o aviso basta. A frase diz o que aconteceu com o que a pessoa
-   * já construiu — "arquivada" sozinho daria a impressão de exclusão, que é
-   * justamente o que este gesto não é.
+   * reversível, então o aviso basta.
    */
   async function alternarArquivamento(c: Campaign) {
     const arquivada = arquivadaEm(c.config) !== null;
@@ -604,8 +576,7 @@ export function ProspectingClient() {
     URL.revokeObjectURL(url);
   }
   // Um formulário, dois destinos: `previa=true` só confere e devolve os motivos de cada linha
-  // recusada; sem ela, importa de verdade. Reaproveitar o mesmo corpo é o que garante que a
-  // prévia fala do MESMO arquivo e dos MESMOS campos que o botão de importar vai mandar.
+  // recusada; sem ela, importa de verdade.
   function formularioDaLista(somentePrevia: boolean): FormData | null {
     if (!arquivo) {
       setError(t("Choose the spreadsheet file."));
@@ -769,8 +740,7 @@ export function ProspectingClient() {
       return res.data;
     } finally {
       // A2: o erro SOBE para o modal (`_auditoria-site`) — a falha da prévia não
-      // é aviso da página, e virava aviso preso quando o operador trocava de
-      // campanha.
+      // é aviso da página, e virava aviso preso quando o operador trocava de …
       setBusy(false);
     }
   }
@@ -800,37 +770,27 @@ export function ProspectingClient() {
   // Critério do #2048, medido sobre as linhas que a caixa pode alterar agora, não a fila inteira.
   const noneSelected = elegiveis.every((c) => c.selected === false);
   const desmarcadas = candidates.filter((c) => c.selected === false);
-  /** Quantas empresas MARCADAS ainda esperam a auditoria (botão "Verificar agora").
-   * Só conta quem PRECISA DE REDE: quem não tem site já tem veredito derivado
-   * (`siteEfetivo`), não há o que buscar, e contá-lo dava um número que nunca
-   * zerava. Desmarcada não entra: ela não vai ser abordada, e a auditoria existe
-   * para decidir quem abordar. */
+  /**
+   * Quantas empresas MARCADAS ainda esperam a auditoria (botão "Verificar agora").
+   * Só conta quem PRECISA DE REDE:
+   */
   const pendentesDeSite = candidates.filter(
     (c) => c.selected !== false && precisaDeRede(c.data, agora),
   ).length;
   // O andamento do preparo automático, só sobre as marcadas (a desmarcada não será
-  // abordada, então não entra em nenhuma das duas contas). Mesmas funções puras
-  // que o servidor e o recarregamento usam.
+  // abordada, então não entra em nenhuma das duas contas).
   const temAgenteNaCampanha = !!campaign && campanhaGeraPrevia(campaign, data?.previa_padrao === true);
   const podeGerarPreviaAMao = !!campaign && campanhaPodeGerarPrevia(campaign, data?.previa_padrao === true);
   const marcadas = candidates.filter((c) => c.selected !== false);
   const opcoes = opcoesDoPreparo(campaign?.search);
   const sitesVerificados = marcadas.length - pendentesDeSite;
   // WhatsApp (`lib/prospecting/whatsapp.ts`): sobre TODAS as que têm telefone — quem não
-  // tem WhatsApp sai da seleção, e é justamente ela que a conta precisa mostrar. Só
-  // aparece com algum veredito: sem conexão capaz, ou com o módulo `conferir_whatsapp`
-  // desligado (o padrão), "0 de N" ficaria parado para sempre.
+  // tem WhatsApp sai da seleção, e é justamente ela que a conta precisa mostrar.
   const comTelefone = candidates.filter((c) => !!c.data.phone);
   const whatsappVerificados = comTelefone.filter((c) => c.data.whatsapp != null).length;
   const semWhatsapp = comTelefone.filter((c) => c.data.whatsapp?.existe === false).length;
   const previasProntas = marcadas.filter((c) => previaValida(c.data)).length;
-  /**
-   * O que o botão "Excluir desmarcadas" realmente apaga. Espelha o `where` do servidor: sem
-   * negócio nem conversa (o que já virou registro do CRM não é daqui) e só o que o operador
-   * tirou. Numa campanha que criou o contato ao iniciar, toda desmarcada da fila já tem
-   * conversa — e o botão não aparece, em vez de dizer "excluído" sem ter excluído nada.
-   * (A linha-tomba de LGPD tem `error` nulo, então também fica de fora.)
-   */
+  /** O que o botão "Excluir desmarcadas" realmente apaga. Espelha o `where` do servidor: */
   const descartaveis = desmarcadas.filter(
     (c) =>
       !c.conversation_id &&
@@ -1422,9 +1382,7 @@ export function ProspectingClient() {
                         : ""}
                       {(() => {
                         // A CONEXÃO no cartão (#3896): com uma campanha por
-                        // número, "Em andamento" sozinho não diz por onde ela
-                        // fala — e é a conexão que o operador escolhe na
-                        // próxima.
+                        // número, "Em andamento" sozinho não diz por onde ela …
                         if (!campaign.channel_session_id) return "";
                         const c = data?.channels.find((x) => x.id === campaign.channel_session_id);
                         return c

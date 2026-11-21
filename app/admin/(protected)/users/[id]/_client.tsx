@@ -22,9 +22,7 @@ import { CaretLeft } from "@/lib/ui/icons";
 import { useAdminUser } from "@/hooks/useAdminUser";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 const ROLE_VARIANTS: Record<
   string,
@@ -70,9 +68,7 @@ function absoluteDate(iso: string | null, locale: Locale): string {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 interface UserDetailClientProps {
   id: string;

@@ -1,10 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/[id]/mark-read — zera unread_count_for_assignee.
- *
- * Disparado pelo inbox após 1,5s com a conversa em foco (EPIC-03 S-03.10).
- * RLS garante que só conversas visíveis ao ator são atualizadas.
- */
+/** POST /api/v1/conversations/[id]/mark-read — zera unread_count_for_assignee. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

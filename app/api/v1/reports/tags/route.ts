@@ -1,80 +1,6 @@
 /**
  * GET /api/v1/reports/tags — o RELATÓRIO POR ETIQUETA (fatia F1 da #1833):
  * qual assunto ocupou a operação neste período, e quanto tempo ele esperou.
- *
- * ## Uma pergunta, três números — e nada além (invariante 5)
- *
- * `lib/reports/atividades.ts` já escreveu a régua na cabeça do próprio relatório:
- * *"um relatório que mostra tudo não responde nada… número que não muda uma
- * decisão é ruído"*. Por etiqueta saem só VOLUME (`conversas`), DESFECHO
- * (`abertas`/`resolvidas`) e ESPERA (`espera_media_segundos`), mais `fatia` —
- * volume já com denominador declarado, para a barra não inventar o seu.
- * Canal, atendente, dia e valor ficam DE FORA: são outras perguntas, com outras
- * rotas (`/metrics/attendants`, `/reports/activities`, `/metrics/lost`).
- *
- * ## Por que a fonte é `conversations.tags`, e não `crm_lead_activities`
- *
- * O relatório de atividades responde *"o que aconteceu, e quem fez — gente ou
- * máquina"* a partir de `crm_lead_activities`, que **não tem coluna de conversa**
- * (a issue mediu: só `actor_kind`, `actor_agent_id`, `evidence` e `reason` foram
- * acrescentados). Grudar as duas perguntas numa tabela só inventaria um join que
- * não existe. O relatório por etiqueta lê `conversations` — `tags text[]` com
- * índice GIN (migration 0033), a mesma coluna que o operador preenche o dia
- * inteiro e que até aqui não virava número nenhum.
- *
- * ## A dimensão vem do que EXISTE, nunca do que foi sugerido
- *
- * A lista de linhas sai de `fn_tags_de_conversa_em_uso(p_org)` (migration 0244,
- * SECURITY INVOKER): é o que `git grep` do filtro já usa. A lista canônica
- * (`organizations.settings.canonical_conversation_tags`) é semente de seletor, e
- * a armadilha 1 da proposta é literalmente o relatório que devolve zero para
- * etiqueta que ninguém usa enquanto a etiqueta visível na tela não aparece.
- * Etiqueta em uso SEM conversa no período continua na lista, com `0` — sumir da
- * lista seria o mesmo defeito com outra roupa.
- *
- * ## A espera: a coluna da Fila, e o que ela mede de fato
- *
- * `espera_media_segundos` parte de `awaiting_since`, a coluna que ordena a Fila
- * (#990, migration 0267). Ela tem DOIS sentidos, e a média herda os dois:
- * - com a bola na equipe, é a mensagem do cliente mais antiga sem resposta, e a
- *   espera corre até `agora` — só aqui a régua coincide com o `avg_wait_seconds`
- *   do painel, que olha quem está na fila;
- * - depois de uma resposta, a coluna vira `last_inbound_at`
- *   (`fn_mark_conversation_message` e `messages/_handler.ts`), e a espera mede da
- *   ÚLTIMA mensagem do cliente até a nossa última resposta — não da primeira.
- * Conversa ENCERRADA com mensagem do cliente sem resposta termina a espera em
- * `service_closed_at`, nunca em `agora`: encerrar não mexe em `awaiting_since`, e
- * contar até `agora` faria o relatório de um mês passado crescer a cada recarga.
- * Sem `awaiting_since` (ou encerrada sem carimbo de encerramento) a conversa não
- * entra na média: `null` é "não medido", e não `0` (a doutrina do
- * `/metrics/atrito` proíbe zero onde o certo é —).
- *
- * **Isto NÃO é `first_human_out − first_in`**, a "1ª resposta" de
- * `fn_attendant_metrics`. Essa exige ler `messages` e paginar a tabela inteira do
- * período — outra fatia, com outro custo, e declarada aqui para não virar número
- * que a tela lê com um nome que não é o seu.
- *
- * ## Escopo: a própria RLS, e por isso o client é o da SESSÃO
- *
- * Client de sessão + `.eq("organization_id", …)` explícito em toda leitura: a
- * policy de `conversations` faz o recorte (agente em modo `own` vê só o próprio),
- * e a doutrina manda o inquilino dito em voz alta em vez de terceirizado.
- * Trocar pelo admin "porque é só leitura" derrubaria o recorte sem erro nenhum na
- * tela. Read-only ⇒ sem audit: a doutrina cobre POST/PATCH/DELETE.
- *
- * ## Sem migração ⇒ a conta é aqui, e a paginação também
- *
- * F1 não cria função no banco, então a agregação roda na aplicação — e é por
- * isso que a leitura paginar: o `max_rows = 1000` (`supabase/config.toml`) corta
- * a resposta SEM avisar, e um total somado sobre uma página viria com cara de
- * certo (a mesma medição que o `/reports/financeiro` registrou: R$ 141.436 em
- * vez de R$ 641.103,60). Aqui o `count` exato diz o tamanho, as páginas andam
- * com `ORDER BY` (sem ele o lote é arbitrário e muda com o plano) e o que não
- * coube chega à tela como `truncado: true`, nunca como número exato.
- *
- * O corte: `sem_dados` com `motivo`, e não uma tabela de zeros — etiqueta com
- * zero AINDA aparece quando o período tem dado, mas período sem nenhuma conversa
- * com etiqueta não devolve linhas vazias fingindo que é relatório.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -90,8 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Quantos dias a janela pode cobrir. Mesma ordem de grandeza de
- * `/reports/activities` (90): sem migração a leitura varre linhas, e um "desde
- * sempre" chegaria pela query string de qualquer um.
+ * `/reports/activities` (90):
  */
 const DIAS_MAXIMOS = 90;
 
@@ -110,9 +35,7 @@ const querySchema = z.object({
   ate: z.iso.date({ message: "Invalid end date." }).optional(),
   /**
    * Fuso de quem lê. A janela é DIÁRIA no fuso do leitor, e sem o fuso ela é
-   * diária em UTC: `?de=2026-09-01&tz=America/Sao_Paulo` começa à meia-noite de
-   * Brasília (03:00Z), e sem `tz` à meia-noite UTC — três horas de conversa
-   * nascem ou desaparecem conforme o país de quem olha.
+   * diária em UTC:
    */
   tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
     message: "Unknown time zone.",
@@ -208,12 +131,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ─── A DIMENSÃO ────────────────────────────────────────────────────────────
-  //
   // `security invoker` + `p_org` da SESSÃO: quem passa o uuid de outra
-  // organização recebe zero linhas pelo banco, sem depender de a rota se
-  // comportar. O erro SOBE — engolir devolveria "sem dados" para um problema de
-  // leitura, que é a mentira mais cara deste relatório.
+  // organização recebe zero linhas pelo banco, sem depender de a rota se …
   const { data: emUso, error: erroDimensao } = await supabase.rpc(
     "fn_tags_de_conversa_em_uso",
     { p_org: activeOrg.orgId },
@@ -223,21 +142,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     .map((linha) => linha.tag)
     .filter((tag) => typeof tag === "string" && tag.length > 0);
 
-  // ─── AS CONVERSAS DO PERÍODO ───────────────────────────────────────────────
-  //
   // A régua é "o ATENDIMENTO começou no período" (`service_started_at`), não
-  // `created_at`: a conversa é um fio único por contato e sessão de canal
-  // (`uniq_conversations_1to1_per_contact_session`), e quem volta reabre o MESMO
-  // fio com `service_started_at` novo e o `created_at` de quando falou pela
-  // primeira vez — por `created_at`, a reclamação de setembro de quem conversa
-  // desde junho sumiria de setembro. Fio sem atendimento carimbado (grupo, ou
-  // conversa que ainda não recebeu mensagem do cliente) cai em `created_at`.
-  // Limites declarados: o fio guarda só o ÚLTIMO começo, então um atendimento
-  // anterior de um fio reaberto depois do período conta no período da
-  // reabertura; e as etiquetas acumulam no fio, não por atendimento.
-  // Ordenado DESC: se a leitura for cortada, sobra o período mais RECENTE — um
-  // relatório que não completa o corte prefere mentir sobre o passado distante
-  // do que sobre a semana que o gestor está olhando.
+  // `created_at`:
   const COLUNAS =
     "id, organization_id, tags, status, created_at, service_started_at, service_closed_at, awaiting_since, last_outbound_at";
   const naJanela =
@@ -309,9 +215,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   for (const linha of linhas) linha.fatia = fatiaDe(linha.conversas, totalEtiquetagens);
   // O denominador é a SOMA das etiquetagens (uma conversa com duas etiquetas
-  // conta em duas linhas), então as fatias somam 100 exatos antes de arredondar
-  // — e o arredondamento não pode criar porcentagem que não existe: 101% num
-  // relatório é o mesmo defeito de barra que não fecha.
+  // conta em duas linhas), então as fatias somam 100 exatos antes de arredondar …
   const excedente = linhas.reduce((soma, l) => soma + l.fatia, 0) - 100;
   if (excedente > 0) {
     const maior = linhas.reduce((a, b) => (a.fatia >= b.fatia ? a : b));
@@ -339,8 +243,7 @@ function zerada(): Conta {
 
 /**
  * Uma conversa de duas etiquetas conta em DUAS linhas: a pergunta é "deste
- * assunto, quantas", e suprimir a segunda mentiria o volume dela para beneficiar
- * o total. É por isso que o denominador de `fatia` é a soma das linhas.
+ * assunto, quantas", e suprimir a segunda mentiria o volume dela para beneficiar …
  */
 function agregar(conversas: ConversaBruta[], agora: number): Map<string, Conta> {
   const mapa = new Map<string, Conta>();
@@ -365,10 +268,7 @@ function agregar(conversas: ConversaBruta[], agora: number): Map<string, Conta> 
 
 /**
  * De `awaiting_since` até `last_outbound_at` quando respondemos depois dela.
- * Sem resposta depois: aberta conta até `agora`; ENCERRADA termina em
- * `service_closed_at` — ou `null` sem ele, nunca `agora`, que faria um período
- * passado mudar a cada recarga. Sem `awaiting_since` não há régua — `null`, não
- * zero. O que `awaiting_since` significa em cada caso está no cabeçalho.
+ * Sem resposta depois: aberta conta até `agora`;
  */
 function esperaMs(conversa: ConversaBruta, agora: number): number | null {
   const inicio = instante(conversa.awaiting_since);
@@ -462,14 +362,7 @@ function dataNoFuso(instante: Date, tz: string): string {
   return `${p.ano}-${dois(p.mes)}-${dois(p.dia)}`;
 }
 
-/**
- * `2026-09-01` em `tz` → o instante UTC do começo daquele dia LOCAL.
- *
- * Duas passadas porque uma só erra na fronteira de horário de verão: o
- * deslocamento medido em `T00:00Z` pode não ser o do instante que sobra depois
- * de subtraído. Recusar fuso inválido já aconteceu antes (`fusoValido`): a
- * entrada é do navegador e vai para `Intl`, que levanta exceção com nome torto.
- */
+/** `2026-09-01` em `tz` → o instante UTC do começo daquele dia LOCAL. */
 function inicioDoDia(data: string, tz: string): Date {
   const pretendido = Date.parse(`${data}T00:00:00Z`);
   const primeira = deslocamentoDe(pretendido, tz);

@@ -88,8 +88,7 @@ export function CompaniesListClient() {
 
   /**
    * Consulta ANTES de criar (#1937): o CNPJ vai pra BrasilAPI, os dados públicos
-   * preenchem o formulário e quem cria revisa. Nada é gravado aqui — a rota de
-   * lookup só lê.
+   * preenchem o formulário e quem cria revisa.
    */
   async function consultar() {
     setConsulting(true);
@@ -171,9 +170,7 @@ export function CompaniesListClient() {
     setPhone("");
     setAviso(null);
     // Cadastro seguido: o diálogo NÃO fecha. Vira o 2º passo ("quem fala por ela?")
-    // e só depois leva à página da empresa. Os campos do 1º passo foram limpos
-    // acima: sem CNPJ não há trava de duplicata, e voltar a um formulário cheio
-    // convidaria a criar a mesma empresa duas vezes.
+    // e só depois leva à página da empresa.
     const novoId = (json?.data as { id?: string } | undefined)?.id;
     if (novoId) {
       setCriada({ id: novoId, nome });

@@ -1,16 +1,4 @@
-/**
- * POST /api/v1/channels/partner/um-clique — o número oficial conectado com um clique.
- *
- *   { acao: "iniciar", coexistencia } → { url } da página de cadastro, ou a
- *     conexão já concluída quando o perfil da organização já tem o número;
- *   { acao: "concluir", estado, account_id, profile_id | erro } → a volta,
- *     entregue pela tela depois da ponte de `/auth/partner-return/…`.
- *
- * Como a rota irmã, não sabe com quem fala: o fluxo inteiro mora em
- * `lib/channels/conexao-um-clique.ts`. Aqui ficam só as guardas — papel de dono
- * (conectar move dinheiro: o número entra na fatura do provedor da instalação),
- * verificação em duas etapas, limite de tentativas — e a auditoria.
- */
+/** POST /api/v1/channels/partner/um-clique — o número oficial conectado com um clique. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -90,8 +78,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // O webhook ÚNICO entrega os eventos de todas as organizações: o endereço
-  // dele vem só da configuração da instalação, nunca de quem fez o pedido. A
-  // própria máquina só vale com o provedor também nela (o dublê das provas).
+  // dele vem só da configuração da instalação, nunca de quem fez o pedido.
   const publicBase = basePublicaConfiguradaDaInstalacao({
     aceitarMaquinaLocal: enderecoDaPropriaMaquina(partnerEndpoint()),
   });

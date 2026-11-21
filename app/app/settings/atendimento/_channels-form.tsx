@@ -20,8 +20,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
       const alvo = channels.find((c) => c.id === id);
       const response = await fetch("/api/v1/settings/routing/channels", { method: "PATCH", headers: { "Content-Type": "application/json" },
         // A regra POR NÚMERO (#2331) vai no mesmo corpo dos responsáveis: é uma
-        // tela e um botão. `null` = este número não tem regra própria e cai no
-        // comportamento da organização.
+        // tela e um botão.
         body: JSON.stringify({ channel_session_id: id, user_ids: alvo?.user_ids ?? [], reset,
           distribution_mode: alvo?.distribution_mode ?? null,
           default_assignee_user_id: alvo?.default_assignee_user_id ?? null,

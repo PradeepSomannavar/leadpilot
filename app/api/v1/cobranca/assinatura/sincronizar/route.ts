@@ -1,9 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/sincronizar — "Já paguei" e a volta do
- * checkout (`?voltou=1`), spec §7b.4 e §7d.5. Relê o provedor pela MESMA
- * `sincronizar` do sinal e do cron: quem pagou e está suspensa volta aqui, na
- * hora. Uma releitura a cada 30 s por empresa — o mesmo custo que o coalescer
- * dá a um sinal forjado.
+ * checkout (`?voltou=1`), spec §7b.4 e §7d.5.
  */
 import { randomUUID } from "node:crypto";
 

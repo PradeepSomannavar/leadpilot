@@ -1,14 +1,4 @@
-/**
- * GET /api/v1/lgpd/requests/[id]/preview
- *
- * Dry-run preview: returns COUNTS + SAMPLE (10 rows per category) of the data
- * that would be exported or redacted for this request.
- *
- * PII masking: email a***@domain, phone (**) ****-last4, CPF NEVER returned.
- * Does NOT write to DB.
- *
- * Auth: cookie session, role >= admin.
- */
+/** GET /api/v1/lgpd/requests/[id]/preview */
 import { randomUUID } from "node:crypto";
 import { valorDaInstalacao } from "@/lib/instalacao/config";
 import type { NextRequest } from "next/server";
@@ -62,8 +52,7 @@ export async function GET(
   // collectExportData — read-only, never writes
   const payload = await collectExportData({
       // O piso do encarregado é resolvido AQUI e injetado: o coletor de LGPD
-      // não consulta configuração, para a coleta sem identificador continuar
-      // visitando só `organizations` (tests/invariants/agenda-meet-export).
+      // não consulta configuração, para a coleta sem identificador continuar …
       dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
     organizationId: orgId,
     requestId: id,

@@ -17,9 +17,7 @@ export function ConnectNuvemshopClient() {
   const t = useT();
   const [pending, startTransition] = useTransition();
   // Por PROP do servidor, nunca `branding()`: no navegador aquela função lê
-  // `window.__PUBLIC_ENV__` (a marca do BANCO) e no SSR lê `process.env` (só o
-  // `.env`). Renderizar o nome a partir dela faz o texto do servidor divergir do
-  // hidratado — hydration mismatch. Ver `lib/branding/contexto.tsx`.
+  // `window.__PUBLIC_ENV__` (a marca do BANCO) e no SSR lê `process.env` (só o …
   const marca = useMarcaDaInstalacao();
 
   return (

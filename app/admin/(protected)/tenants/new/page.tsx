@@ -9,8 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Com a cobrança ligada, o formulário oferece os planos ativos (spec da
- * cobrança §9); desligada, é o formulário de sempre. A leitura dos planos que
- * falha LANÇA: mostrar só "Sem cobrança" criaria isentas em silêncio.
+ * cobrança §9); desligada, é o formulário de sempre.
  */
 export default async function NewTenantPage() {
   const admin = createAdminClient();
@@ -36,8 +35,7 @@ export default async function NewTenantPage() {
 
 /**
  * O molde de IA em vigor (migration 9096), pelo nome — ou `null` quando não há
- * molde ou a leitura falhou. Falhar aqui NÃO lança, ao contrário dos planos: o
- * aviso é informação, e sem ele o formulário cria a empresa do mesmo jeito.
+ * molde ou a leitura falhou. Falhar aqui NÃO lança, ao contrário dos planos:
  */
 async function nomeDoMoldeDeIa(admin: ReturnType<typeof createAdminClient>): Promise<{ nome: string } | null> {
   const moldeId = await lerMoldeDeIa(admin);

@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Editor de um fluxo de ATENDIMENTO. Reusa o MESMO construtor dos Follow-ups,
- * mas vive numa rota própria: abrir um fluxo daqui não joga o usuário na lista
- * de Follow-ups (era o que acontecia quando a lista linkava para
- * `/app/ai/followups/<id>`).
+ * mas vive numa rota própria:
  */
 export default async function AtendimentoFlowBuilderPage({
   params,

@@ -16,9 +16,7 @@ interface Props {
   sessionName: string;
   /**
    * A volta do canal oficial depende de um valor que mora no `.env` do
-   * servidor, e o instalador NÃO o escreve — então numa instalação recém-feita
-   * ele está ausente. Sem ele o número envia e nunca recebe, e o lugar de dizer
-   * isso é ANTES de a pessoa buscar três credenciais no painel, não depois.
+   * servidor, e o instalador NÃO o escreve — então numa instalação recém-feita …
    */
   oficialPodeReceber: boolean;
   /**
@@ -28,16 +26,7 @@ interface Props {
   telefoneExemplo?: string;
 }
 
-/**
- * COMO a pessoa já usa o número. Vive em `useState` e NUNCA é gravada.
- *
- * Gravar aqui seria o defeito: `cumprido` do passo é `Boolean(state.whatsapp)`
- * (`lib/onboarding/passos.ts`), então persistir a escolha no clique marcaria o
- * passo como resolvido — e quem fechasse o navegador no meio cairia direto no
- * passo seguinte, sem telefone e sem caminho de volta, porque o roteador só
- * devolve o primeiro passo NÃO cumprido. O banco só é tocado quando o passo
- * termina de verdade: conectou, pulou, ou disse que já tinha conectado.
- */
+/** COMO a pessoa já usa o número. Vive em `useState` e NUNCA é gravada. */
 type Forma = "qr" | "oficial" | "parceiro";
 
 type Status =
@@ -57,11 +46,7 @@ interface SessionInfo {
   error?: string;
 }
 
-/**
- * Server actions throw a sentinel `NEXT_REDIRECT` when calling `redirect()`.
- * The Next runtime catches it at the boundary, but inside a try/catch we
- * must re-throw so navigation actually happens.
- */
+/** Server actions throw a sentinel `NEXT_REDIRECT` when calling `redirect()`. */
 function isRedirectError(err: unknown): boolean {
   return Boolean(
     err &&
@@ -110,9 +95,7 @@ function explicacaoDoEstado(s: Status, t: (texto: string) => string): string {
 
 /**
  * Um cartão de escolha — a MESMA forma que o resto do produto já usa
- * (`app/app/settings/atendimento/_form.tsx`): `<label>` embrulhando um radio
- * nativo. Não é `RadioGroup` porque esse componente não existe neste repo, e
- * trazê-lo criaria um quarto dialeto de escolha ao lado de três iguais.
+ * (`app/app/settings/atendimento/_form.tsx`):
  */
 function Escolha({
   valor,
@@ -168,14 +151,7 @@ function VoltarParaEscolha({ onVoltar }: { onVoltar: () => void }) {
   );
 }
 
-/**
- * As duas saídas do passo, iguais nos três ramos.
- *
- * Ficam FORA do ramo de propósito: o defeito que este projeto já pagou caro
- * (commit c2f88e83) foi um aviso correto que nasceu sem botão — quem instalava
- * sem chave ficava preso numa tela com o diagnóstico certo e nenhum caminho.
- * Aqui, nenhuma escolha — nem a pergunta em si — deixa a pessoa sem saída.
- */
+/** As duas saídas do passo, iguais nos três ramos. */
 function Saidas({ status, sessionName }: { status: Status; sessionName: string }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -240,12 +216,6 @@ export function ConnectWhatsappClient({
   const status = info.status;
 
   // 1) Sobe a sessão QUANDO A PESSOA ESCOLHE o código — não ao montar a tela.
-  //
-  // Era na montagem (o comentário aqui dizia "on mount, when WAHA is
-  // configured"), e isso é o defeito que esta tela veio corrigir: o canal
-  // nascia por código de barras só porque alguém pisou na rota, sem nunca ter
-  // sido perguntado. Quem tem conta oficial já entrava pelo caminho errado
-  // antes de clicar em coisa alguma, e descobria depois, em outra tela.
   useEffect(() => {
     if (forma !== "qr") return;
     if (!wahaConfigured) return;
@@ -260,11 +230,7 @@ export function ConnectWhatsappClient({
           setInfo(json.data);
           return;
         }
-        // MEDIDO percorrendo o wizard com o serviço de WhatsApp fora do ar: a
-        // resposta vinha 502, `json.data` era undefined, nada era gravado — e a
-        // tela ficava dizendo "Preparando o código… Isso leva alguns segundos"
-        // PARA SEMPRE. Uma mentira gentil é pior que um erro: a pessoa espera
-        // por algo que nunca vai acontecer, e a única saída visível é pular.
+        // MEDIDO percorrendo o wizard com o serviço de WhatsApp fora do ar:
         setInfo({
           status: "ERROR",
           session: sessionName,
@@ -282,10 +248,6 @@ export function ConnectWhatsappClient({
   }, [forma, wahaConfigured, sessionName, t]);
 
   // 2) Poll status every 3 seconds until WORKING/FAILED.
-  //
-  // Também preso à escolha: sem isto, quem escolheu outra forma seguiria
-  // batendo de 3 em 3 segundos numa sessão que nunca subiu — e a tela do lado
-  // trocaria de estado sozinha por trás do formulário que a pessoa preenche.
   useEffect(() => {
     if (forma !== "qr") return;
     if (!wahaConfigured) return;
@@ -299,8 +261,7 @@ export function ConnectWhatsappClient({
           if (json.data.status === "SCAN_QR_CODE") setQrTick((t) => t + 1);
         }
         // Falha de leitura durante a espera NÃO é transitória quando se
-        // repete: sem isto, a tela seguia em "preparando" enquanto toda
-        // tentativa falhava.
+        // repete:
         if (!res.ok) {
           setInfo((antes) =>
             antes.status === "INIT" || antes.status === "STARTING"

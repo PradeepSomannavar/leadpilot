@@ -1,16 +1,5 @@
 "use client";
-/**
- * Os lançamentos do período — o dinheiro que não veio de comanda.
- *
- * Até a rota existir, `financial_entries` só nascia da finalização de comanda, e
- * o cartão "Saiu" do relatório logo acima era zero para sempre: não havia como
- * registrar aluguel, material ou salário. Metade do financeiro existia.
- *
- * ⚠️ O BOTÃO DE APAGAR SÓ APARECE EM LANÇAMENTO PENDENTE E MANUAL, e isso
- * espelha a rota de propósito. Pago é história, e o que veio de comanda pertence
- * à comanda — mostrar o botão e deixar a recusa para o servidor ensinaria a
- * pessoa a tentar o que nunca vai funcionar.
- */
+/** Os lançamentos do período — o dinheiro que não veio de comanda. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -34,8 +23,7 @@ export type Conta = { id: string; name: string };
 
 /**
  * O dia de HOJE no calendário de quem usa a tela (#2935) — a data que o campo
- * "data" do lançamento novo recebe. `toISOString()` dava o dia UTC, e depois das
- * 21h em Brasília o lançamento nascia com a data de AMANHÃ.
+ * "data" do lançamento novo recebe.
  */
 export const hoje = () => diaDeHojeLocal();
 
@@ -52,9 +40,7 @@ export function ListaDeLancamentos({
   contas: Conta[];
   /**
    * A moeda em que o valor é digitado (#3367): a da organização, que é a régua
-   * do valor digitado. A linha que nasce daqui é GRAVADA nessa mesma moeda
-   * (#3379) — a rota resolve `organizations.currency` no servidor. As linhas já
-   * gravadas seguem a `currency` da própria linha (#1531).
+   * do valor digitado.
    */
   moeda: string;
   podeLancar: boolean;
@@ -71,9 +57,7 @@ export function ListaDeLancamentos({
   const [jaPago, setJaPago] = useState(true);
 
   // Digitado na moeda da organização, viram centavos aqui (#3367): em dólar
-  // `1,300` é mil e trezentos, e em real continua um e trinta. `parseReaisToCents`
-  // devolve null no que não é dinheiro, e o botão fica desabilitado — em vez de
-  // mandar NaN para uma rota que escreve no extrato.
+  // `1,300` é mil e trezentos, e em real continua um e trinta.
   const cents = parseReaisToCents(valor, moeda);
   const pode = podeLancar && descricao.trim().length > 0 && cents !== null && contaId !== "";
 

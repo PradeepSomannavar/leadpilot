@@ -1,19 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/[id]/claim — atendente assume a conversa.
- *
- * Concorrência: o UPDATE só vence se o assignee atual for NULL ou bater com
- * `expected_assignee` (optimistic lock). Se 0 linhas → 409 (outro atendente
- * já assumiu).
- *
- * G3-01: a mudança de dono acontece via rpc `fn_conversation_assign`
- * (migration 0031), que faz o UPDATE condicional + INSERT do evento em
- * `conversation_assignment_events` (reason='claim') na MESMA transação.
- *
- * 0173: essa mesma RPC agora grava `bot_silenced_until='infinity'` — assumir CALA
- * o atendimento automático. Antes disso o motor moderno nunca soube que alguém
- * assumiu (ele não lê `assignee_kind`) e os dois atendiam o mesmo cliente.
- */
+/** POST /api/v1/conversations/[id]/claim — atendente assume a conversa. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

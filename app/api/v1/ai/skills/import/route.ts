@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/skills/import
- *
- * Upload de pacote de skill instalável (.zip — Fase 2 do épico harness). Parseia
- * (Task 3, `parseSkillPackage` — erro de parse é erro de ENSINO, nunca throw) e importa
- * pro catálogo da org (Task 4, `importSkillPackage`): versão nova + assets no storage +
- * ponteiro movido.
- *
- * organization_id vem SEMPRE de requireRole — NUNCA do form (pacote adulterado não
- * consegue apontar pra outro tenant).
- */
+/** POST /api/v1/ai/skills/import */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

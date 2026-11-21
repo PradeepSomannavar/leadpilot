@@ -1,38 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET/PATCH /api/v1/ai/jev — o cartão "Jev — decisões rápidas".
- *
- * GET responde, para a organização ativa, as perguntas que o cartão faz na
- * ordem em que as faz: há chave e ela passou no teste? o Jev está ligado, e
- * observando ou decidindo? a empresa tem a IA de sempre para comparar e servir
- * de reserva? e, ligado, o que ele fez na semana e quanto concordou com a IA de
- * sempre.
- *
- * GET também responde, por tarefa (`por_tarefa`, de `TAREFAS_DO_JEV`), o estado
- * que vale agora, o que ela vira ao ligar o Jev (`ao_ligar`), se ela é nova —
- * começou sozinha e ninguém escolheu ainda — e a concordância dela com a IA de
- * sempre (`observacao`): a do clima, das notas em `messages.metadata`; a das
- * outras, de `jev_observacoes` — e, nas tarefas em cascata, que só são
- * perguntadas onde a regra de hoje disse não, em quantas mensagens o Jev
- * percebeu o pedido que ela não reconheceu (`percebidos`, uma linha de
- * `jev_observacoes` por mensagem), com as conversas mais recentes. E o que a
- * impede de rodar: `sem_camada`, a tarefa acompanha uma camada de segurança que
- * a organização desligou; `sem_roteador`, a do roteador numa empresa sem
- * roteador de intenção ativo; `sem_atendente`, as de pedido numa empresa em que
- * o atendimento automático não roda em número nenhum (ninguém no ar sem pausa,
- * ou o atendimento com um sistema de fora) — o worker só as pergunta onde ele
- * roda; `sem_fluxo`, a do follow-up numa empresa sem follow-up publicado com o
- * passo "Classificar (IA)" e sem inscrição andando numa versão que o tenha.
- *
- * PATCH liga, desliga, troca o modo do clima (`modo`, o nome da onda 1) e o
- * estado de uma tarefa (`tarefa` + `estado` — na em cascata, `decidindo` é o
- * "Avisar a equipe" da tela; na que só observa, `decidindo` é recusado com
- * `jev_tarefa_so_observa`). Ligar manda cada mensagem que o cliente
- * escreve, uma de cada vez e sem o resto da conversa, a um fornecedor nos EUA, então exige chave validada e, na primeira
- * vez, o aceite explícito do administrador (LGPD, D6), que fica gravado com
- * quem e quando. O interruptor mora em `organizations.settings.jev`
- * (`lib/ai/decisao/config.ts`); a organização vem da sessão, nunca do corpo.
- */
+/** GET/PATCH /api/v1/ai/jev — o cartão "Jev — decisões rápidas". */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -106,14 +73,12 @@ const CONVERSAS_PERCEBIDAS_MAX = 5;
 /** O teto de linhas por resposta do PostgREST (`max_rows` em `supabase/config.toml`). */
 const PAGINA = 1000;
 // ponytail: 50 páginas = 50 mil execuções do Jev numa semana; acima disso os
-// números saem das primeiras 50 mil da janela. Um agregado em SQL (RPC, com
-// migration) é o passo seguinte, quando alguma instalação chegar lá.
+// números saem das primeiras 50 mil da janela.
 const PAGINAS_MAX = 50;
 
 /**
  * Os pontos em que o Jev trabalha, no formato da onda 1. O cartão desta versão
- * lê `por_tarefa`; este campo fica para a página da imagem anterior, aberta
- * durante uma atualização ou um rollback, que ainda o lê.
+ * lê `por_tarefa`;
  */
 const TAREFAS = TAREFAS_DO_JEV.flatMap((t) =>
   t.ponto ? [{ id: t.ponto, rotulo: t.rotulo, oQueOJevFaz: t.oQueFaz }] : [],
@@ -125,29 +90,16 @@ type Concordancia = {
   concordaram: number;
   /**
    * Só o clima: a conta saiu das `MENSAGENS_COMPARADAS_MAX` mais recentes, e
-   * não do período inteiro. Sem isto, lado a lado com as outras tarefas (que
-   * contam os 30 dias no banco), "X de 500" lia-se como "o Jev mediu o clima em
-   * menos mensagens".
+   * não do período inteiro.
    */
   teto_da_amostra?: number;
-  /**
-   * Só a manipulação: em quantas das comparadas SÓ o Jev deu o alerta forte.
-   * É o que decidir muda nela (o maior dos dois vale), e a concordância exata
-   * de três níveis, dominada por "nenhum" dos dois lados, não mostra isso.
-   */
+  /** Só a manipulação: em quantas das comparadas SÓ o Jev deu o alerta forte. */
   so_o_jev_alto?: number;
 };
 
 /**
  * O que o cartão mostra de uma tarefa em cascata: em quantas MENSAGENS o Jev
- * percebeu o pedido que a regra de hoje não reconheceu (a resposta dele passou
- * do corte), e as conversas mais recentes delas. A unidade é a mensagem — uma
- * linha de `jev_observacoes` por mensagem —, e não o pedido: o worker pergunta
- * no `message.received`, antes da janela do turno, então duas frases naturais
- * na mesma rajada contam duas, e a frase natural que chega antes de um pedido
- * que a regra pega na mensagem seguinte conta uma. Por mensagem, as duas são
- * verdade. O link sai pronto daqui: o navegador nunca monta endereço a partir
- * de uma referência solta.
+ * percebeu o pedido que a regra de hoje não reconheceu (a resposta dele passou …
  */
 type Percebidos = { dias: number; mensagens: number; conversas: Array<{ href: string; em: string }> };
 
@@ -203,9 +155,7 @@ function numerosDaSemana(linhas: readonly LinhaDaSemana[]) {
   const medidas = doJev.filter((l) => l.status === "ok");
   const latencias = medidas.flatMap((l) => (l.latency_ms === null ? [] : [l.latency_ms]));
   // Linha sem preço (`null`, versão que o fornecedor devolveu fora da tabela)
-  // fica fora da soma e AVISA que a soma está incompleta; sem nenhuma linha com
-  // preço, o custo é desconhecido (`null`), como no SUM do SQL — nunca um zero
-  // inventado ao lado de N medições.
+  // fica fora da soma e AVISA que a soma está incompleta;
   const comPreco = doJev.filter((l) => l.cost_cents !== null);
   const custo =
     comPreco.length === 0 && doJev.length > 0
@@ -217,9 +167,7 @@ function numerosDaSemana(linhas: readonly LinhaDaSemana[]) {
   const maisNova = (atual: LinhaDaSemana | null, l: LinhaDaSemana) =>
     atual === null || Date.parse(l.created_at) > Date.parse(atual.created_at) ? l : atual;
   // Só a falha que o Jev ainda não superou NAQUELA tarefa (D3: só alarma o que
-  // pede ação). Um 429 passageiro seguido de mil medidas não é notícia pela
-  // semana inteira; mas a medida do clima não supera a pergunta da manipulação
-  // que a API recusa (o disjuntor dessa falha é por tarefa).
+  // pede ação).
   const ultimaMedida = new Map<string, number>();
   for (const m of medidas) {
     ultimaMedida.set(m.purpose, Math.max(ultimaMedida.get(m.purpose) ?? 0, Date.parse(m.created_at)));
@@ -241,9 +189,7 @@ function numerosDaSemana(linhas: readonly LinhaDaSemana[]) {
           ? null
           : Math.round(latencias.reduce((a, b) => a + b, 0) / latencias.length),
       // Só a que MEDIU: a reserva que também falhou não assumiu nada. No
-      // clima, a linha é a da IA de sempre (`ok`); no roteador decidindo, é a
-      // linha de erro do Jev (`lib/ai/decisao/roteador.ts`), gravada só quando
-      // a IA de sempre respondeu.
+      // clima, a linha é a da IA de sempre (`ok`);
       reservas: linhas.filter(
         (l) => l.origem_da_escolha === "reserva_do_jev" && (l.status === "ok" || l.provider === PROVEDOR_DO_JEV),
       ).length,
@@ -262,12 +208,7 @@ function numerosDaSemana(linhas: readonly LinhaDaSemana[]) {
 
 /**
  * O limiar COM O QUAL a nota foi cortada — lido da própria mensagem
- * (`messages.metadata.sentiment_threshold`, que o worker passou a gravar na
- * #2219), e não do fixo. É o `config.sentiment_threshold` do agente da
- * conversa (tela desde o #2216): um agente em 0,1 tem a concordância dele
- * medida contra 0,1. Mensagem antiga, gravada antes do #2219, não tem a chave:
- * aí vale `DEFAULT_SENTIMENT_THRESHOLD`, o mesmo default do worker — e um valor
- * fora da faixa 0–1 nunca corta no escuro.
+ * (`messages.metadata.sentiment_threshold`, que o worker passou a gravar na …
  */
 const limiarDa = (linha: { limiar?: unknown }): number =>
   typeof linha.limiar === "number" && Number.isFinite(linha.limiar) && linha.limiar >= 0 && linha.limiar <= 1
@@ -279,10 +220,7 @@ const abaixo = (n: number, limiar: number) => n < limiar;
 
 /**
  * Concordância em observação: as duas notas caíram do MESMO LADO do corte que
- * decide a passagem para humano? É a pergunta que importa antes de deixar o Jev
- * decidir — "chamou uma pessoa quando a IA de sempre chamaria". O corte é o de
- * CADA mensagem (o limiar por agente gravado na decisão), com o padrão como
- * fallback para as antigas (issue #2219).
+ * decide a passagem para humano? É a pergunta que importa antes de deixar o Jev …
  */
 function concordancia(
   linhas: ReadonlyArray<{ nota: unknown; nota_do_jev: unknown; limiar?: unknown }>,
@@ -301,10 +239,7 @@ function concordancia(
 
 /**
  * "Clientes irritados percebidos": conversas em que a nota DO Jev ficou abaixo
- * do corte da passagem para humano. A nota dele, e não a que decidiu: em
- * observação quem decide é a IA de sempre, e o número do cartão ficaria em zero
- * enquanto o Jev percebe a irritação do mesmo jeito. Conversa, e não mensagem:
- * o cliente irritado que manda três mensagens é um cliente.
+ * do corte da passagem para humano. A nota dele, e não a que decidiu:
  */
 function irritadosPercebidos(
   linhas: ReadonlyArray<{ conversa: unknown; nota_do_jev: unknown; limiar?: unknown }>,
@@ -322,9 +257,7 @@ function configPublica(c: ConfigDoJev) {
 
 /**
  * O bloco do PROVEDOR que o cartão mostra. Na origem OpenRouter ele troca pelo
- * cadastro da OpenRouter — rótulo, link e prefixo da chave (`PROVEDOR_POR_ID`) —
- * porque a chave que o Jev reaproveita é a DE LÁ: mandar o link da TypeSafe a
- * quem escolheu OpenRouter pediria a chave errada, que o caminho recusaria.
+ * cadastro da OpenRouter — rótulo, link e prefixo da chave (`PROVEDOR_POR_ID`) …
  */
 function provedorPublico(origem: OrigemDoJev) {
   const p = origem === "openrouter" ? (PROVEDOR_POR_ID.get("openrouter") ?? JEV) : JEV;
@@ -371,9 +304,7 @@ export async function GET(): Promise<Response> {
 
   /**
    * A concordância das tarefas que gravam em `jev_observacoes` — todas menos o
-   * clima, que a guarda nas notas das mensagens desde a onda 1. Contagem no
-   * banco (`head`), sem trazer linha: "sem par" (`concordou` nulo, a IA de
-   * sempre não decidiu) não entra no denominador.
+   * clima, que a guarda nas notas das mensagens desde a onda 1.
    */
   const lerObservacoes = async (): Promise<{ porTarefa: Record<string, Concordancia>; erro: string | null }> => {
     const desde = diasAtras(DIAS_DA_CONCORDANCIA);
@@ -409,9 +340,7 @@ export async function GET(): Promise<Response> {
 
   /**
    * As tarefas em cascata: as mensagens em que o Jev percebeu o pedido (passou
-   * do corte) nos últimos 30 dias, contadas no banco, e as conversas das mais
-   * recentes. ponytail: as conversas saem das 50 linhas mais recentes; com mais
-   * de 50 mensagens seguidas da mesma conversa, as outras só aparecem depois.
+   * do corte) nos últimos 30 dias, contadas no banco, e as conversas das mais …
    */
   const lerPercebidos = async (): Promise<{ porTarefa: Record<string, Percebidos>; erro: string | null }> => {
     const desde = diasAtras(DIAS_DA_CONCORDANCIA);
@@ -444,10 +373,7 @@ export async function GET(): Promise<Response> {
 
   /**
    * Há quem atenda, sem pausa, em algum número da organização? — o portão que
-   * o worker pergunta antes dos pedidos, sem fixar o número. `null` quando não
-   * deu para saber (sem `SUPABASE_DB_URL`, o banco fora): aí o cartão não
-   * afirma "Não roda" — dizer que algo está parado sem ter lido mandaria a
-   * pessoa consertar o que está funcionando.
+   * o worker pergunta antes dos pedidos, sem fixar o número.
    */
   const lerQuemAtende = async (): Promise<boolean | null> => {
     try {
@@ -475,8 +401,7 @@ export async function GET(): Promise<Response> {
       .eq("is_active", true),
     lerSemana(),
     // ponytail: `messages` não tem índice por (organização, data) — o plano lê
-    // as mensagens da organização e filtra. Índice parcial em
-    // `metadata ? 'sentiment_jev_score'` (migration) quando pesar.
+    // as mensagens da organização e filtra.
     db
       .from("messages")
       // `limiar` é o corte que valeu NAQUELA mensagem (o do agente da
@@ -527,10 +452,7 @@ export async function GET(): Promise<Response> {
       .eq("organization_id", org.orgId)
       .eq("status", "active"),
     // E as versões em que alguma inscrição ainda anda: o motor as leva ao passo
-    // mesmo com o follow-up desativado ou republicado sem ele — e cada resposta
-    // vai ao Jev. Sem elas, o cartão diria "Não roda" com dados saindo.
-    // ponytail: o `!inner` procura a inscrição viva por versão, sem índice em
-    // `version_id`; se pesar, um índice parcial nos status vivos.
+    // mesmo com o follow-up desativado ou republicado sem ele — e cada resposta …
     db
       .from("followup_flow_versions")
       .select("graph, inscricoes:followup_enrollments!inner(id)")
@@ -538,9 +460,7 @@ export async function GET(): Promise<Response> {
       .not("inscricoes.status", "in", INSCRICAO_ENCERRADA)
       .limit(1, { referencedTable: "inscricoes" }),
     // A IA de sempre do ROTEADOR é a pergunta do turno (`temIaDeSempre`), não a
-    // do clima: o cartão só oferece o Jev roteando sozinho onde ele teria a
-    // reserva (decisão B, doc 89). Nunca rejeita: na dúvida (até o pool que não
-    // abre, como em `lerQuemAtende`), diz que não tem — e o turno diz o mesmo.
+    // do clima:
     (async () => temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))().catch(() => false),
   ]);
 
@@ -573,9 +493,7 @@ export async function GET(): Promise<Response> {
     [...doProvedorDaOrigem].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0] ??
     null;
   // A credencial OpenRouter da empresa, se houver uma validada: é o que o cartão
-  // oferece REAPROVEITAR em vez de exigir uma chave TypeSafe separada (issue
-  // #2947). Vale mesmo com a origem de hoje sendo a TypeSafe — é justamente o
-  // convite para trocar sem cadastrar nada.
+  // oferece REAPROVEITAR em vez de exigir uma chave TypeSafe separada (issue …
   const credencialOpenRouter = credencialEmUsoPeloJev(
     credenciais.filter((c) => c.provider === provedorDaCredencial("openrouter")),
     "openrouter",
@@ -597,10 +515,7 @@ export async function GET(): Promise<Response> {
       provedor: provedorPublico(origem),
       /**
        * DE ONDE O JEV RESPONDE HOJE (`./origem`) e o que a empresa já tem para
-       * reaproveitar. `origem` é o valor gravado; `openrouter` diz se a
-       * credencial OpenRouter da empresa está validada — o cartão oferece
-       * trocar a origem sem cadastrar chave nova quando ela existe, e manda
-       * cadastrar quando não (issue #2947).
+       * reaproveitar. `origem` é o valor gravado;
        */
       origem,
       openrouter: {
@@ -652,9 +567,7 @@ const corpoDoPatch = z
     modo_roteador: z.enum(["comparacao", "sob_demanda"]).optional(),
     /**
      * DE ONDE O JEV RESPONDE (`./origem`): `typesafe` (o caminho de sempre) ou
-     * `openrouter` (a mesma chave da conversa). Trocar de origem troca a
-     * CREDENCIAL e o nome do modelo — o PATCH só aceita a troca com a
-     * credencial da origem nova já validada.
+     * `openrouter` (a mesma chave da conversa).
      */
     origem: z.enum(ORIGENS_DO_JEV).optional(),
     /** A caixa marcada na tela. Pesa ao ligar pela primeira vez e ao trocar a origem para a OpenRouter. */
@@ -698,8 +611,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const corpo = parsed.data;
 
   // Cliente admin: a RLS de `organizations` só deixa ESCREVER platform admin
-  // (ver o PATCH de `app/api/v1/ai/providers/route.ts`). O filtro de tenant é
-  // deste arquivo, e `org.orgId` vem do `requireRole`.
+  // (ver o PATCH de `app/api/v1/ai/providers/route.ts`).
   const admin = createAdminClient();
   const { data: orgAtual, error: orgErr } = await admin
     .from("organizations")
@@ -712,12 +624,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const mudanca: MudancaDaConfig = {};
   if (corpo.origem !== undefined && corpo.origem !== atual.origem) {
     // Trocar a origem troca a CREDENCIAL: a TypeSafe direto usa a chave do Jev;
-    // via OpenRouter, a credencial OpenRouter que a empresa já tem. Sem uma
-    // validada para a origem escolhida, o Jev pararia de responder — e a tela
-    // ficaria "ligada" sem chave. A troca é recusada com o caminho do conserto
-    // (o mesmo portão de `ligado: true`), em vez de gravar um estado que não
-    // funciona. Trocar para a origem que JÁ vale não é mutação (cai no
-    // `Object.keys(mudanca).length === 0` abaixo).
+    // via OpenRouter, a credencial OpenRouter que a empresa já tem.
     const { data: creds, error: credsErr } = await admin
       .from("ai_provider_credentials")
       .select("provider, is_active, validated_at, created_at")
@@ -738,9 +645,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       );
     }
     // LGPD: o aceite gravado foi dado a um texto que nomeava só a TypeSafe AI.
-    // Pela OpenRouter a mensagem passa por mais um operador nos EUA, então a
-    // troca pede o aceite de novo — mesmo com o Jev desligado, porque religar
-    // não pergunta (D6). Sem aceite gravado, quem pergunta é o `ligado: true`.
     if (corpo.origem === "openrouter" && atual.aceite !== null) {
       if (corpo.aceite_lgpd !== true) {
         return fail(
@@ -758,8 +662,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
   if (corpo.modo_roteador !== undefined && corpo.modo_roteador !== atual.modo_roteador) {
     // Decisão B (doc 89): sem a IA de sempre, o Jev não roteia sozinho. O turno
-    // confere de novo a cada mensagem; aqui a recusa é para a tela não gravar um
-    // modo que não valeria.
+    // confere de novo a cada mensagem;
     if (corpo.modo_roteador === "sob_demanda" &&
       !(await temIaDeSempre(getRequestPool(), llmEdgeConfigFromEnv(env), org.orgId))) {
       return fail("jev_sem_ia_de_sempre", t(ROTEADOR_SOB_DEMANDA_SEM_IA), 422, { requestId });

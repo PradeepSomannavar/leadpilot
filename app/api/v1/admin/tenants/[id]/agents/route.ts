@@ -1,25 +1,4 @@
-/**
- * O agente publicado de um tenant — a única leitura que faltava para a carteira.
- *
- * ─── Por que esta rota existe ──────────────────────────────────────────────
- *
- * `admin/usage` já entrega custo por cliente e `admin/tenants/[id]/health` já
- * entrega saúde (inclusive gasto de IA contra o teto). Nenhuma das duas responde
- * a pergunta que o operador faz antes de falar com o cliente: *qual agente está
- * publicado nele, e em que versão*. Sem isso a carteira lista clientes sem dizer
- * se estão atendendo.
- *
- * ─── Por que não reusa o MCP ───────────────────────────────────────────────
- *
- * O catálogo de tools é escopado por organização do token — ele responde pelo
- * tenant, não pela carteira. A visão de plataforma é outra pergunta e outra
- * guarda (`requirePlatformAdmin`), e é por isso que ela vive em `admin/`.
- *
- * ─── O que ele NÃO faz ─────────────────────────────────────────────────────
- *
- * Não publica, não edita, não duplica. É leitura. A escrita desta capacidade é
- * a fase B da spec 19 e ainda não existe — de propósito.
- */
+/** O agente publicado de um tenant — a única leitura que faltava para a carteira. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -52,8 +31,7 @@ export interface TenantAgent {
   published_version_id: string | null;
   /**
    * `null` quando o agente não tem publicada — e isso é um valor de verdade,
-   * não um erro: um agente em rascunho é exatamente o que o operador precisa
-   * ver na carteira antes de dizer ao cliente que está no ar.
+   * não um erro:
    */
   published_version: TenantAgentVersion | null;
 }
@@ -85,8 +63,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const admin = createAdminClient();
 
   // O tenant existe? Sem esta pergunta, organização inexistente devolveria
-  // "lista vazia" — que a tela leria como "cliente sem agente" em vez de
-  // "cliente que não existe".
+  // "lista vazia" — que a tela leria como "cliente sem agente" em vez de …
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("id")
@@ -122,8 +99,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const versoes: Record<string, TenantAgentVersion> = {};
   if (idsDeVersao.length > 0) {
     // O `eq("organization_id")` aqui não é redundante: com service role, o
-    // isolamento é responsabilidade desta rota. Sem ele, um id de versão
-    // vazado de outra organização seria servido como se fosse deste cliente.
+    // isolamento é responsabilidade desta rota.
     const { data: linhas, error: versoesError } = await admin
       .from("ai_agent_versions")
       .select("id, version_number, status, provider, model, published_at, provisioning_origin")

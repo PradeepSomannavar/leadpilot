@@ -53,8 +53,7 @@ interface Props {
 
 const PAUSAVEL = new Set(["active", "waiting_reply"]);
 // Pausado por uma pessoa também se cancela — sem ter de retomar antes só para
-// encerrar. A lista (e `dormente`/`coletando`, que a fila e a rota já aceitavam)
-// mora em `STATUS_CANCELAVEIS`: era aqui que a terceira cópia ficava para trás.
+// encerrar.
 
 function absoluta(iso: string | null, locale: Locale): string {
   if (!iso) return "—";
@@ -84,14 +83,7 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
   );
 }
 
-/**
- * A linha do tempo do FLUXO — irmã da timeline do negócio, não a mesma.
- *
- * Aqui cada linha é um passo do motor traduzido por `descreveEvento`; o marcador
- * segue a mesma gramática de forma do `LeadTimeline` (preenchido = gente, anel =
- * automático, tracejado = o cliente), para quem já conhece uma tela não ter de
- * aprender outra.
- */
+/** A linha do tempo do FLUXO — irmã da timeline do negócio, não a mesma. */
 function LinhaDoTempo({
   eventos,
   nos,

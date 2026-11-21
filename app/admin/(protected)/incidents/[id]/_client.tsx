@@ -14,9 +14,7 @@ import { ResolveIncidentDialog } from "@/components/admin/incidents/ResolveIncid
 import type { IncidentSeverity, IncidentStatus } from "@/hooks/useAdminIncidents";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Badge helpers
-// ---------------------------------------------------------------------------
 
 const SEVERITY_VARIANTS: Record<IncidentSeverity, "error" | "warning" | "info"> = {
   critical: "error",
@@ -42,9 +40,7 @@ const STATUS_LABELS: Record<IncidentStatus, string> = {
   resolved: "Resolved",
 };
 
-// ---------------------------------------------------------------------------
 // Client component
-// ---------------------------------------------------------------------------
 
 interface IncidentDetailClientProps {
   id: string;

@@ -35,14 +35,7 @@ function formatUpdatedAt(iso: string, idioma: string): string {
   });
 }
 
-/**
- * A política de handoff em palavra de gente, para o cartão da lista (#3104).
- *
- * A coluna mostrava o valor CRU do banco (`pause`, `cancel`, `allow`) ao lado
- * de «Handoff» — com o perfil em espanhol, «Transferencia: pause». O `value`
- * gravado continua o mesmo; o seletor da barra de publicação mantém as frases
- * longas dele («Pausar durante handoff»), porque ali há espaço para explicar.
- */
+/** A política de handoff em palavra de gente, para o cartão da lista (#3104). */
 const HANDOFF_EM_PALAVRA: Record<string, string> = {
   pause: "Pause",
   cancel: "Cancel",
@@ -64,10 +57,7 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   const baseHref = deAtendimento ? "/app/ai/atendimento" : "/app/ai/followups";
 
   // ⚠️ "Começar de um modelo" vem ANTES de "Novo fluxo", e na tela vazia é o
-  // botão cheio. Quem chega aqui numa instalação nova não sabe o que é nó, ramo
-  // ou prazo de graça — mandá-lo para uma tela em branco é o caminho mais curto
-  // para a clínica nunca ter follow-up nenhum. Desenhar do zero continua a um
-  // clique, para quem já sabe o que quer.
+  // botão cheio.
   const modelosButton = (
     <Button onClick={() => setModelosOpen(true)} className="w-full sm:w-auto">
       <Sparkle size={14} aria-hidden className="mr-2" /> {t("Start from a template")}
@@ -143,8 +133,6 @@ export function FlowsList({ initialData, canWrite, surface }: Props) {
   }
 
   // Os diálogos ficam no MESMO lugar da árvore nos dois ramos — segundo filho do fragmento.
-  // Dentro da <div> deste ramo, a primeira importação (a lista vai de 0 para 1) remontava o diálogo e o
-  // resultado sumia: o que resolver antes de publicar e o link « Abrir o fluxo » nunca apareciam.
   return (
     <>
     <div className="flex flex-col gap-4">

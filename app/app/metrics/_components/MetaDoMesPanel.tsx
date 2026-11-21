@@ -1,26 +1,6 @@
 "use client";
 
-/**
- * Meta do mês e progresso no Desempenho (issue #3025, fatia 1).
- *
- * ─── Por que este painel existe ─────────────────────────────────────────────
- * A tela mostrava só o realizado. Sem ALVO não há percentual, e a comparação
- * mês a mês ficava na cabeça de quem cobra o time. Aqui estão os quatro números,
- * com a MESMA régua de barra do card de funil logo abaixo: o que muda de um
- * painel para o outro é o denominador, não o desenho.
- *
- * ─── Por que o estado chega por prop ────────────────────────────────────────
- * Quem busca é o `MetricsClient` (um pedido só para a tela). O painel recebe
- * carregando/erro/vazio/ok e por isso é medido em DOM sem banco e sem mock de
- * rede — o que precisa de prova aqui é o DESFECHO de cada estado, e o mais
- * importante deles é o VAZIO: "sem meta" é ausência de cadastro, e mostrar
- * `0 de 0` ali seria afirmar que a empresa não vendeu nada.
- *
- * ─── O caso atingido ───────────────────────────────────────────────────────
- * Percentual acima de 100 é informação (vendeu mais do que a meta), mas a barra
- * para em 100% e "quanto falta" fica ausente em vez de negativo: `-7` seria uma
- * dívida que não existe.
- */
+/** Meta do mês e progresso no Desempenho (issue #3025, fatia 1). */
 import { useT } from "@/hooks/i18n/useT";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

@@ -30,9 +30,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * A chave da tela NUNCA volta do servidor — só os últimos 4 dígitos. Por isso
- * aqui a chave nova é opcional: em branco significa "mantenha a atual", que é o
- * que permite renomear sem girar. Deixar o campo vazio não pode virar uma chave
- * vazia no banco; quem trata isso é o corpo enviado, montado campo a campo.
+ * aqui a chave nova é opcional:
  */
 const formSchema = z.object({
   label: z.string().trim().min(1, "Required").max(80),
@@ -113,12 +111,7 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
 
       if (chaveMudou) {
         // O teste da chave nova roda depois da resposta. A lista só se relê
-        // sozinha enquanto a linha está "validando", e isso sai de
-        // `created_at`, que a troca não mexe: para ela, uma chave antiga
-        // trocada já está "sem validação". Uma releitura só, aos 3 s, perdia o
-        // teste que demorasse mais (o teto é 5 s por chamada, em
-        // lib/ai/provider-validators.ts) e o card — com o "Usada em" do Jev —
-        // só voltava recarregando a página. Relê até o veredito, por 10 s.
+        // sozinha enquanto a linha está "validando", e isso sai de …
         void (async () => {
           for (const espera of [3000, 3000, 4000]) {
             await new Promise((pronto) => setTimeout(pronto, espera));

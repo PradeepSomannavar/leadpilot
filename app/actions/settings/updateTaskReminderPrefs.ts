@@ -1,21 +1,6 @@
 "use server";
 
-/**
- * GRAVAR A PREFERÊNCIA DE LEMBRETE DE TAREFA (#2529) — a metade que o cron lê.
- *
- * As categorias de notificação da tela (`lib/notifications/prefs.ts`) gravam no
- * `localStorage`, que é por NAVEGADOR e só decide o que a aba aberta faz. O
- * lembrete de prazo é o caso inverso: nasce num cron, com o site fechado, e
- * tem de chegar a quem não abriu nada — então a escolha precisa estar no
- * SERVIDOR, por PESSOA. O sítio é `raw_user_meta_data`, o mesmo onde o perfil
- * grava idioma e fuso (`updateProfile.ts`): sem migration nova, escrito pela
- * própria pessoa (cada uma grava a dela) e lido pelo cron via `service_role`.
- *
- * O objeto inteiro é regravado a cada chamada — a tela manda os quatro campos
- * juntos, e um campo faltando voltaria ao padrão do produto em vez de ficar
- * como estava. `updateUser` faz merge por chave de topo, então o resto do
- * metadata (nome, idioma, avatar) não é tocado.
- */
+/** GRAVAR A PREFERÊNCIA DE LEMBRETE DE TAREFA (#2529) — a metade que o cron lê. */
 import { revalidatePath } from "next/cache";
 
 import { audit } from "@/lib/audit";
@@ -89,19 +74,11 @@ export async function updateTaskReminderPrefs(
   });
 
   revalidatePath("/app/settings/notifications");
-  // `input` passou pela schema (mesmo objeto, campo a campo): devolvê-lo é o
-  // que mantém o TIPO da tela e o do cron iguais — os dois falam
-  // `PreferenciaDeLembrete`, e a schema é que recusa o que não é válido.
+  // `input` passou pela schema (mesmo objeto, campo a campo):
   return { ok: true, preferencia: input };
 }
 
-/**
- * O que a tela mostra ao abrir — a preferência gravada, já normalizada.
- *
- * Pura quanto a leitura: `lerPreferenciaDeLembrete` é quem decide o padrão, e
- * é o MESMO leitor do cron. Tela e cron discordando do que vale é o defeito que
- * esta única fonte existe para impedir.
- */
+/** O que a tela mostra ao abrir — a preferência gravada, já normalizada. */
 export async function carregarTaskReminderPrefs(): Promise<{
   ok: boolean;
   preferencia: ReturnType<typeof lerPreferenciaDeLembrete>;

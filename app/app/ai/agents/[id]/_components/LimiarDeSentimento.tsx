@@ -18,21 +18,7 @@ interface Props {
   disabled?: boolean;
 }
 
-/**
- * Cartão "Limiar de sentimento" na tela do AGENTE (issue #2209).
- *
- * O worker já lia `config.sentiment_threshold` — o campo não estava em
- * formulário nenhum e o schema do PATCH o descartava, então a única forma de
- * mexer no limiar era SQL direto no banco (foi o contorno medido numa
- * instalação de advocacia, onde uma frase que só descrevia o problema
- * disparava a passagem para humano). Aqui a porta pública daquela chave:
- * mesma rota PATCH que os demais campos de `config`, gravada e relida na hora.
- *
- * Salva no `onBlur` (e no Enter, que chama o blur), não a cada tecla: um PATCH
- * por dígito encheia a fila de requisições de quem só estava conferindo o
- * número. Sem botão próprio de salvar — o valor vale assim que o campo perde o
- * foco, e o erro de digitação cai no toast, sem gravar nada.
- */
+/** Cartão "Limiar de sentimento" na tela do AGENTE (issue #2209). */
 export function LimiarDeSentimento({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const gravado = typeof inicial === "number" ? inicial : DEFAULT_SENTIMENT_THRESHOLD;

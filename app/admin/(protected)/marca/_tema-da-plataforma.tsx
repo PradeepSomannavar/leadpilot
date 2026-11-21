@@ -27,18 +27,7 @@ export type TemaOferecido = {
   readonly paleta: string;
 };
 
-/**
- * O cartão "Tema da plataforma" de `/admin/marca` (#3790).
- *
- * Grava o ID da instalação em `platform_config`, não o CSS: a tela não é um
- * editor de tema, é uma ESCOLHA entre os temas que as extensões já oferecem.
- * Por isso o `<Select>` e não um campo de texto — o que a ação aceita é
- * exatamente o que esta lista mostra.
- *
- * "Nenhum" é uma escolha de primeira classe (apaga a linha), e por isso é o
- * primeiro item: quem não usa tema de extensão precisa poder voltar ao produto
- * de fábrica sem editar banco.
- */
+/** O cartão "Tema da plataforma" de `/admin/marca` (#3790). */
 export function TemaDaPlataforma({
   temas,
   escolhido,

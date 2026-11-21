@@ -1,30 +1,4 @@
-/**
- * canal-mudo-watcher — o canal que nasce mudo não fica mudo em silêncio.
- *
- * Decisão do dono (doc 11, opção B): o canal de WhatsApp continua nascendo em
- * modo de teste, que é o certo — ninguém recebe resposta automática por
- * acidente durante a configuração —, e o SISTEMA passa a não deixar esquecer.
- *
- * O esquecimento é o defeito inteiro, e o sintoma é o pior possível: as
- * mensagens CHEGAM no Inbox, tudo parece funcionar, e a IA nunca responde. Quem
- * instalou conclui que o produto está quebrado, não que falta um clique. A tela
- * de Conexões já diz "Nenhum número autorizado — a IA não responde ninguém
- * neste canal"; este cron alcança quem não abre Conexões.
- *
- * ── Por que um cron próprio, diário ─────────────────────────────────────────
- *
- * O `channel-health` roda de 5 em 5 minutos e faz uma chamada de REDE por
- * sessão (teto de 50). Esta varredura não fala com ninguém: é leitura de banco,
- * e a régua dela é "alguns dias". Pendurá-la lá custaria 288 varreduras por dia
- * para um estado que muda em dias, e ficaria limitada pelo teto de rede alheio.
- *
- * ── O laço de retorno (DoD 13) ──────────────────────────────────────────────
- *
- * A MESMA rodada que abre o aviso o fecha quando ele deixa de ser verdade:
- * canal que ganhou número, saiu do modo de teste ou foi arquivado tem o aviso
- * resolvido com o motivo no corpo. Aviso que só some no clique de alguém vira
- * lista que ninguém lê — e, aqui, viraria mentira: o canal já responde.
- */
+/** canal-mudo-watcher — o canal que nasce mudo não fica mudo em silêncio. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -147,8 +121,7 @@ Resolved by the system: ${MOTIVO_LEGIVEL[motivo]}.`,
         organization_id: canal.organization_id,
         kind: KIND_CANAL_MUDO,
         // `warn`, não `critical`: nada está quebrado, e o canal foi configurado
-        // assim de propósito. Crítico aqui gastaria o alarme que a Central
-        // reserva para o que já custou dinheiro ou cliente.
+        // assim de propósito.
         severity: "warn",
         title: "This channel is in test mode — the AI doesn't reply to anyone",
         body: `${CORPO_DO_AVISO}
@@ -167,8 +140,7 @@ It's been like this for ${desfecho.diasMudo} day(s).`,
   for (const aviso of abertos.values()) await resolver(aviso, "canal_arquivado");
 
   // Rodada que não abriu nem fechou nada NÃO é mutação e não ocupa linha na
-  // auditoria: 365 batidas por ano numa instalação que configurou tudo no
-  // primeiro dia seriam 365 linhas dizendo que nada aconteceu.
+  // auditoria:
   if (avisados > 0 || resolvidos > 0) {
     void audit({
       action: "channel.canal_mudo_watcher_run",

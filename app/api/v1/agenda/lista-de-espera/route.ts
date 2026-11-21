@@ -1,14 +1,4 @@
-/**
- * LISTA DE ESPERA — a fila, os prazos da organização e a inscrição.
- *
- * Módulo opcional (doc 208, ADR-0002): com o módulo desligado na instalação,
- * esta rota não existe (404), e nenhuma consulta alcança `calendar_waitlist`.
- * Inscrever exige, além dele, a organização com os prazos escolhidos.
- *
- * A leitura passa pela sessão, sob RLS. A escrita usa o client de serviço, porque
- * a tabela não aceita escrita de sessão: a organização vem do cookie validado, e
- * contato, tipo e profissional são conferidos contra ela antes de gravar.
- */
+/** LISTA DE ESPERA — a fila, os prazos da organização e a inscrição. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";

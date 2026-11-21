@@ -43,10 +43,7 @@ interface ClienteDaTela {
 
 /**
  * /admin/cobranca (spec da cobrança do revendedor §9), em abas: Visão geral
- * (checklist, saúde, problemas), Conexão, Régua, Planos e Clientes. Chave
- * desligada → 404. Dar prazo, isentar e trocar plano moram no card do tenant
- * (o "Abrir" leva lá, Divergência 45); a lista tem o que recupera receita já:
- * "Em atraso desde" e "Copiar link de pagamento". Leitura que falha LANÇA.
+ * (checklist, saúde, problemas), Conexão, Régua, Planos e Clientes.
  */
 export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();

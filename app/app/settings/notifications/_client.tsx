@@ -49,20 +49,7 @@ export function NotificationPrefsClient() {
   // A linha cujo interruptor produziu a recusa: a frase aparece embaixo dela.
   const [linhaDaRecusa, setLinhaDaRecusa] = useState<NotifyCategory>("message");
 
-  /**
-   * A FRASE, POR CAUSA (issue #3164).
-   *
-   * O `ignorado` cobria caminhos que NÃO se parecem, e um texto só para todos
-   * mentiria em pelo menos um: "o servidor recusou" para quem está sem internet,
-   * "alguma coisa falhou" para quem precisa saber se o problema é do navegador,
-   * do aparelho ou da instalação. Cada causa tem a sua frase — a pessoa só
-   * consegue resolver sabendo qual é.
-   *
-   * `sem_vapid` devolve `null` de propósito (#3157): a página já mostra, acima
-   * desta tabela, o cartão "Nesta instalação, os avisos só aparecem com o site
-   * aberto", com o porquê e como conseguir as chaves. Uma segunda frase aqui
-   * repetiria aquela.
-   */
+  /** A FRASE, POR CAUSA (issue #3164). */
   function textoDaInscricao(r: ResultadoDaInscricao): string | null {
     if (r.situacao === "sem_rede")
       return t(
@@ -101,8 +88,7 @@ export function NotificationPrefsClient() {
     const prefsNovas = gravarCanal(category, channel, on);
     if (channel !== "push") return;
     // Cada tipo é um interruptor próprio. O aparelho só sai do push quando
-    // todos estão desligados; enquanto algum estiver ligado, a inscrição é
-    // regravada com os tipos calados, que o servidor deixa de mandar.
+    // todos estão desligados;
     if (!algumPushLigado(prefsNovas)) {
       setRecusaDoPush(null);
       await encerrarPushDesteAparelho();
@@ -111,11 +97,7 @@ export function NotificationPrefsClient() {
     const resultado = await syncPushSubscription();
     setLinhaDaRecusa(category);
     // ⚠️ DIZER e DESLIGAR são decisões separadas (#3157). Quem decide se o
-    // interruptor volta a desligar é `pushNaoEntrega`, pela CAUSA: o servidor
-    // ou o navegador recusou a inscrição → desliga o que acabou de ser ligado.
-    // Falta de VAPID ou de service worker → a frase diz o que não vai chegar, e
-    // o interruptor fica ligado, porque o aviso com a aba aberta não depende
-    // deles (ver `MOTIVOS_QUE_DESLIGAM` em `push_client.ts`).
+    // interruptor volta a desligar é `pushNaoEntrega`, pela CAUSA:
     if (on && pushNaoEntrega(resultado)) gravarCanal(category, "push", false);
     setRecusaDoPush(resultado && textoDaInscricao(resultado) ? resultado : null);
   }

@@ -1,10 +1,6 @@
 /**
  * PATCH  /api/v1/mensagens-agendadas/[id] — edita um agendamento pendente
- *        (texto, horário e o que fazer com o número fora do ar).
- * DELETE /api/v1/mensagens-agendadas/[id] — cancela um agendamento pendente.
- *
- * As duas conferem pela SESSÃO que o agendamento é visível (a policy exige a
- * conversa visível) antes de escrever com o service role.
+ * (texto, horário e o que fazer com o número fora do ar). …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

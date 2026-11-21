@@ -75,12 +75,7 @@ const TABELA_DIRETA_REGEX = /^[A-Za-z0-9_]{1,64}$/;
 /** A regex da chave do dado: mesma da receita. */
 const CHAVE_TABELA_DIRETA_REGEX = /^[a-z][a-z0-9_]{0,31}$/;
 
-/**
- * O que a tela está editando de uma tabela direta.
- *
- * O editor é a FONTE da verdade enquanto a edição está aberta: os "fixos"
- * que vão para o banco são DERIVADOS dele.
- */
+/** O que a tela está editando de uma tabela direta. */
 interface CampoEditadoTabelaDireta {
   /** O nome do dado na saída. Vem do rótulo, mas a pessoa pode editar. */
   chave: string;
@@ -119,9 +114,7 @@ function valoresOcultosTabelaDireta(texto: string): string[] {
     .slice(0, 10);
 }
 
-/**
- * Os "fixos" que a tela grava, DERIVADOS do editor da tabela direta.
- */
+/** Os "fixos" que a tela grava, DERIVADOS do editor da tabela direta. */
 function fixosDoEditorTabelaDireta(
   editor: EditorTabelaDireta,
 ): Record<string, unknown> {
@@ -200,11 +193,7 @@ function editorPadraoTabelaDireta(): EditorTabelaDireta {
   };
 }
 
-/**
- * O que impede a gravação da tabela direta, em português de leigo.
- *
- * Recebe `t` para devolver a frase JÁ traduzida no idioma da tela.
- */
+/** O que impede a gravação da tabela direta, em português de leigo. */
 function problemaDoEditorTabelaDireta(
   t: (texto: string) => string,
   editor: EditorTabelaDireta | null,
@@ -257,15 +246,7 @@ const POST_TYPE_REGEX = /^[a-z0-9_\-]{1,20}$/;
 /** A regex da chave do dado: mesma da receita. */
 const CHAVE_REGEX = /^[a-z][a-z0-9_]{0,31}$/;
 
-/**
- * O que a tela está editando do conteúdo do WordPress.
- *
- * O editor é a FONTE da verdade enquanto a edição está aberta: os "fixos" que
- * vão para o banco são DERIVADOS dele. Isso resolve o caso em que a pessoa
- * escreve o rótulo e ainda não digitou o nome do campo no site — a chave
- * vazia seria recusada pelo servidor, e o texto meio escrito se perderia a
- * cada tecla.
- */
+/** O que a tela está editando do conteúdo do WordPress. */
 interface CampoEditado {
   /** O nome do dado na saída. Vem do rótulo, mas a pessoa pode editar. */
   chave: string;
@@ -304,13 +285,7 @@ function valoresOcultos(texto: string): string[] {
     .slice(0, 10);
 }
 
-/**
- * Os "fixos" que a tela grava, DERIVADOS do editor.
- *
- * Regras: campo apagado = chave removida (nunca vazio, que o servidor recusa);
- * categoria escolhida mas sem nome = ainda não mapeada; e o que esconder sem
- * valor = não escondido.
- */
+/** Os "fixos" que a tela grava, DERIVADOS do editor. */
 function fixosDoEditor(
   editor: EditorDoWordpress,
   prefixo: string,
@@ -369,13 +344,7 @@ function editorPadraoWordpress(): EditorDoWordpress {
   };
 }
 
-/**
- * O filtro que ainda cabe no tipo escolhido.
- *
- * "Contém" é de texto; "mínimo" e "máximo" são de número. Trocar o tipo
- * limpa o filtro que não cabe mais — senão a tela ofereceria um filtro que o
- * servidor recusa.
- */
+/** O filtro que ainda cabe no tipo escolhido. */
 function filtroQueCabe(tipo: TipoDeCampo, filtro: FiltroDeCampo): FiltroDeCampo {
   if (filtro === "nenhum") return "nenhum";
   if (tipo === "texto")
@@ -383,14 +352,7 @@ function filtroQueCabe(tipo: TipoDeCampo, filtro: FiltroDeCampo): FiltroDeCampo 
   return filtro === "contem" ? "nenhum" : filtro;
 }
 
-/**
- * A tela já tem coisa preenchida? (para pedir confirmação antes de trocar)
- *
- * O TIPO DE POST conta como conteúdo: o modelo "Imóveis" traz o tipo dele, e
- * aplicá-lo troca o tipo que a pessoa digitou. Sem esta conta, o modelo
- * trocava o tipo de post em silêncio — e o site que o tipo não era o do modelo
- * parava de responder.
- */
+/** A tela já tem coisa preenchida? (para pedir confirmação antes de trocar) */
 function temConteudo(editor: EditorDoWordpress | null, postType: string): boolean {
   if (!editor) return false;
   return (
@@ -402,14 +364,7 @@ function temConteudo(editor: EditorDoWordpress | null, postType: string): boolea
   );
 }
 
-/**
- * O que impede a gravação, em português de leigo.
- *
- * A tela impede aqui o que o servidor recusaria em 422: é mais honesto dizer
- * "preencha o rótulo" do que devolver um erro de validação depois do clique.
- * A frase é ESTÁTICA (uma chave de dicionário), nunca montada em runtime.
- * Recebe `t` para devolver a frase JÁ traduzida no idioma da tela.
- */
+/** O que impede a gravação, em português de leigo. */
 function problemaDoEditor(
   t: (texto: string) => string,
   editor: EditorDoWordpress | null,
@@ -423,8 +378,7 @@ function problemaDoEditor(
       return t("Fill in the label and field name for all data.");
     }
     // O rótulo que não vira chave (só símbolos) deixaria o dado sem nome na
-    // saída — e o servidor recusaria com um erro de validação que a pessoa
-    // não entende. A tela recusa antes, dizendo o que escrever.
+    // saída — e o servidor recusaria com um erro de validação que a pessoa …
     if (campo.chave.trim().length === 0) {
       return t(
         "One of the labels didn't become a key. Write the label with letters or numbers.",
@@ -448,15 +402,7 @@ function receitasDisponiveis(motor: "mysql" | "postgres"): DefinicaoDeReceita[] 
   return [...RECEITAS.values()].filter((r) => r.motores.includes(motor));
 }
 
-/**
- * O rótulo de cada caminho de erro do Zod, no idioma da tela.
- *
- * A chave é o CAMINHO do campo que falhou — "campos", "esconder.meta_key",
- * "campos.1.chave" —, e a tela procura primeiro o caminho inteiro, depois o
- * primeiro pedaço ("campos") e por último o ÚLTIMO ("chave"): com o pedaço
- * sozinho, "meta_key" e "valores" viravam o mesmo rótulo, e ninguém sabia o
- * que corrigir.
- */
+/** O rótulo de cada caminho de erro do Zod, no idioma da tela. */
 function rotulosDoErro(t: (texto: string) => string): Record<string, string> {
   return {
     // A instância.
@@ -501,8 +447,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
   const idInputWordpress = useId();
 
   // Uma linha em edição (rascunho local, ainda não salvo). A lista completa
-  // sempre deriva do servidor (query.data) + o rascunho em edição, então
-  // acompanha o servidor após cada refetch sem setState síncrono em efeito.
+  // sempre deriva do servidor (query.data) + o rascunho em edição, então …
   const [rascunho, setRascunho] = useState<InstanciaDeReceita | null>(null);
   // O que a tela está editando (a fonte da verdade dos "fixos" em edição).
   const [editor, setEditor] = useState<EditorDoWordpress | null>(null);
@@ -538,8 +483,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
 
   const receitas = lista;
   // A receita escolhida é a do registro, e o motor da conexão decide quais
-  // aparecem. Uma receita pode ter VÁRIAS instâncias (imóveis e veículos no
-  // mesmo site), então a lista NÃO esconde as receitas já cadastradas.
+  // aparecem.
   const opcoes = receitasDisponiveis(motor);
 
   const salvar = async () => {
@@ -568,8 +512,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
       await query.refetch();
     } catch (err) {
       // 422 de validação do Zod: a rota devolve `details.fieldErrors` com o
-      // campo que falhou. Mostra qual campo e por quê, em vez do genérico
-      // "Campos inválidos."
+      // campo que falhou.
       if (err instanceof ApiError && err.code === "validation_failed") {
         const fieldErrors = (err.details as
           | { fieldErrors?: Record<string, string[]> }
@@ -748,12 +691,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
     mudarEditorTabelaDireta({ ...editorTabelaDireta, campos });
   };
 
-  /**
-   * Aplica um MODELO: ele só preenche a configuração da tela.
-   *
-   * Trocar de modelo apaga o que estava preenchido. Por isso a tela pergunta
-   * antes, quando já há algo digitado.
-   */
+  /** Aplica um MODELO: ele só preenche a configuração da tela. */
   const aplicarModelo = (id: string) => {
     const ehTabelaDireta = rascunho?.receita === RECEITA_TABELA_DIRETA;
     // Cada família tem o seu catálogo: o modelo da tabela direta não se
@@ -985,9 +923,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
               ? String((inst.fixos as { prefixo?: string }).prefixo ?? PREFIXO_PADRAO)
               : PREFIXO_PADRAO;
           // Os fixos: o tipo de post e o mapeamento de meta_key por campo (WordPress)
-          // ou a tabela, coluna do id, coluna do título e mapeamento de coluna (tabela direta).
-          // As duas formas de fixos são exclusivas; a receita da instância
-          // estreita qual delas prevalece — ler a forma errada devolve undefined.
+          // ou a tabela, coluna do id, coluna do título e mapeamento de coluna (tabela direta). …
           const fixosWordpress = ehWordpress
             ? ((inst.fixos ?? {}) as { post_type?: string; campos?: CampoMapeado[]; categorias?: CategoriaMapeada[] })
             : undefined;
@@ -1001,9 +937,7 @@ export default function ReceitasProntas({ connectionId, motor, canWrite }: Props
             : undefined;
           const postType = fixosWordpress?.post_type ?? "";
           // O editor é a fonte da verdade dos campos em edição; quando ele não
-          // está na mão (ex.: recarregou a tela no meio da edição), ele é
-          // reconstruído a partir dos "fixos" salvos — um formulário vazio
-          // faria a pessoa salvar o mapeamento apagado sem querer.
+          // está na mão (ex.:
           const editorDaInstancia =
             editandoEsta && ehWordpress ? (editor ?? editorDoWordpress(inst.fixos)) : null;
           const editorDaInstanciaTabelaDireta =

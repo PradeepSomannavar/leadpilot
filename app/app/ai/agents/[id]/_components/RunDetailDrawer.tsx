@@ -1,10 +1,5 @@
 "use client";
-/**
- * RunDetailDrawer — Sheet com trace completo de um run (S-13.12).
- *
- * Reusa RunTrace. Quando o run tem conversation_id, mostra link "Ver conversa"
- * (best-effort — pode 404 se a conversa foi anonimizada/redacted).
- */
+/** RunDetailDrawer — Sheet com trace completo de um run (S-13.12). */
 import * as React from "react";
 import Link from "next/link";
 

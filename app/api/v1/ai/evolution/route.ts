@@ -1,20 +1,4 @@
-/**
- * GET /api/v1/ai/evolution — o Painel de Evolução da IA (Fase 4 do Harness).
- *
- * Lê o que as fases 0-3 depositaram — memória da org, propostas aplicadas do
- * flywheel, skills instaladas e ativadas, decisões de roteamento, buscas de
- * conhecimento, transições do funil e custo — e devolve tudo agregado.
- *
- * Auth: sessão por cookie, papel manager+. `organization_id` sai do JWT.
- * Usamos o client com escopo de usuário para a RLS valer; o filtro explícito de
- * `organization_id` é defesa em profundidade exigida pela convenção do repo.
- *
- * Só há busca de dados aqui — a agregação mora em `lib/ai/evolution/aggregate.ts`
- * (pura e testável). Duas armadilhas do transporte são responsabilidade DESTE
- * arquivo, e estão marcadas onde acontecem: o client PostgREST (não um pool `pg`
- * cru, que entregaria `timestamptz` como `Date` e quebraria o `.slice(0, 10)` do
- * agregador) e a coerção de `numeric` para `number`.
- */
+/** GET /api/v1/ai/evolution — o Painel de Evolução da IA (Fase 4 do Harness). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -79,9 +63,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   /**
    * Uma fonte fora do ar não pode apagar o painel inteiro: o bloco dela aparece
-   * zerado e os outros continuam contando a história. Log com `requestId` e nome
-   * da tabela — sem os dois, a fonte muda vira um bloco zerado indistinguível de
-   * "não aconteceu nada".
+   * zerado e os outros continuam contando a história.
    */
   function fonteFalhou(tabela: string, error: { message: string }): void {
     console.warn(`[ai-evolution] leitura de ${tabela} falhou`, {
@@ -91,12 +73,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
 
-  /**
-   * Base de TODA leitura: a org do JWT e a MESMA janela que vai em `input.range`.
-   * O agregador monta as séries diárias sobre os dias do range mas conta os totais
-   * sobre o que receber — linha fora da janela sumiria do gráfico e continuaria no
-   * card, duas respostas diferentes para a mesma pergunta na mesma tela.
-   */
+  /** Base de TODA leitura: a org do JWT e a MESMA janela que vai em `input.range`. */
   function janela(tabela: string, colunas: string, colunaData: string, apenasContagem = false) {
     return supabase
       .from(tabela)
@@ -108,11 +85,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   async function ler<T>(tabela: string, colunas: string, colunaData: string): Promise<T[]> {
     // `order` antes do `limit`: sem ele, QUAIS linhas voltam ao bater o teto é
-    // indefinido — as séries diárias viram amostra arbitrária e o custo
-    // sub-relata, tudo com cara de número exato. Ordenar pela mesma coluna que já
-    // está no predicado sai de graça nas duas tabelas quentes
-    // (`idx_llm_calls_org_time`, `idx_ai_router_decisions_org_created`); nas
-    // outras o volume é pequeno.
+    // indefinido — as séries diárias viram amostra arbitrária e o custo …
     const { data, error } = await janela(tabela, colunas, colunaData)
       .order(colunaData, { ascending: true })
       .limit(ROW_CAP);
@@ -121,9 +94,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       return [];
     }
     const rows = (data ?? []) as T[];
-    // Teto batido: o painel está mostrando um RECORTE, não o período. Reaproveita
-    // o canal de aviso em vez de calar — número truncado sem sinal é pior que
-    // bloco zerado, porque parece completo.
+    // Teto batido: o painel está mostrando um RECORTE, não o período.
     if (rows.length === ROW_CAP) {
       fonteFalhou(tabela, { message: `row cap of ${ROW_CAP} reached — period truncated` });
     }
@@ -166,9 +137,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       "applied_at",
     ),
     // Skills instaladas no período: os ponteiros da PRÓPRIA org (o catálogo de
-    // plataforma tem `organization_id` nulo e não é instalação do tenant — o
-    // filtro de org já o exclui). A tabela não tem `created_at`; `updated_at` É o
-    // momento em que o ponteiro se moveu, ou seja, a instalação/atualização.
+    // plataforma tem `organization_id` nulo e não é instalação do tenant — o …
     ler<{ updated_at: string; name: string }>("skill_pointers", "updated_at, name", "updated_at"),
     ler<{ created_at: string; skill_name: string }>("skill_activations", "created_at, skill_name", "created_at"),
     // `router_id` vai junto: nulo é o turno de um número SEM roteador (#4340),
@@ -187,16 +156,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     ler<{ cost_cents: number | null }>("llm_calls", "cost_cents", "created_at"),
     contar("messages", "created_at", ["direction", "inbound"]),
     // ⚠️ DUAS FONTES DE HANDOFF, DE PROPÓSITO — não "simplifique" para uma.
-    // Há dois runtimes no repo e cada um registra o handoff no seu lugar:
-    //   • agent-engine (canônico desde a Fase 0, o mesmo que produz as outras
-    //     fontes deste painel) grava `agent_inbox_items(kind='handoff')` e NÃO
-    //     escreve em `event_log` — ver `lib/agent-engine/agent/human-handoff.ts`;
-    //   • runtime nativo antigo emite `event_log('ai.handoff_triggered')` — ver
-    //     `lib/ai/handoff/orchestrator.ts` e `lib/mcp/tools/handoff.ts`.
-    // Contar só o `event_log` daria 0% de handoff para todo tenant no agent-engine
-    // — "sua IA nunca precisa de ajuda", a mentira mais lisonjeira que este painel
-    // poderia contar. Somar não duplica: um turno passa por um runtime OU pelo
-    // outro, nunca pelos dois.
     contar("agent_inbox_items", "created_at", ["kind", "handoff"]),
     contar("event_log", "created_at", ["event_type", "ai.handoff_triggered"]),
     // Mapeamento declarado do funil: quais passos do agente cada pipeline recebe.
@@ -234,8 +193,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     knowledgeSearches,
     stageTransitions,
     // ⚠️ COERÇÃO OBRIGATÓRIA. `cost_cents` é `numeric`, e o agregador repassa este
-    // total sem tocar nele. Se uma linha vier como string, `acc + '12.5'` concatena
-    // em silêncio e o card mostra texto (ou NaN) — nunca um erro.
+    // total sem tocar nele.
     costCents: llmCalls.reduce((acc, c) => acc + Number(c.cost_cents ?? 0), 0),
     inboundCount,
     handoffCount: handoffInbox + handoffEvents,

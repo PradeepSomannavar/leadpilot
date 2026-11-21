@@ -1,16 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/knowledge/sources/:id/reindex
- *
- * Emite `knowledge_source.updated` para o worker re-processar a fonte.
- * Não persiste estado transitório — o schema só aceita
- * `last_index_status IN (NULL, 'failed', 'partial')`. O "queued" é puramente
- * client-side via mutation.isPending; o worker eventualmente atualiza
- * `last_indexed_at` / `chunks_count` / `last_index_status`.
- *
- * Auth: cookie session, role >= manager.
- * organization_id é resolvido do JWT — nunca do body/path.
- */
+/** POST /api/v1/ai/knowledge/sources/:id/reindex */
 
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

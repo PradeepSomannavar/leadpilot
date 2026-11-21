@@ -10,30 +10,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/v1/contacts/cep?cep=01310100
- *
- * CEP → logradouro, bairro, cidade e UF para a tela PREENCHER os campos do
- * endereço da pessoa física (#3494). Não grava nada, não toca no banco e não
- * devolve dado de contato: é a mesma consulta pública de CEP que a BrasilAPI
- * serve, feita pelo servidor por causa do `User-Agent` que a borda dela exige
- * (`lib/brasil-api/client.ts`) e para não expor a origem do navegador.
- *
- * ─── Papel ──────────────────────────────────────────────────────────────────
- *
- * `agent`, o MESMO piso de quem cria e edita contato (`POST /api/v1/contacts`,
- * `PATCH /api/v1/contacts/[id]`). O lookup de CNPJ pede `manager` porque lá
- * quem cria empresa é manager; aqui o cadastro de pessoa é rotina de
- * atendimento, e exigir mais fecharia o recurso justamente para quem cadastra.
- *
- * ─── CEP inválido não é erro de servidor ────────────────────────────────────
- *
- * 7 dígitos, letras ou campo vazio saem como 422 `validation_failed` ANTES de
- * qualquer chamada externa. Mas a tela não trata isso como impedimento para
- * salvar: o CEP é texto livre no schema (o produto atende fora do Brasil), e o
- * que a pessoa digitou é gravado como está. Este 422 é só a resposta da
- * CONSULTA — nunca a da gravação.
- */
+/** GET /api/v1/contacts/cep?cep=01310100 */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "contacts" });

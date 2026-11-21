@@ -76,8 +76,7 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
   } catch (erro) {
     const motivo = motivoDaFalha(erro);
     // O `catch` daqui era SEM NOME, e a causa morria nesta linha. Registrar é
-    // metade do conserto: a outra metade é a frase, que antes mandava conferir
-    // a publicação do agente mesmo quando o problema era outro.
+    // metade do conserto:
     logger.error("[draft-reply] não foi possível gerar a sugestão", {
       requestId,
       organizationId: c.auth.org.orgId,

@@ -1,8 +1,6 @@
 /**
  * GET /api/v1/conversations/[id]/retention — vetos recentes da cadeia before_send
- * para o contato desta conversa (Operação Visível F2-i). Read-only, RLS-scoped
- * (client de sessão): responde POR QUE a resposta do assistente foi retida, com o
- * contexto dos knobs efetivos do número para a UI compor a copy leiga.
+ * para o contato desta conversa (Operação Visível F2-i).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -100,15 +98,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   ]);
 
   // O MESMO fuso que o motor usa para decidir (`fusoDaJanela`): override do
-  // canal → fuso da organização → padrão. Antes esta rota caía direto em São
-  // Paulo e o aviso dizia "fora da janela" com a hora de outra cidade.
-  //
-  // AGORA o par de horas depende do TIPO do envio retido (#2112): `before_send_traces`
-  // grava `tipo_envio` (`resposta` × `disparo`, migration 0535) e cada veto é
-  // julgado pela janela que o MOTOR usaria para aquele tipo — `resposta_*` para
-  // resposta (#1984, herança coluna a coluna de `effectiveKnobs`), `window_*`
-  // para disparo/follow-up. Antes TODO veto era tratado como resposta, e um
-  // disparo retido às 3h era "resolvido" ou "segurado" pela janela errada.
+  // canal → fuso da organização → padrão.
   const respostaStartHour =
     knobs?.resposta_start_hour ?? knobs?.window_start_hour ?? PACING_DEFAULTS.respostaStartHour;
   const respostaEndHour =
@@ -119,8 +109,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const allowSunday = knobs?.allow_sunday ?? PACING_DEFAULTS.allowSunday;
 
   // Os knobs EFETIVOS do motor para os dois pares: `janelaDeEnvioAberta` lê
-  // `window*` quando `resposta=false` e `resposta*` quando `true`, então os dois
-  // pares vão preenchidos e o terceiro argumento escolhe qual vale.
+  // `window*` quando `resposta=false` e `resposta*` quando `true`, então os dois …
   const knobsEfetivos = {
     ...PACING_DEFAULTS,
     windowStartHour: disparoStartHour,
@@ -136,11 +125,6 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tr.tipo_envio === "disparo" ? "disparo" : "resposta";
 
   // O aviso diz o estado de AGORA, não o histórico:
-  //   - retenção seguida de uma resposta que saiu já foi resolvida;
-  //   - "fora da janela" com a janela ABERTA agora é mentira — o próximo turno
-  //     reavalia com a janela aberta.
-  // Cada trace é comparado com a janela do SEU tipo: a resposta aberta não
-  // resolve um disparo retido, nem o contrário.
   const agora = new Date();
   const saiuDepoisEm = (ultimaSaida as { created_at?: string } | null)?.created_at ?? null;
   const janelaAbertaAgora = (tipo: TipoDeEnvio): boolean =>
@@ -151,9 +135,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
 
   // O contexto que a tela usa para compor a copy nomeia a janela do envio que
-  // ela está explicando — a do TIPO do veto mais recente, não sempre a de
-  // resposta. Sem retenção vigente o contexto é o de resposta (o da tela não é
-  // renderizado nesse caso).
+  // ela está explicando — a do TIPO do veto mais recente, não sempre a de …
   const tipoDoAviso = vigentes[0] !== undefined ? tipoDoTrace(vigentes[0]) : "resposta";
   const context = {
     window_start_hour: tipoDoAviso === "disparo" ? disparoStartHour : respostaStartHour,

@@ -1,38 +1,4 @@
-/**
- * GET /api/v1/leads/[id]/eventos — o que o BANCO registrou deste negócio:
- * as últimas linhas de `event_log` dos três tipos que viram aviso dentro do
- * app (`lead.assigned`, `lead.won`, `lead.lost`), reduzidas ao que a decisão
- * usa (issue #3224).
- *
- * ═══ Por que esta rota existe ═══
- *
- * O aviso dentro do app (#3183) compara o evento do Realtime com o último
- * estado que a ABA viu daquele negócio, porque o `old` vem só com a chave
- * primária (nenhuma tabela tem `REPLICA IDENTITY FULL`). Sem histórico — o
- * negócio parado, a aba logo após recarregar, a reatribuição A→B em que B só
- * enxerga o negócio quando já é dele — o aviso ficava calado (#3224). Quem tem
- * a resposta é o gatilho `fn_emit_event_on_lead_change`, que grava estes
- * eventos comparando OLD e NEW na MESMA transação do UPDATE: o consumidor
- * (`hooks/notifications/useCrmAlerts.ts`) pergunta aqui quando a memória não
- * alcança.
- *
- * ═══ Por que o client da SESSÃO, e com que cerca ═══
- *
- * A EXISTÊNCIA e a visibilidade do negócio são conferidas com o client da
- * sessão: a RLS de `crm_leads` (`fn_can_view_lead`) esconde de quem não pode
- * ver, e quem não enxerga recebe 404 sem aprender nada — inclusive se o
- * negócio pertence a outra organização. Só então os eventos são lidos, e a
- * leitura filtra `organization_id` da organização ATIVA da sessão (fonte
- * confiável, o cookie — nunca input): um usuário em duas organizações leria
- * as duas pela RLS (`event_log_select` deixa o membro ler a org inteira), e o
- * evento da outra org não pode virar aviso desta. É a mesma regra documentada
- * em `app/api/v1/ai/operator-metrics/route.ts`.
- *
- * Sem nenhuma migration: a rota só LÊ. `REPLICA IDENTITY` e schema seguem
- * intocados, como a issue pede.
- *
- * Read-only ⇒ sem audit (mesma regra das rotas irmãs de leitura).
- */
+/** GET /api/v1/leads/[id]/eventos — o que o BANCO registrou deste negócio: */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

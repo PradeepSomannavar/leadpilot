@@ -1,25 +1,4 @@
-/**
- * POST /api/v1/admin/tenants/[id]/delete — exclusão DEFINITIVA de um tenant.
- *
- * Irreversível, e por isso cercada dos dois lados:
- *
- *  - aqui: admin da plataforma com escopo `full` e MFA de sessão; a organização
- *    precisa estar SUSPENSA, e não por cobrança (409
- *    `exclusao_com_cobranca_pendente`); o corpo traz o slug digitado como
- *    confirmação e o motivo (vai para a lápide da auditoria);
- *  - no banco (`fn_excluir_organizacao`, migration 0614): as mesmas três
- *    condições conferidas de novo, dentro da transação.
- *
- * O procedimento inteiro — ler as credenciais, a transação, desligar canais e
- * integrações só depois do commit, o Storage, os logins que ficaram sem
- * organização — mora em
- * `lib/tenants/exclusao.ts`. Esta rota só autoriza e traduz.
- *
- * O 500 diz "nada foi apagado" só quando é verdade — erro antes do commit ou
- * do próprio Postgres. Interrompida depois do commit (ou com a resposta da
- * transação perdida) é outra frase: tente de novo, que a nova tentativa
- * retoma a limpeza a partir da lápide.
- */
+/** POST /api/v1/admin/tenants/[id]/delete — exclusão DEFINITIVA de um tenant. */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";

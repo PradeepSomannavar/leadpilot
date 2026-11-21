@@ -1,10 +1,6 @@
 /**
  * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Gerar link de
- * pagamento" (spec da cobrança do revendedor §7g, D-15). O dono gera o link que
- * manda à empresa: as mesmas três fases do "Assinar" dela
- * (`lib/cobranca/checkout.ts`), com a org do PATH e o e-mail do admin mais
- * antigo da empresa — nunca o do dono, que ficaria gravado no cliente do provedor.
- * Fatura já aberta no provedor não é recusa aqui: o dono quer o link, e é ele.
+ * pagamento" (spec da cobrança do revendedor §7g, D-15).
  */
 import { randomUUID } from "node:crypto";
 

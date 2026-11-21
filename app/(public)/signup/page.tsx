@@ -19,25 +19,7 @@ export const generateMetadata = () => tituloDaTelaPublica((t) => t("Create accou
 
 /**
  * Aceita `?invite=<token>`: é o caminho de quem foi convidado e ainda não tem
- * conta. Sem isso, essa pessoa criava uma conta comum, e o provisionamento —
- * sem encontrar vínculo nenhum — abria uma organização e a tornava admin dela.
- *
- * O token só é lido aqui para MONTAR a tela (esconder o nome da empresa, travar
- * o e-mail). Quem decide o que ele vale é o servidor, duas vezes: ao criar a
- * conta e ao confirmar o e-mail.
- *
- * ── A recusa por política (migration 0233) ──────────────────────────────────
- *
- * Quando a instalação está em `so_convite`, esta tela RECUSA em vez de mostrar
- * o formulário — mas só nesse modo, e só sem convite válido. Ela é a SUPERFÍCIE
- * da recusa, nunca a autoridade: `signUp()` e `/auth/confirm` recusam por conta
- * própria, porque esta tela é adulterável e a server action é chamável direto.
- *
- * Por que uma tela e não um 403 do proxy: um 403 cru não tem marca, não tem
- * idioma e não tem saída — é o `return` mudo que o invariante 6(c) do Sistema
- * Vivo proíbe, e é péssima primeira impressão de um produto que se vende pela
- * instalação. Medido: a regra de nginx que fazia isso numa instalação real
- * barrou junto o `/signup?invite=…`, porque proxy não sabe o que é um convite.
+ * conta.
  */
 export default async function SignupPage({
   searchParams,
@@ -57,15 +39,9 @@ export default async function SignupPage({
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
   const t = (texto: string) => traduzir(texto, idioma);
-  // O nome da marca vem do resolvedor que LÊ O BANCO (`marcaDaSaida`: banco
-  // acima do `.env`, e nunca lança) — `branding()` só veria a semente do `.env`,
-  // e o convite não muda isso (#2511, mesmo defeito das páginas `/legal`).
+  // O nome da marca vem do resolvedor que LÊ O BANCO (`marcaDaSaida`:
   const marca = await marcaDaSaida(null);
-  // Com plano oferecido, o seletor aparece. O Google não leva a escolha: ele
-  // some enquanto não há plano padrão — o gatilho recusaria a empresa —, e com
-  // padrão a empresa dele nasce no padrão. Sem plano nenhum, nasce isenta e o
-  // Google fica (doc 146, opção B). O critério é o de `lib/cobranca/cadastro.ts`,
-  // o mesmo do gatilho. Leitura que falha não esconde nada: quem recusa é a action.
+  // Com plano oferecido, o seletor aparece. O Google não leva a escolha:
   const cadastro = convite ? null : await lerCadastroNaTela(createAdminClient());
   // Migration 9332: o link escolhe a moeda (`?moeda=`, ou a do `?plano=`), e o
   // seletor mostra só os planos nela. Sem pedido, a lista inteira, como sempre.

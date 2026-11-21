@@ -31,9 +31,7 @@ export function VendaPeloCanal({
   idioma: Idioma;
   /**
    * Alguma conexão da organização devolve a venda pela conversa? `false` só
-   * quando a lista de canais foi lida e nenhum serve (QR Code, API oficial
-   * direta): sem canal a chave não aciona nada. Se a leitura falhou, quem chama
-   * passa `true` — esconder a chave por erro de leitura seria o defeito oposto.
+   * quando a lista de canais foi lida e nenhum serve (QR Code, API oficial …
    */
   temCanalQueEnvia?: boolean;
 }) {

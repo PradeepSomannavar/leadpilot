@@ -1,12 +1,5 @@
 "use client";
-/**
- * O formulário da tela de distribuição de atendimento (issue #144).
- *
- * A cópia é a parte que importa aqui, não o layout: quem instala este produto
- * numa VPS não sabe o que é "round robin" nem "visibility mode". Cada opção diz
- * o que ACONTECE com o cliente e com o atendente, e cada modo tem a sua
- * consequência escrita — inclusive a ruim.
- */
+/** O formulário da tela de distribuição de atendimento (issue #144). */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -40,9 +33,7 @@ export interface AtendimentoConfig {
 
 /**
  * A cópia dos modos de distribuição. Exportada porque a tela por número
- * (`_channels-form.tsx`, issue #2331) precisa dos MESMOS rótulos: o modo do
- * número é o mesmo conjunto, e o dono do negócio tem que ler a mesma frase nos
- * dois lugares.
+ * (`_channels-form.tsx`, issue #2331) precisa dos MESMOS rótulos:
  */
 export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
   manual: {
@@ -62,32 +53,7 @@ export const MODO_COPY: Record<RoutingMode, { titulo: string; corpo: string }> =
   },
 };
 
-/**
- * O TEXTO DIZ O QUE O MODO ESCONDE **E** O QUE ELE NÃO ESCONDE (issue #4381).
- *
- * Medido no banco (baseline + RLS) com o papel `agent`, uma organização por
- * modo, quatro linhas por tabela:
- *
- *   · `all`                   — vê conversa, negócio, contato e tarefa de todos;
- *   · `own_and_unassigned`    — conversas e negócios PRÓPRIOS + os sem dono; os
- *                               do colega ficam fora;
- *   · `own`                   — só conversas e negócios próprios, nem a fila;
- *   · `contacts` nos três     — a leitura é por ORGANIZAÇÃO
- *                               (`tenant_isolation_contacts_read`), então a
- *                               lista inteira continua visível, inclusive a do
- *                               cliente que está na carteira de um colega;
- *   · agenda e tarefas        — eixo PRÓPRIO (opção "Atendentes podem mexer na
- *                               agenda dos colegas", ligada por padrão): no
- *                               padrão o atendente continua vendo as da equipe
- *                               nos três modos. Por isso o texto abaixo fala de
- *                               conversas e negócios, e não promete recorte em
- *                               agenda/tarefas.
- *
- * Era a linha de `contacts` que faltava: o texto antigo prometia "vê apenas o que
- * foi direcionado a ele" sem ressalva, e quem lia concluía que ver Contatos era
- * falha de permissão. Esconder contatos por RLS é decisão de produto (issue
- * #4381, saída 2), não deste texto.
- */
+/** O TEXTO DIZ O QUE O MODO ESCONDE **E** O QUE ELE NÃO ESCONDE (issue #4381). */
 const VISIBILIDADE_COPY: Record<VisibilityMode, { titulo: string; corpo: string }> = {
   all: {
     titulo: "Everyone sees everything",
@@ -172,8 +138,7 @@ export function AtendimentoForm({
 
   /**
    * O aviso que evita o pior par de escolhas. Não é decoração: "só os seus" com
-   * distribuição manual significa que ninguém enxerga a fila para pegar, então
-   * nada é atendido — e a tela de todo mundo fica vazia sem explicação.
+   * distribuição manual significa que ninguém enxerga a fila para pegar, então …
    */
   const combinacaoMorta = form.visibility_mode === "own" && form.mode === "manual";
 

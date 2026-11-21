@@ -1,15 +1,5 @@
 "use client";
-/**
- * OS LANÇAMENTOS QUE SE REPETEM.
- *
- * Aluguel, internet, contador. Sem isto a saída era lançar à mão todo mês — a
- * que se esquece em fevereiro e faz o relatório do mês parecer melhor do que foi.
- *
- * ⚠️ A TELA DIZ QUE NASCE PENDENTE, e não é detalhe de implementação: quem
- * cadastra um aluguel precisa saber que o sistema vai abrir a conta a pagar, não
- * dar a conta por paga. Sem essa frase, o saldo do mês pareceria errado e a
- * pessoa desconfiaria do número, que é pior do que desconfiar da frase.
- */
+/** OS LANÇAMENTOS QUE SE REPETEM. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -66,10 +56,7 @@ export function Recorrencias({
   };
 
   // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
-  // é mil e trezentos. A `currency` gravada na recorrência (e na conta do
-  // catálogo) é resolvida no SERVIDOR por `moedaDaOrganizacao` desde o #3379 —
-  // este leitor lê a mesma coluna (`organizations.currency`) para escrever o
-  // número na mesma unidade em que ele será gravado.
+  // é mil e trezentos.
   const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
   const cents = parseReaisToCents(valor, moeda);
   const diaNumero = Number(dia);

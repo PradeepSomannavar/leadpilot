@@ -1,12 +1,4 @@
-/**
- * A APARÊNCIA DA PRIORIDADE, num lugar só.
- *
- * A lista e o quadro mostram o mesmo selo para a mesma prioridade. Duas cópias
- * da tabela de cores divergem na primeira mudança — e a divergência aqui seria
- * muda: a mesma tarefa "urgente" sairia vermelha numa visão e cinza na outra.
- *
- * A cor é do TEMA, nunca um hex: ela tem de sobreviver ao claro e ao escuro.
- */
+/** A APARÊNCIA DA PRIORIDADE, num lugar só. */
 import type { PrioridadeDaTarefa, UrgenciaDoPrazo } from "@/lib/tarefas/tipos";
 
 export const COR_DA_PRIORIDADE: Record<PrioridadeDaTarefa, string> = {

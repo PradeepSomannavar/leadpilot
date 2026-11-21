@@ -12,52 +12,7 @@ import { sincronizarAvisoDePausa } from "@/lib/channels/central-de-pausa";
 
 export const dynamic = "force-dynamic";
 
-/**
- * AÇÃO EM LOTE da Central de Conexões (issue #2387).
- *
- * `PATCH /api/v1/channel-sessions/disabled` pausa (ou retoma) VÁRIOS canais numa
- * só requisição. A janela de manutenção do rodízio de números (#1330) virava N
- * cliques contra a rota unitária `PATCH …/[id]/disabled` — e um número esquecido
- * era um canal seguindo sozinho no meio dos outros parados.
- *
- * ─── O que é REAPROVEITADO, e por isso não há migration nova ─────────────────
- *
- * Nada de lógica nova de estado: o mesmo caminho da rota unitária, por linha —
- * a RPC `fn_definir_canal_desativado` (migration 0545), que troca só a chave
- * `metadata.disabled` sem sobrescrever o resto, e que já filtra
- * `archived_at is null` no próprio `UPDATE` (a garantia de que um canal excluído
- * nunca é "pausado às escondidas"). `lib/channels/desativado.ts` segue sendo a
- * única leitura do estado.
- *
- * ─── As três contagens, e por que o audit é POR CANAL ─────────────────────────
- *
- * - `alterados` — mudaram AGORA: uma chamada de RPC e UM audit por canal, com o
- *   autor (`actorUserId`) e o MESMO `requestId` da requisição: N eventos da mesma
- *   operação, cada um nomeando a linha que mudou. Um audit só com "N canais"
- *   perde o `resourceId`, que é o que a auditoria de suporte lê.
- * - `jaEstavam` — já no estado alvo: SEM RPC e SEM audit. É o que faz a ação
- *   idempotente: repetir "Pausar todas" não regrava nada nem enche o histórico
- *   de eventos que não representam mudança (critério 3 da issue).
- * - `arquivados` — `archived_at` preenchido = canal excluído: fora da operação,
- *   nem erro, sem RPC e sem audit (critério 2). Exclusão se desfaz na tela de
- *   exclusão, não por pausa.
- *
- * `falharam` traz OS IDS (nunca sucesso falso, critério 5): id que não existe
- * nesta organização, RPC que devolveu erro e canal que a corrida arquivou entre
- * a leitura e a escrita (RPC devolvendo 0) caem todos aqui, na ordem pedida.
- *
- * ─── Por que a resposta é 200 mesmo com falha parcial ─────────────────────────
- *
- * Cada linha é uma operação INDEPENDENTE das outras (uma RPC por id, sem
- * transação de lote): 500 esconderia os canais que mudaram e devolveria só o
- * vermelho. O corpo declara a conta inteira (`alterados`/`jaEstavam`/
- * `arquivados`/`falharam`) e é a TELA quem traduz `falharam` em aviso de erro —
- * `frasesDoLoteDePausa` nunca monta toast de sucesso com falha preenchida.
- *
- * Escopo: mesma régua da rota unitária — papel admin (`requireRole("admin")`),
- * suporte somente-leitura barrado antes do service role, e a leitura filtrada
- * pela `organization_id` da sessão (nunca pelo body).
- */
+/** AÇÃO EM LOTE da Central de Conexões (issue #2387). */
 
 /** Mesmo teto do lote de leads (`AT-06`): instalação típica tem dezenas. */
 export const MAX_LOTE = 50;
@@ -174,9 +129,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   for (const id of ids) if (!encontrados.has(id)) falharam.add(id);
 
   // Um item da Central POR canal que mudou (critério 5 da #2389) — a mesma
-  // conta do audit: N operações da mesma requisição, cada uma nomeando a linha
-  // que mudou. Um item "N canais" não leva quem resolve de volta ao canal
-  // certo, e o laço fecha sozinho em cada um.
+  // conta do audit:
   const autor = (auth.user.full_name ?? "").trim() || auth.user.email || auth.user.id;
   await Promise.all(
     alterados.map((canal) =>

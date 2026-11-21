@@ -5,18 +5,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { ajudaDoPapel } from "@/lib/ajuda/papel";
 
-/**
- * "O QUE O SEU PAPEL PODE FAZER" (issue #3567, fatia F2).
- *
- * Fica ACIMA do índice: a pessoa chega sabendo o que pode, e só então desce
- * para o atalho da tarefa. Sem papel resolvido (instalação sem vínculo, papel
- * de máquina ou papel desconhecido) o bloco simplesmente não renderiza — o
- * índice abaixo continua valendo.
- *
- * `destinos` é a MESMA lista que filtra o índice (`destinosDaInterface`): um
- * atalho só aparece se a porta existe no menu desta pessoa. Sem isso o bloco
- * ofereceria link para tela que a empresa escondeu.
- */
+/** "O QUE O SEU PAPEL PODE FAZER" (issue #3567, fatia F2). */
 export function BlocoDoPapel({
   papel,
   destinos,

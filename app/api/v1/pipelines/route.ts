@@ -1,10 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET /api/v1/pipelines — lista os funis da org ativa (nome + slug), RLS-scoped.
- * Existia só o handler interno (usado pelo MCP); expõe REST pro Select de
- * pipeline do CreateSourceDialog (feature Webhooks).
- *
- * POST /api/v1/pipelines — cria um funil COM as etapas com que ele nasce.
+ * Existia só o handler interno (usado pelo MCP);
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -119,9 +116,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     // quem criou. `lerFunis` vem ordenado.
     position: posicaoEntre(funis[funis.length - 1]?.position ?? null, null),
     // ⚠️ O PRIMEIRO FUNIL DA ORGANIZAÇÃO NASCE PADRÃO. Numa instalação onde o
-    // gatilho de seed não rodou, a org fica sem padrão nenhum — e todo lead
-    // criado sem funil escolhido não teria para onde ir. `uniq_..._org_default`
-    // é parcial, então só os ativos disputam esse lugar.
+    // gatilho de seed não rodou, a org fica sem padrão nenhum — e todo lead …
     is_default: funis.filter((f) => !f.is_archived).length === 0,
   };
 
@@ -143,12 +138,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .insert(etapasIniciais(orgId, pipelineId));
 
   // ⚠️ COMPENSAÇÃO, PORQUE SÃO DUAS ESCRITAS SEM TRANSAÇÃO. Um funil sem etapa é
-  // quadro morto: o board abre sem coluna nenhuma, não recebe negócio, e quem
-  // criou não tem como saber que aquilo nasceu quebrado. O funil recém-criado
-  // ainda não tem negócio, então `crm_leads_pipeline_id_fkey ON DELETE RESTRICT`
-  // não atrapalha o desfazimento. A alternativa correta-por-construção seria uma
-  // função SQL transacional — que custaria migration + apêndice no baseline para
-  // um caso que estas três linhas cobrem.
+  // quadro morto:
   if (etapasErr) {
     await supabase
       .from("crm_pipelines")

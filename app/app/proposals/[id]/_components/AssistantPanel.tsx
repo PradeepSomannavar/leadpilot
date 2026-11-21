@@ -44,9 +44,7 @@ export function AssistantPanel({
   } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   // N5 — checagem AO ABRIR (o campo já nasce desabilitado quando não há
-  // orçamento). `null` = ainda carregando ou a checagem falhou: nos dois
-  // casos o campo segue habilitado (falha aberta — a trava real continua
-  // sendo a do clique, `assistant/route.ts`).
+  // orçamento). `null` = ainda carregando ou a checagem falhou:
   const [orcamento, setOrcamento] = useState<{ disponivel: boolean; motivo: string | null } | null>(null);
 
   useEffect(() => {

@@ -39,15 +39,7 @@ function getMilestones(
 
 /**
  * O estado do último marco. `prazoPassou` chega calculado de `diasDeAtraso` —
- * ver `SlaTimeline`, abaixo —, e não de `isBefore(dueDate, now)`: `due_at` é o
- * INÍCIO do dia guardado, então o predicado antigo já dava o prazo por passado
- * às 21h da VÉSPERA (São Paulo), enquanto o resto da tela dizia "vence hoje".
- * Agora ele vira no mesmo instante que o selo `expired`.
- *
- * Na prática o ramo `isLast && prazoPassou` não é alcançado hoje: o último marco
- * (D+7 ou D+15 corridos) cai antes do prazo (7 ou 15 dias ÚTEIS), e o marco já
- * está "completed" quando o prazo passa — medido em 4.380 recebimentos de 2026
- * e 2027, zero alcançam o ramo, com o predicado antigo ou com este.
+ * ver `SlaTimeline`, abaixo —, e não de `isBefore(dueDate, now)`:
  */
 function milestoneStatus(
   milestoneDate: Date,

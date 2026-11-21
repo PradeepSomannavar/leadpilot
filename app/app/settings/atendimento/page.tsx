@@ -1,21 +1,4 @@
-/**
- * Configurações → Distribuição de atendimento (issue #144).
- *
- * A TELA QUE FALTAVA. O rodízio entre atendentes (`settings.routing.mode =
- * round_robin`, worker em `lib/routing/`) e a restrição de visibilidade por
- * atendente (`settings.visibility_mode`, RLS em `fn_can_view_lead` /
- * `fn_can_view_conversation`) existem inteiros no backend desde a fase G4/G5 —
- * e não havia UMA tela no produto que os ligasse. Medido antes de escrever:
- * nenhum arquivo de `app/` ou `components/` consumia `/api/v1/settings/routing`,
- * e `visibility_mode` só aparecia sendo LIDO em `app/app/layout.tsx`.
- *
- * Num produto self-host isso equivale a a feature não existir: a única forma de
- * ligar era `UPDATE` à mão no Postgres. É o anti-exemplo literal de "toda
- * configuração tem superfície" (`docs/doctrine/restricao-de-canal.md`).
- *
- * Gate = manager+, que é o que a matriz da spec 13 §4 dá para
- * "atendimento/routing" — a mesma linha cobre as duas chaves.
- */
+/** Configurações → Distribuição de atendimento (issue #144). */
 import { redirect } from "next/navigation";
 
 import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
@@ -80,20 +63,16 @@ export default async function AtendimentoSettingsPage() {
     por_agente: assinatura.porAgente,
   };
   // #2593 — a opção lida pela MESMA régua que o servidor aplica
-  // (`telefoneDeFichaVaziaLigado`): a tela não pode mostrar ligado o que o
-  // `proporDadoDoContato` lê como desligado.
+  // (`telefoneDeFichaVaziaLigado`):
   const telefoneDeFichaVazia = telefoneDeFichaVaziaLigado({ crm: settings.crm });
   // #3644 — as duas chaves da regra da venda, lidas pela MESMA régua que o
-  // nascimento do lead aplica (`regrasDeCliente`): a tela não pode mostrar
-  // ligado o que o roteamento lê como desligado.
+  // nascimento do lead aplica (`regrasDeCliente`):
   const venda = regrasDeCliente({ crm: settings.crm });
   // #4138 — a sugestão de duplicado pelo nome, lida pela MESMA régua que a rota
-  // da varredura aplica (`duplicadosPorNomeLigado`): a tela não pode dizer
-  // ligado o que a lista trata como desligado.
+  // da varredura aplica (`duplicadosPorNomeLigado`):
   const duplicadosPorNome = duplicadosPorNomeLigado({ crm: settings.crm });
   // #4023 — a pesquisa lida pela MESMA régua do encerramento
-  // (`lerOpcaoDaSatisfacao`), e o resultado pela MESMA função da rota
-  // `/api/v1/metrics/satisfacao`, com a varredura de vencidos antes.
+  // (`lerOpcaoDaSatisfacao`), e o resultado pela MESMA função da rota …
   const satisfacao = lerOpcaoDaSatisfacao(data?.settings);
   const admin = createAdminClient();
   let resumoDaPesquisa: ResumoDaSatisfacao | null = null;

@@ -1,38 +1,5 @@
 "use client";
-/**
- * "CONVERSAR SOBRE O CASO" — a consulta interna da equipe à IA que o abriu.
- *
- * ─── Três rótulos que são CONTRATO, não estética ───────────────────────────
- *
- * Dois e2e obrigatórios acham o painel de decisão (`CaseReplyPanel`) por
- * localizador frouxo: `page.locator("textarea").first()` e
- * `getByRole("button", { name: "Enviar", exact: true })`. Por isso, aqui:
- *
- *   1. o painel é montado DEPOIS da decisão no DOM (quem garante é o
- *      `CaseDetail`, e quem mede é `tests/unit/case-detail.test.tsx`);
- *   2. o botão chama "Perguntar" — nunca "Enviar";
- *   3. o placeholder é "Pergunte à IA sobre este caso…", distinto de
- *      "Escreva sua resposta para a IA..." do painel vizinho.
- *
- * Trocar qualquer um dos três deixa DOIS e2e vermelhos com um sintoma que não
- * aponta para cá — daí a guarda barata em `tests/unit/`.
- *
- * ─── Por que TEXTO PURO, e não markdown ───────────────────────────────────
- *
- * O corpo carrega, repetido pelo modelo, o que o CLIENTE escreveu. Não há
- * renderizador de markdown no projeto nem CSP global: interpretar
- * `![](https://x/?q=…)` faria o navegador de quem atende buscar aquela URL —
- * exfiltração pela tela de quem está decidindo o caso. `whitespace-pre-wrap`
- * dá a legibilidade sem abrir isso.
- *
- * ─── O que este painel DELIBERADAMENTE não tem ────────────────────────────
- *
- * · **"Copiar para a nota"** — fecharia o caminho cliente → chat → atendente →
- *   nota → cliente: a nota do humano vira instrução literal ao agente que fala
- *   com o cliente (`lib/agent-engine/agent/case-reply-turn.ts`).
- * · **"Ajudou / não ajudou"** — não existe consumidor para esse sinal. Controle
- *   que a tela oferece e o código ignora é pior que a ausência dele.
- */
+/** "CONVERSAR SOBRE O CASO" — a consulta interna da equipe à IA que o abriu. */
 import { useId, useState, type ReactNode } from "react";
 import { format, type Locale } from "date-fns";
 
@@ -51,26 +18,14 @@ import { cn } from "@/lib/utils";
 /** A rota exige 3 caracteres; o botão respeita o mesmo piso. */
 const MINIMO_DA_PERGUNTA = 3;
 
-/**
- * As perguntas prontas PREENCHEM o campo — nunca enviam.
- *
- * Cada envio é uma chamada paga na chave de quem instalou. Um clique acidental
- * numa sugestão que disparasse sozinha gastaria dinheiro sem ninguém ler a
- * pergunta antes.
- */
+/** As perguntas prontas PREENCHEM o campo — nunca enviam. */
 const SUGESTOES = [
   "Why didn't the AI resolve this on its own?",
   "What has the client already tried?",
   "What changes if I close this now?",
 ];
 
-/**
- * Por que quem responde não é o agente que abriu o caso.
- *
- * Tabela de módulo de propósito: é assim que o guarda de espanhol
- * (`tests/unit/i18n-espanhol-cobre-a-tela`) consegue resolver `t(TABELA[x])` e
- * cobrar tradução de cada motivo.
- */
+/** Por que quem responde não é o agente que abriu o caso. */
 const MOTIVO_DA_PERSONA = {
   sem_agente: "the agent was removed",
   arquivado: "the agent was archived",
@@ -93,12 +48,8 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
   const campoId = useId();
   const avisoId = useId();
 
-  // ─── A conversa é de outra pessoa ───────────────────────────────────────
-  //
   // A rota funde três recusas num 404 de propósito (um 403 confirmaria que o
-  // caso existe). Aqui o caso JÁ está na tela — a lista é lida por caminho
-  // privilegiado —, então o 404 do chat significa, na prática, que a conversa
-  // pertence a outra pessoa. A frase diz o gesto, não o mecanismo.
+  // caso existe).
   if (erroDaConsulta instanceof ApiError && erroDaConsulta.status === 404) {
     return (
       <Moldura t={t}>
@@ -281,8 +232,7 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
             onChange={(e) => setPergunta(e.target.value)}
             onKeyDown={(e) => {
               // A pergunta costuma ter duas frases: `Enter` sozinho quebra
-              // linha. Enviar no `Enter` transformaria a segunda frase numa
-              // segunda chamada paga.
+              // linha.
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
                 enviar();
@@ -335,19 +285,7 @@ function Moldura({ t, children }: { t: (s: string) => string; children: ReactNod
   );
 }
 
-/**
- * A espera, do lado da IA — pontos + a frase.
- *
- * A frase fica VISÍVEL, e não só para leitor de tela: três pontos sozinhos são
- * um idioma de aplicativo de mensagem, e quem usa este produto não é
- * necessariamente fluente nele. "A IA está lendo o caso…" também diz que a
- * espera tem causa, o que segura o segundo clique.
- *
- * `motion-reduce:animate-none` porque a animação é decorativa: para quem pediu
- * menos movimento, os pontos param e a frase continua contando tudo.
- * (`animate-pulse` é do Tailwind base — o plugin `tailwindcss-animate` NÃO está
- * instalado neste repo, e classes dele ficariam mudas.)
- */
+/** A espera, do lado da IA — pontos + a frase. */
 function Pensando({ t }: { t: (s: string) => string }) {
   return (
     <div className="flex items-center gap-2 self-start rounded-sm border-l-2 border-accent bg-accent-soft px-3 py-2">

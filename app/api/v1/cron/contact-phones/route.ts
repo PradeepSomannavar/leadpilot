@@ -1,38 +1,4 @@
-/**
- * contact-phones — descobre o telefone por trás da identidade opaca.
- *
- * ─── O problema ────────────────────────────────────────────────────────────
- *
- * O WhatsApp passou a identificar quem escreve por um id opaco em vez do
- * número. Medido numa instalação real: 52 de 54 contatos sem telefone. O
- * atendente abre a conversa e não sabe para quem está falando — e ligar, mandar
- * boleto ou conferir cadastro deixa de ser possível a partir do CRM.
- *
- * Escrever CONTINUA funcionando sem o número (o canal endereça pelo id opaco),
- * e é por isso que o defeito passa despercebido: nada quebra, só falta.
- *
- * ─── Por que um cron, e não na entrada ─────────────────────────────────────
- *
- * A tabela de tradução do canal é povoada por ATIVIDADE: nasce vazia e enche
- * conforme as conversas acontecem. Perguntar no webhook responderia "não sei"
- * para quase todo mundo, uma vez só, e nunca mais. Aqui a pergunta se repete —
- * e a resposta chega quando o canal aprender.
- *
- * ─── Duas regras herdadas do cron de fotos, e não por simetria ─────────────
- *
- * 1. `is_anonymized = false` é OBRIGATÓRIO, não filtro de eficiência. Sem ele,
- *    um contato anonimizado por pedido LGPD voltaria a ser varrido e o cron
- *    REESCREVERIA o telefone dele — reintroduzindo sozinho, periodicamente, o
- *    dado pessoal que acabara de ser apagado. Aparece também no UPDATE, e ali
- *    fecha uma corrida: entre selecionar o lote e gravar há I/O de rede por
- *    contato, e a anonimização em escopo de tenant percorre centenas enquanto
- *    isto roda.
- *
- * 2. Carimba MESMO sem resposta. Sem isso os mesmos primeiros N voltariam em
- *    toda rodada, para sempre, e os do fim da fila nunca seriam perguntados.
- *
- * Auth: Bearer INTERNAL_SECRET (fail-closed), igual aos demais crons.
- */
+/** contact-phones — descobre o telefone por trás da identidade opaca. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -55,14 +21,7 @@ export const dynamic = "force-dynamic";
 
 /** Contatos por invocação. Cada um é uma chamada de rede ao canal. */
 const SCAN_LIMIT = 40;
-/**
- * Revisita quem já foi perguntado a cada 3 dias.
- *
- * Não é "toda hora": a tabela do canal enche devagar, e insistir de minuto em
- * minuto gastaria chamada para receber o mesmo `null`. Também não é "nunca
- * mais": a resposta MUDA com o tempo, e um contato perguntado no dia em que a
- * tabela estava vazia merece nova chance.
- */
+/** Revisita quem já foi perguntado a cada 3 dias. */
 const RETRY_AFTER_DAYS = 3;
 
 interface ContactRow {
@@ -124,16 +83,6 @@ async function handle(req: NextRequest): Promise<Response> {
     };
 
     // A sessão DESTE contato — pela conversa dele, não uma qualquer da org.
-    //
-    // Medido em produção: com dois canais ligados, pegar "a primeira sessão
-    // WORKING da organização" escolheu a errada e os 40 contatos do lote caíram
-    // em "sem canal". Eles são de um canal; a sessão sorteada era do outro, que
-    // nem sabe traduzir identidade opaca. O vínculo certo está na conversa.
-    //
-    // As COLUNAS do ref vêm do seam, não escritas aqui: cada canal guarda o seu
-    // identificador numa coluna própria, e nomeá-la faria este cron saber com
-    // quem fala — o que o invariante 1 da doutrina proíbe, e o `lint:channels`
-    // reprovou na primeira versão deste arquivo.
     const { data: conversa } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
@@ -190,10 +139,7 @@ async function handle(req: NextRequest): Promise<Response> {
     if (phone && gravou) {
       resolvidos++;
       // (#3315) O cron acabou de tirar a ficha do vazio: `gravou` é o UPDATE ter
-      // casado UMA linha com `.is("phone_number", null)` no filtro — o MESMO
-      // critério dos outros caminhos. Emitir sem ele dispararia a regra do
-      // gatilho para quem já tinha número (e o `carimbar(null)` dos desfechos
-      // sem resposta não emite, porque não há telefone nenhum).
+      // casado UMA linha com `.is("phone_number", null)` no filtro — o MESMO …
       await emitirTelefoneGanho(admin, {
         organizationId: c.organization_id,
         contactId: c.id,

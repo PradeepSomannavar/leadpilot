@@ -27,8 +27,7 @@ const PERIODOS = [7, 30, 90] as const;
 
 /**
  * Marcador do ator: FORMA, nunca cor — os mesmos três desenhos do kanban e da
- * timeline. Preenchido = gente, anel = agente, tracejado = nem um nem outro.
- * Um quarto alfabeto nesta tela obrigaria a decorar dois.
+ * timeline.
  */
 function MarcadorDeAtor({ forma }: { forma: LinhaDeAtor["forma"] }) {
   return (
@@ -142,8 +141,7 @@ export function ActivityReportClient() {
 
       {total === 0 ? (
         // Zero é RESPOSTA, não erro: "ninguém mexeu em nada neste período" é
-        // exatamente o que o gestor precisa saber, e um gráfico de zeros diria
-        // a mesma coisa em silêncio.
+        // exatamente o que o gestor precisa saber, e um gráfico de zeros diria …
         <EmptyState
           icon={ClockCounterClockwise}
           headline={t("Nothing happened in this period")}
@@ -261,8 +259,7 @@ export function ActivityReportClient() {
               </ul>
               {truncado && (
                 // O corte é DITO. Sem esta frase, um período movimentado
-                // pareceria calmo — a lista terminaria e ninguém saberia que
-                // ela terminou antes do período.
+                // pareceria calmo — a lista terminaria e ninguém saberia que …
                 <p className="mt-3 text-xs text-muted-foreground" data-testid="aviso-de-corte">
                   {t("The list shows only the most recent ones.")} {t("In the period there was")} {total}{" "}
                   {t("events.")}

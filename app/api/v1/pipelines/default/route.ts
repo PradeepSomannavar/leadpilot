@@ -1,10 +1,6 @@
 /**
  * GET /api/v1/pipelines/default — pipeline padrão da org ativa (o primeiro
  * não-arquivado, se nenhum estiver marcado `is_default`), com estágios.
- *
- * Existe pra fluxos que precisam "de algum pipeline" sem exigir o role
- * `manager` da listagem completa (GET /api/v1/pipelines) — ex.: criar lead a
- * partir do painel do Inbox, onde quem atende é `agent`.
  */
 import { randomUUID } from "node:crypto";
 

@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * O formulário da conexão com o Google Ads.
- *
- * Diferente do irmão da Meta: não há campo de token. A credencial (refresh
- * token) chega pelo botão "Conectar com Google", que manda o admin para o
- * consentimento do Google (`/api/v1/plataformas-de-anuncio/google/connect`) —
- * esta tela só grava PARA ONDE reportar depois que a autorização já existe.
- */
+/** O formulário da conexão com o Google Ads. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -110,11 +103,7 @@ export function FormularioDeConversoesGoogle({
 
   /*
    * Sem as credenciais da INSTALAÇÃO, o botão não existe — mesmo quando a
-   * organização já conectou antes: sem elas o envio recusa toda venda
-   * (`conversions.ts`), e mostrar o formulário diria que está tudo de pé. O
-   * molde é o cartão da Agenda (`CartaoDaConexaoGoogle`): não é "você não
-   * pode", é "esta instalação ainda não tem", e quem lê pode repassar o que
-   * falta a quem instalou.
+   * organização já conectou antes:
    */
   if (!configurado) {
     return (

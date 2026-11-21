@@ -13,14 +13,7 @@ import type { PromptTemplate } from "@/lib/schemas/onboarding";
 import { cn } from "@/lib/utils";
 import { PROVEDOR_POR_ID } from "@/lib/ai/pontos/provedores";
 
-/**
- * O jeito de falar, não o "estilo de prompt".
- *
- * Os rótulos anteriores eram "Amigável (e-commerce)", "Profissional" e "Suporte
- * minimalista" — dois deles amarrados a loja virtual, num produto cuja maioria
- * de adopters roda em clínica, imobiliária e infoproduto. Os identificadores
- * continuam os mesmos porque já existem gravados; só a fala mudou.
- */
+/** O jeito de falar, não o "estilo de prompt". */
 /** "openrouter" no meio de uma frase é identificador vazando para a tela. */
 function provedorLegivel(id: string | null, t: (texto: string) => string): string {
   if (!id) return t("from the AI chosen for the installation");
@@ -234,8 +227,6 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
           </p>
           {chaveEmVerificacao ? (
             // A chave EXISTE, está gravada, e o que falta é o provedor confirmar.
-            // Dizer "não achei chave" aqui é falso — e manda a pessoa colar de
-            // novo o que ela acabou de colar (#1007).
             <p className="text-sm">
               {t("The key you pasted hasn't been confirmed by the provider yet.")}{" "}
               {t("Once it's confirmed, publish again — no need to paste another one.")}

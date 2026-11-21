@@ -1,14 +1,4 @@
-/**
- * Remover um item da comanda.
- *
- * ⚠️ ESTE É O ÚNICO DELETE DO MÓDULO, e ele é legítimo: um item de comanda
- * ABERTA ainda não virou nada. Não há lançamento, não há comissão, não há ponto
- * de fidelidade — a finalização é que cria os três. Tirar um item digitado
- * errado antes de fechar é correção, não reescrita do passado.
- *
- * Depois de finalizada, o caminho é o ESTORNO. O guard abaixo é o que separa os
- * dois casos, e sem ele o mesmo verbo apagaria história.
- */
+/** Remover um item da comanda. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -28,8 +18,7 @@ type Ctx = { params: Promise<{ id: string; itemId: string }> };
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -59,8 +48,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // `sale_id` no filtro além do `id`: sem ele, um itemId de OUTRA comanda da
-  // mesma organização seria apagado por esta rota, e a RLS não veria problema
-  // nenhum — as duas linhas pertencem ao mesmo tenant.
+  // mesma organização seria apagado por esta rota, e a RLS não veria problema …
   const { data, error } = await supabase
     .from("sale_items")
     .delete()

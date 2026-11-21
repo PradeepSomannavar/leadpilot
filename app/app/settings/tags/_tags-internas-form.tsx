@@ -3,31 +3,6 @@
 /**
  * AS DUAS LISTAS DE ETIQUETAS DE CONTATO NA TELA DE TAGS — interna (#2353) e da
  * EQUIPE (#3534).
- *
- * ─── Por que moram nesta tela, e não numa tela de "atendimento" ──────────────
- *
- * A pergunta que o operador faz aqui já é sobre ETIQUETA: "esta marca é de
- * contato interno?", "esta é da equipe?". A tela de Tags é a que arruma o
- * vocabulário — e as listas são vocabulário, só que o das etiquetas que dizem
- * "não é negócio" e "é time, mas continua sendo atendido".
- *
- * ─── Os dois significados, que o texto na tela tem de deixar claros ─────────
- *
- * A decisão é invisível no dia a dia, e as duas listas NÃO fazem a mesma coisa:
- *
- *   - interna → o contato não vira card E a IA não responde;
- *   - equipe  → o contato não vira card, mas a IA ATENDE; o que ele não tem é
- *               repasse automático por clima (nada de silenciar o sócio que
- *               testa o agente e cobra a resposta).
- *
- * Sem essa frase, quem marcasse o sócio na lista errada procuraria o card — ou
- * estranharia o agente parar de responder — e concluiria que o sistema falhou.
- *
- * ─── Um componente, dois destinos ───────────────────────────────────────────
- *
- * O formulário é o mesmo; o que muda é a chave gravada, a ação de servidor e o
- * texto. Duplicar a tela inteira para acrescentar a segunda lista faria as duas
- * divergirem na primeira correção de mensagem de erro.
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

@@ -1,12 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET  /api/v1/channel-sessions — lista os canais WhatsApp da org (do DB).
- *   Acessível a qualquer membro (usado pelo seletor do inbox e pela sidebar).
- * POST /api/v1/channel-sessions — conecta um NOVO número (cria a sessão com
- *   nome único e inicia no WAHA). Admin only.
- *
- * organization_id resolvido da sessão (cookie) — nunca do body.
- */
+/** GET /api/v1/channel-sessions — lista os canais WhatsApp da org (do DB). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -51,12 +44,6 @@ export async function GET(): Promise<Response> {
       .in("provider", [...PROVIDERS_DE_MENSAGEM]);
   // Canais arquivados sobrevivem só como âncora das FKs RESTRICT
   // (conversations/messages). Para o usuário eles foram excluídos.
-  //
-  // Tolerante à coluna ausente porque esta é a PRIMEIRA tela de quem já tem
-  // número ligado: num clone que subiu o código sem a migration 0106, o filtro
-  // devolveria 42703 → 500 → "Nenhum número conectado ainda", convidando o
-  // operador a parear de novo um número que já está no ar. Sem a coluna, nada
-  // está arquivado, e a lista sem o filtro é a lista certa (ver lib/channels/archived).
   const { data, error, schemaOutdated } = await queryTolerantToMissingArchived(
     () => base().is(ARCHIVED_AT, null).order("created_at", { ascending: true }),
     () => base().order("created_at", { ascending: true }),
@@ -71,10 +58,7 @@ export async function GET(): Promise<Response> {
 
 /**
  * Esta lista é de QUALQUER membro (seletor do inbox, barra lateral), e o
- * `metadata` do canal guarda configuração que não é de todo mundo — a lista de
- * números de teste da IA (`ai_test_phone_numbers`), que a própria rota
- * `ai-access` só mostra a quem pode editá-la, e o que mais entrar ali depois.
- * Daqui sai só o que a tela usa: `disabled` (o selo "Pausado", #2318).
+ * `metadata` do canal guarda configuração que não é de todo mundo — a lista de …
  */
 function semConfiguracaoInterna<T extends { metadata?: unknown }>(canal: T): T {
   const m = canal.metadata as Record<string, unknown> | null | undefined;

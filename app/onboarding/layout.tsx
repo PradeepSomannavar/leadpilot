@@ -21,8 +21,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   // Acompanhamento observa a organização incompleta no shell com saída explícita.
   if (user.support) redirect("/app/inbox");
   // Sem organização o onboarding não tem o que mostrar — mas mandar para
-  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá. A saída
-  // é a tela que CRIA a organização que falta.
+  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá.
   if (!activeOrg) redirect("/get-started");
 
   const { state, onboardedAt } = await loadOnboardingState(activeOrg.orgId);
@@ -41,15 +40,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
 
   const isDev = process.env.NODE_ENV !== "production";
   // Ícone pequeno de REFORÇO, nunca o logotipo completo: o nome já é escrito
-  // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica
-  // a marca em dois formatos ao mesmo tempo. `iconeDaAba` é a mesma resolução
-  // de `app/icon.tsx` — arquivo subido em Marca › ícone da aba, com fallback
-  // para o ladrilho desenhado quando não há upload.
-  //
-  // Sem ícone subido e sem marca própria, o `/icon` desenharia o símbolo do
-  // produto num PNG sempre claro. Aí vale o SVG inline, que acompanha o tema:
-  // a marca padrão não muda de cara. A condição é a MESMA de `app/icon.tsx`
-  // (`marcaDaSaida(null)`, banco acima do `.env`). Nenhuma das duas lança.
+  // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica …
   const linhaDaMarca = await marcaDaInstalacao();
   const iconeUrl = iconeDaAba(linhaDaMarca?.favicon_path, baseDoStorage());
   const marcaDoIcone = await marcaDaSaida(null);
@@ -68,8 +59,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
                 <SimboloDoProduto nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
               ) : (
                 // <img> em vez de next/image de propósito, mesmo motivo de
-                // `components/shell/Sidebar.tsx`: a URL vem de quem hospeda (banco),
-                // fora da allowlist de domínios fechada no build da imagem pré-buildada.
+                // `components/shell/Sidebar.tsx`:
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={iconeUrl}

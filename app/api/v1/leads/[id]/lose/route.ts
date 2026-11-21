@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/lose
- *
- * Closes a lead as lost (P-02). P-03 requires `lost_reason` (validated by Zod).
- * Moves the lead to the pipeline's `is_lost=true` stage; trigger
- * `fn_crm_lead_close_on_stage` sets status='lost' + closed_at.
- *
- * A regra vive em `lib/leads/encerramento.ts`, compartilhada com a capacidade de
- * encerramento da IA (IA 360 · wave 2). Duas implementações fariam a IA e o
- * humano fecharem negócio por critérios diferentes.
- */
+/** POST /api/v1/leads/[id]/lose */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

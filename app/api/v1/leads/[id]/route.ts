@@ -1,14 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PATCH /api/v1/leads/[id] — update lead (handler em ../_handler.ts).
- *
- * Aceita sessão de navegador OU token de servidor (`dsk_…` com `mcp:write`),
- * mesma dualidade de `/api/v1/messages`: a integração de monitoramento
- * processual (n8n consultando Escavador/Jusbrasil/Codilo/Judit) atualiza o
- * campo personalizado "Andamento atual" por aqui, sem navegador. A org nunca
- * vem do corpo — no ramo do token ela sai da linha do token
- * (`lib/api/auth-dual.ts`).
- */
+/** PATCH /api/v1/leads/[id] — update lead (handler em ../_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -26,27 +17,7 @@ import { updateLeadHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
-/**
- * GET /api/v1/leads/[id] — o negócio, como o banco o tem AGORA (#4151).
- *
- * ─── Por que esta rota nasceu com a página inteira ─────────────────────────
- *
- * A gaveta lê o lead do cache do quadro: qualquer escrita passa pelo quadro e o
- * cache acompanha. A PÁGINA do negócio não carrega o funil inteiro (é a leitura
- * cara que a aba Lista existe para não pagar; `useBoard` diz o porquê), então
- * ela não tem cache de onde tirar o `updated_at` de agora.
- *
- * E o `updated_at` não é detalhe: `.../move` é OCC (P-08) e recusa com 409
- * quando a régua enviada não é a vigente. Editar um campo e depois mudar a
- * etapa no mesmo minuto mandaria a régua de antes da edição — "modificado por
- * outro usuário" para a própria pessoa que acabou de editar. Esta leitura é a
- * que o `mover` da página faz antes de escrever, e é por isso que ela devolve a
- * LINHA INTEIRA (todas as colunas do lead), não um resumo — com a mesma
- * projeção de `source_metadata` que as rotas irmãs aplicam.
- *
- * `viewer` é o piso, como na lista do funil: ler um negócio é a mesma permissão
- * de abrir o quadro. Escrever continua sendo `agent`+ nas rotas de escrita.
- */
+/** GET /api/v1/leads/[id] — o negócio, como o banco o tem AGORA (#4151). */
 export async function GET(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },

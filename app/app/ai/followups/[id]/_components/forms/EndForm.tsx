@@ -24,9 +24,7 @@ type TipoDeFinalizacao = "nada" | "ia" | "skill" | "proximo_fluxo";
 
 /**
  * Rótulos LOCAIS de propósito: `ao_finalizar` é união de literais (discriminante
- * estrutural), não um enum de wire — o invariante de vocabulário não o cobra.
- * Passam por `t()` num `.map()`, que a varredura do i18n não enxerga: o
- * `EndForm.test.tsx` cobra a tradução de cada um.
+ * estrutural), não um enum de wire — o invariante de vocabulário não o cobra. …
  */
 export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: TipoDeFinalizacao; rotulo: string }> = [
   { valor: "nada", rotulo: "Nothing (just ends)" },
@@ -45,8 +43,7 @@ export function EndForm({
   onChange: (c: ConfigOf<"end">) => void;
   /**
    * No ROTEIRO o desfecho é do motor (concluído ou esgotado, PR 2), e o que
-   * vale escolher é o que acontece ao concluir. No FOLLOW-UP é o contrário: o
-   * resultado é escolha, e "ao concluir" não existe para o relógio.
+   * vale escolher é o que acontece ao concluir. No FOLLOW-UP é o contrário:
    */
   surface?: FollowupFlowSurface;
   /** O roteiro aberto — não se encadeia nele mesmo (o motor ignoraria calado). */

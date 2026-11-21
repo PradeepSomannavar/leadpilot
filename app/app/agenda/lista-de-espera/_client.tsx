@@ -1,10 +1,5 @@
 "use client";
-/**
- * A fila de encaixe: prazos da organização, inscrição e resposta à oferta.
- *
- * Os prazos nascem em branco de propósito (doc 208): não há valor sugerido, e o
- * recurso só liga depois de a organização escolher os três.
- */
+/** A fila de encaixe: prazos da organização, inscrição e resposta à oferta. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 

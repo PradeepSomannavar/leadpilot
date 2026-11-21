@@ -53,14 +53,7 @@ const DESFECHO_VARIANTE: Record<DesfechoDaCaptacao, "success" | "neutral" | "err
   recusado: "error",
 };
 
-/**
- * Data e hora ABSOLUTAS, não "há 3 horas".
- *
- * O resto da tela de Webhooks usa tempo relativo, e ali é o certo: "último
- * recebimento há 2 min" responde "está vivo?". Aqui a pergunta é outra — a
- * pessoa está conferindo se o lead que ela viu chegar às 14h07 é o mesmo que
- * está no funil, e relativo não casa com nada que ela tenha em mãos.
- */
+/** Data e hora ABSOLUTAS, não "há 3 horas". */
 function quando(iso: string, idioma: string): { data: string; hora: string } {
   const d = new Date(iso);
   return {
@@ -203,10 +196,7 @@ export function CapturasTab() {
         </div>
       ) : isError ? (
         // ERRO NÃO É LISTA VAZIA. A versão anterior mostrava "Ninguém preencheu
-        // seus formulários ainda" quando a CONSULTA falhou — a frase mais
-        // tranquilizadora possível para o estado em que a pessoa mais precisa
-        // saber que algo quebrou. Ela iria conferir a landing page em vez de
-        // recarregar a tela.
+        // seus formulários ainda" quando a CONSULTA falhou — a frase mais …
         <div className="flex justify-center pt-10">
           <Card className="max-w-md">
             <CardContent className="space-y-3 pt-6 text-center">
@@ -256,11 +246,6 @@ export function CapturasTab() {
                   const w = quando(row.received_at, tagDoIdioma);
                   return (
                     // A linha continua sendo `row` para quem usa leitor de tela:
-                    // um `role="button"` na <tr> a TIRA da tabela, e o leitor
-                    // deixa de anunciar "linha 3 de 12" e o cabeçalho de cada
-                    // célula — que é justamente o que torna uma tabela legível
-                    // sem enxergar. Quem carrega o papel de botão é a primeira
-                    // célula, que também é o alvo de teclado.
                     <TableRow key={row.id} className="cursor-pointer" onClick={() => setAberta(row)}>
                       <TableCell className="max-w-[220px] truncate font-medium">
                         <button

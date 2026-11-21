@@ -2,16 +2,6 @@
 /**
  * O aviso que explica, na TELA DO AGENTE, por que a IA publicada não responde
  * (#3976).
- *
- * A frase e o link são só a apresentação: quem decide se há aviso, e qual, é
- * `decidirAvisoDoModoDeTeste` (`lib/ai/elegibilidade/aviso-do-modo-de-teste.ts`).
- * Os dois consumidores — o cartão "Número conectado" do editor e a aba Teste —
- * passam pela mesma regra, para a tela não contar uma história e o gate outra.
- *
- * O LINK É POR PERMISSÃO: o painel que cadastra os números de teste exige
- * administrador (`GET/PATCH /api/v1/channel-sessions/[id]/ai-access` devolvem
- * 403 abaixo disso). Quem só pode ver o canal recebe o motivo e o caminho por
- * escrito, sem um link que termine em 403.
  */
 import Link from "next/link";
 

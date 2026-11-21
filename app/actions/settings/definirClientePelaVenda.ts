@@ -3,30 +3,6 @@
 /**
  * LIGAR E DESLIGAR "QUEM JÁ COMPROU VOLTA PELO FUNIL DE CLIENTES" — a opção por
  * organização da issue #3644, e a janela de pós-venda que anda junto.
- *
- * DESLIGADA (o padrão de toda organização, e de quem atualizar o produto): o
- * roteamento é exatamente o de antes — `first_service_at` com a regra da agenda
- * ligada. LIGADA: contato com negócio `won` e nenhum aberto conta como cliente,
- * e a conversa nova nasce no funil de clientes (`is_client_pipeline`), ou no
- * padrão quando a organização não marcou nenhum.
- *
- * `posVendaDias` (0–365, padrão 0) é a janela em que a conversa de quem acabou
- * de comprar não abre negócio nenhum — o "chegou certinho?" de dois dias depois.
- * Zero desliga a janela.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como as vizinhas
- * (`definirTelefoneDeFichaVazia`, `definirVendaPeloCanal`): pela sessão de um
- * admin de tenant, o UPDATE em `organizations` casa ZERO linhas e devolve
- * sucesso. O id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ⚠️ NÃO EXISTE RPC para estas chaves, e é por isso que a gravação é
- * ler-mesclar-gravar no jsonb: nenhuma migration acompanha a entrega (`settings`
- * é jsonb e a linha já existe para toda organização). `settings` é
- * COMPARTILHADO, então a mescla preserva as outras chaves — `crm.cliente_pela_agenda`,
- * `crm.internal_contact_tags`, `routing`, `visibility_mode`, `art15` e o resto.
- *
- * O gate é `admin`, o mesmo da chave da agenda: a decisão muda em que funil
- * nasce o negócio de quem já é cliente.
  */
 
 import { revalidatePath } from "next/cache";
@@ -117,8 +93,6 @@ export async function definirClientePelaVenda(
   });
 
   // Retrato do que ficou gravado, lido pela MESMA régua que o servidor aplica:
-  // se o jsonb antigo tivesse uma chave torta que a mescla não corrigiu, a tela
-  // não pode exibir "ligado" o que o nascimento do lead lê como desligado.
   const gravado = crmSettingsSchema.parse(novo.crm);
 
   revalidatePath("/app/settings/atendimento");

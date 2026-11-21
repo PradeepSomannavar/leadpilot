@@ -1,15 +1,4 @@
-/**
- * GET /api/v1/conversations/[id]/reply-address — para qual número a resposta sai (Spec 31, B4).
- *
- * `{ phone_number, via, has_extras, follows_last_inbound }`:
- * - `via: "ultima_recebida"` — a resposta volta pelo número da última mensagem
- *   recebida da conversa (canal que responde por ela, conversa individual, ficha com telefone extra);
- * - `via: "principal"` — o principal da ficha (ficha sem extra, grupo, outro canal,
- *   ou nenhuma mensagem recebida).
- *
- * Só leitura: papel `viewer` ou acima, sem `requireSupportWrite`. A organização vem
- * da sessão; a conversa e a ficha são lidas com o filtro de organização explícito.
- */
+/** GET /api/v1/conversations/[id]/reply-address — para qual número a resposta sai (Spec 31, B4). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -113,8 +102,7 @@ export async function GET(_req: NextRequest, ctx: Context): Promise<Response> {
     const digitos = casado[1];
     if (casado[2] !== "lid") {
       // Só vale o número que a ficha AINDA tem: logo depois de "Tornar principal", de uma
-      // fusão ou da remoção de um extra, a última mensagem pode ter vindo de um número que já
-      // saiu da ficha, e a tela não pode anunciar um telefone que a ficha não tem.
+      // fusão ou da remoção de um extra, a última mensagem pode ter vindo de um número que já …
       const dono = mesmoTelefoneNaLista(
         [principal.phone_number, ...extras.map((e) => e.phone_number)],
         `+${digitos}`,

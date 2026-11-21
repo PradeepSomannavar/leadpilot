@@ -16,32 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ArrowBendUpLeft, CaretDown } from "@/lib/ui/icons";
 
-/**
- * A VOLTA — o caminho de saída do wizard para quem tem outra organização.
- *
- * ═══ O defeito que isto fecha ═══
- *
- * `app/app/layout.tsx` manda para `/onboarding` toda organização ativa sem
- * `onboarded_at`. Trocar para uma organização recém-criada — pelo seletor no
- * topo, um clique — levava a pessoa para o wizard dela **e tirava o seletor da
- * tela junto**: o layout de `/app` sai inteiro da árvore, e com ele o
- * `TenantSwitcher`.
- *
- * O que sobrava no wizard, medido no snapshot de uma falha do CI: "Termos de
- * Uso", "Política de Privacidade" e um "Continuar" desabilitado. Três controles,
- * nenhum deles uma saída. Quem chegou ali por engano — foi convidado para uma
- * organização nova, trocou para ver o que era — perdia o caminho de volta para
- * a organização onde estava trabalhando, e a única saída real era limpar cookie
- * ou adivinhar a URL de logout.
- *
- * É o invariante "nenhuma demanda sem próximo passo" pelo avesso: a tela pede
- * seis passos de configuração de quem talvez só quisesse espiar, e não oferece
- * a porta de trás. Configurar continua sendo o caminho principal — este botão
- * não o atropela, fica ao lado dele no cabeçalho.
- *
- * A navegação completa após trocar reinicia cache e subscriptions. A guarda
- * visual fica na raiz e sobrevive ao refresh RSC disparado pelo cookie.
- */
+/** A VOLTA — o caminho de saída do wizard para quem tem outra organização. */
 export function OutrasOrganizacoes({
   outras,
 }: {
@@ -68,8 +43,7 @@ export function OutrasOrganizacoes({
     });
 
   // Uma organização só: a escolha já está feita, e um menu de um item é
-  // cerimônia. O rótulo diz PARA ONDE se vai, não "trocar" — quem está preso
-  // aqui quer o nome do lugar de onde veio.
+  // cerimônia.
   if (outras.length === 1) {
     const unica = outras[0]!;
     return (

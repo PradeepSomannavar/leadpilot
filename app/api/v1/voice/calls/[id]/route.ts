@@ -1,9 +1,4 @@
-/**
- * DELETE /api/v1/voice/calls/[id] — encerra uma chamada ativa (§5.3).
- * O fechamento definitivo de `voice_calls` (status/duration/end_reason) é
- * feito pela ponte de eventos do worker ao receber `call-ended` via SSE
- * (§4.2 da spec) — esta rota só pede pro WaCalls desligar.
- */
+/** DELETE /api/v1/voice/calls/[id] — encerra uma chamada ativa (§5.3). */
 import { randomUUID } from "node:crypto";
 
 import { noContent, fail } from "@/lib/api/wrappers";
@@ -41,12 +36,6 @@ export async function DELETE(
   if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // SÓ QUEM ESTÁ NA LINHA DESLIGA.
-  //
-  // `resolveVoiceCall` escopava só pela organização, e o efeito era que qualquer
-  // `agent` derrubava a ligação de qualquer colega — no meio da frase, sem
-  // rastro. Num escritório que compartilha um número isso é o botão vermelho do
-  // painel de outra pessoa. Chamada que ninguém assumiu não tem áudio de
-  // ninguém a cortar: o caminho dela é `/reject`.
   if (!podeEncerrar(call, user.id)) {
     return fail(
       "voice_call_not_yours",
@@ -57,13 +46,6 @@ export async function DELETE(
   }
 
   // LIGAÇÃO QUE JÁ ACABOU NÃO SE ENCERRA DE NOVO.
-  //
-  // `ended` só nasce do `call-ended` do próprio serviço de voz
-  // (`lib/wacalls/events-bridge.ts`), então não há áudio vivo a cortar. Medido
-  // em produção em 2026-09-15: o celular desligou, o painel ficou preso na tela,
-  // e o clique em encerrar 66 s depois gravou DOIS `voice.call_ended` atribuindo
-  // ao atendente o fim de uma ligação que o cliente tinha encerrado — o serviço
-  // de voz responde 204 para qualquer id. Sucesso idempotente, sem trilha falsa.
   if (call.status === "ended") {
     logger.info("voz: pedido de encerrar ligação já encerrada", {
       request_id: requestId,

@@ -2,13 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * /api/v1/settings/sons — os sons dos avisos da Central (a etapa que avisa e o
  * pedido de pessoa), escolhidos pela organização. Ver `lib/notifications/sons-da-org.ts`.
- *
- *   GET    — URL assinada (1 h) de cada som, para a campainha tocar. Qualquer membro.
- *   POST   — multipart `tipo` + `arquivo`. Manager ou acima. Substitui o anterior.
- *   DELETE — `?tipo=`. Manager ou acima. Volta ao bipe do produto.
- *
- * O tipo do arquivo é FAREJADO pelos bytes; o bucket é privado e só o
- * service_role lê e grava (migration 0441). Organização sempre da sessão.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -41,8 +34,7 @@ function ehTipo(v: unknown): v is TipoDeSom {
 
 /**
  * `null` quando a leitura FALHOU — e quem grava tem de parar aí. Tratar a falha
- * como `settings` vazio faria o update seguinte regravar o jsonb inteiro só com
- * `sons_de_aviso`, apagando toda a configuração da organização.
+ * como `settings` vazio faria o update seguinte regravar o jsonb inteiro só com …
  */
 async function lerConfiguracao(
   orgId: string,

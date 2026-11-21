@@ -1,19 +1,6 @@
 "use client";
 
-/**
- * A EVOLUÇÃO DOS GANHOS no Desempenho (issue #3024, fatia 1).
- *
- * A tela mostrava só número e tabela — dava para saber QUANTO, não PARA ONDE
- * ESTÁ INDO. Este painel entrega a TENDÊNCIA: um gráfico de linha com a
- * quantidade de ganhos por balde de tempo (dia, semana ou mês) e, logo abaixo,
- * no MESMO `Card`, a tabela desses mesmos baldes. Nenhum número que já estava
- * na tela é tocado: a série é um recorte novo, não uma segunda versão do que
- * os outros painéis dizem.
- *
- * O balde sem ganho APARECE com zero — a conta (`lib/metrics/serie-temporal`)
- * nasce dos baldes da janela, não dos dias com ganho, justamente para o vale
- * não sumir do gráfico. Aqui só se apresenta.
- */
+/** A EVOLUÇÃO DOS GANHOS no Desempenho (issue #3024, fatia 1). */
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -47,11 +34,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { useSerieTemporal } from "@/hooks/metrics/useSerieTemporal";
 import { granularidadeValida, type Granularidade } from "@/lib/metrics/serie-temporal";
 
-/**
- * O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês.
- * O idioma é o da sessão — o `Intl` do browser segue o `tagDeIdioma` do produto,
- * nunca um "pt-BR" escrito à mão.
- */
+/** O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês. */
 function rotuloDoBalde(balde: string, tagDoIdioma: string): string {
   const dia = balde.length === 7 ? `${balde}-01` : balde;
   const d = new Date(`${dia}T00:00:00`);
@@ -161,8 +144,7 @@ export function SeriePanel() {
                     type="monotone"
                     dataKey="ganhos"
                     // `--accent` não existe no globals.css: o `hsl()` em volta dele
-                    // computava `none` e a linha não aparecia. `--color-accent`
-                    // segue a marca do revendedor.
+                    // computava `none` e a linha não aparecia.
                     stroke="var(--color-accent)"
                     strokeWidth={2}
                     dot={false}

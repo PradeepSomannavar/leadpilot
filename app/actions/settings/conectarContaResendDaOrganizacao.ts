@@ -73,16 +73,7 @@ async function autorizar(): Promise<Autorizado> {
   };
 }
 
-/**
- * Conecta a CONTA Resend da organização (#3287, fatia da conta própria).
- *
- * A chave CRUA que a pessoa colou é (1) conferida contra a API de DOMÍNIOS da
- * Resend — o domínio do endereço de remetente tem de estar VERIFICADO na conta,
- * senão a recusa é mensagem própria (`dominio_nao_verificado`), nunca o erro cru
- * da API (critério (E)); e (2) CIFRADA (AES-256-GCM) antes de gravar, na própria
- * linha da organização. A chave em claro NUNCA é logada nem devolvida — a tela
- * só recebe os 4 últimos (`estadoDaContaResend`).
- */
+/** Conecta a CONTA Resend da organização (#3287, fatia da conta própria). */
 export async function conectarContaResendDaOrganizacao(
   input: ContaResendDaOrganizacaoInput,
 ): Promise<ConectarContaResendResult> {
@@ -96,8 +87,7 @@ export async function conectarContaResendDaOrganizacao(
   const { api_key, from_email } = parsed.data;
 
   // O DOMÍNIO tem de estar VERIFICADO na conta (critério E). Recusar aqui, com
-  // a mensagem própria, é o que evita "conectar" uma conta que falharia em todo
-  // envio no meio de uma automação para um cliente real.
+  // a mensagem própria, é o que evita "conectar" uma conta que falharia em todo …
   const verificacao = await verificarDominioNaResend(api_key, from_email);
   if (!verificacao.ok) {
     if (verificacao.motivo === "dominio_nao_verificado") {
@@ -107,8 +97,7 @@ export async function conectarContaResendDaOrganizacao(
   }
 
   // A CIFRA, antes de gravar. Falha fechada: sem a chave de cifragem da
-  // instalação a conta não pode ser gravada em segurança, e gravar em claro
-  // estaria pior que não gravar.
+  // instalação a conta não pode ser gravada em segurança, e gravar em claro …
   let envelope: ReturnType<typeof encryptKey>;
   try {
     envelope = encryptKey(api_key);
@@ -164,9 +153,7 @@ export async function conectarContaResendDaOrganizacao(
 
 /**
  * Desconecta a conta Resend da organização: apaga a linha. O envio volta a sair
- * pelo roteador da plataforma no mesmo instante (é a própria invariância
- * "sem conta = como hoje"). Quem grava é o admin client — a RLS da tabela não
- * tem policy de sessão, de propósito (a chave é segredo).
+ * pelo roteador da plataforma no mesmo instante (é a própria invariância …
  */
 export async function desconectarContaResendDaOrganizacao(): Promise<
   ConectarContaResendResult

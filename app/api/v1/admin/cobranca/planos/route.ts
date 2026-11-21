@@ -1,13 +1,6 @@
 /**
  * POST /api/v1/admin/cobranca/planos — o dono da instalação cria um plano de
  * cobrança (spec da cobrança do revendedor §2.2, §7g).
- *
- * Plano é da INSTALAÇÃO (sem `organization_id`). Escrita de platform admin
- * (scope full + MFA); 404 com a chave `cobranca` desligada. Dois planos do
- * cadastro ao mesmo tempo → 409 `state_conflict` (índice
- * `cobranca_planos_um_padrao`). Sem `Idempotency-Key`: o recibo de
- * `lib/api/idempotency.ts` é por organização, e um clique duplo aqui gera um
- * plano a mais, que se arquiva.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";

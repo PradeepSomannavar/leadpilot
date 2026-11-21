@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/skills/[name]/restore
- *
- * Restaura uma versão ANTERIOR da skill: move o ponteiro da organização para
- * uma `skill_versions` já existente (Fase 5 do PLANO-CONFIG-UI-AGENTE). Não cria
- * versão nova — as versões são imutáveis; restaurar é apontar de volta.
- *
- * A versão só pode ser de uma skill com o MESMO nome e da MESMA organização
- * (fonte confiável: requireRole + checagem explícita). organization_id nunca vem
- * do body.
- */
+/** POST /api/v1/ai/skills/[name]/restore */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

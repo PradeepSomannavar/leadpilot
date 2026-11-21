@@ -11,39 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata = { title: "Installation extensions" };
 export const dynamic = "force-dynamic";
 
-/**
- * AS EXTENSÕES, VISTAS DE QUEM É DONO DO SERVIDOR.
- *
- * ── O que esta tela existe para responder ───────────────────────────────────
- *
- * "Que extensões este servidor conhece, de onde elas vieram, e quem as está
- * usando?" Hoje isso não tinha tela: as três perguntas se respondiam com SSH e
- * SQL, ou não se respondiam.
- *
- * A tela da EMPRESA (`/app/extensions`) mostra o que aquela organização
- * instalou e configura o que ela vê. Mas o CATÁLOGO — de onde as extensões vêm,
- * em que revisão, admitido por quem — é da INSTALAÇÃO inteira: a tabela
- * `extension_catalogs` não tem `organization_id`. Era a mesma divisão errada
- * que o DEC-009 achou no e-mail: um assunto da instalação morando no menu da
- * empresa, onde o dono do servidor precisa entrar numa organização qualquer
- * para enxergá-lo.
- *
- * ── Por que SÓ LEITURA, e isso é decisão ────────────────────────────────────
- *
- * Admitir catálogo e instalar extensão continuam onde estão, na tela da
- * empresa, com os recibos e o desfazer que aquele fluxo já tem. Duplicar o
- * gesto de escrita aqui criaria dois caminhos para a mesma operação — e o que
- * falta ao dono do servidor não é um segundo botão, é a VISÃO que ele nunca
- * teve. Quando o fluxo de admissão mudar de lugar, ele muda uma vez.
- *
- * ── Por que `createAdminClient()` sem filtro de organização ─────────────────
- *
- * As três tabelas lidas aqui ou não têm `organization_id` (`extension_catalogs`,
- * `extension_installations`) ou são lidas para CONTAR organizações
- * (`organization_extensions`) — que é justamente a pergunta da instalação. O
- * gate é o papel: `is_platform_admin`, e `notFound()` para o resto, como as
- * vizinhas deste diretório.
- */
+/** AS EXTENSÕES, VISTAS DE QUEM É DONO DO SERVIDOR. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
@@ -53,10 +21,7 @@ export default async function Page() {
   const db = createAdminClient();
   const [catalogos, instalacoes, vinculos] = await Promise.all([
     db.from("extension_catalogs").select("id,origin,revision,digest,admitted_at").order("admitted_at", { ascending: false }),
-    // Remoção aqui é soft delete: a linha fica, com `removed_at` preenchido. Sem
-    // este filtro a tela chamaria de "instalada" uma extensão que o operador já
-    // removeu — e contaria os vínculos dela junto. A irmã de produção
-    // (`lib/extensions/service.ts`) filtra no banco pelo mesmo motivo.
+    // Remoção aqui é soft delete: a linha fica, com `removed_at` preenchido.
     db
       .from("extension_installations")
       .select("id,publisher,name,version,installed_at")

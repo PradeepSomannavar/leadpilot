@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/external-db/connections/:id/schemas (qualquer autenticado)
- *
- * Retrato AO VIVO do catálogo: tabelas, views, colunas, chave primária e
- * estimativa de linhas. Não existe cache de schema — ele muda com frequência, e
- * cache é exatamente como uma coluna nova some da tela sem ninguém remover nada.
- *
- * A leitura é auditada (dado de terceiro pode ter PII). O metadata registra o
- * ESCOPO lido, nunca conteúdo de linha.
- */
+/** GET /api/v1/external-db/connections/:id/schemas (qualquer autenticado) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

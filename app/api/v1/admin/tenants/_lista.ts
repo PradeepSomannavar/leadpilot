@@ -1,34 +1,13 @@
 /**
  * O NÚCLEO da listagem de tenants — a ÚNICA resposta para a pergunta "quais
  * instalações existem, filtradas assim" (issue #2777).
- *
- * ─── Por que isto saiu da rota ─────────────────────────────────────────────
- *
- * A rota `GET /api/v1/admin/tenants` e a rota `GET /api/v1/admin/tenants/export`
- * precisam devolver o MESMO conjunto para a MESMA query. Duas cópias do `WHERE`
- * seriam o anti-pattern nº 2 do CLAUDE.md (duplicação sem source of truth
- * declarado) com consequência medida: um filtro consertado num arquivo e não no
- * outro, e o arquivo CSV passando a mentir sobre o que a tela mostra — sem que
- * nenhum dos dois testes ficasse vermelho.
- *
- * Da mesma ideia de `app/api/v1/contacts/_handler.ts`: quem lê é UM, e a rota
- * de export é só outro formato de escrita do mesmo leitor.
- *
- * ─── O que NÃO muda ────────────────────────────────────────────────────────
- *
- * Nada. É o mesmo código que estava no `GET` da listagem, movido: mesmos
- * predicados (`onboarding` é estado DERIVADO, `q` é `ilike` em três colunas),
- * mesma ordenação (`created_at` desc, `id` desc), mesma paginação por cursor e
- * mesmo `limit + 1` que prova `has_more`.
  */
 import { z } from "zod";
 
 import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 export const querySchema = z.object({
   q: z.string().optional(),
@@ -46,9 +25,7 @@ export interface FiltrosDeTenants {
   limit: number;
 }
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   created_at: string;
@@ -67,9 +44,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // A leitura
-// ---------------------------------------------------------------------------
 
 export interface PaginaDeTenants {
   page: AdminTenantRow[];

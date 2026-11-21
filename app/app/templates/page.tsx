@@ -14,8 +14,7 @@ export default async function TemplatesPage() {
   if (!activeOrg) redirect("/app/inbox");
   const canShare = ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`), sem reler o `locale` cru.
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => traduzir(texto, idioma);
 

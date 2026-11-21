@@ -18,10 +18,7 @@ interface Props {
 
 /**
  * Uma entrada por linha, com botão de salvar — e NÃO um interruptor que salva
- * ao digitar, como `/admin/cadastro`. A diferença é o que se perde ao errar:
- * lá é um estado de dois valores, reversível com um clique; aqui é uma lista
- * que o operador monta, e salvar a cada tecla gravaria `10.` e `10.1.` no
- * caminho de digitar `10.1.0.0/16`.
+ * ao digitar, como `/admin/cadastro`.
  */
 export function FormularioDeDestinosInternos({ listaInicial, vemDoPiso }: Props) {
   const t = useT();

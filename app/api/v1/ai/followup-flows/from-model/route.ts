@@ -2,28 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/from-model — instala um modelo pronto do
  * catálogo (`lib/followup/modelos/`) como fluxo RASCUNHO da organização ativa.
- *
- * O que ela grava, de uma vez: o ponteiro com o nome do modelo, o `draft_graph`
- * inteiro (textos e prazos), o `trigger_config` já armado e a política de
- * handoff. O que ela NÃO faz, e as duas omissões são deliberadas:
- *
- *   • **não publica.** Texto que vai para paciente é lido por uma pessoa antes
- *     de sair. O fluxo nasce `draft`, e publicar continua sendo o botão do
- *     construtor — que roda o mesmo `validateFlowForPublish` de sempre.
- *   • **não mexe em agente nenhum.** Gatilho automático só enrolla se um agente
- *     PUBLICADO tem o ponteiro em `followup.flow_pointer_ids`
- *     (`agent-followup-gate.ts`). Ligar isso sozinha seria mudar o
- *     comportamento de um agente que já atende, sem ninguém pedir. Quem avisa
- *     que falta esse passo é a tela.
- *
- * ⚠️ O GRAFO É VALIDADO AQUI, ANTES DO INSERT. `draft_graph` é `jsonb` sem
- * CHECK: um modelo quebrado entraria no banco em silêncio e só apareceria
- * quando o dono da clínica abrisse o construtor. O catálogo é código nosso, e
- * por isso a falha é 500 `modelo_invalido` — defeito do produto, não do pedido.
- *
- * Auth: sessão de navegador OU Bearer `dsk_...` (api_tokens) via
- * `lib/api/auth-dual.ts` — a mesma dualidade das demais rotas de configuração
- * que aceitam token. No ramo do token, a org sai da linha do token.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -77,9 +55,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("not_found", t("This template no longer exists."), 404, { requestId });
   }
 
-  // A etapa é conferida AQUI, com alguém na tela — e não só no publish. Etapa de
-  // outra organização, apagada ou arquivada deixa o fluxo `active` sem nunca
-  // enrollar ninguém: fluxo morto com cara de vivo.
+  // A etapa é conferida AQUI, com alguém na tela — e não só no publish.
   if (modelo.pedeEtapa) {
     if (!parsed.data.stage_id) {
       return fail(
@@ -143,9 +119,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !criado) {
     // Instalar duas vezes é engano comum (a pessoa não vê o fluxo na lista e
-    // clica de novo). O 409 nomeia o fluxo que JÁ existe em vez de criar um
-    // segundo com o mesmo desenho disputando o mesmo paciente — só uma
-    // inscrição por contato vive por vez (`idx_followup_enrollments_one_live`).
+    // clica de novo).
     if (insErr?.code === "23505") {
       return fail(
         "conflict",

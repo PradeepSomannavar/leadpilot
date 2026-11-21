@@ -1,12 +1,5 @@
 "use client";
-/**
- * Parcelas de um contrato de honorários — o calendário de pagamento.
- *
- * Pagar NÃO cria uma tabela de "pagamento" própria do módulo (DIRC "integrar"):
- * a rota cria um `financial_entries` do caixa núcleo e liga por
- * `financial_entry_id`. Por isso pagar pede uma CONTA, a mesma lista do
- * catálogo financeiro usada em Faturamento.
- */
+/** Parcelas de um contrato de honorários — o calendário de pagamento. */
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -71,9 +64,7 @@ export function Parcelas({
     onError: showApiError,
   });
 
-  // Uma chave por (parcela, conta) enquanto o pagamento não termina: o segundo
-  // clique, ou o retry depois de a rede cair, leva a MESMA chave e o servidor
-  // devolve o recibo do primeiro em vez de lançar de novo no caixa.
+  // Uma chave por (parcela, conta) enquanto o pagamento não termina:
   const chavesDoPagamento = useRef(new Map<string, string>());
   const chaveDoPagamento = (id: string) => {
     const alvo = `${id}:${contaId}`;
@@ -185,10 +176,7 @@ function FormularioDeParcela({
   const [valor, setValor] = useState("");
 
   // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
-  // é mil e trezentos. O leitor de sessão é a mesma coluna
-  // (`organizations.currency`) que `moedaDaOrganizacao` lê no servidor para
-  // GRAVAR a parcela (#3379) — a régua de quem digita e a unidade da linha são a
-  // mesma, senão o número sai certo e o rótulo errado.
+  // é mil e trezentos.
   const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
   const cents = parseReaisToCents(valor, moeda);
   const pode = !criando && Number(numero) > 0 && vencimento !== "" && cents !== null;

@@ -10,18 +10,14 @@ import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 import { lerPaginasDeUso } from "@/lib/admin/usage-pages";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   range: z.enum(["7d", "30d", "90d"]).default("30d"),
   tenant_id: z.string().uuid().optional(),
 });
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface UsageTenantRow {
   organization_id: string;
@@ -36,8 +32,7 @@ export interface UsageTenantRow {
   conversations_count: number;
   /**
    * Nome do agente publicado nesta organização — o de maior prioridade, quando
-   * há mais de um. `null` significa nenhum agente publicado, e é o sinal que o
-   * operador procura na carteira: cliente cujo agente não está no ar.
+   * há mais de um.
    */
   agent_name: string | null;
 }
@@ -69,9 +64,7 @@ export interface UsageData {
   series: UsageSeries;
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/usage
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -97,9 +90,7 @@ export async function GET(req: NextRequest) {
 
   const admin = createAdminClient();
 
-  // -------------------------------------------------------------------------
   // Per-tenant aggregates
-  // -------------------------------------------------------------------------
 
   // Fetch organizations first (need name/slug)
   let orgsQuery = admin.from("organizations").select("id, display_name, slug");
@@ -121,8 +112,7 @@ export async function GET(req: NextRequest) {
   const orgIds = (orgs ?? []).map((o: { id: string }) => o.id);
 
   // Pessoal não soma (spec 21, caminho 10): a mensagem do pessoal entra no
-  // banco, mas o uso da plataforma conta operação — e pessoal saiu dela.
-  // Marcados um a um, à mão: a lista é curta por construção.
+  // banco, mas o uso da plataforma conta operação — e pessoal saiu dela. …
   let pessoais: string[] = [];
   if (orgIds.length > 0) {
     const { data: marcados } = await admin
@@ -214,10 +204,6 @@ export async function GET(req: NextRequest) {
   }
 
   // ---- agente publicado por organização ----
-  //
-  // Uma linha por organização basta para a carteira: o agente de MAIOR
-  // prioridade entre os publicados. A lista completa vive na aba Agente do
-  // cliente — aqui a pergunta é só "este cliente está atendendo?".
   const agentNamePorOrg: Record<string, string> = {};
   if (orgIds.length > 0) {
     const { data: agentRows, error: agentErr } = await admin
@@ -257,9 +243,7 @@ export async function GET(req: NextRequest) {
         b.ai_cost_cents - a.ai_cost_cents || b.messages_count - a.messages_count,
     );
 
-  // -------------------------------------------------------------------------
   // Daily series
-  // -------------------------------------------------------------------------
 
   const dateLabels: string[] = [];
   for (let i = 0; i < days; i++) {
@@ -283,9 +267,7 @@ export async function GET(req: NextRequest) {
     })),
   };
 
-  // -------------------------------------------------------------------------
   // Audit
-  // -------------------------------------------------------------------------
 
   void audit({
     action: "platform_admin.usage_viewed",

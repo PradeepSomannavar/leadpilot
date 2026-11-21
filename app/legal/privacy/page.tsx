@@ -14,16 +14,13 @@ export default async function PrivacyPage() {
   const op = await resolverOperador();
 
   // O operador publicou a política dele: é a dele que vale. Sem isto, o campo
-  // `privacy_policy_url` da tela de Organização continuaria sendo um controle
-  // que o produto oferece e o código ignora. A URL já vem checada — valor cru
-  // do banco nunca chega a um redirect.
+  // `privacy_policy_url` da tela de Organização continuaria sendo um controle …
   if (op.politicaPropria) redirect(op.politicaPropria);
 
   const operador = nomeDoOperador(op);
 
   // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Página legal
-  // pública: pode ser lida sem sessão, por isso `user` é opcional.
+  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,11 +31,7 @@ export default async function PrivacyPage() {
   const t = (texto: string) => traduzir(texto, idioma);
 
   // O vocabulário legal desta política é o do PAÍS da organização ativa
-  // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD"; em Portugal
-  // "responsável pelo tratamento" (RGPD art. 4.º, n.º 7), "NIPC" e "RGPD".
-  // Sem sessão ou com a coluna vazia vale o Brasil — o mesmo "vazio" da
-  // coluna `organizations.country`. Cada ramo é um literal em `t()`: chave de
-  // dicionário nas duas direções, nunca frase montada em runtime.
+  // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD";
   const ePortugal = (op.pais ?? "").trim().toUpperCase() === "PT";
 
   return (

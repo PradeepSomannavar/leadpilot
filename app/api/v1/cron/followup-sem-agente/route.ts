@@ -1,47 +1,4 @@
-/**
- * O FLUXO PUBLICADO QUE NUNCA VAI DISPARAR.
- *
- * Um gatilho automático de follow-up cujo grafo pede IA (silêncio, etapa,
- * caso, cliente voltou, lead criado, falta a compromisso) só cria inscrição se algum
- * agente PUBLICADO tem o ponteiro em `followup.flow_pointer_ids` —
- * `lib/followup/agent-followup-gate.ts`. Grafo só de texto fixo / template
- * NÃO pede agente: o enrollment nasce com `agent_id` nulo. A recuperação de
- * falta (`appointment_no_show`) ainda exige o vínculo no SQL
- * (`fn_appointment_recover`); este cron continua avisando aquele kind.
- *
- * Faltando esse vínculo, todo produtor sai por `pointers_armados = 0` **em
- * silêncio**. O fluxo aparece `active` na tela, com versão publicada e gatilho
- * configurado, e nenhum contato é reengajado: sem erro, sem log que alguém leia,
- * sem linha em tabela nenhuma. Quem publicou acha que ligou o follow-up, e a
- * descoberta acontece semanas depois — quando alguém pergunta por que ninguém
- * recebeu mensagem.
- *
- * É o invariante 6 do Sistema Vivo: o `return` mudo em cima de estado
- * configurável. E ficou mais fácil de cair depois da galeria de modelos
- * (`lib/followup/modelos/`), que instala um fluxo em dois cliques sem passar
- * pela tela do agente — a galeria AVISA que falta esse passo, mas aviso que
- * aparece uma vez, na hora de instalar, não alcança quem fechou a aba.
- *
- * ═══ POR QUE ELE TAMBÉM FECHA O AVISO ═══
- *
- * Esta rodada RECONCILIA, não só denuncia: fluxo desarmado abre aviso, fluxo que
- * ganhou agente FECHA o que estava aberto. Sem a segunda metade, quem consertasse
- * ficaria com um aviso permanente pedindo algo já feito — e aviso que não some
- * quando o problema some é a maneira mais rápida de ensinar a equipe a ignorar a
- * Central. É o laço do invariante 7: o que abriu tem quem feche.
- *
- * Por isso não há teto de insistência como no `case-stale-watcher`: ali cada
- * cobrança é uma mensagem nova sobre o mesmo caso; aqui é UM aviso por fluxo,
- * que fica aberto enquanto o defeito durar e some sozinho quando ele acabar.
- *
- * ═══ O QUE ELE NÃO OLHA ═══
- *
- * `manual` e `webhook` ficam de fora — funcionam sem agente nenhum
- * (`lib/followup/enroll.ts` segue com `agent_id = null`). Texto fixo dos
- * gatilhos automáticos também: avisar seria alarme falso. A lista de kinds
- * candidatos é `GATILHOS_QUE_EXIGEM_AGENTE`; o grafo publicado decide se o
- * aviso sai. `appointment_no_show` ainda avisa sempre — o SQL não leu o grafo.
- */
+/** O FLUXO PUBLICADO QUE NUNCA VAI DISPARAR. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -118,8 +75,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // O recorte por kind acontece AQUI, e não no PostgREST, para o vocabulário
-  // viver num lugar só (`GATILHOS_QUE_EXIGEM_AGENTE`). Uma lista repetida num
-  // filtro `trigger_config->>kind=in.(...)` divergiria no primeiro gatilho novo.
+  // viver num lugar só (`GATILHOS_QUE_EXIGEM_AGENTE`).
   const candidatos: PonteiroDesarmado[] = (data ?? []).flatMap((linha) => {
     const cfg = linha.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
@@ -135,8 +91,7 @@ async function handle(req: NextRequest): Promise<Response> {
   });
 
   // Uma leitura de agentes por ORGANIZAÇÃO, não por fluxo: `loadEnabled…` varre
-  // as versões publicadas da org inteira, e uma clínica com quatro modelos
-  // instalados pagaria a mesma varredura quatro vezes por rodada.
+  // as versões publicadas da org inteira, e uma clínica com quatro modelos …
   const gateDb: FollowupGateDb = createSupabaseFollowupGateDb(admin);
   const armadosPorOrg = new Map<string, Set<string>>();
   for (const orgId of new Set(candidatos.map((c) => c.organization_id))) {
@@ -223,8 +178,7 @@ async function handle(req: NextRequest): Promise<Response> {
       organization_id: ponteiro.organization_id,
       kind: KIND,
       // `warn` e não `critical`: nada está fora do ar, e o vermelho é para o que
-      // está. Mas também não é `info` — há gente que devia estar sendo
-      // reengajada e não está, e isso pede uma ação de alguém.
+      // está.
       severity: "warn",
       title: `The «${ponteiro.name}» follow-up isn't triggering`,
       body: corpoDoAviso(ponteiro.name, ponteiro.kind),
@@ -245,8 +199,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não mexeu em nada NÃO é mutação e não audita (CLAUDE.md §Audit
-  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`). Fechar aviso É
-  // efeito: alguém consertou, e o histórico tem de registrar que o sistema viu.
+  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`).
   if (abertos > 0 || fechados > 0) {
     await audit({
       action: "ai.followup_sem_agente_reconciliado",

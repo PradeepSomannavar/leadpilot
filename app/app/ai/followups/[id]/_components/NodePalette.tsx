@@ -12,8 +12,7 @@ interface Props {
   onAdd: (type: NodeType) => void;
   /**
    * Superfície do fluxo: a paleta oferece SÓ as caixas que o motor dela executa
-   * (`NOS_DA_SUPERFICIE`, a mesma lista do publish). Na prova do #1130 a paleta
-   * do roteiro oferecia seis caixas que o motor recusava em silêncio.
+   * (`NOS_DA_SUPERFICIE`, a mesma lista do publish).
    */
   surface?: FollowupFlowSurface;
   /** "mobile" = mesmo conteúdo dentro do Sheet que `FlowCanvas` abre abaixo de

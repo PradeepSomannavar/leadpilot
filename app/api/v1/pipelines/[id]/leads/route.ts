@@ -1,50 +1,4 @@
-/**
- * GET /api/v1/pipelines/[id]/leads?page=&per_page=&owner=&status=
- *
- * A página da LISTA do funil (#3172, fatia 1): uma fatia dos negócios do funil,
- * lida do banco com `range`, mais o `meta` que diz qual página é e se há
- * próxima (`page`, `per_page`, `has_more` — sem total).
- *
- * ─── Por que uma rota nova, e não a do quadro ───────────────────────────────
- *
- * `GET /api/v1/pipelines/[id]/board` lê o funil INTEIRO de propósito: o quadro
- * precisa de todas as colunas montadas de uma vez, e é ele que alimenta o pulso
- * de realtime e o filtro em memória da barra. Enfiar paginação lá dentro
- * mudaria o contrato de quem já depende dele (o Kanban, o diálogo de negócio
- * duplicado, o seletor de motivos de perda) sem que nenhum desses precisasse
- * disso. Esta rota nasce AO LADO, com o custo da página em vez do funil.
- *
- * ⚠️ O `range` corta o que VOLTA, não o que o banco AVALIA: sem índice na ordem
- * pedida o Postgres ainda passa a regra de visibilidade em todas as linhas do
- * funil antes de ordenar (medido pelo mantenedor: 3.901 chamadas de
- * `fn_can_view_lead` e ~3,8 s na página 1 de um funil com 3.901 negócios). Quem
- * faz o corte ser de verdade é o índice `idx_crm_leads_org_pipeline_position_id`
- * (migration 0739), sobre as MESMAS colunas que o `select` filtra e ordena.
- *
- * ─── Os filtros da barra (fatia 2, primeira parte) ─────────────────────────
- *
- * `owner` e `status` — os MESMOS valores que a barra escreve na URL do funil —
- * entram na consulta, ANTES do `range`. Filtrar a página depois de lida
- * esconderia os negócios das páginas seguintes: com "Responsável: Ana", a
- * página 1 mostraria só os da Ana que caíram nela. Valor que não se entende é
- * 422, nunca o funil inteiro com cara de filtrado. A regra de cada valor mora
- * em `lib/kanban/filtros-da-lista.ts`.
- *
- * ─── O que esta fatia NÃO faz ──────────────────────────────────────────────
- *
- * Busca, etiqueta, atrasados, motivo e categoria (o resto da fatia 2; a tela
- * avisa quando um deles está ativo), ordenação por cabeçalho, escolha de colunas,
- * seleção em lote e visões salvas (fatia 3). A ordem é a do quadro
- * (`position_in_stage`), a mesma que o operador já vê nas colunas — ordenar por
- * outra coluna sem a tela que a pede seria contrato sem chamador.
- *
- * ─── Isolamento ────────────────────────────────────────────────────────────
- *
- * `organization_id` sai do cookie de sessão validado (`requireRole`), nunca do
- * corpo nem da URL, e é filtrado explicitamente além da RLS. O funil é
- * conferido antes: id de outro tenant devolve 404, não uma lista vazia — "não
- * existe" e "não tem negócio" são respostas diferentes, e a segunda mente.
- */
+/** GET /api/v1/pipelines/[id]/leads?page=&per_page=&owner=&status= */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -69,8 +23,7 @@ interface RouteCtx {
 
 /**
  * A página pedida, inteiro ≥ 1 escrito só com dígitos. Ausente ou inválida
- * (`0`, `-3`, `abc`, `2x`) vale 1: responder `meta.page: 3` para uma URL que
- * pediu outra coisa seria a resposta mentir sobre a pergunta.
+ * (`0`, `-3`, `abc`, `2x`) vale 1: responder `meta.page:
  */
 function paginaPedida(bruto: string | null): number {
   if (bruto === null || !/^\d+$/.test(bruto.trim())) return 1;
@@ -80,8 +33,7 @@ function paginaPedida(bruto: string | null): number {
 
 /**
  * O tamanho da página, entre 1 e `LEADS_POR_PAGINA_MAX`. Inválido ou ausente cai
- * no padrão; acima do teto é o teto, e não um 422 — a tela que pediu 500 quer
- * "o máximo que der", e recusar a lista inteira por causa disso é pior.
+ * no padrão;
  */
 function porPaginaPedido(bruto: string | null): number {
   if (bruto === null || !/^\d+$/.test(bruto.trim())) return LEADS_POR_PAGINA;
@@ -130,21 +82,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return fail("resource_not_found", t("Pipeline not found."), 404, { requestId });
   }
 
-  // ─── A contagem exata saiu; o `has_more` vem de UMA linha a mais ──────────
-  //
   // O `count: "exact"` custava uma SEGUNDA consulta que avaliava o funil
-  // inteiro (as mesmas 3.901 chamadas de `fn_can_view_lead` da página — medido
-  // pelo mantenedor), e servia só para o `has_more` e para o "página X de Y" da
-  // tela. A linha `per_page + 1` responde a MESMA pergunta (`há próxima página?`)
-  // com o custo de uma linha, e sem prometer um total que ninguém pediu. O que
-  // a tela perde é o "de Y": ela passa a dizer "página X" — um número que ela
-  // SABE — em vez de um total que exigia varrer o funil.
-  //
-  // ⚠️ O `range` É O CONSERTO, e o índice é o que o torna barato. Sem ele esta
-  // consulta lê o funil inteiro (o corte de 1.000 linhas do PostgREST vem
-  // DEPOIS de o banco filtrar e ordenar tudo, e cada linha passa por
-  // `fn_can_view_lead`), que é exatamente o problema que a issue mede — 19 s num
-  // funil migrado, até estourar o `statement_timeout` do papel `authenticated`.
+  // inteiro (as mesmas 3.901 chamadas de `fn_can_view_lead` da página — medido …
   let consulta = supabase
     .from("crm_leads")
     .select("*")
@@ -152,8 +91,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .neq("status", "archived");
   // Os filtros da barra (fatia 2): na consulta, para o `range` cortar o que JÁ
-  // passou no filtro. "Sem responsável" é sem dono NENHUM — negócio com agente
-  // tem dono, a mesma regra do quadro.
+  // passou no filtro.
   if (filtros.status) consulta = consulta.eq("status", filtros.status);
   if (filtros.owner) {
     const dono = donoDoFiltro(filtros.owner);
@@ -185,8 +123,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       page: pagina,
       per_page: porPagina,
       // Pelo que VOLTOU, não por uma contagem: `per_page + 1` linhas provam que
-      // existe pelo menos mais uma. É a verdade que a tela usa para habilitar o
-      // `Próxima`; um total exato custaria a varredura do funil inteiro.
+      // existe pelo menos mais uma.
       has_more: hasMore,
     },
   });

@@ -18,18 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Team" };
 
-/**
- * As abas são endereçáveis, e isso não é conveniência.
- *
- * O editor de jornada — "meus horários de atendimento" — mora na aba
- * "Atendimento", atrás de um botão só de ícone. Quem abre a Agenda numa
- * instalação nova encontra o aviso "você ainda não publicou seus horários", e
- * antes deste parâmetro esse aviso não tinha para onde apontar: mandar o usuário
- * para `/app/team` o deixaria na aba de Membros, procurando.
- *
- * `aba` em português porque é o que aparece na barra de endereço de quem usa o
- * produto; os valores internos das abas seguem os do componente.
- */
+/** As abas são endereçáveis, e isso não é conveniência. */
 const ABAS: Record<string, string> = { membros: "members", atendimento: "attendants" };
 
 export default async function TeamPage({
@@ -47,8 +36,7 @@ export default async function TeamPage({
   // link velho ou digitado errado não pode devolver uma tela sem conteúdo.
   const abaInicial = abas[aba ?? ""] ?? "members";
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`).
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const t = (texto: string) => traduzir(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   const isAdmin = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
@@ -67,8 +55,7 @@ export default async function TeamPage({
         </div>
         {isAdmin ? (
           // DUAS portas para a mesma pergunta ("quem entra na equipe"), lado a
-          // lado e com peso diferente: convidar é o caminho de sempre; criar com
-          // senha é o que funciona sem SMTP nem caixa postal (#3876).
+          // lado e com peso diferente: convidar é o caminho de sempre;
           <div className="flex shrink-0 flex-wrap gap-2">
             {criaComSenha ? (
               <Button asChild variant="outline">

@@ -17,10 +17,6 @@ interface AppShellProps {
   /**
    * A pessoa pode atender (agent+)? Vem do papel resolvido no layout, e não de
    * uma consulta desta casca.
-   *
-   * Só quem atende emite o sinal de presença: o roster que a tela Equipe mostra
-   * é agent+, e a rota do sinal exige o mesmo papel. `viewer` batendo colheria
-   * 403 a cada minuto em nome de ninguém.
    */
   podeAtender: boolean;
   children: ReactNode;
@@ -31,38 +27,20 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
   useInboundCallAlerts();
   useCrmAlerts();
   useNotifyOpenFromServiceWorker();
-  // O SW em todo /app, e não só depois da permissão de avisos: é ele que
-  // responde a página neutra quando a navegação cai sem rede (ADR-0006, D4),
-  // e é aqui que a versão nova dele substitui a antiga depois de um deploy.
-  // Sem contexto seguro (http://IP) a função devolve null e nada acontece.
+  // O SW em todo /app, e não só depois da permissão de avisos:
   useEffect(() => {
     void ensureNotifyServiceWorker();
   }, []);
   // O SINAL DE PRESENÇA (issue #996) sai daqui porque presença é "esta aba
-  // está aberta" — não "a pessoa está na tela Equipe". Quem atende passa o dia
-  // no Inbox e na Agenda; um emissor amarrado à tela de gestão diria que só o
-  // gerente está presente.
+  // está aberta" — não "a pessoa está na tela Equipe".
   useSinalDePresenca(podeAtender);
-  // O que as peças fixas do rodapé declararam ocupar agora (issue #1305). Sem
-  // chamada nenhuma é ZERO, e aí o `<main>` fica exatamente como sempre foi —
-  // o `p-6` inteiro é rodapé. Com o painel de chamada na tela, é ele que
-  // decide a faixa que o conteúdo perde, e ninguém mais mede isso por fora.
+  // O que as peças fixas do rodapé declararam ocupar agora (issue #1305).
   const ocupacaoDoRodape = useOcupacaoDoRodape();
   return (
     /*
-      `min-h-dvh`, e não `min-h-screen`: `100vh` no celular é a janela com a
-      barra de endereço RECOLHIDA, um valor que o navegador nunca corrige.
-      Enquanto a barra está visível — que é o estado em que a página abre — a
-      casca mede mais que a janela, e o fundo da tela fica sempre um pouco
-      além do alcance, com a página nascendo rolável sem ter conteúdo para
-      rolar. `dvh` é a altura dinâmica, que acompanha a barra aparecendo e
-      sumindo. Princípio 2 de `docs/design-system/screen-flow/07-responsive-strategy.md`,
-      escrito em abril de 2026 e aplicado em 6 lugares de 33 até aqui.
-
-      Menos `--faixas-de-cima` (publicada por `FaixasDeCima`): as faixas do
-      topo ficam ACIMA da casca, e sem o desconto o documento media a tela
-      mais a faixa — rolável justo quando o WhatsApp está desconectado.
-    */
+     * `min-h-dvh`, e não `min-h-screen`: `100vh` no celular é a janela com a
+     * barra de endereço RECOLHIDA, um valor que o navegador nunca corrige. …
+     */
     <div className="flex min-h-[calc(100dvh-var(--faixas-de-cima,0px))] w-full bg-background">
       <BarraDeProgressoNavegacao />
       <div className="hidden md:block">

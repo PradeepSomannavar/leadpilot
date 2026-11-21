@@ -1,7 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/gerenciar — o portal do provedor, onde a
- * empresa troca o cartão e vê as faturas (spec §13). A troca de PLANO não
- * mora lá (o portal é configurado sem ela): é a nossa tela que agenda.
+ * empresa troca o cartão e vê as faturas (spec §13).
  */
 import { randomUUID } from "node:crypto";
 

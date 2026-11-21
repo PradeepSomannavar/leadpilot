@@ -1,11 +1,6 @@
 /**
  * GET   /api/v1/settings/campanhas — os padrões de campanha da organização.
  * PATCH /api/v1/settings/campanhas — grava (manager+).
- *
- * Mesma forma da rota de atendimento (`settings/routing`): merge NÃO destrutivo
- * do jsonb `organizations.settings`, preservando as demais chaves. Sobrescrever
- * o objeto inteiro apagaria `routing`, `branding` e o resto — e o estrago só
- * apareceria na próxima vez que alguém precisasse deles.
  */
 import { randomUUID } from "node:crypto";
 

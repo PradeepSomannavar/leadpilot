@@ -2,8 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/contacts — list (handler em ./_handler.ts)
  * POST /api/v1/contacts — create (handler em ./_handler.ts)
- *
- * Thin wrapper: auth + Zod + ok/fail. Lógica em listContactsHandler/createContactHandler.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -33,22 +31,6 @@ export const dynamic = "force-dynamic";
 /**
  * Resolução de identidade para GET /api/v1/contacts — dois modos, uma fonte
  * de verdade cada:
- *
- *  a) Sessão de navegador (cookie) → `requireRole("viewer", …)`, o MESMO gate
- *     usado no resto de `/api/v1/*` (rank efetivo do banco + MFA de sessão).
- *  b) `Authorization: Bearer dsk_…` → `validateBearerToken()` (`lib/mcp/auth.ts`),
- *     o autenticador de `api_tokens` que o MCP server já usa. `organization_id`
- *     vem da LINHA DO TOKEN no banco — nunca de query/body do cliente — então
- *     não existe caminho para um Bearer de uma org ler contatos de outra.
- *
- * Erro de token (ausente/inválido/revogado/expirado) fecha em 401; token válido
- * sem o scope `mcp:read` (ou role abaixo de `viewer`) fecha em 403. Nenhum dos
- * dois ramos loga o header ou o plaintext do token.
- *
- * ⚠️ NÃO BASTA implementar isto aqui: o `proxy.ts` global roda ANTES de
- * qualquer route handler e só reconhece cookie de sessão — sem uma entrada em
- * `lib/auth/public-paths.ts` para `/api/v1/contacts`, todo Bearer recebe 401
- * do proxy antes de chegar neste arquivo. Ver o comentário lá.
  */
 type ContactsAuth =
   | { ok: true; organizationId: string; actor: Actor; supabase: SupabaseClient; idioma?: Idioma }
@@ -172,8 +154,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const activeOrg = authz.org;
 
   // O documento do titular é validado pela régua do PAÍS da organização (issue
-  // #1033): quem decide é a coluna `organizations.country`, nunca o corpo da
-  // requisição — mesma doutrina da moeda em `lib/catalogo/moeda-da-org.ts`.
+  // #1033):
   const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
 
   let input;
@@ -195,8 +176,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       {
         organization_id: activeOrg.orgId,
         // O PAPEL vai junto porque a criação no "Só os seus" decide por ele:
-        // só Atendente ganha a conversa do contato novo (#3479). É a mesma
-        // forma que as rotas de conversa já usam no `actor`.
+        // só Atendente ganha a conversa do contato novo (#3479).
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,

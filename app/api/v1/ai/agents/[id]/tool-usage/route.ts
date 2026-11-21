@@ -1,24 +1,4 @@
-/**
- * GET /api/v1/ai/agents/:id/tool-usage (manager+)
- *
- * O que cada capacidade do agente andou fazendo: quantas vezes foi usada,
- * quantas falharam, quantas vieram de teste e quando foi a última vez.
- *
- * Existe porque `api_audit_log` registrava toda chamada de tool desde a Spec 11
- * e nenhuma tela lia — log invisível é log morto (invariante 3 da doutrina do
- * sistema vivo). A agregação em si vive em `fn_agent_tool_usage` (migration
- * 0103); a leitura do que os números QUEREM DIZER vive em
- * `lib/ai/agents/uso-de-capacidades.ts`, pura e testada.
- *
- * Por que admin client: `audit_log_select` exige role `admin` no tenant, e esta
- * tela é de quem opera o agente (`manager`, mesma régua da aba de execuções).
- * Servir a leitura com o client do usuário devolveria zero linhas para um
- * manager — "nunca usada" indistinguível de "você não pode ver", que é o pior
- * tipo de mentira que uma tela pode contar. O que sai daqui é agregado: nome da
- * capacidade e contagens, nunca o `metadata` cru do audit (que carrega os
- * argumentos da chamada). `organization_id` vem do cookie via `requireRole` e
- * filtra explicitamente, como manda o CLAUDE.md para todo uso de service role.
- */
+/** GET /api/v1/ai/agents/:id/tool-usage (manager+) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -114,11 +94,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // A leitura POR TERMO (#484, caminho 2): "crm_search_products falhou 12×" não
-  // diz QUAL termo não foi encontrado. A irmã de `fn_agent_tool_usage` agrupa por
-  // (`tool_name`, `metadata.termo`), que a tool passa a declarar (`termoBuscado`);
-  // aqui vira a lista do que NÃO acharam, para o dono saber se falta cadastro ou
-  // se a busca erra sempre no mesmo termo. Erro nesta leitura NÃO derruba a tela:
-  // o uso por capacidade continua vindo, e a lista volta vazia.
+  // diz QUAL termo não foi encontrado.
   const { data: linhasPorTermo, error: erroTermo } = await admin.rpc(
     "fn_agent_tool_usage_por_termo",
     {
@@ -161,8 +137,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     })),
     janelaEmDias,
     // Sem isto, uma configuração feita agora recebe "nunca usada nos últimos 30
-    // dias, considere desligar" — conselho de desligar o que o dono acabou de
-    // ligar.
+    // dias, considere desligar" — conselho de desligar o que o dono acabou de …
     configuradaEm: (versao?.created_at as string | undefined) ?? null,
   });
 

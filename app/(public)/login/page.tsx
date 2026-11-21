@@ -21,9 +21,7 @@ export default async function LoginPage({
   const invite = typeof next === "string" ? next.match(/^\/team\/accept-invite\/([^/?#]+)$/)?.[1] : undefined;
   const convite = invite ? verifyInviteToken(invite) : null;
   // Fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider` do lado do
-  // servidor (o cliente já tem o seu, montado em `app/(public)/layout.tsx`).
-  // Quase nunca há sessão aqui (é a própria tela de entrar), mas resolve do
-  // mesmo jeito por segurança — `user` opcional.
+  // servidor (o cliente já tem o seu, montado em `app/(public)/layout.tsx`). …
   const supabase = await createClient();
   const {
     data: { user },

@@ -28,8 +28,7 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * O que o canvas põe em cada caixa: os dados da regra mais o que é só de tela —
- * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de
- * condições precisa para nomear o campo.
+ * `etapa` ("Quando", "Se", "Então · Ação 2") e `eventoDaRegra`, que a caixa de …
  */
 export type DadosNaTela = DadosDaCaixa & ExtrasDaTela;
 export type NoDaAutomacao = Node<DadosNaTela, TipoDeCaixa>;
@@ -133,8 +132,7 @@ function DescricaoDaDataDoAtendimento({ config }: { config: Record<string, unkno
 
 /**
  * #3881 — o cartão mostra o NOME do setor. Sem caso, a caixa caía no `tipo`
- * cru (« define_sector ») em todo idioma; e o uuid não diz nada a quem lê a
- * regra no canvas.
+ * cru (« define_sector ») em todo idioma;
  */
 function DescricaoDoSetor({ config }: { config: Record<string, unknown> }) {
   const t = useT();
@@ -227,16 +225,12 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
   const padrao = funis?.data?.find((p) => p.is_default) ?? funis?.data?.[0] ?? null;
   const { data: quadro } = usePipelineStages(padrao?.id ?? null);
   // `is_empty`/`is_not_empty` não pedem valor: contá-los por `value.trim()`
-  // dizia "nenhuma condição completa" para uma caixa que TEM condição — e a
-  // caixa passava a prometer "roda em todo evento" para a regra que só dispara
-  // quando o campo está vazio (#2727).
+  // dizia "nenhuma condição completa" para uma caixa que TEM condição — e a …
   const completas = dados.linhas.filter((l) => l.field.trim() && (OPERADORES_SEM_VALOR.has(l.op) || l.value.trim()));
   // O grupo do topo não é desenhável: a caixa diz o que é, em vez de mentir.
   if (dados.grupoPreservado) return <>{t("Group of conditions that this canvas does not edit")}</>;
   if (completas.length === 0) return <>{t("No complete condition: runs on every event")}</>;
-  // As condições do contato (#3814) valem em qualquer gatilho: o rótulo delas
-  // não está na tabela por evento, e sem esta linha o cartão mostraria o
-  // caminho técnico (`contato.followup_vivo`) para o operador.
+  // As condições do contato (#3814) valem em qualquer gatilho:
   const campos: CuratedField[] = [
     ...(CURATED_FIELDS[evento as TriggerEvent] ?? []),
     ...CONDICOES_DO_CONTATO,
@@ -263,9 +257,7 @@ function DescricaoDasCondicoes({ dados, evento }: { dados: Extract<DadosDaCaixa,
 
 /**
  * O cartão de uma caixa do designer: o MESMO desenho do cartão do construtor de
- * follow-up (`NodeCard`), com a etapa da fila em cima do título. Entrada em
- * cima, saída embaixo — numa automação a ordem é a fila, então cada caixa tem
- * uma de cada (o gatilho só tem saída).
+ * follow-up (`NodeCard`), com a etapa da fila em cima do título.
  */
 export function CaixaDaAutomacao({ id, data, selected }: NodeProps<NoDaAutomacao>) {
   const t = useT();

@@ -1,16 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * `/api/v1/agenda/agendamentos` — a rota, FINA.
- *
- * Ela faz três coisas e nenhuma delas é regra: autentica, valida a forma do
- * corpo, e traduz o resultado (ou o `ApiError`) em resposta HTTP. A decisão mora
- * em `_handler.ts`, e a razão é que uma ferramenta MCP não chama rota Next — não
- * há `request`, não há cookie, e a rota devolve `Response` em vez de dado. Rota
- * e tool chamam a MESMA função, e nenhuma das duas reimplementa a decisão.
- *
- * Piso `agent` nos três verbos: marcar, remarcar e cancelar são mutação, e quem
- * só olha a agenda não muda nada nela.
- */
+/** `/api/v1/agenda/agendamentos` — a rota, FINA. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -38,14 +27,7 @@ import {
   marcarAgendamentoHandler,
 } from "./_handler";
 
-/**
- * O que ESTA ROTA devolve — o contrato da lista mais a ORIGEM.
- *
- * `AgendamentoListado` não tem origem de propósito: ela é o contrato que a
- * ferramenta MCP do agente também consome, e lá só existe uma origem possível.
- * A tela precisa distinguir, porque bloco vindo do Google não abre, não arrasta
- * e não se clica.
- */
+/** O que ESTA ROTA devolve — o contrato da lista mais a ORIGEM. */
 type AgendamentoDaResposta = AgendamentoListado & { origem?: "google_sync" };
 
 const listarSchema = z.object({
@@ -63,43 +45,13 @@ const listarSchema = z.object({
   limite: z.coerce.number().int().min(1).max(500).optional(),
 });
 
-/**
- * O e-mail do convidado — opcional, e a string VAZIA é significativa.
- *
- * Vazio não é "não mandou": é "apague o que estava lá". O formulário devolve
- * `""` quando a pessoa limpa o campo, e sem este ramo não haveria como
- * DESCONVIDAR alguém pela tela — só editando o banco à mão.
- *
- * O `preprocess` apara antes de decidir, então um campo com espaços cai no ramo
- * do vazio em vez de virar recusa de formato — quem apagou o texto e deixou um
- * espaço para trás quis limpar, não errar.
- *
- * 320 é o teto do RFC 5321 (64 da parte local + @ + 255 do domínio). Não é
- * enfeite: sem teto, um campo de texto livre entra inteiro no corpo que vai ao
- * Google, e a recusa viria de lá, em inglês e sem apontar o campo.
- */
+/** O e-mail do convidado — opcional, e a string VAZIA é significativa. */
 const emailDoConvidado = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : v),
   z.union([z.literal(""), z.string().email().max(320)]),
 );
 
-/**
- * O TÍTULO — e o VAZIO é recusa, não "volte ao nome do tipo".
- *
- * A criação já aceita texto livre desde o #3766 (`marcarSchema.title`, `max 200`,
- * e campo AUSENTE significa "usa o nome do tipo" — `_handler.ts`,
- * `title ?? tipo.name`). Na EDIÇÃO a régua é outra: o compromisso já tem título
- * gravado (`title` é `not null` no banco), e "vazio" aqui não teria um molde óbvio para onde
- * voltar — o nome do tipo pode ter mudado desde a marcação, e o compromisso
- * pode ter sido criado já com outro nome. Recusar com mensagem clara é o que
- * a #3776 pede; adivinhar seria trocar o título de alguém por outro que ele
- * nunca escolheu.
- *
- * O `preprocess` apara ANTES de decidir, como no e-mail do convidado: quem
- * apagou o campo e deixou um espaço para trás quis limpar, não errar de
- * formato — e `"   "` tem de cair na recusa do vazio, não passar como um título
- * de três espaços.
- */
+/** O TÍTULO — e o VAZIO é recusa, não "volte ao nome do tipo". */
 const tituloDoCompromisso = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : v),
   z
@@ -108,17 +60,7 @@ const tituloDoCompromisso = z.preprocess(
     .max(200, { message: "The appointment title fits up to 200 characters." }),
 );
 
-/**
- * OS CONVIDADOS DA EQUIPE (#4006) — ids de membros desta organização.
- *
- * `[]` limpa a lista; AUSENTE não mexe. A distinção é a mesma do e-mail do
- * convidado, e existe pelo mesmo motivo: um PATCH de remarcação não pode
- * desconvidar a equipe só porque a tela não mandou o campo.
- *
- * O teto vem de `lib/agenda/convidados-da-equipe.ts` — a MESMA constante que o
- * handler aplica. Aqui ele é 422 de schema (o id malformado nem chega ao banco);
- * lá é a conferência de organização, que o schema não tem como fazer.
- */
+/** OS CONVIDADOS DA EQUIPE (#4006) — ids de membros desta organização. */
 const convidadosDaEquipe = z
   .array(z.string().uuid())
   .max(MAXIMO_DE_CONVIDADOS_DA_EQUIPE)
@@ -136,22 +78,13 @@ const marcarSchema = z.object({
   location_details: z.string().max(300).optional(),
   guest_email: emailDoConvidado.optional(),
   team_guest_user_ids: convidadosDaEquipe,
-  /**
-   * A duração DESTE atendimento, em minutos (issue #3709) — ausente, a do tipo.
-   *
-   * A faixa é a dos moldes (`lib/agenda/duracao-escolhida.ts`), e recusar aqui
-   * é o que impede um valor absurdo de virar um bloco de três minutos ou de
-   * 25 horas. O handler confere de novo porque a ferramenta MCP o chama sem
-   * passar por este schema.
-   */
+  /** A duração DESTE atendimento, em minutos (issue #3709) — ausente, a do tipo. */
   duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
   participant_name: z.string().trim().min(1).max(120).optional(),
   participants: z.array(z.string().trim().min(1).max(120)).min(1).max(20).optional(),
   /**
    * O LUGAR reservado e quantas pessoas vêm (issue #4029). Ausentes, o serviço
-   * sem lugar continua reservando como antes; num serviço COM lugares a recusa
-   * vem nomeada (`space_required`), nunca uma vaga escolhida em silêncio.
-   * `party_size` presente conta em pessoas na capacidade do serviço também.
+   * sem lugar continua reservando como antes;
    */
   space_id: z.string().uuid().optional(),
   party_size: z.number().int().min(1).max(100000).optional(),
@@ -174,19 +107,11 @@ const alterarSchema = z
     notes: z.string().max(2000).optional(),
     guest_email: emailDoConvidado.optional(),
     team_guest_user_ids: convidadosDaEquipe,
-    /**
-     * O texto que a grade desenha no bloco (#3776). Entra no `.refine` abaixo:
-     * sem isso o campo era DESCARTADO em silêncio e o pedido voltava com
-     * "Informe pelo menos um campo para alterar" — mentindo sobre a causa, já
-     * que o cliente tinha mandado um campo.
-     */
+    /** O texto que a grade desenha no bloco (#3776). Entra no `.refine` abaixo: */
     title: tituloDoCompromisso.optional(),
     /**
      * A duração que a pessoa escolheu (#4450) — a segunda porta do campo da
-     * #3709. Sem esta linha o PATCH DESCARTAVA o número em silêncio: a tela
-     * mandaria a duração, o handler responderia "alterado", e o bloco ficaria
-     * com o comprimento de antes. A faixa é a mesma da criação, e o handler
-     * confere de novo porque a ferramenta MCP o chama sem passar por aqui.
+     * #3709. Sem esta linha o PATCH DESCARTAVA o número em silêncio:
      */
     duration_minutes: z.number().int().min(DURACAO_MINIMA_MIN).max(DURACAO_MAXIMA_MIN).optional(),
   })
@@ -210,36 +135,16 @@ const cancelarSchema = z.object({
   revision: z.number().int().positive().optional(),
   /**
    * ⚠️ OBRIGATÓRIO, e não é burocracia: é o que a equipe lê ao ver o horário
-   * vago. "Cancelado" sem motivo faz alguém ligar para o cliente perguntando o
-   * que houve — ou, pior, não ligar.
+   * vago.
    */
   reason: z.string().min(3).max(500),
 });
 
-/**
- * GET — o que a grade desenha.
- *
- * ⚠️ RECORTE OBRIGATÓRIO, herdado de `listaAgendamentos` de propósito. Sem ele a
- * consulta varreria a agenda inteira da organização, e a recusa vem com ENSINO
- * em vez de lista vazia: vazio faria a tela dizer "nada marcado" quando a
- * verdade é que a pergunta não tinha alvo. A régua é do MaestroConexoes, e vale
- * igual para a tela e para a IA.
- *
- * O recorte que a grade usa é `de`+`ate`, em INSTANTES. A tela é semanal e
- * mensal (seis semanas), então o filtro por `dia` não a serve — e ele corta no
- * fuso da ORGANIZAÇÃO (desde a #1744; sem fuso legível, em UTC), que não é
- * necessariamente o fuso de quem olha. Mandando instante, quem chama calcula os
- * limites no fuso de APRESENTAÇÃO e esta rota não precisa adivinhar em que fuso
- * o dia foi pedido.
- */
+/** GET — o que a grade desenha. */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // `viewer`: olhar a agenda é o menor privilégio desta feature. E SEGUE
-  // SÓ-SESSÃO — `requireRole` não lê Bearer, e abrir isto a token é decisão de
-  // produto, não de implementação (a própria suíte da rota trava este estado;
-  // ver o cabeçalho de `GET … continua só-sessão` em `route.test.ts`). Quem
-  // integra agenda por token continua saindo pela ferramenta MCP.
+  // `viewer`: olhar a agenda é o menor privilégio desta feature.
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -280,17 +185,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!resultado.ok) {
     // ⚠️ QUATRO DAS CINCO RECUSAS SÃO ERRO DE QUEM CHAMA — e o `else` de antes
     // chamava todas de falha do servidor.
-    //
-    // `sem_alvo` (falta recorte), `alvo_nao_e_lead` (o `lead_id` veio com o id
-    // de um CONTATO — a confusão medida em #509), `janela_invalida` (período
-    // invertido, incompleto ou acima do teto) e `cursor_invalido` são consulta
-    // malformada: o servidor está inteiro, e 500 diz ao cliente server-to-server
-    // que a culpa é nossa. Pior: acorda o Sentry por requisição malformada, que
-    // é ruído.
-    //
-    // O mapa é explícito — mesmo desenho de `CODIGO_DA_RECUSA` em `_handler.ts`
-    // — porque status e código andam juntos, e a indexação pelo código faz o
-    // compilador reclamar se `consulta.ts` ganhar uma recusa sem desfecho aqui.
     const recusa = {
       sem_alvo: { status: 422, code: "agenda_listagem_sem_recorte" },
       alvo_nao_e_lead: { status: 422, code: "agenda_listagem_alvo_nao_e_lead" },
@@ -304,36 +198,12 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // ─── A OCUPAÇÃO DO GOOGLE ENTRA AQUI, e não em `listaAgendamentos` ────────
   if (parsed.data.collective_only) return ok(resultado.agendamentos, { requestId });
-  //
   // O defeito, medido em produção em 2026-09-01: 114 eventos vindos do Google no
   // banco, 1 deles na semana desenhada, e a tela mostrando a agenda vazia.
-  //
-  // O servidor SEMEAVA os externos (`app/app/agenda/page.tsx`), e o cliente os
-  // jogava fora: `agendamentosVivos ?? semente` — assim que este GET responde,
-  // ele SUBSTITUI a semente inteira, e esta rota nunca devolveu ocupação. Em
-  // visão Mês nem a semente sobrevive, porque o recorte muda e o fallback é `[]`.
-  // Resultado: o bloco aparecia no primeiro instante da semana corrente e sumia.
-  //
-  // ⚠️ POR QUE NÃO DENTRO DE `listaAgendamentos`. Aquela função é compartilhada
-  // com a ferramenta MCP do agente de IA (`lib/mcp/tools/agendamento.ts`). Pôr
-  // "Ocupado" na resposta dela faria o agente enxergar compromisso onde há um
-  // bloco anônimo do Google — e falar sobre ele com o cliente. A tela precisa da
-  // ocupação; o agente, não. Fontes diferentes para consumidores diferentes.
-  //
-  // Falha aqui NÃO derruba a listagem: sem ocupação a grade fica pobre; sem
-  // agendamento ela fica errada. São consequências de tamanhos diferentes.
   const externos: AgendamentoDaResposta[] = [];
   if (parsed.data.de && parsed.data.ate) {
     // Leitura ÚNICA da ocupação da tela (`lib/agenda/ocupacao-externa`): a
-    // semente do servidor faz a MESMA pergunta e recebe a MESMA resposta. A
-    // regra — recorte por INTERSEÇÃO de intervalos, como no motor de
-    // disponibilidade — mora num lugar só (#525).
-    // A ocupação é perguntada POR DONO (`p_owner`): sem a lista, o Atendente só
-    // recebia a ocupação de quem a RLS da sessão deixava ver — isto é, a dele —
-    // e a grade desenhava livre o horário que o Google da dona já ocupa (#896,
-    // item 3). `organization_id` continua vindo do cookie validado; os donos são
-    // membros DESSA organização, com filtro explícito (mesmo caminho de
-    // `app/api/v1/agenda/pessoas/route.ts`).
+    // semente do servidor faz a MESMA pergunta e recebe a MESMA resposta.
     const { donos, erro: erroDosDonos } = await donosDaAgenda(activeOrg.orgId);
     if (erroDosDonos) {
       logger.warn("[agenda.agendamentos] donos da agenda não vieram", {
@@ -362,17 +232,14 @@ export async function GET(req: NextRequest): Promise<Response> {
       externos.push({
         id: e.id,
         // Rótulo, NUNCA o título do evento: a tabela tem a coluna `title` e esta
-        // resposta não o lê. Despejar o conteúdo da agenda pessoal na tela de
-        // trabalho é o que a consulta da semente também recusa.
+        // resposta não o lê.
         titulo: "Busy",
         donoId: e.donoId,
         iniciaEm: e.iniciaEm,
         terminaEm: e.terminaEm,
         situacao: "confirmed",
         // Os três abaixo existem para satisfazer o contrato da lista, e são
-        // vazios porque ocupação do Google não tem nenhum deles: o fuso vive na
-        // conexão, e contato é coisa de agendamento nosso. Preenchê-los com
-        // invenção faria a tela mostrar dado que não existe.
+        // vazios porque ocupação do Google não tem nenhum deles:
         fuso: "",
         contatoId: null,
         contatoNome: null,
@@ -405,26 +272,7 @@ export async function DELETE(req: NextRequest): Promise<Response> {
   return despachar(req, cancelarSchema, cancelarAgendamentoHandler, 200);
 }
 
-/**
- * O caminho comum dos três verbos: identidade, forma, handler, tradução.
- *
- * Um só, e não três cópias, porque a diferença entre eles é o schema e a função
- * — o resto é idêntico, e três cópias divergiriam no primeiro ajuste, que é
- * exatamente o defeito que a extração do handler veio consertar.
- *
- * Aceita sessão de navegador OU token de servidor (`dsk_…` com `mcp:write`),
- * mesma dualidade de `/api/v1/messages` e `/api/v1/leads/[id]`: a integração de
- * monitoramento processual marca a audiência/perícia por aqui, sem navegador.
- * `_handler.ts` já esperava `Actor` completo (é a mesma função que a tool MCP
- * chama) — só a rota restringia o tipo a `{type:"user"}` antes desta troca.
- *
- * ⚠️ Token de servidor sem o scope `actor:ai_agent` vira `actor.type ===
- * "api_token"` (`lib/mcp/auth.ts`, `deriveActor`), e `podeMarcarForaDaGrade`
- * só libera `"user"` para marcar fora da grade de disponibilidade. Uma
- * audiência que o juiz marcou não respeita a agenda do advogado — se a
- * integração precisar disso, é decisão de produto a abrir (ampliar
- * `podeMarcarForaDaGrade`), não algo para contornar aqui.
- */
+/** O caminho comum dos três verbos: identidade, forma, handler, tradução. */
 async function despachar<T>(
   req: NextRequest,
   schema: z.ZodType<T>,
@@ -444,11 +292,7 @@ async function despachar<T>(
     role: "agent",
     scope: "mcp:write",
     // O MESMO papel das tools MCP de escrita na agenda (`lib/mcp/tools/
-    // agendamento.ts`, `requiresRole: "ai_operator"`), que chamam estes mesmos
-    // handlers. Token criado pela tela nasce `agent`: sem esta linha, o `dsk_`
-    // que leva 403 ao cancelar pela tool cancelaria por aqui. E ator que não é
-    // pessoa escapa de "atendente só mexe na própria agenda"
-    // (`aOpcaoPodeRecortar`) — um token `agent` mexeria na agenda de todos.
+    // agendamento.ts`, `requiresRole:
     tokenRole: "ai_operator",
   });
   if (!authz.ok) return authz.response;

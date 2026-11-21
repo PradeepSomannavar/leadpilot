@@ -26,14 +26,7 @@ import { FormularioDaMarca } from "./_form";
 export const metadata = { title: "Installation branding" };
 export const dynamic = "force-dynamic";
 
-/**
- * Formata o instante do alarme AQUI, no servidor, e manda a string pronta.
- *
- * Formatar no cliente pareceria mais simples e traria um defeito conhecido: o
- * HTML servido usa o fuso do contêiner e a hidratação usa o do navegador, então
- * a mesma linha renderiza diferente dos dois lados. Fuso fixo porque a coluna é
- * da INSTALAÇÃO — não há organização resolvida nesta tela de onde tirar um.
- */
+/** Formata o instante do alarme AQUI, no servidor, e manda a string pronta. */
 function instanteLegivel(iso: string | null, idioma: string): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(idioma, {
@@ -43,29 +36,7 @@ function instanteLegivel(iso: string | null, idioma: string): string | null {
   });
 }
 
-/**
- * A tela onde o dono da instalação troca a marca do produto.
- *
- * ── Por que `/admin`, e não `/app/settings` ───────────────────────────────────
- *
- * O que se edita aqui é a marca da INSTALAÇÃO — a que pinta o login, o e-mail de
- * recuperação e a tela de erro, superfícies anteriores a qualquer organização.
- * Num revendedor que hospeda várias empresas, dar isso ao admin de um tenant
- * seria dar a um cliente o controle da fachada dos outros. O papel é o
- * transversal, e o lugar dele no produto é o admin de plataforma. A marca POR
- * organização é outra coisa e é a fase seguinte.
- *
- * ── Por que `notFound()`, e não `redirect('/403')` ────────────────────────────
- *
- * Mesma escolha de `app/app/settings/atualizacao/page.tsx`: para quem não
- * administra a instalação, esta tela simplesmente não faz parte do produto — a
- * existência dela não é assunto dele.
- *
- * O layout de `(protected)` já roda `requirePlatformAdmin()`, então este gate é
- * redundante HOJE. Ele fica porque a garantia precisa ser local: um layout pode
- * ser movido, e a única regra que não depende de vizinho é a que a própria
- * página aplica.
- */
+/** A tela onde o dono da instalação troca a marca do produto. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
@@ -84,15 +55,11 @@ export default async function Page() {
   const validacaoCss = validarCssPersonalizado(cssPersonalizado, "claro");
   const validacaoCssEscuro = validarCssPersonalizado(cssPersonalizadoEscuro, "escuro");
   // A MESMA pilha do `app/layout.tsx` — banco acima, arquivo de instalação
-  // embaixo. Montar outra aqui faria a tela relatar uma precedência que o
-  // produto não usa, que é a pior mentira possível numa tela de diagnóstico.
+  // embaixo.
   const marca = resolverMarca([camadaDaInstalacao(linha), camadaDoAmbiente(env)], REGUA_DO_PRODUTO);
 
   // O que apareceria SEM o arquivo subido — a MESMA pilha com `logo_path`
-  // zerado, e não uma leitura solta de `APP_LOGO_URL`. É assim que a prévia
-  // responde "e se eu remover?" sem que a tela invente uma segunda regra de
-  // precedência: quem herda pode ser a URL colada no banco ou a do arquivo de
-  // instalação, e só o resolvedor sabe qual das duas.
+  // zerado, e não uma leitura solta de `APP_LOGO_URL`.
   const semOArquivo = resolverMarca(
     [camadaDaInstalacao(linha ? { ...linha, logo_path: null } : null), camadaDoAmbiente(env)],
     REGUA_DO_PRODUTO,

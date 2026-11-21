@@ -1,19 +1,6 @@
 /**
  * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (manager+) — a
  * ESCOLHA do negócio desta execução do roteiro (#3363).
- *
- * Existe porque a decisão de produto veda o default: com mais de um card aberto,
- * a execução NÃO escolhe "o mais recente" — ela fica sem destino até alguém
- * dizer qual é. A escolha vale até o roteiro terminar (o vínculo é gravado na
- * trilha da execução, com chave fixa) e não pode ser trocada depois: trocar o
- * destino no meio é exatamente o redirecionamento que a decisão proíbe, e é por
- * isso que a rota devolve o vínculo EXISTENTE em vez de sobrescrevê-lo.
- *
- * Guardas, na ordem: módulo desligado ⇒ 404 (a porta não existe); enrollment de
- * outro contato/organização ⇒ 404; execução já encerrada ⇒ 409; card que não é
- * um negócio ABERTO deste contato ⇒ 422. A escrita passa pelo cliente de SESSÃO
- * (RLS: `followup_enrollment_events` só aceita insert de `manager`+), o mesmo
- * caminho que a policy da 0490 desenhou.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -124,8 +111,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
   if (insertErr) {
     // Corrida com outra pessoa clicando junto: o índice único de idempotência
-    // recusa o segundo e o vínculo gravado é o primeiro. Devolver 23505 seria
-    // dizer "falhou" para quem só perdeu a corrida por milissegundos.
+    // recusa o segundo e o vínculo gravado é o primeiro.
     if (insertErr.code !== "23505") {
       return fail("internal_error", insertErr.message, 500, { requestId });
     }
@@ -143,8 +129,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A escolha é um ato de uma PESSOA: a trilha do roteiro não tem coluna de
-  // autor, e a autoria de quem escolheu fica no log de auditoria — o mesmo lugar
-  // das outras ações de `manager` sobre a execução.
+  // autor, e a autoria de quem escolheu fica no log de auditoria — o mesmo lugar …
   void audit({
     action: "followup_enrollment.negocio_escolhido",
     actorUserId: authz.user.id,

@@ -1,12 +1,5 @@
 "use client";
-/**
- * Contratos de honorários — o modelo de cobrança do caso.
- *
- * Módulo opcional (ADR-0002): antes de instalado, toda leitura devolve 409
- * `module_not_installed`. A tela não trata isso como erro genérico — mostra o
- * mesmo texto que a rota manda (quem resolve é o administrador da instalação,
- * em Configurações da instalação › Módulos, não quem está nesta tela).
- */
+/** Contratos de honorários — o modelo de cobrança do caso. */
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 

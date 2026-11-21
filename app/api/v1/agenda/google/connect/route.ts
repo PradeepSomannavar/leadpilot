@@ -1,32 +1,5 @@
 import { requireSupportWrite, authenticatedSessionId } from "@/lib/impersonate/support";
-/**
- * GET /api/v1/agenda/google/connect — começa a conexão da agenda do Google.
- *
- * Manda a pessoa ao consentimento do Google com um `state` assinado que carrega
- * QUEM está conectando. É a metade de ida; a volta é o `callback` ao lado.
- *
- * ─── Por que a conexão é por PESSOA, e o piso de papel é `agent` ──────────
- *
- * Não é decisão minha: sai do schema. `calendar_connections` tem
- * `unique (organization_id, user_id, provider, account_email)` e a policy de
- * leitura da 0177 é `user_id = auth.uid() or fn_role_at_least(..., 'manager')`
- * — ou seja cada atendente conecta a agenda DELE. E `agent` é o piso porque é
- * exatamente o piso que a mesma migration exige para escrever em
- * `calendar_appointments`: conectar uma agenda existe para alimentar
- * compromissos, e dar a conexão a quem não pode ter compromisso seria oferecer
- * um botão que não leva a lugar nenhum.
- *
- * ─── Desfechos, e por que nenhum deles é JSON ─────────────────────────────
- *
- * Este endereço é aberto pelo NAVEGADOR, num clique de botão. Devolver JSON de
- * erro deixaria a pessoa olhando para um objeto. Todo desfecho — inclusive os
- * de falha — volta para a Agenda com `?erro=<código>`, que é o mesmo contrato
- * do callback da Nuvemshop, e a tela traduz o código para uma frase.
- *
- * A exceção é a falta de sessão e a falta de papel: aí o gate canônico
- * (`requireRole`) responde, porque a resposta dele já é a certa e trocá-la por
- * um redirect esconderia um 401/403 do audit.
- */
+/** GET /api/v1/agenda/google/connect — começa a conexão da agenda do Google. */
 
 import { randomBytes } from "node:crypto";
 
@@ -49,22 +22,7 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Os escopos OPCIONAIS que a reconexão desta organização tem de pedir (#2063).
- *
- * A opção "Meet com acesso aberto" só vale quando a conexão tem o escopo
- * `meetings.space.created` — e ele SÓ pode ser pedido aqui, no consentimento.
- * Sem esta chamada nenhuma conexão nova recebe o escopo, o gate do executor
- * (`deveCriarEspacoAberto`) nunca abre e a opção da tela não faz efeito nenhum.
- *
- * `ESCOPOS_OPCIONAIS` continua fora de `ESCOPOS_OBRIGATORIOS` de propósito:
- * exigir o escopo novo derrubaria toda conexão existente em `scope_missing`
- * (doutrina de packaging). Quem tem a opção DESLIGADA pede exatamente os
- * mesmos escopos de sempre, byte a byte.
- *
- * Caminho frio (um clique, uma consulta) e falha FECHADA: erro de leitura vale
- * como "opção desligada", a mesma disciplina de `decidirEspacoAberto`.
- */
+/** Os escopos OPCIONAIS que a reconexão desta organização tem de pedir (#2063). */
 async function escoposOpcionaisDaOrganizacao(orgId: string): Promise<string[]> {
   try {
     const supabase = await createClient();
@@ -100,9 +58,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   // O nonce é gerado AQUI (em vez de deixar `emitirEstado` sortear) porque ele
-  // precisa ser conhecido duas vezes: vai dentro do `state`, que viaja pela URL
-  // do Google, e assina o cookie de vínculo, que fica no navegador. É o par que
-  // prova, na volta, que quem voltou é quem saiu.
+  // precisa ser conhecido duas vezes:
   const nonce = randomBytes(16).toString("base64url");
 
   let state: string;
@@ -113,10 +69,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   } catch {
     // `emitirEstado` recusa segredo curto de propósito: com chave fraca o
-    // retorno do Google não seria verificável, e numa instalação com mais de uma
-    // réplica o state emitido por um processo não validaria no outro. Falhar
-    // aqui é a escolha certa — degradar seria aceitar um retorno que ninguém
-    // consegue conferir.
+    // retorno do Google não seria verificável, e numa instalação com mais de uma …
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId: org.orgId,
@@ -127,10 +80,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // `contaSugerida` evita o erro mais comum do fluxo: autorizar com a conta
   // pessoal que já estava logada no navegador e ver a agenda errada aparecer.
-  //
-  // `escoposOpcionais` (#2063): só quando a organização ligou "Meet com acesso
-  // aberto" é que o consentimento pede o escopo de criação de espaços — é aqui,
-  // e não depois, que ele pode entrar.
   const url = montarUrlDeConsentimento(app, {
     state,
     contaSugerida: user.email,
@@ -146,13 +95,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const resposta = comIdDaRequisicao(NextResponse.redirect(url), req);
 
   // ⚠️ `sameSite: "lax"` É O PONTO DESTE COOKIE, e trocá-lo por "strict" volta a
-  // quebrar o fluxo inteiro. Lax é enviado em navegação top-level GET vinda de
-  // outro site — que é exatamente a volta do consentimento. Strict não é, e foi
-  // por isso que a sessão nunca chegou ao callback (ver `vinculo.ts`).
-  //
-  // `secure` sai de `cookieSecure()`, NUNCA `true` literal: um self-host servido
-  // por `http://` — e essa população existe, está medida — teria o cookie
-  // descartado pelo navegador, e o conserto viraria o defeito que ele conserta.
+  // quebrar o fluxo inteiro.
   resposta.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",

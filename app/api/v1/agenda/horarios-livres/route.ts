@@ -1,37 +1,4 @@
-/**
- * GET /api/v1/agenda/horarios-livres — os horários que dá para oferecer.
- *
- * A rota é fina de propósito: ela busca, monta e devolve. Toda a REGRA mora em
- * função pura e testável — `lerJornadaDoBanco` (a travessia do jsonb),
- * `ocupadosDoDono` (o que ocupa) e `horariosLivres` (o motor). Rota que decide
- * regra é rota que ninguém consegue testar sem subir um banco.
- *
- * ─── Os dois fusos, e por que não podem se encostar ───────────────────────
- *
- * A REGRA vale no fuso da jornada (`attendant_availability.schedule.timezone`);
- * a APRESENTAÇÃO é escolha de quem exibe (`user_metadata.timezone`, DECISÃO 4).
- * Esta rota devolve **instantes** e o fuso da regra ao lado — nunca hora de
- * parede. Formatar aqui obrigaria a escolher um fuso, e a escolha erraria por
- * uma hora para quem está em Manaus, num jeito que passa em todo teste.
- *
- * ─── Escopo ───────────────────────────────────────────────────────────────
- *
- * Client user-scoped (cookie session), e MESMO ASSIM toda query filtra
- * `organization_id` explicitamente. Não é redundância à toa: a RLS é a defesa
- * que vale, e o filtro é a que sobra se uma policy for afrouxada — as cinco
- * tabelas são tenant-aware, e o `CLAUDE.md` cobra o filtro explícito em toda
- * query que as cruza. O `organization_id` vem do cookie validado, NUNCA da
- * query string.
- *
- * O caso concreto que isso cobre: `attendant_availability` seria buscada só por
- * `user_id`, e `user_id` chega pela query (`owner_user_id`). Sem o filtro de
- * org, uma policy frouxa deixaria consultar a agenda de alguém de outro tenant.
- *
- * Read-only ⇒ sem audit (invariante 3 cobra audit em MUTAÇÃO).
- *
- * Piso `viewer`: consultar horário livre é o menor privilégio que existe nesta
- * feature — quem só olha a agenda precisa ver o que está livre.
- */
+/** GET /api/v1/agenda/horarios-livres — os horários que dá para oferecer. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -53,13 +20,7 @@ const querySchema = z.object({
   owner_user_id: z.string().uuid().optional(),
   de: z.string().datetime({ offset: true }),
   ate: z.string().datetime({ offset: true }),
-  /**
-   * A duração escolhida para este atendimento, em minutos (issue #3709).
-   *
-   * A faixa é a MESMA dos moldes (`lib/agenda/duracao-escolhida.ts`). Recusar
-   * um valor fora dela aqui é o que impede a tela de pedir 3 minutos e receber
-   * uma lista que a escrita vai barrar depois.
-   */
+  /** A duração escolhida para este atendimento, em minutos (issue #3709). */
   duracao_minutos: z.coerce
     .number()
     .int()
@@ -107,8 +68,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // O miolo mora em `lib/agenda/consulta.ts` porque as ferramentas MCP precisam
-  // do MESMO cálculo sem ter request nem cookie. Duas coletas dariam à IA e à
-  // tela respostas diferentes sobre o mesmo horário.
+  // do MESMO cálculo sem ter request nem cookie.
   const consulta = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,
     eventTypeSlug: null,
@@ -123,8 +83,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (!consulta.ok) {
     // O consumidor desta rota é a TELA DO OPERADOR, então vai o motivo com o
-    // nome do campo. Quem fala com o cliente final (as ferramentas MCP) usa
-    // `motivoParaCliente` — dois campos para a escolha ser explícita.
+    // nome do campo.
     const status: Record<CodigoDeRecusaDaConsulta, { codigo: string; http: number }> = {
       tipo_desconhecido: { codigo: "not_found", http: 404 },
       tipo_desativado: { codigo: "validation_failed", http: 422 },
@@ -154,9 +113,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       fontes_defasadas: consulta.fontesDefasadas,
       google_cobertura_parcial: consulta.googleCoberturaParcial,
       // Diferente de `fontes_defasadas`: lá a conexão já trouxe eventos e parou
-      // de atualizar; aqui ela nunca trouxe nada, e a grade pode estar mentindo
-      // por inteiro. Sai da mesma função que serve às ferramentas MCP, para a
-      // tela e a IA nunca discordarem sobre o mesmo horário.
+      // de atualizar;
       agenda_externa_nunca_lida: consulta.agendaExternaNuncaLida,
       ...(consulta.servico ? { servico: consulta.servico } : {}),
     },

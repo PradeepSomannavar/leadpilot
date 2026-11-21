@@ -1,8 +1,6 @@
 /**
- * GET  /api/v1/proposals — lista as propostas da organização ativa.
- * POST /api/v1/proposals — cria um RASCUNHO. numero/ano nascem NULL (spec
- * §5.3): só são alocados no envio (Tarefa 14), para rascunho descartado não
- * queimar número.
+ * GET /api/v1/proposals — lista as propostas da organização ativa.
+ * POST /api/v1/proposals — cria um RASCUNHO.
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
@@ -52,9 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Guarda de EFEITO: um acompanhamento de suporte só-leitura (ou já
-  // encerrado) não pode criar rascunho na organização do cliente. Mesmo
-  // padrão de toda rota de mutação do repo (`app/api/v1/products/route.ts`,
-  // `app/api/v1/pipelines/route.ts` e outras 180+).
+  // encerrado) não pode criar rascunho na organização do cliente.
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -73,8 +69,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // O lead_id do body nunca é confiado sozinho: confirma que pertence à
-  // organização ativa ANTES de gravar qualquer coisa vinculada a ele
-  // (CLAUDE.md — multi-tenancy é inegociável).
+  // organização ativa ANTES de gravar qualquer coisa vinculada a ele …
   const { data: lead } = await supabase
     .from("crm_leads")
     .select("id, contact_id")
@@ -84,8 +79,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!lead) return fail("not_found", t("Deal not found in this organization."), 404, { requestId });
 
   // crm_proposals.contact_id é NOT NULL (baseline.sql), e crm_leads.contact_id
-  // é opcional — um negócio sem contato vinculado quebraria o INSERT com um
-  // 500 cru em vez de uma recusa legível.
+  // é opcional — um negócio sem contato vinculado quebraria o INSERT com um …
   if (!lead.contact_id) {
     return fail(
       "validation_failed",
@@ -96,8 +90,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // §5.3 — um rascunho aberto por negócio. Pré-checagem para dar mensagem
-  // clara; o índice único (migration 0402) é quem garante de verdade sob
-  // corrida (capturado como 23505 logo abaixo).
+  // clara;
   const { data: rascunhoExistente } = await supabase
     .from("crm_proposals")
     .select("id")
@@ -173,21 +166,14 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
     if (itensErr) {
       // Sem isto, a proposta ficava um rascunho VAZIO — e, depois da C3, um
-      // rascunho vazio ainda ocupa a trava de "um rascunho por negócio"
-      // (§5.3), bloqueando toda tentativa nova para o mesmo lead atrás de um
-      // erro que nem sequer apareceu na tela.
-      // Pelo servidor, e não pela sessão: a RLS não deixa `agent` apagar
-      // proposta (descartar é de `manager`, e enviada ninguém apaga — 0464).
-      // Seguro com service role porque o alvo é a linha que ESTA requisição
-      // acabou de criar, na organização da sessão.
+      // rascunho vazio ainda ocupa a trava de "um rascunho por negócio" …
       await createAdminClient().from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", proposta.id);
       return fail("internal_error", t("Failed to save the items."), 500, { requestId });
     }
   }
 
   // Vocabulário fechado da timeline (lib/leads/activity-vocabulary.ts) e
-  // escritor canônico (lib/leads/activity-emitter.ts) — mesmo caminho que o
-  // resto do CRM usa para gravar em crm_lead_activities, nunca um insert cru.
+  // escritor canônico (lib/leads/activity-emitter.ts) — mesmo caminho que o …
   await emitLeadActivity(supabase, {
     organizationId: authz.org.orgId,
     leadId: input.lead_id,

@@ -1,63 +1,6 @@
 /**
  * POST /api/v1/message-templates/importar — aplica um arquivo de blueprint de
  * respostas rápidas na organização ativa (issue #1995).
- *
- * ─── O recorte: ADITIVO, e só onde não há nada ──────────────────────────────
- *
- * A issue pede três coisas: o blueprint nunca sobrescreve, duplicidade é tratada
- * "conforme a entidade", e a aplicação respeita o isolamento entre organizações.
- * A primeira e a terceira este recorte cumpre por construção. A do meio é uma
- * DECISÃO (usar o existente? criar outro? mesclar? ignorar?) e é exatamente o
- * que este PR não inventa: em vez de escolher por entidade, a rota só aplica em
- * organização que ainda não tem NENHUMA resposta rápida compartilhada, e recusa
- * o resto com 409 sem efeito. Aplicar em base vazia é a única forma de "adicionar,
- * nunca substituir" que não precisa de política de merge.
- *
- * De quebra, isso dá idempotência de graça: o segundo POST do mesmo arquivo cai
- * no mesmo 409, porque o primeiro deixou a organização não-vazia. Não há
- * `Idempotency-Key` aqui — a trava é o estado, não um recibo.
- *
- * ─── Por que compartilhadas, e por que `manager` ────────────────────────────
- *
- * O arquivo não carrega dono (ver `lib/templates/blueprint.ts`), então tudo
- * entra como compartilhado (`owner_user_id null`) — que é o que a RLS
- * `message_templates_write` deixa `manager`+ gravar. O guarda de QUAL organização
- * recebe é o `requireRole`, que resolve a org ativa do cookie, nunca do corpo;
- * nada no arquivo escolhe o destino.
- *
- * ─── UMA operação, ou nada ──────────────────────────────────────────────────
- *
- * Conferir e gravar são UMA chamada só, à função
- * `fn_importar_blueprint_de_respostas_rapidas` (migration 9091): ela toma
- * `pg_advisory_xact_lock` por ORGANIZAÇÃO, conta as compartilhadas e grava o
- * lote inteiro na MESMA transação. Antes eram duas requisições ao PostgREST —
- * `count` e `insert` —, e dois POST simultâneos do mesmo arquivo passavam os
- * dois pela conferência antes de qualquer escrita aparecer: a organização
- * terminava com 2× as respostas. Não há índice único em `message_templates`
- * (título e corpo iguais são legítimos), então o remédio não é constraint.
- * O segundo POST, agora, espera a trava e recebe o mesmo 409 — declarado, não
- * um no-op silencioso.
- *
- * Um único `insert` continua valendo dentro da função: instrução inteira ou
- * nenhuma linha. Import pela metade é pior que import recusado — quem
- * reaplicasse depois cairia no 409 do guarda e não teria como terminar a
- * primeira metade.
- *
- * ─── O que NÃO é importado ──────────────────────────────────────────────────
- *
- * Mídia. `midias` nasce vazia em toda linha, porque o `storage_path` do arquivo
- * seria caminho de OUTRA organização no bucket privado (é o mesmo motivo pelo
- * qual o export não a leva). A resposta chega como texto; a imagem se recarrega
- * na tela de destino, com os bytes do destino.
- *
- * E por isso o item SEM TEXTO não entra. `body` vazio é legal de propósito na
- * criação (#2833): a resposta de áudio é uma linha sem texto, e o arquivo entra
- * por `POST /message-templates/:id/midias`. Mas o blueprint não carrega mídia
- * nenhuma — importar o item assim criaria uma resposta sem texto e sem arquivo,
- * que não serve para nada e ainda ocuparia lugar na barra do Inbox. O item fica
- * de fora e a perda é CONTADA em `sem_texto` (resposta e audit). Arquivo só com
- * itens de áudio é 422: não há o que aplicar, e um 201 que não aplicou nada
- * seria mentira.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -78,32 +21,19 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/**
- * 2 MB. O teto de conteúdo é 200 itens × 4 KB de corpo (~800 KB); 2 MB é folga
- * para JSON indentado e acento em UTF-8, e é o que impede um corpo forjado de
- * chegar ao parser. O mesmo desenho do import de modelo de proposta (5 MB lá,
- * porque lá tem PDF).
- */
+/** 2 MB. O teto de conteúdo é 200 itens × 4 KB de corpo (~800 KB); */
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 
 /**
  * O que a função do banco devolve. `aplicado: false` é o desfecho PREVISTO de
- * "a organização já tem compartilhada" — a função não levanta exceção por isso,
- * e é a rota que escolhe o 409.
+ * "a organização já tem compartilhada" — a função não levanta exceção por isso …
  */
 interface ResultadoDaAplicacao {
   aplicado: boolean;
   importadas: number;
 }
 
-/**
- * Cada motivo de recusa tem a sua mensagem: "inválido" não ensina ninguém.
- *
- * `{marca}` NÃO é preenchido aqui — a chave precisa chegar inteira em
- * `traduzir()` para casar com o dicionário; quem cola o nome é o chamador, com
- * `.replace("{marca}", …)` depois de traduzir. Escrever o nome do produto
- * direto aqui batizaria a instalação do revendedor com a marca da casa.
- */
+/** Cada motivo de recusa tem a sua mensagem: "inválido" não ensina ninguém. */
 function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
   switch (motivo) {
     case "formato":
@@ -114,8 +44,7 @@ function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
       return "This blueprint isn't for quick replies.";
     case "itens":
       // A quantidade entra na frase: o schema recusa lista vazia e lista acima
-      // do teto pelo MESMO motivo `itens`, e quem tem 201 respostas precisa ler
-      // o limite, não procurar um título longo que não existe.
+      // do teto pelo MESMO motivo `itens`, e quem tem 201 respostas precisa ler …
       return "The file has invalid items: check the quantity (from 1 to 200), the title (up to 80), the body (up to 4096) and the shortcut (up to 40).";
   }
 }
@@ -151,11 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const lido = lerBlueprintDeRespostasRapidas(bruto);
   if (!lido.ok) {
-    // A marca é resolvida só quando a recusa a cita (formato): a pilha
-    // organização → instalação → `.env` custa uma leitura, e versão/tipo/itens
-    // não precisam dela. Ordem obrigatória: `traduzir()` na chave intacta e só
-    // depois `.replace("{marca}", …)` — inverter faria a chave não casar com o
-    // dicionário e a recusa sairia em português para quem lê em espanhol.
+    // A marca é resolvida só quando a recusa a cita (formato):
     const marca = lido.motivo === "formato" ? (await marcaDaSaida(authz.org.orgId)).nome : "";
     const recusa = t(mensagemDoMotivo(lido.motivo)).replace("{marca}", marca);
     return fail("validation_failed", recusa, 422, {
@@ -164,10 +89,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // ─── O item sem texto (recurso de áudio) não viaja ─────────────────────────
   // `corpo` já vem trimado do schema. Filtrar ANTES da função mantém a conta da
-  // perda no lado de quem lê o arquivo, e o `where` da função repete a regra
-  // como cinto: nenhum caminho cria a linha vazia.
+  // perda no lado de quem lê o arquivo, e o `where` da função repete a regra …
   const comTexto = lido.itens.filter((item) => item.corpo.length > 0);
   const semTexto = lido.itens.length - comTexto.length;
 
@@ -187,9 +110,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // Conferência e gravação numa chamada só (migration 9091): a função trava por
-  // organização e só grava se ela continuar vazia — dois POST simultâneos não
-  // duplicam. Chamada pelo cliente do USUÁRIO: a RLS `message_templates_write`
-  // continua sendo a autoridade sobre quem grava onde.
+  // organização e só grava se ela continuar vazia — dois POST simultâneos não …
   const { data, error: erroDaAplicacao } = await supabase.rpc(
     "fn_importar_blueprint_de_respostas_rapidas",
     {

@@ -19,14 +19,7 @@ interface Props {
 
 const POR_DIA_VISIVEIS = 3;
 
-/**
- * O mês, com o que vence em cada dia.
- *
- * ⚠️ Nem o nome do mês nem o do dia da semana são escritos à mão: os do
- * original eram dois arrays em português, e a tela em espanhol mostraria
- * "Março". `Intl` os produz a partir da etiqueta de idioma de quem está lendo,
- * que é a mesma regra que `tests/unit/i18n-a-data-segue-o-idioma.test.ts` cobra.
- */
+/** O mês, com o que vence em cada dia. */
 function diasDaGrade(ano: number, mes: number): (Date | null)[] {
   const primeiroDiaDaSemana = new Date(ano, mes, 1).getDay();
   const diasNoMes = new Date(ano, mes + 1, 0).getDate();

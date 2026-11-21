@@ -23,8 +23,7 @@ export interface BusinessHoursValue {
   weekdays: number[];
   /**
    * Aviso de fora do horário (#1926) — texto fixo enviado NA HORA quando o
-   * cliente escreve fora da janela, uma vez por contato por período fechado.
-   * Ausente/vazio = sem aviso (comportamento de antes).
+   * cliente escreve fora da janela, uma vez por contato por período fechado. …
    */
   notice?: string | null;
   /**
@@ -34,8 +33,7 @@ export interface BusinessHoursValue {
   notice_feriado?: string | null;
   /**
    * "Não atender em feriado nacional" (#3877, doc de decisão 316 A). Desligada
-   * de fábrica (ausente = `false`): ligada, o feriado nacional conta como dia
-   * fechado — sai o aviso e a IA responde no próximo dia útil.
+   * de fábrica (ausente = `false`):
    */
   fechado_em_feriado_nacional?: boolean;
 }
@@ -49,10 +47,7 @@ export interface TriggerValue {
     business_hours: BusinessHoursValue | null;
     /**
      * PÚBLICO do agente (#3722). `include_` = só atende quem cumpre;
-     * `exclude_` = não atende quem cumpre, e a exclusão vence. Opcionais na
-     * INTERFACE porque draft salvo antes desta entrega não tem as chaves — a
-     * tela lê com `?? []` e quem grava é o Zod (`lib/ai/agents/validation.ts`),
-     * que preenche as seis.
+     * `exclude_` = não atende quem cumpre, e a exclusão vence.
      */
     include_tags?: string[];
     exclude_tags?: string[];
@@ -72,8 +67,7 @@ interface Props {
   organizationTimezone?: string;
   /**
    * Os funis da organização, para o público escolher por FUNIL. Vem por prop
-   * pelo mesmo motivo da marcação de escopo (já é server component na página):
-   * lista vazia no primeiro render diria "nenhum funil" por engano.
+   * pelo mesmo motivo da marcação de escopo (já é server component na página) …
    */
   funis?: readonly { id: string; name: string }[];
 }
@@ -95,9 +89,7 @@ function listaDeEtiquetas(texto: string): string[] {
 
 /**
  * Campo de etiquetas separadas por vírgula. O TEXTO digitado mora aqui, e a
- * lista sai para o pai a cada tecla: se o campo exibisse a lista já limpa, a
- * vírgula e o espaço do fim sumiriam no meio da digitação e "cliente ativo,
- * contrato" viraria "clienteativocontrato".
+ * lista sai para o pai a cada tecla:
  */
 function CampoDeEtiquetas({
   id,
@@ -114,8 +106,7 @@ function CampoDeEtiquetas({
 }) {
   const [texto, setTexto] = React.useState(() => valor.join(", "));
   // O pai pode trocar a lista por fora (o "Descartar alterações" volta ao
-  // salvo): se o texto já não descreve `valor`, a tela mostra `valor`, senão
-  // ela exibiria o digitado enquanto o salvar grava outra coisa.
+  // salvo):
   const exibido =
     JSON.stringify(listaDeEtiquetas(texto)) === JSON.stringify(valor)
       ? texto
@@ -137,8 +128,7 @@ function CampoDeEtiquetas({
 
 /**
  * Lista de funis com caixa de seleção — o "só estes" / "não estes" do público
- * (#3722). Sem `t()` aqui de propósito: os rótulos chegam já traduzidos de quem
- * chama, e o nome do funil é DADO do operador (não se traduz).
+ * (#3722). Sem `t()` aqui de propósito:
  */
 function ListaDeFunis({
   id,
@@ -194,10 +184,7 @@ function ListaDeFunis({
 
 /**
  * As origens que a tela oferece: as do filtro de origem da lista de contatos
- * (`app/app/contacts/_client.tsx`) mais `prospecting`, a de quem nasce de uma
- * campanha de prospecção. Uma função com o LITERAL em cada ramo, e não uma
- * tabela `{ rotulo }`: `t()` com argumento não literal escapa do guardião de
- * espanhol (`i18n-espanhol-cobre-a-tela`).
+ * (`app/app/contacts/_client.tsx`) mais `prospecting`, a de quem nasce de uma …
  */
 const ORIGENS_OFERECIDAS = [
   "whatsapp",
@@ -238,8 +225,7 @@ function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
 
 /**
  * Lista de origens com caixa de seleção — o "só estas" / "não estas" do
- * público. Uma origem gravada pela API que a tela não conhece continua
- * aparecendo, marcada: escondê-la faria o próximo salvar apagá-la sem aviso.
+ * público.
  */
 function ListaDeOrigens({
   id,

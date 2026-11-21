@@ -1,25 +1,6 @@
 "use client";
 
-/**
- * O ESTADO DO CATÁLOGO DA NUVEMSHOP NA TELA DA INTEGRAÇÃO (#4357).
- *
- * Conectar a loja não cria produto nenhum em CRM › Produtos: a carga inicial e
- * o webhook de produto indexam a fonte "Catálogo de produtos" da base de
- * conhecimento do agente (`workers/rag-indexer.ts:672`). A tela da integração
- * prometia CRM › Produtos e a pessoa procurava onde o texto mandava — não
- * achava nada e concluía que a sincronização não funcionava.
- *
- * Aqui o estado REAL dessa fonte aparece no lugar onde ela conectou a loja:
- * trechos, último preparo e o erro, se houve, com o atalho "Preparar de novo".
- * Nada de rota nova: lê pela listagem que já existe
- * (`GET /api/v1/ai/knowledge/sources`) e reprepara pela rota de reindex
- * (`POST /api/v1/ai/knowledge/sources/:id/reindex`), pelas mesmas mutações do
- * acervo (`hooks/ai/useKnowledgeSources`).
- *
- * O caso vazio é o mais importante: loja conectada que ainda não sincronizou
- * produto não pode ler "a integração está quebrada". Ela só ainda não tem
- * catálogo.
- */
+/** O ESTADO DO CATÁLOGO DA NUVEMSHOP NA TELA DA INTEGRAÇÃO (#4357). */
 
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";

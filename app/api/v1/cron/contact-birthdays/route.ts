@@ -1,52 +1,4 @@
-/**
- * O ANIVERSÁRIO DO CONTATO — a data que estava guardada e não acionava nada.
- *
- * `contacts.birthdate` existe desde cedo, aparece na ficha e nunca saiu por
- * lugar nenhum: quem quisesse parabenizar teria de olhar contato por contato.
- * Este cron transforma a data em acontecimento (`contact.birthday` no
- * `event_log`), e quem decide o que fazer com ele é a automação que a
- * organização configurar — a ação de mandar WhatsApp já existe no motor.
- *
- * ═══ POR QUE UM EVENTO, E NÃO UM ENVIO DAQUI ═══
- *
- * Mandar a mensagem direto daqui seria mais curto e erraria o desenho: o texto,
- * a condição ("só quem está na etapa X"), o registro do run e a auditoria já
- * vivem no motor de regras. Um segundo caminho de envio teria de reimplementar
- * os quatro, e divergiria no primeiro conserto.
- *
- * ═══ SÓ AS ORGANIZAÇÕES QUE PEDIRAM ═══
- *
- * A varredura começa pelas REGRAS, não pelos contatos. Sem isso, toda
- * instalação emitiria um evento por aniversariante todo dia para ninguém ouvir
- * — evento sem consumer é o anti-pattern 3, e aqui ele custaria linha no
- * `event_log` de quem não usa a automação.
- *
- * ═══ A HORA É LOCAL, E ISSO NÃO É DETALHE ═══
- *
- * "Hoje" depende do fuso da organização. Um cron que decidisse pelo UTC
- * parabenizaria no dia errado metade do mundo, e de madrugada boa parte do
- * resto. A varredura roda de hora em hora e só age na organização cujo relógio
- * de parede marca `HORA_DE_PARABENIZAR` — o que resolve o dia e a hora decente
- * com a mesma regra.
- *
- * ═══ N DIAS DE ANTECEDÊNCIA (#3726) ═══
- *
- * O aviso pode sair antes do dia: `trigger_config.dias_antecedencia` (0 = no
- * dia, como sempre foi) desloca o dia ALVO, e a varredura procura o aniversário
- * que cai em `hoje + N`. Duas regras da mesma organização com N diferentes são
- * o caso que manda no desenho (10 dias antes, para a cliente marcar; no dia,
- * para parabenizar) — o evento leva `rule_id` e `lib/automation/engine.ts` o
- * respeita, senão as duas acordariam no mesmo dia.
- *
- * ═══ UMA VEZ POR CONTATO, POR REGRA, POR ANIVERSÁRIO ═══
- *
- * A trava leva o ANO DO ANIVERSÁRIO (`payload.ano_do_aniversario`) junto com o
- * `rule_id`: rodada de hora em hora no mesmo dia não repete o aviso, e a virada
- * do ano — que é o dia comum de quem nasceu em janeiro com N>0 — reabre o
- * disparo do aniversário seguinte, porque o ano celebrado mudou. Evento anterior
- * a esta versão (sem `rule_id`) continua bloqueando pela janela de 26h: mudar a
- * chave da trava não pode parabenizar de novo quem já recebeu hoje.
- */
+/** O ANIVERSÁRIO DO CONTATO — a data que estava guardada e não acionava nada. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -78,30 +30,12 @@ const TETO_POR_ORGANIZACAO = 200;
 /** O PostgREST monta a lista do `in` dentro da URL, e URL tem fim. */
 const TAMANHO_DO_LOTE = 100;
 
-/**
- * Quais dias de aniversário esta organização parabeniza AGORA.
- *
- * Devolve vazio fora da hora marcada — é o que faz a varredura horária agir uma
- * vez por dia em cada fuso.
- *
- * ⚠️ **29 DE FEVEREIRO.** Quem nasceu em 29/02 não tem aniversário em três de
- * cada quatro anos. Deixar assim seria uma pessoa parabenizada uma vez a cada
- * quatro — o tipo de falha que ninguém reporta e todo mundo nota. Em ano não
- * bissexto, o dia 28 responde também pelo 29.
- *
- * Pura e exportada porque decide se alguém recebe mensagem, e isso precisa ser
- * exercitável sem banco e sem esperar um 29 de fevereiro.
- */
+/** Quais dias de aniversário esta organização parabeniza AGORA. */
 export function diasDeAniversarioAgora(agora: Date, fuso: string): number[] {
   return diasDeAniversarioEm(agora, fuso, 0);
 }
 
-/**
- * Os mesmos dias, para uma regra de N dias de antecedência (#3726).
- *
- * `diasAntes = 0` devolve exatamente o que `diasDeAniversarioAgora` devolvia
- * antes desta feature — o caminho de quem nunca configurou o campo não mudou.
- */
+/** Os mesmos dias, para uma regra de N dias de antecedência (#3726). */
 export function diasDeAniversarioEm(agora: Date, fuso: string, diasAntes: number): number[] {
   const { ano, mes, dia, hora } = partesNoFuso(agora, fuso);
   if (hora !== HORA_DE_PARABENIZAR) return [];
@@ -175,8 +109,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const dois = (n: number) => String(n).padStart(2, "0");
     const dataLocal = `${parede.ano}-${dois(parede.mes)}-${dois(parede.dia)}`;
     // A rodada pode alcançar a hora marcada DUAS vezes no dia em que o fuso
-    // recua (fim do horário de verão). A janela é de 26 horas, e não de 24,
-    // porque com 24 exatas o segundo encontro cairia fora por minutos.
+    // recua (fim do horário de verão).
     const desde = new Date(agora.getTime() - 26 * 3_600_000).toISOString();
 
     for (const regra of todasAsRegras) {
@@ -224,10 +157,7 @@ async function handle(req: NextRequest): Promise<Response> {
       const ids = contatos.map((c) => c.id as string);
       const jaEmitidos = new Set<string>();
 
-      // A trava ANUAL: mesmo contato, MESMA REGRA, MESMO aniversário. O ano é o
-      // do aniversário celebrado (não o do disparo), então o aviso de 10 dias
-      // que sai em 26/12 pertence ao aniversário do ano seguinte — e não é
-      // reaberto por ele mesmo na rodada seguinte, nem na virada do ano.
+      // A trava ANUAL: mesmo contato, MESMA REGRA, MESMO aniversário.
       for (let i = 0; i < ids.length; i += TAMANHO_DO_LOTE) {
         const lote = ids.slice(i, i + TAMANHO_DO_LOTE);
         const { data: anteriores } = await admin
@@ -242,9 +172,7 @@ async function handle(req: NextRequest): Promise<Response> {
       }
 
       // A trava ANTIGA, para quem já foi parabenizado hoje por uma versão que
-      // não carimbava `rule_id`: sem isto, o deploy do meio-dia parabenizaria
-      // de novo quem recebeu às 9h. Só linhas SEM `rule_id` entram aqui — as
-      // desta versão já estão cobertas pela trava anual acima.
+      // não carimbava `rule_id`:
       for (let i = 0; i < ids.length; i += TAMANHO_DO_LOTE) {
         const lote = ids.slice(i, i + TAMANHO_DO_LOTE);
         const { data: recentes } = await admin
@@ -271,16 +199,11 @@ async function handle(req: NextRequest): Promise<Response> {
         }
         const { error: erroEvento } = await admin.rpc("emit_event" as never, {
           // Literal de propósito: `tests/unit/aniversario-oferece-condicao-que-
-          // funciona.test.ts` lê o emissor DO FONTE e o compara com
-          // `ENTIDADE_ESPERADA_POR_GATILHO`; uma constante aqui deixaria a sonda
-          // sem o que ler.
+          // funciona.test.ts` lê o emissor DO FONTE e o compara com …
           p_event_type: "contact.birthday",
           p_entity_kind: "contact",
           p_entity_id: id,
           // A data LOCAL vai no payload porque é o que a organização enxerga:
-          // quem for depurar "por que saiu ontem" precisa do dia dela, não do
-          // UTC da linha. `rule_id` dirige o evento a UMA regra (#3726) e
-          // `ano_do_aniversario` é a chave da trava anual.
           p_payload: {
             rule_id: regraId,
             dias_antecedencia: config.dias_antecedencia,
@@ -308,8 +231,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não emitiu nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`
-  // varre o AST de toda rota deste diretório atrás de `audit` incondicional.
+  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (emitidos > 0) {
     await audit({
       action: "contact.aniversario_emitido",

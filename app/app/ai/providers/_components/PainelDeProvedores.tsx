@@ -1,29 +1,6 @@
 "use client";
 
-/**
- * O painel de provedores de IA.
- *
- * ## A decisão de desenho que manda em tudo aqui
- *
- * São 23 pontos configuráveis. Mostrar 23 seletores de uma vez transformaria a
- * tela num painel de avião para alguém que não é engenheiro — e o resultado
- * previsível seria ninguém tocar em nada, o que devolve o problema original.
- *
- * Então a tela abre agrupada por PAPEL ("Atender o cliente", "Entender a
- * conversa"…), mostrando o que cada grupo usa hoje. Quem quiser precisão
- * abre "Configuração avançada" e escolhe ponto a ponto. O agrupamento é só de
- * exibição: o que se grava é sempre por ponto, porque o roteiro do produto
- * prevê modelo local, e modelo local pequeno só é confiável como especialista
- * de uma tarefa só.
- *
- * ## Por que cada cartão mostra "o que acontece se falhar"
- *
- * A pergunta que trouxe esta tela à existência não foi "qual modelo está aqui",
- * foi "por que isso falhou e eu não vi". Um painel que só lista provedor e
- * modelo responde a primeira e deixa a segunda de pé. Por isso cada ponto
- * carrega o sintoma em português de gente — é o que liga uma linha de
- * configuração a algo que a pessoa já viu acontecer no negócio dela.
- */
+/** O painel de provedores de IA. */
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -126,10 +103,7 @@ export function PainelDeProvedores() {
 
   const carregar = useCallback(async () => {
     // O try/catch não é zelo genérico: sem ele, qualquer exceção (rede caindo,
-    // resposta que não é JSON, erro 500 com corpo HTML) deixava a tela presa em
-    // "Carregando…" PARA SEMPRE, sem nada explicando. Medido na primeira
-    // execução do e2e desta tela — que é a mesma falha muda que este painel
-    // veio acabar, recriada dentro dele.
+    // resposta que não é JSON, erro 500 com corpo HTML) deixava a tela presa em …
     try {
       const res = await fetch("/api/v1/ai/providers");
       const texto = await res.text();
@@ -139,8 +113,7 @@ export function PainelDeProvedores() {
         json = JSON.parse(texto) as Resposta;
       } catch {
         // Corpo não-JSON quer dizer que a resposta nem chegou ao handler
-        // (proxy, erro de runtime). O começo do corpo é o que há de mais
-        // informativo, então ele vai para a tela em vez de sumir no console.
+        // (proxy, erro de runtime).
         setErro(`${t("unexpected response from the server")} (${res.status}): ${texto.slice(0, 200)}`);
         return;
       }
@@ -287,18 +260,14 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
   const herdam = dados.pontos.filter((p) => p.efetivo.origem === "padrao_da_organizacao");
 
   // Os que o padrão NÃO resolve sozinho: embedding precisa de modelo de
-  // embedding (com a dimensão certa) e áudio precisa de transcritor. Dizer
-  // isto aqui é mais barato que deixar a busca degradar em silêncio depois —
-  // que é o modo de falha que `avisosDeLeitura` no resolver já descreve.
+  // embedding (com a dimensão certa) e áudio precisa de transcritor.
   const especialistas = dados.pontos.filter(
     (p) => p.exige.embeddingDims !== undefined || p.exige.audio === true,
   );
 
   const mudou = provider !== dados.padrao.provider || modelId !== (dados.padrao.defaultModel ?? "");
 
-  // A linha de residência segue a ESCOLHA na tela, não o que está gravado: quem
-  // troca o provedor no seletor precisa ver para onde o texto passa a ir antes
-  // de salvar.
+  // A linha de residência segue a ESCOLHA na tela, não o que está gravado:
   const provedorEscolhido = dados.provedores.find((p) => p.id === provider);
 
   async function salvar() {
@@ -315,8 +284,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
         return;
       }
       // Sem catálogo sincronizado a rota grava, mas avisa que não deu para
-      // conferir o identificador. Engolir o aviso trocaria um "não salvou" por um
-      // "salvou" que só falha depois, em todo ponto herdado pelo padrão.
+      // conferir o identificador.
       const avisos: string[] = json?.data?.avisos ?? [];
       if (avisos.length > 0) avisos.forEach((a) => toast.warning(t(a)));
       else toast.success(`${t("The default is now")} ${modelId}`);
@@ -342,8 +310,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
             onValueChange={(v) => {
               setProvider(v);
               // Modelo de outro provedor não vale nada aqui: com catálogo
-              // sincronizado a rota confere o par (provider, model_id) e
-              // devolveria 404.
+              // sincronizado a rota confere o par (provider, model_id) e …
               setModelId("");
             }}
           >
@@ -431,15 +398,7 @@ function CartaoDoPadrao({ dados, aoSalvar }: { dados: Dados; aoSalvar: () => Pro
 
 /**
  * A VOZ da organização — qual voz o agente usa quando uma versão liga
- * `voz_enabled` (editor de agente). Separado de `CartaoDoPadrao` porque é
- * outro eixo: aquele é modelo de CONVERSA por ponto; isto é um recurso
- * contratado uma vez (ElevenLabs), igual à chave em si.
- *
- * Duas portas para o MESMO valor (#4260, item 2): a lista do provedor (nome e
- * idioma, quando dá para perguntar) e o campo de texto. A lista é atalho, não
- * permissão — cliente com voz própria na conta ElevenLabs cola o id e ele vale.
- * Se a listagem falhar, a tela cai na lista da última validação da credencial e
- * diz que está nela; o campo continua aceitando qualquer id.
+ * `voz_enabled` (editor de agente).
  */
 interface VozDoCatalogo {
   id: string;
@@ -541,9 +500,7 @@ function CartaoDeVoz({ podeEditar }: { podeEditar: boolean }) {
         await audioRef.current.play();
       }
     } catch (err) {
-      // A recusa do provedor sobre a voz aparece AQUI, com o texto dele: é o
-      // que diferencia "id errado" de "ElevenLabs fora do ar" para quem colou
-      // um id que a lista não conhece.
+      // A recusa do provedor sobre a voz aparece AQUI, com o texto dele:
       const detalhes = err instanceof ApiError ? err.details : undefined;
       const doProvedor = detalhes?.erroDoProvedor;
       if (typeof doProvedor === "string" && doProvedor.trim() !== "") setErroDoProvedor(doProvedor);
@@ -708,10 +665,7 @@ function CartaoDoPonto({
   const t = useT();
   const oJevAqui = jevNoPonto(jev, ponto.id);
   // Ponto com menu fechado: o seletor só exibe um valor que seja uma das
-  // opções. O efetivo nem sempre é — sem chave OpenAI, a escada de transcrição
-  // anuncia `openai` com modelo nulo, e `openai|` não casa com item nenhum: o
-  // seletor abria vazio e o Salvar desabilitado. Sem casar, abre na primeira
-  // opção, a padrão do ponto. Só o estado inicial; nada é gravado sem Salvar.
+  // opções.
   const opcaoInicial = ponto.fixo?.opcoes?.length
     ? (ponto.fixo.opcoes.find(
         (o) => o.provider === ponto.efetivo.provider && o.modelId === ponto.efetivo.modelId,
@@ -726,18 +680,14 @@ function CartaoDoPonto({
   const modelosDoProvider = dados.modelos.filter((m) => m.provider === provider);
   const credsDoProvider = dados.credenciais.filter((c) => c.provider === provider);
   // Endpoint próprio só faz sentido em provedor compatível com a API da OpenAI
-  // — é a mesma condição que `lib/ai/pontos/provedores.ts` declara e que o
-  // registry aplica junto da allowlist do egress.
+  // — é a mesma condição que `lib/ai/pontos/provedores.ts` declara e que o …
   const provedorDoPonto = dados.provedores.find((p) => p.id === provider);
   const aceitaEndpointProprio = provedorDoPonto?.aceitaEndpointProprio === true;
 
   const editavel = dados.podeEditar && ponto.fixo === null && !ponto.mandadoPeloAgente;
 
   // Ponto fixo COM menu (ver `fixo.opcoes` em registro.ts): reusa os mesmos
-  // estados e o mesmo `salvar()` de baixo — só a largura da escolha muda (um
-  // par fechado, não provider+modelo livres). `credentialId`/`baseUrl` seguem
-  // valendo: a credencial é por provedor como em qualquer outro ponto, e este
-  // menu nunca aponta para um provedor que aceite endpoint próprio.
+  // estados e o mesmo `salvar()` de baixo — só a largura da escolha muda (um …
   const opcoesFixas = ponto.fixo?.opcoes;
   const temMenuFixo = (opcoesFixas?.length ?? 0) > 0;
   const editavelComoMenu = dados.podeEditar && temMenuFixo;
@@ -754,18 +704,13 @@ function CartaoDoPonto({
           model_id: modelId,
           credential_id: credentialId || null,
           // A coluna existia, o PUT a aceitava e o registry a honrava — e nada
-          // na tela a enviava. Quem quisesse apontar para um gateway próprio (o
-          // caso declarado como motivação da coluna, e o degrau para modelo
-          // local) só conseguia pela API. Configuração sem superfície é
-          // capacidade que ninguém alcança.
+          // na tela a enviava.
           base_url: aceitaEndpointProprio && baseUrl.trim() !== "" ? baseUrl.trim() : null,
         }),
       });
       const json = await res.json();
       if (!res.ok) {
         // A mensagem do servidor é escrita para leigo (ver validar-binding.ts).
-        // `t()` repassa direto quando não há entrada no dicionário — não é
-        // traduzir de novo, é a mesma degradação graciosa do resto do app.
         toast.error(json?.error?.message ? t(json.error.message) : t("couldn't save"));
         return;
       }
@@ -867,10 +812,7 @@ function CartaoDoPonto({
         <OndeOTextoEProcessado
           provedor={provedorDoPonto}
           // O que está na tela vence o gravado: com o campo preenchido (e o
-          // provedor aceitando), o destino é do operador — e a linha diz isso
-          // antes de o Salvar confirmar. Sem `aceitaEndpointProprio` a linha
-          // volta a falar do catálogo, para um `baseUrl` de provedor anterior
-          // não virar resposta do provedor novo.
+          // provedor aceitando), o destino é do operador — e a linha diz isso …
           enderecoProprio={
             aceitaEndpointProprio
               ? baseUrl.trim() || (provider === ponto.efetivo.provider ? ponto.efetivo.baseUrl : null)

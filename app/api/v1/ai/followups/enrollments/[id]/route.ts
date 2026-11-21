@@ -1,23 +1,6 @@
 /**
  * GET /api/v1/ai/followups/enrollments/:id (any member) — o dossiê de UM
- * follow-up: quem é o contato, em que passo está, quando volta a andar, o que
- * já aconteceu (a tabela `followup_enrollment_events`, que existe desde a 0054 e
- * nenhuma tela lia) e, quando houver, o plano de tempo que o agente decidiu.
- *
- * Três decisões que valem mais que o código:
- *
- * 1. **O grafo NÃO sai inteiro.** A leitura é `viewer`, e `config` carrega o
- *    `prompt_hint` — a instrução que o dono do fluxo escreveu para o agente.
- *    Editar fluxo exige `manager`; devolver o config cru daria a quem só lê o
- *    que ele não pode nem abrir. Sai a projeção de `resumoDoNo`.
- *
- * 2. **Grafo pinado ilegível não derruba o dossiê.** `safeParse`: se a versão
- *    pinada não valida contra o schema de hoje, os passos aparecem pelo id com
- *    a frase que diz que é um id. Falhar fechado aqui apagaria justamente a
- *    história de quem mais precisa dela.
- *
- * 3. **`claimed_until` vai para a resposta.** É o que explica um 409 na hora de
- *    intervir: sem ele, a tela diria "não deu" sem poder dizer por quê.
+ * follow-up:
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -43,9 +26,7 @@ const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Teto de eventos lidos. O motor escreve ~1 por passo e para em `MAX_STEPS`
- * (80); reactivity e intervenção manual somam poucos. 500 cobre o pior caso com
- * folga — e o `truncado` abaixo existe para que, se algum dia não cobrir, a tela
- * DIGA que está mostrando um pedaço, em vez de mentir por omissão.
+ * (80); reactivity e intervenção manual somam poucos.
  */
 const TETO_DE_EVENTOS = 500;
 
@@ -57,13 +38,7 @@ export interface DossieDoEnrollment {
   current_node_id: string;
   next_eval_at: string | null;
   claimed_until: string | null;
-  /**
-   * O worker está com este enrollment reclamado NESTE INSTANTE.
-   *
-   * Derivado no servidor de propósito: a comparação é com `now()`, e o relógio
-   * que vale é o do lado do banco — o do navegador pode estar minutos fora. É
-   * também o que explica um 409 na hora de intervir.
-   */
+  /** O worker está com este enrollment reclamado NESTE INSTANTE. */
   motor_ocupado: boolean;
   started_at: string;
   completed_at: string | null;
@@ -96,18 +71,7 @@ function embedded<T>(v: T | T[] | null): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : v;
 }
 
-/**
- * Os nomes de quem interveio, resolvidos uma vez por pessoa.
- *
- * O `actor_user_id` é dado da linha (o `payload` do evento). O nome passa pela
- * mesma regra do resto do produto (`nomesDosAtendentes`): só membro (ou
- * ex-membro) desta organização ganha nome, e só o `full_name`, nunca e-mail.
- *
- * IMPORT TARDIO, como em `lib/leads/timeline-query.ts`: o helper arrasta
- * `@/lib/env`, que lança se faltar variável — no topo, quebraria qualquer teste
- * que só importasse este módulo. Sem nome, a tela cai em "uma pessoa da equipe":
- * a falta do nome nunca derruba o dossiê.
- */
+/** Os nomes de quem interveio, resolvidos uma vez por pessoa. */
 async function resolveAutores(
   orgId: string,
   eventos: Array<{ payload: unknown }>,
@@ -172,8 +136,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const porId = new Map(nos.map((n) => [n.id, n]));
 
   // O nó de ORIGEM vai junto: no grafo v2 o rótulo do ramo mora nele, não na
-  // aresta — sem ele a tela ofereceria "pelo ramo b3f1" na hora de escolher
-  // por onde pular.
+  // aresta — sem ele a tela ofereceria "pelo ramo b3f1" na hora de escolher …
   const noDeOrigem = grafo?.success
     ? grafo.data.nodes.find((n) => n.id === row.current_node_id)
     : undefined;

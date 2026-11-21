@@ -14,13 +14,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * Salva PARA ONDE o endereço de captura de UTM manda quem clicou no botão da
  * landing page — o número de WhatsApp e o texto pré-preenchido.
- *
- * Irmã de `updateGoogleAdsConnection.ts`, e com o MESMO par admin+MFA: a linha
- * decide para qual número o tráfego pago da organização é despejado, e trocá-la
- * sem querer manda os leads de quem anuncia para o WhatsApp errado.
- *
- * `upsert`, e não `update`: ao contrário da conexão do Google (que só existe
- * depois do OAuth), esta configuração NASCE nesta tela. Não há passo anterior.
  */
 export type UpdateCapturaDeUtmResult =
   | { ok: true }
@@ -39,21 +32,7 @@ export type UpdateCapturaDeUtmResult =
 const entradaSchema = z.object({
   plataforma: z.enum(["meta_ads", "google_ads"]).default("meta_ads"),
   // E.164 COM `+`, o mesmo formato de `contacts.phone_number`. A tela oferece
-  // os números já conectados, mas aceitar digitação é de propósito: o número da
-  // landing page não precisa ser um canal do CRM.
-  //
-  // O `+` pode faltar (quem copia do WhatsApp cola sem ele), mas o CÓDIGO DO
-  // PAÍS não: `11 99999-9999` tem ONZE dígitos e, com um `+` colado na frente,
-  // vira `+1 1999999999` — um número dos Estados Unidos que existe e não é o da
-  // pessoa. O tráfego pago iria para lá sem nada quebrar, então aqui isso é
-  // recusa com motivo, não um chute.
-  //
-  // Por que o piso do `+` automático é 12 e não 11: nenhum número BRASILEIRO
-  // local chega a 12 dígitos (DDD de 2 + 9 do celular = 11), então de 12 para
-  // cima o que foi digitado só pode estar carregando código de país. Abaixo
-  // disso a recusa pede o `+` explícito — inclusive para um `+1` americano de
-  // 11 dígitos, que é o preço de não adivinhar país num campo que decide para
-  // onde o tráfego pago é despejado.
+  // os números já conectados, mas aceitar digitação é de propósito:
   whatsapp_e164: z
     .string()
     .trim()

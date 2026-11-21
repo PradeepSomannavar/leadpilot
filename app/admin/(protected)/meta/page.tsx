@@ -14,32 +14,6 @@ export const dynamic = "force-dynamic";
 /**
  * A tela onde o dono da instalação cadastra o App da Meta — a chave secreta que
  * confere cada entrega do webhook e o token de verificação do handshake.
- *
- * ── O defeito que ela fecha ──────────────────────────────────────────────────
- *
- * A migration 0257 criou `platform_meta_app` e a server action que a grava, mas
- * nenhuma tela a chamava: a tabela só se preenchia por SQL, e a promessa de
- * "token gerado pelo servidor e mostrado uma vez" não tinha onde acontecer. Para
- * quem NÃO programa, isso é o mesmo que o `.env` de antes (issue #850).
- *
- * ── Por que `/admin`, e não `/app/settings` ──────────────────────────────────
- *
- * O objeto é a INSTALAÇÃO: um app da Meta atende os números de todas as empresas
- * desta VPS. Deixar o admin de um tenant trocá-lo derrubaria a entrada de
- * mensagens de TODOS. Irmã de `/admin/google`, que é o molde.
- *
- * ── Por que `notFound()` ─────────────────────────────────────────────────────
- *
- * Mesma decisão, mesma frase, de `/admin/google`: o layout de `(protected)` já
- * roda `requirePlatformAdmin()`, e o gate local fica porque um layout pode ser
- * movido.
- *
- * ⚠️ NENHUM SEGREDO VAI AO CLIENTE — nem cifrado. A leitura abaixo traz as
- * colunas cifradas só para saber SE existem; o que atravessa a fronteira são
- * booleanos e datas. O token em claro sai do servidor numa única resposta: a da
- * server action que acabou de gerá-lo. Não há leitura que o devolva, e esta
- * página não decifra nada. Vigiado em
- * `tests/unit/app-da-meta-tela-nao-devolve-segredo.test.tsx`.
  */
 export default async function Page() {
   const usuario = await loadAuthUser();
@@ -63,8 +37,7 @@ export default async function Page() {
     | null;
 
   // O `.env` é o piso de rollback (`lib/channels/meta/app.ts`). Dizer que ele
-  // existe é o que torna a precedência visível: sem isto, quem tem o par no
-  // arquivo abre a tela vazia e conclui que o canal oficial não recebe nada.
+  // existe é o que torna a precedência visível:
   const doAmbiente = appDaMetaDoAmbiente();
 
   return (
@@ -85,8 +58,7 @@ function formatar(iso: string | null, idioma: Idioma): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(tagDeIdioma(idioma), {
     // Fuso fixo pelo mesmo motivo de `/admin/google`: a linha é da INSTALAÇÃO,
-    // não há organização de onde tirar um, e formatar no cliente faria o HTML
-    // servido e a hidratação divergirem.
+    // não há organização de onde tirar um, e formatar no cliente faria o HTML …
     timeZone: "America/Sao_Paulo",
     dateStyle: "short",
     timeStyle: "short",

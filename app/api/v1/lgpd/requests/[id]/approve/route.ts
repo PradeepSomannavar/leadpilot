@@ -1,18 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/lgpd/requests/[id]/approve
- *
- * Manually approves an LGPD request that is in 'received' status.
- * Emits the canonical event to event_log, writes audit lgpd.manually_approved,
- * and transitions status → 'processing'.
- *
- * Para o pedido de dados, esta rota é o ÚNICO gatilho da exportação (doc 134):
- * o webhook da Nuvemshop só cria o pedido, e o worker ignora evento sem
- * `manually_approved` + `approved_by` — a marca que só este emissor grava.
- *
- * Auth: cookie session, role >= admin.
- * Idempotency-Key header is REQUIRED. Returns 202 on success.
- */
+/** POST /api/v1/lgpd/requests/[id]/approve */
 import { randomUUID, createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -172,20 +159,8 @@ export async function POST(
     // Non-blocking — worker can recover via cron
   }
 
-  // ─── A EVIDÊNCIA DO ATO, para o atestado do pedido ───────────────────────
-  //
   // O atestado tem de declarar QUEM executou, de QUAL IP e QUANDO, e esta rota
-  // é o único ponto que vê os três: o worker roda depois, noutro processo e sem
-  // requisição. A evidência vai no `request_payload` do pedido — o mesmo lugar
-  // onde o produto guarda o contexto, e o que o worker lê —, e NÃO na trilha de
-  // auditoria: a auditoria segue sem PII, e IP de quem opera é dado de pessoa
-  // identificável.
-  //
-  // E SÓ quando ela vai virar papel: pedido de exclusão fora do Brasil, a mesma
-  // regra (`exclusaoForaDoBrasil`) que o worker usa para emitir o atestado. No
-  // Brasil e em pedido de dados ninguém a lê, e dado de quem opera sem leitor
-  // não fica guardado. (Levar o IP para o `actor_ip` da auditoria de
-  // `lgpd.manually_approved` é dívida anotada no PR #3321.)
+  // é o único ponto que vê os três:
   const perfil = await perfilDaOrganizacao(admin, orgId);
   const geraAtestado = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
   const evidenciaDaExecucao = {

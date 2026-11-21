@@ -1,12 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/ai/followup-flows/:id — pointer completo (draft_graph,
- *   trigger_config, handoff_policy) — any org member.
- * PATCH  /api/v1/ai/followup-flows/:id — atualiza campos parciais (manager+).
- *   draft_graph é validado só estruturalmente (flowGraphSchema) — a validação
- *   semântica de publish (reachability, coverage) roda em /publish.
- * DELETE /api/v1/ai/followup-flows/:id — apaga o pointer (manager+). Enrollment
- *   e versões saem no cascade / na ordem abaixo; não dá para desfazer.
+ * trigger_config, handoff_policy) — any org member. …
  */
 import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
 import { randomUUID } from "node:crypto";
@@ -51,10 +46,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!data) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Linhagem de versions (Task 6.2 — builder): o PublishBar precisa saber se
-  // existe versão anterior pra habilitar Rollback. `.limit()` deliberadamente
-  // evitado (não coberto pelo fake DB de tests/api/followup-flows.test.ts);
-  // volume por pointer é baixo (1 insert por publish), então ordenar tudo em
-  // memória é seguro.
+  // existe versão anterior pra habilitar Rollback.
   const { data: versionRows, error: versionsErr } = await supabase
     .from("followup_flow_versions")
     .select("id, created_at")
@@ -63,9 +55,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("created_at", { ascending: false });
   if (versionsErr) return fail("internal_error", versionsErr.message, 500, { requestId });
 
-  // Rascunho ausente COM versão publicada: a tela abre o que está NO AR. Ver
-  // `lib/followup/rascunho.ts` — um fluxo publicado por fora do construtor
-  // abria vazio, e salvar por cima trocava o fluxo do ar por quase-nada.
+  // Rascunho ausente COM versão publicada: a tela abre o que está NO AR.
   const draft_graph = await rascunhoDoFluxo(
     supabase,
     data as unknown as { draft_graph: unknown; active_version_id: string | null },

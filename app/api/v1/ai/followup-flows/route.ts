@@ -1,14 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/followup-flows — lista pointers da org ativa (any member).
- * POST /api/v1/ai/followup-flows — cria draft (manager+). Nasce status='draft',
- *   draft_graph null, trigger_config default 'manual' (default do banco).
- *
- * Aceita sessão de navegador OU Bearer `dsk_...` (api_tokens), resolvidos por
- * `lib/api/auth-dual.ts`: a mesma dualidade de `/api/v1/contacts` e
- * `/api/v1/messages`. No ramo do token, `organization_id` sai da LINHA DO TOKEN
- * — nunca do body — e a org é escrita pelo client admin. Sem a entrada em
- * `lib/auth/public-paths.ts`, o proxy devolve 401 antes do handler.
+ * GET /api/v1/ai/followup-flows — lista pointers da org ativa (any member).
+ * POST /api/v1/ai/followup-flows — cria draft (manager+).
  */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -27,10 +20,7 @@ const LIST_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
 
 /**
  * `?surface=atendimento` lista os roteiros de atendimento (a tela deles chega no
- * PR 3). Sem o parâmetro, só os fluxos do RELÓGIO — a tela de Follow-ups, o
- * seletor de fluxos do agente e a ação de webhook "inscrever" leem daqui, e na
- * prova prática do #1130 os roteiros apareciam nessas listas como se fossem
- * follow-ups (e abriam no editor de follow-up).
+ * PR 3).
  */
 export async function GET(req?: NextRequest): Promise<Response> {
   const requestId = randomUUID();

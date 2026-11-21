@@ -22,14 +22,7 @@ export type InterfaceDaEmpresaResult = { ok: true } | { ok: false; error: string
 
 /**
  * Grava as portas da EMPRESA (issue #1341) — o universo de itens do menu lateral
- * da instalação inteira. Cada vínculo continua escolhendo MENOS dentro dele
- * (`PATCH /api/v1/team/:user_id/interface`); ninguém abre além daqui, porque a
- * leitura resolve a INTERSEÇÃO (`combinarInterfaces`).
- *
- * Isto é configuração de APRESENTAÇÃO, como a escolha por vínculo: não concede
- * nem tira acesso. Papel, RLS e permissões seguem decidindo o que cada pessoa
- * alcança, e desmarcar uma área aqui apenas a esconde — link contextual, aviso e
- * busca continuam abrindo o que o papel autoriza.
+ * da instalação inteira.
  */
 export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Promise<InterfaceDaEmpresaResult> {
   const parsed = interfaceSettingsSchema.safeParse(input);
@@ -48,17 +41,13 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   // Mesma guarda da escolha por vínculo: recusa a seleção que deixaria a empresa
-  // sem NENHUMA área além das essenciais. As essenciais continuariam aparecendo
-  // de qualquer forma, então essa seleção não é escolha — é menu vazio.
+  // sem NENHUMA área além das essenciais.
   if (!interfaceTemDestino(parsed.data, activeOrg.role)) {
     return { ok: false, error: "sem_area" };
   }
 
   // O MENU NUNCA GRAVA A TRAVA DO INBOX (#3012): as duas moram no mesmo campo,
-  // e este cartão carrega o `bloquearAteAssumir` da MONTAGEM da página. Usá-lo
-  // desligaria a trava em silêncio (o editor do menu monta o objeto do zero) ou a
-  // religaria depois de alguém tê-la desligado no cartão do Inbox. Por isso o
-  // valor do input é descartado SEMPRE, presente ou ausente, e o gravado fica.
+  // e este cartão carrega o `bloquearAteAssumir` da MONTAGEM da página.
   const { bloquearAteAssumir: _doInput, ...menu } = parsed.data;
   return gravarInterface(activeOrg.orgId, authUser.id, (gravada) => ({
     ...menu,
@@ -66,14 +55,7 @@ export async function atualizarInterfaceDaEmpresa(input: InterfaceSettings): Pro
   }));
 }
 
-/**
- * Liga e desliga o bloqueio da caixa de mensagem até assumir (#3012), e SÓ ele.
- *
- * Irmã de `atualizarInterfaceDaEmpresa` com os mesmos gates: a trava mora em
- * `interface_settings`, mas o cartão do Inbox não pode mandar o retrato do menu
- * que leu na montagem — salvá-lo desfaria a escolha de menu feita depois. Lê o
- * gravado e troca só a chave. Desligar REMOVE a chave: ausente = desligado.
- */
+/** Liga e desliga o bloqueio da caixa de mensagem até assumir (#3012), e SÓ ele. */
 export async function atualizarBloqueioAteAssumir(ligado: boolean): Promise<InterfaceDaEmpresaResult> {
   // Server Action é endpoint público: o tipo do parâmetro não chega ao servidor.
   const entrada = z.boolean().safeParse(ligado);
@@ -106,11 +88,7 @@ async function gravarInterface(
 ): Promise<InterfaceDaEmpresaResult> {
   /**
    * A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — pelo mesmo motivo medido
-   * em `updateTenant` (issue #144): a única policy de escrita da tabela é
-   * `orgs_write_platform_admin`, então o UPDATE de um admin de organização pelo
-   * client de sessão casa ZERO linhas e o PostgREST devolve sucesso. O gate
-   * continua sendo o de cima (papel resolvido de fonte confiável) e o filtro por
-   * organização é explícito — a organização vem da SESSÃO, nunca do corpo.
+   * em `updateTenant` (issue #144):
    */
   const supabase = createAdminClient();
   const hdrs = await headers();
@@ -119,9 +97,7 @@ async function gravarInterface(
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Ler antes de gravar: a coluna é dividida entre o menu e a trava do Inbox, e
-  // cada cartão só pode trocar a SUA parte.
-  // ponytail: ler-e-gravar não é atômico; dois admins salvando no mesmo segundo
-  // ainda disputam. Merge em SQL (jsonb ||) se isso aparecer.
+  // cada cartão só pode trocar a SUA parte. …
   const { data: atual, error: erroLeitura } = await supabase
     .from("organizations")
     .select("interface_settings")
@@ -131,10 +107,7 @@ async function gravarInterface(
   const novo = mesclar(atual?.interface_settings);
 
   // #3696: `interface_settings` da empresa viaja DENTRO do snapshot de
-  // permissões de CADA membro (o menu lateral inteiro sai dele) — e o cache
-  // curto é por usuário. `invalidarOrg` é o único jeito de derrubar o menu de
-  // todos de uma vez. Antes e depois da escrita: antes, para a tela que já está
-  // aberta não regravar o valor velho no meio do UPDATE; depois, para o commit.
+  // permissões de CADA membro (o menu lateral inteiro sai dele) — e o cache …
   invalidarOrg(orgId);
   const { error } = await supabase
     .from("organizations")
@@ -156,11 +129,7 @@ async function gravarInterface(
   });
 
   // Mesmo evento que `updateTenant` publica: quem escuta "a empresa mudou" não
-  // deveria descobrir por recarregar a tela. É LITERALMENTE o mesmo TIPO — um
-  // tipo novo (`org.interface_changed`) não teria assinante, não entraria no
-  // vocabulário de `fn_event_log_e_registro` (migration 0239) e o fato nasceria
-  // pendente para sempre; o detalhe fino de QUAL campo mudou fica no `audit_log`
-  // (`action: "org.interface_changed"`), que é onde a pergunta é feita.
+  // deveria descobrir por recarregar a tela.
   await supabase
     .rpc("emit_event", {
       p_event_type: "org.updated",

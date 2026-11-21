@@ -22,34 +22,7 @@ interface Props {
   disabled?: boolean;
 }
 
-/**
- * Cartão "Frase do aviso de passagem" na tela do AGENTE (#3725, tela no #3816).
- *
- * ## Por que existe
- *
- * O aviso que o cliente lê quando a IA sai de campo era uma frase FIXA do
- * código. O runtime passou a aceitar a frase do tenant em
- * `ai_agents.config.aviso_de_handoff` (#3725), mas nada escrevia essa chave: o
- * `agentConfigPatchSchema` a descartava no PATCH e não havia campo no editor —
- * dava para configurar só por SQL. Schema sem tela é promessa que ninguém
- * configura.
- *
- * ## As decisões
- *
- * **Vazio grava `null`, não `""`.** É o `null` que devolve o padrão do produto
- * (`lerFraseDoAvisoConfigurada` recusa string vazia e cai no padrão); gravar
- * `""` deixaria a frase ANTIGA valendo e a tela mostrando um campo em branco —
- * a pior combinação possível.
- *
- * **A validação é a MESMA do runtime.** `normalizarFraseDoAviso` é quem decide o
- * que serve (tamanho mínimo, teto de `TETO_DA_FRASE_DO_AVISO`, ao menos uma
- * letra ou número), então a tela recusa antes de gastar um PATCH que o servidor
- * aceitaria e a leitura ignoraria em silêncio.
- *
- * **Botão próprio, e não salvar a cada tecla.** A frase é texto livre: um PATCH
- * por dígito encheria a fila de quem só estava conferindo o texto. Sem alteração
- * o botão fica desligado — salvar o que já está gravado só gera ruído no log.
- */
+/** Cartão "Frase do aviso de passagem" na tela do AGENTE (#3725, tela no #3816). */
 export function FraseDoAviso({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const gravado = typeof inicial === "string" ? inicial : "";

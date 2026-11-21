@@ -38,10 +38,6 @@ const CREDENTIAL_COLUMNS =
 /**
  * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
  * Credenciais.
- *
- * Sai de `lerAmbiente`, a mesma leitura que o retrato da instalação usa — uma
- * segunda lista de nomes de variável divergiria no dia em que um provedor novo
- * entrasse.
  */
 function provedoresDaInstalacao(): string[] {
   const a = lerAmbiente();
@@ -74,28 +70,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const readOnly = ROLE_RANK[activeOrg.role] < ROLE_RANK.admin;
 
   // Agente de voz não passa pelo fluxo de versão/publicação (esse é todo
-  // desenhado em torno de `channel_session_id`, um número de WhatsApp
-  // conectado -- uma ligação nem tem isso). O editor simples
-  // (system_prompt + config direto em `ai_agents`, sem versão) é o que se
-  // aplica: mesma tela que já existe pra config geral/modelo/RAG/voz,
-  // sem forçar o agente de voz a fingir que tem canal do WhatsApp.
-  //
-  // ─── A EXCEÇÃO AO EDITOR LEGADO, E A CONDIÇÃO QUE A ENCERRA (issue #456) ───
-  //
-  // O editor legado é PROIBIDO no resto desta página, e com razão: editar o
-  // prompt por ele gravava em `ai_agents.system_prompt` enquanto o motor do
-  // WhatsApp lia a linha de `ai_agent_versions` apontada por
-  // `published_version_id` — a tela mostrava um texto e o agente respondia com
-  // outro. Aqui ele é o CERTO pelo mesmo critério: para voz, tela e motor leem
-  // o MESMO lugar (`getActiveVoiceAgent` em `lib/ai/agents.ts` busca
-  // `system_prompt` de `ai_agents`, e `workers/voice-agent/index.ts` manda esse
-  // texto para a Realtime).
-  //
-  // A exceção vale enquanto esse fato valer. No dia em que a voz ganhar versão
-  // publicada e passar a resolver por `published_version_id`, este ramo SAI e a
-  // tela passa ao editor de versões — e quem avisa não é a memória de ninguém:
-  // `tests/unit/prompt-editado-e-o-que-o-motor-executa.test.ts` reprova, no caso
-  // "o motor de voz lê a coluna que o editor legado grava".
+  // desenhado em torno de `channel_session_id`, um número de WhatsApp …
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
@@ -126,8 +101,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .limit(1)
         .maybeSingle(),
       // Os funis vêm com a página, não por fetch no cliente: a marcação usa
-      // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no
-      // primeiro render diria isso por engano.
+      // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no …
       supabase
         .from("crm_pipelines")
         .select("id, name, slug, description, position, is_default")
@@ -135,8 +109,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("is_archived", false)
         .order("position"),
       // O acervo vem com a página pelo mesmo motivo dos funis: a seção usa
-      // "nenhum material" para dizer algo importante, e uma lista que chega vazia
-      // no primeiro render diria isso por engano.
+      // "nenhum material" para dizer algo importante, e uma lista que chega vazia …
       supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
@@ -149,10 +122,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
   const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
 
-  // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4). Vem
-  // junto com a página porque a lacuna precisa aparecer no MESMO lugar em que o
-  // dono marca o funil — descobrir isso entrando funil por funil na tela de
-  // tradução é o que fez 3 dos 4 funis da produção ficarem mudos sem ninguém ver.
+  // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4).
   const { data: etapasRes } = await supabase
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
@@ -189,24 +159,14 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     : null;
 
   // A regra mora em `lib/ai/agents/versoes-da-tela.ts` (pura e testada): rascunho
-  // VIGENTE > publicada > última versão que existiu. Antes, o rascunho vencia
-  // sempre — inclusive quando era mais antigo que a publicada — e um agente
-  // pausado (sem rascunho e sem publicada) abria no texto padrão, que é como o
-  // prompt "sumia".
+  // VIGENTE > publicada > última versão que existiu.
   const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
     versions,
     agent.published_version_id ?? null,
   );
 
   // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
-  // `is_active = true`, então o id marcado e arquivado não voltava para a tela: o
-  // formulário seguia com ele em `knowledge_source_ids` (o `base` é a versão
-  // vigente, mesma régua do AgentForm), o salvar recusava com "um dos materiais
-  // marcados não existe mais, ou foi arquivado" e não havia onde desmarcar — a
-  // seção não desenhava a linha dele. A marcação é vínculo material-agente e não
-  // pode impedir o arquivamento: quem arquiva está certo. Aqui a linha volta só
-  // quando FALTA algum marcado, então o caminho comum — nada arquivado marcado —
-  // continua com a MESMA consulta de antes, sem ida extra ao banco.
+  // `is_active = true`, então o id marcado e arquivado não voltava para a tela:
   const idsMarcadosForaDaLista = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );

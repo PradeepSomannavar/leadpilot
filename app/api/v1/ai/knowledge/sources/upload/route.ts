@@ -1,28 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/knowledge/sources/upload
- *
- * Envio de arquivo (PDF, Markdown ou texto, até 20 MB) para o acervo da
- * organização. Sobe para o bucket privado, cadastra o material e emite o evento
- * — quem extrai, chunka e embeda é o indexador, no worker.
- *
- * ## O que mudou na 0181
- *
- * Antes esta rota chamava `ingestPolicyFile` "para validar a extração" e aquela
- * função **extraía o texto, chunkava e descartava tudo**, devolvendo só a
- * contagem. O arquivo subia, a fonte nascia `status='ready'`, e não havia
- * caminho nenhum que o transformasse em trecho buscável: o indexador só sabia
- * ler `ai_faq_items`. Somado a isso, a rota **não tinha chamador nenhum na
- * interface** — os dois botões que a substituiriam eram toasts "em breve".
- *
- * Hoje a extração continua acontecendo aqui, mas com outro propósito: recusar
- * na hora o arquivo ilegível, enquanto a pessoa ainda está olhando para a tela.
- * O texto extraído não é guardado — o blob é a fonte da verdade, e o worker o lê
- * de novo na hora de indexar (DIRC: calcular, não duplicar).
- *
- * Auth: sessão por cookie, papel >= manager.
- * `organization_id` sai do JWT — NUNCA do corpo.
- */
+/** POST /api/v1/ai/knowledge/sources/upload */
 
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -93,8 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const name = nameParsed.data;
 
   // `agent_id` virou HISTÓRICO na 0181 e passou a ser opcional: o material é da
-  // organização. Quando vier, continua validado — o id de um agente de outra
-  // organização tem de doer.
+  // organização.
   let agentId: string | null = null;
   if (agentIdRaw !== null && String(agentIdRaw).length > 0) {
     const agentIdParsed = agentIdSchema.safeParse(agentIdRaw);
@@ -151,12 +127,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const fileBuffer = Buffer.from(await file.arrayBuffer());
 
   // O MIME vai pela EXTENSÃO resolvida, não pelo que o browser mandou.
-  //
-  // O bucket tem allowlist de MIME (`application/pdf`, `text/markdown`,
-  // `text/x-markdown`, `text/plain`). Um `.md` arrastado de certos sistemas
-  // chega com `type` vazio, e `application/octet-stream` seria RECUSADO pelo
-  // Storage — o upload falharia com uma mensagem que não tem nada a ver com o
-  // que a pessoa fez.
   const MIME_POR_EXTENSAO = {
     pdf: "application/pdf",
     md: "text/markdown",
@@ -239,8 +209,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Mesmo código da criação em JSON: para a trilha a pergunta é "quem pôs este
-  // material no acervo", não por qual das duas portas ele entrou. Metadados só
-  // com extensão e tamanho — o nome do arquivo pode carregar dado pessoal.
+  // material no acervo", não por qual das duas portas ele entrou.
   void audit({
     action: "ai.knowledge_source_created",
     actorUserId: authUser.id,

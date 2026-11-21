@@ -2,20 +2,6 @@
 /**
  * Server actions dos SERVIDORES MCP DO AGENTE (migration 9095) — a seção
  * "Servidores MCP" da tela do agente.
- *
- * ── As regras que nenhuma action aqui dispensa ───────────────────────────────
- *
- * 1. Sessão e papel ANTES da forma: `admin` da organização ativa, sessão de
- *    suporte recusada para escrita.
- * 2. Organização da SESSÃO e agente conferido nela (`ai_agents` filtrado por
- *    `organization_id`) — nunca do corpo. O service role bypassa RLS, então o
- *    filtro é manual em toda consulta.
- * 3. Segredo não volta à tela: chave e `client_secret` só como `last4`/presença.
- * 4. Anti-SSRF no cadastro (prova textual) e em toda saída da descoberta.
- * 5. Auditoria em toda mutação, com FORMA (servidor, modo, host) e nunca
- *    credencial.
- * 6. Módulo opcional `mcp_por_agente` desligado (doc 252) recusa tudo, depois
- *    do papel: a tela some, e a action não fala com terceiro nenhum.
  */
 import { randomUUID } from "node:crypto";
 
@@ -98,8 +84,7 @@ async function exigirAdminDoAgente(agentId: string, escrita: boolean) {
     .maybeSingle();
   if (!agente) return { ok: false as const, error: "agente_inexistente" as const };
   // O admin client não é tipado com `Database`: o `.select()` aceita qualquer
-  // coluna. O genérico do `maybeSingle` amarra a LEITURA ao tipo gerado — a
-  // tabela não tem `name`, e ler `.name` voltava vazio sem o typecheck ver.
+  // coluna.
   const { data: orgRow } = await admin
     .from("organizations")
     .select("display_name")
@@ -124,11 +109,7 @@ export async function listarServidoresMcpDoAgente(agentId: string): Promise<Resu
 
 /**
  * Descoberta OAuth do endereço (sem gravar) — o "Testar conexão" do modo
- * `oauth_por_contato`. Valida RFC 9728/8414, exige S256 e diz se há DCR e
- * revogação. Não registra cliente (isso é do salvar). Devolve também o
- * endereço de retorno DESTE servidor (é por servidor), para o cadastro manual
- * de cliente no terceiro — `servidorId` é o do servidor em edição, ou o id que
- * a tela reservou para o novo (o mesmo que ela manda ao salvar).
+ * `oauth_por_contato`.
  */
 export async function descobrirOauthDoServidor(
   agentId: string,
@@ -171,10 +152,7 @@ export async function descobrirOauthDoServidor(
 
 /**
  * Cria (sem `servidorId`) ou edita um servidor. Para `oauth_por_contato`, faz a
- * descoberta e — sem `client_id` informado e com `registration_endpoint` — o
- * registro dinâmico (RFC 7591) com o endereço de retorno DESTE servidor.
- * `idNovo` (só na criação) é o id que a tela reservou para mostrar o endereço
- * de retorno antes de salvar; um id que já exista faz o INSERT falhar.
+ * descoberta e — sem `client_id` informado e com `registration_endpoint` — o …
  */
 export async function salvarServidorMcpDoAgente(
   agentId: string,
@@ -268,8 +246,7 @@ export async function salvarServidorMcpDoAgente(
   }
 
   // Trocou a ORIGEM dos tokens (endereço, modo ou cliente OAuth)? Os acessos
-  // de contato emitidos pela configuração antiga são revogados nela e apagados
-  // ANTES de gravar a nova — senão o próximo turno mandaria o token ao host novo.
+  // de contato emitidos pela configuração antiga são revogados nela e apagados …
   if (
     atual?.modo === "oauth_por_contato" &&
     (entrada.modo !== "oauth_por_contato" ||
@@ -316,9 +293,7 @@ export async function salvarServidorMcpDoAgente(
 
 /**
  * Remove o servidor. Antes, REVOGA no terceiro todas as credenciais de contato
- * dele (melhor esforço); a FK em cascata apaga as linhas e os pedidos. As
- * escolhas `mcp_externo:<id>:*` em `tool_ids` ficam órfãs e não montam nada
- * (a carga só lê servidor que existe); o editor as limpa no próximo salvar.
+ * dele (melhor esforço); a FK em cascata apaga as linhas e os pedidos.
  */
 export async function removerServidorMcpDoAgente(
   agentId: string,
@@ -350,14 +325,7 @@ export async function removerServidorMcpDoAgente(
   return { ok: true, data: { revogadas } };
 }
 
-/**
- * As ferramentas que o servidor anuncia, para o seletor do editor.
- *
- * `nenhuma`/`chave_estatica`: `tools/list` de verdade (sem contato, sem
- * cabeçalho de identidade). `oauth_por_contato`: o servidor não lista sem o
- * token de alguém — a tela recebe o que turnos com token já viram
- * (`ferramentas_vistas`) e o admin pode escrever o nome à mão.
- */
+/** As ferramentas que o servidor anuncia, para o seletor do editor. */
 export async function listarFerramentasDoServidorMcpDoAgente(
   agentId: string,
   servidorId: string,

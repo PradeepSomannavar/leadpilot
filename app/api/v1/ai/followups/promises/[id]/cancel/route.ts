@@ -1,20 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followups/promises/:id/cancel (manager+) — a pessoa desmarca
- * um RETORNO agendado (a promessa avulsa, `cron_jobs`), não um enrollment do
- * motor de fluxos.
- *
- * ⚠️ ESTA ROTA FECHA UM BURACO DE CONTINUIDADE. A fila já mostrava as promessas
- * lado a lado com os enrollments, mas o botão de cancelar só existia para os
- * segundos — o cabeçalho de `enrollments/[id]/cancel` dizia, com todas as
- * letras, que promessa "não é cancelável por aqui". Na prática: o agente
- * prometia voltar, a pessoa via na tela que o retorno estava marcado, discordava,
- * e não tinha o que fazer. Sem esta porta, o invariante 2 da doutrina
- * (continuidade nas duas direções) valia só no sentido IA→humano.
- *
- * A regra é a MESMA que a capacidade da IA usa (`lib/followup/retorno.ts`), e o
- * cancelamento emite atividade na timeline — é por ela que o agente descobre, ao
- * retomar, que uma pessoa desmarcou e não deve reagendar o mesmo retorno.
+ * um RETORNO agendado (a promessa avulsa, `cron_jobs`), não um enrollment do …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -48,8 +35,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { user, org } = authz;
 
   // Admin client porque a operação compartilhada escreve atividade e lê o
-  // negócio dono do contato; a organização vem do JWT (requireRole), nunca do
-  // caminho nem do body, e toda query da operação filtra por ela.
+  // negócio dono do contato;
   const resultado = await cancelaRetornoNoCrm(
     {
       admin: createAdminClient(),

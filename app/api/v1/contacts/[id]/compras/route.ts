@@ -1,17 +1,4 @@
-/**
- * GET /api/v1/contacts/[id]/compras — as "Últimas compras" do contato (#3179).
- *
- * POR QUE UMA ROTA (e não o `crm-summary`): o painel do Inbox e a FICHA do contato
- * mostram a mesma seção, e a ficha não tem o `crm-summary` no caminho. Uma leitura
- * só, num lugar só, serve aos dois — e a régua de "o que é compra" (negócio GANHO,
- * em todos os funis) fica escrita uma vez, em `lib/leads/compras-do-contato.ts`.
- *
- * UMA consulta por contato, como o caminho medido pede: `status='won'`, de TODOS
- * os funis (a lista não filtra por funil nem por arquivado — o histórico de compra
- * do cliente não desaparece porque o quadro saiu da vista), ordenada pela data do
- * ganho. Os campos escolhidos pela organização vêm da preferência que JÁ existe
- * (`organizations.interface_settings.compras_campos`) — nenhuma tabela nova.
- */
+/** GET /api/v1/contacts/[id]/compras — as "Últimas compras" do contato (#3179). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

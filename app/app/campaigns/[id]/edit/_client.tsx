@@ -1,22 +1,5 @@
 "use client";
-/**
- * Editar o rascunho (Spec 12 §6).
- *
- * ═══ Por que esta tela é obrigatória, e não um luxo ═══
- *
- * Sem ela, um erro de digitação no texto não tinha conserto: a API aceitava o
- * PATCH, mas nenhuma tela o oferecia, e duplicar não resolvia — a cópia também
- * não podia ser editada. O caminho real era recriar a campanha do zero, com o
- * público e o ritmo de novo. Medido em produção, no dia em que a feature subiu.
- *
- * ═══ O que esta tela NÃO faz ═══
- *
- * Não edita campanha que já foi preparada. Depois do snapshot, cada destinatário
- * carrega o texto congelado com que vai receber, e trocar a campanha ali faria a
- * tela mostrar uma coisa e a fila enviar outra. Para mexer no conteúdo é preciso
- * voltar ao rascunho — e isso só vale enquanto nada saiu. O RITMO é a exceção, e
- * ele se edita na própria tela de detalhe, com a campanha em pé.
- */
+/** Editar o rascunho (Spec 12 §6). */
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 

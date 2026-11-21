@@ -1,28 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/message-templates/:id/midias — sobe UMA mídia (multipart
- * `file`): uma imagem (#2526) ou o áudio de um recurso (#2833), e a LIGA ao
- * template.
- *
- * O desenho é o de `POST /products/:id/fotos`, que a issue aponta como
- * referência técnica de armazenamento, validação e envio — só que o bucket é o
- * `whatsapp-media` privado do atendimento (é ele que o pipeline de envio já
- * serve), e o prefixo é `<org>/templates/<template>/`.
- *
- * O caminho é gerado AQUI, nunca aceito do cliente. O formato é decidido pela
- * ASSINATURA dos bytes (`farejarTipoDeMidia`: JPEG/PNG, OGG/MP3/AAC/AMR/WAV),
- * não pelo `content-type` que o navegador declarou: esse é do cliente, e o
- * arquivo vai ser servido ao WhatsApp de outra pessoa.
- *
- * O ÁUDIO entra por aqui e não por rota paralela (#2833): mesma coluna
- * `midias`, mesmo bucket, mesmo prefixo — um vocabulário só. O que muda entre
- * os dois tipos é o farejador e o TETO, que é do tipo já farejado.
- *
- * Quem grava é a própria linha, via RLS `message_templates_write` — o mesmo
- * gate do PATCH: dono do pessoal, manager+ no compartilhado. O upload
- * ADICIONA; `substituir_audio` troca uma entrada atual sem ocupar uma sexta
- * vaga. Remover sem substituir é o PATCH. Os dois escritores comparam a lista
- * inteira lida; o snapshot esperado também recusa uma edição já desatualizada.
+ * `file`):
  */
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -100,8 +79,6 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     return fail("forbidden", t("Only manager+ can change the shared template."), 403, { requestId });
   }
   // O teto daqui é o MAIOR dos dois (áudio, 16 MB) mais a folga do multipart:
-  // o tipo ainda não foi farejado, e o teto por tipo é conferido abaixo, sobre
-  // os bytes.
   const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
@@ -204,8 +181,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .maybeSingle()).catch(() => ({ data: null, error: { message: "write_failed" }, count: null }));
   if (erroGrava || (!gravada && count !== 0)) {
     // Erro de transporte ou confirmação ausente NÃO prova rollback. O UPDATE
-    // pode já ter ligado o objeto novo: conservar eventual órfão é preferível
-    // a apagar os bytes de uma referência válida. Não há reconciliação por SELECT.
+    // pode já ter ligado o objeto novo:
     logger.error("[message-templates/midias] gravação não confirmada", { requestId });
     return fail("internal_error", t("We couldn't confirm the save. Reload the page before trying again."), 500, { requestId });
   }

@@ -11,23 +11,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { IDIOMAS, type Idioma } from "@/lib/i18n/idiomas";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * Troca o idioma da interface pelo seletor do topo.
- *
- * ─── Por que uma ação PRÓPRIA, e não `updateProfile` ───────────────────────
- *
- * `updateProfile` valida o formulário INTEIRO — nome, fuso, avatar. Chamá-la
- * daqui obrigaria o seletor do topo a conhecer e reenviar campos que ele não
- * mostra, e um deles chegar vazio apagaria o dado de quem só queria trocar de
- * idioma. Uma ação que faz uma coisa não tem esse modo de falha.
- *
- * ─── O que ela grava, e o que NÃO grava ────────────────────────────────────
- *
- * Escreve a PREFERÊNCIA da pessoa (`user_metadata.locale`), nunca o idioma da
- * organização: trocar o próprio idioma no topo não pode mudar o que os colegas
- * veem. O idioma da empresa continua onde tem dono — Configurações ›
- * Organização, sob permissão de admin.
- */
+/** Troca o idioma da interface pelo seletor do topo. */
 export async function trocarIdioma(
   idioma: Idioma,
 ): Promise<{ ok: true } | { ok: false; error: string }> {

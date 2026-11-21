@@ -9,24 +9,11 @@ import { Input } from "@/components/ui/input";
 import { useAtritoMetrics, useSalvarReguaAbandono } from "@/hooks/metrics/useAtritoMetrics";
 import { formatarMedida, type Medida, type Par } from "@/lib/metrics/atrito";
 
-/**
- * Índice de Atrito (spec 17) — a medida do PROPÓSITO.
- *
- * Desenho imposto pela doutrina §3.3: eficiência e dano ficam no MESMO cartão,
- * lado a lado. Não é preferência estética — separados (abas, seções, telas), a
- * métrica de eficiência vence sempre, porque é a que sobe e a que alguém pede
- * para ver. O tipo `Par` torna impossível renderizar uma eficiência sozinha.
- *
- * Fica ACIMA do funil e da performance por atendente de propósito (§3.6): é o
- * número que pertence ao sistema inteiro, e ao qual as métricas de área se
- * subordinam. Embaixo, viraria rodapé.
- */
+/** Índice de Atrito (spec 17) — a medida do PROPÓSITO. */
 
 function MedidaLinha({ m }: { m: Medida }) {
   // Os rótulos do Atrito nascem em `lib/metrics/atrito.ts`, que é lógica pura e
-  // não conhece idioma. Traduzir no PONTO DE RENDERIZAÇÃO é o padrão adotado no
-  // resto do produto: o texto fixo casa no dicionário, e o que traz número
-  // interpolado degrada para português sem quebrar nada.
+  // não conhece idioma.
   const t = useT();
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5">
@@ -72,9 +59,7 @@ function ParCard({ par }: { par: Par }) {
 
 /**
  * A régua do abandono, VISÍVEL e editável ao lado do número que ela governa
- * (invariante 6: ver + mudar + falha visível; e cap. 3.4 regra 4: a régua viaja
- * com o número). Só manager+ edita — redefinir o que conta como perda é decisão
- * de quem responde pelo resultado, não de quem opera.
+ * (invariante 6: ver + mudar + falha visível; e cap. 3.4 regra 4:
  */
 function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: number; podeEditar: boolean }) {
   const t = useT();

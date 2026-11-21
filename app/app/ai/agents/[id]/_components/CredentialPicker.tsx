@@ -35,13 +35,7 @@ export const STATUS_LABEL: Record<ReturnType<typeof credentialStatus>, string> =
   inactive: "inactive",
 };
 
-/**
- * O valor que representa "a chave que veio na instalação".
- *
- * Um `<SelectItem>` não aceita valor vazio, e o vazio já significa "não
- * escolhida" no formulário — daí o token. Ele NÃO chega ao servidor: o
- * formulário o traduz em `credential_id: null`, que é o contrato da versão.
- */
+/** O valor que representa "a chave que veio na instalação". */
 export const CHAVE_DA_INSTALACAO = "__instalacao__";
 
 export function CredentialPicker({

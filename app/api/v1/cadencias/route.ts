@@ -1,13 +1,6 @@
 /**
- * GET  /api/v1/cadencias — a lista, para montar E para escolher onde inscrever
- *      um lead. Por isso o papel mínimo é `agent`, não `manager`: quem vende
- *      precisa ver quais cadências existem antes de poder pôr um lead numa.
- * POST /api/v1/cadencias — cria um rascunho. Montar é `manager`+ (mesmo corte
- *      de `campaigns`, migration 0375): sequência de e-mail em massa não é
- *      gesto de `agent`.
- *
- * Paginação: keyset sobre (updated_at DESC, id DESC), mesmo formato de
- * `campaigns`.
+ * GET /api/v1/cadencias — a lista, para montar E para escolher onde inscrever
+ * um lead. Por isso o papel mínimo é `agent`, não `manager`:
  */
 import { randomUUID } from "node:crypto";
 import { codificarPagina, lerPagina } from "@/lib/cadencias/paginacao";
@@ -95,8 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const entrada = parsed.data;
 
   // Client ADMIN na escrita: `authenticated` só tem SELECT na 0428 (mesmo
-  // corte de `campaigns`, 0375) — o servidor escreve, com `org.orgId` do
-  // `requireRole()`, nunca do corpo.
+  // corte de `campaigns`, 0375) — o servidor escreve, com `org.orgId` do …
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("email_cadences")

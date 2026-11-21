@@ -93,8 +93,7 @@ export function ContactDetailClient({
   // VALOR mora no contato. `camposDoFunil` é o mesmo leitor que o Kanban usa.
   const pipelineQuery = useDefaultPipeline(Boolean(activeOrg));
   // As duas fontes do autocompletar de etiquetas (issue #2732). Os dois hooks
-  // ficam ANTES dos early returns pelo mesmo motivo do `desbloquear` abaixo:
-  // chamá-los depois mudaria a ordem dos hooks entre renderizações.
+  // ficam ANTES dos early returns pelo mesmo motivo do `desbloquear` abaixo …
   const vocabularioDeEtiquetas = useContactTagVocabulary(activeOrg?.orgId ?? null);
   const canonicalTags = canonicalTagsDoFunil(pipelineQuery.data?.pipeline.settings ?? null);
   const [editOpen, setEditOpen] = useState(false);
@@ -104,33 +103,21 @@ export function ContactDetailClient({
   const podeJuntar = roleAtLeast(activeOrg?.role, "manager");
   const [juntarOpen, setJuntarOpen] = useState(false);
   // Desfazer o descadastro é o override da regra W-02 — só admin, e auditado.
-  // O hook fica ANTES dos early returns: chamá-lo depois mudaria a ordem dos
-  // hooks entre renderizações e o React reprova.
+  // O hook fica ANTES dos early returns:
   const desbloquear = useUnblockContact(contactId);
   // Marcar/desmarcar pessoal (spec 21, etapa 15): os hooks ficam aqui pelo
   // mesmo motivo do `desbloquear` acima.
   const marcarPessoal = useMarkPersonalContact(contactId);
   const desmarcarPessoal = useUnmarkPersonalContact(contactId);
   // A marca PERMANENTE "sempre atendimento humano" (issue 2379). Os hooks
-  // ficam aqui pelos MESMOS motivos dos de pessoal: ordem de hooks estável e
-  // efeito que o Inbox enxerga.
+  // ficam aqui pelos MESMOS motivos dos de pessoal:
   const marcarSempreHumano = useMarkAlwaysHumanContact(contactId);
   const desmarcarSempreHumano = useUnmarkAlwaysHumanContact(contactId);
   // "Não tem interesse" (decisão D3): o desfazer da aba LGPD. O marcar mora em
   // `BotaoMarcarSemInteresse`, o mesmo do painel da conversa.
   const desfazerSemInteresse = useDesfazerSemInteresse(contactId);
 
-  /*
-    Pede o nome da campanha SÓ quando há um anúncio e ainda não há nome.
-
-    Quem chegou pelo site já trouxe os nomes na URL, e quem já foi resolvido uma
-    vez tem `campaign_name` no metadata — nos dois casos, perguntar à plataforma
-    gastaria cota para receber o que já está na tela. Cota é o recurso escasso
-    desta conta, não latência.
-
-    Derivado de `q.data` e não de `contact` porque hook não pode ficar depois de
-    um `return` condicional — e os dois `if` de carregamento vêm logo abaixo.
-  */
+  /* Pede o nome da campanha SÓ quando há um anúncio e ainda não há nome. */
   const metadataDoContato = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
   const temAnuncio =
     typeof metadataDoContato.ad_id === "string" && metadataDoContato.ad_id.trim() !== "";
@@ -160,23 +147,17 @@ export function ContactDetailClient({
   const isAdmin =
     (user.is_platform_admin && !user.support) || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
   // Gerente e dono marcam/desmarcam pessoal (spec 21, decisão 1, D3) — e este
-  // gate fica LADO A LADO com o `isAdmin` do desbloquear, cada um com seu
-  // motivo: desfazer descadastro reabre um canal que o cliente fechou (só
-  // admin, LGPD); pessoal é decisão operacional (gerente pode).
+  // gate fica LADO A LADO com o `isAdmin` do desbloquear, cada um com seu …
   const podeMarcarPessoal =
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
   // Uma decisão, um lugar (lib/contacts/rotulo-do-contato.ts). Esta tela era
-  // uma das DUAS que ignoravam o telefone: contato com número e sem nome
-  // aparecia como "Sem nome" aqui e com o número no inbox.
+  // uma das DUAS que ignoravam o telefone:
   const displayName = rotuloParaAEquipe(contact, t);
 
   // A recusa de ofertas, lida do `consent` com a MESMA régua das guardas de envio
-  // (`recusaRegistrada`). O botão some quando já há recusa de qualquer origem: gravar
-  // outra por cima apagaria a data e a origem da primeira.
-  // A forma gravada é lida pelo módulo que a grava (`lerRecusaSemInteresse`), nunca pelo
-  // caminho do jsonb aqui na tela.
+  // (`recusaRegistrada`). O botão some quando já há recusa de qualquer origem:
   const recusaDeOfertas = lerRecusaSemInteresse(contact.consent);
   const semInteresse = recusaDeOfertas !== null;
   const recusouOfertas = recusaRegistrada(contact.consent, "marketing");
@@ -186,11 +167,6 @@ export function ContactDetailClient({
 
   // Os quatro níveis que quem opera tráfego lê. O jsonb já os recebia dos dois
   // caminhos de entrada — site e clique-para-WhatsApp — e nenhuma tela o abria.
-  //
-  // O que a plataforma respondeu entra COMO SE fosse metadata, e não como um
-  // segundo caminho na tela: as três chaves resolvidas (`campaign_name`,
-  // `adset_name`, `ad_name`) são exatamente as que `origemDoContato` já lê, no
-  // degrau abaixo da UTM. Uma regra de precedência só, e ela já estava escrita.
   const origem = origemDoContato(
     !origemGoogle && hierarquia.data
       ? { ...(contact.source_metadata ?? {}), ...hierarquia.data }

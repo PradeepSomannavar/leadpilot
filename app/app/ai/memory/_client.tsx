@@ -46,13 +46,7 @@ import {
   LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
 } from "@/lib/schemas/settings";
 
-/**
- * Quais leituras da página FALHARAM (não: vieram vazias).
- *
- * #4171 — a tela tratava os dois casos igual e mostrava "Nenhuma versão
- * publicada ainda" em cima de um banco fora do ar. Cada falha é um estado
- * próprio, com a seção certa dizendo que não conseguiu LER.
- */
+/** Quais leituras da página FALHARAM (não: vieram vazias). */
 export interface FalhasDeLeitura {
   /** O ponteiro da versão ativa (ou a versão apontada) não pôde ser lido. */
   documento: boolean;
@@ -75,17 +69,14 @@ interface Props {
   limiteDoAviso: number;
   /**
    * Quem pode mudar o limite, calculado no servidor com a MESMA regra de
-   * `definirLimiteDoPesoDaMemoria` — não `usePermission`, que libera o
-   * platform admin que a action recusa.
+   * `definirLimiteDoPesoDaMemoria` — não `usePermission`, que libera o …
    */
   podeEditarOLimite: boolean;
 }
 
 /**
  * O peso da memória em tokens, pela MESMA conta do runtime: `renderOrgMemory`
- * sobre o texto e os aprendizados ATIVOS e VIGENTES (`entradasVigentes`, no fuso
- * da organização). Aprendizado vencido ou arquivado não entra no prompt, e por
- * isso não pesa aqui.
+ * sobre o texto e os aprendizados ATIVOS e VIGENTES (`entradasVigentes`, no fuso …
  */
 export function pesoDaMemoriaEmTokens(
   content: string,
@@ -225,20 +216,8 @@ export function LimiteDoAviso({
   );
 }
 
-/**
- * Data de CALENDÁRIO (`YYYY-MM-DD`) para a tela.
- *
- * `formatDate` converte instante — e "2026-10-26" lido como instante é meia-noite
- * UTC, que no Brasil aparece como 25/10 às 21h. O prazo do aprendizado é um dia,
- * não um momento: monta-se a data no calendário local, sem fuso no meio.
- */
-/**
- * Campo "Vale até" da linha. Grava ao SAIR do campo, e só se mudou: o navegador
- * emite um valor completo a cada segmento digitado ("0002-11-15" no primeiro
- * dígito do ano), e gravar a cada `onChange` salvava essa data pela metade e
- * tirava o foco no meio da digitação. A `key` de quem usa remonta o campo quando
- * o servidor devolve outro valor.
- */
+/** Data de CALENDÁRIO (`YYYY-MM-DD`) para a tela. */
+/** Campo "Vale até" da linha. Grava ao SAIR do campo, e só se mudou: */
 export function ValidadeDaLinha({
   id,
   valor,
@@ -313,9 +292,6 @@ export function OrgMemoryClient({
   // aí não se sabe nada do que está salvo, e vale o mesmo aviso da página.
   const falhouTudo = isError;
   // `falhasDeLeitura` é uma FOTO do render do servidor e nunca muda sozinha.
-  // Depois que o cliente releu com sucesso (o "Tentar de novo", ou a releitura
-  // de entrada), quem manda é a releitura: sem isto o aviso ficava na tela para
-  // sempre, e uma lista vazia de verdade seguia dizendo "não consegui ler".
   const releuComSucesso = isFetchedAfterMount && !isError;
   const daPagina = releuComSucesso ? SEM_FALHA_DE_LEITURA : falhasDeLeitura;
   const falhaDoDocumento = falhouTudo || daPagina.documento;
@@ -330,11 +306,7 @@ export function OrgMemoryClient({
   const [showArchived, setShowArchived] = React.useState(false);
   /**
    * Qual aprendizado está aberto (`null` = todos fechados). Mora aqui e não no
-   * `Accordion` porque o estado é da LISTA: um só aberto, e trocar de aba
-   * (ativos/arquivados) não pode deixar dois abertos. O aprendizado recém-criado
-   * NÃO abre sozinho — o toast "Aprendizado adicionado." é o aviso, e abrir uma
-   * linha que o servidor pode reordenar seria adivinhação; a pessoa abre a que
-   * quiser ler.
+   * `Accordion` porque o estado é da LISTA:
    */
   const [aprendizadoAberto, setAprendizadoAberto] = React.useState<string | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);

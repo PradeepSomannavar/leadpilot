@@ -31,46 +31,10 @@ export type RecoverOrganizationResult =
         | "plano_obrigatorio";
     };
 
-/**
- * A SEGUNDA CHANCE DO PRIMEIRO ACESSO.
- *
- * ─── O beco sem saída ───────────────────────────────────────────────────────
- *
- * `app/auth/confirm/route.ts:132-142` estabelece a SESSÃO e só depois tenta
- * provisionar. Se `ensureTenantForUser` levanta — banco fora do ar por um
- * segundo, `service_role` ainda não propagada, disco cheio —, a rota audita e
- * manda para `/login?error=provisionamento`. Mas a sessão já existe: a pessoa
- * está logada, sem organização, e daí em diante todo caminho fecha.
- *
- *   /login       → entra de novo → `signInWithPassword.ts:110` → /app/inbox
- *   /app/inbox   → "Você não tem nenhuma organização ativa. Aceite um convite
- *                  ou contate o admin."
- *   /onboarding  → `layout.tsx:15` sem org → redirect("/login")
- *
- * As duas saídas que a mensagem oferece não existem para quem instalou o
- * sistema: não há convite (ninguém convidou) e não há admin (ELE é o admin).
- * Num self-host, a conta bloqueada é a do dono, e o desbloqueio pedia SQL na
- * mão — numa instalação que a pessoa acabou de fazer para não precisar disso.
- *
- * ─── O que esta action pode e o que ela não pode ────────────────────────────
- *
- * Só o NOME vem do cliente, e passa por Zod. `organization_id`, papel e vínculo
- * nunca são aceitos de fora: quem os decide é `ensureTenantForUser`, o mesmo
- * caminho do signup. Quem já tem organização é redirecionado antes de qualquer
- * escrita — sem isso, a tela viraria "crie quantas empresas quiser".
- *
- * O convite é classificado ANTES do contador: quem foi convidado não abre
- * empresa própria (é a mesma bifurcação de `confirm/route.ts`), e chegar aqui
- * com convite pendente não pode gastar tentativa de quem realmente precisa.
- *
- * Achado de @prevprocesso-maker no PR #465.
- */
+/** A SEGUNDA CHANCE DO PRIMEIRO ACESSO. */
 /**
  * `planoId` (#2846): o plano escolhido nesta tela. É por aqui que sai do beco
- * quem chegou sem plano — conta nova pelo Google no /login, ou cadastro feito
- * antes da cobrança — numa instalação que oferece planos sem ter um padrão:
- * sem escolha, o gatilho recusa a empresa com `plano_obrigatorio`. Quem valida
- * a escolha é o gatilho (oferecido e não arquivado; senão, o padrão).
+ * quem chegou sem plano — conta nova pelo Google no /login, ou cadastro feito …
  */
 export async function recoverOrganization(name: string, planoId?: string): Promise<RecoverOrganizationResult> {
   const parsed = organizationNameSchema.safeParse(name);
@@ -90,14 +54,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   if (!authUser) return { ok: false, error: "provision_failed" };
 
   // QUEM PERDEU O ACESSO NÃO É UM VISITANTE NOVO. Esta ação existe para a
-  // pessoa cujo provisionamento FALHOU no primeiro acesso — não para quem teve
-  // o vínculo retirado por um administrador. Sem esta guarda, revogar alguém
-  // lhe dava, na prática, um tenant próprio dentro da mesma instalação.
-  //
-  // Medido em 2026-09-10: um membro revogado chegou até este formulário e só
-  // foi barrado porque ainda tinha `invite_token` no `user_metadata` — acidente,
-  // não guarda —, recebendo de volta "convite pendente ou inválido", que não
-  // era a verdade sobre o que tinha acontecido com ele.
+  // pessoa cujo provisionamento FALHOU no primeiro acesso — não para quem teve …
   if (await acessoFoiRevogado(authUser.id)) {
     void audit({
       action: "auth.signup_provision_recusado",
@@ -118,10 +75,6 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   }
 
   // A QUARTA PORTA, e ela não estava no desenho original — apareceu medindo.
-  // Esta action também provisiona organização, então numa instalação em
-  // `so_convite` ela seria a saída de emergência que reabre o que as outras
-  // três fecharam: bastaria criar a conta por qualquer via, chegar sem vínculo,
-  // e pedir a recuperação. Fechar só a tela de cadastro seria outro capacho.
   const modo = await modoDeCadastro();
   if (modo === "so_convite") {
     void audit({
@@ -137,9 +90,7 @@ export async function recoverOrganization(name: string, planoId?: string): Promi
   }
 
   // COM APROVAÇÃO (migration 0383, recorte do PR #714): esta é a ÚNICA porta
-  // que cria o pedido — `/auth/confirm` e `/auth/callback` mandam para cá em
-  // vez de provisionar. A empresa nasce só na aprovação do administrador da
-  // instalação (`app/actions/registration/decide.ts`).
+  // que cria o pedido — `/auth/confirm` e `/auth/callback` mandam para cá em …
   if (modo === "com_aprovacao") {
     // Recusa é final. Sem esta guarda, recusar seria decoração: bastaria
     // enviar o pedido de novo, e o índice só impede DOIS pendentes.

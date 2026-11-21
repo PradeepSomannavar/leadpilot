@@ -2,22 +2,6 @@
 /**
  * "AVISO DE AGENDAMENTO" — a tela que liga o aviso, escolhe para onde ele vai
  * e prova que ele sai.
- *
- * O desenho é o da tela do aviso de caso
- * (`app/app/ai/cases/avisos/_components/AvisoNoWhatsApp.tsx`):
- *
- * - **o formulário renasce por `key`** quando o servidor confirma a gravação,
- *   e não por `useEffect` (o ESLint acusa `setState` em cascata);
- * - **`aviso_numero_de_cliente` é uma pergunta**, mostrada com a consequência
- *   e reenviada com a confirmação;
- * - **o teste manda de verdade**, com o preço escrito antes do clique.
- *
- * O que é próprio desta tela é a opção "usar o mesmo número do aviso de caso",
- * que vem marcada quando o aviso de caso já tem número. Ela é uma REFERÊNCIA:
- * trocar o número do aviso de caso troca também o destino destes avisos.
- *
- * O seletor filtra por CAPACIDADE (`aceitaMensagemLivre`), nunca por provedor —
- * `pnpm lint:channels` reprova nome de provedor fora de `lib/channels/`.
  */
 import { useState } from "react";
 import { toast } from "sonner";

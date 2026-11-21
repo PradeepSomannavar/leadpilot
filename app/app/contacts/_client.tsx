@@ -45,11 +45,7 @@ const SOURCE_OPTIONS = [
   { value: "import_csv", label: "Imported (CSV)" },
   { value: ORIGEM_AGENDA_DO_CELULAR, label: "Phone contacts" },
   // Os dois valores que a atribuição de anúncio grava em `contacts.source`
-  // (`PlataformaDeAnuncio` em lib/leads/atribuicao-de-anuncio.ts). Sem eles, o
-  // contato que veio de um clique em anúncio existe no banco e não é
-  // alcançável por nenhum filtro desta tela. O handler aceita qualquer valor
-  // (`_handler.ts:167` faz `eq("source", q.source)`), então a lista é a única
-  // porta — e ela estava incompleta desde que a atribuição passou a existir.
+  // (`PlataformaDeAnuncio` em lib/leads/atribuicao-de-anuncio.ts).
   { value: "meta_ads", label: "Meta ad" },
   { value: "google_ads", label: "Google ad" },
 ];
@@ -63,8 +59,7 @@ export function ContactsListClient() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   // VÁRIAS etiquetas com E/OU (#1274). O estado é a LISTA, e uma etiqueta só é
-  // a lista de um — o que faz "nenhuma escolha" e "vip escolhida" passarem pelo
-  // mesmo caminho, e impede a segunda forma de nascer daqui.
+  // a lista de um — o que faz "nenhuma escolha" e "vip escolhida" passarem pelo …
   const [tags, setTags] = useState<string[]>([]);
   const [tagMode, setTagMode] = useState<ModoDeEtiqueta | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
@@ -100,9 +95,6 @@ export function ContactsListClient() {
   const q = useContactList(filters);
 
   // LOTE (#2484, fatia F3): a seleção múltipla e a barra de ações dos contatos.
-  // O portão de tela é o MESMO piso da edição individual (`contact.update` —
-  // agent+); quem só lê nem vê a barra. (A rota ainda valida por conta própria:
-  // este portão é de tela, a fonte da regra é a API.)
   const podeAgirEmLote = usePermission("contact.update");
   const podeMudarResponsavel = usePermission("contact.carteira");
   const selecao = useSelecaoEmLote();
@@ -115,9 +107,7 @@ export function ContactsListClient() {
       lote.mutate(
         { ids, ...args },
         {
-          // A seleção é limpa depois do lote, aconteça o que acontecer: manter
-          // marcados os contatos recusados (de outra organização, inexistentes)
-          // deixaria a barra no lugar mensageando um lote que não existe mais.
+          // A seleção é limpa depois do lote, aconteça o que acontecer:
           onSuccess: () => selecao.limpar(),
         },
       );
@@ -134,12 +124,7 @@ export function ContactsListClient() {
     const set = new Set<string>();
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
     // `cliente` na lista mesmo que nenhum contato da página carregada a tenha —
-    // COM A REGRA LIGADA. As demais opções saem do que já foi paginado — o que
-    // basta para etiqueta que a equipe criou e usa em bloco, e falha justamente
-    // para esta, que o sistema escreve sozinho e cujo primeiro uso é "filtrar
-    // quem já é cliente" numa base grande, onde a primeira página pode não ter
-    // nenhum. Desligada, a opção fixa ofereceria um filtro de uma regra que não
-    // roda; quem já tem a etiqueta continua aparecendo pela linha de cima.
+    // COM A REGRA LIGADA.
     if (clientesLigado) set.add(TAG_DE_CLIENTE);
     return Array.from(set).sort();
   }, [allContacts, clientesLigado]);
@@ -162,9 +147,7 @@ export function ContactsListClient() {
 
   /**
    * Exportar é exportar o QUE A TELA ESTÁ MOSTRANDO: os mesmos filtros da lista
-   * viajam na query (busca, etiquetas em E/OU, origem, pessoais), sem `cursor`
-   * nem `limit` — o arquivo é o conjunto filtrado inteiro, não a página que a
-   * pessoa rolou até aqui.
+   * viajam na query (busca, etiquetas em E/OU, origem, pessoais), sem `cursor` …
    */
   const exportar = useCallback(
     (formato: FormatoDeExport) => {
@@ -469,8 +452,7 @@ export function ContactsListClient() {
               orderDir={orderDir}
               onSort={handleSort}
               // Sem `contact.update` não há barra, então as caixas seriam um
-              // controle que marca e não leva a nada: a tabela só as desenha
-              // quando recebe `onAlternarSelecao`.
+              // controle que marca e não leva a nada:
               selecionados={podeAgirEmLote ? selecao.selecionados : undefined}
               onAlternarSelecao={podeAgirEmLote ? selecao.alternar : undefined}
               onSelecionarTodosVisiveis={

@@ -2,13 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/voz/preview — sintetiza uma frase curta com a voz escolhida
  * e devolve o áudio inline (base64), para a tela tocar antes de salvar.
- *
- * Fase 7 do plano de voz. Não persiste o áudio (nem Storage), mas a síntese
- * é paga ao ElevenLabs do mesmo jeito que a do agente — então passa pelo MESMO
- * teto (`aplicarOrcamento`, como `resolverVozDoTurno`) antes de sair, e grava o
- * MESMO custo (`registrarCustoDeVoz`, como `sendTurnMessage`) depois. Uma
- * prévia fora do orçamento seria gasto de IA da organização que a tela de Uso
- * de IA não mostra e o teto não para.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -38,10 +31,7 @@ const FRASE_PADRAO =
   "Hi! This is a preview of how your agent will sound when replying with audio.";
 const MODELO_PADRAO = "eleven_multilingual_v2";
 
-// O orçamento limita o GASTO do mês; o rate limit limita o RITMO. Generoso o
-// bastante para "ouvir três ou quatro vozes decidindo", curto o bastante para
-// não virar torneira: a mesma ordem de grandeza do rate limit de troca de logo
-// (`app/api/v1/marca/logo/route.ts`).
+// O orçamento limita o GASTO do mês; o rate limit limita o RITMO.
 const TETO_POR_ORGANIZACAO = 10;
 const JANELA_SEGUNDOS = 60;
 
@@ -140,9 +130,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // A recusa do provedor sobre a VOZ (id que não existe na conta, voz
-    // removida, chave sem acesso a ela) chega à tela com o motivo dele: é a
-    // única forma de quem colou um `voice_id` à mão entender o que corrigir.
-    // O status e o código seguem os de antes — o contrato não muda.
+    // removida, chave sem acesso a ela) chega à tela com o motivo dele:
     if (err instanceof ErroDoProvedorDeVoz && err.mensagemDoProvedor) {
       return fail(
         "synthesis_failed",
@@ -155,8 +143,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
     // `synthesis_401` = chave/voz inválida; qualquer outro = provedor fora —
-    // nos dois casos a tela mostra "não consegui gerar a prévia", nunca um
-    // áudio quebrado.
+    // nos dois casos a tela mostra "não consegui gerar a prévia", nunca um …
     return fail("synthesis_failed", t("Couldn't generate the preview right now. Try again."), 502, {
       requestId,
       details: { error: msg.slice(0, 200) },

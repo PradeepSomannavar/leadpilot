@@ -1,18 +1,6 @@
 /**
  * GET  /api/v1/mensagens-agendadas?conversation_id=…  — os agendamentos da conversa
- *      (pendentes e os que já tiveram desfecho), com o status da mensagem enviada.
- * GET  /api/v1/mensagens-agendadas?limit=…&offset=…   — os envios de TODAS as
- *      conversas que a sessão enxerga ("Exibir todos"), paginados.
- * POST /api/v1/mensagens-agendadas                    — agenda um texto nesta conversa.
- *
- * Primeira parte da #3118: envio único, só nas conversas que o atendente já
- * enxerga. A leitura é pela SESSÃO: a policy de `mensagens_agendadas` exige a
- * conversa visível, então vale a mesma régua da caixa de entrada. A escrita é do
- * servidor, depois de a sessão provar que enxerga a conversa.
- *
- * Segunda parte (recorte do "Exibir todos"): sem `conversation_id` a rota lista
- * a empresa pelas conversas visíveis — a RLS continua sendo a régua, e o filtro
- * NÃO é por autor: o gestor vê o envio agendado por outro atendente.
+ * (pendentes e os que já tiveram desfecho), com o status da mensagem enviada. …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

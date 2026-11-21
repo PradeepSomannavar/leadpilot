@@ -1,9 +1,4 @@
-/**
- * PARCELAS de um contrato de honorários — o calendário de pagamento.
- *
- * Pagar uma parcela NÃO acontece aqui: é `/api/v1/honorarios/parcelas/[id]/pagar`, que cria o
- * `financial_entries` do caixa núcleo (DIRC "integrar" — não há tabela de "pagamento" própria).
- */
+/** PARCELAS de um contrato de honorários — o calendário de pagamento. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -74,14 +69,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ─── A PARCELA NASCE NA MOEDA DA ORGANIZAÇÃO (#3379) ───────────────────
-  //
   // `honorarios_parcelas` ganhou coluna própria (`currency`, migration 0770) em
-  // vez de herdar a moeda na hora de LER: parcela é linha de dinheiro, como
-  // `financial_entries` e `sales`, e a moeda de uma linha é fato dela — herdar
-  // do `organizations.currency` de hoje faria o histórico inteiro mudar de
-  // rótulo no dia em que a organização trocasse de moeda. A unidade vem do
-  // servidor; o corpo nem declara o campo, então o Zod o descarta.
+  // vez de herdar a moeda na hora de LER:
   const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
 
   const { data, error } = await supabase

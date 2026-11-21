@@ -5,9 +5,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/inbox/conversations/[id]
-// ---------------------------------------------------------------------------
 
 export async function GET(
   _req: NextRequest,

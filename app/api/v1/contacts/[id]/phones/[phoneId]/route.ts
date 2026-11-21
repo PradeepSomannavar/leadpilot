@@ -1,9 +1,6 @@
 /**
  * PATCH  /api/v1/contacts/[id]/phones/[phoneId] — tipo, WhatsApp e rótulo do extra (Spec 31, B2).
  * DELETE /api/v1/contacts/[id]/phones/[phoneId] — remove o extra.
- *
- * Extra que não é desta ficha → 404 (a consulta filtra organização, ficha e id).
- * Corpo vazio → 422. Sessão + papel `agent` + `requireSupportWrite` antes do efeito.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

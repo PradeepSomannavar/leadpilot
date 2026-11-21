@@ -1,11 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/ai/agents/:id  — fetch um agent (manager+)
- * PATCH  /api/v1/ai/agents/:id  — atualiza campos (admin)
- * DELETE /api/v1/ai/agents/:id  — soft delete via is_active=false (admin); 409 se is_default
- *
- * organization_id sempre vem do JWT da sessão, nunca do body/path inseguro.
- * Audit: trigger trg_ai_agents_audit grava em audit_log automaticamente.
+ * PATCH  /api/v1/ai/agents/:id  — atualiza campos (admin) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -34,9 +30,7 @@ type RouteCtx = { params: Promise<{ id: string }> };
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
@@ -74,9 +68,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   return ok(data, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -153,25 +145,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
-  // ─── CONTEÚDO DE VERSÃO PUBLICADA NÃO SE EDITA PELO CADASTRO ───────────
-  //
   // `system_prompt` e `model` existem nas DUAS tabelas. Quando há versão
-  // publicada, é a versão que o motor lê (`agent-config.ts:123`) — gravar em
-  // `ai_agents` devolvia 200, a tela mostrava o texto novo, e o agente seguia
-  // respondendo ao cliente com o prompt anterior. Sem erro em lugar nenhum.
-  //
-  // O banco já sabia disso: `fn_ai_agent_version_content_immutable` recusa
-  // mudar conteúdo de versão publicada com esta mesma frase. Faltava a rota
-  // seguir a mesma regra — falhar FECHADO, e ensinar o caminho.
-  //
-  // Sem versão publicada, `ai_agents.system_prompt` É a fonte legítima (é o que
-  // `workers/ai-response-worker.ts` lê), e continua editável. (issue #456)
-  //
-  // Voz fica fora da regra pelo mesmo critério: `getActiveVoiceAgent` lê
-  // `ai_agents.system_prompt` e ignora a versão, e o editor do ramo de voz em
-  // `page.tsx` grava nesta coluna. Sem a exceção, o agente de voz publicado não
-  // tinha caminho nenhum para mudar o prompt, e a mensagem abaixo apontava uma
-  // versão que o motor de voz nunca executa.
+  // publicada, é a versão que o motor lê (`agent-config.ts:123`) — gravar em …
   const CONTEUDO_DA_VERSAO = ["system_prompt", "model"] as const;
   if (existing.published_version_id != null && existing.channel !== "voice") {
     const barrados = CONTEUDO_DA_VERSAO.filter((c) => patch[c] !== undefined);
@@ -226,8 +201,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (updErr || !updated) {
     // O MESMO índice da criação: renomear para um nome que a organização já usa
-    // fura `ai_agents_name_unique` (#3952). 409 com o mesmo código, para a tela
-    // poder marcar o campo em vez de dizer "erro ao atualizar".
+    // fura `ai_agents_name_unique` (#3952).
     if (ehNomeDeAgenteRepetido(updErr)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
@@ -250,9 +224,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok(updated, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // DELETE — soft delete (is_active=false). 409 se is_default=true.
-// ---------------------------------------------------------------------------
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();

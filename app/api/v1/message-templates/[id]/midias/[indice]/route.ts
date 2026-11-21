@@ -1,18 +1,6 @@
 /**
  * GET /api/v1/message-templates/:id/midias/:indice — devolve OS BYTES de uma
  * imagem do template (#2526).
- *
- * Por que um proxy e não um redirect assinado (o que `messages/:id/media`
- * faz): aqui quem baixa é o COMPOSITOR, que precisa do `Blob` na hora de
- * montar o `File` que o envio de mídia consome. Um 302 para o domínio do
- * Storage cruzaria a origem e dependeria do CORS configurado no bucket — em
- * self-host, que é o chão deste produto, esse CORS é do operador e não nosso.
- * Devolver o corpo pela própria origem tira a dependência inteira.
- *
- * A leitura é pela sessão do usuário (`createClient`, RLS `select` do
- * template) e o objeto é aberto por service role SÓ DEPOIS de a linha estar
- * visível — e o caminho é conferido contra o prefixo do template, porque a
- * coluna é gravável pelo PostgREST.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -80,8 +68,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
       "Content-Type": mimeDaMidia(midia.storage_path),
       "Content-Length": String(corpo.byteLength),
       // `no-store`: a URL é a POSIÇÃO na lista, e a posição muda de imagem
-      // quando o operador troca ou remove uma. Com cache, o navegador servia
-      // os bytes da imagem antiga sob a URL da nova (prova pela tela do #2704).
+      // quando o operador troca ou remove uma.
       "Cache-Control": "private, no-store",
     },
   }), requestId);

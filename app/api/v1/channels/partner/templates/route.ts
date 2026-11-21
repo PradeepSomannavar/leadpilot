@@ -1,37 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * As definições aprovadas do canal INTERMEDIADO — listar, sincronizar, criar.
- *
- * ─── Por que uma rota nova, e não a de sempre ──────────────────────────────
- *
- * `/api/v1/channels/templates` resolve a conexão por `metaSessionForOrg` e lê
- * `wabaId`. Numa instalação que só tem o canal intermediado, isso devolve lista
- * VAZIA — e o operador conclui que não tem nenhuma definição aprovada quando
- * tem várias. Foi exatamente o que aconteceu: o seletor do inbox dizia "nenhum
- * modelo aprovado ainda" para uma conta cheia deles.
- *
- * A rota de lá continua intacta. Fundir as duas exigiria mexer no caminho do
- * canal oficial, que funciona, para servir um canal que ele não conhece.
- *
- * ─── Tudo passa pelo seam ──────────────────────────────────────────────────
- *
- * Esta rota não sabe com QUEM fala: pede o adapter da sessão e chama
- * `adapter.templates`. Quem não implementa devolve 501, e nenhum nome de
- * provider aparece aqui — o `lint:channels` reprovaria.
- *
- * ─── O espelho carrega a conexão de origem (migration 0144) ───────────────
- *
- * `channel_session_id` é o que permite responder "o que posso usar NESTA
- * conexão?". Sem ele, dois números do mesmo provider dividiriam a mesma lista.
- *
- * ─── Quem pode ──────────────────────────────────────────────────────────────
- *
- * Ler (`agent`): é a lista que o seletor do inbox usa, e quem atende precisa
- * dela. Sincronizar e criar (`admin`): escreve na conta da empresa na
- * plataforma, como a gestão de modelos do canal oficial. Antes daqui a rota só
- * pedia login — qualquer membro, inclusive `viewer`, criava modelo, e o gate de
- * MFA (que mora em `requireRole`) não era consultado.
- */
+/** As definições aprovadas do canal INTERMEDIADO — listar, sincronizar, criar. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -59,8 +27,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * O corpo do POST. `components` viaja cru até a plataforma — ela é quem valida
- * o formato e devolve o motivo; aqui só se garante a forma e o vocabulário
- * fechado da categoria.
+ * o formato e devolve o motivo;
  */
 const corpoSchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
@@ -85,12 +52,7 @@ interface Contexto {
   idioma: Idioma;
 }
 
-/**
- * Resolve org + conexão + adapter, ou devolve a resposta de erro pronta.
- *
- * A conexão vem do banco e não do corpo: `organization_id` tirado do body é o
- * anti-pattern nº 10 da doutrina, e aqui daria a um tenant a lista do outro.
- */
+/** Resolve org + conexão + adapter, ou devolve a resposta de erro pronta. */
 async function contexto(
   requestId: string,
   papel: "agent" | "admin",
@@ -163,8 +125,7 @@ export async function GET(): Promise<Response> {
         rejectedReason: (t.rejected_reason as string | null) ?? null,
         syncedAt: t.synced_at as string,
         // O CONTEÚDO, e não só o estado. Ver "APPROVED" sem ver o texto obriga
-        // o operador a abrir a plataforma para saber o que a definição diz —
-        // e é o texto que ele precisa para escolher qual mandar.
+        // o operador a abrir a plataforma para saber o que a definição diz …
         components: (t.components as unknown[]) ?? [],
       })),
     },
@@ -172,12 +133,7 @@ export async function GET(): Promise<Response> {
   );
 }
 
-/**
- * Sincroniza com a plataforma, ou CRIA uma definição nova.
- *
- * Duas ações na mesma rota porque as duas terminam no mesmo lugar — o espelho —
- * e separá-las obrigaria a tela a saber que criar também sincroniza.
- */
+/** Sincroniza com a plataforma, ou CRIA uma definição nova. */
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -252,8 +208,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     // Sincroniza sempre — inclusive depois de criar: a definição nasce em
-    // revisão, e o operador precisa VER que ela existe e está pendente. Sem
-    // isso ele criaria a mesma de novo, achando que não salvou.
+    // revisão, e o operador precisa VER que ela existe e está pendente.
     const remotas = await adapter.templates.list({
       organizationId: r.ctx.orgId,
       sessionRef: r.ctx.sessionRef,
@@ -261,19 +216,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     const admin = createAdminClient();
     const agora = new Date().toISOString();
 
-    // ─── SINCRONIZAR É ESPELHAR, NÃO SÓ ACRESCENTAR ──────────────────────────
-    //
     // O laço abaixo faz `upsert` do que o provedor devolveu. Sozinho, ele nunca
-    // TIRA nada — e foi assim que uma instalação real ficou com os modelos de
-    // uma conta anterior listados sob o número novo: a linha da conexão foi
-    // reapontada para outra conta, e os modelos velhos seguiram ali, com o
-    // `waba_id` antigo, porque nada os apagava.
-    //
-    // Modelo aprovado pertence a uma conta ESPECÍFICA: usar um da conta errada
-    // é recusa certa da plataforma, com a tela dizendo "aprovado". Por isso o
-    // que não é desta conta sai — e só isso. Modelo desta conta que o provedor
-    // não devolveu FICA: a lista pode vir curta por erro transitório, e apagar
-    // por ausência trocaria um defeito visível por perda silenciosa.
+    // TIRA nada — e foi assim que uma instalação real ficou com os modelos de …
     const apagados = await limparModelosDeOutraConta(admin, {
       organizationId: r.ctx.orgId,
       sessionId: r.ctx.sessionId,
@@ -298,9 +242,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           organization_id: r.ctx.orgId,
           channel_session_id: r.ctx.sessionId,
           // A chave de unicidade herdada é `(org, waba_id, name, language)`. A
-          // conta do provider ocupa o lugar do waba porque é o que ela é: o id
-          // da conta na plataforma. O nome da coluna é da época em que só havia
-          // um canal; trocá-lo mexeria no caminho do outro, que funciona.
+          // conta do provider ocupa o lugar do waba porque é o que ela é:
           waba_id: r.ctx.sessionRef,
           name: t.name,
           language: t.language,

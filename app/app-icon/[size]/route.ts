@@ -12,8 +12,7 @@ export const dynamic = "force-dynamic";
 const tamanho = z.enum(["180", "192", "512", "maskable"]);
 /**
  * [lado, fração do lado que o desenho ocupa]. O 180 é o do iPhone, que
- * arredonda os cantos. O maskable fica no círculo de 80% que o Android mantém:
- * o maior quadrado dentro dele tem 0,8/√2 ≈ 0,566 do lado.
+ * arredonda os cantos.
  */
 const DESENHO = {
   "180": [180, 0.8],

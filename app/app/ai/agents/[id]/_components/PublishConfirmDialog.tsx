@@ -31,15 +31,7 @@ function diffArr(prev: string[], next: string[]) {
   return { added, removed };
 }
 
-/**
- * `openai` → "OpenAI (GPT)".
- *
- * A caixa mostrava o id cru (`Provider: openai`) — inglês de manual, e um nome
- * que o dono da clínica não reconhece. O rótulo é o MESMO da lista que ele já
- * viu na tela de Credenciais; quem não estiver nessa lista (id semeado por
- * migration antiga, provedor renomeado) cai no próprio id, que é melhor do que
- * sumir com a informação.
- */
+/** `openai` → "OpenAI (GPT)". */
 function rotuloDoProvedor(id: string): string {
   return PROVEDORES.find((p) => p.id === id)?.rotulo ?? id;
 }

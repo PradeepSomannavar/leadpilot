@@ -1,26 +1,4 @@
-/**
- * POST /api/v1/webhooks/nuvemshop/customer-data-request
- *
- * Receives Nuvemshop `customer/data_request` LGPD webhook.
- * Flow (Spec 06 §5.6, CLAUDE.md LGPD rules L-01..L-06, Story S-08.02):
- *
- *  1. Read raw body (must not be re-stringified — needed for HMAC).
- *  2. Parse JSON and extract store_id.
- *  3. Resolve organization_id from tenant_integrations by store_id (NOT from body).
- *  4. Decrypt and verify HMAC SHA256 (timingSafeEqual).
- *  5. Idempotency: insert webhook_events_log; skip if duplicate (already ack'd).
- *  6. Resolve internal contact by Nuvemshop customer id (may be null — L-03).
- *  7. Insert lgpd_requests (due_at = now + 7 BR business days, per L-02).
- *  8. Audit log (no raw PII — ids only).
- *  9. Return 200 within <5s.
- *
- * O pedido NÃO dispara a exportação (doc 134, opção A): ele fica `received` até
- * um admin clicar "Aprovar export" na tela do pedido, vendo o nome do titular —
- * é a rota de aprovação que emite `lgpd.data_request_received` para o worker.
- * O dado vai para o e-mail que veio no payload, e o CRM não confere esse e-mail
- * nem o casamento do cliente da loja com o contato; quem confere é uma pessoa.
- * O prazo de D+7 segue cobrado pelo `cron/lgpd-sla-watcher`.
- */
+/** POST /api/v1/webhooks/nuvemshop/customer-data-request */
 
 import type { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -33,9 +11,7 @@ import { createLgpdRequest, findContactByExternalId } from "@/lib/lgpd/repositor
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface NuvemshopCustomerDataRequestPayload {
   store_id?: number | string;
@@ -56,9 +32,7 @@ interface DeliveryInfo {
   address: string | null;
 }
 
-// ---------------------------------------------------------------------------
 // HMAC verification (mirrors customer-redact pattern)
-// ---------------------------------------------------------------------------
 
 function verifyHmacSha256(
   rawBody: string,
@@ -81,9 +55,7 @@ function verifyHmacSha256(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Handler
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   // 1. Read raw body for HMAC
@@ -105,8 +77,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
 
   // 3. Resolve organization from tenant_integrations
-  //    organization_id is resolved from a trusted source (the store_id lookup on DB),
-  //    never from the request body.
+  // organization_id is resolved from a trusted source (the store_id lookup on DB) …
   const { data: integration, error: lookupErr } = await admin
     .from("tenant_integrations")
     .select("id, organization_id, webhook_secret_encrypted")

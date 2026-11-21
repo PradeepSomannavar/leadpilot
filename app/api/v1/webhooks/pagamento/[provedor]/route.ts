@@ -1,42 +1,6 @@
 /**
  * POST /api/v1/webhooks/pagamento/[provedor] — o aviso de "pago" do CLIENTE FINAL
  * (issue #3509, degrau 1).
- *
- * ─── A ordem das guardas é a entrega ────────────────────────────────────────
- *
- * 1. Provedor fora da lista, ou módulo `link_de_pagamento` desligado → 404.
- * 2. Corpo grande demais → 413, antes de ler o corpo inteiro.
- * 3. PROVA DE ORIGEM → 401. O recebimento é achado pelo id que vem NA URL
- *    (`?r=`), lido por nome, e o segredo (`?t=` ou `X-Webhook-Token`) é
- *    conferido contra o hash DAQUELE recebimento. Recebimento inexistente
- *    responde igual a segredo errado: não confirmamos o que existe. Não há
- *    segredo da instalação: cada recebimento tem o seu (`lib/pagamentos/assinatura.ts`).
- * 4. Rosca de recusas por IP (o balde de quem não se autenticou) → 429.
- * 5. Só então o corpo é interpretado, e o único efeito é `confirmarPagamento`,
- *    que confere o VALOR e é compare-and-set.
- *
- * ─── O que o aviso NÃO faz ──────────────────────────────────────────────────
- *
- * Não relê o pagamento na API do provedor (`payment_check`): isso exige
- * credencial, que este degrau não tem. Doc 232 (A): o "pago" sem releitura vale
- * só enquanto não houver credencial do provedor; quando houver, a releitura
- * entra ANTES do compare-and-set e esta rota não muda de forma.
- *
- * ─── O que o aviso real da InfinitePay ensinou (31/10/2026) ────────────────
- *
- * Captura feita por terceiro com conta real, R$ 1,00 por Pix: (a) o aviso NÃO é
- * assinado; (b) o `order_nsu` que mandamos na criação não volta — o provedor
- * manda um UUID dele; (c) `settled` pode chegar ANTES de `paid`; (d) só o
- * `paid` traz `transaction_nsu`, `paid_amount`, `installments`,
- * `capture_method` e `receipt_url`. Em 03/11 (link do painel, resposta 500): o
- * `paid` chega 5 vezes em ~2 min com corpo idêntico, e os parâmetros que pusemos
- * na URL voltam em todas, em ordem que muda. Por isso: o segredo e o id do
- * recebimento vêm na URL e são lidos por nome, o `invoice_slug` é o id do
- * pagamento gravado na confirmação, e `settled` conta como pago — a ordem não é
- * garantida, e o compare-and-set garante o efeito único.
- *
- * Evento desconhecido → 200 e nada muda. Valor divergente → 200 e nada muda: a
- * reentrega não muda o valor, e insistir só gastaria as tentativas do provedor.
  */
 import { randomUUID } from "node:crypto";
 
@@ -69,19 +33,10 @@ export const dynamic = "force-dynamic";
 /** Recusas por minuto por IP. Aviso VÁLIDO nunca entra neste balde. */
 const RECUSAS_POR_MINUTO = 120;
 
-/**
- * A forma do aviso, TOLERANTE e mínima.
- *
- * A issue registra que a InfinitePay está em transição entre dois fluxos e não
- * documenta o enum de eventos (pergunta 3). Ler só o que é estável — o id do
- * pagamento e o nome do evento — é o que evita "suportar" um formato que a
- * gente inventou. Nome de campo novo entra aqui quando o provedor publicar.
- */
+/** A forma do aviso, TOLERANTE e mínima. */
 const avisoSchema = z
   .object({
     // Forma real medida na InfinitePay em 31/10/2026 (aviso de R$ 1,00 por Pix):
-    // `event_type` + `invoice_slug` no corpo, `order_nsu` gerado POR ELES (o que
-    // mandamos na criação não volta) e `transaction_nsu` só no `paid`.
     event_type: z.string().min(1).max(64).optional(),
     invoice_slug: z.string().min(1).max(256).optional(),
     transaction_nsu: z.string().min(1).max(256).optional(),
@@ -89,8 +44,7 @@ const avisoSchema = z
     invoice_type: z.string().min(1).max(64).optional(),
     capture_method: z.string().min(1).max(32).optional(),
     // O `paid` do link criado pelo PAINEL chega SEM `event_type` e SEM
-    // `invoice_type`, mas com estes dois (medido em 31/10/2026). Declará-los é
-    // documentar a forma; a inferência do evento é que usa.
+    // `invoice_type`, mas com estes dois (medido em 31/10/2026).
     paid_amount: z.number().optional(),
     // O valor da cobrança em centavos (100 = R$ 1,00, medido em 31/10), em todo
     // aviso. É o que se compara com o registrado.
@@ -185,14 +139,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
       marcadores: aviso.data.transaction_nsu ? "transaction_nsu" : "receipt_url",
     });
   }
-  /**
-   * O id do pagamento NO PROVEDOR é o `invoice_slug` — e isso é MEDIÇÃO: o
-   * `order_nsu` que mandamos ao criar o link NÃO volta (o provedor manda um
-   * UUID dele), e o `invoice_slug` é o único campo estável entre os avisos do
-   * mesmo pagamento (`created`, `settled`, `paid`). Ele não ACHA o recebimento
-   * (quem acha é o `?r=` da URL): ele é gravado na confirmação, e o índice
-   * único impede o mesmo pagamento de confirmar dois recebimentos.
-   */
+  /** O id do pagamento NO PROVEDOR é o `invoice_slug` — e isso é MEDIÇÃO: */
   const idNoProvedor = (
     aviso.data.invoice_slug ??
     aviso.data.transaction_nsu ??
@@ -286,20 +233,7 @@ function eventoDeclarado(dados: {
   return normalizar(dados.event_type ?? dados.event ?? dados.type ?? dados.status ?? "");
 }
 
-/**
- * O evento do aviso, com a inferência do link criado pelo PAINEL.
- *
- * MEDIÇÃO (31/10/2026, dois links do painel e dois da API): o link criado pela
- * API manda `event_type` em todo aviso. O link criado pelo PAINEL manda o mesmo
- * `paid`, com o mesmo corpo, mas SEM `event_type` e SEM `invoice_type`. Com a
- * leitura anterior (só o campo declarado) esse aviso caía em `ignorado` e o
- * pagamento nunca era marcado — falha silenciosa, porque o provedor recebia 200.
- *
- * A inferência olha apenas marcadores que SÓ existem no `paid`: o `created` e o
- * `settled` trazem somente `amount`, e o `paid` traz `transaction_nsu` e
- * `receipt_url`. Corpo sem evento declarado E sem esses marcadores continua
- * ignorado: ausência de informação não é prova de pagamento.
- */
+/** O evento do aviso, com a inferência do link criado pelo PAINEL. */
 function eventoDoAviso(dados: {
   event_type?: string;
   event?: string;

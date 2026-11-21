@@ -78,14 +78,7 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
   } catch (err) {
     if (err instanceof OnboardingError) {
       // #2146: a recusa está certa — a organização já terminou o wizard em
-      // OUTRA aba e nada pode ser gravado —, só a tela estava errada. Qualquer
-      // `OnboardingError` virava `db_error`, então a pessoa via
-      // "Falha: db_error" com o detalhe "Organização já configurada." — um
-      // erro de banco que não aconteceu. Quem chegou aqui já está
-      // configurado: em vez de devolver um código que a tela exibe como
-      // falha, segue direto para a caixa de entrada, que era para onde o
-      // onboarding o levaria em seguida. Todos os OUTROS códigos seguem com
-      // o mapeamento de antes, sem mudança nenhuma.
+      // OUTRA aba e nada pode ser gravado —, só a tela estava errada.
       if (err.code === "org_ja_configurada") redirect("/app/inbox");
       return { ok: false, error: "db_error", details: err.message };
     }
@@ -93,15 +86,7 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
   }
 
   // MEDIDO percorrendo o wizard: o cabeçalho continuava dizendo "Minha Empresa"
-  // (o nome que o instalador deixa) durante TODO o resto do onboarding, mesmo
-  // com o banco já gravado com o nome novo. O layout do onboarding é
-  // compartilhado entre os passos e o App Router não o re-renderiza numa
-  // navegação dentro da mesma árvore — então ele servia o nome do primeiro
-  // render até um recarregamento completo.
-  //
-  // A pessoa acabou de dizer como se chama o negócio dela e o sistema seguia
-  // chamando-o de outra coisa. Invalidar o layout é o que faz o nome novo
-  // aparecer no passo seguinte.
+  // (o nome que o instalador deixa) durante TODO o resto do onboarding, mesmo …
   revalidatePath("/onboarding", "layout");
 
   await audit({
@@ -111,8 +96,7 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
     resourceType: "organization",
     resourceId: ctx.orgId,
     // O ramo NÃO entra no audit: é texto livre que o dono escreveu, e o audit
-    // é append-only com retenção de 5 anos — nada que a anonimização da LGPD
-    // não alcance depois deve cair lá por conveniência de diagnóstico.
+    // é append-only com retenção de 5 anos — nada que a anonimização da LGPD …
     metadata: { display_name: input.display_name, timezone: input.timezone },
   });
 

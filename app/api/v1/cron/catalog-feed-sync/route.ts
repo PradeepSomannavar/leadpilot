@@ -1,56 +1,6 @@
 /**
  * GET/POST /api/v1/cron/catalog-feed-sync — o catálogo da revenda se atualiza
  * sozinho (#3587, fatia 2).
- *
- * ─── O que este cron faz ────────────────────────────────────────────────────
- *
- * Para cada fonte ATIVA de `catalog_feed_sources`, busca o feed que a revenda
- * publica, planeja a rodada (`lib/catalogo/feed.ts`) e aplica
- * (`lib/catalogo/feed-aplicacao.ts`): cria o que é novo, atualiza o que mudou e
- * marca `ativo = false` no que saiu do feed. É o mesmo caminho da rota
- * `POST /api/v1/products/feed` com `dry_run: false` — a rota é a interface, o
- * cron é a mesma regra sem ninguém clicar.
- *
- * ─── Três regras que valem mais que a conveniência ──────────────────────────
- *
- * 1. **O portão vem ANTES de qualquer leitura** (`recursoOcioso`). Instalação
- *    sem fonte é o caso normal — a maioria não tem revenda com feed — e uma
- *    ida ao PostgREST por batida só para descobrir que a tabela está vazia é
- *    exatamente o custo que o #3731 mediu (o piso ocioso). O predicado do
- *    portão é "existe fonte ativa", que é MAIS LARGO que o da rodada (ele não
- *    filtra organização operante): fechar o portão com fonte na fila seria o
- *    defeito que o portão existe para não ter.
- *
- * 2. **Fonte que falhou não desfaz as outras.** Origem fora do ar, JSON torto,
- *    recusa de SSRF: a fonte é reportada e o laço continua. Um feed com defeito
- *    não pode deixar o catálogo de outra organização parado.
- *
- * 3. **Nada é apagado.** Item que saiu do feed vira `ativo = false`; histórico
- *    de conversa e proposta continuam apontando para a linha.
- *
- * ─── Módulo opcional, desligado de fábrica (doc 322, A) ─────────────────────
- *
- * A chave `catalogo_por_feed` é conferida DENTRO de `sincronizarFontes`, antes
- * de ler qualquer fonte: é ali que mora o efeito (buscar URL de fora, gravar no
- * catálogo), e o portão no ponto de execução vale para quem chamar a função,
- * não só para esta rota. Desligada, nenhuma fonte é lida — nem a de quem
- * configurou o feed antes de o dono do servidor desligar.
- *
- * ─── Falha repetida não fica muda ───────────────────────────────────────────
- *
- * Toda rodada grava o desfecho na própria fonte (`ultimo_resumo`,
- * `falhas_seguidas`, `ultimo_erro`), que a tela de Produtos mostra. Na
- * `LIMITE_DE_FALHAS`-ésima falha seguida abre UM aviso na Central; a primeira
- * rodada que dá certo zera a conta e resolve o aviso.
- *
- * Auth: mesmo contrato dos demais crons (Bearer `INTERNAL_CRON_SECRET` |
- * `INTERNAL_SECRET`, fail-closed) — `lib/auth/cron-auth.ts`.
- *
- * NOTA DE DEPLOY: o agendamento vive em `docker/scheduler/entrypoint.sh`
- * (serviço `scheduler` do compose), como os outros crons. Cadência de 2 em 2
- * horas: catálogo de revenda muda no ritmo do estoque, e preço errado por duas
- * horas é recuperável — 96 buscas por dia no site da revenda seriam abuso sem
- * ganho.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -86,9 +36,7 @@ export const LIMITE_DE_FALHAS = 3;
 
 /**
  * O que roda DEPOIS do portão do piso ocioso, na ordem do arquivo — lido pelo
- * `tests/unit/cron-passa-pelo-portao.test.ts`. Aqui o passo é a rodada inteira:
- * o `try` que lê as fontes, busca os feeds e aplica. É o desenho, não descuido:
- * sem fonte ativa a batida sai antes, e é justamente o custo que o portão evita.
+ * `tests/unit/cron-passa-pelo-portao.test.ts`.
  */
 const PASSOS_DEPOIS_DO_PORTAO = ["try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
@@ -115,9 +63,6 @@ export interface ResultadoDaFonte {
 /**
  * Separado do handler para o teste exercitar a REGRA sem montar auth — mesmo
  * padrão de `sync-model-catalog`/`recover-stuck-messages`.
- *
- * Recebe o admin client como argumento: é o que deixa o teste injetar um banco
- * de mentira e contar escritas sem tocar em RLS.
  */
 export async function sincronizarFontes(
   admin: ReturnType<typeof createAdminClient>,
@@ -136,9 +81,7 @@ export async function sincronizarFontes(
   const lista = (fontes ?? []) as unknown as FonteDoFeed[];
 
   // Organização parada (suspensa, redigida ou arquivada) não gasta nem sai para
-  // a internet: a régua é a mesma dos outros crons (`lib/organizacao/operante`).
-  // A fonte continua na fila — a organização pode voltar a operar —, só não é
-  // lida nesta batida, e a rodada diz por quê no resumo.
+  // a internet:
   const paradas = lista.length > 0 ? new Set(await idsDeOrgsParadas(admin)) : new Set<string>();
 
   for (const fonte of lista) {
@@ -194,8 +137,6 @@ export async function sincronizarFontes(
       const banco: BancoDoFeed = {
         criar: async (linha: LinhaDoProduto) => {
           // O tenant vai EXPLÍCITO no payload, resolvido da fonte (não do plano):
-          // o service role contorna a RLS por desenho, então o `organization_id`
-          // é a única coisa que impede a linha de nascer no tenant errado.
           const { error: erroInsert } = await admin
             .from("catalog_products")
             .insert({ ...linha, organization_id: fonte.organization_id });

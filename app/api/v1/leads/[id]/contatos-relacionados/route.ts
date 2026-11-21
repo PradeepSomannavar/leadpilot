@@ -1,41 +1,4 @@
-/**
- * /api/v1/leads/[id]/contatos-relacionados — as outras pessoas do negócio.
- *
- *   GET    — o leitor (a F1 da #1506).
- *   POST   — o escritor: liga um contato ao negócio, com papel.
- *   DELETE — desliga o vínculo.
- *
- * POR QUE ESTA ROTA EXISTE: o negócio guarda UM contato (`crm_leads.contact_id`)
- * e as outras pessoas viram texto na descrição. O schema já prevê o vínculo —
- * `crm_lead_links` com `target_kind='contact'` (Spec 02 §2.6) — mas nada no
- * produto lê `target_kind='contact'`: nem escritor, nem leitor. Escola (aluno +
- * responsável), clínica (paciente + quem paga) e imobiliária (casal + corretor)
- * cabem todos aqui, sem tabela nova e sem migration.
- *
- * O ESCRITOR É A FATIA 1 DA #3083. Antes dele a lista do dossiê só sabia LER:
- * `INSERT` em `crm_lead_links` com `target_kind='contact'` não existia em lugar
- * nenhum do produto (o escritor da Agenda grava `appointment`; ver o
- * `_handler.ts` de `agenda/agendamentos`), então adicionar, remover ou dar
- * papel a um participante era impossível pela tela.
- *
- * TRÊS DECISÕES QUE O TESTE PRENDE:
- *
- *  1. DEFESA ALÉM DA RLS. `target_id` não é FK para `contacts` — é o preço do
- *     `target_kind` polimórfico — então um link forjado pode apontar para
- *     contato de outra organização. A RLS derruba isso na consulta; a checagem
- *     de org aqui embaixo derruba mesmo se um dia a consulta rodar sem RLS.
- *     Os dois níveis precisam existir: é o segundo que sobrevive quando o
- *     primeiro falha. Vale igual para a ESCRITA, e é ela que o teste da #3083
- *     sabota: a RLS do `crm_lead_links` só olha a org do NEGÓCIO (que é a do
- *     caller), então sem a checagem do alvo um POST com o id de um contato de
- *     outra organização GRAVARIA o vínculo.
- *  2. LÁPIDE DE FUSÃO APARECE PELO VENCEDOR. `is_merged_into` é o mapa que a
- *     fusão de contatos já reponta (baseline) — quem lê tem que subir o
- *     ponteiro, senão a tela exibe um contato que a fusão aposentou.
- *  3. ANONIMIZADO APARECE COMO ANONIMIZADO. A cascata LGPD já redigiu nome e
- *     telefone; a rota só não mente sobre o estado — daí o flag `anonimizado`
- *     no payload, para a tela marcar a pessoa.
- */
+/** /api/v1/leads/[id]/contatos-relacionados — as outras pessoas do negócio. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -52,14 +15,7 @@ import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O VOCABULÁRIO DESTE VÍNCULO, num lugar só.
- *
- * `target_kind` é polimórfico (CHECK de sete valores no baseline) e
- * `link_kind` é a segunda chave do índice único; escrever os dois literais
- * três vezes — no leitor, no INSERT e no DELETE — é como uma das três pontas
- * diverge e a linha some da tela sem erro nenhum.
- */
+/** O VOCABULÁRIO DESTE VÍNCULO, num lugar só. */
 export const ALVO_DE_CONTATO = "contact" as const;
 export const VINCULO_DE_CONTATO = "related" as const;
 
@@ -85,10 +41,7 @@ export interface ContatoRelacionado {
   anonimizado: boolean;
   /**
    * O número da pessoa e a conversa mais recente dela (#3669): com o comprador
-   * e o fixo da loja na mesma lista, o número É o que distingue um do outro, e
-   * a conversa é o atalho que a vendedora procura. AUSENTES quando não há
-   * (sem telefone, anonimizado, nenhuma conversa) — nunca uma string vazia que
-   * a tela teria de adivinhar.
+   * e o fixo da loja na mesma lista, o número É o que distingue um do outro, e …
    */
   telefone?: string;
   conversa_id?: string;
@@ -129,9 +82,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const orgId = (lead as { organization_id: string }).organization_id;
 
   // Filtro de tenant EXPLÍCITO na tabela (doutrina multi-tenancy da CLAUDE.md),
-  // não só RLS: o lead prova a org na linha acima, e o vínculo é da mesma org.
-  // A checagem de org dos CONTATOS continua embaixo, porque `target_id` não é FK
-  // e nenhuma consulta por id resolve sozinha de quem é o dono da linha.
+  // não só RLS:
   const { data: links, error: linksErr } = await supabase
     .from("crm_lead_links")
     .select("target_id, metadata")
@@ -157,9 +108,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const porId = new Map<string, LinhaDeContato>();
   for (const c of (contatos ?? []) as unknown as LinhaDeContato[]) porId.set(c.id, c);
 
-  // Sobe a cadeia de lápides até o ponteiro parar. 5 voltas de teto: fusão
-  // encadeada não deveria existir, mas o laço não pode ser infinito — e se o
-  // vencedor não vier do banco (linha inexistente), o `break` abaixo segura.
+  // Sobe a cadeia de lápides até o ponteiro parar. 5 voltas de teto:
   for (let volta = 0; volta < 5; volta++) {
     const ponteiros = [
       ...new Set(
@@ -188,10 +137,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       seguidos.add(contato.id);
       contato = porId.get(contato.is_merged_into) ?? null;
     }
-    if (!contato) continue; // alvo apagado e sem vencedor resolvível: sem tela.
-    // DEFESA EM PROFUNDIDADE ALÉM DA RLS — `target_id` não é FK. Um link
-    // forjado de outra org não passa daqui mesmo que a RLS falhe. É esta
-    // linha que o teste da #1506 prende: sabote ela e o teste fica vermelho.
+    if (!contato) continue; // alvo apagado e sem vencedor resolvível: sem tela. DEFESA EM
+    // PROFUNDIDADE ALÉM DA RLS — `target_id` não é FK.
     if (contato.organization_id !== orgId) continue;
     if (vistos.has(contato.id)) continue;
     vistos.add(contato.id);
@@ -208,10 +155,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A CONVERSA de cada pessoa, a mais recente (mesma ordem do quadro, rota
-  // `pipelines/[id]/board`). Uma consulta para a lista inteira, com o filtro de
-  // organização explícito. Falhar aqui não derruba a lista: as pessoas e os
-  // números continuam sendo a resposta, só sem o atalho — e o motivo vai para o
-  // log, não some.
+  // `pipelines/[id]/board`).
   if (resultado.length > 0) {
     const { data: conversas, error: conversasErr } = await supabase
       .from("conversations")
@@ -247,8 +191,7 @@ const CorpoDoParticipante = z.object({
   contact_id: z.string().uuid(),
   /**
    * Texto livre do operador ("pagante", "passageiro", "responsável
-   * financeiro"), com teto de 40. Ausente ou em branco LIMPA o papel — é assim
-   * que a tela tira um papel sem tirar a pessoa.
+   * financeiro"), com teto de 40.
    */
   papel: z.string().trim().max(40).nullish(),
 });
@@ -256,17 +199,7 @@ const CorpoDoParticipante = z.object({
 /** O alvo do DELETE — na query, porque DELETE com corpo não é portátil. */
 const AlvoDoVinculo = z.object({ contact_id: z.string().uuid() });
 
-/**
- * O NEGÓCIO DO CALLER, pela RLS — nunca pelo body.
- *
- * As três pontas (o leitor, o INSERT e o DELETE) fazem a MESMA pergunta: de
- * quem é este negócio? Aqui ela está escrita uma vez só, e é a organização
- * desta resposta que filtra as escritas todas.
- *
- * Devolve resultado, e não exceção: a falha do banco vira 500 com a mensagem
- * do PostgREST, que é o que o resto do arquivo faz — e um `throw` obrigaria
- * cada chamador a repetir o mesmo try/catch.
- */
+/** O NEGÓCIO DO CALLER, pela RLS — nunca pelo body. */
 type NegocioDoCaller =
   | { ok: true; lead: { id: string; organization_id: string; contact_id: string | null } | null }
   | { ok: false; message: string };
@@ -318,8 +251,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   // O PRINCIPAL NÃO É PARTICIPANTE. Ele já é a pessoa do card e do cabeçalho do
-  // dossiê; deixá-lo entrar aqui o exibiria duas vezes na mesma tela, e a
-  // segunda cópia seria a que ninguém sabe que pode apagar.
+  // dossiê;
   if (lead.contact_id === contactId) {
     return fail(
       "contact_is_principal",
@@ -330,12 +262,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // DEFESA EM PROFUNDIDADE ALÉM DA RLS, do lado da ESCRITA — o mesmo raciocínio
-  // do leitor, e é esta checagem que o teste da #3083 sabota. `target_id` não é
-  // FK para `contacts`: o id sozinho não diz de quem é a linha. A RLS do
-  // `crm_lead_links` só confere a organização do NEGÓCIO (a do caller), então
-  // sem esta linha um POST com o id de um contato de OUTRA organização gravaria
-  // o vínculo, e o leitor o descartaria só na exibição — a sujeira ficaria no
-  // banco, invisível para quem a criou.
+  // do leitor, e é esta checagem que o teste da #3083 sabota.
   const { data: contato, error: contatoErr } = await supabase
     .from("contacts")
     .select("id, organization_id")
@@ -350,9 +277,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // UPSERT no índice único `uniq_crm_lead_links_lead_target_link`
-  // (lead_id, target_kind, target_id, link_kind): o segundo POST do MESMO
-  // contato é "dar papel", não uma segunda linha. Sem ele, o índice único
-  // devolveria 23505 e a tela mostraria erro de banco para um gesto legítimo.
+  // (lead_id, target_kind, target_id, link_kind):
   const { error: upsertErr } = await supabase.from("crm_lead_links").upsert(
     {
       organization_id: lead.organization_id,

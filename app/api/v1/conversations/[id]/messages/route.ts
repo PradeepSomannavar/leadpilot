@@ -69,18 +69,6 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       qsParsed.data,
     );
     // #4031 — O NOME DE QUEM DA EQUIPE ENVIOU, no payload.
-    //
-    // O balão não faz consulta e a página é paginada por cursor, então o nome
-    // entra AQUI: uma leitura por PÁGINA (ids distintos, deduplicados por
-    // `nomesDosAtendentes`), e não uma por mensagem. Fica na rota, e não em
-    // `listMessagesHandler`, porque o handler é o mesmo caminho das tools MCP,
-    // que leem com o admin client e resolveriam o nome duas vezes.
-    //
-    // Só os ids de mensagens que o leitor JÁ recebeu alimentam o lookup — a RLS
-    // de `messages` decidiu o que está na página antes de qualquer nome ser
-    // resolvido, e o que sai é apenas `full_name` (mesmo mínimo do export em
-    // PDF e de `team/assignable`). E só para quem é membro da org ativa: o
-    // helper confere `user_organizations` antes de ler o nome.
     const mensagensComNome = await comNomeDeQuemEnviou(messages, activeOrg.orgId);
     return ok(mensagensComNome, { requestId, meta: { cursor, has_more } });
   } catch (err) {

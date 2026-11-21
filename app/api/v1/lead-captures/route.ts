@@ -1,14 +1,4 @@
-/**
- * GET /api/v1/lead-captures — o histórico de leads captados por formulário.
- *
- * Auth: sessão por cookie, papel `manager`+ (a mesma exigência da tela de
- * Webhooks). A RLS de `webhook_lead_captures` também exige `manager`, então a
- * porta HTTP e a porta do PostgREST concordam — o arquivo forense
- * (`webhook_events_log`) é o contra-exemplo: a rota pede manager e a policy é
- * org-flat, de modo que um `viewer` lê a mesma PII direto pela anon key.
- *
- * Paginação: keyset sobre (received_at DESC, id DESC).
- */
+/** GET /api/v1/lead-captures — o histórico de leads captados por formulário. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -64,8 +54,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (q.to) query = query.lte("received_at", q.to);
   if (q.q) {
     // Busca no que a pessoa reconhece: nome, telefone, e-mail. `%` e `,` são
-    // escapados porque o PostgREST separa os ramos do `or` por vírgula — um
-    // termo com vírgula quebraria a expressão inteira em duas condições soltas.
+    // escapados porque o PostgREST separa os ramos do `or` por vírgula — um …
     const termo = q.q.replace(/[%,()]/g, " ").trim();
     if (termo) {
       query = query.or(

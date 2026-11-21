@@ -13,10 +13,7 @@ import type { NodeVisual } from "./nodeVisuals";
 
 /**
  * A regra de etapa que não aponta para etapa ativa nenhuma: o nome digitado à
- * mão antes do seletor ("PAGO"), ou uma etapa apagada/arquivada. O motor compara
- * o `stage_id`, então essa saída nunca é tomada — e o card é onde o dono olha
- * sem abrir nada. `null` do resolvedor é "não existe"; reticências (lista ainda
- * carregando) e resolvedor ausente não acusam.
+ * mão antes do seletor ("PAGO"), ou uma etapa apagada/arquivada.
  */
 function regraSemEtapa(branch: FlowBranch, nomes: NomesDeValor): boolean {
   const check = branch.check;
@@ -36,28 +33,12 @@ interface Props {
   showSource?: boolean;
   /**
    * As saídas do nó, quando ele tem mais de uma. Cada ramo vira UMA linha com
-   * rótulo legível e a sua própria bolinha — era isso que faltava: com um handle
-   * só não havia onde ligar "a aresta da regra 2", e desenhar bolinhas iguais
-   * sem nome trocaria um problema por outro.
+   * rótulo legível e a sua própria bolinha — era isso que faltava:
    */
   branches?: FlowBranch[];
 }
 
-/**
- * Shared card shell for every node type — a card, not a bare React Flow box:
- * icon chip + title + subtitle + connection handles, left border in the type's
- * accent. Red ring + inline message when `errors` is non-empty (publish 422
- * anchored to this node — Task 6.2 PublishBar wires this).
- *
- * ⚠️ SUBTÍTULO E SAÍDA QUEBRAM EM DUAS LINHAS, NÃO CORTAM. Eram `truncate` numa
- * linha só dentro de um card de 224px, e o que se perdia era sempre o FIM — que
- * é onde mora o valor da regra. "O fluxo já deu pelo menos 0 pas…" e "O lead não
- * está na etapa “Proposta enviada”" chegavam iguais na tela, e o card deixava de
- * responder "qual aresta sai de qual regra", que é a razão de ele existir. Duas
- * linhas cobrem toda frase do vocabulário (medido); o que ainda passar disso tem
- * o texto inteiro no `title`. O canvas mede o card pelo DOM (`FlowCanvas` passa
- * `measured` ao auto-layout), então o card mais alto não desalinha nada.
- */
+/** Shared card shell for every node type — a card, not a bare React Flow box: */
 export function NodeCard({
   id,
   visual,
@@ -158,8 +139,7 @@ export function NodeCard({
                   id={branch.id}
                   position={Position.Right}
                   // Uma bolinha por LINHA: a saída sai ao lado do seu próprio rótulo,
-                  // que é o que torna "qual aresta sai de qual regra" visível. No
-                  // rodapé elas ficariam lado a lado, sem espaço para nome nenhum.
+                  // que é o que torna "qual aresta sai de qual regra" visível.
                   style={{ top: "50%" }}
                 />
               </li>

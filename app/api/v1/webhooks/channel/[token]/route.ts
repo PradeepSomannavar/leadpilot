@@ -1,39 +1,4 @@
-/**
- * POST /api/v1/webhooks/channel/[token] — entrada por token, para qualquer canal.
- *
- * ─── Por que o caminho NÃO cita o canal ─────────────────────────────────────
- *
- * A família de rotas do canal por QR carrega o nome do provider na URL, e está
- * na lista de dívida do `lint:channels` por isso — sair de lá exigiria mudar
- * uma URL que já está configurada em instalação de gente. Uma rota NOVA não
- * precisa nascer devendo: o token identifica a sessão, a sessão diz qual é o
- * canal, e o caminho fica neutro. Canal seguinte entra sem uma quarta família
- * de URLs.
- *
- * ─── Por que esta rota é tão curta ──────────────────────────────────────────
- *
- * Ela não sabe de quem é o payload. Resolve o token, decifra o segredo e
- * entrega tudo a `processarEntradaDoCanal` (`../../_entrada-do-canal.ts`, o
- * mesmo caminho da entrada da instalação), que chama `handleInboundWebhook` —
- * a verificação de assinatura e a
- * leitura moram lá porque o esquema é do CANAL (header, algoritmo e formato
- * mudam por provider). A primeira versão desta rota fazia isso aqui e o
- * `lint:channels` reprovou, que é a catraca funcionando: uma rota que verifica
- * assinatura precisa perguntar qual provider é.
- *
- * ─── O 200 que evita a tempestade ──────────────────────────────────────────
- *
- * Evento que não interessa (outro tipo, eco do nosso próprio envio, outra
- * plataforma) responde 200, não 4xx: o provider reentrega o que não recebeu
- * 200, e recusar um payload que nunca vai servir faria a reentrega durar para
- * sempre. 500 fica reservado para falha de ESCRITA — aí a reentrega é o que
- * queremos, porque o evento era bom e nós é que não gravamos.
- *
- * O evento que o canal processa DEPOIS de responder (`processaDepoisDeResponder`)
- * troca o 500 por 503: ele responde 200 assim que o arquivo do webhook o
- * guardou, e o 503 é para quando nem o arquivo gravou — sem ele, o 200 não
- * teria o que garantir.
- */
+/** POST /api/v1/webhooks/channel/[token] — entrada por token, para qualquer canal. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

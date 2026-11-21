@@ -1,19 +1,4 @@
-/**
- * GET /api/v1/ai/followup-flows/:id/export — o fluxo como ARQUIVO (any member).
- *
- * Devolve, no envelope de sempre (`{ data }`), o arquivo que a importação
- * (`POST /api/v1/ai/followup-flows/import`) aceita: grafo, gatilho, política de
- * handoff e os NOMES das etapas/modelos/fluxos citados — o que deixa a
- * importação achar a coisa certa em outra conta. Formato e regras em
- * `lib/followup/portabilidade.ts`.
- *
- * O grafo exportado é o que a tela desenha: o rascunho, ou a versão no ar quando
- * não há rascunho (`rascunhoDoFluxo`). Fluxo sem grafo nenhum não tem o que
- * exportar (422) — um arquivo com canvas vazio não volta pela importação.
- *
- * Mesmo papel do `GET /:id` (viewer): o arquivo não contém nada que a tela do
- * fluxo já não mostre a quem pode abri-la. É leitura — não audita.
- */
+/** GET /api/v1/ai/followup-flows/:id/export — o fluxo como ARQUIVO (any member). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -64,8 +49,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     activeOrg.orgId,
   );
   // Revalida em vez de confiar na coluna: `draft_graph` escrito por fora (SQL à
-  // mão, versão antiga) que não passa no schema geraria um arquivo que a
-  // importação recusa — melhor dizer agora, com o motivo.
+  // mão, versão antiga) que não passa no schema geraria um arquivo que a …
   const grafo = flowGraphSchema.safeParse(bruto);
   if (!grafo.success) {
     return fail(

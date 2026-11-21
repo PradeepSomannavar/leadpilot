@@ -67,8 +67,7 @@ export function SecurityClient({
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDesligarMfa, setConfirmDesligarMfa] = useState(false);
   // Os dois campos da política NÃO salvam sozinhos: com um número de dias no
-  // meio, salvar a cada tecla regravaria `mfa_policy_changed_at` e reiniciaria a
-  // carência de todo mundo. Salvam no botão, e só quando algo mudou.
+  // meio, salvar a cada tecla regravaria `mfa_policy_changed_at` e reiniciaria a …
   const [novoPapel, setNovoPapel] = useState<PapelMinimoDeMfa>(papelMinimo);
   const [novosDias, setNovosDias] = useState<number>(diasDeCarencia);
 

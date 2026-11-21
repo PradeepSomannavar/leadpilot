@@ -2,9 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/settings/api-tokens — list tokens for the active org (no plaintext).
  * POST /api/v1/settings/api-tokens — create token. Plaintext returned UMA VEZ.
- *
- * Token format: `dsk_<8-hex-prefix>_<32-byte-random-base64url>`.
- * Stored as: prefix + sha256(plaintext) bytea — no reversible storage.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -87,11 +84,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (insErr) {
-    // O teto de tokens ATIVOS por organização é do BANCO (migration 0415): quem
-    // conta é o gatilho `trg_teto_de_tokens_ativos`, e a mensagem — com o limite
-    // e o caminho para liberar espaço (revogar um token) — vem de lá, porque é
-    // ele quem sabe o número. Sem este ramo a pessoa veria "internal_error" no
-    // lugar da instrução que o erro já traz, e o toast da tela propagaria o 500.
+    // O teto de tokens ATIVOS por organização é do BANCO (migration 0415):
     if (insErr.code === "PT409") {
       return fail("api_token_teto_atingido", insErr.message, 409, { requestId });
     }

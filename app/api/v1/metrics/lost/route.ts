@@ -1,16 +1,4 @@
-/**
- * GET /api/v1/metrics/lost — relatório "Perdas" (issue #1537).
- *
- * Por motivo, por categoria e pela etapa de onde o negócio saiu
- * (`lost_from_stage_id`), em QUANTIDADE e em VALOR agrupado por moeda — o
- * agrupamento é `agruparPerdas` (`lib/metrics/perdas.ts`), que é a conta testada;
- * aqui só se lê e se monta o contexto.
- *
- * Escopo: manager+ (a comparação de métricas na tela é manager+, e este
- * relatório mostra o funil INTEIRO, não o pedaço do atendente). Leitura com o
- * client admin + `organization_id` explícito — a mesma disciplina de todo
- * service-role query do projeto. Read-only ⇒ sem audit.
- */
+/** GET /api/v1/metrics/lost — relatório "Perdas" (issue #1537). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -26,9 +14,7 @@ export const dynamic = "force-dynamic";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 /**
  * Teto da leitura: até 5 páginas de 1000, acima disso o relatório diz que está
- * cortado. PAGINADO, não `.limit(5000)`: o PostgREST corta toda resposta em
- * `max_rows` (1000, `supabase/config.toml`) sem erro nenhum — um `.limit`
- * maior que isso devolve 1000 linhas caladas e o `truncado` nunca ligava.
+ * cortado. PAGINADO, não `.limit(5000)`:
  */
 const TAMANHO_DA_PAGINA = 1000;
 const PAGINAS_MAXIMAS = 5;
@@ -78,10 +64,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (funis.error) return fail("internal_error", funis.error.message, 500, { requestId });
   if (etapas.error) return fail("internal_error", etapas.error.message, 500, { requestId });
 
-  // Ordem DESCENDENTE: se o teto cortar, sobra o período mais RECENTE. O fim é
-  // provado pelo `count` exato ou por página VAZIA — nunca por página curta
-  // (`lib/agenda/protecao-followup.ts`): numa instalação com `max_rows`
-  // menor que a página, página curta não é fim.
+  // Ordem DESCENDENTE: se o teto cortar, sobra o período mais RECENTE.
   const linhas: PerdaLinha[] = [];
   let totalNaJanela: number | null = null;
   let acabou = false;

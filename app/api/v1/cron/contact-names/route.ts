@@ -1,33 +1,6 @@
 /**
  * contact-names — copia para a ficha o nome salvo na agenda do celular, num
  * campo que SÓ A EQUIPE vê (`address_book_name`).
- *
- * O webhook só entrega o apelido do perfil. Contato salvo no aparelho, sem
- * apelido, chega na inbox como telefone — medido na caixa de uma instalação
- * real: a lista mostra `+55…` para gente que no celular tem nome. A agenda
- * não viaja na mensagem; ela se pergunta ao canal, como a foto e o telefone
- * do id opaco.
- *
- * O nome da agenda NUNCA vai para `name` nem para `display_name`: é o rótulo
- * que alguém da empresa escreveu no celular, e aqueles dois são o que o
- * `{{nome}}` das automações e das campanhas lê (decisão do mantenedor no PR
- * #2439; o porquê inteiro em `patchDoNome`).
- *
- * Carimba mesmo sem nome. Sem isso os mesmos primeiros N voltariam em toda
- * rodada e quem está no fim da fila nunca seria perguntado. Quem já tem
- * `name` (digitado na ficha ou vindo da planilha) fica de fora: a equipe já o
- * reconhece. Quem já tem nome da agenda também.
- *
- * Fica de fora: empresa parada (a rodada gasta chamada ao canal e escreve na
- * ficha) e contato marcado como pessoal (o que é do dono do número não entra
- * no CRM).
- *
- * Sessão sem o acervo ligado também é consultada: a chave `guardar_historico`
- * pode faltar no `metadata` de uma sessão com o store ligado por fora
- * (ver `OpcoesDeAcervo` no cliente do canal). Sem store, o canal recusa e o
- * contato é só carimbado.
- *
- * Auth: Bearer INTERNAL_SECRET (fail-closed), igual aos demais crons.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -52,8 +25,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Contatos por invocação. Cada um pode custar até 3 chamadas ao canal (as duas
- * grafias do nono dígito e o id opaco) de até 2,5 s: 5 × 3 × 2,5 = 37,5 s,
- * dentro dos 60 s que o agendador dá à chamada.
+ * grafias do nono dígito e o id opaco) de até 2,5 s:
  */
 const SCAN_LIMIT = 5;
 

@@ -2,34 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/pause-ai — a pessoa assume o comando e o
  * atendimento automático para nesta conversa.
- *
- * ## Por que esta rota não existia
- *
- * Existia só a VOLTA (`reactivate-bot`). Não havia caminho nenhum, em rota ou em
- * tela, para desligar o automático numa conversa: ele calava por efeito colateral
- * — o agente escalando sozinho, ou a janela deslizante de 5 minutos que um envio
- * manual abre (`extendBotSilence`). Um par ligar/desligar com só um dos lados é
- * um interruptor que não desliga.
- *
- * ## O que ela grava, e por que não é `triggerHandoff`
- *
- * `triggerHandoff` (lib/ai/handoff/orchestrator.ts) faz quase isto e é o caminho
- * do AGENTE escalando: ele força `status='pending'`, que significa "na fila,
- * esperando um atendente". Aqui é o oposto — quem clicou está assumindo —, e
- * mandar a conversa para `pending` apagaria o dono da tela no exato gesto em que
- * a pessoa disse que ia cuidar.
- *
- * Então: silêncio durável (`bot_silenced_until='infinity'`, o mesmo literal que o
- * handoff usa e que os três guards do motor leem) e, **se ninguém for dono, um
- * claim para quem clicou**. Pausar sem dono deixaria a conversa sem ator nenhum —
- * automático desligado e nenhuma pessoa responsável —, que é morte por definição
- * (invariante 4 do Sistema Vivo: nenhuma demanda sem próximo passo).
- *
- * **Não toca `contacts.force_human`.** Aquela trava é do CONTATO e vale para
- * todas as conversas dele; pausar UMA conversa não pode virar bloqueio geral do
- * cliente. Ela continua sendo escrita só por quem escala de verdade.
- *
- * Auth: cookie session, agent+ (spec 13 §4: escrita é agent+, viewer é read-only).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -67,8 +39,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const supabase = await createClient();
 
   // Client do REQUEST, nunca admin: é a policy `conversations_select` que aplica
-  // o `visibility_mode`, e ler com service role aqui deixaria um agent fora de
-  // escopo pausar o automático de uma conversa que ele nem enxerga.
+  // o `visibility_mode`, e ler com service role aqui deixaria um agent fora de …
   const { data: convData, error: convErr } = await supabase
     .from("conversations")
     .select("id, contact_id, status, assigned_to_user_id, bot_silenced_until")
@@ -118,13 +89,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Com dono (o próprio ou outro): só o silêncio. Não roubamos a conversa de
-  // quem já a tem — pausar o automático e trocar o dono são gestos diferentes, e
-  // um gerente pausando a conversa de um colega não pode virar takeover mudo.
-  //
-  // Roda também no caminho do claim: a RPC já grava `'infinity'`, e reafirmar é
-  // barato e imune a um clone cuja função ainda seja a versão anterior — o
-  // `update.sh` aplica o baseline, mas nada garante que este código não chegou
-  // primeiro.
+  // quem já a tem — pausar o automático e trocar o dono são gestos diferentes, e …
   const { data: atualizada, error: updErr } = await supabase
     .from("conversations")
     .update({ bot_silenced_until: SILENCIO_DURAVEL, last_handoff_reason: MOTIVO })

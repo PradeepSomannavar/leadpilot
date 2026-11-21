@@ -51,9 +51,7 @@ export function AcervoClient({ initialSources, initialChave, agentes }: Props) {
   }, [qc]);
 
   // Pelo hook compartilhado: `.channel()` cru assina como ANÔNIMO (o cookie de
-  // sessão é httpOnly) — recebe "ok" e nunca entrega. Aqui o efeito era a lista
-  // não atualizar sozinha quando o worker terminava de preparar o material, que
-  // é justamente o momento em que a pessoa está olhando para a tela.
+  // sessão é httpOnly) — recebe "ok" e nunca entrega.
   useRealtimeChannel({
     name: "acervo-de-conhecimento",
     postgresChanges: { event: "*", schema: "public", table: "ai_knowledge_sources" },

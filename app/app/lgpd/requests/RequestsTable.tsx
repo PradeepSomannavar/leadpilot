@@ -97,12 +97,6 @@ function fmtRelative(iso: string, t: (texto: string) => string): string {
 
 // O rótulo da coluna "Vence em" e o sinal de urgência que pinta a linha vêm de
 // `distanciaDoPrazo`, em `lib/lgpd/contagem-do-prazo.ts`.
-//
-// Aqui ficava `fmtDistance`, e ela media a distância até o INÍCIO do dia do
-// prazo: medido, 23 horas dizendo "atrasado hoje" com o prazo ainda por vencer.
-// A conta mora em `lib/` para que o teste meça a conta que a TELA faz — um teste
-// que reescreve a fórmula no próprio arquivo de teste mede a si mesmo, e foi
-// assim que uma regressão de um dia passou verde no #2170.
 
 // ── Select options ────────────────────────────────────────────────────────────
 
@@ -113,12 +107,7 @@ const ALL = "__ALL__";
 export function RequestsTable({
   baseDoPedido = "/app/lgpd/requests/",
 }: {
-  /**
-   * Prefixo do "Ver". O hub de `/account-suspended` passa o próprio endereço:
-   * o detalhe em `/app/lgpd/requests/[id]` mora sob o layout de `/app`, que
-   * devolve a empresa suspensa ao hub. String e não função, porque o hub é
-   * Server Component e função não atravessa para o cliente.
-   */
+  /** Prefixo do "Ver". O hub de `/account-suspended` passa o próprio endereço: */
   baseDoPedido?: string;
 } = {}) {
   const t = useT();

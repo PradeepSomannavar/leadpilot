@@ -1,18 +1,4 @@
-/**
- * A tradução de uma falha de acesso ao banco externo para uma resposta HTTP.
- *
- * Compartilhada pelas rotas de leitura porque a MESMA causa tem de produzir o
- * MESMO código nas duas — a tela escolhe a frase pelo `error.code`, e duas rotas
- * discordando sobre o que é "destino bloqueado" fariam a mesma causa aparecer com
- * dois textos diferentes.
- *
- * ─── Por que `cifra_indisponivel` NÃO é 401 ─────────────────────────────────
- *
- * A chave que falta é a da INSTALAÇÃO (`AI_CRED_AES_KEY`), não a sessão de quem
- * está olhando. Um 401 expulsaria para o login um usuário autenticado cujo
- * problema real é configuração do servidor. O estado errado é do recurso; 500 é
- * o que diz isso.
- */
+/** A tradução de uma falha de acesso ao banco externo para uma resposta HTTP. */
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";
@@ -24,9 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * O banco externo é MÓDULO OPCIONAL da instalação, desligado por padrão (doc 37,
- * `lib/instalacao/modulos.ts`). Desligado, nenhuma rota dele existe: 404, a
- * mesma resposta de uma rota que nunca foi instalada — e a mesma de
- * `notFound()` na tela. Toda rota de `/api/v1/external-db` chama isto primeiro.
+ * `lib/instalacao/modulos.ts`). Desligado, nenhuma rota dele existe:
  */
 export async function seModuloDesligado(requestId: string): Promise<NextResponse<ApiError> | null> {
   if (await moduloLigado(createAdminClient(), "banco_externo")) return null;

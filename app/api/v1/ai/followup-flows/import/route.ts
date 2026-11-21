@@ -1,20 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/import — cria um fluxo a partir de um ARQUIVO
- * exportado (manager+). Corpo: `{ file, name? }`, onde `file` é o que o
- * `GET /:id/export` devolveu em `data.file`.
- *
- * O fluxo nasce SEMPRE como rascunho (`draft`, sem `active_version_id`), como o
- * duplicar: importar não publica e não manda mensagem. A semântica (caminho até
- * o fim, ramos cobertos, etapa escolhida) é cobrada pelo `/publish`, como em
- * qualquer fluxo desenhado à mão.
- *
- * Cada id que o arquivo cita é conferido contra a organização ativa e, quando
- * não existe aqui, remapeado pelo nome ou esvaziado — a lista do que aconteceu
- * volta em `data.pendencias`. Regras em `lib/followup/portabilidade.ts`.
- *
- * `organization_id` vem da sessão (`requireRole`), nunca do arquivo: o arquivo
- * não carrega organização nenhuma.
+ * exportado (manager+). Corpo:
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

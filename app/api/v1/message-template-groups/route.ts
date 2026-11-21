@@ -1,24 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/message-template-groups — os grupos de respostas rápidas da
- *      organização ativa, na ordem de exibição (#3245).
- * POST /api/v1/message-template-groups — cria um grupo no FIM da lista.
- *
- * ─── Por que leitura para `agent` e escrita para `manager+` ─────────────────
- *
- * O grupo é ESTRUTURA COMPARTILHADA da organização — a mesma régua da resposta
- * rápida com `owner_user_id` nulo (`message_templates_write`): quem atende lê e
- * vincula a própria resposta a um grupo que já existe; quem cria, renomeia,
- * reordena ou apaga a estrutura da equipe é `manager+`. A policy
- * `message_template_groups_write` (migration 0808) cobra o mesmo — o gate aqui
- * é a mensagem clara antes do INSERT, não a autorização.
- *
- * ─── O grupo novo nasce no FIM ─────────────────────────────────────────────
- *
- * Diferente da resposta rápida (que nasce no topo, #3244), um grupo é uma ETAPA
- * do roteiro: quem cria "Negociação" depois de "Atendimento inicial" e
- * "Follow-up" espera vê-lo por último. A posição é `posicaoEntre(maior, null)`,
- * a mesma conta fracionária da reordenação.
+ * organização ativa, na ordem de exibição (#3245). …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -93,8 +76,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
   if (error || !data) {
     // Nome repetido (índice único por organização, sem diferenciar caixa nem
-    // espaço) é o único conflito esperado aqui — 409 com a frase da tela, não
-    // um 500 que faria a pessoa recarregar a página para descobrir o motivo.
+    // espaço) é o único conflito esperado aqui — 409 com a frase da tela, não …
     if (error?.code === "23505") {
       return fail("conflict", t("A group with that name already exists."), 409, { requestId });
     }

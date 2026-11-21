@@ -2,48 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/ia-com-dono — liga/desliga o modo "IA com o
  * dono" nesta conversa (#3967, fatia 1).
- *
- * ## O que o modo resolve
- *
- * Hoje `conversations.assignee_kind='user'` é veto absoluto no gate
- * (`lib/ai/elegibilidade/gate.ts` → `conversa_de_humano`), e a única volta é
- * `reactivate-bot` → `devolverAtendimentoAoAgente`, que faz `release` do dono: a
- * conversa sai da fila de quem estava atendendo, sai da carteira dele e, em org
- * com rodízio, volta para a distribuição. Quem quer a IA como APOIO — respondendo
- * o cliente enquanto ele continua dono do acompanhamento — não tinha caminho.
- *
- * O modo é esse caminho, e é EXPLÍCITO: nada muda para quem não o liga.
- *
- * ## O que esta rota grava (e o que NÃO grava)
- *
- * Só duas coisas, na MESMA linha:
- *
- *   - `metadata.ai_com_dono` — o estado, no jsonb que a conversa já tem (ver o
- *     porquê em `lib/ai/elegibilidade/ia-com-dono.ts`);
- *   - `bot_silenced_until` — `null` ao ligar, `'infinity'` ao desligar.
- *
- * Ligar limpa o silêncio porque, sem isso, o gate calaria a IA no passo seguinte
- * por `conversa_silenciada`: o modo seria um botão que não faz nada. Desligar
- * devolve o silêncio durável que o "Assumir" grava (e que o handoff grava), para
- * que a conversa volte ao estado de hoje — dono + automático calado — em vez de
- * ficar num meio-termo que nenhum outro caminho do produto produz.
- *
- * **Nada de dono, fila, contadores ou carteira.** Não toca
- * `assigned_to_user_id`, `assignee_kind`, `assigned_at`, `status`,
- * `unread_count`, `first_response_at`, nem chama `fn_conversation_assign`: é
- * exatamente o ponto da issue — a conversa não pode perder o dono nem sair da
- * fila ao ganhar a IA. Transferência explícita continua sendo outro gesto
- * (`transfer`), e continua mudando o dono; o modo não congela nada.
- *
- * **Não toca `contacts.force_human`/`ai_opt_out`/`is_blocked`.** Essas travas são
- * do CONTATO e valem em todas as conversas dele; o modo não as fura — por isso a
- * rota RECUSA ligar num contato travado, em vez de aceitar e deixar a IA calada
- * por outro motivo (botão que mente).
- *
- * Auth: cookie session, agent+ (spec 13 §4: escrita é agent+, viewer é
- * read-only), e `requireSupportWrite()` antes: sessão de suporte por
- * impersonação não escreve. LIGAR exige ser o dono da conversa ou manager+,
- * a régua do `reactivate-bot`; desligar segue a do `pause-ai`.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -93,8 +51,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supabase = await createClient();
 
   // Client do REQUEST, nunca admin: é a policy `conversations_select` que aplica
-  // o `visibility_mode`. Ler com service role deixaria um agent fora de escopo
-  // mexer no automático de uma conversa que ele nem enxerga.
+  // o `visibility_mode`.
   const { data: convData, error: convErr } = await supabase
     .from("conversations")
     .select(
@@ -118,9 +75,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     contacts: ContatoEmbed | null;
   };
 
-  // Conversa encerrada não tem atendimento — nem automático nem humano. Ligar o
-  // modo ali só criaria uma conversa que "volta" a responder se reaberta, por um
-  // estado que ninguém pediu depois do encerramento (mesma régua do `pause-ai`).
+  // Conversa encerrada não tem atendimento — nem automático nem humano.
   if (conv.status === "closed" || conv.status === "archived") {
     return fail(
       "state_conflict",
@@ -132,8 +87,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (ligado) {
     // Sem dono não há o que preservar: o modo existe para NÃO soltar o dono.
-    // Aceitar aqui criaria um modo ligado em conversa sem dono (estado que
-    // nenhuma outra tela produz) e o botão "desligar" nunca apareceria.
     if (conv.assigned_to_user_id === null) {
       return fail(
         "state_conflict",
@@ -143,8 +96,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       );
     }
     // A mesma régua de dono do `reactivate-bot` (#3436): pôr a IA para falar
-    // numa conversa de outro atendente é decisão dele ou de um gerente para cima.
-    // Desligar fica livre, como o `pause-ai`: é o caminho de calar, não de falar.
+    // numa conversa de outro atendente é decisão dele ou de um gerente para cima. …
     if (
       conv.assigned_to_user_id !== user.id &&
       !roleAtLeast(org.role, "manager")
@@ -176,8 +128,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const metadata = metadataComModoIaComDono(conv.metadata, ligado);
 
   // O UPDATE é a lista COMPLETA do que o modo escreve. Nada de dono, fila,
-  // contadores: se um dia alguém acrescentar um campo aqui, este é o lugar em
-  // que a issue #3967 diz "não".
+  // contadores:
   const { data: atualizada, error: updErr } = await supabase
     .from("conversations")
     .update({
@@ -209,10 +160,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
 
   // Log: só `audit()`. Este modo NÃO é troca de comando — ninguém entra, sai ou
-  // muda de dono —, então ele não vira linha de `crm_lead_activities` ao lado de
-  // assumir/transferir/devolver: uma atividade "ligou a IA com o dono" na
-  // timeline do lead contaria uma movimentação que não houve, e o efeito real
-  // (a IA voltar a responder) já aparece na própria conversa.
+  // muda de dono —, então ele não vira linha de `crm_lead_activities` ao lado de …
   return ok(
     {
       [CHAVE_DA_IA_COM_DONO]: ligado,

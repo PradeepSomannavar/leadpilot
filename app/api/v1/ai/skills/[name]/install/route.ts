@@ -1,13 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/skills/[name]/install
- *
- * Instala (fork-on-install) uma skill do catálogo de PLATAFORMA pro catálogo da org
- * (Task 4, `installPlatformSkill`) — a cópia da org fica independente dali em diante
- * (editar/desinstalar não afeta o catálogo de plataforma nem outras orgs).
- *
- * organization_id vem SEMPRE de requireRole — NUNCA de query/body.
- */
+/** POST /api/v1/ai/skills/[name]/install */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -48,8 +40,7 @@ export async function POST(
   const admin = createAdminClient();
 
   // Confere existência no catálogo ANTES de chamar installPlatformSkill — evita usar o
-  // texto de um Error genérico como sinal de controle (installPlatformSkill lança a
-  // mesma forma de erro pra "não encontrada" e pra falha de banco).
+  // texto de um Error genérico como sinal de controle (installPlatformSkill lança a …
   const { data: platformSkill } = await admin
     .from("skill_pointers")
     .select("name")

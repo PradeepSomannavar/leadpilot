@@ -1,11 +1,4 @@
-/**
- * GET /api/v1/audit/export — CSV export of audit entries (up to 10k rows).
- *
- * Same filters as /api/v1/audit. Lê em PÁGINAS de 1.000 (`max_rows` do
- * PostgREST), em ordem estável (`created_at`, `id`): o `.limit(10_000)` antigo
- * devolvia 1.000 linhas CALADAS — o cabeçalho prometia 10k e o arquivo saía
- * pela metade, sem aviso. Use sparingly.
- */
+/** GET /api/v1/audit/export — CSV export of audit entries (up to 10k rows). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -20,9 +13,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Página = `max_rows` (1000, `supabase/config.toml`): pedir mais devolve 1000
- * caladas. O fim é provado pelo `count` exato ou por página VAZIA — página
- * curta não é fim numa instalação com `max_rows` menor que a página
- * (`lib/agenda/protecao-followup.ts`).
+ * caladas.
  */
 const TAMANHO_DA_PAGINA = 1000;
 const TETO_DO_EXPORT = 10_000;
@@ -113,8 +104,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     }
 
     // `range` fecha a cadeia (dispara a requisição) — depois dele só o `await`.
-    // A última página pede só o que falta até o teto: com `max_rows` menor que a
-    // página, uma faixa cheia passaria das 10.000 (10.200 com `max_rows` 300).
+    // A última página pede só o que falta até o teto:
     const pedaco = Math.min(TAMANHO_DA_PAGINA, TETO_DO_EXPORT - inicio);
     query = query.range(0, pedaco - 1);
 

@@ -12,17 +12,7 @@ const querySchema = z.object({
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-/**
- * GET /api/v1/modulos/{modulo}/{objeto} — as fichas que um módulo de dados guarda.
- *
- * A tabela do módulo é **server-only** (`revoke all from anon, authenticated` no compilador), então
- * esta rota é o ÚNICO caminho de leitura — e o filtro por organização existe só aqui, no código. Não
- * há RLS de navegador para salvar um esquecimento, e é por isso que a organização vem da SESSÃO e
- * nunca do pedido: `requireRole` a resolve, e o que vier na URL é ignorado.
- *
- * O nome da tabela também não vem da URL: `tabelaDoObjeto` o deriva do que está instalado, e o que
- * não casa é 404.
- */
+/** GET /api/v1/modulos/{modulo}/{objeto} — as fichas que um módulo de dados guarda. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ modulo: string; objeto: string }> },
@@ -43,19 +33,7 @@ export async function GET(
 
   /**
    * AS DUAS RECUSAS RESPONDEM O MESMO 404: "este módulo não está instalado" e "a sua empresa não
-   * tem nenhuma ficha deste módulo". As duas situações são indistinguíveis — mesmo código, mesma
-   * mensagem, mesmo status.
-   *
-   * O motivo é de CONTRATO, e não de sigilo: a existência de um módulo instalado é informação da
-   * INSTALAÇÃO por desenho (ADR-0002 D3), e `GET /api/v1/extensions` já a lista para qualquer
-   * `viewer`, sem recorte por organização. Uma versão anterior deste comentário dizia que a
-   * assimetria era um "oráculo do catálogo" — é falso, e um cético derrubou medindo aquela rota.
-   *
-   * O que a simetria compra é uma resposta só para "não há nada seu aqui", em vez de um 200 com
-   * `rotulo` e `campos` e lista vazia. Quem consome tem um caso a menos, e a tela tem um estado a
-   * menos: o recorte de verdade está em `paineisDaEntidade`, que nem monta o painel.
-   *
-   * Custo: uma contagem `head` por pedido.
+   * tem nenhuma ficha deste módulo".
    */
   const semFicha = async (): Promise<boolean> => {
     const { count, error } = await admin

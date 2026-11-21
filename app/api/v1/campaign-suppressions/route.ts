@@ -1,17 +1,6 @@
 /**
  * GET  /api/v1/campaign-suppressions — quem está fora de toda campanha.
  * POST /api/v1/campaign-suppressions — põe um número na lista.
- *
- * ═══ O que esta lista NÃO é ═══
- *
- * Não é opt-out. O opt-out é do TITULAR e vive em `contacts.is_blocked`, e ele
- * cala o produto inteiro para aquela pessoa. Esta lista é decisão de quem OPERA
- * ("não mande campanha para este número") e não toca no atendimento: se a pessoa
- * escrever, o agente responde como sempre.
- *
- * O telefone entra como HASH. A resposta devolve só os últimos dígitos — o
- * suficiente para quem cadastrou reconhecer a linha, sem transformar a lista de
- * "não mandar" num segundo lugar onde telefone de gente mora.
  */
 import { randomUUID } from "node:crypto";
 

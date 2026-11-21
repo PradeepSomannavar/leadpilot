@@ -9,9 +9,7 @@ import { EscolhaDaTelaBloqueada } from "./_tela-bloqueada-escolha";
 
 /**
  * A seção da EMPRESA: o que os avisos do celular mostram com a tela bloqueada.
- * Todo membro vê o valor em vigor; só admin (fora de acompanhamento somente
- * leitura) muda — o mesmo critério de `definirConteudoNaTelaBloqueada`, que
- * cobra de novo.
+ * Todo membro vê o valor em vigor;
  */
 export async function ConteudoNaTelaBloqueada() {
   const user = await requireAuth();

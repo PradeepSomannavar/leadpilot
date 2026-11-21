@@ -2,38 +2,6 @@
 /**
  * "AVISO NO WHATSAPP" — a tela que liga o recurso, prova que ele funciona e diz
  * quando ele NÃO vai disparar.
- *
- * ## As três coisas que esta tela faz, nesta ordem
- *
- * 1. **Diz o estado efetivo** (`AlertasDoAviso`): doze situações em que a
- *    configuração é aceita e nenhum aviso chega. Elas vêm antes do formulário
- *    de propósito — ler "seus números não servem para isso" depois de preencher
- *    tudo é a definição de tela que não avisou.
- * 2. **Salva pelo RPC**, que é quem faz as oito guardas na mesma transação — e
- *    **remove** pelo `DELETE`, a ação que devolve o número à ingestão normal
- *    (issue #3338). As duas são coisas diferentes de propósito: desligar o
- *    switch PRESERVA o número e ele continua interno (o que chega dele não vira
- *    atendimento), remover apaga a configuração e o número volta a ser atendido.
- * 3. **Manda um aviso de teste de verdade**, com o preço escrito antes do
- *    clique: ele gasta uma mensagem do número.
- *
- * ## O seletor filtra por CAPACIDADE, nunca por provedor
- *
- * A lista oferece as conexões com `aceitaMensagemLivre` e, desde a migration
- * 9094, as que só mandam modelo mas têm um modelo aprovado que leva o aviso
- * (`conexaoServeParaAviso`). Para essas, a tela pede o modelo — o aviso vai
- * dentro dele. As duas respostas vêm resolvidas de `lib/channels/` e de
- * `lib/escalacao/modelo-do-aviso.ts`. Esta tela não sabe — e não pode saber — o
- * nome de nenhum provedor: `pnpm lint:channels` reprova, inclusive em comentário.
- *
- * ## `aviso_numero_de_cliente` é uma PERGUNTA
- *
- * O número de aviso vira interno: tudo o que chegar dele para de virar
- * atendimento. Se ele já é um cliente, confirmar significa que as mensagens
- * dessa pessoa somem do CRM. O RPC recusa uma vez; a tela mostra a consequência
- * e reenvia com a confirmação. Não é um modal: um modal é lido como obstáculo e
- * despachado com um clique, e este é o único aviso da tela que apaga
- * atendimento.
  */
 import { useState } from "react";
 import { toast } from "sonner";
@@ -76,12 +44,7 @@ import { CheckCircle, PaperPlaneTilt, WarningOctagon } from "@/lib/ui/icons";
 import { AlertasDoAviso } from "./AlertasDoAviso";
 import { EntregasDoAviso } from "./EntregasDoAviso";
 
-/**
- * As duas recusas do teste que NÃO são código de entrega.
- *
- * `espacamento` não existe no vocabulário da tabela de propósito (no motor ele
- * vira adiamento e some), mas aqui há alguém olhando a tela esperando resposta.
- */
+/** As duas recusas do teste que NÃO são código de entrega. */
 const FRASE_EXTRA_DO_TESTE = {
   espacamento:
     "This number sent a message just now. WhatsApp requires an interval between them — try again in a few seconds.",
@@ -103,15 +66,7 @@ const RASCUNHO_VAZIO = {
 type Rascunho = typeof RASCUNHO_VAZIO;
 
 function rascunhoDoEstado(estado: EstadoDoAviso | undefined): Rascunho {
-  /**
-   * Os números da equipe são carregados SEMPRE — com e sem configuração salva.
-   *
-   * Era AQUI o defeito da #3935: no ramo `!estado.config` o rascunho voltava com
-   * `whatsapps: {}`, os campos apareciam vazios e o envio mandava `null` para
-   * cada membro — apagando do banco o WhatsApp de quem a tela nem tinha
-   * mostrado. A equipe chega no MESMO GET que a configuração; não há motivo para
-   * escondê-la só porque a configuração foi removida.
-   */
+  /** Os números da equipe são carregados SEMPRE — com e sem configuração salva. */
   const whatsapps = whatsappsDoRascunho(estado);
   if (!estado?.config) return { ...RASCUNHO_VAZIO, whatsapps };
   return {
@@ -128,8 +83,7 @@ function rascunhoDoEstado(estado: EstadoDoAviso | undefined): Rascunho {
 
 /**
  * O rascunho dos números da equipe: o que está GRAVADO, e não o que veio da
- * tela — quem não cadastrou aparece com campo vazio, e salvar sem digitar nada
- * não apaga o número de ninguém.
+ * tela — quem não cadastrou aparece com campo vazio, e salvar sem digitar nada …
  */
 function whatsappsDoRascunho(estado: EstadoDoAviso | undefined): Record<string, string> {
   const mapa: Record<string, string> = {};
@@ -139,18 +93,7 @@ function whatsappsDoRascunho(estado: EstadoDoAviso | undefined): Record<string, 
   return mapa;
 }
 
-/**
- * O QUE VAI PARA O BANCO sobre os números da equipe.
- *
- * Só quem a tela MOSTROU viaja. Quem está no rascunho e está sem número vai com
- * `null` — é a afirmação "esta pessoa não tem WhatsApp", e é como se apaga de
- * propósito o número que a pessoa viu e limpou.
- *
- * Membro que o rascunho não conhece sai SEM a chave `whatsapp`: o contrato do
- * banco lê chave ausente como "não fale deste número" e preserva o que está
- * gravado. Inventar `null` para quem não foi exibido é o defeito da #3935 —
- * "a tela não mostrou" não é "a pessoa apagou".
- */
+/** O QUE VAI PARA O BANCO sobre os números da equipe. */
 function responsaveisDoRascunho(
   equipe: MembroDoAvisoNaTela[],
   whatsapps: Record<string, string>,
@@ -168,8 +111,7 @@ function responsaveisDoRascunho(
 
 /**
  * O modelo que entra quando a pessoa troca de conexão: o único, se só há um —
- * escolher por ela o que não tem alternativa poupa um clique sem decidir nada.
- * Trocar de conexão sempre descarta o modelo anterior: ele é DAQUELA conexão.
+ * escolher por ela o que não tem alternativa poupa um clique sem decidir nada. …
  */
 function modeloAoTrocarDeConexao(conexao: ConexaoParaAviso | undefined): string {
   if (!conexao || conexao.aceitaMensagemLivre) return "";
@@ -250,24 +192,17 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
   const [rascunho, setRascunho] = useState<Rascunho>(() => rascunhoDoEstado(estado));
   /** A pergunta do número que já é cliente. `null` = não foi feita. */
   const [confirmarContato, setConfirmarContato] = useState<string | null>(null);
-  /**
-   * A confirmação da REMOÇÃO. Estado próprio, e não o `confirmarContato`: uma é
-   * sobre um número que vai ENTRAR (e pode ser cancelada escolhendo outro), a
-   * outra sobre a configuração que vai SAIR. Compartilhar as duas faria a
-   * primeira pergunta reagir ao clique da segunda.
-   */
+  /** A confirmação da REMOÇÃO. Estado próprio, e não o `confirmarContato`: */
   const [confirmarRemocao, setConfirmarRemocao] = useState(false);
 
   // A conexão SALVA fica na lista mesmo quando deixou de servir (o modelo dela
-  // voltou para revisão): sem ela o seletor apareceria vazio com uma
-  // configuração gravada, e o bloco do modelo não teria onde dizer o que falta.
+  // voltou para revisão):
   const salva = estado.config?.channel_session_id ?? null;
   const oferecidas = estado.conexoes.filter((c) => conexaoServeParaAviso(c) || c.id === salva);
   const telefoneOk = telefoneDeAvisoValido(rascunho.telefone);
   /**
    * Os números da equipe: vazio é ACEITO (a pessoa não cadastrou, e o elo cai
-   * para o próximo); preenchido e incompleto NÃO é — salvar um número torto faria
-   * o aviso falhar no transporte, longe daqui.
+   * para o próximo);
    */
   const numerosDaEquipeOk = Object.values(rascunho.whatsapps).every(
     (n) => n.trim() === "" || telefoneDeAvisoValido(n),
@@ -276,11 +211,6 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
   /**
    * A leitura dos números da equipe FALHOU: `equipe` está vazia por erro, não
    * por falta de gente (o servidor declara isso em `equipe_indisponivel`).
-   *
-   * Em `responsavel` o destino é o WhatsApp de cada pessoa — configurar isso
-   * sem saber quem tem número é configurar às cegas. Aqui a tela diz o que
-   * aconteceu e não deixa salvar; o que ela NÃO faz é mandar `null` no lugar
-   * dos números que não conseguiu mostrar (#3935, falha aberta).
    */
   const equipeIndisponivel = estado.equipe_indisponivel === true;
   const salvarTravadoPelaEquipe = equipeIndisponivel && rascunho.destinoModo === "responsavel";
@@ -301,16 +231,6 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
   /**
    * O switch, e por que ele NÃO é `estado.pode_ligar` sozinho nem um `||` com o
    * rascunho.
-   *
-   * `pode_ligar` responde sobre o que está SALVO; o rascunho é o que a pessoa
-   * está digitando agora, e ela precisa conseguir ligar junto com a primeira
-   * gravação. Mas as duas condições não são alternativas: um `||` destravaria o
-   * switch assim que houvesse conexão e número **mesmo sem endereço público** —
-   * e aí o aviso nasceria ligado com um link que não abre nada, que é
-   * exatamente o que o estado bloqueante existe para impedir.
-   *
-   * Então: o veto do servidor (endereço público) vale SEMPRE, e sobre ele o
-   * rascunho precisa ter uma conexão que serve e um número completo.
    */
   const semEnderecoPublico = estado.avisos.some((a) => a.codigo === "sem_endereco_publico");
   const canalServe = escolhida !== undefined && modeloOk;
@@ -327,8 +247,7 @@ function FormularioDoAviso({ estado }: { estado: EstadoDoAviso }) {
         resposta_whatsapp_habilitada: rascunho.respostaWhatsappHabilitada,
         destino_modo: rascunho.destinoModo,
         // Quem foi EXIBIDO, e só: membro fora do rascunho sai sem a chave
-        // `whatsapp` (o banco não mexe), e quem foi exibido e está vazio vai com
-        // `null` — "apague o meu" continua sendo um gesto explícito (#3935).
+        // `whatsapp` (o banco não mexe), e quem foi exibido e está vazio vai com …
         responsaveis: responsaveisDoRascunho(equipe, rascunho.whatsapps),
         // Sempre enviado, inclusive `null`: é o que tira o modelo de uma conexão
         // antiga quando a pessoa troca para uma de texto livre.

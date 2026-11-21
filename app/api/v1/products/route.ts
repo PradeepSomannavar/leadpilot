@@ -1,17 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/products — o catálogo da organização ativa. `?busca=` filtra no
- *      servidor; `?pagina=N` (opcional) devolve 50 por página com `meta.total`.
- * POST /api/v1/products — cadastra um produto.
- *
- * `fotos` (lista de URLs, até 5, na ordem da capa) é aceita no corpo: o
- * servidor BAIXA cada uma e guarda o arquivo, e a URL deixa de ser a fonte —
- * o mesmo caminho da planilha (`lib/catalogo/fotos-por-url.ts`). O campo não é
- * coluna: sai do corpo antes do insert e entra como caminhos do bucket.
- *
- * Escrita exige `manager`: preço de venda não se altera com papel de leitura, e
- * é o motivo de este catálogo não morar na tabela da Nuvemshop, cuja policy é
- * org-flat sem checagem de papel.
+ * GET /api/v1/products — o catálogo da organização ativa. `?busca=` filtra no
+ * servidor;
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -44,18 +34,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   const params = req.nextUrl.searchParams;
   const filtro = filtroDaBuscaDoCatalogo(params.get("busca"));
   // Paginação é OPCIONAL: sem `pagina`, a resposta é a de sempre (até 500
-  // linhas, sem `meta`) — o seletor de produtos da proposta lê esta rota assim.
-  // `?pagina=` inválido (`0`, `abc`) conta como ausente: responder `meta.pagina:
-  // 1` para uma URL que pediu outra coisa seria a resposta mentir sobre a pergunta.
+  // linhas, sem `meta`) — o seletor de produtos da proposta lê esta rota assim. …
   const pedida = paginaPedida(params.get("pagina"));
   const paginado = pedida !== null;
   const pagina = pedida ?? 1;
 
   // Termo digitado abaixo do piso (`"c"`, `", ,"`, `"()"`) NÃO vai ao banco e
-  // devolve lista vazia — o desfecho da busca de contatos
-  // (`app/api/v1/contacts/_handler.ts`). Sem esta guarda, `filtro === null`
-  // consultava SEM filtro, e o seletor de produtos da proposta, que busca a
-  // cada tecla, mostrava até 500 produtos sem relação com a primeira letra.
+  // devolve lista vazia — o desfecho da busca de contatos …
   if (filtro === null && (params.get("busca")?.trim() ?? "") !== "") {
     if (!paginado) return ok([], { requestId });
     return ok([], { requestId, meta: { total: 0, pagina, por_pagina: PRODUTOS_POR_PAGINA, has_more: false } });
@@ -132,24 +117,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
 
   // `fotos` é URL de ENTRADA e NÃO é coluna: sai do corpo antes do insert, como
-  // a moeda sai antes de qualquer decisão. Ver o comentário do campo em
-  // `lib/schemas/produtos.ts`.
+  // a moeda sai antes de qualquer decisão.
   const { fotos, ...campos } = parsed.data;
   const urls = fotos ?? [];
 
   /**
-   * ─── A foto é baixada ANTES de o produto existir na tabela ────────────────
-   *
    * O caminho no bucket é `<org>/<produto>/<uuid>.<ext>`, então o id precisa
-   * existir antes do download — daí o `id` gerado aqui e enviado no insert.
-   * É o mesmo desenho da planilha (`import/route.ts`, grupo `novo+foto`), e
-   * pelo mesmo motivo: gravar primeiro e baixar depois produziria o pior
-   * desfecho, um 201 para um produto que ENTROU sem a foto que quem chamou
-   * pediu. Baixar antes faz a recusa ser inteira.
-   *
-   * O downloader é o MESMO da planilha (teto por item, assinatura dos bytes,
-   * guarda anti-SSRF, limpeza do que já subiu quando uma falha): um segundo
-   * baixador aqui divergiria do primeiro na primeira correção de segurança.
+   * existir antes do download — daí o `id` gerado aqui e enviado no insert. …
    */
   const produtoId = urls.length > 0 ? randomUUID() : undefined;
   let caminhos: string[] | undefined;

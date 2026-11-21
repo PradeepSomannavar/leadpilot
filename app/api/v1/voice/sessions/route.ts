@@ -1,26 +1,4 @@
-/**
- * DELETE /api/v1/voice/sessions — desconecta a chamada de voz desta organização.
- *
- * A metade que faltava do par. Havia `POST .../sessions/pair` e nada do outro
- * lado: `logoutSession`/`deleteSession` existiam no cliente e nenhuma rota os
- * chamava. Sem esta rota, quem pareasse um segundo aparelho no número da
- * empresa não tinha caminho de volta pela tela.
- *
- * ═══ POR QUE ADMIN, E POR QUE NÃO EXIGE A FEATURE LIGADA ═══
- *
- * `admin` porque parear é `admin` — e porque desconectar o canal de voz da
- * empresa não é ação de quem atende.
- *
- * Mas esta rota NÃO checa `org_voice_calls.enabled`. É deliberado: exigir a
- * feature ligada para conseguir desligá-la é a armadilha clássica de quem põe o
- * gate no lugar errado — bastaria a flag cair por qualquer motivo para o
- * aparelho ficar vinculado sem caminho de volta. A porta de saída nunca depende
- * do interruptor.
- *
- * O ato em si vive em `lib/voice/desparear.ts`, compartilhado com o PUT de
- * `/api/v1/voice/opt-in` — desligar a feature pela tela precisa desconectar de
- * verdade, e não podem ser dois códigos que divergem.
- */
+/** DELETE /api/v1/voice/sessions — desconecta a chamada de voz desta organização. */
 import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -53,8 +31,7 @@ export async function DELETE(): Promise<Response> {
   const wacalls = getWacallsClient();
   if (!wacalls) {
     // 503, e não "arquiva assim mesmo": sem o serviço não há como derrubar o
-    // vínculo, e marcar a linha como desconectada aqui diria à tela que o
-    // aparelho saiu quando ele continua lá.
+    // vínculo, e marcar a linha como desconectada aqui diria à tela que o …
     return fail(
       "voice_indisponivel_na_instalacao",
       t(

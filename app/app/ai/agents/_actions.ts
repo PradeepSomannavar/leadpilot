@@ -1,14 +1,5 @@
 "use server";
-/**
- * Server Actions para a tela de lista de agents.
- *
- * Estas actions são wrappers thin sobre a mesma lógica das rotas REST em
- * `app/api/v1/ai/agents/[id]/...`. Usam `loadAuthUser` + `createAdminClient`
- * directamente para evitar fetch interno (e para reusar `audit()`).
- *
- * Mutations privilegiadas exigem role admin. Errors voltam em forma simples
- * `{ ok: false, error, message }` para a UI tratar com toast.
- */
+/** Server Actions para a tela de lista de agents. */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -146,19 +137,7 @@ export async function archiveAgentAction(id: string): Promise<ActionResult> {
   if (!existing) return { ok: false, error: "not_found" };
   if (existing.is_default) return { ok: false, error: "cannot_archive_default" };
 
-  /**
-   * Arquivar carimba a data e tira do ar — nos DOIS kinds.
-   *
-   * O legado recebia só `is_active = false`, e as três consequências eram
-   * visíveis: `archived_at` nulo mantinha o agente na lista (a rota filtra por
-   * ele), `deriveAgentStatus` o rotulava "Pausado" em vez de "Arquivado", e o
-   * dispatcher — que seleciona por `archived_at is null` + `published_version_id
-   * not null`, sem olhar `is_active` nem `kind` — continuava entregando
-   * conversas a ele. A auditoria, enquanto isso, gravava `ai_agent.archived`.
-   *
-   * `is_active = false` continua para o legado, e não é redundante: é o filtro
-   * que o worker antigo consulta (`workers/ai-response-worker.ts`).
-   */
+  /** Arquivar carimba a data e tira do ar — nos DOIS kinds. */
   const updates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
     archived_at: new Date().toISOString(),
@@ -204,8 +183,7 @@ export async function renameAgentAction(id: string, name: string): Promise<Actio
     .eq("organization_id", activeOrg.orgId);
   if (error) {
     // Renomear para um nome já usado na organização fura o mesmo índice
-    // `ai_agents_name_unique` da criação (#3952): o diálogo marca o campo com a
-    // frase em vez de dizer "Falha: internal_error".
+    // `ai_agents_name_unique` da criação (#3952):
     if (ehNomeDeAgenteRepetido(error)) return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
     return { ok: false, error: "internal_error", message: error.message };
   }
@@ -231,12 +209,7 @@ export async function duplicateAgentAction(id: string): Promise<ActionResult<{ n
 
   const admin = createAdminClient();
 
-  // Mesma implementação da rota /api/v1/ai/agents/:id/duplicate. Antes daqui a
-  // action fazia cópia rasa (só a linha de ai_agents), e para mcp_agent isso
-  // devolvia um agente em branco: prompt, ferramentas, credencial, canal,
-  // palavras de handoff, budgets e follow-up vivem em ai_agent_versions.
-  // `requireVersion: false` porque o botão da lista também duplica rag_bot
-  // legado, que não tem versão nenhuma.
+  // Mesma implementação da rota /api/v1/ai/agents/:id/duplicate.
   const result = await duplicateAgentWithVersion(admin, {
     orgId: activeOrg.orgId,
     agentId: id,
@@ -263,8 +236,7 @@ export async function duplicateAgentAction(id: string): Promise<ActionResult<{ n
     metadata: {
       source_agent_id: id,
       // Mesma ação (`ai_agent.duplicated`) emitida de dois lugares: os dois metadata
-      // têm de ter a MESMA forma, senão quem lê o audit não sabe se o campo faltou
-      // porque não houve versão ou porque veio pelo outro caminho.
+      // têm de ter a MESMA forma, senão quem lê o audit não sabe se o campo faltou …
       source_version_id: result.sourceVersionId,
       source_version_copied: result.version !== null,
     },

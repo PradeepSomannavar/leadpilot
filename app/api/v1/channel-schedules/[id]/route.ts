@@ -1,18 +1,4 @@
-/**
- * Editar e cancelar uma janela de manutenção (#2388).
- *
- * Editar (PATCH) muda os dois horários de uma janela que ainda não começou —
- * quem agenda cedo e percebe que errou a hora corrige em vez de cancelar e
- * recriar. Cancelar (DELETE) é mudar o ESTADO da linha para `cancelled`, e nada
- * mais: o cron não lê mais aquela agenda, então a retomada programada some
- * junto (o que a janela já pausou permanece pausado — quem quer voltar ao ar usa
- * a pausa manual em Conexões, que é a mesma escrita e o mesmo botão de sempre).
- *
- * Idempotência é obrigatória aqui, não enfeite: "cancelar duas vezes" é uma
- * pergunta sem resposta ("já cancelada" não é erro para quem clica de novo),
- * enquanto uma janela que já terminou recebe 409 dizendo isso — cancelar o
- * passado não desfaz nada.
- */
+/** Editar e cancelar uma janela de manutenção (#2388). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -28,14 +14,7 @@ import { validarJanela } from "../route";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * O que o operador PODE mudar numa janela agendada: os dois horários.
- *
- * O escopo (um canal × todas) fica de fora de propósito nesta entrega: trocá-lo
- * de "um canal" para "todas" muda quem a janela alcança, e uma janela em
- * andamento já pausou gente — editar o escopo dela é outra decisão, não a
- * correção de horário que este PATCH resolve. Declarado no PR.
- */
+/** O que o operador PODE mudar numa janela agendada: os dois horários. */
 const editarSchema = z
   .object({
     starts_at: z.string().min(1),
@@ -43,15 +22,7 @@ const editarSchema = z
   })
   .strict();
 
-/**
- * Editar uma janela que AINDA NÃO começou (#2388).
- *
- * Só `scheduled` é editável: uma janela em andamento já pausou canais (o
- * relógio a aplicou), e uma encerrada é passado — mudar o horário de qualquer
- * uma das duas seria reescrever o que aconteceu. O cron lê o horário NOVO na
- * batida seguinte porque ele lê a LINHA a cada acorde, não guarda instante: a
- * edição não precisa empurrar nada para o agendador.
- */
+/** Editar uma janela que AINDA NÃO começou (#2388). */
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -102,8 +73,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   }
 
   // O filtro de status é a trava: uma corrida com o próprio cron (que virou a
-  // janela para `running` no minuto em que ela abriu) perde o claim e recebe
-  // 409 em vez de reescrever um horário que já está sendo cumprido.
+  // janela para `running` no minuto em que ela abriu) perde o claim e recebe …
   const { data, error: erroUpdate } = await db
     .from("channel_schedules")
     .update({

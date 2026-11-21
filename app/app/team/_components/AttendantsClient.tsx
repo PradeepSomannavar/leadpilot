@@ -72,8 +72,7 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
- * resumo do que foi publicado. Duas listas aqui e ali seria o segundo rótulo
- * para o mesmo dia, que é a segunda régua do mesmo número.
+ * resumo do que foi publicado.
  */
 const DOW_LABELS: readonly string[] = ROTULOS_DOS_DIAS;
 
@@ -98,9 +97,7 @@ const SEM_SETOR = "__sem_setor__";
 
 /**
  * O setor da pessoa, na mesma linha da jornada e da capacidade. Gerente escolhe
- * na hora; quem só lê vê o nome. Setor apagado em outra aba não vira id cru na
- * tela: sem nome conhecido, a célula diz "Sem setor", que é o que o banco diz
- * depois do `on delete cascade` do vínculo.
+ * na hora; quem só lê vê o nome.
  */
 function SectorCell({
   attendant,
@@ -122,9 +119,7 @@ function SectorCell({
     return <span className="text-xs text-muted-foreground">{t("Register sectors in the Sectors tab")}</span>;
   }
   // N setores por pessoa: um Select de valor único não consegue dizer "esta pessoa
-  // atende comercial E financeiro" — a célula virou lista de caixas. A troca é
-  // gravada a CADA clique (o conjunto inteiro vai junto), e o item não fecha o
-  // menu, para marcar duas filas custar dois cliques e não quatro.
+  // atende comercial E financeiro" — a célula virou lista de caixas.
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -168,25 +163,8 @@ function SectorCell({
 /**
  * ⚠️ JANELA VAZIA NÃO É "24/7" — a mesma coluna significa COISAS OPOSTAS nos dois
  * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
- *
- *   roteamento (`isWithinSchedule`)  ·  vazio = aceita conversa a qualquer hora
- *   agenda (horários livres)         ·  vazio = nada publicado ⇒ ZERO horário
- *
- * Esta tela dizia só o primeiro. Quem lia "24/7" concluía, com razão, que estava
- * tudo configurado — e a Agenda, na tela ao lado, dizia "você ainda não publicou
- * seus horários" sobre a MESMA linha do banco. O dono do produto passou por
- * aqui, leu 24/7 e foi procurar o problema em outro lugar.
- *
- * "Não publicado" é o rótulo certo porque nomeia o que FALTA. O outro efeito —
- * o roteamento aceitando a qualquer hora — é dito por extenso no diálogo, onde
- * há espaço para as duas metades.
  */
-/**
- * O fuso ao lado do resumo da jornada, só quando ele difere do da organização.
- * A janela é avaliada no fuso de CADA pessoa (`schedule.timezone`), e quem lê a
- * tabela pensa no da organização: "seg 08:00–18:00" de quem está em outro fuso
- * é outro instante. Igual ao da organização, o sufixo seria ruído.
- */
+/** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
 export function fusoNoResumo(
   windows: ScheduleWindow[],
   fusoDaPessoa: string | undefined,
@@ -201,21 +179,7 @@ function summarizeSchedule(windows: ScheduleWindow[], t: (texto: string) => stri
   return windows.map((w) => `${t(DOW_LABELS[w.dow] ?? "")} ${w.start}–${w.end}`).join(", ");
 }
 
-/**
- * O selo diz DE PLANTÃO AGORA — não "o navegador está aberto".
- *
- * Ele lia `is_available && !isHeartbeatStale(...)`, e as duas metades mentiam:
- * o sinal de vida nunca era emitido por ninguém, então o selo virava "Offline"
- * ~15 min depois de qualquer clique e ficava assim para sempre; e a jornada
- * publicada, que é o que de fato decide, não entrava na conta.
- *
- * Agora é `estaDePlantao` — a MESMA conta do roteador, sem a capacidade. A tela
- * e o motor passam a dizer a mesma coisa sobre a mesma pessoa.
- *
- * "Fora do horário" ganha selo próprio porque é um terceiro estado, e confundi-lo
- * com "desligado" é o que fazia o operador ir procurar defeito: quem está com a
- * chave ligada às 22h não desligou nada — a jornada dele acabou, e volta amanhã.
- */
+/** O selo diz DE PLANTÃO AGORA — não "o navegador está aberto". */
 function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const t = useT();
   const a = attendant.availability;
@@ -237,23 +201,7 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   );
 }
 
-/**
- * O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996).
- *
- * O selo de cima diz se a pessoa ESTÁ DE PLANTÃO — decisão dela, limitada pela
- * jornada. Este diz se o NAVEGADOR dela está aberto agora, que é outra coisa e
- * mora em outra coluna (`last_heartbeat_at`). Os dois lado a lado é o ponto: o
- * operador que via "De plantão" e ligava para a pessoa sem resposta passa a
- * enxergar as duas metades na mesma linha, sem que uma apague a outra.
- *
- * O valor vem do SERVIDOR (`present`, derivado com o prazo de
- * `lib/atendimento/presenca.ts`), e não de uma conta feita aqui: recalculá-lo
- * nesta tela criaria a segunda régua do mesmo número — exatamente o defeito que
- * o #720 mediu entre esta tela e o roteador. O carimbo exato vai no `title`
- * para quem precisa do "quando", e a hora aparece ao lado do selo.
- *
- * ⚠️ Presença NÃO é plantão e não desliga plantão: este selo é leitura pura.
- */
+/** O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996). */
 function PresenceBadge({ attendant }: { attendant: Attendant }) {
   const t = useT();
   const tagDoIdioma = useTagDeIdioma();
@@ -290,20 +238,7 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
   );
 }
 
-/**
- * Editor de janela de horário (schedule tz-aware) de um atendente.
- *
- * Duas peças da issue #2312 moram aqui, e as duas são respostas ao MESMO
- * defeito — a pessoa achava que preencheu a semana e só a segunda foi gravada:
- *
- *   o BOTÃO copia as faixas do dia-modelo para os outros dias úteis
- *   (`lib/agenda/editor-de-jornada`) — a semana deixa de ser digitação;
- *
- *   o RESUMO depois de salvar mostra o que SAIU GRAVADO, lido do retorno da
- *   gravação, e o diálogo SÓ FECHA quando a pessoa pede — fechar no sucesso
- *   transformaria o resumo num toast que ninguém lê, que é o mesmo silêncio
- *   do bug.
- */
+/** Editor de janela de horário (schedule tz-aware) de um atendente. */
 export function ScheduleDialog({
   attendant,
   open,
@@ -328,11 +263,6 @@ export function ScheduleDialog({
   /**
    * O que o SERVIDOR guardou no último "Salvar", lido do RETORNO da gravação.
    * `null` enquanto nada foi publicado nesta abertura do diálogo.
-   *
-   * Não é uma cópia de `windows`: o formulário é o rascunho, e o rascunho pode
-   * divergir do banco (janela removida, limite da rota, outra pessoa mexendo).
-   * O resumo existe justamente para mostrar a diferença — se ele lesse o
-   * formulário, repetiria o defeito da #2312 com outra roupa.
    */
   const [gravacao, setGravacao] = useState<{
     rascunho: ScheduleWindow[];
@@ -340,8 +270,7 @@ export function ScheduleDialog({
     janelas: ScheduleWindow[];
   } | null>(null);
   // O resumo vale para o rascunho que foi gravado. Mexeu depois (outra faixa,
-  // o botão de copiar, o fuso)? O resumo sai e o "Salvar" volta — senão a
-  // edição sumiria no "Fechar" sem aviso, que é o defeito da #2312 de novo.
+  // o botão de copiar, o fuso)? O resumo sai e o "Salvar" volta — senão a …
   const publicado =
     gravacao && gravacao.rascunho === windows && gravacao.timezone === timezone
       ? gravacao.janelas
@@ -874,8 +803,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
           organizationTimezone={organizationTimezone}
           onSave={async (windows, timezone) => {
             // `mutateAsync`, e não `mutate`: o resumo lê o RETORNO da gravação
-            // (issue #2312) — fechar o diálogo no `onSuccess` era exatamente o
-            // que impedia a pessoa de conferir o que ficou publicado.
+            // (issue #2312) — fechar o diálogo no `onSuccess` era exatamente o …
             const resposta = await patch.mutateAsync({
               userId: scheduleFor.userId,
               patch: { schedule: { timezone, windows } },

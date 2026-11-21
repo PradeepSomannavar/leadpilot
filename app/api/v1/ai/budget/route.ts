@@ -2,30 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET   /api/v1/ai/budget — o estado do orçamento da org ativa (manager+).
  * PATCH /api/v1/ai/budget — muda teto, limiar e MODO (admin).
- *
- * `organization_id` vem do JWT via `requireRole` — nunca do body. O PATCH usa
- * service role e filtra por `orgId` explicitamente (doutrina).
- *
- * ═══ A ESCADA, E POR QUE ELA É VALIDADA NO SERVIDOR ═══
- *
- * `off → avisar → bloquear`, um degrau por vez. O salto `off → bloquear` é 422,
- * mesmo vindo de chamada direta de API: a fase de aviso existe para que ninguém
- * descubra a parada pelo cliente reclamando no WhatsApp, e uma regra que só vive
- * no componente React não é regra — é sugestão. Afrouxar (`→ off`,
- * `bloquear → avisar`) é sempre livre e imediato, nos dois sentidos da doutrina:
- * falhar fechado na AÇÃO, aberto na INFORMAÇÃO.
- *
- * Armar `bloquear` grava `enforcement_effective_at = now() + 72h` — a carência.
- * `confirmar_imediato: true` renuncia a ela por escolha explícita de quem arma.
- *
- * ═══ O PISO ═══
- *
- * Sair de `off` — para `avisar` OU para `bloquear` — exige teto ≥ US$ 1,00,
- * resolvido sobre o estado PÓS-escrita
- * (`tetoDepois = payload ?? atual`) — senão "armado sem valor útil" renasce pela
- * porta da frente: mudar só o modo hoje e derrubar o teto para 0 amanhã. O CHECK
- * `ai_budgets_bloquear_precisa_de_teto` é o backstop, não a régua: quem bate nele
- * recebe 23514 → 500 genérico, sem saber qual campo ofendeu.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -51,10 +27,7 @@ const CARENCIA_HORAS = 72;
 
 /**
  * O piso escrito como o leitor brasileiro o lê. `toFixed(2)` devolveria
- * "US$ 1.00" — ponto decimal numa frase em português, na única linha que o
- * usuário recebe quando o salvamento é recusado. Mesmo idioma de `emDolares`
- * em `run-model-call.ts`: dólar porque `cost_cents` é USD, vírgula porque a
- * frase é pt-BR.
+ * "US$ 1.00" — ponto decimal numa frase em português, na única linha que o …
  */
 const PISO_LEGIVEL = `US$ ${(PISO_DE_TETO_CENTS / 100).toLocaleString("pt-BR", {
   minimumFractionDigits: 2,
@@ -68,11 +41,7 @@ const patchSchema = z
   .object({
     monthly_limit_cents: z.number().int().min(0).optional(),
     // 50..99 casa o CHECK `ai_budgets_alarm_threshold_pct_check` do banco. O Zod
-    // aceitava 1..100: 30 ou 100 passavam aqui, batiam no 23514 e viravam
-    // "Erro ao atualizar orçamento." 500 — sem dizer qual campo ofendeu, e com o
-    // rollback otimista do hook desfazendo a mudança na tela, o que se lê como
-    // "o app engoliu meu clique". Não relaxo o CHECK: a régua mais estrita é a
-    // certa; a errada era a visível.
+    // aceitava 1..100:
     alarm_threshold_pct: z.number().int().min(50).max(99).optional(),
     enforcement_mode: z.enum(["off", "avisar", "bloquear"]).optional(),
     /** Renuncia à carência ao armar. Sozinho não é mutação — ver o refine. */
@@ -139,8 +108,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const modoAntes = normalizarModoDeOrcamento(existing?.enforcement_mode ?? null);
   // Sem linha, o teto de ANTES é 0 ("sem teto") e não o `DEFAULT 5000` da
-  // coluna: 5000 é o valor que ninguém escolheu, e tratá-lo como escolha aqui
-  // recriaria, na porta de escrita, exatamente a confusão que a 0159 desfez.
+  // coluna:
   const tetoAntes = Number(existing?.monthly_limit_cents ?? 0);
   const limiarAntes = Number(existing?.alarm_threshold_pct ?? 80);
 
@@ -152,12 +120,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   if (armando && modoAntes === "off") {
     // ⚠️ A REGRA É DE ESTADO, NÃO DE TEMPO — e o texto já afirmou o contrário.
-    // Ele dizia "deixe-a um tempo em Me avisar", mas o servidor só exige que o
-    // modo atual não seja `off`: salvar "Me avisar", reabrir o diálogo e salvar
-    // "Parar a IA" leva ~15 segundos, e com "Começar a valer agora" marcado a
-    // parada é imediata. Rótulo visível é contrato; prometer uma janela que o
-    // código não garante é a classe de defeito que esta entrega existe para
-    // matar. Quem garante o tempo é a CARÊNCIA de 72h, e é dela que a frase fala.
     return fail(
       "invalid_state_transition",
       t('Before making the AI stop at the limit, save "Notify me" — that way the alert already ') +
@@ -168,16 +130,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   // ⚠️ O PISO GUARDA `avisar` TAMBÉM, e não só `bloquear`. Quando ele guardava
-  // só a parada, `avisar` com teto 0 era alcançável pela tela e pela API — e o
-  // efeito não era inofensivo: a CTE `avisa` de `SQL_ORCAMENTO` dispara com
-  // `gasto >= teto * limiar / 100`, que com teto 0 é `gasto >= 0`, SEMPRE
-  // verdadeiro já na primeira chamada, e a CTE `retrata` exigia `gasto < 0` para
-  // fechar. Aviso permanente e falso na Central, no caminho de primeira impressão
-  // (organização nova cai em `monthly_limit_cents: 0`, o campo pré-preenche
-  // "0.00", e o radio "Me avisar" nasce habilitado). O tell estava no próprio
-  // título da opção: "Me avisar ao passar de 80% de US$ 0,00" — avisar de quê?
-  // Quem quer acompanhar sem limite escolhe "Só acompanhar" (`off`), que é o
-  // estado que existe exatamente para isso.
+  // só a parada, `avisar` com teto 0 era alcançável pela tela e pela API — e o …
   if (modoDepois !== "off" && tetoDepois < PISO_DE_TETO_CENTS) {
     return fail(
       "unprocessable_entity",
@@ -201,9 +154,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     patch.enforcement_mode = parsed.data.enforcement_mode;
   }
   // `enforcement_effective_at` só é escrito na TRANSIÇÃO para `bloquear`. Rearmar
-  // devolve a carência inteira (afrouxa, direção certa); mexer no teto de quem já
-  // está armado não a devolve — senão bastaria salvar o diálogo para adiar por
-  // mais 72h uma parada que já vale.
+  // devolve a carência inteira (afrouxa, direção certa);
   const efetivoEm = armando
     ? new Date(
         Date.now() + (parsed.data.confirmar_imediato ? 0 : CARENCIA_HORAS * 60 * 60 * 1000),
@@ -212,12 +163,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const desarmando = modoAntes === "bloquear" && modoDepois !== "bloquear";
   if (armando) patch.enforcement_effective_at = efetivoEm;
   // ⚠️ DESARMAR ZERA A DATA. Sem esta linha, uma organização que armou (efetivo
-  // em T) e voltou para `off`/`avisar` ficava com um `enforcement_effective_at`
-  // NO PASSADO e o modo desarmado: a carência ficava PRÉ-GASTA, e qualquer
-  // escritor que pusesse `enforcement_mode='bloquear'` sem tocar na data armaria
-  // um bloqueio válido NO ATO, sem as 72h. O comentário da própria coluna diz
-  // que `null` é o estado de repouso de uma linha desarmada — a partir do
-  // primeiro desarme isso deixava de valer, e nada restaurava o invariante.
+  // em T) e voltou para `off`/`avisar` ficava com um `enforcement_effective_at` …
   if (desarmando) patch.enforcement_effective_at = null;
 
   if (existing) {
@@ -253,9 +199,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   void audit({
     // Uma mutação = uma linha. A transição para/de `bloquear` escolhe o código
-    // (é a pergunta que alguém vai querer filtrar sozinha: "quem armou/desarmou
-    // a parada?"); todo o resto cai em `limit_changed`, e o metadata carrega
-    // antes/depois dos três campos em qualquer um dos casos.
+    // (é a pergunta que alguém vai querer filtrar sozinha:
     action: armando
       ? "ai.budget_enforcement_armed"
       : desarmando
@@ -300,19 +244,7 @@ function limiarDeAlerta(status: BudgetStatus): number {
   return (status.monthly_limit_cents * status.alarm_threshold_pct) / 100;
 }
 
-/**
- * O LAÇO DE RETORNO (invariante 7) do lado da tela.
- *
- * O gate se retrata sozinho na chamada seguinte (a CTE `retrata` de
- * `SQL_ORCAMENTO`) — mas "a chamada seguinte" pode não existir justamente
- * quando ela mais importa: se a IA está parada, ninguém a chama, e o alerta
- * crítico ficaria aceso para sempre. Quem afrouxa pela tela fecha os itens na
- * hora, sem cron e sem esperar tráfego.
- *
- * Falhar aqui não desfaz o afrouxamento: o teto já mudou no banco, e devolver
- * erro por causa de um aviso não fechado faria a pessoa clicar de novo achando
- * que nada aconteceu.
- */
+/** O LAÇO DE RETORNO (invariante 7) do lado da tela. */
 async function retratarAvisos(d: {
   admin: ReturnType<typeof createAdminClient>;
   orgId: string;

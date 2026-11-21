@@ -1,24 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/automation-rules/runs/[runId]/disparar — dispara o que a
- * automação SEGUROU porque a IA mexeu no modo assistido (doc 301 = B,
- * `lib/automation/parada-no-assistido.ts`). É o botão do aviso na Central.
- *
- * Só as ações paradas daquele run, contra o evento original, pelos MESMOS
- * executores do motor e com a MESMA pré-checagem (`postponeUntil`: janela de
- * envio, limite do dia, agenda). Fora da janela nada sai: 409
- * `dispatch_postponed` com a hora, e o aviso volta a ficar aberto.
- *
- * Disparo único: a trava é o próprio aviso. Quem o vira de aberto para
- * resolvido é quem dispara; o segundo clique (ou o aviso já descartado com
- * "Marcar resolvido") recebe 409 e nada sai duas vezes. Grava um run NOVO com
- * o resultado, cada ação apontando para o run parado em
- * `detail.dispatched_from_run_id`.
- *
- * Se NENHUMA ação parada saiu (todas falharam), o run fica gravado, o aviso
- * volta a ficar aberto e a resposta é 422 `dispatch_failed`: nada chegou ao
- * cliente, e o aviso é a única porta para tentar de novo. Se saiu uma parte,
- * o aviso fica resolvido — reabrir convidaria a mandar de novo o que já saiu.
+ * automação SEGUROU porque a IA mexeu no modo assistido (doc 301 = B …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -120,9 +103,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       return fail("not_found", t("Run rule not found."), 404, { requestId });
     }
 
-    // O recibo tem um resultado por ação, na ordem de `rule.actions`. Se a regra
-    // mudou desde então, a posição pode apontar para outra ação — e disparar
-    // a ação errada é pior que não disparar.
+    // O recibo tem um resultado por ação, na ordem de `rule.actions`.
     const acoesDaRegra = (rule.actions ?? []) as RuleAction[];
     const recibo = (run.actions_result ?? []) as ActionResultDetail[];
     const paradas = recibo
@@ -219,9 +200,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
 
     // "Nada saiu" só quando TODAS terminaram sem efeito: `failed`/`skipped` e
-    // sem mensagem criada. `postponed` vai sair mais tarde, e uma falha com
-    // `message_id` pode ter chegado ao canal — reabrir nesses casos convidaria
-    // a mandar em dobro, então o aviso fica resolvido.
+    // sem mensagem criada.
     const nadaSaiu = results.every(
       (r) => (r.status === "failed" || r.status === "skipped") && r.detail?.message_id == null,
     );

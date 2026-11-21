@@ -67,15 +67,12 @@ interface Props {
   classifierModels: ClassifierModelOption[];
   /**
    * #4340 — o `channel_session` deste roteador saiu da lista de canais
-   * oferecíveis (arquivado/removido). O selo passa a dizer "inativo" e a tela
-   * diz o motivo. O `is_active` do formulário continua o GRAVADO: salvar outra
-   * coisa não pode desativar o roteador sem o operador ter escolhido.
+   * oferecíveis (arquivado/removido).
    */
   numeroRemovido?: boolean;
   /**
    * #4340 — números vivos desta empresa que ainda não têm roteador: os destinos
-   * possíveis da ação "mover o roteador para o número novo". Vazio = nenhum
-   * número livre (a tela mantém só o aviso).
+   * possíveis da ação "mover o roteador para o número novo".
    */
   numerosLivres?: NumeroSemRoteador[];
 }
@@ -90,9 +87,7 @@ const AUTO = "__auto__";
 
 /**
  * A chave do seletor carrega provedor E modelo (`provider::model_id`) porque os
- * dois precisam ser gravados juntos: `resolveOrgLlmConfig` decide o provedor pela
- * config da ORGANIZAÇÃO, então um id de modelo salvo sozinho viaja para o
- * provedor errado e a classificação falha em toda mensagem.
+ * dois precisam ser gravados juntos:
  */
 function classifierKeyFrom(config: Record<string, unknown> | null | undefined): string {
   const cfg = config ?? {};
@@ -105,9 +100,7 @@ function classifierKeyFrom(config: Record<string, unknown> | null | undefined): 
 
 /**
  * #2415 — o recorte que o baseline, o `currentMembers` (payload do PUT) e a
- * reidratação comparam: os mesmos campos de entrada/saída do membro. `?? null`
- * nos de destino porque o SSR legado chega sem `pipeline_id`/`stage_id` e
- * `undefined` não pode virar "tem destino" na comparação nem no salvamento.
+ * reidratação comparam: os mesmos campos de entrada/saída do membro.
  */
 function camposDoMembro(m: {
   agent_id: string;
@@ -158,8 +151,7 @@ export function RouterEditorClient({
   const [name, setName] = React.useState(router.name);
   const [isActive, setIsActive] = React.useState(router.is_active);
   // #4363 — a frase que o CLIENTE lê quando o classificador troca quem atende.
-  // `""` = desligada (o padrão): a tela não precisa de um switch só para isto —
-  // campo vazio é a ausência da frase, e o PATCH grava `null`.
+  // `""` = desligada (o padrão):
   const [passagemAoCliente, setPassagemAoCliente] = React.useState(
     router.passagem_ao_cliente ?? "",
   );
@@ -176,20 +168,7 @@ export function RouterEditorClient({
     members.map((m) => ({ ...m, key: m.id })),
   );
   // #2415 — o estado inicial do SSR e a resposta do React Query podem divergir
-  // (o SELECT do page.tsx não trazia pipeline_id/stage_id; a API devolve os
-  // dois). Sem esta reidratação, o draft ficava preso ao estado incompleto e o
-  // destino do funil/etapa voltava para "Sem destino" a cada recarga. Só
-  // reidrata quando o draft ainda reflete o estado ANTERIOR: edição local
-  // pendente não é sobrescrita pelo refetch.
-  // #2569 — esta reidratação só existe se a BUSCA existir: ela dispara quando
-  // `members` muda, e `members` só muda se o detalhe ser buscado. Foi o que
-  // faltou depois do #2415 — `useRouter` recebia o snapshot do SSR como
-  // `initialData`, o React Query o tratava como dado fresco (staleTime de 30 s,
-  // sem refetch em foco) e o GET nunca acontecia ao abrir a tela: o seletor
-  // ficava em "Sem destino" mesmo com a API devolvendo o funil gravado. Por
-  // isso o hook agora usa `placeholderData` (hooks/ai/useRouters.ts). O segundo
-  // pedaço do #2569 — o DESENHO não esperar as listas para mostrar o destino que
-  // já está no draft — está em `DestinoDoCard`.
+  // (o SELECT do page.tsx não trazia pipeline_id/stage_id;
   const prevMembers = React.useRef(members);
   React.useEffect(() => {
     const anterior = prevMembers.current;
@@ -216,8 +195,7 @@ export function RouterEditorClient({
   const saveMembers = useSaveMembers(routerId);
   const testRouter = useTestRouter(routerId);
   // Fluxos de atendimento disponíveis para amarrar a uma intenção (surface=atendimento).
-  // Com o módulo desligado o seletor não existe: amarrar a um roteiro que não roda
-  // seria prometer um comportamento que a instalação não tem.
+  // Com o módulo desligado o seletor não existe:
   const { activeOrg } = useAuth();
   const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
   const { data: atendimentoFlows } = useFollowupFlows({
@@ -342,12 +320,7 @@ export function RouterEditorClient({
     }
   }
 
-  /**
-   * #4340 — o gesto que faz o roteador acompanhar a troca de número. O PATCH
-   * leva `channel_session_id` e a rota aplica a régua (só sai de número
-   * removido / só entra em número vivo e sem roteador) e a auditoria "de X
-   * para Y". Aqui não há regra: só o pedido e o desfecho.
-   */
+  /** #4340 — o gesto que faz o roteador acompanhar a troca de número. */
   async function handleMoverParaNumero() {
     if (!novoNumero) return;
     setMovendoNumero(true);
@@ -784,9 +757,7 @@ export function RouterEditorClient({
 
 /**
  * #2155 — para onde o CARD vai quando a intenção casa. Sem destino, o agente é
- * escolhido e o negócio fica no funil de entrada (o defeito da issue): o agente
- * do produto não escreve num funil que não é o dele. `pipeline_id` sozinho vale —
- * a etapa vira a primeira aberta do funil.
+ * escolhido e o negócio fica no funil de entrada (o defeito da issue):
  */
 function DestinoDoCard({
   pipelineId,
@@ -802,18 +773,12 @@ function DestinoDoCard({
   const t = useT();
   const { data: pipelinesRes } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
-  // #2569 — as etapas vêm da rota LEVE do funil, não do quadro inteiro: o seletor
-  // de etapa é uma pergunta de configuração e não pode esperar (nem depender)
-  // do payload de leads/anexos/tarefas do Kanban.
+  // #2569 — as etapas vêm da rota LEVE do funil, não do quadro inteiro:
   const { data: estagiosDoFunil } = useEstagiosDoFunil(pipelineId);
   const stages = estagiosDoFunil ?? [];
   /**
    * #2569 — o id gravado manda; o NOME é o que a lista de funis/etapas traz
-   * depois. Enquanto ela não volta (ou se o funil gravado já foi arquivado e
-   * saiu da lista), o gatilho NÃO pode ficar vazio nem cair no "Sem destino":
-   * as duas leituras dizem que a intenção não tem destino, que é exatamente o
-   * relato da issue. O gatilho diz que há destino e o nome chega no lugar
-   * quando a lista chega.
+   * depois.
    */
   const rotuloDoFunil =
     pipelineId === null
@@ -1093,28 +1058,14 @@ function TestPanel({
   onTest: () => void;
   /**
    * O tipo vem do hook, não é redeclarado aqui. Enquanto eram duas declarações
-   * do mesmo contrato, a próxima mudança acertava uma só — foi assim que a rota
-   * passou a poder devolver ausência e este lado continuou prometendo número.
+   * do mesmo contrato, a próxima mudança acertava uma só — foi assim que a rota …
    */
   result: RouterTestResult | undefined;
   pending: boolean;
 }) {
   const t = useT();
   // A guarda é sobre a CONFIANÇA, não sobre o campo vizinho. Antes, os três
-  // renders checavam `intent_name` e por acaso concordavam — ninguém havia
-  // escrito que um vale só com o outro. Bastaria um quarto render sem a guarda
-  // para o valor ausente aparecer na tela.
-  // O valor sai para um const ANTES do JSX para que o TypeScript o estreite lá
-  // dentro. Sem ele, o render precisava de `(result.confidence ?? 0)` — e um
-  // `?? 0` sobre confiança, dentro do PR que existe para extingui-lo, é a
-  // definição de padrão que volta pela porta dos fundos. A cerca em
-  // `tests/unit/confianca-do-handoff-nao-e-similaridade.test.ts` passou a cobrir
-  // `app/app/ai` por causa desta linha.
-  //
-  // Decidindo (e com a IA de sempre respondendo), em produção vale a escolha do
-  // Jev — e este bloco diz o que ACONTECERIA, então lê inteiro o lado que vale.
-  // Lendo a intenção e a confiança da IA ao lado do agente do Jev, ele dizia
-  // "cairia no atendimento padrão" com o agente do Jev logo abaixo.
+  // renders checavam `intent_name` e por acaso concordavam — ninguém havia …
   const vale = result?.jev?.decide ? result.jev : result;
   const confianca = vale?.confidence ?? null;
   const abaixoDoMinimo =
@@ -1190,9 +1141,7 @@ function TestPanel({
 
 /**
  * A escolha da IA de sempre e a do Jev, lado a lado, na mesma frase — é aqui que
- * quem configura vê se os dois levariam o cliente ao MESMO agente antes de
- * deixar o Jev decidir. Nada disto é gravado como comparação (só o atendimento
- * de verdade conta no cartão do Jev).
+ * quem configura vê se os dois levariam o cliente ao MESMO agente antes de …
  */
 function EscolhasLadoALado({
   result,

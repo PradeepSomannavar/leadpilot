@@ -1,11 +1,4 @@
-/**
- * PATCH /api/v1/phone-numbers/[id] — edita um número já cadastrado.
- *
- * `number` e `trunk_endpoint` não são editáveis por aqui de propósito: trocar
- * o DID em produção silenciosamente é o tipo de mudança que quebra roteamento
- * sem ninguém perceber até a próxima ligação perdida — quem quiser um número
- * diferente cadastra outro e desativa este.
- */
+/** PATCH /api/v1/phone-numbers/[id] — edita um número já cadastrado. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -29,10 +22,7 @@ type RouteCtx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
+  // client de service role:
   const acompanhamentoNegado = await requireSupportWrite();
   if (acompanhamentoNegado) return acompanhamentoNegado;
 

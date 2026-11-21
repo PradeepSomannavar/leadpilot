@@ -1,17 +1,5 @@
 "use client";
-/**
- * Form principal de configuração de um mcp_agent (Spec 12 §3 / S-13.11).
- *
- * Renderiza o agent + sua draft mais recente. Carregamento inicial vem do
- * Server Component pai (initial props). Mutations passam por:
- *   - `saveAgentDraftAction` (cria draft nova ou PATCH na existente)
- *   - `publishAgentAction` (versão draft → published; flip atômico via fn)
- *
- * Estados visíveis ao usuário:
- *   - "Publicado vN" (sem draft, valores espelham published)
- *   - "Rascunho vN+1" (sem published)
- *   - "Publicado vN + Rascunho vM" (formulário mostra a draft)
- */
+/** Form principal de configuração de um mcp_agent (Spec 12 §3 / S-13.11). */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -98,27 +86,16 @@ import type { EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
 
 /**
  * O canal oferecido no seletor é exatamente o que `listSelectableChannels`
- * devolve — alias, e não uma cópia da forma, para que a tela não possa divergir
- * de quem monta a lista (é lá que mora o filtro de canal arquivado).
+ * devolve — alias, e não uma cópia da forma, para que a tela não possa divergir …
  */
 export type { ChannelSessionLite };
 
-/**
- * O id que liga o botão "Publicar" ao TEXTO que diz por que ele está desabilitado.
- *
- * O motivo vivia só no `title` de um span: aparecia com o ponteiro parado em
- * cima. Em tela de toque não existe hover — nunca aparecia —, e o botão
- * desabilitado nem entra na ordem do Tab, então quem navega de teclado também
- * não sabia o que faltava para o agente entrar no ar. Além do texto na tela, o
- * `aria-describedby` do botão aponta para cá: quem chega pelo leitor de tela
- * ouve o motivo junto do rótulo, sem depender de hover.
- */
+/** O id que liga o botão "Publicar" ao TEXTO que diz por que ele está desabilitado. */
 const ID_DO_MOTIVO_DO_PUBLICAR = "motivo-do-publicar";
 
 /**
  * O id que liga o CAMPO de nome à frase que o servidor devolveu quando o nome já
- * existia na organização (#3952). O `aria-describedby` do input aponta para cá:
- * quem chega pelo leitor de tela ouve o motivo junto do campo.
+ * existia na organização (#3952).
  */
 const ID_DO_ERRO_DO_NOME = "erro-do-nome";
 
@@ -126,25 +103,17 @@ interface BaseProps {
   credentials: CredentialRow[];
   /**
    * Provedores cujas chaves vieram na INSTALAÇÃO (o `.env`), e não da tela de
-   * Credenciais. Sem isto, o editor exigia uma linha em `ai_provider_credentials`
-   * que a instalação pelo kit nunca cria — e o dono caía numa tela onde não
-   * conseguia salvar nada.
+   * Credenciais.
    */
   provedoresDaInstalacao?: string[];
   /**
    * O provedor que a organização já usa — `organizations.settings.llm.provider`,
    * lido pela página de CRIAÇÃO junto com as credenciais.
-   *
-   * É o defeito do "agente novo já nasce Anthropic": o formulário oferecia
-   * `anthropic` (e "Cadastrar credencial anthropic") para uma organização cuja
-   * única chave é da OpenAI. Aqui só o valor chega; quem lê `settings` é a
-   * página server component, do mesmo jeito que as credenciais.
    */
   provedorPadrao?: string;
   /**
    * Os provedores que ESTA instalação oferece — o servidor filtra por
-   * `idsDosProvedoresOferecidos` (a assinatura do ChatGPT só com o módulo
-   * `login_codex` ligado). Ausente = sem a assinatura (falha fechada).
+   * `idsDosProvedoresOferecidos` (a assinatura do ChatGPT só com o módulo …
    */
   provedoresOferecidos?: readonly string[];
   channelSessions: ChannelSessionLite[];
@@ -178,25 +147,11 @@ interface CreateProps extends BaseProps {
 }
 
 type Props = (EditProps | CreateProps) & {
-  /**
-   * Os funis da organização, para a marcação de escopo (spec 17 passo 3).
-   *
-   * Vem por PROP e não por hook: a página já é server component e busca o resto
-   * do contexto lá: um fetch client-side aqui faria a lista piscar vazia no
-   * primeiro render, e "nenhum funil" é exatamente o estado que esta tela usa
-   * para dizer algo importante.
-   */
+  /** Os funis da organização, para a marcação de escopo (spec 17 passo 3). */
   funis?: FunilDaResposta[];
   /** Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4). */
   cobertura?: CoberturaPorFunil;
-  /**
-   * O acervo da organização, para o assistente escolher o que consulta (0181).
-   *
-   * Vem por PROP pelo mesmo motivo dos funis: a página já é server component, e
-   * um fetch client-side faria a lista piscar vazia no primeiro render — sendo
-   * que "nenhum material" é exatamente o estado que esta seção usa para dizer
-   * algo importante.
-   */
+  /** O acervo da organização, para o assistente escolher o que consulta (0181). */
   materiais?: MaterialDoAcervo[];
   /** As skills que a organização tem (dela e de plataforma), para a escolha por agente (9107). */
   skills?: SkillDisponivel[];
@@ -222,8 +177,7 @@ interface FormState {
   handoff_tool_enabled: boolean;
   /**
    * A chave por ASSUNTO JURÍDICO (#2097, #2156) — irmã da de cima, só que ela
-   * não remove a ferramenta: troca a descrição que manda passar em "questão
-   * jurídica". Padrão LIGADO (`?? true` abaixo), como a coluna na versão.
+   * não remove a ferramenta:
    */
   handoff_legal_enabled: boolean;
   /** Ver as fotos que o cliente envia (9108). Padrão LIGADO, como a coluna. */
@@ -255,16 +209,7 @@ interface FollowupValue {
   callback_enabled: boolean;
   /** Ausente em versões antigas; null = sem janela própria. */
   send_window?: FollowupWindowValue | null;
-  /**
-   * #3813 — "Quando o contato tiver horário marcado" DESTE agente.
-   *
-   * Ausente nas versões gravadas antes desta entrega, e ausente é `adiar`: a
-   * leitura é tolerante (`lerEscolhaNoEnvio`), então quem nunca configurou não
-   * vê diferença e o jsonb que a tela grava continua sendo o de sempre.
-   *
-   * Mora ao lado de `send_window` porque as duas são regras de envio PROATIVO
-   * e é esta a configuração que o disparo lê (`lib/followup/janela-de-disparo`).
-   */
+  /** #3813 — "Quando o contato tiver horário marcado" DESTE agente. */
   quando_ha_compromisso?: EscolhaNoEnvio;
 }
 
@@ -290,15 +235,7 @@ const SEM_A_ASSINATURA: readonly string[] = PROVEDORES.map((p) => p.id).filter(
   (id) => id !== PROVEDOR_POR_ASSINATURA,
 );
 
-/**
- * O provedor inicial de um agente que ainda não tem versão.
- *
- * Só a lista que o seletor OFERECE vale como resposta: `settings.llm` é jsonb
- * gravado por várias telas, e um id que `PROVEDORES` não conhece cairia num
- * `<Select>` sem opção correspondente — o campo abrindo em branco e o
- * formulário pedindo para escolher de novo. Fora da lista, `anthropic` (o que
- * o seed da instalação sempre teve).
- */
+/** O provedor inicial de um agente que ainda não tem versão. */
 export function provedorInicial(
   provedorPadrao?: string,
   oferecidos: readonly string[] = SEM_A_ASSINATURA,
@@ -313,14 +250,7 @@ export function buildState(args: {
   agent?: AgentRow;
   version: AgentVersionRow | null;
   t: (texto: string) => string;
-  /**
-   * O provedor que a ORGANIZAÇÃO já usa (`organizations.settings.llm.provider`).
-   *
-   * Sem isto, um agente NOVO nascia `anthropic` — e o formulário mostrava
-   * "Cadastrar credencial anthropic" para uma organização que só tem chave da
-   * OpenAI. A escolha passa a herdar o que a instalação já decidiu; o `anthropic`
-   * continua sendo o último degrau, para instalação que ainda não escolheu nada.
-   */
+  /** O provedor que a ORGANIZAÇÃO já usa (`organizations.settings.llm.provider`). */
   provedorPadrao?: string;
   provedoresOferecidos?: readonly string[];
 }): FormState {
@@ -336,8 +266,7 @@ export function buildState(args: {
     credential_id: version ? (version.credential_id ?? CHAVE_DA_INSTALACAO) : "",
     channel_session_id: version?.channel_session_id ?? "",
     // O DEFAULT vira o prompt real do agente se ninguém editar — por isso é
-    // traduzido de verdade (não só a interface): em espanhol ele instrui a IA
-    // a responder em espanhol, não em pt-BR.
+    // traduzido de verdade (não só a interface):
     system_prompt:
       version?.system_prompt ??
       t("You are a support agent. Respond politely and clearly, in English."),
@@ -386,16 +315,7 @@ export function buildState(args: {
   };
 }
 
-/**
- * As três colunas que moram em `ai_agents`, não em `ai_agent_versions`.
- *
- * Existir separado não é gosto: `versionCreateSchema` é `.strict()` e recusa
- * estes campos, com razão — eles não descrevem a versão. O que faltava era o
- * segundo construtor, e sem ele o modo EDIÇÃO mandava só a versão: a pessoa
- * digitava o nome, via "Rascunho vN salvo.", publicava com sucesso, e o cartão
- * da lista seguia com o nome antigo (issue #463). O modo CRIAÇÃO sempre
- * mandou os três, e é por isso que o defeito só aparecia ao editar.
- */
+/** As três colunas que moram em `ai_agents`, não em `ai_agent_versions`. */
 function toCadastroPayload(s: FormState) {
   return {
     name: s.name.trim(),
@@ -414,8 +334,7 @@ function toVersionPayload(s: FormState) {
     // O token é da TELA; o contrato da versão é `null` = chave da instalação.
     credential_id: s.credential_id === CHAVE_DA_INSTALACAO ? null : s.credential_id,
     // "" na tela é "ainda não escolhi o número", e no contrato da versão isso é
-    // `null`. Sem a tradução, o Zod recusaria a string vazia e o rascunho de
-    // quem ainda não conectou o WhatsApp não salvaria — o defeito de origem.
+    // `null`.
     channel_session_id: s.channel_session_id === "" ? null : s.channel_session_id,
     tool_ids: s.tool_ids,
     trigger_config: s.trigger_config,
@@ -448,26 +367,7 @@ function toVersionPayload(s: FormState) {
   };
 }
 
-/**
- * O que o payload da tela vira DEPOIS que o servidor o aceita.
- *
- * `mesmoRascunho` responde "salvar mudaria alguma coisa?" comparando os dois
- * payloads — mas o servidor NÃO grava o payload cru: `versionShapeSchema` faz
- * `.trim()` no prompt e completa o `trigger_config` com
- * `include_tags`/`exclude_tags`/`include_pipeline_ids`/`exclude_pipeline_ids`/
- * `include_sources`/`exclude_sources`
- * (`.default([])`). Comparar o formulário com o que está no banco sem passar os
- * dois pela MESMA régua acusava alteração para sempre, e Publicar ficava apagado
- * com "Salve o rascunho antes de publicar" mesmo depois de salvar — o defeito da
- * #3951, que só "sumia" ao recarregar a página porque aí o formulário passava a
- * ser hidratado do que estava gravado, e os dois lados ficavam iguais por
- * construção.
- *
- * `safeParse` e não `parse`: o formulário no meio da digitação é inválido de
- * propósito (nome vazio, modelo ainda não escolhido), e derrubar o render por
- * isso seria trocar um defeito por outro. Sem parse, compara-se o cru — que é o
- * que a tela sempre fez.
- */
+/** O que o payload da tela vira DEPOIS que o servidor o aceita. */
 function payloadQueSeraGravado(s: FormState) {
   const cru = { cadastro: toCadastroPayload(s), versao: toVersionPayload(s) };
   const versao = versionCreateSchema.safeParse(cru.versao);
@@ -490,8 +390,7 @@ export function AgentForm(props: Props) {
   const baseline = React.useMemo(() => {
     if (isEdit) {
       // `base` já traz a regra (rascunho vigente > publicada > última versão).
-      // O fallback existe para chamadores que ainda não a passam; sem ele, um
-      // agente pausado abriria no texto padrão e o prompt "sumiria".
+      // O fallback existe para chamadores que ainda não a passam;
       const ref = props.base ?? props.draft ?? props.published;
       return buildState({ agent: props.agent, version: ref, t });
     }
@@ -507,12 +406,7 @@ export function AgentForm(props: Props) {
   const [saving, setSaving] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  /**
-   * A chegada pelo link «Abrir o agente» da tela de Casos (`#cases_enabled`, #3975).
-   * O catálogo de capacidades carrega depois e empurra o interruptor para baixo
-   * de onde o navegador rolou: medido, fora da tela em 1280. SÓ NA MONTAGEM, como
-   * a chegada ao funil: o hash fica na URL depois de salvar.
-   */
+  /** A chegada pelo link «Abrir o agente» da tela de Casos (`#cases_enabled`, #3975). */
   const [chegada, setChegada] = React.useState<Chegada | null>(null);
   React.useEffect(() => {
     if (window.location.hash === "#cases_enabled") {
@@ -523,56 +417,26 @@ export function AgentForm(props: Props) {
   const catalogoChegando = useCatalogoDeFerramentas().isFetching;
   /**
    * Qual papel está aberto. Estado LOCAL e não rota: trocar de papel não é
-   * navegação — o rascunho é um só, e uma URL por papel faria o usuário achar
-   * que salvou um e não o outro.
+   * navegação — o rascunho é um só, e uma URL por papel faria o usuário achar …
    */
   const [papel, setPapel] = React.useState<"conversa" | "operacao" | "seguranca">("conversa");
 
   /**
    * A recusa do SERVIDOR que mora num CAMPO — hoje, só "esse nome já existe"
    * (#3952).
-   *
-   * Fica fora de `validation` de propósito: aquela é a régua do cliente, que
-   * roda a cada tecla e descreve o que a pessoa ainda precisa preencher. Esta é
-   * a resposta de quem foi ao banco, e um toast no canto não serve — o erro é do
-   * campo de nome, e é ali que a pessoa olha. Some assim que ela digita (o
-   * primeiro caractere muda o nome que o banco recusou) e NÃO sobrevive a um
-   * reload: recarregar já mostra o formulário limpo, sem prometer um conflito
-   * que talvez não exista mais.
    */
   const [erroDoServidorNoNome, setErroDoServidorNoNome] = React.useState<string | null>(null);
 
   /**
    * A pergunta é "salvar mudaria alguma coisa?", e não "os dois objetos são
-   * idênticos". Por isso a comparação é feita sobre o que SERIA GRAVADO, de
-   * forma canônica (ver `lib/ai/agents/mesmo-rascunho.ts`): campo que o servidor
-   * completa sozinho e ordem de chaves do `jsonb` deixavam `dirty` verdadeiro
-   * para sempre, e o botão "Publicar" cinza com "Salve o rascunho antes de
-   * publicar" — medido numa instalação em produção, com o agente preso na versão
-   * anterior até alguém publicar por fora da tela.
-   *
-   * ⚠️ Os DOIS lados passam por `payloadQueSeraGravado`: comparar o formulário
-   * com o que está gravado sem a mesma normalização é o que mantinha o botão
-   * apagado depois de salvar (#3951).
+   * idênticos".
    */
   const referenciaDoServidor = React.useMemo(
     () => payloadQueSeraGravado(baseline),
     [baseline],
   );
 
-  /**
-   * O rascunho que ESTA sessão acabou de gravar.
-   *
-   * `props.draft` é uma prop do server component: ela só muda quando a página é
-   * buscada de novo. Logo depois do salvamento — e ANTES de o refresh chegar —
-   * a tela não tinha rascunho nenhum para publicar, e o botão ficava apagado com
-   * "Sem rascunho para publicar" mesmo com a versão já gravada no banco. A ação
-   * devolve `version_id`/`version_number`, então a tela não precisa esperar: ela
-   * sabe o que acabou de salvar.
-   *
-   * Este estado só é preenchido com `res.ok` — falha no salvamento não pode
-   * acender Publicar nem limpar a marca de alteração pendente.
-   */
+  /** O rascunho que ESTA sessão acabou de gravar. */
   const [salvo, setSalvo] = React.useState<{
     agentId: string;
     versionId: string;
@@ -584,17 +448,7 @@ export function AgentForm(props: Props) {
   const idDesteAgente = props.mode === "edit" ? props.agent.id : "";
   /**
    * Vale enquanto a prop do servidor fala do MESMO rascunho que acabamos de
-   * gravar (ou de nenhum, antes do refresh chegar). Um rascunho com outro id é
-   * de outra sessão/edição, e aí quem manda é o servidor.
-   *
-   * Sem rascunho na prop, o recém-salvo só vale enquanto NÃO for ele o publicado:
-   * o refresh depois do publish também chega com `draft=null`, e o formulário não
-   * é remontado — sem essa guarda o botão seguia aceso oferecendo "Publicar vN"
-   * para a versão que acabou de ser publicada.
-   *
-   * O rascunho que já existia é PATCHado no lugar (`saveAgentDraftAction`), então
-   * `props.draft.id` continua sendo o mesmo depois de salvar — comparar contra a
-   * prop velha acusaria alteração pendente sobre o conteúdo de antes.
+   * gravar (ou de nenhum, antes do refresh chegar).
    */
   const salvoDaqui =
     salvo &&
@@ -630,38 +484,25 @@ export function AgentForm(props: Props) {
   const channelSession = props.channelSessions.find((c) => c.id === form.channel_session_id);
   /**
    * O canal escolhido está em modo de teste e não responde ninguém? A tela dizia
-   * só o nome, o telefone e o estado da conexão; o canal nasce com a lista de
-   * teste vazia e a IA ficava muda sem ninguém entender por quê (#3976).
-   *
-   * O aviso é do CANAL ESCOLHIDO, não do agente: ele desaparece ao trocar para um
-   * número aberto, e volta se o número voltar. `readOnly` é o mesmo papel que
-   * trava a edição — quem não é administrador recebe o motivo sem o link que
-   * levaria a um 403 no painel de acesso.
+   * só o nome, o telefone e o estado da conexão;
    */
   const avisoDoCanal = decidirAvisoDoModoDeTeste({ acesso: channelSession?.acessoDaAi ?? null });
   const modelMeta = useModelMeta(form.provider, form.model);
 
-  // ---------------------------------------------------------------------
   // Validação (espelha versionCreateSchema, no client; server revalida).
-  // ---------------------------------------------------------------------
   const validation = React.useMemo(() => {
     const errors: Record<string, string> = {};
     // As mensagens abaixo aparecem embaixo do campo ANTES de a pessoa tentar
-    // salvar, então são escritas como INSTRUÇÃO ("dê um nome") e não como
-    // acusação ("nome obrigatório") — um formulário recém-aberto acusando o
-    // usuário de errar é a primeira coisa que ele vê nesta tela.
+    // salvar, então são escritas como INSTRUÇÃO ("dê um nome") e não como …
     if (form.name.trim().length === 0) errors.name = t("Give this agent a name.");
     if (form.name.length > 120) errors.name = t("The name can have up to 120 characters.");
     // A rota REST já cobra `0..1000` (`app/api/v1/ai/agents/[id]/route.ts:90`).
-    // Sem a mesma régua aqui, o número inválido só reprovaria no servidor e o
-    // aviso chegaria como erro genérico, depois de a versão já ter sido gravada.
     if (!Number.isInteger(form.priority) || form.priority < 0 || form.priority > 1000)
       errors.priority = t("The preference order ranges from 0 to 1000.");
     if (form.system_prompt.trim().length < 10)
       errors.system_prompt = t("Write the agent's instructions (at least one sentence).");
     // `.trim()` porque é o que o servidor mede: `z.string().trim().max(20000)`
-    // em lib/ai/agents/validation.ts — o trim roda ANTES do max. Duas réguas
-    // diferentes barrariam aqui um texto que o servidor aceitaria.
+    // em lib/ai/agents/validation.ts — o trim roda ANTES do max.
     const tamanhoDoPrompt = form.system_prompt.trim().length;
     if (tamanhoDoPrompt > 20000)
       errors.system_prompt =
@@ -671,24 +512,13 @@ export function AgentForm(props: Props) {
     if (!form.credential_id)
       errors.credential_id = t("Choose the access key for the AI company.");
     // Escolher "a chave desta instalação" para um provedor que a instalação NÃO
-    // tem seria publicar um agente que morre em toda mensagem. A mesma recusa
-    // existe no servidor (rota de versões); aqui ela chega antes do clique.
+    // tem seria publicar um agente que morre em toda mensagem.
     if (
       form.credential_id === CHAVE_DA_INSTALACAO &&
       !(props.provedoresDaInstalacao ?? []).includes(form.provider)
     )
       errors.credential_id = `${t("This installation doesn't have a key for")} ${form.provider}. ${t("Choose another AI company or add a key.")}`;
     // ⚠️ O NÚMERO NÃO ENTRA AQUI — de propósito, e não por esquecimento.
-    //
-    // Esta lista é o que impede de SALVAR. Exigir o número aqui travava o
-    // rascunho de toda instalação fresca: sem WhatsApp pareado não existe uma
-    // linha em `channel_sessions`, o seletor abria vazio, e o dono que acabou de
-    // escrever o prompt do atendente não conseguia guardá-lo — tinha de escolher
-    // de uma lista sem opção. Escrever quem o agente é e conectar o aparelho são
-    // dois dias diferentes na vida de quem instala.
-    //
-    // Quem cobra o número é `bloqueioDePublicacao` (logo abaixo): sem ele o
-    // agente não vai ao ar, e o botão "Publicar" explica o que falta.
     if (form.tool_ids.length > TETO_TOOLS_POR_AGENTE)
       errors.tool_ids = `${t("Maximum of")} ${TETO_TOOLS_POR_AGENTE} ${t("capabilities per agent.")}`;
 
@@ -706,16 +536,7 @@ export function AgentForm(props: Props) {
 
   const isValid = Object.keys(validation).length === 0;
 
-  /**
-   * A dica do botão "Publicar" — uma frase, vinda de UM motivo.
-   *
-   * A régua é `lib/ai/agents/bloqueio-de-publicacao.ts`, e ela saiu daqui porque
-   * aqui ela estava errada para o caso mais comum do produto: perguntava por uma
-   * LINHA de credencial (`cred`), e "a chave desta instalação" não é uma linha —
-   * é `credential_id: null`. Quem instalou pelo kit e nunca abriu a tela de
-   * Credenciais via o botão desabilitado para sempre, pedindo para escolher a
-   * chave que tinha acabado de escolher.
-   */
+  /** A dica do botão "Publicar" — uma frase, vinda de UM motivo. */
   const publishBlockReason = React.useMemo(() => {
     if (!isEdit) return t("Save the agent before publishing.");
     const motivo = bloqueioDePublicacao({
@@ -758,9 +579,7 @@ export function AgentForm(props: Props) {
     }
   }, [isEdit, props, isValid, dirty, credSt, form.provider, form.credential_id, channelSession, rascunhoParaPublicar, t]);
 
-  // ---------------------------------------------------------------------
   // Handlers
-  // ---------------------------------------------------------------------
 
   async function handleSave() {
     if (!isValid) {
@@ -772,10 +591,7 @@ export function AgentForm(props: Props) {
     try {
       if (isEdit) {
         // A mesma régua do cadastro que a Server Action valida de novo
-        // (_actions.ts, `agentMcpPatchSchema` — não a da rota REST, que é
-        // `agentPatchSchema` e diverge em name/description), aqui só para o erro
-        // aparecer no campo em vez de voltar como 500 depois de a versão já ter
-        // sido gravada.
+        // (_actions.ts, `agentMcpPatchSchema` — não a da rota REST, que é …
         const cadastro = agentMcpPatchSchema.safeParse(toCadastroPayload(form));
         if (!cadastro.success) {
           toast.error(t("Validation failed."));
@@ -788,10 +604,7 @@ export function AgentForm(props: Props) {
         );
         if (!res.ok) {
           // Nome repetido na organização (#3952): a frase vai para o CAMPO de
-          // nome, que é onde a pessoa olha e onde o conserto acontece — o toast
-          // do canto some sozinho e não diz qual campo mudar.
-          // A frase é montada AQUI, com `t()`: a `message` da Action é pt e
-          // quem usa es/en leria português no campo.
+          // nome, que é onde a pessoa olha e onde o conserto acontece — o toast …
           if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
             setErroDoServidorNoNome(`${t(NOME_DE_AGENTE_EM_USO)} ${t(RASCUNHO_SALVO_NOME_NAO_MUDOU)}`);
             return;
@@ -800,8 +613,7 @@ export function AgentForm(props: Props) {
           return;
         }
         // A tela passa a saber, sem esperar o refresh, que o rascunho está
-        // salvo: Publicar acende e Salvar apaga agora (#3951). Só chega aqui com
-        // `res.ok` — falha não acende nada.
+        // salvo: Publicar acende e Salvar apaga agora (#3951).
         setSalvo({
           agentId: props.agent.id,
           versionId: res.data!.version_id,
@@ -861,8 +673,7 @@ export function AgentForm(props: Props) {
 
   function handleReset() {
     // "Descartar" volta para o que está SALVO — que, logo depois de um
-    // salvamento e antes do refresh, é o rascunho desta sessão e não a prop
-    // antiga do servidor.
+    // salvamento e antes do refresh, é o rascunho desta sessão e não a prop …
     setForm(salvoDaqui?.formulario ?? baseline);
   }
 
@@ -882,8 +693,7 @@ export function AgentForm(props: Props) {
     }
     if (pubN) {
       // O rascunho anterior à publicada não abre nem publica — mas some da tela
-      // sem explicação se ninguém o nomear, e aí o autor procura por um trabalho
-      // que acha ter perdido. Ele continua no Histórico.
+      // sem explicação se ninguém o nomear, e aí o autor procura por um trabalho …
       const obsoleta = props.draftObsoleto?.version_number;
       return (
         <Badge
@@ -901,8 +711,7 @@ export function AgentForm(props: Props) {
     }
     if (draftN) return <Badge variant="outline">{t("Draft")} v{draftN}</Badge>;
     // Sem rascunho e sem publicada: o formulário abriu da última versão que
-    // existiu (props.base), e não do texto padrão. Dizer isso é o que impede o
-    // autor de achar que o prompt sumiu — e de salvar por cima achando que não.
+    // existiu (props.base), e não do texto padrão.
     if (props.base) {
       return (
         <Badge variant="outline">
@@ -998,8 +807,7 @@ export function AgentForm(props: Props) {
             ["conversa", t("Talks with the client")],
             ["operacao", t("Organizes the system")],
             // O TERCEIRO PAPEL. O rótulo diz o que ele FAZ, como os outros dois:
-            // "Segurança" é o nosso nome; quem configura quer saber o que é
-            // conferido antes de a mensagem chegar ao cliente dele.
+            // "Segurança" é o nosso nome;
             ["seguranca", t("Checks before sending")],
           ] as const
         ).map(([id, rotulo]) => (
@@ -1396,8 +1204,7 @@ export function AgentForm(props: Props) {
                   onChange={(e) => {
                     const raw = e.target.value;
                     // Vazio = usa a env da instalação (campo null). A UI fala em
-                    // SEGUNDOS; o banco e o worker falam em ms (conversão aqui,
-                    // num ponto só). Teto de 60s no campo espelha o do worker.
+                    // SEGUNDOS;
                     patch({
                       inbound_debounce_ms:
                         raw === ""
@@ -1431,9 +1238,7 @@ export function AgentForm(props: Props) {
                   }
                   onChange={(e) => {
                     const raw = e.target.value;
-                    // Vazio = sem pausa (campo null). A UI fala em SEGUNDOS; o
-                    // banco e o worker falam em ms (conversão aqui, num ponto só).
-                    // Teto de 600s no campo espelha o da validação e do worker.
+                    // Vazio = sem pausa (campo null). A UI fala em SEGUNDOS;
                     patch({
                       reply_min_interval_ms:
                         raw === ""
@@ -1485,20 +1290,7 @@ export function AgentForm(props: Props) {
               onChange={(e) => patch({ system_prompt: e.target.value })}
               disabled={disabled}
               rows={12}
-              /**
-               * SEM `maxLength`, e é o conserto — não um esquecimento.
-               *
-               * O navegador aplica o atributo na COLAGEM, sem evento e sem
-               * aviso: o que passa do limite não entra no campo. Cinco versões
-               * de um agente em produção foram salvas com exatamente 19.999
-               * caracteres, a última cortada no meio de uma frase, e o aviso
-               * logo acima — "passaram de 20.000" — era inalcançável, porque o
-               * estado nunca podia exceder o teto que o atributo já impunha.
-               *
-               * Sem ele o texto inteiro entra, a validação dispara e o autor lê
-               * quanto precisa cortar. Limite que recusa é honesto; limite que
-               * corta em silêncio faz o autor publicar o que não escreveu.
-               */
+              /** SEM `maxLength`, e é o conserto — não um esquecimento. */
               spellCheck={false}
               className="font-mono text-xs"
               aria-invalid={!!validation.system_prompt}

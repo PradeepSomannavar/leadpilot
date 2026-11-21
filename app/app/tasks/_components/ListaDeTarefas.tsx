@@ -31,15 +31,12 @@ interface Props {
   aoApagar: (tarefa: Tarefa) => Promise<unknown>;
   /**
    * Mostrar de qual negócio é cada tarefa, com o atalho para ele. A tela de
-   * Tarefas mostra; o dossiê não — lá dentro todas são do mesmo negócio, e
-   * repetir o nome dele em cada linha só tomaria espaço.
+   * Tarefas mostra;
    */
   mostrarNegocio?: boolean;
   /**
    * O setor de cada responsável, para o chip da tarefa. Quem monta é a tela de
-   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado
-   * (doc 213). Ausente = sem chip: a lista do painel do inbox e a do dossiê não
-   * pedem setores a ninguém.
+   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado …
    */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
 }

@@ -3,53 +3,7 @@ import type { NextRequest } from "next/server";
 
 /**
  * POST /api/v1/team/users — cria a pessoa SEM convite, com senha provisória
- * gerada pelo servidor e troca obrigatória no primeiro acesso (#3876; decisão
- * do dono do produto, doc 310 alternativa A).
- *
- * ─── O buraco que isto fecha ────────────────────────────────────────────────
- *
- * Até aqui o produto só sabia CONVIDAR (`app/api/v1/team/invite/route.ts`): o
- * e-mail sai por SMTP, o convidado abre a caixa, clica no link e é ele quem
- * define a senha. Instalação sem SMTP, caixa inexistente ou convidado que não
- * recebe o link ficavam sem caminho nenhum — não havia como "criar a pessoa".
- *
- * ─── O que esta rota faz ────────────────────────────────────────────────────
- *
- * 0. Alcance (`podeCriarPessoaComSenha`): só o dono da instalação, ou o admin
- *    da empresa numa instalação de UMA empresa. Com várias empresas, o admin
- *    de empresa continua com o convite — a conta criada aqui é da instalação
- *    inteira. Limite de tentativas por organização antes de qualquer escrita.
- * 1. `admin.auth.admin.createUser` com a senha que o SERVIDOR gerou
- *    (`gerarSenhaProvisoria`), `email_confirm: true`
- *    (a conta nasce confirmada: quem provou quem é foi o administrador, e não
- *    há e-mail para confirmar) e `user_metadata.full_name`.
- * 2. Insere o vínculo em `user_organizations` com `senha_provisoria = true`.
- *    É essa coluna (migration 9380) que obriga a troca no primeiro acesso: o
- *    gate vive no servidor — `requireRole` recusa `/api/v1` e o layout de
- *    `/app` redireciona para `/trocar-senha`.
- * 3. Audita `member.created` (nunca com a senha) e devolve a senha UMA vez,
- *    com `Cache-Control: no-store`. Ela não fica guardada em lugar nenhum.
- *
- * ─── O que esta rota NÃO faz, de propósito ──────────────────────────────────
- *
- * - **Não envia e-mail.** É o ponto inteiro: nenhuma dependência de SMTP nem
- *   de caixa postal. Não há convite, `team_invites` não é tocada e o caminho de
- *   convite continua exatamente como está.
- * - **Não mexe em sessão.** Cria com service-role; a sessão de quem administra
- *   continua a mesma, e não existe caminho para a senha digitada virar login
- *   deste navegador. Refazer o login do admin com a senha do usuário novo
- *   falha, porque a senha pertence a outra conta.
- * - **Não reaproveita conta.** Trocar a senha de uma conta que já existe por
- *   esta porta seria tomar a conta de outra pessoa. Toda recusa da criação tem
- *   a MESMA resposta, qualquer que seja o motivo (`FALHA_AO_CRIAR`); o motivo
- *   real vai para o log e para a auditoria do dono da instalação. Para quem já
- *   usa a instalação, o caminho é o convite.
- *
- * ─── A senha em repouso e no log ────────────────────────────────────────────
- *
- * A senha nasce aqui, vai para o GoTrue e para a resposta desta requisição — e
- * só: não é logada, não entra em audit (metadata leva e-mail e papel, nunca a
- * senha). A troca no primeiro acesso é o que a tira de circulação.
+ * gerada pelo servidor e troca obrigatória no primeiro acesso (#3876;
  */
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
@@ -73,8 +27,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Limite de tentativas POR ORGANIZAÇÃO: criar gente é raro, e o teto tira o
- * custo zero de quem usaria a rota para varrer e-mails. Conta a tentativa, não
- * o sucesso — a recusa genérica também consome.
+ * custo zero de quem usaria a rota para varrer e-mails.
  */
 const TETO_POR_ORG = 10;
 const JANELA_SEGUNDOS = 3600;
@@ -148,9 +101,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   /**
    * Plano cheio: RECUSA antes de criar a conta — mesma régua e mesma frase do
-   * convite (spec cobrança §5, D-10). A trava definitiva continua no gatilho de
-   * assentos, que roda no INSERT do vínculo; esta leitura existe para não
-   * deixar uma conta de auth órfã quando a recusa é previsível.
+   * convite (spec cobrança §5, D-10).
    */
   const { data: members, error: membrosErr } = await admin
     .from("user_organizations")
@@ -182,9 +133,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const { data: criado, error: criaErr } = await admin.auth.admin.createUser({
     email,
     password: senha,
-    // Quem prova que a pessoa é quem diz ser é quem administra a empresa. Sem
-    // isto a conta nasceria pendente de um e-mail que, por definição, não vai
-    // sair — e o login recusaria "e-mail não confirmado".
+    // Quem prova que a pessoa é quem diz ser é quem administra a empresa.
     email_confirm: true,
     user_metadata: { full_name: input.full_name },
   });
@@ -234,10 +183,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (vinculoErr) {
     /**
      * COMPENSAÇÃO. A conta de auth já existe; sem o vínculo ela seria um login
-     * válido para um CRM onde a pessoa não é membro de nada — e ninguém
-     * conseguiria recriá-la (o e-mail passa a "já registrado"). Apagar é o que
-     * devolve a operação ao estado anterior. Falha do delete é registrada, não
-     * engole a resposta: o cliente precisa saber que NÃO deu certo.
+     * válido para um CRM onde a pessoa não é membro de nada — e ninguém …
      */
     const { error: desfazErr } = await admin.auth.admin.deleteUser(userId);
     if (desfazErr) {

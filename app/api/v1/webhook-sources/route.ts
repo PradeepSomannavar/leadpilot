@@ -2,18 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/webhook-sources — lista as entradas automáticas de contatos da org ativa.
  * POST /api/v1/webhook-sources — cria uma (gera path_token no server).
- *
- * `path_token` NÃO é segredo forte (é a identidade pública da URL, como o
- * webhook_path_token do WAHA) — diferente de api_tokens, ele volta no corpo de
- * GET/POST para a UI montar a URL de captação.
- *
- * `secret` é write-only na leitura: GET devolve só `has_secret` (padrão
- * api-tokens — o plaintext aparece apenas na resposta do POST/PATCH que o
- * definiu).
- *
- * ⚠️ A REGRA VIVE EM `lib/operacao/entradas-automaticas.ts`, compartilhada com o
- * agente de IA (BRIEFING §3, Decisão 4). Aqui só há transporte e a cifragem do
- * segredo, que depende do admin client e por isso fica na borda.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -77,8 +65,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Secret nunca é armazenado em claro (migration 0041): cifra via admin RPC
-  // (grant service_role). Sem a chave de cifra configurada, recusa em vez de
-  // degradar pra plaintext.
+  // (grant service_role).
   let secretEncrypted: string | null = null;
   if (parsed.data.secret) {
     secretEncrypted = await encryptWebhookSecret(createAdminClient(), parsed.data.secret);

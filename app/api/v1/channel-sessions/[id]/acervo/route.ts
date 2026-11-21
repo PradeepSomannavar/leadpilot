@@ -12,13 +12,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * A opção por conexão da #999: guardar (ou não) o acervo do histórico do número.
- *
- * Desligada por padrão — a chave ausente do `metadata` já responde `false`, que
- * é a decisão registrada na issue. Mesma porta de admin da tela de conexões, e
- * a escrita é em `channel_sessions.metadata`, sem migration.
- */
+/** A opção por conexão da #999: guardar (ou não) o acervo do histórico do número. */
 export async function GET(_req: NextRequest, { params }: Context): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", { requestId, resource: "channel_sessions", allowPlatformAdmin: "leitura" });
@@ -41,8 +35,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const parsed = z.object({ guardar_historico: z.boolean() }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Say whether this number's history should be kept.", 422, { requestId });
   // Grava e já tenta aplicar na sessão existente. Se o canal não responder, a
-  // opção segue salva e vale na próxima subida da sessão: escolha do operador
-  // não depende de o transporte estar de pé para ser lembrada.
+  // opção segue salva e vale na próxima subida da sessão:
   const salvo = await salvarAcervoDoCanal(createAdminClient(), auth.org.orgId, id, parsed.data.guardar_historico);
   if (!salvo) return fail("not_found", "Channel not found.", 404, { requestId });
   void audit({

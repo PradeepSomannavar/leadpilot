@@ -10,9 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Message } from "@/lib/types/messaging";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Status badge color
-// ---------------------------------------------------------------------------
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   pending: "secondary",
@@ -21,9 +19,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "outline" | "dest
   closed: "outline",
 };
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 interface Props {
   conversationId: string;
@@ -93,10 +89,7 @@ export function AdminThreadClient({ conversationId }: Props) {
             </p>
           ) : (
             // Sem `viewerUserId` de propósito: quem lê aqui é o super-admin da
-            // plataforma, olhando a conversa de OUTRA organização. Nenhuma
-            // mensagem é dele, então "Você" seria falso em todas — sem o id, o
-            // balão rotula "Atendente", que é o que o dado sustenta.
-            // A reação não é balão: vira marca no alvo, como no fio da Inbox.
+            // plataforma, olhando a conversa de OUTRA organização.
             fio.falas.map((msg) => (
               <MessageBubble key={msg.id} message={msg} reacoes={fio.reacoesPorAlvo.get(msg.id)} />
             ))

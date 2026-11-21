@@ -29,9 +29,7 @@ interface Props {
 
 /**
  * Campos editáveis da empresa (issue #1937). O backend já aceitava PATCH desde
- * o início — o que faltava era uma ação na tela. CNPJ entra aqui porque a
- * correção de edição também cobre o formato: o handler normaliza e devolve
- * com máscara.
+ * o início — o que faltava era uma ação na tela.
  */
 const CAMPOS = [
   "legal_name",

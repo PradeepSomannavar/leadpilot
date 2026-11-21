@@ -1,49 +1,4 @@
-/**
- * O PEDIDO QUE NINGUÉM DECIDIU LIBERA O HORÁRIO.
- *
- * Um tipo de agendamento com `requires_confirmation` cria o compromisso em
- * `pending`, e `pending` OCUPA o horário — medido: o slot some da lista de
- * livres e uma segunda marcação no mesmo horário é recusada com
- * `agenda_horario_indisponivel`. É a garantia que faz o modo "o cliente pede, uma
- * pessoa confirma" funcionar: entre o pedido e a conferência, ninguém mais leva
- * aquele horário.
- *
- * O que faltava é o outro lado dessa garantia. Sem expiração, **indecisão vira
- * horário travado para sempre**: o pedido que ninguém abriu segura a agenda por
- * semanas, e o efeito é indistinguível de agenda cheia — o próximo cliente ouve
- * "não tenho horário" por causa de um pedido abandonado.
- *
- * ═══ O PRAZO É EM HORAS, E NÃO "A VIRADA DO DIA" ═══
- *
- * A especificação de origem dizia "expira na virada do dia". Não segui, e o
- * motivo é medido: aquela regra vinha de duas migrations que **nunca foram
- * aplicadas** no sistema de origem — ela nunca rodou, então não há comportamento
- * a preservar, só uma escolha a fazer.
- *
- * E ela tem um defeito que só aparece no uso: um pedido feito às 23h expiraria
- * em uma hora, de madrugada, antes de qualquer pessoa acordar para decidir. O
- * prazo em horas trata todo pedido igual, independentemente da hora em que
- * chegou.
- *
- * `pending_expires_after_minutes` é por organização, com default de 24h — quem
- * confere a fila uma vez por dia não perde nada.
- *
- * ═══ O QUE ESTA ROTA NÃO FAZ ═══
- *
- * **Não fala com o cliente.** Expirar é operação interna: a pessoa pediu, não
- * confirmaram, e o horário voltou para a prateleira. Mandar "seu pedido
- * expirou" é uma decisão de produto diferente, e cara — seria a primeira
- * mensagem automática do sistema a dar má notícia.
- *
- * **Não fecha o caso.** O pedido do cliente vive em `agent_cases`, que é outra
- * coisa: quem confere continua vendo que alguém pediu horário, e pode remarcar.
- * O que expira é a RESERVA, não o pedido.
- *
- * **Não toca no que já foi decidido.** Só `pending`. `confirmed`, `cancelled`,
- * `completed` e `no_show` estão fora do filtro — e o `.eq("status","pending")`
- * do UPDATE é a segunda barreira, para o caso de alguém confirmar entre a
- * leitura e a escrita.
- */
+/** O PEDIDO QUE NINGUÉM DECIDIU LIBERA O HORÁRIO. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -76,8 +31,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const encaixes = await varrerOfertasVencidas(admin, { agora });
 
   // O prazo é POR ORGANIZAÇÃO, então a varredura não pode usar um corte único
-  // de `created_at` no SQL. Busca os pendentes de todas as orgs e aplica o prazo
-  // de cada uma — o volume é pequeno por construção (pendente é estado curto).
+  // de `created_at` no SQL.
   const { data, error } = await admin
     .from("calendar_appointments")
     .select("id, organization_id, created_at, starts_at")
@@ -136,9 +90,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // `.eq("status","pending")` de novo: se alguém confirmou entre a leitura e
-  // aqui, o UPDATE não alcança a linha — e é isso que se quer. Cancelar um
-  // compromisso que acabou de ser confirmado seria o pior desfecho possível
-  // desta rota.
+  // aqui, o UPDATE não alcança a linha — e é isso que se quer.
   const { data: efetivados, error: erroUpdate } = await admin
     .from("calendar_appointments")
     .update(patchDeExpiracao(agora))
@@ -165,8 +117,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não expirou nada NÃO é mutação e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `cron-audita-so-quando-ha-efeito.test.ts` varre o
-  // AST desta pasta atrás de `audit` incondicional.
+  // CLAUDE.md §Audit log, e `cron-audita-so-quando-ha-efeito.test.ts` varre o …
   if (quantos > 0) {
     await audit({
       action: "agenda.pendente_expirado",

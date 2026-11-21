@@ -1,10 +1,6 @@
 /**
  * PATCH /api/v1/settings/catalogo — liga ou desliga, para esta empresa, a
- * apresentação do catálogo pela IA (`settings.catalogo.apresentacao`) e o campo
- * Capacidade (`settings.catalogo.capacidade`, #3472). Grava só a chave enviada.
- * Quem lê é `capacidadesLigadas()`; desligar não apaga o que já foi cadastrado.
- *
- * Papel `admin`, o mesmo da tela que hospeda a chave (`/app/settings/tenant`).
+ * apresentação do catálogo pela IA (`settings.catalogo.apresentacao`) e o campo …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

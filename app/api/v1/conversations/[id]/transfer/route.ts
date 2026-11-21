@@ -1,13 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/transfer — reatribui a conversa a outro
- * atendente. Decisão G1-06d (spec 13 §5): transferência é IMEDIATA, sem etapa
- * de aceite do destino.
- *
- * G3-01: a mudança de dono acontece via rpc `fn_conversation_assign`
- * (migration 0031) — UPDATE de assigned_to_user_id + INSERT do evento
- * `reason='transfer'` em `conversation_assignment_events` na MESMA transação,
- * com `unread_count_for_assignee` re-zerado pro novo dono.
+ * atendente. Decisão G1-06d (spec 13 §5):
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -59,8 +53,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // Destino tem que ser membro ativo agent+ da MESMA org (a RLS de
-  // user_organizations só mostra o próprio membership a um agent — por isso o
-  // admin client, filtrado pela org resolvida acima).
+  // user_organizations só mostra o próprio membership a um agent — por isso o …
   if (isServiceRoleConfigured()) {
     const admin = createAdminClient();
     const { data: member, error: memberErr } = await admin
@@ -81,9 +74,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // #3642 (doc 237, 2-A): o número em que a conversa estava ANTES da troca, para a
-  // auditoria registrar o antigo e o novo — a RPC devolve só a linha depois.
-  // Leitura pelo cliente da SESSÃO: é a mesma conversa que a RPC vai alcançar.
-  // Se falhar, a transferência segue e a auditoria só não leva o par.
+  // auditoria registrar o antigo e o novo — a RPC devolve só a linha depois. …
   const { data: antes } = await supabase
     .from("conversations")
     .select("channel_session_id")
@@ -112,9 +103,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const conv = row as unknown as Conversation;
 
   // #4019: o negócio ABERTO do contato já acompanhou o dono novo DENTRO da
-  // `fn_conversation_assign`, na mesma transação da troca da conversa (migration
-  // 9208), dentro da permissão de quem clicou. A régua não mora mais nesta rota:
-  // se ela vivesse aqui, o MCP e a chamada direta da RPC não a teriam.
+  // `fn_conversation_assign`, na mesma transação da troca da conversa (migration …
   await audit({
     action: "conversation.transferred",
     actorUserId: user.id,
@@ -147,17 +136,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       if (emitErr) console.error("[conversation.transfer] emit_event failed", emitErr.message);
     });
 
-  // O motivo que a pessoa escreveu ao transferir chega à TELA por aqui. Antes ele
-  // ia só para `metadata` do audit log, cuja policy exige `admin` — ou seja,
-  // sumia justamente para quem vai continuar o atendimento. O `reason` da
-  // atividade é coberto pela cascata de anonimização da LGPD, que é o que
-  // permite texto escrito por humano sobre um cliente morar ali.
-  //
-  // #3732: e a troca de número entra na MESMA linha. O #3658 gravava o par
-  // antigo/novo só na auditoria da rota — o histórico da conversa, que é onde
-  // quem atende olha, não dizia nada. Quando o número muda, a linha diz por qual
-  // número a conversa continua, com o nome de quem atende; o par vai no payload
-  // para a auditoria da atividade não depender de cruzar tabela.
+  // O motivo que a pessoa escreveu ao transferir chega à TELA por aqui.
   const trocouDeNumero =
     numeroAnterior !== undefined && numeroAnterior !== conv.channel_session_id;
   const continuacao = trocouDeNumero
@@ -196,13 +175,7 @@ const previaSchema = z.object({ to_user_id: z.string().uuid() });
 
 /**
  * GET /api/v1/conversations/[id]/transfer?to_user_id=<uuid> — o aviso do diálogo
- * de Transferir (#3642, doc 237, escolha 2-A): por qual número a conversa vai
- * continuar se for transferida para essa pessoa. `numero: null` = ela fica no
- * número em que está.
- *
- * A resposta vem da MESMA função que a troca aplica
- * (`fn_numero_da_transferencia`, migration 9039) — o aviso nunca diz um número
- * enquanto a transferência grava outro. Só leitura: nada muda aqui.
+ * de Transferir (#3642, doc 237, escolha 2-A):
  */
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
@@ -233,11 +206,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!isServiceRoleConfigured()) return ok({ numero: null, negocio: null }, { requestId });
 
   // #4312: a prévia do NEGÓCIO aberto — se ele acompanha a transferência e, se
-  // não acompanha, com quem ele fica. Vem pela SESSÃO de quem pergunta, e não
-  // pelo admin: a resposta depende da permissão dele (o dono do card entrega o
-  // que é dele; quem não é dono não leva). A regra é a da própria
-  // `fn_conversation_assign`, na mesma função — o aviso e o efeito não divergem,
-  // como já vale para o número.
+  // não acompanha, com quem ele fica.
   const { data: previaNegocio, error: erroNegocio } = await supabase.rpc(
     "fn_previa_do_negocio_na_transferencia",
     {
@@ -251,8 +220,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     previaNegocio as Array<{ tem_negocio: boolean; leva: boolean; dono_user_id: string | null }> | null
   )?.[0];
   // `null` quando o contato não tem exatamente um negócio aberto (zero, ou mais
-  // de um — que a transferência também não toca): sem nada a dizer, o diálogo
-  // não diz nada.
+  // de um — que a transferência também não toca):
   const negocio =
     linhaNegocio?.tem_negocio === true
       ? { leva: linhaNegocio.leva, dono_user_id: linhaNegocio.dono_user_id }

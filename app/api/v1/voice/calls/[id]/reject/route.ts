@@ -1,12 +1,4 @@
-/**
- * POST /api/v1/voice/calls/[id]/reject — recusa uma chamada recebida (§5.2).
- *
- * WaCalls: recusa no binário upstream. SIP: encerra a linha como `declined`, e
- * o worker de voz derruba o canal quando o AudioSocket conectar
- * (`lib/voip/recusar-chamada-sip.ts`). A escolha é pelo `provider` da linha
- * ANTES de exigir o WaCalls: instalação só com telefonia SIP não tem WaCalls, e
- * a rota respondia 503/404 a toda recusa.
- */
+/** POST /api/v1/voice/calls/[id]/reject — recusa uma chamada recebida (§5.2). */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";

@@ -1,8 +1,6 @@
 /**
  * PATCH /api/v1/admin/cobranca/regua — a única escritora de
- * `COBRANCA_TOLERANCIA_DIAS` (spec da cobrança do revendedor §7g, §10, D-5).
- * De 5 a 30 dias inteiros: abaixo de 5, quem paga boleto na sexta seria
- * suspenso na segunda; a régua também tem o piso no código.
+ * `COBRANCA_TOLERANCIA_DIAS` (spec da cobrança do revendedor §7g, §10, D-5). …
  */
 import { randomUUID } from "node:crypto";
 

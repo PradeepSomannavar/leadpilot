@@ -2,9 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { carteiraDoContato } from "@/lib/carteira/dono";
 import { MOTIVO_DA_RECUSA, recusaNegocioNaCarteiraDeOutro } from "@/lib/carteira/negocio-novo";
 import { traduzir } from "@/lib/i18n/dicionario";
-/**
- * POST /api/v1/leads — create lead (handler em ./_handler.ts).
- */
+/** POST /api/v1/leads — create lead (handler em ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -49,21 +47,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  // ─── NO "SÓ OS SEUS", O QUE O ATENDENTE CRIA É DELE (issue #2547) ──────────
-  //
   // Em `visibility_mode = 'own'` a policy de `crm_leads` só deixa o Atendente
-  // gravar o negócio que ele enxergaria depois — o que tem ELE de responsável.
-  // O "Novo Lead" não manda responsável, então a criação era recusada (500, e
-  // 403 explicado desde o #2556). Decisão do mantenedor (opção A): sem
-  // responsável no corpo, o responsável é o próprio Atendente. Ele passa pela
-  // mesma régua de atribuição de quem manda o campo (`ownerPatchOrThrow`:
-  // membro ativo, `owner_kind`, `assigned_at`).
-  //
-  // Só quando o corpo NÃO menciona dono: `owner_user_id: null` explícito ou um
-  // colega de responsável continuam sendo pedidos que a regra recusa (403).
-  // Gerente e admin enxergam a organização inteira e criam como sempre. O modo
-  // vem da org do cookie validado, nunca do corpo — admin client, como em
-  // `app/app/layout.tsx`.
+  // gravar o negócio que ele enxergaria depois — o que tem ELE de responsável. …
   if (
     activeOrg.role === "agent" &&
     input.owner_user_id === undefined &&
@@ -78,9 +63,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .eq("id", activeOrg.orgId)
       .maybeSingle();
     // Leitura do modo falhou: segue SEM o padrão e registra. Seguir não amplia
-    // acesso (a RLS de `crm_leads` lê o mesmo modo e decide); derrubar a criação
-    // criaria uma falha nova nos modos em que ela daria certo — as leituras
-    // vizinhas deste fluxo (moeda, origem) também degradam em vez de falhar.
+    // acesso (a RLS de `crm_leads` lê o mesmo modo e decide);
     if (orgErr) {
       logger.error("leads.create: leitura do modo de visibilidade falhou; segue sem responsável padrão", {
         requestId,
@@ -90,21 +73,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     const modo = (orgRow?.settings as { visibility_mode?: VisibilityMode } | null)?.visibility_mode;
     // `modo === "own"` estava escrito à mão aqui, na tela do Inbox e no catálogo
-    // de recursos — três cópias da MESMA pergunta. Agora ela é um predicado só
-    // (`somenteOProprio`), e a #3479 é o que acontece quando uma das cópias fica
-    // para trás: no negócio o criador vira responsável, na conversa não.
+    // de recursos — três cópias da MESMA pergunta.
     if (somenteOProprio(modo)) {
-      // ─── CARTEIRA DE OUTRO VENDEDOR (issue #2591, regra 4) ─────────────────
-      //
       // O padrão do #2547 acima dá o negócio a quem o criou — mas isso só é
-      // justo enquanto ninguém é o DONO do cliente. Com o contato na carteira
-      // de outro vendedor, o que o Atendente acabou de fazer foi riscar um
-      // cliente do colega sem ninguém avisar. A issue decide: com carteira de
-      // outro vendedor o negócio recusa com o motivo (403 explicado, molde do
-      // #2556) em vez de nascer silenciosamente no nome errado.
-      //
-      // O dono que NÃO conta (viewer, revogado, de outra org) passa como
-      // `donoDaCarteira: null` — aí nada muda, que é o padrão.
+      // justo enquanto ninguém é o DONO do cliente.
       const carteira = await carteiraDoContato(admin, activeOrg.orgId, input.contact_id);
       if (
         recusaNegocioNaCarteiraDeOutro({
@@ -123,16 +95,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ─── AVISO DE NEGÓCIO ABERTO DUPLICADO (issue #1751) ───────────────────────
-  //
   // Antes do INSERT, porque o aviso descreve o mundo em que a pessoa pediu a
   // criação — consultado depois, o negócio NOVO entraria na própria contagem.
-  //
-  // A consulta nunca recusa: a migration 0256 decidiu que um cliente PODE ter
-  // dois negócios abertos, então o segundo nasce e a resposta traz
-  // `meta.avisos: ["negocio_aberto_existente"]` com o negócio que já existe,
-  // para a tela mostrar o aviso com link. Sem contato não há o que perguntar —
-  // lead órfão é caminho legítimo (#852).
   const negocioExistente = input.contact_id
     ? await negocioAbertoExistente(supabase, {
         organizationId: activeOrg.orgId,

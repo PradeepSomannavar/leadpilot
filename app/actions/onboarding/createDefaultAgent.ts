@@ -19,20 +19,7 @@ import {
   OnboardingError,
 } from "./_shared";
 
-/**
- * O jeito de falar do funcionário.
- *
- * Os corpos diziam "loja online" e "e-commerce" em dois dos três — num produto
- * que se declara multi-nicho por escrito, e cuja maioria de adopters roda em
- * clínica, imobiliária e infoproduto. Uma clínica terminava o onboarding com um
- * atendente que se apresentava como sendo de uma loja virtual.
- *
- * Recebem o nome do negócio E o ramo: um funcionário que sabe onde trabalha é o
- * mínimo que se espera de alguém contratado, e saber o QUE o lugar faz é a
- * diferença entre "Olá, como posso ajudar?" e uma primeira frase que já mostra
- * que ele entendeu onde está. O ramo é o que o dono respondeu no primeiro passo;
- * quem não respondeu recebe a versão sem ele, e não uma inventada.
- */
+/** O jeito de falar do funcionário. */
 function ondeTrabalha(negocio: string, oQueFaz: string | undefined): string {
   return oQueFaz ? `${negocio}, which is: ${oQueFaz}` : negocio;
 }
@@ -55,42 +42,23 @@ interface AgenteDoOnboarding {
 /**
  * O que aconteceu com a 1ª versão — e por que "não há canal" e "não deu para
  * saber" são desfechos SEPARADOS.
- *
- * `no_channel` é um estado CONHECIDO do produto: quem pulou o WhatsApp não tem
- * número, a versão exige `channel_session_id`, e o agente fica rascunho de
- * propósito (a lista de agentes já mostra "Rascunho"). `failed` é o estado
- * DESCONHECIDO: a consulta não respondeu, então não se sabe se há canal.
- * Colapsar os dois no mesmo `return` seria engolir erro — e engolir erro aqui
- * significa terminar o onboarding com um agente mudo sem ninguém saber por quê.
  */
 
 export type CreateAgentResult =
   /**
    * O agente existe. `publish_error` presente = ficou RASCUNHO porque não deu
-   * para decidir a publicação; ausente = publicado (ou rascunho deliberado por
-   * ainda não haver número, caso em que o wizard já seguiu com um `redirect`).
-   *
-   * Mesmo contrato do passo de convites, que também recusa redirecionar quando
-   * a parte que podia falhar falhou (`sendOnboardingInvites` → `undelivered`):
-   * avançar calado seria a UI mentindo sobre o que o servidor conseguiu fazer.
+   * para decidir a publicação;
    */
   /**
    * `publish_blocked_by` diz à tela QUAL causa explicar. Sem ele, o alerta
-   * afirmava sempre a causa do canal ("não consegui ler os números de
-   * WhatsApp") — e afirmar a causa errada é pior que não afirmar nenhuma:
-   * manda a pessoa consertar o que não está quebrado.
+   * afirmava sempre a causa do canal ("não consegui ler os números de …
    */
   | {
       ok: true;
       agent_id: string;
       publish_error?: string;
       publish_blocked_by?: "canal" | "modelo" | "chave";
-      /**
-       * Provedor cuja chave colada no wizard ainda não foi confirmada. Só
-       * aparece quando `publish_blocked_by` é "chave" e existe chave gravada
-       * esperando validação — é o que permite à tela dizer "espere um instante"
-       * em vez de "cole uma chave" para quem acabou de colar a sua (#1007).
-       */
+      /** Provedor cuja chave colada no wizard ainda não foi confirmada. */
       chave_em_verificacao?: string;
       provider?: string;
       /** Catálogo vazio e catálogo sem modelo que sirva pedem conselhos opostos. */
@@ -132,8 +100,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   const admin = createAdminClient();
 
   // O ramo que o dono escreveu no primeiro passo. Falha de leitura NÃO derruba o
-  // passo: o funcionário nasce sem essa frase, que é degradação honesta — o
-  // contrário seria travar a contratação por causa de um adjetivo.
+  // passo:
   let oQueFaz: string | undefined;
   try {
     const { state } = await loadOnboardingState(ctx.orgId);
@@ -145,17 +112,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   const systemPrompt = PROMPT_BODIES[input.prompt_template](ondeTrabalha(ctx.orgName, oQueFaz));
 
   // O agente padrão do onboarding é UM por organização, e o banco já garante
-  // isso: `ai_agents_one_default_per_org` é índice único parcial em
-  // (organization_id) where is_default. Nenhum outro caminho do produto grava
-  // `is_default = true` (todos os outros INSERTs em `ai_agents` gravam false),
-  // então "o default desta org" É "o agente que este passo criou" — chave de
-  // reaproveitamento que não depende de nenhuma escrita anterior ter dado certo.
-  //
-  // O código antes fazia o oposto: rebaixava o default existente e inseria
-  // outro. Enquanto o passo só terminava em redirect isso nunca aparecia; agora
-  // que uma falha na publicação devolve o usuário para esta tela, o segundo
-  // clique criaria um "Atendente IA" órfão por clique — todos invisíveis para o
-  // runtime, e nenhum deles o padrão. Repetir o passo tem que ser inofensivo.
+  // isso:
   const { data: reaproveitado, error: reuseErr } = await admin
     .from("ai_agents")
     .update({ name: input.name, system_prompt: systemPrompt, is_active: true })
@@ -177,19 +134,6 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
         name: input.name,
         system_prompt: systemPrompt,
         // `mcp_agent`, e não o `rag_bot` que o banco tem como padrão.
-        //
-        // O default do banco é de quando o produto só tinha o formato antigo, e o
-        // onboarding nunca escrevia este campo. O resultado: o funcionário que a
-        // pessoa acabava de montar abria no EDITOR LEGADO — "Temperature",
-        // "Top K", "Similarity threshold" — e as capacidades que ele recebeu
-        // ligadas (mexer no contato, no negócio, no funil) ficavam invisíveis
-        // para o dono. Funcionavam no runtime e não tinham superfície de
-        // configuração, que é o invariante 6 do Sistema Vivo quebrado.
-        //
-        // O que travava a virada era o editor novo exigir `credential_id`, e
-        // instalação pelo kit não ter nenhuma linha em `ai_provider_credentials`.
-        // Isso foi resolvido: a versão aceita `credential_id: null` (= a chave da
-        // instalação) e o seletor oferece essa opção.
         kind: "mcp_agent",
         is_default: true,
         is_active: true,
@@ -205,12 +149,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   }
 
   // As regras da casa valem para QUALQUER agente da organização, então vão para
-  // a memória da org — o mesmo lugar que a tela de Memória edita depois — e não
-  // para o prompt deste agente. Enfiá-las no prompt faria a segunda contratação
-  // nascer sem elas.
-  //
-  // Falha aqui NÃO derruba o passo: o agente já existe e o treinamento
-  // principal aconteceu. Some do caminho crítico e vira aviso.
+  // a memória da org — o mesmo lugar que a tela de Memória edita depois — e não …
   let regrasNaoSalvas: string | null = null;
   if (input.regras_da_casa) {
     const pub = await publicarMemoriaDaOrg(admin, ctx.orgId, ctx.userId, input.regras_da_casa);
@@ -220,9 +159,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   const publicacao = await publishFirstVersion(admin, ctx.orgId, agent, systemPrompt, ctx.userId);
 
   // Estado, audit e evento saem em QUALQUER desfecho da publicação: o agente
-  // existe, e o passo do onboarding é "configurar IA", não "publicar". Deixar
-  // de gravá-los por causa da versão era o que fazia o wizard esquecer um passo
-  // que na verdade aconteceu.
+  // existe, e o passo do onboarding é "configurar IA", não "publicar".
   try {
     await patchOnboardingState(ctx.orgId, {
       ai: { agent_id: agent.id, prompt_template: input.prompt_template },
@@ -257,9 +194,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   });
 
   // Não deu para SABER se há canal: não publica (falha fechado na ação) e não
-  // avança (falha aberto na informação) — a tela explica e oferece seguir. Um
-  // redirect aqui deixaria como única pista um badge "Rascunho" numa tela que a
-  // pessoa ainda não viu.
+  // avança (falha aberto na informação) — a tela explica e oferece seguir.
   if (!publicacao.published && publicacao.reason === "failed") {
     return {
       ok: true,
@@ -271,11 +206,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   }
 
   // Mesma postura, outra causa: o provedor escolhido na instalação ainda não
-  // tem modelo no catálogo desta instalação (o da OpenRouter só chega no cron
-  // diário). Avançar calado deixaria a pessoa achar que o funcionário está no
-  // ar — e ele não responde uma única mensagem.
-  // Sem chave utilizável: o agente fica rascunho e a tela explica. Avançar
-  // calado deixaria a pessoa achar que o funcionário está no ar.
+  // tem modelo no catálogo desta instalação (o da OpenRouter só chega no cron …
   if (!publicacao.published && publicacao.reason === "sem_chave") {
     return {
       ok: true,
@@ -303,8 +234,7 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
   }
 
   // Publicou o agente, mas as regras da casa não foram gravadas. O passo
-  // aconteceu; o que a pessoa escreveu, não. Redirecionar calado apagaria da
-  // tela o único lugar onde esse texto existia.
+  // aconteceu; o que a pessoa escreveu, não.
   if (regrasNaoSalvas) {
     return { ok: true, agent_id: agent.id, regras_nao_salvas: regrasNaoSalvas };
   }

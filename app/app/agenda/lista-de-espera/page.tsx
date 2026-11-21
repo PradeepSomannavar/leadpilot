@@ -12,8 +12,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * LISTA DE ESPERA — módulo opcional (ADR-0002, doc 208). Sem o módulo instalado a
- * tela não existe. Quem gerencia escolhe os prazos e liga o recurso aqui; a equipe
- * inscreve quem aceitou ser avisado e registra a resposta à oferta.
+ * tela não existe. Quem gerencia escolhe os prazos e liga o recurso aqui;
  */
 export default async function Page() {
   const user = await requireAuth();

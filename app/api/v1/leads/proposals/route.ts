@@ -1,24 +1,4 @@
-/**
- * GET /api/v1/leads/proposals — as próximas ações da IA, em lista.
- *
- * POR QUE ESTA ROTA EXISTE: até aqui, uma proposta só era visível para quem
- * abrisse o board e olhasse card por card. Se o vendedor não passasse naquela
- * coluna, a sugestão ficava parada — a morte silenciosa que este épico existe
- * para matar, acontecendo dentro do próprio mecanismo anti-morte.
- *
- * E estava invertido: a proposta AMBÍGUA já tinha lista (vai para a caixa de
- * avisos), e a proposta NORMAL não tinha nenhuma. O caso problemático era mais
- * visível que o caso comum.
- *
- * ⚠️ ROTEAMENTO PELA MESMA FUNÇÃO DO BOARD (`roteiaProximasAcoes`), de
- * propósito. Uma segunda regra de "de qual negócio é esta proposta" divergiria
- * da primeira no primeiro ajuste, e a divergência apareceria como "a lista
- * mostra uma proposta que o card não mostra" — indistinguível de bug de cache
- * para quem reporta.
- *
- * Tenancy: client de sessão (RLS), nunca admin. A lista é o que ESTE usuário
- * pode ver.
- */
+/** GET /api/v1/leads/proposals — as próximas ações da IA, em lista. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -97,9 +77,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   );
 
   // As ambíguas NÃO entram nesta lista: elas já viram item na caixa de avisos,
-  // e repetir aqui faria o mesmo caso pedir duas ações em dois lugares. Lá a
-  // pergunta é "de qual negócio é?"; aqui é "aprova ou não?" — perguntas
-  // diferentes, telas diferentes.
+  // e repetir aqui faria o mesmo caso pedir duas ações em dois lugares.
   const leadIds = [...porLead.keys()];
   const pendentes: PropostaPendente[] = [];
 
@@ -134,11 +112,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     pendentes.sort((a, b) => a.proposed_at.localeCompare(b.proposed_at));
   }
 
-  // ── DECIDIDAS ────────────────────────────────────────────────────────────
-  //
   // O histórico é o que PROVA que recusar virou registro. Sem ele, a aba
-  // mostraria só o que falta decidir e a recusa continuaria parecendo ausência
-  // de decisão — que é exatamente o defeito que a wave 4 consertou.
+  // mostraria só o que falta decidir e a recusa continuaria parecendo ausência …
   const { data: decididas, error: decErr } = await supabase
     .from("crm_lead_activities")
     .select("id, lead_id, type, payload, performed_at, performed_by_user_id, crm_leads(title)")
@@ -159,13 +134,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }>;
 
   // NOME DE QUEM DECIDIU vem do metadata do Auth — não existe tabela
-  // `profiles` neste schema, e a rota de equipe (`/api/v1/team`) resolve pelo
-  // mesmo caminho. Buscar por IDs DISTINTOS: 50 decisões da mesma pessoa custam
-  // uma chamada, não cinquenta.
-  //
-  // Sem service role (ou usuário apagado) a linha fica com "—" e continua
-  // honesta: a decisão aconteceu e o registro dela não depende de o autor ainda
-  // existir. Perder o nome não pode virar perder a decisão.
+  // `profiles` neste schema, e a rota de equipe (`/api/v1/team`) resolve pelo …
   const userIds = [
     ...new Set(linhas.map((d) => d.performed_by_user_id).filter((u): u is string => !!u)),
   ];

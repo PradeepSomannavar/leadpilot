@@ -7,18 +7,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * "Ver ele atender" — o passo que faltava no fim do wizard.
- *
- * O onboarding terminava com um botão "Ir para o Inbox" que entregava a pessoa
- * numa caixa vazia dizendo "Sem conversas por aqui". Ela tinha acabado de montar
- * um funcionário e nunca o vira fazer nada. Se algo estivesse errado — chave sem
- * saldo, modelo que não responde — ela só descobriria quando um cliente de
- * verdade escrevesse.
- *
- * Aqui o ensaio roda o runtime real com `is_dry_run=true`: nada é enviado pelo
- * WhatsApp, nenhuma conversa é criada, nenhum contato é tocado.
- */
+/** "Ver ele atender" — o passo que faltava no fim do wizard. */
 export default async function TestarPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

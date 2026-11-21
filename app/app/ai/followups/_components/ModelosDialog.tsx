@@ -33,21 +33,7 @@ import {
 } from "@/lib/followup/modelos";
 import { Clock, PaperPlaneTilt } from "@/lib/ui/icons";
 
-/**
- * A GALERIA DE MODELOS — a porta pela qual uma clínica sai do zero.
- *
- * ⚠️ O CATÁLOGO É IMPORTADO, NÃO BUSCADO. Ele é dado estático do produto (os
- * mesmos textos para toda instalação) e cabe no bundle; uma rota `GET /modelos`
- * seria um segundo contrato sobre o mesmo dado, que divergiria do primeiro no
- * dia em que alguém mudasse um prazo. Quem grava continua sendo a rota — a tela
- * manda o `model_id`, nunca o grafo.
- *
- * ⚠️ O QUE ACONTECE DEPOIS DE INSTALAR ESTÁ ESCRITO NA TELA, e não é enfeite: o
- * fluxo nasce RASCUNHO e um gatilho automático só dispara se um agente
- * PUBLICADO arma o ponteiro (`agent-followup-gate.ts`). Sem essa linha, a
- * pessoa instala, vê o fluxo na lista e espera mensagens que nunca saem — fluxo
- * com cara de vivo, que é o desfecho que este produto persegue em toda parte.
- */
+/** A GALERIA DE MODELOS — a porta pela qual uma clínica sai do zero. */
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;

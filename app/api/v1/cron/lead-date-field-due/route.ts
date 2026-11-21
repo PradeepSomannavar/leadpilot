@@ -1,59 +1,4 @@
-/**
- * A DATA DO FUNIL AVISA QUANDO FALTAM N DIAS (issue #989) — a varredura.
- *
- * O gatilho "quando faltarem N dias para uma data do funil" não tem
- * acontecimento: a data mora no `custom_fields` do negócio e o dia em que ela
- * chega passa em silêncio. Quem percebe é o relógio — este cron. Ele existe
- * para transformar a data em ACONTECIMENTO (`lead.date_field_due` no
- * `event_log`), e quem decide o que fazer com ele é a automação que a
- * organização configurar: as ações (etiqueta, WhatsApp, mover o card) já vivem
- * no motor de regras.
- *
- * ═══ SÓ AS ORGANIZAÇÕES QUE PEDIRAM ═══
- *
- * A varredura começa pelas REGRAS, não pelos negócios. Sem isso, toda
- * instalação pagaria a varredura do `custom_fields` todo dia para ninguém
- * ouvir — evento sem consumer é linha no `event_log` de quem não usa a
- * automação. O recorte é o MESMO do aniversário (`contact-birthdays`): só
- * entram as organizações com regra ATIVA deste gatilho.
- *
- * ═══ A HORA É LOCAL ═══
- *
- * "Hoje" depende do fuso da organização. Um cron que decidisse pelo UTC
- * avisaria no dia errado metade do mundo. A varredura roda de hora em hora e só
- * age na organização cujo relógio de parede marca `HORA_DA_VARREDURA` — uma
- * regra só resolve o dia certo e uma hora decente para mandar mensagem.
- *
- * ═══ UMA VEZ POR NEGÓCIO, POR REGRA ═══
- *
- * A trava vive no `event_log` (o par `regra:negócio`, em `payload.rule_id` +
- * `entity_id`), e NÃO tem janela de tempo — de propósito. O dia inteiro é o
- * mesmo dia, e sem trava a mensagem do ateliê sairia tantas vezes quantas a
- * varredura rodasse; com uma janela de horas, a segunda cobrança de um negócio
- * antigo (a de 60 dias DEPOIS do casamento) ficaria de fora. A consequência
- * mudou na #1540: a chave passou a levar o VALOR da data
- * (`regra:negócio:valor`), então **mudar a data rearma o aviso** — remarcou o
- * casamento, a cobrança de 60 dias depois dele volta a existir. O que NÃO
- * rearma é trocar só o formato do campo (`01/05/2026` → `2026-05-01` é a mesma
- * data) e voltar à data já avisada: por aquele valor a regra já cumpriu o papel.
- *
- * ═══ O EVENTO É DIRIGIDO A UMA REGRA ═══
- *
- * Duas regras do mesmo gatilho com `dias` diferentes são o caso que manda no
- * desenho (240 dias antes do casamento, 60 depois dele). O motor casa regra por
- * `event_type`, então um evento que não dissesse PARA QUAL regra vale acordaria
- * as duas: a confirmação de entrega sairia junto com o aviso de 240 dias. Por
- * isso o payload leva `rule_id` — e `lib/automation/engine.ts` o respeita.
- *
- * ═══ O QUE NÃO FOI MEDIDO ═══
- *
- * O custo de varrer o `custom_fields` numa base grande. Não há índice para o
- * caminho `custom_fields->>campo` (nenhum campo do funil tem), e o recorte por
- * `pipeline_id` é o que segura o trabalho. O `or` do PostgREST estreita o
- * conjunto pelas duas formas que o produto grava (ISO e `dd/mm/aaaa`) e o
- * filtro de verdade é o TypeScript (`casaNaData`), mas o plano de execução numa
- * tabela de milhões de linhas não foi exercitado.
- */
+/** A DATA DO FUNIL AVISA QUANDO FALTAM N DIAS (issue #989) — a varredura. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -208,9 +153,6 @@ async function handle(req: NextRequest): Promise<Response> {
       examinados += casam.length;
 
       // Quem já disparou ESTA regra COM ESTE VALOR não dispara de novo (#1540):
-      // a mesma data continua valendo um aviso, e uma data MOVIDA rearma o
-      // par (regra, negócio). Sem o valor na chave a trava era para sempre —
-      // remarcou o casamento, a cobrança de 60 dias depois dele nunca saía.
       const jaEmitidos = new Set<string>();
       for (let i = 0; i < casam.length; i += TAMANHO_DO_LOTE) {
         const lote = casam.slice(i, i + TAMANHO_DO_LOTE).map((l) => l.id as string);
@@ -226,9 +168,7 @@ async function handle(req: NextRequest): Promise<Response> {
           const leadId = anterior.entity_id as string;
           if (valor === undefined || valor === null) {
             // Linha anterior à #1540: sem valor não há como rearmar, e DESERDIR
-            // a trava antiga reemitiria o aviso de todo par já avisado no
-            // primeiro deploy. A regra antiga continua valendo para quem já
-            // disparou; o rearme vale para o que disparar daqui pra frente.
+            // a trava antiga reemitiria o aviso de todo par já avisado no …
             jaEmitidos.add(chaveDeDisparo(regra.id, leadId));
             continue;
           }
@@ -292,8 +232,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não emitiu nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`
-  // varre o AST de toda rota deste diretório atrás de `audit` incondicional.
+  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (emitidos > 0) {
     await audit({
       action: "lead.data_do_funil_emitida",

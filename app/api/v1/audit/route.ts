@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/audit — list audit log entries for the active organization.
- *
- * Auth: cookie session, role manager+ (or platform admin).
- * Filters: actor_id, action (substring), resource_type, from, to, cursor, limit.
- * Pagination: keyset over (created_at DESC, id DESC).
- */
+/** GET /api/v1/audit — list audit log entries for the active organization. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

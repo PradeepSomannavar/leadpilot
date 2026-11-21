@@ -11,31 +11,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * GET /api/v1/metrics/satisfacao — a MÉDIA e a CONTAGEM da pesquisa de
  * satisfação (#4023), por período.
- *
- * ## Quem vê
- *
- * Piso `manager`, igual a `/metrics/lost` e `/metrics/atrito`: nota de
- * atendimento é régua de gestão, e a issue é explícita — "média e contagem
- * visíveis para quem gerencia [...] NUNCA por conversa individual para quem não
- * gerencia". A policy de leitura de `satisfacao_do_atendimento` diz o mesmo no
- * banco, então um `agent` que peça a tabela pelo PostgREST casa zero linhas.
- *
- * ## O que volta
- *
- * `media` é `null` quando não há NENHUMA nota respondida no período — nunca 0.
- * "Não medido" e "nota zero" são coisas diferentes, e a tela mostra "—" para a
- * primeira (mesma doutrina de `/metrics/atrito`).
- *
- * `sem_nota` conta pedidos cuja janela venceu sem resposta. Eles NÃO entram na
- * média: silêncio não é nota baixa. A varredura de vencidos roda aqui, antes da
- * leitura — um pedido de ontem não pode ficar `aguardando` para sempre e sumir
- * da conta de quem olha o número.
- *
- * ## Por que a superfície é esta
- *
- * Porque `/metrics` já é a tela de números da operação e `requireRole("manager")`
- * já é o piso dela. Criar dashboard novo para duas colunas seria mais uma tela
- * para manter sem número novo nenhum.
  */
 
 export const dynamic = "force-dynamic";

@@ -1,12 +1,6 @@
 /**
  * GET /api/v1/voip/trunk — configuração do trunk SIP da org ativa (manager+),
- *                           via view segura (nunca expõe a senha cifrada).
- * PUT /api/v1/voip/trunk — cria ou atualiza (admin). Uma linha por
- *                           organização (upsert em organization_id).
- *
- * Aplicar no Asterisk (asterisk/pjsip.conf) continua MANUAL nesta fase — ver
- * migration 0349. `password` no body é opcional numa atualização (mantém a
- * senha já cifrada se omitida), obrigatório na primeira vez.
+ * via view segura (nunca expõe a senha cifrada). …
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
@@ -52,10 +46,7 @@ export async function GET(): Promise<Response> {
 
 export async function PUT(req: NextRequest): Promise<Response> {
   // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
+  // client de service role:
   const acompanhamentoNegado = await requireSupportWrite();
   if (acompanhamentoNegado) return acompanhamentoNegado;
 

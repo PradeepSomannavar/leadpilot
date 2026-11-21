@@ -1,18 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/next-action
- *
- * O humano decide sobre a próxima ação que o agente propôs: `approve` ou
- * `dismiss`. Os DOIS geram atividade — a recusa é sinal, não ausência de sinal.
- * "O humano viu e disse não" é o que impede o agente de repropor o mesmo; sem
- * registro, a IA insiste no que já foi negado.
- *
- * A trava de autorização compara o TEXTO, não o `updated_at`. Entre o render e
- * o clique, o agente pode reescrever `next_action`: sem trava, o sistema
- * executaria a proposta NOVA em nome de quem autorizou a ANTIGA. E o texto é o
- * que a pessoa leu — o timestamp é só o que o banco mexeu. Mesmo raciocínio do
- * lastro: vale o que sustenta a afirmação, não o carimbo.
- */
+/** POST /api/v1/leads/[id]/next-action */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -31,13 +18,7 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["approve", "dismiss"]),
-  /**
-   * QUAL proposta estava na tela — a identidade dela, não o texto.
-   *
-   * Texto igual não é proposta igual: o agente pode reescrever "enviar
-   * proposta" palavra por palavra significando outra coisa, e se o humano já
-   * tivesse ignorado a primeira, a segunda seria indistinguível dela.
-   */
+  /** QUAL proposta estava na tela — a identidade dela, não o texto. */
   approved_seq: z.number().int().nonnegative(),
 });
 
@@ -135,8 +116,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // Decidida é decidida: a proposta sai de cena nos dois casos, senão o card
-  // continuaria pedindo a mesma decisão que a pessoa acabou de tomar. O que
-  // ficou registrado foi a DECISÃO, na timeline.
+  // continuaria pedindo a mesma decisão que a pessoa acabou de tomar.
   const { error: limpaErr } = await supabase
     .from("lead_state")
     .update({ next_action: null })

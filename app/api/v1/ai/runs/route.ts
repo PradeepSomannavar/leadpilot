@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/ai/runs — as execuções de IA, com o que deu errado.
- *
- * A tela de uso (`/app/ai/usage`) responde "quanto gastei". Esta responde "o que
- * aconteceu, e por que falhou" — que é outra pergunta e não tinha lugar nenhum.
- *
- * Filtros: ponto (`purpose`), status, provedor. O eixo principal é o ponto,
- * porque é assim que o operador pensa depois de configurar o painel: "troquei o
- * modelo do classificador de estágio, está funcionando?".
- */
+/** GET /api/v1/ai/runs — as execuções de IA, com o que deu errado. */
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 
@@ -29,14 +20,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O que fazer a respeito, por código de erro.
- *
- * O `error_code` já é normalizado no seam pela AÇÃO que o problema exige. Aqui
- * essa ação vira frase — porque um painel que mostra `credencial_recusada` e
- * para por aí devolve ao operador o mesmo trabalho de adivinhação que ele tinha
- * antes de a tela existir.
- */
+/** O que fazer a respeito, por código de erro. */
 const O_QUE_FAZER: Record<string, string> = {
   credencial_recusada:
     "The provider didn't accept the key. Check whether it's still valid in Credentials — keys get revoked or expire.",
@@ -48,10 +32,7 @@ const O_QUE_FAZER: Record<string, string> = {
     "The provider is down or took too long. It usually resolves itself; if it persists, switch providers for this point.",
   modelo_sem_ferramentas:
     "The chosen model doesn't know how to use the CRM's tools. Switch to one that does, in the Providers panel.",
-  // A única linha desta tabela em que o produto parou de propósito. Ela existe
-  // porque o `throw` do gate de orçamento caía FORA do `try` que grava a falha:
-  // a tela que nasceu para explicar o silêncio da IA nunca mostrava o único
-  // caso em que o silêncio é intencional.
+  // A única linha desta tabela em que o produto parou de propósito.
   orcamento_esgotado:
     "The AI stopped because this month's spend hit the limit you set. Adjust the limit (or turn off the stop) in AI Usage › Budget.",
   // A outra recusa deliberada: o ponto aponta para um endereço escolhido pela
@@ -97,9 +78,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { org } = authz;
 
   // Zod na query string, como a rota irmã de uso já faz. `Math.min(Number(…))`
-  // não valida nada: `?limit=abc` virava `NaN` e `?limit=-5` passava direto,
-  // o PostgREST recusava, e o erro dele voltava como **500** com a mensagem
-  // crua no corpo — resposta de servidor para um erro do cliente.
+  // não valida nada:
   const filtros = filtrosDaQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!filtros.success) {
     return fail("invalid_query", t("invalid filters"), 422, { details: filtros.error.issues });
@@ -119,8 +98,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (purpose) q = q.eq("purpose", purpose);
   if (status) q = q.eq("status", status);
   // "Só o Jev" inclui as linhas da reserva que o cobriu: são as que o cartão
-  // conta em "Vezes que a IA de sempre cobriu o Jev", e o link do cartão traz
-  // para cá. Filtrar só pelo provedor escondia justamente elas.
+  // conta em "Vezes que a IA de sempre cobriu o Jev", e o link do cartão traz …
   if (provider === PROVEDOR_DO_JEV) {
     q = q.or(`provider.eq.${PROVEDOR_DO_JEV},origem_da_escolha.eq.reserva_do_jev`);
   } else if (provider) {
@@ -137,23 +115,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     return {
       ...l,
       // O nome de gente do ponto. Sem isto a tela mostraria `flywheel_judge`, e
-      // o operador não tem por que saber o que é isso. A chamada do Jev que não
-      // é de ponto nenhum (os pedidos do cliente) tem o nome dela.
+      // o operador não tem por que saber o que é isso.
       pontoRotulo: ponto?.rotulo ?? rotuloDaChamadaDoJev(l.purpose) ?? l.purpose,
       // "typesafe" na coluna, "Jev (TypeSafe AI)" na tela.
       provedorRotulo: rotuloDoProvedor(l.provider) ?? l.provider,
       // A consequência daquele ponto falhar, que é o que liga uma linha de log
-      // a algo que a pessoa já viu acontecer no negócio dela. Só em `erro`, e
-      // só quando alguém ficou sem decisão. Não ficou em dois casos:
-      //  - `jev_cobriu`: a IA de sempre caiu em observação, mas a nota do Jev
-      //    já estava na mão e decidiu;
-      //  - `jev_observacao`: o Jev falhou numa tarefa do turno (a manipulação,
-      //    o roteador, a resposta ao follow-up) — o turno seguiu como sem ele;
-      //  - `reserva_do_jev` numa linha de erro: o roteador decidindo, e a IA de
-      //    sempre escolheu o agente no lugar do Jev;
-      //  - `economico_coberto_pela_reserva`: o modelo econômico foi recusado e a
-      //    mesma chamada se repetiu no modelo de antes.
-      // A falha do Jev com origem `jev` é a do clima sem reserva: aí é real.
+      // a algo que a pessoa já viu acontecer no negócio dela.
       consequencia:
         l.status === "erro" &&
         l.origem_da_escolha !== "jev_cobriu" &&
@@ -164,9 +131,7 @@ export async function GET(req: NextRequest): Promise<Response> {
           : null,
       oQueFazer: l.status === "erro" ? (O_QUE_FAZER[l.error_code ?? ""] ?? null) : null,
       // Nas linhas de falha do Jev, a frase da origem ("O Jev decidiu.", "O Jev
-      // observou…") seria falsa — ele não respondeu. As chamadas sem ponto têm as
-      // delas: nos pedidos ele não decide nem compara, e sem ele vale a regra; na
-      // conferência de campo, sem ele o campo é gravado como antes.
+      // observou…") seria falsa — ele não respondeu.
       porQueEsteModelo:
         chamadaSemPonto !== undefined
           ? l.status === "erro"

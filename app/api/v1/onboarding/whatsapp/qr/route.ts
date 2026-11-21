@@ -8,8 +8,6 @@ import { comIdDaRequisicao } from "@/lib/api/wrappers";
 /**
  * Proxy WAHA's QR endpoint so the browser can <img src="..." /> without
  * exposing the API key.
- *
- * WAHA exposes: GET /api/{session}/auth/qr?format=image → image/png bytes.
  */
 export async function GET(req: Request) {
   const user = await loadAuthUser();

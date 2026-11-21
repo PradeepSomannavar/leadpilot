@@ -33,38 +33,7 @@ import {
 import { MAX_PAUSA_DE_REENTRADA_MINUTES } from "@/lib/followup/pausa-de-reentrada";
 import { normalizarTag } from "@/lib/contacts/tag-normalizada";
 
-/**
- * Controle de `trigger_config` do pointer (Task 8.5) — como o fluxo começa.
- *
- * ⚠️ SÓ APARECE AQUI O QUE TEM MOTOR VIVO, e essa disciplina é a razão de o
- * controle ser confiável: `manual` (POST manual), `silence` (silence-sweep),
- * `stage_change` (`lib/followup/gatilho-etapa.ts`), `inbound_after_silence`
- * (`lib/followup/gatilho-retorno.ts`) e os demais kinds com produtor.
- * `conversation_end` continua no schema sem produtor — não é oferecido, e o
- * publish o recusa se chegar por API crua.
- * Dado antigo com um kind que não sabemos armar é mostrado como
- * «(indisponível)» em vez de mentir «Manual».
- *
- * ⚠️ A ETAPA É ESCOLHIDA PELO NOME, NUNCA POR UUID. O `trigger_config` guarda
- * `stage_id`; a tela resolve id → nome com `useEtapasDeGatilho`.
- *
- * ⚠️ E O NOME DA ETAPA SOZINHO NÃO IDENTIFICA A ETAPA. Todo funil nasce com
- * «Novo / Em andamento / Ganho / Perdido» (`ETAPAS_INICIAIS`), então DOIS funis
- * já bastam para quatro pares homônimos — não é caso de borda, é o default. Por
- * isso o funil viaja junto do nome da etapa em TODA superfície: no item da
- * lista, no seletor fechado e no rótulo do botão. O agrupamento por funil ficou,
- * mas ele sozinho não resolvia: o cabeçalho só existe DENTRO da lista aberta, e
- * some nas duas superfícies que duram. Quem armasse a homônima do funil errado
- * via `Gatilho: entrou em «Em andamento»` — idêntico ao certo — e o motor então
- * saía por `pointers_armados = 0`, calado (`lib/followup/gatilho-etapa.ts`):
- * fluxo `active` que nunca dispara, sem um sinal. É o invariante 6 do Sistema
- * Vivo, que proíbe exatamente o `return` mudo em cima de estado configurável.
- *
- * ⚠️ O RÓTULO DIZ QUANDO, NÃO SÓ O QUÊ. O disparo depende de dois crons de um
- * minuto (o dreno do `event_log` e o tick do motor), então a tela promete
- * «poucos minutos», não «na hora» — prometer instantâneo seria o controle
- * mentindo sobre a própria função.
- */
+/** Controle de `trigger_config` do pointer (Task 8.5) — como o fluxo começa. */
 type TriggerKind =
   | "appointment_no_show"
   | "manual"
@@ -102,11 +71,6 @@ interface TriggerFormState {
   /**
    * #4587 — o filtro do gatilho «Lead criado»: o funil em que o card precisa
    * nascer e a etiqueta que ele precisa ter. Vazio = qualquer.
-   *
-   * Por que existir: só há UM fluxo vivo por contato
-   * (`idx_followup_enrollments_one_live`). Sem filtro, o card nascido no funil B
-   * inscrevia o contato no fluxo do funil A e, por ser a única inscrição
-   * permitida, bloqueava a do fluxo certo.
    */
   pipelineId: string;
   tagDoNegocio: string;
@@ -118,19 +82,12 @@ const MAX_PAUSA_HORAS = MAX_PAUSA_DE_REENTRADA_MINUTES / 60;
 /** O mesmo teto do mínimo no contrato (7 dias). */
 const MAX_SILENCIO_MINUTOS = 10_080;
 
-/**
- * O "não mover" do seletor de etapa do #3974.
- *
- * O Radix `Select` não aceita item com valor vazio, então o "nenhuma etapa" tem
- * um valor próprio e a conversão para `""` (ausente no `trigger_config`) mora no
- * `onValueChange` e no `toTriggerConfig`.
- */
+/** O "não mover" do seletor de etapa do #3974. */
 const NAO_MOVER = "nao_mover";
 
 /**
  * O "qualquer funil" do filtro do gatilho de card (#4587). O Radix não aceita
- * item com valor vazio; a conversão para `""` (ausente no `trigger_config`) mora
- * no `onValueChange` e no `toTriggerConfig`.
+ * item com valor vazio;
  */
 const QUALQUER_FUNIL = "qualquer_funil";
 
@@ -140,11 +97,7 @@ const KIND_LABEL: Record<TriggerKind, string> = {
   silence: "Silence",
   stage_change: "Pipeline stage",
   // "Agente pediu ajuda", e não "Pedido de ajuda": numa lista ao lado de
-  // "Manual", "Silêncio" e "Etapa do funil", o rótulo sem sujeito não diz
-  // QUEM pediu. O resumo do botão (`resumoDoGatilho`) e o vocabulário
-  // (`lib/followup/vocabulario.ts`) já falam de "o agente pede ajuda" —
-  // esta era a única das três grafias sem sujeito, e as duas specs que
-  // cercam o gatilho procuram por ela com `exact: true`.
+  // "Manual", "Silêncio" e "Etapa do funil", o rótulo sem sujeito não diz …
   case_opened: "Agent asked for help",
   webhook: "Automation (Webhooks)",
   inbound_after_silence: "Client came back",
@@ -153,11 +106,7 @@ const KIND_LABEL: Record<TriggerKind, string> = {
 
 function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
   // ⚠️ RECONHECER É DIFERENTE DE ACEITAR. Esta função degradava QUALQUER kind
-  // desconhecido para "manual" — e o formulário então salvava `{kind:"manual"}`,
-  // destruindo a configuração com um toast de sucesso. Bastava o operador abrir
-  // o painel de um fluxo `case_opened` numa versão antiga do app e mexer no
-  // botão de cancelar-na-resposta. Agora só os kinds que este painel sabe EDITAR
-  // caem no formulário; o resto é preservado (ver `open` no componente).
+  // desconhecido para "manual" — e o formulário então salvava `{kind:"manual"}` …
   const kind: TriggerKind =
     raw.kind === "appointment_no_show"
       ? "appointment_no_show"
@@ -228,14 +177,7 @@ function parseTriggerConfig(raw: Record<string, unknown>): TriggerFormState {
 function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
   const cancelOnReply = form.cancelOnReply ? { cancel_on_reply: true } : {};
   // ⚠️ ESTE TIPO GRAVA O INTERRUPTOR LIGADO, SEMPRE. A tela o mostra ligado
-  // (e travado) porque neste gatilho não há escolha a fazer — quem marca a
-  // consulta é o atendimento, e a sequência de falta só existe para o silêncio
-  // de quem não compareceu (`lib/followup/modelos/clinica.ts`). Faltava a outra
-  // metade: o valor visível não entrava no `trigger_config`, e para o motor
-  // (`cancel_on_reply ?? false`) o fluxo seguia disparando por cima do paciente
-  // que respondeu «quero remarcar» — issue #3400. O `true` é LITERAL e não
-  // `form.cancelOnReply` de propósito: trocar o tipo para este gatilho dentro do
-  // painel não mexe no interruptor, e a verdade gravada é a constante da tela.
+  // (e travado) porque neste gatilho não há escolha a fazer — quem marca a …
   if (form.kind === "appointment_no_show") return {kind:"appointment_no_show",params:{event_type_ids:form.eventTypeIds},cancel_on_reply:true};
   if (form.kind === "manual") return { kind: "manual", ...cancelOnReply };
 
@@ -245,8 +187,7 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
       params: { stage_id: form.stageId },
       ...cancelOnReply,
       // #3974: a opção irmã de "cancelar ao responder". Vazia, a chave NEM
-      // VIAJA — o motor lê o ausente como "não move", e um `""` gravado
-      // reprovaria o uuid do schema e derrubaria o publish inteiro.
+      // VIAJA — o motor lê o ausente como "não move", e um `""` gravado …
       ...(form.moveToStageId ? { move_to_stage_on_reply: form.moveToStageId } : {}),
     };
   }
@@ -257,8 +198,7 @@ function toTriggerConfig(form: TriggerFormState): Record<string, unknown> {
   if (form.kind === "webhook") return { kind: "webhook", ...cancelOnReply };
   if (form.kind === "lead_created") {
     // #4587 — o filtro do card. Vazio NÃO vira `params: {}`: sem filtro o
-    // `trigger_config` é o de antes desta mudança, byte a byte (fluxo já
-    // publicado não muda de sentido por ter sido salvo de novo).
+    // `trigger_config` é o de antes desta mudança, byte a byte (fluxo já …
     const pipelineId = form.pipelineId.trim();
     const tag = form.tagDoNegocio.trim();
     const filtro = {
@@ -351,9 +291,7 @@ function summaryLabel(
   }
   if (cfg.kind === "stage_change") {
     // Enquanto os nomes não chegaram (ou a etapa sumiu do funil) o rótulo diz o
-    // TIPO em vez de vazar o uuid — que é justamente o que esta tela não faz.
-    // Com o funil junto, este rótulo passa a distinguir as homônimas: é a única
-    // superfície que o dono lê uma semana depois, sem abrir nada.
+    // TIPO em vez de vazar o uuid — que é justamente o que esta tela não faz. …
     return etapa
       ? `${t("Trigger")}: ${t("entered")} «${etapa.stageName}» ${t("in")} ${etapa.pipelineName}`
       : `${t("Trigger")}: ${t("Pipeline stage")}`;
@@ -361,8 +299,7 @@ function summaryLabel(
   if (cfg.kind === "case_opened") return `${t("Trigger")}: ${t("when the agent asks for help")}`;
   if (cfg.kind === "webhook") return t("Triggered by an automation in Webhooks");
   // #4587 — o rótulo diz o que está escolhido: um fluxo «Lead criado» com
-  // filtro e um sem filtro fazem coisas diferentes, e é o botão fechado que o
-  // dono lê uma semana depois.
+  // filtro e um sem filtro fazem coisas diferentes, e é o botão fechado que o …
   if (cfg.kind === "lead_created") {
     const p = cfg.params as { pipeline_id?: string; tag?: string } | undefined;
     const partes: string[] = [];
@@ -394,8 +331,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
   const eventTypes=useQuery({queryKey:["agenda","tipos"],enabled:open&&form.kind==="appointment_no_show",queryFn:async()=>
     (await apiClient.get<{data:Array<{id:string;name:string}>}>("/api/v1/agenda/tipos")).data});
   // A leitura das etapas acompanha o botão, não o popover: o rótulo fechado
-  // precisa do nome da etapa para não exibir «Etapa do funil» genérico num
-  // fluxo já configurado.
+  // precisa do nome da etapa para não exibir «Etapa do funil» genérico num …
   const { etapas, carregando: etapasCarregando } = useEtapasDeGatilho();
   const salvoNoFio = parseTriggerConfig(triggerConfig);
   const etapaSalva = etapas.find((e) => e.stageId === salvoNoFio.stageId);
@@ -470,9 +406,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
   const funis = etapasPorFunil(etapas);
 
   // A etapa de destino do "mover ao responder" (#3974) vive no MESMO funil da
-  // etapa que dispara: mover entre funis é recusado pelo escritor de etapa
-  // (`pipeline_immutable_use_clone`), e oferecer na tela o que o motor vai
-  // recusar seria a tela prometendo o que não faz.
+  // etapa que dispara:
   const funilDoGatilho = etapas.find((e) => e.stageId === form.stageId)?.pipelineId ?? null;
   const etapasDoFunilDoGatilho = funilDoGatilho ? etapas.filter((e) => e.pipelineId === funilDoGatilho) : [];
 
@@ -539,11 +473,7 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
                     <SelectGroup key={funil.id}>
                       <SelectLabel>{funil.nome}</SelectLabel>
                       {funil.etapas.map((etapa) => (
-                        // O funil vai no TEXTO do item, não só no cabeçalho do
-                        // grupo: é o texto do item que vira o nome acessível da
-                        // opção e o que o seletor mostra depois de fechado. Sem
-                        // isto, escolher entre duas «Em andamento» é adivinhação
-                        // — e escolher errado falha calado no motor.
+                        // O funil vai no TEXTO do item, não só no cabeçalho do grupo:
                         <SelectItem key={etapa.stageId} value={etapa.stageId}>
                           {nomeDaEtapa(etapa)}
                         </SelectItem>

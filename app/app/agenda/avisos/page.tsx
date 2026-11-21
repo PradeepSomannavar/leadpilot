@@ -1,15 +1,4 @@
-/**
- * Agenda › **Aviso de agendamento** (`/app/agenda/avisos`).
- *
- * O WhatsApp do dono recebe cada horário marcado, remarcado ou cancelado e, às
- * 7h, o resumo do dia (migration 0753). `admin`, como o aviso de caso: a tela
- * escolhe um número conectado e manda nome de cliente para um celular — o mesmo
- * gate da rota e da RLS de `config_aviso_de_agendamento`.
- *
- * O rótulo é "Aviso de agendamento", e não "Aviso no WhatsApp": esse já é o
- * nome da tela do aviso de CASO, e dois destinos com o mesmo nome na busca da
- * navegação não dizem qual é qual.
- */
+/** Agenda › **Aviso de agendamento** (`/app/agenda/avisos`). */
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 

@@ -1,24 +1,6 @@
 "use server";
 
-/**
- * Quem pode revelar o texto de uma mensagem apagada pelo contato (#4500).
- *
- * A régua de ACESSO mora em `lib/messaging/texto-retido.ts`; aqui só a gravação,
- * no mesmo formato das outras chaves de `organizations.settings`.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirAiDecideDaEmpresa`: pelo client de sessão, o UPDATE de admin de tenant
- * em `organizations` casa ZERO linhas e devolve sucesso — a tela diria "salvo" e
- * a lista continuaria vazia. O id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * `settings` é jsonb COMPARTILHADO (branding, llm, routing, conversions…): ler,
- * mesclar e gravar preserva o que não é nosso. Um `update({ settings: { texto_retido } })`
- * apagaria o resto da empresa em silêncio.
- *
- * A lista é INDEPENDENTE POR ORGANIZAÇÃO porque a linha é a da organização ativa
- * — não existe caminho aqui para gravar em outra. E o padrão é VAZIO: a tela
- * abre sem nenhum perfil marcado, então ninguém perde acesso por esta entrega.
- */
+/** Quem pode revelar o texto de uma mensagem apagada pelo contato (#4500). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -65,8 +47,7 @@ export async function definirPerfisDoTextoRetido(
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   // Ordem canônica e sem repetição: a tela manda o que foi marcado, e o gravado
-  // não depende da ordem dos cliques. O `Set<string>` evita o atrito de tipos
-  // entre o enum do zod (sem `ai_operator`) e `Role` — a interseção é o que vale.
+  // não depende da ordem dos cliques.
   const marcados = new Set<string>(entrada.data);
   const escolhidos = PERFIS_AUTORIZAVEIS.filter((papel) => marcados.has(papel));
 
@@ -86,8 +67,7 @@ export async function definirPerfisDoTextoRetido(
   if (error) return { ok: false, error: "erro_ao_gravar" };
 
   // A mudança da LISTA também é auditada: "quem autorizou que este conteúdo
-  // pudesse ser revelado?" é a pergunta que a trilha tem de responder. Só os
-  // papéis entram no metadata — nada de conteúdo.
+  // pudesse ser revelado?" é a pergunta que a trilha tem de responder.
   await audit({
     action: "settings.retained_text_profiles_updated",
     actorUserId: user.id,

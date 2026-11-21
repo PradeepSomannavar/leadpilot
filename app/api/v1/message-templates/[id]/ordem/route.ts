@@ -2,32 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PUT /api/v1/message-templates/[id]/ordem — a REORDENAÇÃO da resposta rápida
  * (#3244): põe a resposta `id` logo DEPOIS do vizinho que a tela manda.
- *
- * ─── O corpo carrega o VIZINHO, não o número ────────────────────────────────
- *
- * `{ depois_de: <id> | null }` — `null` é a primeira posição. É o mesmo contrato
- * da reordenação de etapa do funil (`PATCH .../stages/:stageId`), e pelo mesmo
- * motivo: quem arrasta sabe em que resposta soltou, não qual fração de `ordem`
- * isso vira — mandar o número duplicaria a conta que `posicaoEntre`
- * (`lib/templates/ordem.ts`) já faz, e as duas divergiriam no primeiro ajuste.
- *
- * ─── A POSSE é a mesma régua das mídias ─────────────────────────────────────
- *
- * A lista de onde saem as vizinhas é a lista VISÍVEL (RLS `message_templates_select`
- * + `.eq("organization_id", org.orgId)`), a mesma que a `[id]/midias` percorre
- * para conferir o caminho do arquivo. Um `depois_de` de outra organização — ou
- * de outro colega, num pessoal que este papel não lê — não está nela, e a rota
- * recusa antes de tocar no banco. Sem isso, um id de fora daria à resposta uma
- * posição calculada contra vizinhas que quem pediu não enxerga.
- *
- * ─── Só a linha arrastada é escrita — e NUNCA o `updated_at` ────────────────
- *
- * A posição nova é a média entre as duas vizinhas, então nenhuma delas muda:
- * reordenar não é editar. `updated_at` fica fora do UPDATE de propósito — a
- * listagem desempata empate por ele, e carimbá-lo faria uma reordenação mexer na
- * ordem de quem divide a MESMA posição (duas respostas criadas ao mesmo tempo).
- * Título, corpo, atalho e `midias` também não são tocados: reordenar não muda
- * conteúdo.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -78,11 +52,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const { depois_de } = parsed.data;
 
   const supabase = await createClient();
-  // A lista VISÍVEL da organização ativa, na ordem em que a tela a mostra: RLS
-  // limita a compartilhados + próprios, e o desempate é o mesmo da listagem
-  // (`updated_at desc`, depois `id`) — a rota precisa enxergar os empates do
-  // jeito que a tela enxerga, senão calcula a posição entre um par que na tela
-  // não é par.
+  // A lista VISÍVEL da organização ativa, na ordem em que a tela a mostra:
   const { data: lista, error: erroLista } = await supabase
     .from("message_templates")
     .select("id, ordem, owner_user_id")
@@ -102,9 +72,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   if (!atual.some((linha) => linha.id === id)) {
     return fail("not_found", t("Template not found."), 404, { requestId });
   }
-  // A régua de posse das mídias, aplicada ao vizinho que chega do cliente: ele
-  // tem de estar na MESMA lista visível — de outra organização, ou pessoal de
-  // quem este papel não lê, não está.
+  // A régua de posse das mídias, aplicada ao vizinho que chega do cliente:
   if (depois_de !== null && !atual.some((linha) => linha.id === depois_de)) {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
@@ -112,9 +80,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     });
   }
 
-  // As vizinhas são contadas SEM a linha arrastada (como no quadro): se ela
-  // mesma se contasse, soltar sobre si não mudaria nada e o índice sairia
-  // deslocado em um.
+  // As vizinhas são contadas SEM a linha arrastada (como no quadro):
   const semAlvo = atual.filter((linha) => linha.id !== id);
   let anterior: number | null;
   let proxima: number | null;
@@ -153,8 +119,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       return fail("internal_error", "Error reordering the quick reply.", 500, { requestId });
     }
     // Sem linha de volta, a RLS recusou a escrita (um `agent` movendo resposta
-    // COMPARTILHADA): nada mudou, então nada é auditado nem respondido como
-    // movido — a releitura de `finalizar` acharia a linha (ele a LÊ) e diria 200.
+    // COMPARTILHADA):
     if (!data) {
       return fail("forbidden", t("You can't reorder this quick reply."), 403, {
         requestId,
@@ -165,17 +130,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
 
   /**
    * Não há posição representável (empate entre as vizinhas — duas respostas
-   * criadas ao mesmo tempo, ou linhas de antes da 0729 —, ou precisão da média
-   * esgotada): a lista visível
-   * inteira é renumerada com passos largos, na ordem pedida. É o mesmo desfecho
-   * que o quadro chama de "global rebalance", e aqui ele é obrigatório: gravar
-   * `NaN` ordenaria a linha como "sempre no fim" e o arrasto não teria efeito.
-   *
-   * A renumeração escreve as OUTRAS linhas também, então a régua da RLS
-   * (`message_templates_write`: a própria com `agent`, a compartilhada com
-   * manager+) é conferida na lista inteira ANTES do primeiro UPDATE: nada é
-   * escrito se a lista tiver linha que este papel não grava. Conferir só no
-   * meio do laço deixaria as linhas anteriores já renumeradas e responderia 409.
+   * criadas ao mesmo tempo, ou linhas de antes da 0729 —, ou precisão da média …
    */
   const gravavel = (linha: Linha) =>
     linha.owner_user_id === user.id ||
@@ -218,14 +173,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   }
   return finalizar(true, ordemDaRenumeracao(indice));
 
-  /**
-   * Registra o efeito e devolve a linha final.
-   *
-   * O `update` acima pediu só `id` de volta (o que interessa é se a RLS deixou
-   * escrever); a resposta é a linha inteira relida, para o cliente atualizar o
-   * cache com o mesmo formato da listagem — e o `select` da releitura é quem
-   * prova que a linha continua existindo.
-   */
+  /** Registra o efeito e devolve a linha final. */
   async function finalizar(renumerada: boolean, ordem: number): Promise<Response> {
     void audit({
       action: "template.reordered",

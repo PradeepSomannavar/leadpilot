@@ -25,21 +25,14 @@ export function CaseList({
   heading?: ReactNode;
   /**
    * Por que a fila está vazia quando NENHUM agente da organização pode abrir
-   * caso (`lib/ai/cases/liberacao-de-casos`). `null` = a fila pode receber caso
-   * e o vazio é o de sempre ("ainda não pediram"), que não se explica.
+   * caso (`lib/ai/cases/liberacao-de-casos`).
    */
   aviso?: AvisoDeVazioDeCasos | null;
 } = {}) {
   const t = useT();
   const [tab, setTab] = useState<"open" | "resolved">("open");
   // Deep link: o aviso "um atendimento espera decisão" na Central manda para cá
-  // com o id do caso. Sem isto ele abriria a LISTA, e quem clicou teria que
-  // caçar de qual caso o aviso falava — um aviso que não leva ao seu assunto é
-  // meio aviso. Só o valor INICIAL: clicar na lista continua mandando, e a URL
-  // não vira estado a sincronizar.
-  // `?.` porque o hook devolve null fora de um contexto de navegação (o que
-  // acontece em teste e em render estático). Sem a guarda, a tela inteira
-  // quebra com "Cannot read properties of null".
+  // com o id do caso.
   const idDaUrl = useSearchParams()?.get("caso") ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(idDaUrl);
   const { data, isLoading } = useCases(tab);
@@ -125,18 +118,7 @@ export function CaseList({
   );
 }
 
-/**
- * O VAZIO QUE EXPLICA — e que leva ao lugar onde se liga.
- *
- * O vazio de sempre ("Nenhum caso aberto" + quem abre caso) descreve um FUTURO
- * possível. Quando nenhum agente publicado tem a chave, esse futuro não existe:
- * nada vai aparecer por mais que se espere, e a frase vira promessa falsa. Aqui a tela diz o motivo e onde fica o botão —
- * o cartão “Pedir ajuda sem sair da conversa” do agente.
- *
- * Reusa `EmptyState` (o padrão do repo para vazio que explica e leva à
- * configuração, ver `app/app/kanban/_client.tsx`) em vez de inventar um
- * terceiro desenho.
- */
+/** O VAZIO QUE EXPLICA — e que leva ao lugar onde se liga. */
 function VazioSemChave({ aviso }: { aviso: AvisoDeVazioDeCasos }) {
   const t = useT();
 

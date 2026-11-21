@@ -1,10 +1,4 @@
-/**
- * Captura o identificador Google repassado pelo botão da landing page.
- * O site deve preservar gclid, gbraid ou wbraid recebidos na visita.
- * Macros não resolvidas são recusadas; sem identificador válido, o visitante
- * ainda abre o WhatsApp configurado, sem referência inventada.
- * A rota é pública, limitada por IP e organização e nunca envia conversões.
- */
+/** Captura o identificador Google repassado pelo botão da landing page. */
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { lerIdentificadoresGoogle } from "@/lib/plataformas-de-anuncio/google/identificadores";

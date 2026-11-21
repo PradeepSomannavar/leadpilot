@@ -2,20 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET /api/v1/external-db/connections/:id/recipes (qualquer autenticado)
  * PUT /api/v1/external-db/connections/:id/recipes (admin)
- *
- * As INSTÂNCIAS DE RECEITA da conexão: receita escolhida + parâmetros preenchidos
- * na tela (fixos), gravados na coluna `receitas` (jsonb) de
- * `external_db_connections`. O GET lê com `organization_id` SÓ da sessão e o `id`
- * da conexão (zero linhas → 404). Bruto inválido → lista vazia, nunca 500 mudo.
- *
- * NÃO exige que a receita rode agora: a pré-visualização é que consulta o banco de
- * origem, e só para `mysql` nesta fatia. Se alguma instância só aceita um motor que
- * não é o desta conexão, recusa com `receita_incompatível_com_o_motor` (422).
- *
- * A organização vem do contexto autenticado, nunca do corpo.
- *
- * O audit guarda CONTAGENS (número de instâncias, quantas ativas) — nunca os
- * parâmetros de fixos (podem conter dado do cliente).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -112,8 +98,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
       validarFixosDaReceita(inst.receita, inst.fixos);
     } catch (err) {
       // Os motivos por CAMPO (o Zod da receita escreve em português) vão no
-      // 422: a tela mostra a frase que explica o que falta, em vez de um
-      // "Campos inválidos." genérico.
+      // 422:
       const fieldErrors =
         err instanceof ErroDeFixosInvalidos ? err.fieldErrors : undefined;
       return fail(

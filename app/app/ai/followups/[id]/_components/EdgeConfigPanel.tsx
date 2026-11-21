@@ -27,13 +27,7 @@ interface Props {
 
 /**
  * Painel da aresta selecionada. As opções são as SAÍDAS DO NÓ DE ORIGEM, as
- * mesmas que o canvas desenha e com o mesmo texto — coerência por construção,
- * não por duas listas mantidas em paralelo.
- *
- * Antes a lista vinha do TIPO do nó, e por isso um nó no modo uma-saída-por-
- * regra continuava oferecendo "Sim"/"Não": opções que nenhum ramo dele casa.
- * Um controle que a tela oferece e o motor ignora é pior que um ausente — o
- * ausente o usuário contorna, o decorativo ele acredita.
+ * mesmas que o canvas desenha e com o mesmo texto — coerência por construção …
  */
 export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, onDelete }: Props) {
   const t = useT();
@@ -46,8 +40,6 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
     condition: branch.condition,
   }));
   // Aresta apontando para um ramo que não existe mais (a regra foi apagada):
-  // nenhuma opção casa, o Select fica vazio em vez de mentir que está tudo bem,
-  // e o publish reprova com `missing_branch_edge` dizendo qual ramo ficou só.
   const ramoAtual = branchIdForCondition(sourceNode, condition);
   const currentKey = ramoAtual === null ? "" : conditionKey(condition);
 

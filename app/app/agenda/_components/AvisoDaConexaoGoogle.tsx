@@ -8,36 +8,7 @@ import { Warning, X } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * O LEITOR que faltava.
- *
- * As rotas de OAuth do Google terminam TODOS os desfechos — sucesso e as nove
- * falhas — voltando para `/app/agenda` com `?erro=<código>` ou `?ok=`. Doze
- * sítios de escrita, dez códigos distintos, e **zero leitores** no repositório
- * inteiro até este arquivo.
- *
- * O que isso produzia: a pessoa clica em conectar a agenda, alguma coisa falha,
- * o navegador volta para a Agenda — e a tela desenha a grade normal, sem aviso,
- * sem faixa, sem uma palavra. Ela vê a mesma tela de antes e conclui que o
- * clique não fez nada. Metade escrita de um contrato é pior que contrato
- * nenhum, porque quem escreveu acha que avisou.
- *
- * ## Por que FAIXA e não toast, ao contrário do precedente
- *
- * A mecânica é a do `StatusToast` da Nuvemshop (ler a query, agir uma vez,
- * limpar a URL para o reload não repetir). O formato é outro de propósito:
- * toast some sozinho em quatro segundos, e sete dos dez desfechos aqui exigem
- * que a pessoa FAÇA algo — reconectar, pedir ajuda a quem instalou, tentar de
- * novo. Aviso que exige ação não pode depender de a pessoa estar olhando na
- * hora. Sucesso e desistência, que não pedem nada, saem em toast.
- *
- * ## E o texto NÃO é o do precedente
- *
- * O da Nuvemshop diz "code ausente", "access token", "Verifique
- * NUVEMSHOP_OAUTH_ENCRYPTION_KEY". Quem lê isto aqui não programa: é dono de
- * clínica, de imobiliária, de loja. Código em inglês com ponto no meio na tela
- * é o pior que esta entrega pode mostrar.
- */
+/** O LEITOR que faltava. */
 
 type Desfecho = {
   /** `aviso` desenha faixa que fica; `nota` sai em toast e some. */
@@ -57,9 +28,7 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
 
   // ---- NÃO É ERRO: a pessoa clicou "Cancelar" na tela do Google ----
-  // Merece frase própria. Tratá-la como as outras nove diria "algo deu errado"
-  // para quem apenas mudou de ideia — e ensinaria a pessoa a desconfiar de
-  // avisos que, nas outras vezes, são verdadeiros.
+  // Merece frase própria.
   conexao_cancelada: {
     formato: "nota",
     titulo: "You canceled the connection.",
@@ -108,19 +77,7 @@ const DESFECHOS: Record<string, Desfecho> = {
     corpo: "The connection was authorized, but Google didn't say which account it is. Try again.",
     acao: "reconectar",
   },
-  /**
-   * O 403 que NÃO passa com o tempo.
-   *
-   * Medido em produção em 2026-09-01: três tentativas seguidas de conectar, as
-   * três com `HTTP 403` na leitura da agenda — e a tela mandando "Tente de
-   * novo", porque o único desfecho disponível para esse caminho era
-   * `conta_indisponivel`. A pessoa repetiria para sempre: a autorização está
-   * certa, os escopos estão certos, e quem recusa é o projeto do Google Cloud.
-   *
-   * A ação é do DONO DA INSTALAÇÃO, no Console do Google, e não de quem clicou.
-   * Por isso o texto não oferece "tentar de novo" como primeira saída — oferecer
-   * o botão errado é o que fez três tentativas virarem zero diagnóstico.
-   */
+  /** O 403 que NÃO passa com o tempo. */
   google_recusou_o_acesso: {
     formato: "aviso",
     titulo: "Google refused access to the calendar",
@@ -146,13 +103,7 @@ const DESFECHOS: Record<string, Desfecho> = {
   },
 };
 
-/**
- * Fallback para código que esta tela ainda não conhece.
- *
- * NUNCA mostra o código cru — "Erro: retorno_nao_verificavel" na tela é o
- * defeito que este componente existe para consertar. Diz o que se sabe (não
- * conectou), o que fazer (tentar de novo) e o que NÃO mudou (o resto da agenda).
- */
+/** Fallback para código que esta tela ainda não conhece. */
 const DESCONHECIDO: Desfecho = {
   formato: "aviso",
   titulo: "I couldn't connect your Google Calendar",
@@ -174,15 +125,7 @@ export function AvisoDaConexaoGoogle() {
   const router = useRouter();
   const jaTratou = useRef(false);
 
-  /**
-   * Estado derivado na PRIMEIRA leitura, não dentro de um efeito.
-   *
-   * O efeito abaixo limpa a query (`router.replace`) para o reload não repetir o
-   * aviso — e se a faixa dependesse de um `setState` DENTRO do efeito, ela
-   * nasceria e morreria no mesmo ciclo: o replace apaga o parâmetro que a
-   * alimenta. Ler uma vez no `useState` inicializador desacopla o que a tela
-   * MOSTRA do que a URL ainda CARREGA.
-   */
+  /** Estado derivado na PRIMEIRA leitura, não dentro de um efeito. */
   const [faixa, setFaixa] = useState<Desfecho | null>(() => {
     const lido = lerDesfecho(params);
     return lido && lido.desfecho.formato === "aviso" ? lido.desfecho : null;
@@ -202,8 +145,7 @@ export function AvisoDaConexaoGoogle() {
       // dez desfechos, e carregá-lo sempre pesaria a tela que abre todo dia.
       void import("sonner").then(({ toast }) => {
         // `t()` aqui e não no catálogo: `DESFECHOS` é módulo, não componente,
-        // e um Record de rótulos fechados se traduz no ponto de render — a
-        // mesma fronteira dos outros vocabulários deste produto.
+        // e um Record de rótulos fechados se traduz no ponto de render — a …
         if (chave === "agenda_conectada") toast.success(t(desfecho.titulo), { description: t(desfecho.corpo) });
         else toast(t(desfecho.titulo), { description: t(desfecho.corpo) });
       });

@@ -1,31 +1,4 @@
-/**
- * A PÁGINA INTEIRA DE UM NEGÓCIO (#4151).
- *
- * ─── Por que ela mora em `/app/leads/<id>/pagina` ───────────────────────────
- *
- * `/app/leads/<id>` é o link estável do negócio e CONTINUA sendo um resolvedor
- * de funil: redireciona para `/app/pipelines/[id]?lead=` e abre o painel. É
- * para lá que tarefas, agenda, relatório de atividades, captação e avisos de
- * passagem apontam, e esse hábito não muda. A página inteira ganhou caminho
- * próprio, alcançado pelo botão Expandir do painel (`hrefDaPaginaDoNegocio`).
- *
- * Aqui a rota RENDERIZA o negócio em página: cabeçalho com nome e etapa, dados
- * e descrição à esquerda, tarefas e linha do tempo à direita no desktop, uma
- * coluna na tela estreita. Os blocos são OS MESMOS do dossiê (`LeadDossier`,
- * `variante="pagina"`) — nada foi reimplementado.
- *
- * ─── Por que o funil continua fora da URL ──────────────────────────────────
- *
- * O funil é o lugar onde o lead está AGORA, e leads mudam de funil. Um link com
- * o funil dentro apontaria para o quadro errado no dia seguinte. O que entra na
- * URL é o `?voltar=` — a URL do quadro de origem, com o filtro de quem clicou em
- * Expandir —, e ela é validada em `lib/leads/pagina-do-negocio` antes de virar
- * link.
- *
- * Sem `notFound()` para lead inexistente é a RLS quem responde: a consulta já
- * filtra pela organização ativa, e o 404 do app é a resposta certa tanto para
- * "não existe" quanto para "não é seu" — sem revelar a diferença entre os dois.
- */
+/** A PÁGINA INTEIRA DE UM NEGÓCIO (#4151). */
 import { notFound } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
@@ -45,8 +18,7 @@ export default async function LeadPage({
   params: Promise<{ id: string }>;
   /**
    * Opcional de propósito: no Next ele SEMPRE vem (mesmo que `{}`), e o teste da
-   * rota monta a página sem ele. Ler `?.voltar` é mais barato que a página
-   * explodir num call site que não é o framework.
+   * rota monta a página sem ele.
    */
   searchParams?: Promise<{ voltar?: string }>;
 }) {
@@ -59,8 +31,7 @@ export default async function LeadPage({
 
   const supabase = await createClient();
   // A RLS enxerga TODAS as organizações do usuário (`fn_user_org_ids()`), então
-  // sem este filtro um link para lead de outra org abriria a ficha de lá —
-  // trocando a organização ativa por baixo do usuário sem ele pedir.
+  // sem este filtro um link para lead de outra org abriria a ficha de lá …
   const { data: lead } = await supabase
     .from("crm_leads")
     .select("*")
@@ -96,13 +67,7 @@ export default async function LeadPage({
 
   /**
    * O SCORE e a CONVERSA vêm junto, pelos MESMOS critérios da rota do quadro
-   * (`app/api/v1/pipelines/[id]/board/route.ts`): LEFT, nunca INNER — negócio
-   * sem score e contato sem conversa são estados normais, e sumir com eles
-   * esconderia justamente os cards que ninguém atendeu.
-   *
-   * As duas consultas são por UMA linha cada (aqui não há funil inteiro para
-   * varrer), e sem elas a página abriria mais pobre que a gaveta: sem o medidor
-   * no cabeçalho e sem a porta da conversa.
+   * (`app/api/v1/pipelines/[id]/board/route.ts`):
    */
   const { data: score } = await supabase
     .from("crm_lead_scores")

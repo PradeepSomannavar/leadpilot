@@ -1,27 +1,5 @@
 "use client";
-/**
- * OS AVISOS DA TELA — o invariante 6 do Sistema Vivo virando frase.
- *
- * *"A configuração mostra o estado EFETIVO, não só o que foi digitado."* Cada
- * bloco aqui existe porque, sem ele, uma instalação aceita a configuração, fica
- * verde e nunca entrega nada — e a pessoa não tem como descobrir por quê de
- * dentro desta tela.
- *
- * ## Por que as frases moram em TABELAS de módulo
- *
- * `tests/unit/i18n-espanhol-cobre-a-tela.test.ts` resolve `t(TABELA[chave])`
- * quando a tabela é um literal de objeto no topo do arquivo — e é assim que
- * cada uma das doze frases passa a ter espanhol COBRADO. Uma frase montada
- * dentro do componente escaparia da conta, e o espanhol dela ficaria faltando
- * em silêncio. As tabelas são RASAS (`Record<codigo, string>`) de propósito: o
- * resolvedor do guarda não desce em objeto aninhado.
- *
- * ## Por que os números ficam FORA da frase
- *
- * "7 de 20 avisos hoje" não pode ser uma chave de dicionário — ela teria uma
- * entrada por par de números. Os números são renderizados ao lado do texto
- * traduzido, e a frase traduzida nunca os contém.
- */
+/** OS AVISOS DA TELA — o invariante 6 do Sistema Vivo virando frase. */
 import Link from "next/link";
 import { format } from "date-fns";
 

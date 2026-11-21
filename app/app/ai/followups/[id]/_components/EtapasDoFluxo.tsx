@@ -8,10 +8,6 @@ import type { NomesDeValor } from "@/lib/followup/vocabulario";
 /**
  * As etapas do funil que o construtor inteiro enxerga — UMA leitura para o
  * seletor da regra, o card, a etiqueta da aresta e o painel da aresta.
- *
- * A regra de etapa GRAVA o `stage_id` (é o que o motor compara) e MOSTRA o nome.
- * São quatro superfícies mostrando a mesma regra: se cada uma resolvesse o nome
- * por conta própria, bastaria uma esquecer para o uuid aparecer na tela.
  */
 export interface EtapasDoFluxo {
   /** Etapas ATIVAS da organização, na ordem do funil. */
@@ -39,8 +35,7 @@ export function EtapasDoFluxoProvider({ children }: { children: ReactNode }) {
       falhou,
       nomes: {
         // `null` significa "não existe" e vira acusação na tela. Enquanto a lista
-        // não chegou — ou quando a leitura FALHOU — a resposta honesta é "não
-        // sei": reticências, sem acusar uma regra que pode estar perfeita.
+        // não chegou — ou quando a leitura FALHOU — a resposta honesta é "não …
         etapa: (id) => {
           const etapa = porId.get(id);
           if (etapa) return nomeDaEtapa(etapa);

@@ -28,8 +28,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * N2 — traduz o código de recusa do agendamento em frase legível para a
- * timeline (`proposal_followup_skipped`). Códigos desconhecidos (futuros)
- * viajam crus em vez de virarem frase inventada.
+ * timeline (`proposal_followup_skipped`).
  */
 function motivoDaRecusa(codigo: string): string {
   if (codigo === "instante_fora_da_janela") return "the calculated date falls outside the allowed scheduling window";
@@ -63,8 +62,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!proposta) return fail("not_found", t("Proposal not found."), 404, { requestId });
 
   // A chamada vale pelo efeito de validação: lança para qualquer status que
-  // não seja `rascunho`, e o catch abaixo vira o 409 (o valor de retorno não
-  // é mais usado — só rascunho chega até aqui).
+  // não seja `rascunho`, e o catch abaixo vira o 409 (o valor de retorno não …
   try {
     decidirVersao(proposta as never);
   } catch {
@@ -94,26 +92,13 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     );
   }
 
-  // C1 da spec de 27/09 — sem modelo CONFIRMADO não há documento. Antes a
-  // proposta seguia e caía no PDF legado (`renderPropostaPdf`), que não tem as
-  // seções do modelo: o cliente recebia um arquivo diferente do que a tela
-  // mostrava, e a diferença era invisível. Mesma frase da prévia
-  // (`lib/propostas/pdf-da-proposta.ts`).
+  // C1 da spec de 27/09 — sem modelo CONFIRMADO não há documento.
   if (!proposta.template_slug) {
     return fail("validation_failed", t("Choose and confirm the proposal's template before sending."), 422, { requestId });
   }
 
   // §7 item 2 da spec — enviar com o documento cheio de "[a definir]" é pior
-  // que não enviar: o cliente recebe o PDF com a pendência que a tela já
-  // avisava e ninguém tinha bloqueado.
-  // D1 da spec de 26/09: o documento é calculado num lugar só, e é o MESMO
-  // objeto que trava, congela no snapshot e vira o PDF abaixo.
-  //
-  // ⚠️ A checada de pendência fica AQUI, e não só dentro de
-  // `montarPdfDaProposta`: ela precisa acontecer ANTES de alocar número, e a
-  // função compartilhada só roda depois dele (o número vai impresso no PDF). A
-  // MONTAGEM do arquivo, essa sim, é a função — a prévia da tela monta o PDF
-  // por ela e não diverge por construção.
+  // que não enviar:
   const { data: contatoParaDoc } = proposta.template_slug && proposta.contact_id
     ? await admin
         .from("contacts")
@@ -135,11 +120,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // D5, último item da tabela: a proposta grava a conversa do turno que a
-  // originou (Task 7) — o envio prefere ESSA conversa, e só cai no fallback
-  // "mais recente do contato" para propostas manuais antigas sem o campo.
-  // `contact_id` entra no filtro (revisão C3): sem ele, uma referência
-  // gravada errada (outro contato) seria usada do mesmo jeito, mandando o
-  // PDF/preços desta proposta no WhatsApp de um contato que não é o dela.
+  // originou (Task 7) — o envio prefere ESSA conversa, e só cai no fallback …
   const { data: conversa } = proposta.conversation_id
     ? await admin
         .from("conversations")
@@ -186,9 +167,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   // C4/D4: só chega até aqui quem está em `rascunho` (decidirVersao lança
-  // para qualquer outro status, virando 409 acima). Criar a v2 é
-  // responsabilidade exclusiva da rota de revisão — o envio nunca mais cria
-  // versão: `propostaAlvo` é sempre a própria proposta.
+  // para qualquer outro status, virando 409 acima).
   const propostaAlvo = proposta;
 
   // ─── Entra em `enviando` e aloca numero (D3+D9) — número reservado ao
@@ -196,9 +175,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   let numeroEAno: { numero: number; ano: number };
   if (propostaAlvo.numero != null && propostaAlvo.ano != null) {
     // Reenvio depois de uma falha anterior (D3): o número já foi reservado e
-    // RETIDO na volta a rascunho — chamar o contador de novo gastaria outro
-    // número a cada tentativa e o UPDATE de alocarNumero (que exige
-    // `numero is null`) nunca casaria, sempre lançando.
+    // RETIDO na volta a rascunho — chamar o contador de novo gastaria outro …
     numeroEAno = { numero: propostaAlvo.numero, ano: propostaAlvo.ano };
     await admin.from("crm_proposals")
       .update({ status: "enviando", ultima_falha_envio: null })
@@ -213,30 +190,19 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const destinatarioNome = rotuloDoContato(contato, t);
 
   // M5 — snapshot do modelo/documento usados nesta emissão (spec §5.5:
-  // TEMPLATE, PROPOSTA e DOCUMENTO são 3 coisas — o que congela aqui nunca
-  // muda depois, mesmo que o modelo evolua). Best-effort: falha ao montar isto
-  // nunca pode impedir o envio (mesmo padrão do follow-up, abaixo neste
-  // arquivo).
   const templateSnapshot: unknown = documento ? documento.modelo : null;
   const renderedSnapshot: unknown = documento
     ? { secoes: documento.secoes, variaveisFaltando: documento.pendencias }
     : null;
 
-  // ─── PDF, upload e envio: qualquer EXCEÇÃO aqui (não só um desfecho de
   // mensagem) também é "falha em qualquer passo" (D3, ponto 3) — sem este
-  // try/catch a proposta ficava presa em `enviando` até o cron
-  // `proposta-travada` agir, 5 minutos depois, por um erro que já era
-  // conhecido no mesmo request. ───
+  // try/catch a proposta ficava presa em `enviando` até o cron …
   let pdfPath: string;
   let signedUrl: string;
   let mensagem: Awaited<ReturnType<typeof sendMessageHandler>>;
   try {
     // A montagem do PDF é a MESMA função que a prévia da tela chama
-    // (`lib/propostas/pdf-da-proposta.ts`): uma diferença entre o arquivo que
-    // o gestor confere e o que o cliente recebe é defeito por construção.
-    // Recusa aqui é o caso degenerado que a trava de pendência acima já
-    // desarmou — e cai no mesmo "falha em qualquer passo" de sempre, com a
-    // proposta voltando a rascunho e o motivo escrito em `ultima_falha_envio`.
+    // (`lib/propostas/pdf-da-proposta.ts`):
     const montagem = await montarPdfDaProposta(admin, authz.org.orgId, propostaAlvo, {
       numero: numeroEAno.numero,
       ano: numeroEAno.ano,
@@ -259,12 +225,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     );
 
     // O clique no anexo depois (GET /api/v1/messages/[id]/media) só reaproveita
-    // uma URL assinada quando a mensagem tem `media_storage_path` — é o único
-    // campo que a rota sabe reler. `sendMessageHandler` não aceita esse campo
-    // aqui: o PDF vive fora da conversa (bucket `propostas`, não
-    // `<org>/<conversationId>/…`), e a checagem de posse dele é para arquivo
-    // que UM USUÁRIO anexou de dentro da própria conversa. Por isso é uma
-    // segunda escrita, direto na linha, depois que ela já existe.
+    // uma URL assinada quando a mensagem tem `media_storage_path` — é o único …
     await admin
       .from("messages")
       .update({ media_storage_path: pdfPath })
@@ -323,26 +284,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
   void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, propostaAlvo.id, { forcar: true });
 
   // D4 — a v2 foi EFETIVAMENTE enviada: a v1 sai de cena (vira
-  // `substituida`). Só aqui: nem na criação da v2 (revise/route.ts, onde a v1
-  // continua `enviada` de propósito), nem em falha/fila (a v2 volta a
-  // rascunho e a v1 segue vigente).
-  //
-  // `.eq("status", "enviada")` (achado Crítico da revisão C4): a v1 pode ter
-  // sido decidida (aceita/recusada) ENQUANTO a v2 ficava em rascunho — nada
-  // impede `decide/route.ts` de agir sobre ela nesse meio-tempo, porque só
-  // exige `status = 'enviada'`. Sem o filtro, este UPDATE sobrescrevia a
-  // decisão já registrada (e `decided_at`/`decided_by_user_id` continuavam
-  // gravados numa linha que juridicamente não conta mais como aceita/
-  // recusada). Com o filtro, a v1 só vira `substituida` se AINDA estiver
-  // `enviada` — decidida, o UPDATE não afeta linha nenhuma, sem erro.
-  // Achado Importante da revisão final da C3b+E1: o retorno automático da v1
-  // (`v1.retorno_id`) sobrevivia à troca em silêncio — `agendaRetornoNoCrm`
-  // recusa por `ja_existe_retorno` (o negócio já tem retorno aberto, que É o
-  // da v1) e a v2 seguia sem `retorno_id`; o decide só cancela o retorno da
-  // proposta que ele está decidindo, então R1 nunca era cancelado e disparava
-  // depois do cliente já ter aceitado/recusado a v2. Guardamos aqui o
-  // `retorno_id` da v1 para herdá-lo na v2 quando o agendamento novo colidir
-  // com ele (ver bloco N2 abaixo).
+  // `substituida`). Só aqui:
   let retornoHerdadoDaV1: string | null = null;
   if (propostaAlvo.substitui_id) {
     const { data: v1AntesDaTroca } = await admin
@@ -395,15 +337,11 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
         if (resultado.ok) {
           await admin.from("crm_proposals").update({ retorno_id: resultado.retorno.id }).eq("organization_id", authz.org.orgId).eq("id", propostaAlvo.id);
         } else if (resultado.codigo === "ja_existe_retorno" && retornoHerdadoDaV1) {
-          // O retorno que já existe é o da v1 que acabamos de substituir: a
-          // v2 herda o ponteiro, para o decide poder cancelá-lo quando o
-          // cliente decidir sobre ELA (sem herança, R1 dispararia depois).
+          // O retorno que já existe é o da v1 que acabamos de substituir:
           await admin.from("crm_proposals").update({ retorno_id: retornoHerdadoDaV1 }).eq("organization_id", authz.org.orgId).eq("id", propostaAlvo.id);
         } else if (resultado.codigo !== "ja_existe_retorno") {
           // `ja_existe_retorno`: o negócio já tem retorno (serve, e ele tem
-          // atividade própria) — nada a registrar. Qualquer OUTRA recusa é um
-          // follow-up que não virá e ninguém saberá: a timeline registra que
-          // não agendou e por quê (N2: nunca em silêncio).
+          // atividade própria) — nada a registrar.
           await emitLeadActivity(admin, {
             organizationId: authz.org.orgId, leadId: proposta.lead_id, contactId: proposta.contact_id,
             type: "proposal_followup_skipped", sourceModule: "proposals", sourceId: propostaAlvo.id,
@@ -414,8 +352,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
       }
     } catch (erro) {
       // Best-effort de verdade: o WhatsApp já entregou, a proposta já é
-      // `enviada` — um erro inesperado aqui (banco instável no meio do
-      // request) não pode transformar o envio feito num 500.
+      // `enviada` — um erro inesperado aqui (banco instável no meio do …
       logger.warn("proposal.send: follow-up automático falhou sem bloquear o envio", {
         organizationId: authz.org.orgId, propostaId: propostaAlvo.id,
         erro: erro instanceof Error ? erro.message : String(erro),

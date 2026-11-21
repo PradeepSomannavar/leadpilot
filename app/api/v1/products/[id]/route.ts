@@ -2,10 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/products/:id — muda o que veio, não encosta no resto.
  * DELETE /api/v1/products/:id — remove do catálogo.
- *
- * O id vai no PATH, não no corpo, e o DELETE confere que a linha existia ANTES
- * de auditar: sem isso, um DELETE barrado pela RLS devolveria sucesso e gravaria
- * auditoria de uma mutação que não aconteceu.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -60,20 +56,8 @@ export async function PATCH(
   }
 
   /**
-   * ─── PATCH com `fotos` SUBSTITUI o conjunto, não acrescenta ───────────────
-   *
    * É o que quem integra espera ("estas são as fotos deste carro") e é o que a
-   * planilha faz na releitura do arquivo: a lista nova vira a lista da linha, e
-   * o arquivo que saiu do produto sai do bucket (senão o Storage acumula foto
-   * que ninguém referencia, e a capa antiga continua assinável por URL).
-   *
-   * `fotos: []` limpa as fotos — lista vazia é uma instrução, não ausência; o
-   * campo AUSENTE é o que diz "não encoste nas fotos" (é assim que o PATCH de
-   * preço continua não tocando nelas).
-   *
-   * A linha é lida antes do download por duas razões: 404 cedo (sem baixar nem
-   * guardar arquivo de um id que não é desta organização) e a lista ANTIGA, sem
-   * a qual não há como apagar o que foi substituído.
+   * planilha faz na releitura do arquivo:
    */
   let caminhos: string[] | undefined;
   let antigas: string[] = [];

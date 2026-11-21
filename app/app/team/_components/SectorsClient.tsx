@@ -44,31 +44,7 @@ import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
 import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
 import { cn } from "@/lib/utils";
 
-/**
- * Cadastro de setores de atendimento (migration 0801).
- *
- * Esta aba só CADASTRA. Quem põe o atendente no setor é a coluna "Setor" da aba
- * Atendimento, ao lado da jornada e da capacidade — é lá que se olha a pessoa
- * inteira. O número de atendentes por setor aqui é o elo entre as duas abas:
- * sem ele, o setor recém-criado pareceria pronto mesmo vazio.
- *
- * ─── Cor e membros DENTRO do card (#3876, fatia F3) ─────────────────────────
- *
- * A cor da fila usa o `ChipDeEtiqueta` — o MESMO componente que pinta a etiqueta
- * em oito telas, e o único ponto de render que aplica a régua de contraste do
- * repo (`escolheAFrente`, piso 4,5, #2373). Pintar a fila por fora dele criaria
- * um segundo caminho de cor, e é exatamente isso que
- * `tests/unit/chip-contraste-da-etiqueta.test.ts` reprova: a frente do texto é
- * CALCULADA, nunca escolhida por quem pinta. Sem cor, o card sai exatamente como
- * saía antes desta fatia — o nome em texto puro, sem chip nenhum.
- *
- * Os membros moram no card porque é aqui que a pergunta nasce ("quem atende o
- * comercial?"). A escrita reusa `PUT /api/v1/attendants/sector/[user_id]`, que
- * SUBSTITUI o conjunto de filas da pessoa: por isso toda chamada daqui manda a
- * lista COMPLETA dela, lida do roster. Mandar só a fila desta tela tiraria a
- * pessoa das outras — e é o defeito que ninguém percebe até a conversa cair na
- * fila errada.
- */
+/** Cadastro de setores de atendimento (migration 0801). */
 function SectorForm({
   initial,
   onSubmit,
@@ -101,8 +77,7 @@ function SectorForm({
             name: name.trim(),
             description: description.trim() || null,
             // Na CRIAÇÃO a cor não vai: a rota de POST não a conhece (o corpo é
-            // estrito) e quem pinta um setor novo é o editar, com a paleta à
-            // vista ao lado do chip que acabou de nascer.
+            // estrito) e quem pinta um setor novo é o editar, com a paleta à …
             ...(initial ? { color } : {}),
           });
           if (!initial) {
@@ -201,8 +176,7 @@ export function SectorsClient({
   canManage: boolean;
   /**
    * Módulo opcional (doc 213). A página já não desenha a aba quando ele está
-   * desligado; esta porta é a segunda, e é o que impede um chamador novo de
-   * fazer a tela pedir setores (e roster) numa instalação que não os tem.
+   * desligado;
    */
   setoresLigado?: boolean;
 }) {
@@ -448,9 +422,7 @@ export function SectorsClient({
           onSave={async (schedule: AvailabilitySchedule) => {
             const salvo = await update.mutateAsync({ id: horario.id, patch: { schedule } });
             // NÃO fecha aqui: o resumo do que ficou gravado só faz sentido se a
-            // pessoa puder lê-lo ao lado do formulário. Quem fecha é quem decide
-            // que terminou ("Fechar") — o resto é o diálogo se fechando sozinho
-            // em cima da única prova que o operador tem.
+            // pessoa puder lê-lo ao lado do formulário.
             return (salvo as { data?: Sector }).data?.schedule ?? null;
           }}
         />

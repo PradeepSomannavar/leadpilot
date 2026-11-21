@@ -1,17 +1,4 @@
-/**
- * O CRON DAS MENSAGENS AGENDADAS — encaminha ao envio as que venceram.
- *
- * Roda por minuto. Para cada agendamento com `scheduled_at` no passado:
- *   1. CLAIM: marca `claimed_until` com UPDATE condicional. Só quem marcar a linha
- *      processa; duas rodadas simultâneas não encaminham o mesmo envio.
- *   2. quem agendou perdeu o acesso → `cancelada` (`sem_acesso`).
- *   3. número fora do ar + `esperar` → solta a trava e tenta no próximo minuto.
- *   4. número fora do ar + `cancelar` → `cancelada` (`numero_desconectado`).
- *   5. número no ar → encaminha; `encaminhada` com o `message_id`, ou `falhou`.
- *
- * Primeira parte da #3118: envio único. Não há próxima ocorrência.
- * Auditoria só quando o agendamento teve desfecho gravado (regra do cron).
- */
+/** O CRON DAS MENSAGENS AGENDADAS — encaminha ao envio as que venceram. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { autorizaCron } from "@/lib/auth/cron-auth";

@@ -2,19 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/message-template-groups/[id] — renomeia o grupo (#3245).
  * DELETE /api/v1/message-template-groups/[id] — apaga o grupo.
- *
- * ─── Apagar o grupo NÃO apaga resposta nenhuma ─────────────────────────────
- *
- * A FK composta `(organization_id, grupo_id)` nasce `on delete set null
- * (grupo_id)` (migration 0808): as respostas do grupo voltam a "sem grupo" e
- * continuam na lista plana, que é o comportamento de quem nunca criou grupo.
- * O DELETE daqui não toca em `message_templates` — quem faz o desvínculo é o
- * banco, dentro da mesma transação. A tela avisa isso antes de confirmar.
- *
- * ─── O `.select()` do DELETE é a prova de que algo foi apagado ────────────
- *
- * Sem ele, um DELETE barrado pela RLS (ou um id de outra organização) afeta 0
- * linhas e a rota responderia 204 com audit falso — mutação que não ocorreu.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

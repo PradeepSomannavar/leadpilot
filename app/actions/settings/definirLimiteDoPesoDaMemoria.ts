@@ -2,16 +2,7 @@
 
 /**
  * O limite em tokens acima do qual a tela Memória da IA avisa que a memória
- * pesa, para a EMPRESA inteira (`settings.memoria_da_ia.limite_do_aviso_tokens`;
- * schema, faixa e o recomendado em `lib/schemas/settings.ts`). O aviso só
- * informa: este número não bloqueia nem corta nada.
- *
- * Mesmo desenho de `definirConteudoNaTelaBloqueada`: só admin (o mesmo papel
- * que publica a memória, `requireRole("admin")` em `app/api/v1/ai/memory`),
- * prova do segundo fator quando existe, admin client com o `organization_id`
- * de `resolveActiveOrg` (pela sessão, o UPDATE de um admin de tenant em
- * `organizations` casa zero linhas e devolve sucesso), ler-mesclar-gravar para
- * preservar o resto do jsonb, e auditoria só quando muda.
+ * pesa, para a EMPRESA inteira (`settings.memoria_da_ia.limite_do_aviso_tokens` …
  */
 import { revalidatePath } from "next/cache";
 

@@ -1,12 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * Épico Operação Visível (F1) — memória geral da org (spec harness, migration
- * 0067): documento versionado (versões imutáveis + ponteiro, mesmo padrão de
- * `ai_agents`/`ai_agent_versions`) e entradas de aprendizado (manual/flywheel).
- *
- * GET: estado completo para a tela — documento ativo, histórico de versões e
- * entradas não-propostas. POST: publica conteúdo novo como versão e move o
- * ponteiro (o clique É o gate humano — mesmo padrão de publish de agente).
+ * 0067):
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -38,8 +33,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   // #4171 — o ponteiro é a única fonte de "existe versão ativa". Engolir o erro
-  // devolvia `document: null` e a tela dizia "Nenhuma versão publicada ainda"
-  // para um banco que não respondeu. Mesmo desenho das leituras abaixo.
+  // devolvia `document:
   if (pointerErr) {
     return fail("internal_error", t("Error loading the memory."), 500, { requestId });
   }

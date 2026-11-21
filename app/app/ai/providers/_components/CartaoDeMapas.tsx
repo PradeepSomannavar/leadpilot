@@ -3,15 +3,6 @@
 /**
  * O cartão "Mapas" em Provedores: a chave do Google que transforma o pino de
  * localização do WhatsApp em rua e cidade aproximadas.
- *
- * Mora aqui, e não em Credenciais, porque Credenciais é a chave da IA que
- * conversa; esta é outro provedor que o atendimento usa — e quem procura "de
- * onde o agente tira a cidade do pino" procura em Provedores (pedido de uma loja,
- * 28/09/2026).
- *
- * A chave nunca volta ao browser: a tela vê os 4 últimos caracteres. "Testar"
- * existe porque os erros comuns (API não habilitada no projeto, restrição de IP
- * sem o servidor) só aparecem numa chamada de verdade.
  */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";

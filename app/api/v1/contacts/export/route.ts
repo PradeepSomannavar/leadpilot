@@ -1,42 +1,6 @@
 /**
  * GET /api/v1/contacts/export — a base de contatos DE VOLTA para quem opera
  * (issue #2759).
- *
- * A tela de Contatos só importava: `POST /api/v1/contacts/import` existia desde
- * o PR #313 e não tinha porta de saída, então backup, migração entre
- * instalações e pedido de portabilidade (LGPD art. 18, V; GDPR art. 20) se
- * atendiam com SSH + psql — o terminal que o produto existe para eliminar.
- * Excluir já era possível (fila de redação/anonimização de `target_kind=
- * 'contact'`), devolver os dados ao titular, não.
- *
- * ─── O fluxo é o do export que já existe ────────────────────────────────────
- *
- * Mesma forma de `app/api/v1/audit/export/route.ts`:
- *
- *   - papel ANTES de qualquer leitura (`requireRole`, aqui `manager` — ver
- *     abaixo), Zod na query, paginação em BLOCOS porque o PostgREST corta
- *     resposta em `max_rows` (a lição da #2561: `.limit(10_000)` devolvia
- *     1.000 linhas caladas e o arquivo saía pela metade);
- *   - `Content-Type` próprio + `Content-Disposition: attachment;
- *     filename="contatos-YYYY-MM-DD.csv|vcf"` — o mesmo envelope do export de
- *     auditoria, com o prefixo do recurso.
- *
- * Nem um formato a mais: CSV é o que a própria tela importa (`lib/contacts/
- * csv.ts`), vCard é o que o celular importa e o produto já lê (#2712).
- *
- * ─── Papel ──────────────────────────────────────────────────────────────────
- *
- * `manager`, o mesmo do export de auditoria: exportar a base inteira é
- * vazamento de base, não rotina de atendimento (`agent` importa porque
- * cadastro é rotina; levar a base embora não é). O `decrypt_cpf` também exige
- * `manager`, então as duas portas batem e ninguém toma 403 no meio do arquivo.
- *
- * ─── LGPD ───────────────────────────────────────────────────────────────────
- *
- * O audit registra QUEM, QUANDO e QUANTOS registros saíram — nunca o termo de
- * busca nem o conteúdo (mesma régua do export de conversa em PDF, #1982). O
- * CPF viaja só para quem tem papel, decifrado pela RPC que já audita cada
- * chamada própria.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -67,13 +31,7 @@ const TAMANHO_DA_PAGINA = 100;
 const TETO_DO_EXPORT = 10_000;
 const FORMATOS: readonly FormatoDeExport[] = ["csv", "vcf"];
 
-/**
- * O CPF em claro de quem tem cifra, um por contato.
- *
- * A RPC `decrypt_cpf` (migration 0597) valida org + papel por dentro e audita
- * cada chamada; falha aqui degrada para coluna VAZIA, como o próprio get do
- * contato faz — CPF que não sai não pode derrubar o arquivo inteiro.
- */
+/** O CPF em claro de quem tem cifra, um por contato. */
 async function decifraCpfs(
   supabase: Awaited<ReturnType<typeof createClient>>,
   contatos: readonly Contact[],
@@ -135,9 +93,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
   // O MESMO handler da tela: é ele que garante que exportar é exportar o que a
-  // lista mostra — escopo da org ATIVA, `kind='person'`, lápide de fusão, piso
-  // de busca, etiquetas em E/OU. Reescrever o WHERE aqui seria uma SEGUNDA
-  // resposta para a mesma pergunta, pronta para divergir da primeira.
+  // lista mostra — escopo da org ATIVA, `kind='person'`, lápide de fusão, piso …
   const ctx = {
     organization_id: authz.org.orgId,
     actor: { type: "user" as const, id: authz.user.id },
@@ -199,8 +155,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       total: contatos.length,
       truncado,
       // O FILTRO, nunca o TEXTO do filtro: termo de busca é dado de quem foi
-      // buscado, e o audit de export existe para provar que saiu QUANTO, não
-      // para guardar quem a pessoa estava procurando.
+      // buscado, e o audit de export existe para provar que saiu QUANTO, não …
       filtros: {
         busca: filtros.data.search !== undefined,
         etiquetas: filtros.data.tag?.length ?? 0,

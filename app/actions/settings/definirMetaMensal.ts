@@ -1,30 +1,6 @@
 "use server";
 
-/**
- * Cadastra a META MENSAL da empresa para um indicador (issue #3025, fatia 1).
- *
- * ─── O que esta action resolve ──────────────────────────────────────────────
- * A tela de Desempenho só mostrava o realizado. O alvo existia na cabeça de
- * quem cobra o time: aqui ele passa a ser LINHA (`crm_metas`, migration 0756),
- * com mês, indicador e alvo — e a leitura do progresso vira conta, não memória.
- *
- * ─── Quem escreve, e por quê ────────────────────────────────────────────────
- * `manager+`, o mesmo grau de `definirMeetAberto` e da porta da tela
- * (`minRole: "manager"`): o alvo é o número pelo qual a empresa cobra
- * o próprio time, e quem o define não é quem o persegue. A RLS da tabela cobra
- * o mesmo papel — duas linhas de defesa, e a de baixo é a que vale.
- *
- * A organização vem SEMPRE do cookie validado (`resolveActiveOrg`), nunca do
- * corpo: o input não tem `organization_id`, e não pode ter.
- *
- * ─── Gravar de novo é CORRIGIR, não duplicar ────────────────────────────────
- * O `upsert` com `onConflict` não serve aqui: o índice que garante "uma meta da
- * empresa por mês" é PARCIAL (`where pipeline_id is null`), e o alvo do
- * `on-conflict` do PostgREST tem de casar com um índice íntegro. Então a action
- * lê a linha do mês e atualiza se existir, insere se não existir — a mesma
- * forma da semente do invariante de RLS. Sem isso, cadastrar duas vezes o mesmo
- * mês ou duplicava a linha, ou estourava o índice na cara de quem salvou.
- */
+/** Cadastra a META MENSAL da empresa para um indicador (issue #3025, fatia 1). */
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -77,10 +53,7 @@ export async function definirMetaMensal(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  // O piso é `manager`, não o `admin` de `podeAdministrarEmpresa`: o gerente que a
-  // porta, a página e a RLS deixam entrar não pode ver o formulário recusar o
-  // salvar. A regra única segue valendo para o atalho do dono da instalação
-  // (scope `full`, fora do suporte), o mesmo que a RLS aceita.
+  // O piso é `manager`, não o `admin` de `podeAdministrarEmpresa`:
   if (!podeAdministrarEmpresa(authUser, activeOrg) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     return { ok: false, error: "forbidden_role" };
   }

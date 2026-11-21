@@ -16,9 +16,7 @@ import {
 } from "@/components/admin/users/UsersTableAdmin";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function UsersClient() {
   const t = useT();

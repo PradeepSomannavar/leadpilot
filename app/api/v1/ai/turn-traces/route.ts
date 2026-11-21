@@ -1,15 +1,4 @@
-/**
- * GET /api/v1/ai/turn-traces — leitor técnico parcial do traço do turno (#3201).
- *
- * Decisão 218: reusa AI_TELEMETRY_RETENTION_DAYS (400 / piso 100), sem nova
- * configuração. Datas pedidas são dias civis UTC; a janela começa no instante
- * agora - retenção. Fora da janela consultável não significa expurgo provado.
- *
- * A projeção do recibo não consulta error_message nem devolve erros livres ou
- * JSON arbitrário do legado. A gravação e a RLS da 0721 não mudam nesta fatia.
- * Cookie, manager+, organização resolvida no guard e filtro explícito da sessão.
- * A tela e sua prova visual continuam pendentes na issue #3201.
- */
+/** GET /api/v1/ai/turn-traces — leitor técnico parcial do traço do turno (#3201). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -72,8 +61,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // Um knob, dois leitores: o expurgo (cron) e esta rota. Ler o MESMO
-  // `interpretarRetencao` é o que impede os dois de divergirem — o dia em que a
-  // retenção for menor que a janela da tela, é aqui que o corte aparece.
+  // `interpretarRetencao` é o que impede os dois de divergirem — o dia em que a …
   const retencao = interpretarRetencao(env.AI_TELEMETRY_RETENTION_DAYS, {
     chave: "AI_TELEMETRY_RETENTION_DAYS",
     padrao: RETENCAO_TELEMETRIA_DE_IA_DIAS_PADRAO,

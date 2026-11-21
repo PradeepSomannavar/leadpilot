@@ -25,10 +25,7 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
   const [timezone, setTimezone] = useState(FUSO_PADRAO);
 
   // O fuso do NAVEGADOR (se for um oferecido) vem marcado no lugar de São
-  // Paulo: é o mesmo com que a empresa nasceu (`lib/auth/perfil-da-empresa-nova.ts`),
-  // e este passo regrava o fuso da empresa com o que estiver marcado. Num
-  // efeito, e não no estado inicial, porque o servidor não sabe o fuso do
-  // navegador — e a hidratação divergiria.
+  // Paulo:
   useEffect(() => {
     const doNavegador = fusoDoNavegador();
     // Uma leitura só, depois da hidratação, de um valor que só o navegador

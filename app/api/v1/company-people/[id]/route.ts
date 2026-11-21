@@ -47,8 +47,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response
 
 /**
  * DELETE /api/v1/company-people/:id — desfaz o vínculo pessoa ↔ empresa
- * (issue #3198). Piso `manager`, o mesmo do POST e da policy
- * `company_people_delete`.
+ * (issue #3198).
  */
 export async function DELETE(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);

@@ -24,8 +24,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/v1/companies/:id/contatos — cadastra pessoa + contato e liga tudo
- * à empresa numa chamada só. Piso `agent`: quem atende cadastra o cliente novo
- * sem passar por três telas (a RLS de insert foi alinhada na migration 9370).
+ * à empresa numa chamada só. Piso `agent`:
  */
 export async function POST(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);

@@ -19,62 +19,12 @@ import type {
 import { escolhaPadraoDaCamada, type EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
 import { cn } from "@/lib/utils";
 
-/**
- * A camada "Datas dos negócios" da Agenda (#3221).
- *
- * ─── O que ela é, e o que ela NÃO é ────────────────────────────────────────
- *
- * Um espelho das datas que já moram nos negócios: o embarque no dia do
- * embarque, o retorno no dia do retorno. **Só leitura** — clicar num item leva
- * ao negócio no funil (o `?lead=` que o quadro já entende), e é lá que a data
- * muda. Nenhum gesto daqui cria, move ou altera negócio, e por isso nenhum
- * item ocupa horário livre, aparece em `crm_find_free_slots` ou manda lembrete:
- * a Agenda continua respondendo "o que está marcado" com os compromissos, e
- * esta camada acrescenta "quem embarca e quem volta" ao lado.
- *
- * ─── Desligada por padrão, e por que isso é o desenho ──────────────────────
- *
- * Quais campos entram por padrão: NENHUM, decisão de produto de 29/10 para esta
- * primeira fatia. A camada nasce desligada, e ligada não escolhe campo por
- * heurística de nome (`data_inicio`, `data_fim`) — pede a escolha na tela.
- *
- * ─── A escolha é lembrada (#4436, item 1) ──────────────────────────────────
- *
- * A escolha da pessoa — ligada, funil, campo e campo-fim — chega em
- * `escolhaInicial`, lida no servidor do `raw_user_meta_data` dela por
- * `lerEscolhaDaCamada` (que já devolve o padrão para funil arquivado ou campo
- * que sumiu), e cada mudança volta inteira por `aoEscolher`. Quem não quer a
- * camada não paga por ela: desligada, o componente não busca nada e não desenha
- * item nenhum, só o próprio interruptor.
- *
- * ─── Onde o recorte vem ────────────────────────────────────────────────────
- *
- * `janela` chega em DIAS de calendário do fuso da organização (calculada por
- * quem já sabe o fuso e a âncora da grade). Este componente nunca converte
- * instante em dia: essa conta mora num lugar só, e duas réguas de data no mesmo
- * produto divergem no dia em que uma for corrigida.
- */
+/** A camada "Datas dos negócios" da Agenda (#3221). */
 
-/**
- * Valor sentinela do "sem segundo campo".
- *
- * `SelectItem` com `value=""` não existe (o Radix recusa): a ausência precisa de
- * um código próprio, que nunca é a chave de um campo real — `customFieldSchema`
- * exige chave começando por letra, e este começa por hífen. Mesmo motivo (e
- * mesma forma) do `SEM_INTERVALO` do Calendário do funil.
- */
+/** Valor sentinela do "sem segundo campo". */
 const SEM_SEGUNDO_CAMPO = "-sem-segundo-campo";
 
-/**
- * As recusas da rota que fazem a camada ESQUECER a escolha (#3221).
- *
- * `campo_nao_e_data` é a decisão (c) da issue: o campo escolhido deixou de
- * existir no funil. `data_de_calendario_invalida` é a mesma classe de resposta —
- * o dia pedido não existe no calendário (`2026-02-31`) —, e tratá-la como falha
- * genérica deixaria a grade vazia com "não foi possível carregar", que não diz o
- * que corrigir. As duas zeram a escolha: insistir nela repetiria o 422 a cada
- * repintura.
- */
+/** As recusas da rota que fazem a camada ESQUECER a escolha (#3221). */
 const RECUSAS_QUE_ESQUECEM = ["campo_nao_e_data", "data_de_calendario_invalida"] as const;
 type RecusaDaCamada = (typeof RECUSAS_QUE_ESQUECEM)[number];
 
@@ -85,17 +35,12 @@ interface Props {
   janela: JanelaDeDias;
   /**
    * A escolha que a pessoa deixou (#4436), lida no servidor do
-   * `raw_user_meta_data` dela e JÁ saneada contra `funis` — funil arquivado ou
-   * campo que sumiu chegam aqui como padrão, nunca como escolha quebrada.
-   *
-   * Ausente é o mesmo que `escolhaPadraoDaCamada()`: a camada desligada, que é o
-   * estado de quem nunca escolheu.
+   * `raw_user_meta_data` dela e JÁ saneada contra `funis` — funil arquivado ou …
    */
   escolhaInicial?: EscolhaDaCamada;
   /**
    * Grava a escolha inteira a cada mudança. A Agenda passa a action que escreve
-   * no metadata da pessoa; ausente, a escolha vale só esta visita — é assim que
-   * os testes de desenho montam a camada, sem servidor.
+   * no metadata da pessoa;
    */
   aoEscolher?: (escolha: EscolhaDaCamada) => void;
 }
@@ -104,8 +49,7 @@ interface Props {
 function diaLocal(chave: string): Date {
   const [ano, mes, dia] = chave.split("-").map(Number);
   // Meio-dia, e não meia-noite: um `Date` de meia-noite local está a três horas
-  // do dia anterior em UTC, e qualquer formatação que passe por UTC voltaria um
-  // dia atrás. Ao meio-dia sobra folga para os dois lados.
+  // do dia anterior em UTC, e qualquer formatação que passe por UTC voltaria um …
   return new Date(ano!, mes! - 1, dia!, 12, 0, 0);
 }
 
@@ -113,14 +57,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
   const t = useT();
   const tag = useTagDeIdioma();
 
-  /**
-   * A escolha de abertura é a GRAVADA (#4436), não o padrão.
-   *
-   * `useState` só usa o primeiro valor: a prop é a semente da visita e o estado
-   * passa a ser da tela a partir do primeiro gesto. Isso é o que faz a camada
-   * voltar como a pessoa deixou — e o que permite desligá-la sem que o próximo
-   * render a religue.
-   */
+  /** A escolha de abertura é a GRAVADA (#4436), não o padrão. */
   const escolhaDeAbertura = escolhaInicial ?? escolhaPadraoDaCamada();
   const [ligada, setLigada] = React.useState(escolhaDeAbertura.ligada);
   const [funilEscolhido, setFunilEscolhido] = React.useState<string | null>(escolhaDeAbertura.funilId);
@@ -128,17 +65,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
   const [campoFimEscolhido, setCampoFimEscolhido] = React.useState<string | null>(
     escolhaDeAbertura.campoFim,
   );
-  /**
-   * A RESPOSTA é carimbada com a chave da pergunta que a produziu.
-   *
-   * Sem o carimbo, trocar de funil/campo/período mostraria por um instante a
-   * lista da pergunta ANTERIOR — o mesmo defeito que a Agenda já pagou ao
-   * navegar de semana com o dado do servidor. Com ele, "os itens desta consulta"
-   * é uma DERIVAÇÃO (`resposta.chave === chaveDaConsulta`), e não um estado que
-   * precisa ser limpo por efeito: `setState` síncrono dentro de `useEffect` é
-   * justamente o que o `react-hooks/set-state-in-effect` reprova, e limpar na
-   * mão é onde nasce a corrida entre a resposta velha e a nova.
-   */
+  /** A RESPOSTA é carimbada com a chave da pergunta que a produziu. */
   const [resposta, setResposta] = React.useState<{
     chave: string;
     itens: ItemDeDataDoNegocio[];
@@ -148,20 +75,12 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
   const [falha, setFalha] = React.useState<{ chave: string; tipo: "geral" | RecusaDaCamada } | null>(
     null,
   );
-  /**
-   * O motivo pelo qual a escolha foi esquecida.
-   *
-   * Vive FORA do carimbo porque é o único aviso que precisa sobreviver à
-   * consulta: ele mesmo zera a escolha, então não há mais chave a que pertencer.
-   */
+  /** O motivo pelo qual a escolha foi esquecida. */
   const [escolhaEsquecida, setEscolhaEsquecida] = React.useState<RecusaDaCamada | null>(null);
 
   /**
    * Derivados, não sincronizados por efeito — a mesma regra do Calendário do
-   * funil (`components/kanban/CalendarioDoFunil.tsx`): o funil e o campo
-   * escolhidos só valem se AINDA existem. É o que faz a decisão (c) — campo
-   * renomeado ou removido — cair no estado "escolha o campo" em vez de numa
-   * grade vazia sem explicação.
+   * funil (`components/kanban/CalendarioDoFunil.tsx`):
    */
   const funil = funis.find((f) => f.id === funilEscolhido) ?? funis[0] ?? null;
   const campo = funil && campoEscolhido && funil.campos.some((c) => c.key === campoEscolhido)
@@ -175,21 +94,10 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
 
   const funilId = ligada ? (funil?.id ?? null) : null;
   const campoDaBusca = funilId ? campo : null;
-  /**
-   * O funil que a tela mostra. É ele que se grava mesmo com a camada DESLIGADA:
-   * quem desliga para espiar a grade sem a camada e religa depois espera
-   * reencontrar o mesmo funil, e não o primeiro da lista.
-   */
+  /** O funil que a tela mostra. É ele que se grava mesmo com a camada DESLIGADA: */
   const funilDaEscolha = funil?.id ?? null;
 
-  /**
-   * A consulta depende de PRIMITIVOS, e não de um objeto montado no render.
-   *
-   * `{ funil, campo, campoFim }` é um objeto novo a cada render: como dependência
-   * de efeito ele reabre a busca em toda repintura, `setItens` repinta, e o
-   * ciclo não termina. As quatro strings abaixo mudam quando — e só quando —
-   * muda a pergunta.
-   */
+  /** A consulta depende de PRIMITIVOS, e não de um objeto montado no render. */
   const chaveDaConsulta = campoDaBusca
     ? `${funilId}|${campoDaBusca}|${campoFim ?? ""}|${janela.de}|${janela.ate}`
     : null;
@@ -218,14 +126,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
           error?: { code?: string };
         };
         if (!retorno.ok || !corpo.data) {
-          // `campo_nao_e_data` tem tratamento próprio (decisão (c) da issue): o
-          // campo que a pessoa escolheu deixou de existir no funil — renomeado
-          // ou apagado. `data_de_calendario_invalida` é a mesma classe: o dia
-          // que a consulta pediu não existe no calendário, e uma grade vazia
-          // seria lida como "ninguém embarca neste período". Nos dois casos a
-          // escolha é ESQUECIDA, e a camada volta ao estado "escolha o campo"
-          // com o motivo à vista; insistir nela repetiria o 422 a cada
-          // repintura.
+          // `campo_nao_e_data` tem tratamento próprio (decisão (c) da issue):
           const codigo = corpo.error?.code;
           const recusa: RecusaDaCamada | null =
             codigo === "campo_nao_e_data" || codigo === "data_de_calendario_invalida"
@@ -248,19 +149,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
     return () => controle.abort();
   }, [chaveDaConsulta, funilId, campoDaBusca, campoFim, janela.de, janela.ate]);
 
-  /**
-   * A ESCOLHA VAI PARA O SERVIDOR A CADA MUDANÇA (#4436, item 1).
-   *
-   * Um efeito, e não uma chamada dentro de cada `onValueChange`: os quatro
-   * gestos da camada (ligar, funil, campo, campo-fim) mudam a MESMA escolha, e
-   * um deles — o `campo_nao_e_data` da resposta — é uma mudança de estado que
-   * nasce FORA do clique. Aqui as três passam pelo mesmo gravador, e o que se
-   * grava é sempre o objeto completo (o gravador regrava o objeto inteiro).
-   *
-   * A PRIMEIRA pintura não grava: ela é o que a pessoa deixou, não uma escolha
-   * nova — gravar ali reescreveria a preferência com o valor do primeiro render
-   * toda vez que a Agenda abrisse.
-   */
+  /** A ESCOLHA VAI PARA O SERVIDOR A CADA MUDANÇA (#4436, item 1). */
   const jaGravou = React.useRef(false);
   React.useEffect(() => {
     if (!jaGravou.current) {
@@ -360,8 +249,7 @@ export function CamadaDatasDosNegocios({ funis, janela, escolhaInicial, aoEscolh
               onValueChange={(valor) => {
                 setCampoEscolhido(valor);
                 // Escolha nova é página virada: o aviso de campo que sumiu (ou
-                // de data impossível) já cumpriu o papel e não pode acompanhar
-                // a próxima consulta.
+                // de data impossível) já cumpriu o papel e não pode acompanhar …
                 setEscolhaEsquecida(null);
                 if (valor === campoFimEscolhido) setCampoFimEscolhido(null);
               }}

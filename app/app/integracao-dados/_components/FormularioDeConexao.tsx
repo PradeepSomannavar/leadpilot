@@ -99,9 +99,7 @@ interface Props {
 
 /**
  * O componente é MONTADO a cada abertura (o pai o renderiza condicionalmente),
- * então os `useState` abaixo já nascem com os valores certos — sem `useEffect`
- * sincronizando estado, que causaria render em cascata e é o anti-padrão que o
- * lint do repo acusa.
+ * então os `useState` abaixo já nascem com os valores certos — sem `useEffect` …
  */
 export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
   const t = useT();
@@ -300,9 +298,7 @@ export function FormularioDeConexao({ open, onOpenChange, conexao }: Props) {
                 value={host}
                 onChange={(e) => setHost(e.target.value)}
                 // `meusistema.com` e não `db.exemplo.com`: a catraca de host de
-                // terceiro (tests/unit/branding.test.ts) tem a categoria AMOSTRA
-                // fechada, e este domínio já está declarado lá — é a MESMA amostra
-                // do campo de webhook. Ensinar o formato não precisa de host novo.
+                // terceiro (tests/unit/branding.test.ts) tem a categoria AMOSTRA …
                 placeholder="meusistema.com"
               />
               {erros.host && <p className="text-xs text-destructive">{erros.host}</p>}

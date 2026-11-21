@@ -1,18 +1,4 @@
-/**
- * GET /api/v1/mcp/tools
- *
- * Catalogo de tools MCP serializado para a UI consumir (Spec 11 + EPIC-13
- * S-13.03 AC). Usa cookie session (Spec 01 auth dual). Resposta:
- *   { data: { tools: [{ id, description, input_schema, category, requires_role,
- *                       rotulo, explicacao, o_que_toca, risco, pacotes }] } }
- *
- * `input_schema` e o JSON Schema gerado a partir do Zod raw shape.
- *
- * DUAS AUDIENCIAS NA MESMA RESPOSTA: `description` e `input_schema` sao do
- * MODELO; `rotulo`/`explicacao`/`o_que_toca`/`risco`/`pacotes` sao do HUMANO
- * que configura o agente. A juncao das duas metades (e a recusa em servir uma
- * capacidade sem a metade do humano) vive em `catalogo-servido.ts`.
- */
+/** GET /api/v1/mcp/tools */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -67,9 +53,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     }),
   }));
 
-  // Desligada pela ORGANIZAÇÃO não é o mesmo que "não existe mais": a tela
-  // precisa distinguir, senão toda instalação nova (Propostas nasce desligada,
-  // o primeiro agente nasce com o pacote `vender`) vê um aviso falso.
+  // Desligada pela ORGANIZAÇÃO não é o mesmo que "não existe mais":
   const desligadas_pela_organizacao = servidas
     .filter((c) => !deModuloDesligado(c.id, ligados) && deCapacidadeDesligada(c.id, capacidades))
     .map((c) => c.id);

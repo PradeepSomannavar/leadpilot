@@ -1,10 +1,4 @@
-/**
- * POST /api/v1/voice/calls — inicia chamada de voz outbound (§5.1 da spec).
- *
- * Body: `{ contactId }`. O telefone NUNCA vem do frontend — é lido do
- * contato, escopado pela org, igual todo resto do sistema resolve
- * destinatário a partir de dado próprio, nunca do que o cliente mandou.
- */
+/** POST /api/v1/voice/calls — inicia chamada de voz outbound (§5.1 da spec). */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -25,9 +19,7 @@ const bodySchema = z.object({ contactId: z.string().uuid() });
 
 /**
  * As colunas que o painel (`VoiceCallRow`, `hooks/voice/useVoiceCallSession.ts`)
- * lê. A resposta devolve a linha inteira porque o painel decide "é minha?" por
- * `owner_user_id`/`created_by`: uma resposta só com `{id, status}` escondia o
- * painel de quem discou.
+ * lê.
  */
 const COLUNAS_DO_PAINEL =
   "id, contact_id, direction, peer_phone, status, end_reason, started_at, answered_at, owner_user_id, created_by";
@@ -57,12 +49,7 @@ export async function POST(req: Request): Promise<Response> {
   const supabase = await createClient();
 
   // Segundo portão do mesmo consentimento. Não é redundante com o do
-  // pareamento: uma organização que pareou e DEPOIS desligou fica, por um
-  // instante, com sessão viva e escolha `false` — e é nesse instante que
-  // alguém clicaria "Chamar". O desligar despareia, mas a ordem dos efeitos
-  // não é uma coisa em que vale a pena confiar num caminho que expõe a conta.
-  // `instalacaoOferece: true` porque o `getWacallsClient()` acima já provou
-  // o fato e já devolveu 503 se fosse falso — a guarda não o relê pelo env.
+  // pareamento:
   const vozDesligada = await exigirVozLigada(supabase, activeOrg.orgId, {
     requestId,
     instalacaoOferece: true,
@@ -96,12 +83,6 @@ export async function POST(req: Request): Promise<Response> {
   if (!contact) return fail("not_found", "Contact not found.", 404, { requestId });
 
   // QUEM PEDIU PARA NÃO SER INCOMODADO NÃO RECEBE LIGAÇÃO.
-  //
-  // A seleção era `id, phone_number, name` — as duas flags nem chegavam à rota,
-  // e o discador ligava para quem tinha mandado "PARAR". Um telefonema é MAIS
-  // intrusivo que a mensagem que `is_blocked` já barra em
-  // `app/api/v1/messages/_handler.ts`: ele toca no bolso da pessoa. Mesmo 403
-  // `forbidden` de lá, para que a tela trate os dois do mesmo jeito.
   if (contact.is_blocked) {
     return fail("forbidden", "Contact blocked support.", 403, { requestId });
   }
@@ -111,8 +92,7 @@ export async function POST(req: Request): Promise<Response> {
     return fail("forbidden", "Contact marked as personal.", 403, { requestId });
   }
   // Contato anonimizado não tem mais telefone real guardado, e o que sobrou não
-  // é dele. 422 e não 403, pela mesma assimetria que o envio de mensagem já
-  // usa: não é permissão que falta, é o alvo que não existe mais.
+  // é dele.
   if (contact.is_anonymized) {
     return fail("contact_anonymized", "An anonymized contact can't be called.", 422, {
       requestId,
@@ -124,8 +104,7 @@ export async function POST(req: Request): Promise<Response> {
 
   try {
     // O cadastro guarda o celular COM o nono dígito; o WhatsApp pode tê-lo
-    // registrado SEM. Discar o do cadastro mandava a oferta para um endereço
-    // inexistente — ver o cabeçalho de `lib/voice/numero-discavel.ts`.
+    // registrado SEM.
     const destino = await resolverNumeroDiscavel(supabase, activeOrg.orgId, contact.phone_number);
     if (destino.fonte === "cadastro") {
       logger.warn("wacalls: número discado sem confirmação do WhatsApp", {
@@ -148,8 +127,7 @@ export async function POST(req: Request): Promise<Response> {
         status: "starting",
         created_by: user.id,
         // Quem discou já está na linha: o dono nasce aqui, e não espera o SSE
-        // devolver o `owner`. Sem isto haveria uma janela em que a ligação é de
-        // ninguém — e "de ninguém" é o estado em que qualquer colega desliga.
+        // devolver o `owner`.
         owner_user_id: user.id,
       })
       .select(COLUNAS_DO_PAINEL)
@@ -158,19 +136,6 @@ export async function POST(req: Request): Promise<Response> {
     let linha = inserted as ({ id: string; status: string } & Record<string, unknown>) | null;
     if (insertErr?.code === "23505") {
       // A PONTE DE EVENTOS CHEGOU PRIMEIRO — e ela chega primeiro SEMPRE.
-      //
-      // O WaCalls emite `call-status` na `/api/events` no instante em que envia
-      // a oferta, antes de responder este `startCall`; o worker grava a linha
-      // por `pg` direto (~200 ms na frente deste INSERT, que passa pelo
-      // PostgREST). Medido na VPS em 2026-09-15: duas ligações, dois
-      // `duplicate key value violates unique constraint
-      // "voice_calls_organization_id_wacalls_call_id_key"`, dois 502 na tela
-      // com o telefone do outro lado tocando.
-      //
-      // A linha da ponte é a MESMA ligação, só que escrita por quem não sabe o
-      // que esta rota sabe: que foi alguém daqui que discou, para este contato.
-      // Então completa-se a linha em vez de recusar — e o `status` fica de
-      // fora de propósito: o da ponte é mais novo que o "starting" daqui.
       const { data: reconciliada, error: reconcErr } = await supabase
         .from("voice_calls")
         .update({
@@ -211,12 +176,7 @@ export async function POST(req: Request): Promise<Response> {
       error: err instanceof Error ? err.message : String(err),
     });
     // Socket do WhatsApp caído — ver o cabeçalho de `wacallsSemConexao` para o
-    // que isso É (queda de rede passageira) e para o que já NÃO É (o cliente
-    // morto que `/pair` deixava para trás, resolvido na rota de pareamento).
-    // 503 e não 502, porque a distinção não é cosmética: `lib/api/client.ts`
-    // repete 503 (até 3 tentativas, espaçadas pelo `Retry-After`), e repetir
-    // AQUI é seguro — o erro nasce ANTES de qualquer `<call>` sair para o
-    // telefone, então nada foi discado duas vezes.
+    // que isso É (queda de rede passageira) e para o que já NÃO É (o cliente …
     if (wacallsSemConexao(err)) {
       return fail("wacalls_not_connected", wacallsFriendlyError(err), 503, {
         requestId,

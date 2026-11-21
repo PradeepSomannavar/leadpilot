@@ -53,14 +53,7 @@ interface Produto {
   moeda: string;
 }
 
-/**
- * O que a pessoa EDITA — a impressão digital do rascunho na tela.
- *
- * `sujo` não é um estado: é esta assinatura contra a última coisa gravada, e é
- * por isso que ele responde a pergunta certa sem lista de `setState` espalhada
- * por cada campo. O `preco_catalogo_atual_cents` fica de fora de propósito: é
- * informação do CATÁLOGO que viaja junto no GET, e a tela não a edita.
- */
+/** O que a pessoa EDITA — a impressão digital do rascunho na tela. */
 function assinaturaDoRascunho(p: Proposta): string {
   return JSON.stringify({
     titulo: p.titulo,
@@ -78,19 +71,7 @@ function assinaturaDoRascunho(p: Proposta): string {
   });
 }
 
-/**
- * A LINHA EM BRANCO QUE A PESSOA NÃO PREENCHEU.
- *
- * "+ Item à mão" nasce com descrição vazia e preço vazio. Quem clica no botão e
- * não escreve nada — ou clica e desiste — deixa essa linha para trás, e ela vai
- * no PATCH: o `descricao` do schema é `min(1)`, a rota responde 422 "Campos
- * inválidos." e a pessoa não descobre que era a linha que ela mesma criou. É
- * lixo de formulário, não intenção: some.
- *
- * O que NÃO pode sumir é a linha com PREÇO e sem descrição — dinheiro sem nome
- * é proposta pela metade, e descartá-la apagaria calado o que a pessoa já
- * digitou. Essa a tela acusa, dizendo o número.
- */
+/** A LINHA EM BRANCO QUE A PESSOA NÃO PREENCHEU. */
 function linhasParaGravar(itens: ProposalItem[]): ProposalItem[] {
   return itens.filter((it) => it.descricao.trim().length > 0 || it.preco_unitario_cents !== null);
 }
@@ -102,18 +83,7 @@ function campoRecusado(caminho: string): string {
   return `item ${Number(item[1]) + 1} · ${item[2] ?? ""}`;
 }
 
-/**
- * Os campos que a rota recusou, lidos do `details` que ela devolve.
- *
- * A rota responde 422 com `parsed.error.flatten()`, que é `{ formErrors,
- * fieldErrors }`; `fieldErrors` é o mapa do Zod e a chave é o CAMINHO. A tela
- * repetia "Campos inválidos." — que não é mentira, é inútil: a pessoa tem sete
- * campos na frente e nenhum sinal de qual deles a rota viu.
- *
- * Devolve lista VAZIA quando não há `details` legível, e quem chama cai na
- * frase que descreve o outro caso (a proposta mudou, o 409) — que é a majori-
- * tária do que volta de uma edição.
- */
+/** Os campos que a rota recusou, lidos do `details` que ela devolve. */
 function camposRecusados(details: Record<string, unknown> | undefined): string[] {
   if (!details) return [];
   const porCampo = details.fieldErrors;
@@ -121,8 +91,7 @@ function camposRecusados(details: Record<string, unknown> | undefined): string[]
     porCampo && typeof porCampo === "object"
       ? (porCampo as Record<string, unknown>)
       : // `lib/schemas/_validate.ts` e várias rotas gravam o mapa direto, sem
-        // a casca do Zod: os dois formatos chegam aqui. `formErrors` é a lista
-        // de erros do formulário INTEIRO — não é campo, e não vira nome na frase.
+      // a casca do Zod: os dois formatos chegam aqui.
         Object.fromEntries(
           Object.entries(details).filter(
             ([chave, v]) => chave !== "formErrors" && Array.isArray(v) && v.every((m) => typeof m === "string"),
@@ -204,8 +173,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
   }, 0);
 
   // N4 — itens de catálogo cujo preço mudou desde que entraram na proposta.
-  // Item manual (sem product_id) nunca participa; produto apagado
-  // (preco_catalogo_atual_cents null) também não.
+  // Item manual (sem product_id) nunca participa;
   const itensComDrift = proposta.itens.filter(
     (it) => it.product_id !== null && it.preco_catalogo_atual_cents !== null && it.preco_catalogo_atual_cents !== undefined && it.preco_catalogo_atual_cents !== it.preco_unitario_cents,
   );
@@ -262,10 +230,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
   /**
    * Grava o rascunho. Devolve `boolean` porque `enviar()` depende da RESPOSTA:
    * salvar para depois enviar só faz sentido se o salvar deu certo.
-   *
-   * Antes de sair, duas checagens que só a tela pode fazer:
-   * a linha em branco que ninguém preencheu é descartada (`linhasParaGravar`),
-   * e a linha com preço e sem descrição é ACUSADA, com o número dela.
    */
   async function salvar(): Promise<boolean> {
     if (!proposta) return false;
@@ -312,14 +276,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     }
   }
 
-  /**
-   * O que a tela diz quando a gravação não deu certo.
-   *
-   * Antes era uma frase só, e ela era a errada: 422 de validação recebia
-   * "A proposta mudou desde que você abriu" — que descreve o 409 e não o que
-   * tinha acontecido. Agora o `details` da rota diz o campo, e a frase nomeia o
-   * campo. Sem `details` legível, sobra o caso comum: a proposta mudou.
-   */
+  /** O que a tela diz quando a gravação não deu certo. */
   function mensagemDaEdicaoRecusada(e: unknown): string {
     if (e instanceof ApiError) {
       const campos = camposRecusados(e.details);
@@ -345,19 +302,11 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     }
   }
 
-  /**
-   * "Enviar ao cliente" envia o que a pessoa acabou de DIGITAR.
-   *
-   * O defeito medido: ela escreve o preço, clica em Enviar e recebe "Item sem
-   * preço" — porque o envio leu a versão GRAVADA, e o preço que ela digitou
-   * estava só na tela. O conserto é gravar antes, e abortar o envio se a
-   * gravação falhar: enviar o rascunho velho é pior do que não enviar.
-   */
+  /** "Enviar ao cliente" envia o que a pessoa acabou de DIGITAR. */
   async function enviar() {
     if (!proposta) return;
     // A mesma pergunta do render, respondida NO CLIQUE: o que está na tela é
-    // diferente do que está gravado? Ler o `ref` aqui (evento) é permitido —
-    // era a leitura durante o render que o `react-hooks` reprovava.
+    // diferente do que está gravado? Ler o `ref` aqui (evento) é permitido …
     const sujo = ultimaGravacao.current !== null && ultimaGravacao.current !== assinaturaDoRascunho(proposta);
     if (sujo) {
       const salvou = await salvar();
@@ -383,9 +332,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
 
   /**
    * "Ver como o cliente recebe" — abre o PDF que o envio faria AGORA, numa
-   * aba nova. `fetch` cru (e não `apiClient`) porque a resposta não é JSON: é o
-   * arquivo, que vira blob para o navegador abrir sem sair da tela. A rota é de
-   * leitura — não aloca número, não muda status, não envia nada.
+   * aba nova. `fetch` cru (e não `apiClient`) porque a resposta não é
    */
   async function verPrevia() {
     setGerandoPrevia(true);

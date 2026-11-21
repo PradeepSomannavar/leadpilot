@@ -1,23 +1,6 @@
 "use client";
 
-/**
- * QUAIS SKILLS ESTE ASSISTENTE USA (migration 9107).
- *
- * Até aqui toda skill da organização — e toda de plataforma, mesmo sem instalar —
- * entrava em todo agente: o índice ia no prompt de cada um e o corpo carregava
- * quando a conversa batia na palavra-chave. Uma skill de clínica entrou seis
- * vezes no agente de imóveis.
- *
- * O padrão continua sendo TODAS (`null` no banco), e é o que toda versão que já
- * existia tem: restringir é escolha explícita, desmarcando a primeira caixa. Ao
- * desmarcar, a lista começa com TODAS marcadas — sair do padrão não pode tirar
- * nenhuma skill do agente sem que alguém desmarque uma por uma.
- *
- * No molde de `BasesDoAgente`: nomeia o estado vazio (nenhuma skill marcada é
- * legítimo e precisa ser dito) e devolve à tela o nome marcado que não existe mais
- * (skill desinstalada ou renomeada), com o desmarcar a um clique — sem isso o
- * salvar recusaria e não haveria onde desmarcar.
- */
+/** QUAIS SKILLS ESTE ASSISTENTE USA (migration 9107). */
 import * as React from "react";
 import Link from "next/link";
 

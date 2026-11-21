@@ -1,9 +1,4 @@
-/**
- * A validação do `:id` do caminho, uma vez.
- *
- * Cinco rotas irmãs a repetiam com a mesma regex; arquivo `_`-prefixado não vira
- * rota no App Router, então ele mora ao lado de quem usa.
- */
+/** A validação do `:id` do caminho, uma vez. */
 import { fail } from "@/lib/api/wrappers";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

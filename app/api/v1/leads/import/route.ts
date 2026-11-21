@@ -2,26 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/leads/import — o funil a partir da planilha que a empresa já tem.
  * GET  /api/v1/leads/import — a planilha modelo, para quem não sabe por onde começar.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). A capacidade é dele; o
- * que muda é ONDE ela roda e com o quê — o racional está em
- * `lib/leads/planilha.ts`.
- *
- * ─── Desfecho POR LINHA, nunca do lote inteiro ─────────────────────────────
- *
- * Uma planilha de 400 nomes não pode morrer inteira pelo valor malformado da
- * linha 7. Linha inválida é pulada com o motivo nominal, que volta no response
- * e fica NA TELA — um toast que some em quatro segundos não serve para quem
- * precisa saber quais linhas corrigir.
- *
- * ─── Reusa `createLeadHandler`, e paga o preço disso ───────────────────────
- *
- * Cada linha passa pelo MESMO caminho de um negócio criado à mão: mesma
- * validação de etapa contra a organização, mesma `position_in_stage`, mesmo
- * `emit_event` e mesmo audit `lead.created`. Custa consultas a mais por linha, e
- * o teto de `CSV_MAX_DATA_ROWS` é o que torna o preço aceitável. A alternativa —
- * um insert em lote com a regra reescrita aqui — criaria a segunda verdade sobre
- * "como um negócio nasce", e é ela que envelhece sozinha.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -81,19 +61,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const arquivo = form.get("file");
   // ⚠️ POR FORMA, e não `instanceof File`, que é o que as duas rotas de
   // importação mais antigas usam.
-  //
-  // `instanceof` compara contra o construtor do REALM em que o código roda, e
-  // aqui há três: undici (o runtime do Next), jsdom (o ambiente da suíte) e o
-  // browser. O objeto que o `formData()` devolve é um File legítimo em todos, e
-  // mesmo assim o `instanceof` é falso quando o construtor global vem de outro
-  // realm. Consequência prática: a guarda de entrada daquelas rotas NUNCA foi
-  // exercitada por teste — o único teste que as menciona lê o código-fonte
-  // delas, não o comportamento. Guarda que ninguém consegue exercitar é guarda
-  // que ninguém sabe se funciona.
-  //
-  // O que interessa é o que a rota vai FAZER com o valor: ler os bytes e o
-  // tamanho. É isso que a forma abaixo exige, e é isso que um campo de texto
-  // solto no multipart não tem.
   const pareceArquivo =
     typeof arquivo === "object" &&
     arquivo !== null &&
@@ -104,21 +71,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const enviado = arquivo as unknown as File;
   // ⚠️ O funil vem do FORM, e é conferido contra a organização ativa logo
-  // abaixo por `createLeadHandler` — que já responde 404 para etapa de outra
-  // org e 422 para etapa que não é do funil informado. É o mesmo gate do POST
-  // unitário; reescrevê-lo aqui seria a segunda verdade.
+  // abaixo por `createLeadHandler` — que já responde 404 para etapa de outra …
   const pipelineId = String(form.get("pipeline_id") ?? "");
   // `stage_id` é OPCIONAL de propósito: o `ImportarLeads.tsx` nunca manda esse
-  // campo (comentário no próprio componente — planilha traz gente NOVA, e
-  // gente nova entra na primeira etapa ABERTA do funil). Resolvida logo abaixo,
-  // depois que o Supabase client existir.
-  //
-  // ⚠️ CONVERGÊNCIA INDEPENDENTE entre os PRs #597 e #600. O #597 REMOVEU a
-  // validação que exigia `stage_id` (o front nunca manda esse campo, então ela
-  // devolvia 422 em 100% das importações); o #600, saído da mesma main, envolveu
-  // ESSA MESMA linha errada em `t()`. Nenhum dos dois lados sozinho está certo —
-  // um devolve o bug, o outro perde a tradução. Vale a lógica do #597 com a
-  // tradução do #600, e as duas frases novas entraram no dicionário.
+  // campo (comentário no próprio componente — planilha traz gente NOVA, e …
   let stageId = String(form.get("stage_id") ?? "");
   if (!pipelineId) {
     return fail("validation_failed", t("Choose the destination pipeline."), 422, { requestId });
@@ -156,16 +112,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!stageId) {
     // Primeira etapa ABERTA do funil, por posição, dentro da organização ativa —
     // nunca confia em `pipeline_id` sozinho (poderia ser de outro tenant).
-    //
-    // ⚠️ `is_won`/`is_lost` fora, espelhando `funilDeEntrada` em
-    // `lib/leads/nascimento-do-lead.ts` — que é a irmã canônica desta consulta e
-    // carrega o racional: um lead não nasce fechado, e um funil mal ordenado não
-    // pode fazer alguém entrar como "Perdido". Sem os dois filtros, um funil em
-    // que "Pago" foi arrastado para a primeira coluna faz a planilha inteira
-    // nascer como negócio JÁ GANHO (o trigger `fn_crm_lead_close_on_stage`
-    // sobrescreve o `status: "open"` que o handler grava), e no caso simétrico de
-    // perda o segundo trigger aborta cada linha com `lost_reason_required` — 200
-    // na tela, zero leads criados.
     const { data: primeiraEtapa, error: erroEtapa } = await supabase
       .from("crm_stages")
       .select("id")
@@ -196,14 +142,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   };
 
   // O mesmo telefone repetido na planilha vira UM contato, não N. Sem isto, uma
-  // lista com três negócios do mesmo cliente criaria três contatos idênticos —
-  // e o produto passaria a ter duplicata que ele mesmo fabricou.
+  // lista com três negócios do mesmo cliente criaria três contatos idênticos …
   const contatoPorTelefone = new Map<string, string>();
 
   // Só os contatos que ESTA requisição criou, na ordem em que criou — é esta
-  // lista que `desfazContatosCriados` devolve ao banco quando a importação cai
-  // no meio (#2297, caminho 3). Os contatos que JÁ existiam não entram aqui:
-  // apagá-los seria destruir dado de quem veio antes de nós.
+  // lista que `desfazContatosCriados` devolve ao banco quando a importação cai …
   const contatosCriados: string[] = [];
 
   for (const linha of lido.leads) {
@@ -246,8 +189,7 @@ export async function POST(req: NextRequest): Promise<Response> {
               .single();
             if (erroContato) {
               // Contato que não entra NÃO derruba o negócio: o card entra sem
-              // contato e a pessoa liga o telefone depois, corrigindo um card em
-              // vez de reimportar a planilha inteira.
+              // contato e a pessoa liga o telefone depois, corrigindo um card em …
               resumo.erros.push({
                 linha: linha.linha,
                 motivo: t("the contact couldn't be created — the deal was created without it"),
@@ -280,16 +222,9 @@ export async function POST(req: NextRequest): Promise<Response> {
       resumo.criados += 1;
     } catch (err) {
       // A ETAPA ERRADA DERRUBA A IMPORTAÇÃO INTEIRA, e de propósito: se a etapa
-      // não é desta organização, ela não será na linha 2 nem na 300. Seguir
-      // gastaria 300 tentativas para dar o mesmo erro 300 vezes.
+      // não é desta organização, ela não será na linha 2 nem na 300.
       if (err instanceof ApiError && (err.status === 404 || err.status === 422)) {
-        // O QUE JÁ TINHA SIDO FEITO NÃO PODE SOBRAR (#2297, caminho 3): o
-        // contato da linha 1 é criado ANTES do `createLeadHandler` da linha 1 —
-        // e a recusa da régua (422) morre a importação inteira logo em seguida.
-        // Sem este desfazimento o cadastro ficava com um contato órfão que
-        // ninguém pediu e que nenhum negócio aponta. Só os contatos DESTA
-        // requisição, e só os que ficaram sem negócio: o de linha que já virou
-        // card é do cliente e fica.
+        // O QUE JÁ TINHA SIDO FEITO NÃO PODE SOBRAR (#2297, caminho 3):
         await desfazContatosCriados(supabase, orgId, contatosCriados);
         return fail(err.code, err.message, err.status, { requestId });
       }
@@ -321,24 +256,6 @@ export async function POST(req: NextRequest): Promise<Response> {
 /**
  * Devolve ao banco os contatos que ESTA importação criou e que ficaram sem
  * negócio (#2297, caminho 3).
- *
- * A ordem da rota é a defeituosa: o contato nasce antes do `createLeadHandler`
- * da mesma linha, e um 404 (etapa de outra organização) ou um 422 (a régua de
- * campos obrigatórios) derruba a importação INTEIRA logo depois — a linha 1 já
- * tinha gravado o contato, e ele ficava órfão no cadastro.
- *
- * O corte é deliberado em DUAS pontas:
- *
- *   - só contatos DESTA requisição (a lista `contatosCriados`), nunca os que a
- *     busca por telefone já encontrava: apagar um contato pré-existente seria
- *     destruir dado do cliente para consertar o nosso erro;
- *   - só os que NENHUM negócio aponta (`crm_leads.contact_id`): uma linha que
- *     passou antes daquela que derrubou já nasceu com card, e o contato dela é
- *     dado de verdade.
- *
- * Nunca lança e nunca mascara o erro original: falhou, loga com os ids e a rota
- * devolve o 404/422 que a pessoa precisa ver. Um desfazimento que virasse 500
- * trocaria um resto rastreável por uma importação sem diagnóstico.
  */
 async function desfazContatosCriados(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -381,9 +298,7 @@ export async function GET(): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   // ⚠️ VALOR E TAGS ENTRE ASPAS, e não é estilo: "12.500,00" tem uma vírgula
-  // dentro, e o delimitador desta planilha É a vírgula. Sem as aspas o modelo
-  // que a gente entrega seria lido errado pelo importador que a gente escreveu —
-  // e a primeira coisa que a pessoa faz é mandar o modelo de volta.
+  // dentro, e o delimitador desta planilha É a vírgula.
   const modelo = [
     "nome,nome do contato,telefone,email,valor,origem,tags,observacao",
     'Reforma do apartamento 402,Ana Souza,11988887777,ana@exemplo.com,"12.500,00",indicacao,"quente;retorno",Pediu orcamento para junho',

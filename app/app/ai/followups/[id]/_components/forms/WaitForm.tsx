@@ -41,10 +41,7 @@ export function WaitForm({
   const [error, setError] = useState<string | null>(null);
 
   // ⚠️ O QUE ESTE FORMULÁRIO NÃO EDITA, ELE CONSERVA. `commit` remontava a
-  // config só com o que a tela mostra, e qualquer campo sem controle aqui
-  // sumia no primeiro clique: `immune_to_reply` (a espera imune, que o grafo
-  // importado ou montado por modelo traz) virava espera comum ao mudar a
-  // duração. Ela não tem controle nesta tela; continua viajando intacta.
+  // config só com o que a tela mostra, e qualquer campo sem controle aqui …
   const imune = config.mode === "fixed" && config.immune_to_reply === true;
 
   const commit = (next: {

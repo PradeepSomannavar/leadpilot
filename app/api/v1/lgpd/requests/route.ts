@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/lgpd/requests
- *
- * Lista paginada de lgpd_requests para o tenant ativo.
- * Apenas role >= admin pode acessar (lgpd:execute permission).
- * organization_id sempre resolvido de sessão confiável — nunca do body.
- */
+/** GET /api/v1/lgpd/requests */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -31,8 +25,7 @@ const querySchema = z.object({
 
 /**
  * O BALDE DE SLA da linha é `computeSlaBucket`, de `lib/lgpd/balde-de-sla.ts` —
- * função pura, testada em `tests/unit/lgpd-prazo-e-dia-civil.test.ts`. O motivo
- * de a régua não estar neste arquivo está no cabeçalho de lá.
+ * função pura, testada em `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
  */
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -97,9 +90,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // Balde por linha. A régua mora em `lib/lgpd/balde-de-sla.ts` porque é
-  // aritmética de DIA CIVIL (`due_at` guarda um dia, não um instante) e
-  // aritmética testada precisa ficar onde o teste alcança. A versão que estava
-  // neste arquivo comparava milissegundos e marcava "Vencido" 26h antes do prazo.
+  // aritmética de DIA CIVIL (`due_at` guarda um dia, não um instante) e …
   const enriched = (rows ?? []).map((r) => ({
     ...r,
     sla_bucket: computeSlaBucket(r.due_at, r.received_at),

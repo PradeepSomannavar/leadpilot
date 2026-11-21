@@ -1,28 +1,4 @@
-/**
- * GET /api/v1/metrics/serie — a evolução dos ganhos no tempo (issue #3024, fatia 1).
- *
- * A tela `/app/metrics` só mostrava número e tabela. Esta rota entrega a
- * TENDÊNCIA: quantos negócios foram ganhos em cada balde de tempo (dia, semana
- * ou mês), para o gráfico de linha e a tabela de baixo. A conta é
- * `agregarGanhos` (`lib/metrics/serie-temporal.ts`); aqui só se lê e se monta.
- *
- * Escopo = a PRÓPRIA RLS, igual às rotas irmãs de métricas: leitura com o client
- * de sessão, então `crm_leads` (`fn_can_view_lead`) filtra sozinho — agent vê os
- * próprios negócios, manager+ a organização (spec 13, decisão G1-06e). A org vem
- * do cookie validado, NUNCA do query. Piso de rota = agent. Read-only ⇒ sem audit.
- *
- * Nenhuma tabela nova, nenhuma migration, nenhuma RPC: a agregação sai de dados
- * que já existem (`closed_at` dos negócios ganhos), a mesma doutrina de
- * `funil/route.ts` e `lost/route.ts`. A janela é SEMIABERTA e o default de 30
- * dias é o mesmo da tabela por atendente.
- *
- * ⚠️ O total NÃO é o `won` somado da tabela por atendente: aquela conta só
- * negócio com responsável (`fn_attendant_metrics`) e segue o filtro de
- * atendente da tela; esta série conta todo ganho visível, com ou sem dono.
- *
- * Os baldes viram no fuso da organização (`organizations.timezone`, via
- * `fusoUtilizavel`): em UTC, o ganho das 23h30 de São Paulo cairia no dia seguinte.
- */
+/** GET /api/v1/metrics/serie — a evolução dos ganhos no tempo (issue #3024, fatia 1). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -44,10 +20,7 @@ export const dynamic = "force-dynamic";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 /**
  * Teto da leitura: até 5 páginas de 1000, acima disso a resposta diz `truncado`.
- * PAGINADO, não `.limit(5000)`: o PostgREST corta toda resposta em `max_rows`
- * (1000, `supabase/config.toml`) sem erro nenhum — um `.limit` maior devolveria
- * 1000 linhas caladas, sem `.order()` ainda por cima de um pedaço arbitrário.
- * Mesma régua de `funil/route.ts` e `lost/route.ts`.
+ * PAGINADO, não `.limit(5000)`:
  */
 const TAMANHO_DA_PAGINA = 1000;
 const PAGINAS_MAXIMAS = 5;
@@ -97,8 +70,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // Falha ABERTA no fuso, como `fusoDaOrganizacao`: leitura que falha ou valor
-  // que o `Intl` recusa caem no padrão do produto — um dia de diferença na
-  // borda é melhor que o card não abrir.
+  // que o `Intl` recusa caem no padrão do produto — um dia de diferença na …
   const { data: organizacao } = await supabase
     .from("organizations")
     .select("timezone")
@@ -106,9 +78,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .maybeSingle();
   const fuso = fusoUtilizavel((organizacao as { timezone?: string | null } | null)?.timezone);
 
-  // Ordem DESCENDENTE: se o teto cortar, sobra o período mais RECENTE. O fim é
-  // provado pelo `count` exato ou por página VAZIA — nunca por página curta
-  // (`max_rows` pode ser menor que a página).
+  // Ordem DESCENDENTE: se o teto cortar, sobra o período mais RECENTE.
   const ganhos: FechamentoDeGanho[] = [];
   let totalNaJanela: number | null = null;
   let acabou = false;

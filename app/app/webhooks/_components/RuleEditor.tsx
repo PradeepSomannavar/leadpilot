@@ -94,10 +94,7 @@ interface ConditionRow {
 
 /**
  * Como o grupo do TOPO combina as condições (#2727). O motor guarda a lista
- * simples ou um grupo `{all:…}`/`{any:…}` do TOPO (a porta recusa aninhamento;
- * ver `conditionGroupSchema`); a tela expõe esse grupo e serializa
- * `todas` como a lista simples (o formato antigo, ≡ `all`) e `qualquer` como
- * `{any:[…]}`. Grupos ANINHADOS são do modelo/avaliador, não desta tela.
+ * simples ou um grupo `{all:…}`/`{any:…}` do TOPO (a porta recusa aninhamento …
  */
 type ModoDoGrupo = "todas" | "qualquer";
 
@@ -105,17 +102,11 @@ export interface CuratedField {
   value: string;
   label: string;
   op: Op;
-  /**
-   * Como o campo pede o valor: `stage` desenha o seletor de etapas; `sim_nao`
-   * é a condição do contato (#3814) — sim/não, com prazo e tipo na de agenda
-   * (`ValorDaCondicaoDoContato`). Ausente = texto livre.
-   */
+  /** Como o campo pede o valor: `stage` desenha o seletor de etapas; */
   kind?: "stage" | "sim_nao";
   /**
    * O campo guarda uma LISTA (tags). Em lista, `contains` é pertinência — a tag
-   * inteira, sem diferenciar caixa (decisão do dono, #956) —, e chamar isso de
-   * "contém" na tela promete o que o motor não faz: quem lê "contém Google"
-   * espera pegar `Google Ads`. O rótulo vira "tem a tag" só nesses campos.
+   * inteira, sem diferenciar caixa (decisão do dono, #956) —, e chamar isso de …
    */
   lista?: true;
 }
@@ -127,8 +118,7 @@ const LEAD_FIELDS: CuratedField[] = [
   // não em custom_fields — o path aqui tem que apontar pra onde o dado mora.
   { value: "lead.source_metadata.utm_source", label: "Source (utm_source)", op: "eq" },
   // Os quatro níveis que a ficha do contato mostra, com as MESMAS palavras —
-  // dois vocabulários para o mesmo dado fariam o operador montar a regra sobre
-  // um campo e ler o resultado em outro.
+  // dois vocabulários para o mesmo dado fariam o operador montar a regra sobre …
   { value: "lead.source_metadata.utm_campaign", label: "Campaign (utm_campaign)", op: "eq" },
   { value: "lead.source_metadata.utm_adset", label: "Ad set (utm_adset)", op: "eq" },
   { value: "lead.source_metadata.utm_ad", label: "Ad (utm_ad)", op: "eq" },
@@ -161,9 +151,7 @@ const TAG_ADDED_FIELD: CuratedField = {
 
 /**
  * O tipo vem do PAYLOAD, não da linha do compromisso, e é de propósito: a linha
- * guarda `event_type_id`, um uuid que ninguém digita numa condição. O nome
- * viajou no evento justamente para caber aqui, e `contém` resolve o caso real
- * ("Manutenção" pega as três).
+ * guarda `event_type_id`, um uuid que ninguém digita numa condição.
  */
 const AGENDAMENTO_FIELDS: CuratedField[] = [
   { value: "event.event_type_name", label: "Service type", op: "contains" },
@@ -176,18 +164,14 @@ export const CURATED_FIELDS: Record<TriggerEvent, CuratedField[]> = {
   "lead.created": LEAD_FIELDS,
   "lead.stage_changed": [...LEAD_FIELDS, STAGE_FIELD],
   // #1528 — os quatro do encerramento/reabertura/atribuição: as condições são
-  // as do NEGÓCIO (é dele o desfecho). O motivo da perda não é condição — quem
-  // filtra por motivo de perda filtra o campo livre na própria etapa/linha; o
-  // que dá para filtrar aqui é o que o lead é (funil, tags, origem).
+  // as do NEGÓCIO (é dele o desfecho).
   "lead.won": LEAD_FIELDS,
   "lead.lost": LEAD_FIELDS,
   "lead.reopened": LEAD_FIELDS,
   "lead.assigned": LEAD_FIELDS,
   "message.received": MESSAGE_FIELDS,
   // O que a regra quer filtrar numa falha é o MOTIVO (só o 131047, só o
-  // timeout) e de QUEM é o contato — `event.erro.codigo` é o mesmo valor que a
-  // coluna `messages.error_code` grava, então quem compara com o webhook da
-  // Meta compara com o mesmo texto aqui.
+  // timeout) e de QUEM é o contato — `event.erro.codigo` é o mesmo valor que a …
   "message.failed": [
     { value: "event.erro.codigo", label: "Error code", op: "eq" },
     { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
@@ -195,38 +179,28 @@ export const CURATED_FIELDS: Record<TriggerEvent, CuratedField[]> = {
   "lead.tag_added": [...LEAD_FIELDS, TAG_ADDED_FIELD],
   "contact.tag_added": [TAG_ADDED_FIELD],
   // #2812 — quem filtra "o contato ganhou telefone" filtra por QUEM é o contato
-  // (tags), como o irmão `contact.birthday`: o telefone em si é o gatilho, e
-  // virar condição seria uma regra sempre-verdadeira disfarçada de filtro.
+  // (tags), como o irmão `contact.birthday`:
   "contact.phone_added": CONTACT_FIELDS,
   "appointment.created": AGENDAMENTO_FIELDS,
   "appointment.confirmed": AGENDAMENTO_FIELDS,
   "appointment.rescheduled": AGENDAMENTO_FIELDS,
   "appointment.cancelled": AGENDAMENTO_FIELDS,
   // Mesmos campos dos irmãos (#1612): quem filtra o desfecho quer filtrar por
-  // QUEM é o contato e de QUEM é o atendimento — "só a Limpeza, e só quem tem
-  // a tag cliente". A situação em si NÃO vira condição: ela é o gatilho. Um
-  // gatilho "compareceu" com a condição "situação = compareceu" é uma regra
-  // que só pode ser verdadeira, e que parece filtro sem filtrar nada.
+  // QUEM é o contato e de QUEM é o atendimento — "só a Limpeza, e só quem tem …
   "appointment.completed": AGENDAMENTO_FIELDS,
   "appointment.no_show": AGENDAMENTO_FIELDS,
   // O aniversário não tem campo próprio para filtrar: o que a organização quer
-  // decidir é sobre QUEM faz aniversário, e não sobre a data. Por isso os campos
-  // são os do contato — "só quem tem a tag cliente", tipicamente.
+  // decidir é sobre QUEM faz aniversário, e não sobre a data.
   "contact.birthday": CONTACT_FIELDS,
   // A data do funil dispara sobre o NEGÓCIO, então as condições são as do lead:
-  // "só os que estão com a etiqueta vip", "só o que veio do Instagram". O
-  // campo de data em si NÃO entra como condição — quem o escolhe é a
-  // configuração do gatilho, logo acima.
+  // "só os que estão com a etiqueta vip", "só o que veio do Instagram".
   "lead.date_field_due": LEAD_FIELDS,
   // #1540 — gatilhos por TEMPO: o N e a direção são da CONFIGURAÇÃO do gatilho,
-  // não da condição. Como condição sobra o que a regra sempre quis filtrar —
-  // funil (via etapa/tags) e tags do contato.
+  // não da condição.
   "lead.silent_for": LEAD_FIELDS,
   "lead.stage_stale": [...LEAD_FIELDS, STAGE_FIELD],
   // #1749 — "negócio alterado". A condição própria do gatilho é "o campo X está
-  // entre os nomes que a edição mudou"; os VALORES do negócio nunca viajam no
-  // evento, e para filtrar pelo valor ATUAL valem os campos do lead (hidratados
-  // no contexto), como em qualquer gatilho de negócio.
+  // entre os nomes que a edição mudou";
   "lead.updated": [
     { value: "event.fields", label: "Name of the changed field", op: "campo_alterado" },
     ...LEAD_FIELDS,
@@ -248,16 +222,13 @@ export const OP_LABELS: Record<Op, string> = {
   lt: "less than",
   lte: "less than or equal to",
   // #1749 — o operador pergunta ao EVENTO quais campos a edição mudou; o valor
-  // da condição é o NOME do campo (ex.: `expected_close_date`), nunca o valor
-  // dele. Só existe no gatilho "negócio alterado" — a porta recusa nos outros.
+  // da condição é o NOME do campo (ex.:
   campo_alterado: "was changed",
 };
 
 /**
  * Operadores que NÃO pedem valor: "está vazio" e "está preenchido" perguntam
- * pelo campo, não por um texto. A lista é a MESMA do desenho e do avaliador
- * (`OPERADORES_SEM_VALOR`, #2727) — enquanto cada tela tinha a sua cópia, o
- * desenho descartava a condição `is_empty` no save e a regra ia vazia.
+ * pelo campo, não por um texto.
  */
 const OPS_SEM_VALOR = OPERADORES_SEM_VALOR;
 
@@ -272,9 +243,7 @@ function emptyCondition(): ConditionRow {
 
 /**
  * O que a regra de data precisa guardar além do gatilho (#989). Os campos do
- * funil são a CHAVE (`pipelines.settings.fields[].key`), não o rótulo: é a
- * chave que endereça o valor em `crm_leads.custom_fields`, e é por ela que a
- * varredura procura.
+ * funil são a CHAVE (`pipelines.settings.fields[].key`), não o rótulo:
  */
 interface ConfigDaData {
   pipeline_id: string;
@@ -284,22 +253,13 @@ interface ConfigDaData {
 
 const DIAS_PADRAO = "7";
 
-/**
- * Sentinela dos seletores de recorte (#2483).
- *
- * O Radix recusa `SelectItem` com `value=""`, então "sem filtro" viaja como um
- * valor nomeado e vira `null` na hora de gravar (e `""` no estado, que é o
- * mesmo "todos/qualquer" da limpeza).
- */
+/** Sentinela dos seletores de recorte (#2483). */
 const TODOS_OS_FUNIS = "__todos_os_funis__";
 const QUALQUER_ETAPA = "__qualquer_etapa__";
 
 /**
  * O que os gatilhos por TEMPO (#1540) guardam além do nome deles: N dias, de
  * QUEM é o silêncio (só no `lead.silent_for`) e se a agenda protege.
- *
- * Mesmo desenho da `ConfigDaData` — o leitor é o MESMO que a varredura usa, e
- * se ele não reconhecer o que está guardado a tela não inventa nada.
  */
 interface ConfigDoTempo {
   dias: string;
@@ -340,31 +300,11 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     stage_id: "",
   });
   const [webhookSourceId, setWebhookSourceId] = React.useState(QUALQUER_FONTE);
-  /**
-   * "Dias de antecedência" do aniversário (#3726), como TEXTO.
-   *
-   * Texto porque o campo vazio precisa virar `NaN` (recusado pelo schema) e não
-   * um `0` silencioso — o mesmo cuidado dos outros N da tela. `"0"` é o
-   * comportamento histórico: avisar no próprio dia.
-   */
+  /** "Dias de antecedência" do aniversário (#3726), como TEXTO. */
   const [antecedenciaDoAniversario, setAntecedenciaDoAniversario] = React.useState("0");
-  /**
-   * "No máximo uma vez por contato" (#2974), do gatilho de contato novo.
-   *
-   * A opção é gravada LIGADA ou DESLIGADA (o schema recusa qualquer outra
-   * coisa), então o estado é booleano e o `false` também vai para a API: sem
-   * isso o `merge` do `configAoSalvarDaTela` faria um `true` guardado
-   * sobreviver, e o operador não conseguiria desligar.
-   */
+  /** "No máximo uma vez por contato" (#2974), do gatilho de contato novo. */
   const [umaVezPorContato, setUmaVezPorContato] = React.useState(false);
-  /**
-   * "Não repetir para o mesmo contato por N horas" (#2974, fatia 2), como TEXTO.
-   *
-   * Texto porque campo vazio é "sem intervalo" — `Number("")` é `0`, que viraria
-   * "não repete por zero hora" (ou seja, nada). O mesmo cuidado dos outros N da
-   * tela. A régua de leitura/gravação mora em `lib/automation/limite-por-contato`
-   * para a gaveta e o desenho não divergirem.
-   */
+  /** "Não repetir para o mesmo contato por N horas" (#2974, fatia 2), como TEXTO. */
   const [repetirAposHoras, setRepetirAposHoras] = React.useState("");
 
   const create = useCreateAutomationRule();
@@ -384,8 +324,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     setName(rule?.name ?? "");
     setTriggerEvent((rule?.trigger_event as TriggerEvent) ?? "");
     // O guardado é a lista simples (formato antigo, ≡ "todas") ou um grupo
-    // `{all|any}` (§#2727). A tela lê o grupo do TOPO; um grupo aninhado dentro
-    // dele é do modelo, não desta tela, e não é desenhado aqui.
+    // `{all|any}` (§#2727). A tela lê o grupo do TOPO;
     const guardadas: Conditions = rule?.conditions ?? [];
     const listaDoTopo = Array.isArray(guardadas) ? guardadas : (guardadas.any ?? guardadas.all ?? []);
     setModoDasCondicoes(!Array.isArray(guardadas) && Array.isArray(guardadas.any) ? "qualquer" : "todas");
@@ -408,9 +347,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     setAntecedenciaDoAniversario(
       String(configDoAniversario(rule?.trigger_config)?.dias_antecedencia ?? 0),
     );
-    // A configuração salva volta pelo MESMO leitor que a varredura usa: se ela
-    // não reconhece o que está guardado, a tela não inventa nada e o operador
-    // reescolhe — em vez de a tela mostrar um funil que o cron ignora.
+    // A configuração salva volta pelo MESMO leitor que a varredura usa:
     const guardada = configDoGatilhoDeData(rule?.trigger_config);
     setConfigDaData(
       guardada
@@ -436,8 +373,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
   }, [open, rule]);
 
   // As duas condições do contato valem em QUALQUER gatilho: elas perguntam pelo
-  // contato do evento, não pelo evento. Por isso entram depois das do gatilho,
-  // e não na tabela de cada um (que é por tipo de evento).
+  // contato do evento, não pelo evento.
   const curatedFields: CuratedField[] = triggerEvent
     ? [...CURATED_FIELDS[triggerEvent], ...CONDICOES_DO_CONTATO]
     : [];
@@ -489,8 +425,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
       name,
       trigger_event: triggerEvent,
       // Serializa o grupo do topo: "todas" ⇒ a lista simples (formato antigo,
-      // compatível) e "qualquer" ⇒ `{any:[…]}`. Operador sem valor não exige o
-      // campo de valor. Regra sem condição nenhuma vai como `[]` nos dois modos.
+      // compatível) e "qualquer" ⇒ `{any:[…]}`.
       conditions: (() => {
         const linhas = conditions
           .filter((c) => c.field.trim() && (OPS_SEM_VALOR.has(c.op) || c.value.trim()))
@@ -505,12 +440,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
       })(),
       actions,
       // `Number("")` é 0 — o que gravaria "avisar no dia" para quem não
-      // digitou nada. O campo vazio vira `NaN`, que o schema recusa com a
-      // mensagem certa em vez de aceitar um zero silencioso.
-      //
-      // As duas ramificações preservam o que a tela NÃO edita (issue #2483):
-      // o `pipeline_id`/`stage_id` gravados pela API sobrevivem ao salvar. Ver
-      // `configAoSalvarDaTela`.
+      // digitou nada.
       trigger_config: ehGatilhoDeData
         ? configAoSalvarDaTela({
             gatilhoDaRegra: rule?.trigger_event,
@@ -534,8 +464,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 ...(triggerEvent === GATILHO_SILENCIO ? { direcao: configDoTempo.direcao } : {}),
                 proteger_pela_agenda: configDoTempo.proteger_pela_agenda,
                 // O recorte da varredura (#2483): a tela DESENHA e GRAVA o funil
-                // (nos dois gatilhos de tempo) e a etapa (só no de etapa
-                // parada). "" = todos/qualquer, que a API guarda como `null`.
+                // (nos dois gatilhos de tempo) e a etapa (só no de etapa …
                 pipeline_id: configDoTempo.pipeline_id || null,
                 ...(triggerEvent === GATILHO_ETAPA_PARADA
                   ? { stage_id: configDoTempo.stage_id || null }
@@ -544,10 +473,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             })
           : ehGatilhoDeNovoContato
             ? (() => {
-                // Trilha idêntica à de `triggerConfigDaTela` (o desenho): o N vai
-                // pela régua compartilhada, e "sem intervalo" APAGA a chave
-                // depois do merge — omitir deixaria um `repetir_apos_horas`
-                // guardado para sempre, e o operador não teria como desligar.
+                // Trilha idêntica à de `triggerConfigDaTela` (o desenho):
                 const horas = horasDoIntervaloDaTela(repetirAposHoras, umaVezPorContato);
                 const config = configAoSalvarDaTela({
                   gatilhoDaRegra: rule?.trigger_event,
@@ -556,8 +482,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   configDaTela: {
                     webhook_source_id: webhookSourceId === QUALQUER_FONTE ? null : webhookSourceId,
                     // Ligado OU desligado, sempre gravado (#2974): omitir o
-                    // `false` faria o merge abaixo manter um `true` guardado e a
-                    // opção não poderia ser desligada pela tela.
+                    // `false` faria o merge abaixo manter um `true` guardado e a …
                     uma_vez_por_contato: umaVezPorContato,
                     ...(horas !== null ? { repetir_apos_horas: horas } : {}),
                   },
@@ -572,10 +497,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   gatilhoDaTela: triggerEvent,
                   configDaTela: {
                     // #3726 — o N de antecedência é a ÚNICA configuração deste
-                    // gatilho. Campo vazio vira NaN, que o safeParse desta tela
-                    // recusa antes de qualquer envio, em vez de gravar 0 calado.
-                    // Pela API é outra conta: `null` NÃO é recusado — o
-                    // `configDoAniversario` o lê como 0 (no dia).
+                    // gatilho.
                     dias_antecedencia:
                       antecedenciaDoAniversario.trim() === ""
                         ? Number.NaN
@@ -583,11 +505,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   },
                 })
               : // Gatilho sem configuração própria: `configDaTela` vazio devolve o
-              // que está guardado quando o gatilho não mudou — é assim que uma
-              // opção gravada pela API (o "uma vez por contato", #2974, cujo
-              // controle só é desenhado no gatilho de contato novo) sobrevive a
-              // abrir e salvar nesta gaveta em vez de sumir. Trocando o gatilho,
-              // o resultado é `{}`, como sempre foi.
+              // que está guardado quando o gatilho não mudou — é assim que uma …
               configAoSalvarDaTela({
                 gatilhoDaRegra: rule?.trigger_event,
                 configDaRegra: rule?.trigger_config,
@@ -768,8 +686,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       value={configDaData.pipeline_id}
                       onValueChange={(v) =>
                         // Trocar de funil zera o campo: a chave de um funil não
-                        // existe no outro, e manter a antiga seria gravar uma
-                        // regra que não acha o valor.
+                        // existe no outro, e manter a antiga seria gravar uma …
                         setConfigDaData((prev) => ({ ...prev, pipeline_id: v, campo: "" }))
                       }
                     >
@@ -999,8 +916,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             ) : null}
             {conditions.map((cond, idx) => {
               // Linha nova (campo vazio) começa no modo curado — o avançado é
-              // escape p/ quem sabe o path; só cai nele sozinho ao EDITAR uma
-              // regra cujo campo salvo não está na lista curada.
+              // escape p/ quem sabe o path;
               const isAdvanced =
                 advancedRows[idx] ??
                 (cond.field !== "" && !curatedFields.some((f) => f.value === cond.field));
@@ -1021,9 +937,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         onValueChange={(v) => {
                           const f = curatedFields.find((cf) => cf.value === v);
                           // Condição do contato nasce com um valor que a porta
-                          // aceita ("sim"), senão a linha recém-escolhida seria
-                          // recusada por "escolha sim ou não" antes de a pessoa
-                          // tocar no campo de valor.
+                          // aceita ("sim"), senão a linha recém-escolhida seria …
                           const padrao = valorPadraoDoCampo(v, cond.value);
                           updateCondition(idx, {
                             field: v,

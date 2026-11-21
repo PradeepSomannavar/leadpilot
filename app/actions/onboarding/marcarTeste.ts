@@ -1,13 +1,6 @@
 "use server";
 
-/**
- * Server Actions do passo "Ver ele atender".
- *
- * Ninguém é obrigado a testar — mas o wizard precisa saber que a tela foi
- * encarada, senão ela volta para sempre. `respondeu` guarda se o funcionário
- * chegou a responder alguma coisa: é a diferença entre "vi funcionando" e
- * "passei por aqui".
- */
+/** Server Actions do passo "Ver ele atender". */
 import { redirect } from "next/navigation";
 
 import { audit } from "@/lib/audit";

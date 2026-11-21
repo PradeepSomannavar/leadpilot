@@ -30,8 +30,7 @@ export type UpdatePasswordResult = {
 
 /**
  * Define a nova senha dentro da sessão de recovery (estabelecida pelo link do
- * e-mail via /auth/confirm). Ao concluir, encerra a sessão e redireciona para
- * /login?reset=success — o usuário prova a senha nova num login limpo.
+ * e-mail via /auth/confirm).
  */
 export async function updatePassword(
   input: ResetPasswordInput,
@@ -57,8 +56,7 @@ export async function updatePassword(
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Conta com MFA: a sessão de recovery entra em AAL1, mas o GoTrue recusa a
-  // troca de senha em AAL1 quando há fator verificado ("AAL2 session is
-  // required..."). Elevamos para AAL2 com um challenge TOTP antes do update.
+  // troca de senha em AAL1 quando há fator verificado ("AAL2 session is …
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
     if (!parsed.data.mfa_code) return { ok: false, error: "mfa_required" };
@@ -89,8 +87,7 @@ export async function updatePassword(
       return { ok: false, error: "same_password" };
     }
     // O bcrypt corta em 72 bytes: o schema já recusa o caso normal, mas a
-    // versão do GoTrue pode divergir da nossa régua. Causa conhecida tem
-    // código próprio — não cai no genérico.
+    // versão do GoTrue pode divergir da nossa régua.
     if (/cannot be longer than 72 characters/i.test(error.message)) {
       return { ok: false, error: "password_too_long" };
     }
@@ -122,13 +119,7 @@ export async function updatePassword(
 
 /**
  * A pessoa acabou de escolher a própria senha, então a senha provisória
- * (#3876) deixou de valer: a marca sai, a mesma garantia da troca do primeiro
- * acesso. Sem isto, quem recuperou a senha ainda passava pela tela de troca.
- *
- * A leitura é com a sessão (a RLS mostra à pessoa os próprios vínculos); a
- * escrita é com o cliente de serviço, porque a sessão não escreve a marca
- * (gatilho da migration 9381). A senha nova já valeu: uma falha aqui é
- * registrada e não desfaz a recuperação — o pior caso é uma troca a mais.
+ * (#3876) deixou de valer:
  */
 async function limparSenhaProvisoria(
   supabase: Awaited<ReturnType<typeof createClient>>,

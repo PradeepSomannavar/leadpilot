@@ -1,29 +1,6 @@
 "use server";
 
-/**
- * Server Action: bulk-invite teammates from the onboarding wizard.
- *
- * ─── POR QUE ELA USA `emitirConvite` ─────────────────────────────────────────
- * O que viaja no e-mail é um token HMAC stateless, mas a aba **Membros** da tela
- * de Equipe não lista tokens: lista LINHAS de `team_invites`, e é delas que saem
- * o "Não saiu", o **Copiar link**, o reenvio e a **revogação**. Assinar o token
- * aqui e não gravar a linha fazia o convite do onboarding existir só no link que
- * apareceu na tela: quem fechasse a aba sem copiar não tinha onde recuperar nem
- * como cancelar o acesso (#4055).
- *
- * O caminho canônico é `emitirConvite` — o MESMO de `/app/team/invite`: assina o
- * token, dispara o e-mail, audita `member.invited` e grava/renova a linha. O
- * `id` da linha é o `invite_id` do token, então o link copiado aqui é aceito e
- * revogado como qualquer outro. Reconvidar o mesmo e-mail RENOVA a linha
- * pendente (índice único parcial), não duplica.
- *
- * Sem service-role a action degrada para só-token — igual à rota canônica: o
- * link continua valendo, só não há linha para listar.
- *
- * O wizard não pergunta a interface (menu) do convidado; o convite nasce com a
- * interface completa, que é o default do caminho canônico. Falha de e-mail NÃO
- * bloqueia o onboarding: os links voltam em `undelivered` para o admin copiar.
- */
+/** Server Action: bulk-invite teammates from the onboarding wizard. */
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -136,8 +113,7 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
   });
 
   // Email falhou (ex.: VPS sem SMTP e sem Resend): NÃO redireciona em silêncio —
-  // devolve os links de aceite pro admin enviar manualmente (mesmo contrato do
-  // fallback de /app/team/invite). Redirect só no caminho 100% entregue.
+  // devolve os links de aceite pro admin enviar manualmente (mesmo contrato do …
   if (failed > 0) {
     return { ok: true, sent, failed, undelivered };
   }

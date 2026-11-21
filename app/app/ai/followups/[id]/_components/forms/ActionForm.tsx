@@ -32,14 +32,7 @@ import type { ConfigOf } from "./shared";
 
 /**
  * O seletor de modelo, no lugar dos dois `<Input>` que pediam um UUID colado à
- * mão. Trata os três estados em vez de fingir que a lista sempre chega:
- * carregando, vazia e erro — porque um seletor vazio sem explicação é o mesmo
- * beco sem saída que o campo de UUID era, só que mais bonito.
- *
- * Duas origens, em grupos separados: os textos prontos (Ajustes → Modelos) e os
- * modelos APROVADOS no WhatsApp. A diferença não é cosmética: com a janela de
- * 24 h fechada, só o aprovado chega ao cliente — por isso o plano B da mensagem
- * por IA (`soAprovados`) só oferece esse grupo.
+ * mão.
  */
 function SeletorDeModelo({
   id,
@@ -62,10 +55,7 @@ function SeletorDeModelo({
   const doCanal = (aprovados.data ?? []).filter((m) => !soAprovados || m.variaveis.length === 0);
 
   // Seguimento do #3056: o id gravado que não está em nenhuma das listas (fluxo
-  // importado de outra conta, modelo apagado) deixava o seletor EM BRANCO, sem
-  // dizer nada. Só afirma a ausência com as duas listas carregadas — lista que
-  // falhou ou não pôde ser lida não prova que o modelo sumiu. Indisponível, o
-  // `value` vai "" — é o que faz o Radix mostrar o placeholder «Escolha um modelo».
+  // importado de outra conta, modelo apagado) deixava o seletor EM BRANCO, sem …
   const listasLidas = (soAprovados || textos.isSuccess) && aprovados.isSuccess;
   const indisponivel = listasLidas && valor !== "" && !prontos.some((m) => m.id === valor) && !doCanal.some((m) => m.id === valor);
   const aviso = indisponivel && (
@@ -85,8 +75,7 @@ function SeletorDeModelo({
     );
   }
   // O plano B é OPCIONAL: sem modelo aprovado, o seletor continua de pé com
-  // "Nenhum" e diz o que falta — trocá-lo por uma frase faria o campo sumir da
-  // tela justamente para quem ainda não tem modelo, e nada explicaria onde ele foi.
+  // "Nenhum" e diz o que falta — trocá-lo por uma frase faria o campo sumir da …
   if (!soAprovados && prontos.length === 0 && doCanal.length === 0) {
     return (
       <div className="space-y-2">
@@ -155,8 +144,7 @@ const FONTE_VARIAVEL = "__variavel__";
 
 /**
  * As variáveis FECHADAS que o fluxo sabe preencher (`nome`, `primeiro_nome`).
- * `lead.*` fica de fora de propósito: campo do negócio já é a origem `lead_custom`
- * acima, com a chave escrita à mão.
+ * `lead.*` fica de fora de propósito:
  */
 const VARIAVEIS_DO_SISTEMA = variaveisDe("fluxo").filter((nome) => !eCuringa(nome));
 
@@ -168,8 +156,7 @@ const ATALHOS_DO_FOLLOWUP = [
 
 /**
  * De onde sai cada variável de um modelo aprovado: nome do contato ou campo do
- * negócio. O valor é lido na hora do envio; variável sem origem, ou vazia no
- * contato, pula o passo com o motivo (`lib/channels/meta/variaveis-do-fluxo.ts`).
+ * negócio. O valor é lido na hora do envio;
  */
 function MapaDeVariaveis({
   variaveis,
@@ -183,8 +170,7 @@ function MapaDeVariaveis({
   const t = useT();
   const pipelines = usePipelines();
   // Só campos do NEGÓCIO: o envio lê `crm_leads.custom_fields`, e o valor de um
-  // campo do contato mora em `contacts.custom_fields` — escolhê-lo pularia o
-  // passo em toda inscrição (#2791; mesmo filtro do quadro e do calendário).
+  // campo do contato mora em `contacts.custom_fields` — escolhê-lo pularia o …
   const campos = (pipelines.data?.data ?? []).flatMap((p) =>
     camposPorEscopo(camposDoFunil(p.settings), "negocio"),
   );
@@ -297,8 +283,7 @@ export function ActionForm({
   const [mode, setMode] = useState(config.mode);
   const [body, setBody] = useState(config.mode === "text" ? config.body : "");
   // #4429 — as OUTRAS redações do mesmo passo. A primeira continua sendo o
-  // `body` acima; estas o motor alterna a cada envio. O estado local guarda a
-  // caixa vazia recém-adicionada (o config só recebe as preenchidas).
+  // `body` acima; estas o motor alterna a cada envio.
   const [variacoes, setVariacoes] = useState<string[]>(
     config.mode === "text" ? (config.variacoes ?? []) : [],
   );
@@ -313,8 +298,7 @@ export function ActionForm({
   const aprovados = useModelosAprovadosDoFluxo();
   const variaveisDe = (id: string) => aprovados.data?.find((m) => m.id === id)?.variaveis ?? [];
   // #2734 — mídia OPCIONAL do passo: com uma imagem, um vídeo, um áudio ou um
-  // documento (#2972), o texto acima vira a LEGENDA. O upload pela tela ainda não
-  // existe nesta fatia — o campo é a URL.
+  // documento (#2972), o texto acima vira a LEGENDA.
   const [mediaUrl, setMediaUrl] = useState(
     config.mode === "text" ? (config.media_url ?? "") : "",
   );
@@ -331,8 +315,7 @@ export function ActionForm({
     templateValues: VariaveisDoModelo;
   }) => {
     // Só as variáveis do modelo escolhido: trocar de modelo não carrega o mapa do
-    // anterior. Sem a lista carregada não se poda nada — podar às cegas apagaria
-    // o mapa salvo.
+    // anterior.
     const chaves = variaveisDe(next.templateId).map((v) => v.chave);
     const mapa =
       aprovados.data === undefined

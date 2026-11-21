@@ -1,29 +1,6 @@
 "use server";
 
-/**
- * LIGAR E DESLIGAR "GOOGLE MEET JÁ COM ACESSO ABERTO" (#2063, migration 0648).
- *
- * DESLIGADA (o padrão de toda organização, inclusive de quem já instalou): o
- * Meet da reunião nasce do jeito de sempre, com "pedir para participar". LIGADA
- * + escopo opcional concedido na conexão: o Meet nasce via `spaces.create` com
- * `accessType OPEN` — quem tiver o link entra sem pedir.
- *
- * É a irmã de `definirAgendaDosColegas` em TUDO, menos no nome da RPC: mesmo
- * piso (`manager`), mesma leitura pela SESSÃO, mesma recusa de suporte
- * somente-leitura, mesma auditoria só quando algo mudou, mesmo `revalidatePath`.
- *
- * ⚠️ PELO CLIENT DA SESSÃO, e não pelo admin client: é `auth.uid()` que faz
- * `fn_definir_google_meet_acesso_aberto` reconferir papel, suporte e MFA.
- * Nunca `.from("organizations").update(...)` aqui: pela sessão de um Gerente de
- * tenant essa escrita casa ZERO linhas e devolve sucesso — o defeito clássico
- * que a action da 0262 documenta.
- *
- * ⚠️ O RISCO FAZ PARTE DO DESENHO, e é por isso que a tela mostra o aviso ao
- * lado do interruptor: ligar é decidir que qualquer pessoa com o link entra na
- * reunião. Aqui não se confirma nada além disso — desligar é apertar de novo.
- *
- * O `organization_id` vem de `resolveActiveOrg`, nunca de argumento.
- */
+/** LIGAR E DESLIGAR "GOOGLE MEET JÁ COM ACESSO ABERTO" (#2063, migration 0648). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -84,11 +61,7 @@ export async function definirMeetAberto(ligado: boolean): Promise<RespostaMeetAb
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
     // Escrita em `organizations`: a única disputa possível é com outra escrita
-    // da mesma linha, serializada pelo Postgres. Estes três desfechos voltam a
-    // transação inteira (nada gravado) e tentar de novo resolve:
-    //   55P03  o prazo do papel `authenticated` (migration 0243) venceu;
-    //   40P01  o Postgres escolheu esta transação para desfazer um ciclo;
-    //   40001  conflito de serialização.
+    // da mesma linha, serializada pelo Postgres.
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }

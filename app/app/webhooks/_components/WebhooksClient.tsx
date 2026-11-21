@@ -15,9 +15,7 @@ export type AbaDosWebhooks = keyof typeof ABAS;
 export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) {
   const t = useT();
   // Radix Tabs gera ids via useId; com SSR streamado (Next 15) os ids divergem
-  // entre server e client e o React acusa hydration mismatch. Nenhuma outra
-  // página do app SSRa Tabs no primeiro paint (todas montam pós-fetch) —
-  // seguimos o mesmo padrão: skeleton no SSR, Tabs após mount.
+  // entre server e client e o React acusa hydration mismatch.
   const mounted = React.useSyncExternalStore(
     React.useCallback(() => () => {}, []),
     () => true,
@@ -26,17 +24,7 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) 
 
   if (!mounted) {
     // Mesma altura do TabsList (h-9) e largura MEDIDA da tablist — zero layout
-    // shift. 432px é a medida com QUATRO abas (`getBoundingClientRect` em
-    // 1440px, aba "Leads recebidos" incluída); eram 306px com três, e um
-    // skeleton estreito demais faz a página saltar no primeiro paint.
-    // Ao acrescentar ou renomear aba, MEDIR de novo — este número não se
-    // estima a olho.
-    //
-    // Abaixo de `lg` a aba tem 44px (`min-h-11` do trigger) e a lista quebra
-    // linha (`flex-wrap` abaixo): uma fila = 44 + 8 do `p-1` = 52px. Abaixo de
-    // `sm` (a 390px sobram ~310px úteis) as quatro abas viram DUAS filas, 96px.
-    // Contas pelas classes, não medidas; o `max-w-full` impede que os 432px
-    // empurrem o <main> para o lado no celular.
+    // shift.
     return (
       <div className="flex-1">
         <Skeleton className="h-24 w-[432px] max-w-full sm:h-[52px] lg:h-9" />

@@ -1,30 +1,6 @@
 /**
  * GET /api/v1/pipelines/exportar — os FUNIS da organização ativa, com as
  * etapas, como arquivo (issue #1995, fatia 2).
- *
- * ─── Por que rota nova, e não parâmetro na de respostas rápidas ─────────────
- *
- * O envelope é o mesmo, mas o RECURSO é outro: `manager` em `crm_pipelines`,
- * outro recorte de leitura (duas tabelas) e outro nome de arquivo. Um
- * `?tipo=` na rota de `message-templates` faria a autorização, o audit e o
- * recorte de cada tipo morarem num arquivo só — e o primeiro tipo novo
- * (automação, agente) teria de mexer na rota do primeiro. Rotas separadas,
- * envelope compartilhado (`lib/templates/blueprint-de-funis.ts`).
- *
- * ─── O recorte ──────────────────────────────────────────────────────────────
- *
- * Só funil VIVO (`is_archived = false`) e só etapa viva. Arquivado é histórico
- * do destino, não configuração: reimportá-lo recriaria no destino um quadro que
- * a origem escondeu da lista. O que não viaja está listado no cabeçalho do
- * módulo (slug, posição, marcas exclusivas, vocabulário, ajustes finos da
- * etapa).
- *
- * ─── O teto vale para funis E para etapas ───────────────────────────────────
- *
- * `TETO_DE_ITENS_DO_BLUEPRINT` é o teto de ITENS do envelope — aqui, funis. O
- * import recusa um funil com mais de 200 etapas pelo mesmo motivo `itens`, e
- * exportar um arquivo que o import recusaria é entregar um arquivo quebrado:
- * a recusa é aqui, com o limite na mão.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -73,8 +49,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const linhas = (funis ?? []) as unknown as FunilExportavel[];
 
   // Arquivo vazio não é blueprint: quem importa não teria o que aplicar, e a
-  // tela mostraria "importei zero" como se tivesse dado certo. 409 porque o
-  // pedido está certo e o ESTADO é que não tem o que exportar.
+  // tela mostraria "importei zero" como se tivesse dado certo.
   if (linhas.length === 0) {
     return fail("state_conflict", t("There are no pipelines to export."), 409, { requestId });
   }
@@ -115,8 +90,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // Funil sem etapa ATIVA é quadro morto no destino, e o import recusa um
-  // funil sem etapa pelo motivo `itens` — exportar assim seria entregar um
-  // arquivo que nenhuma instalação aceita. A recusa é aqui, e é do ESTADO.
+  // funil sem etapa pelo motivo `itens` — exportar assim seria entregar um …
   if (linhas.some((funil) => (totalPorFunil.get(funil.id) ?? 0) === 0)) {
     return fail(
       "state_conflict",

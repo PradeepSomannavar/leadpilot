@@ -2,41 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/channels/graph-partner/templates — o espelho desta conexão, com os slots.
  * POST /api/v1/channels/graph-partner/templates — sincroniza, CRIA, EDITA ou APAGA.
- *
- * As definições aprovadas do canal parceiro que espelha a Cloud API (recorte do
- * #1130, de @vgamkt). Espelha a rota do outro parceiro, com três diferenças que
- * importam:
- *
- *  1. resolve a conexão pelo seam deste canal (`findGraphPartnerSession`);
- *  2. grava `contract_hash` REAL (`hashContract`), e não string vazia — sem ele
- *     a trava de obsolescência não acusa que o modelo mudou na plataforma;
- *  3. o GET devolve os SLOTS derivados do contrato, como a rota do canal
- *     oficial: sem eles o seletor da janela fechada não pede os `{{n}}`, e o
- *     pré-voo do envio recusa todo modelo que tenha variável.
- *
- * ─── Editar e apagar por VARIANTE (issue #1734) ─────────────────────────────
- *
- * Foram recusados aqui (422) até a #1734, porque o DELETE desta plataforma, por
- * nome só, leva TODAS as variantes de idioma enquanto a tela apagaria uma. Agora
- * o alvo resolve o id da variante por nome+idioma antes de falar com a
- * plataforma (`lib/channels/graph-parceiro/templates.ts`), e a rota passa a
- * mesma `executarGestao` da rota do outro parceiro — a regra de "apagar pergunta
- * onde o modelo está em uso" é uma só, e duas cópias envelheceriam separadas.
- *
- * ─── Desligado por padrão ───────────────────────────────────────────────────
- *
- * Canal opcional da INSTALAÇÃO (decisão do dono, doc 54, opção b): com o
- * interruptor desligado, 404 antes de qualquer outra coisa — nem o papel é
- * perguntado, como na rota de conexão.
- *
- * ─── Quem pode ──────────────────────────────────────────────────────────────
- *
- * Ler (`agent`): é a lista que o seletor do inbox usa, e quem atende precisa
- * dela. Sincronizar e criar (`admin`): escreve na conta da empresa na
- * plataforma, como a gestão de modelos do canal oficial.
- *
- * A rota não nomeia o provider: pede o adapter da sessão e chama
- * `adapter.templates`. Todo o nome vive em `lib/channels/` (`lint:channels`).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -69,8 +34,7 @@ export const runtime = "nodejs";
 
 /**
  * O corpo do POST. `components` viaja cru até a plataforma — ela é quem valida
- * o formato e devolve o motivo; aqui só se garante a forma (lista de objetos,
- * com teto) e o vocabulário fechado da categoria.
+ * o formato e devolve o motivo;
  */
 const corpoSchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
@@ -96,12 +60,7 @@ interface Contexto {
   idioma: Idioma;
 }
 
-/**
- * Interruptor + papel + conexão, ou a resposta de erro pronta.
- *
- * A organização vem da sessão autenticada e a conexão do banco — nunca do
- * corpo (anti-pattern nº 10: daria a um tenant a lista do outro).
- */
+/** Interruptor + papel + conexão, ou a resposta de erro pronta. */
 async function contexto(
   requestId: string,
   papel: "agent" | "admin",
@@ -289,9 +248,7 @@ export async function POST(req: NextRequest): Promise<Response> {
           organization_id: r.ctx.orgId,
           channel_session_id: r.ctx.sessionId,
           // O nome da coluna é da época em que só havia um canal: aqui ela
-          // guarda o identificador da CONEXÃO no provider (sessionRef), como no
-          // outro parceiro. Com a conta de verdade, uma WABA ligada também pelo
-          // canal oficial colidiria na chave única e trocaria o dono da linha.
+          // guarda o identificador da CONEXÃO no provider (sessionRef), como no …
           waba_id: r.ctx.sessionRef,
           name: tpl.name,
           language: tpl.language,

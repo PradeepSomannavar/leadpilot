@@ -1,10 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/open-with-contact
- *
- * Resolve o contato do cartão compartilhado e abre a conversa 1:1 na mesma sessão
- * de canal — comportamento equivalente ao toque no contato no WhatsApp.
- */
+/** POST /api/v1/conversations/open-with-contact */
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,43 +16,7 @@ import { assumirConversaComEfeitos } from "@/lib/inbox/assumir-conversa";
 
 export const dynamic = "force-dynamic";
 
-/**
- * #3479 — A CONVERSA QUE "INICIAR CONVERSA" ABRE NASCE DE QUEM CLICOU.
- *
- * ─── O defeito ─────────────────────────────────────────────────────────────
- *
- * `openSharedContactConversation` garante a conversa: cria pelo
- * `fn_service_begin` (que INSERTA com `assigned_to_user_id` nulo) ou reabre a
- * que estava fechada. Nenhum dos caminhos dá dono a ela. Em `visibility_mode =
- * 'own'` a conversa sem dono não é exibida a Atendente nenhum — o modo foi
- * desenhado assim (0035) —, então a tela que abrisse essa conversa caía num
- * Inbox vazio, e o diálogo do Inbox traduzia isso em "está com outro
- * atendente", que era falso.
- *
- * O diálogo do Inbox já pedia o `claim` logo depois de abrir; a tabela de
- * Contatos, o quadro do funil e o cartão de contato chamam ESTA rota e não
- * pediam — daí a inconsistência da issue (Contatos pisca e não mostra nada,
- * Inbox reclama de um dono que não existe). Pedir o `claim` em cada tela seria
- * N cópias da mesma regra; aqui é uma, e vale para todas.
- *
- * ─── Por que é seguro, e por que é o lugar ─────────────────────────────────
- *
- * `expected_assignee` AUSENTE é o contrato de "assuma se estiver livre" (mesma
- * chamada do diálogo do Inbox): se a conversa reaberta já tinha dono — o caso
- * de um colega —, o RPC devolve zero linhas e NADA acontece. Não se rouba
- * atendimento de ninguém, e a conversa do colega continua invisível para quem
- * não a enxerga, porque o predicado de escopo (9017) só abre a assinatura da
- * conversa SEM dono quando o dono novo é o próprio chamador.
- *
- * Só a SESSÃO do navegador assume: token de servidor (MCP) não é "quem
- * atendeu", e assumir em nome dele seria mentir na linha do tempo — a mesma
- * régua de `lib/inbox/assumir-conversa-apos-envio.ts`.
- *
- * A falha do claim NUNCA derruba a abertura: a conversa já existe e a tela
- * precisa dela. Sem o dono, o produto volta ao comportamento de antes (a
- * conversa aparece para gerente/admin, e o claim do diálogo do Inbox tenta de
- * novo), que é ruim — não é pior que uma abertura que não abre.
- */
+/** #3479 — A CONVERSA QUE "INICIAR CONVERSA" ABRE NASCE DE QUEM CLICOU. */
 async function assumirConversaSeLivre(p: {
   supabase: SupabaseClient;
   organizationId: string;
@@ -102,8 +61,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
   // Rota que aceita Bearer (PUBLIC_PATHS): sem estrangulamento a montante, o
-  // que não for contado aqui não é contado em lugar nenhum — mesmo teto das
-  // irmãs que já aplicam sobre resolveAuthDual.
+  // que não for contado aqui não é contado em lugar nenhum — mesmo teto das …
   const teto = await tetoDeEscritaDoToken(authz, "conversations.open", requestId);
   if (teto) return teto;
   // O ramo do token não carrega idioma de usuário: cai no padrão do produto.
@@ -125,9 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   try {
     const admin = createAdminClient();
     const result = await openSharedContactConversation(admin, authz.organizationId, input);
-    // #3479: a conversa que o clique abriu nasce de quem clicou. Sem isto, em
-    // "Só os seus" o Atendente abre uma conversa que ele não enxerga (dona:
-    // ninguém) — ver o bloco de `assumirConversaSeLivre`.
+    // #3479: a conversa que o clique abriu nasce de quem clicou.
     if (authz.via === "session" && authz.actor.type === "user") {
       await assumirConversaSeLivre({
         supabase: authz.supabase,
@@ -148,9 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       return fail("not_found", t("Channel session not found."), 404, { requestId });
     }
     // #3483: o canal que a tela escolheu existe, mas não serve para abrir —
-    // desligado pelo operador ou fora do ar. Recusa ANTES de criar, com o motivo
-    // dito: criar a conversa num canal que não envia é a conversa vazia que a
-    // issue manda não existir.
+    // desligado pelo operador ou fora do ar.
     if (msg === "session_unavailable") {
       return fail(
         "state_conflict",

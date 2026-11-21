@@ -1,20 +1,4 @@
-/**
- * A FIDELIDADE — saldo e extrato de um cliente.
- *
- * `loyalty_ledger` existia desde a 0240 e não tinha superfície: o ponto só nascia
- * dentro de `fn_finalizar_comanda`, ninguém conseguia consultar o saldo, e
- * resgatar era impossível. Um programa de fidelidade que não se consulta não é
- * um programa de fidelidade.
- *
- * ⚠️ O SALDO VEM DA FUNÇÃO, e nunca de um `reduce` sobre o extrato. O extrato é
- * paginado (o PostgREST corta em 1000 linhas sem avisar), e somar o que ele
- * devolve daria um saldo menor para justamente o cliente mais antigo — o que
- * mais tem direito a prêmio.
- *
- * ⚠️ NÃO EXISTE "EDITAR MOVIMENTO". Ledger é append-only por desenho: corrigir
- * um lançamento errado é lançar o contrário, com motivo. É o mesmo princípio do
- * estorno, e o que faz o saldo de hoje ser explicável pela lista inteira.
- */
+/** A FIDELIDADE — saldo e extrato de um cliente. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -37,11 +21,6 @@ const movimentoSchema = z.object({
   /**
    * Assinado: ganhar é positivo, resgatar é negativo. Zero é recusado porque um
    * movimento que não move nada só polui o extrato que explica o saldo.
-   *
-   * Não há guarda contra saldo negativo, e isso é decisão: um resgate maior que
-   * o saldo é erro de operação que a pessoa no balcão precisa ver como número
-   * negativo para corrigir, não uma recusa que a deixa sem entender o estoque
-   * de pontos daquele cliente.
    */
   points: z.number().int().min(-100_000).max(100_000).refine((v) => v !== 0, {
     message: "The movement must add or subtract some points.",
@@ -124,12 +103,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // ⚠️ O MOTIVO NÃO ENTRA NO AUDIT, e aqui a linha é ainda mais direta que no
-  // estorno: `resourceId` é o PRÓPRIO contato, então a frase ficaria gravada ao
-  // lado do id de quem ela descreve. `lib/audit` grava `metadata` cru em
-  // `api_audit_log` — retenção longa e fora do alcance da cascata de
-  // anonimização, que não tem GRANT de UPDATE/DELETE nessa tabela nem com a
-  // service key. O ledger é a fonte do motivo (`loyalty_ledger.reason`), e lá a
-  // LGPD chega; o audit guarda só quantos pontos e que houve justificativa.
+  // estorno:
   await audit({
     action: lido.data.points > 0 ? "fidelidade.ponto_dado" : "fidelidade.ponto_resgatado",
     resourceType: "contact",

@@ -1,39 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/cases/:id/close — ENCERRAR SEM AVISAR O CLIENTE (#3810).
- *
- * O caso `awaiting_human` que a vida já resolveu não tinha saída pela mão da
- * pessoa: a única porta era `POST .../reply`, e as TRÊS ações dela mandam
- * mensagem ao cliente (`resolved`/`need_lead_info` enfileiram `case_reply_turn`,
- * que é a IA voltando a falar; `escalate` chama o handoff humano). Quem só
- * queria tirar da fila um caso sem objeto — o cliente comprou em outro lugar, o
- * problema se resolveu sozinho — só conseguia fechando MENTINDO para o cliente,
- * ou deixando o caso imortal na fila de alguém.
- *
- * O desfecho certo já existia para o agente (`crm_close_human_case` com
- * `outcome: 'sem_necessidade'`: grava `cancelled`, deixa a nota na timeline e
- * não enfileira nada). Esta rota é a MESMA função — `encerrarChamadoPelaPessoa`
- * chama `encerrarChamadoComAutor`, mudando só o ator —, sem segunda
- * implementação nem SQL copiado aqui.
- *
- * Efeitos, todos deliberados:
- *   - `agent_cases.status = 'cancelled'` + `closed_at`;
- *   - um evento `cancelled` em `agent_case_events` com `actor_kind='human'`,
- *     `actor_user_id` da pessoa e a NOTA no corpo (a nota é obrigatória: sem ela
- *     o próximo atendente não sabe por que o caso morreu);
- *   - os avisos do sino do caso (`agent_inbox_items.ref_id`) resolvidos no
- *     MESMO commit — sem isso a Central segue cobrando uma decisão já tomada;
- *   - ZERO job enfileirado, ZERO handoff, ZERO mensagem ao cliente. Não é
- *     omissão: é o nome da ação. A rota não importa `enqueueJob`,
- *     `performHumanHandoff` nem `avisarLeadDoCrm` — quem for acrescentar um
- *     deles aqui está reabrindo o defeito que esta rota fecha.
- *
- * A única porta de entrada aceita é `awaiting_human` (409 nos outros estados,
- * espelhando `POST .../reply`). `awaiting_lead` também é um caso aberto e a
- * função de baixo o aceitaria; a recusa é da ROTA, e é de propósito — quando a
- * bola está com o cliente, fechar por aqui é decisão que merece passar por
- * "pedir informação"/"concluir", que avisam alguém.
- */
+/** POST /api/v1/ai/cases/:id/close — ENCERRAR SEM AVISAR O CLIENTE (#3810). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -51,11 +17,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/**
- * `note` OBRIGATÓRIA e curta (2000, e não os 4000 da resposta): ela não vai
- * para o cliente, vai para a linha do tempo do caso — quem escreve para si
- * mesmo escreve menos.
- */
+/** `note` OBRIGATÓRIA e curta (2000, e não os 4000 da resposta): */
 const bodySchema = z
   .object({
     note: z.string().trim().min(1).max(2000),
@@ -82,8 +44,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const parsed = bodySchema.safeParse(payload);
   if (!parsed.success) {
     // 400 e não 422 (que é o que `.../reply` devolve para body fora do schema):
-    // aqui o campo é UM, e o único motivo de recusa é a nota faltando. O issue
-    // #3810 pede 400, e a diferença visível para quem integra é nenhuma.
+    // aqui o campo é UM, e o único motivo de recusa é a nota faltando.
     return fail("invalid_request", t("Write the closing note."), 400, {
       requestId,
       details: parsed.error.flatten(),
@@ -118,12 +79,9 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
 
   // Transição + nota + sino no MESMO commit. Um caso `cancelled` é terminal:
-  // não há caminho de volta pela API, então meio efeito aplicado não teria
-  // retentativa que se curasse — sobraria um caso fechado com o sino cobrando.
   const client = await pool.connect();
   // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
-  // (pg 8.23). Liberado com release() sem erro, este cliente volta ao pool com a
-  // transação antiga aberta e é reemprestado nela. O finally lê desta marcação.
+  // (pg 8.23).
   let erroNaTransacao: Error | undefined;
   let encerrado: boolean;
   try {

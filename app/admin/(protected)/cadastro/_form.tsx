@@ -12,9 +12,7 @@ import type { ModoDeCadastro } from "@/lib/auth/politica-de-cadastro";
 
 /**
  * O interruptor salva na hora, sem botão de confirmar. É reversível com um
- * clique, e o registro de quem trocou (e de qual valor para qual) fica na
- * trilha de auditoria — que é onde a pergunta "por que ninguém mais consegue
- * criar conta?" é respondida.
+ * clique, e o registro de quem trocou (e de qual valor para qual) fica na …
  */
 export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadastro }) {
   const t = useT();
@@ -26,8 +24,7 @@ export function FormularioDeCadastro({ modoInicial }: { modoInicial: ModoDeCadas
     const anterior = modo;
     setErro(null);
     // Otimista, e com volta explícita no erro: sem a volta, uma falha de
-    // gravação deixaria a tela dizendo "fechado" com o cadastro aberto — o
-    // pior estado possível para uma configuração de acesso.
+    // gravação deixaria a tela dizendo "fechado" com o cadastro aberto — o …
     setModo(novo);
     startTransition(async () => {
       const r = await updateSignupMode({ signup_mode: novo });

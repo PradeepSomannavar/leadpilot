@@ -1,36 +1,6 @@
 "use client";
 
-/**
- * O QUE ESTE ASSISTENTE CONSULTA ANTES DE RESPONDER (0181).
- *
- * Até aqui não existia superfície nenhuma para isto: o acervo pertencia ao
- * agente e a única tela do produto resolvia o agente por `is_default` — como
- * TODO agente criado pela interface nasce `is_default: false`, cadastrar
- * material para qualquer assistente que não fosse o semeado no bootstrap era
- * impossível pela tela, e o indexador ainda o gravava no agente errado.
- *
- * Três coisas que esta seção faz de propósito, no molde de `FunisDoAgente`:
- *
- *  1. **Nomeia o estado vazio.** Nenhum material marcado é LEGÍTIMO (é o
- *     default, e é falha fechada), mas quem publica e não marca nada concluiria
- *     que quebrou. A frase diz o que acontece, não o que falta.
- *  2. **Avisa quando existe acervo e ele está todo de fora.** É o caso que
- *     produz o pior silêncio: a organização pagou para preparar material, o
- *     assistente atende, e responde de improviso sobre um assunto que está
- *     escrito.
- *  3. **Mostra o material que ainda não foi preparado.** Marcar um material que
- *     não virou trecho nenhum é uma promessa que não se cumpre — ele aparece na
- *     lista e o agente não acha nada nele.
- *  4. **Devolve à tela o material ARQUIVADO que ficou marcado (issue #774).**
- *     O vínculo material-agente não pode travar o ARQUIVAMENTO: quem arquiva está
- *     certo, e é a tela do agente que precisa se adaptar. Antes, o acervo chegava
- *     já filtrado por `is_active` e o id marcado não tinha caixinha nenhuma para
- *     desmarcar — o dono ficava com o salvar recusando ("um dos materiais marcados
- *     não existe mais, ou foi arquivado") e sem caminho de volta pela tela.
- *     Arquivado E marcado agora APARECE, com selo e com o desmarcar a um clique;
- *     arquivado e NÃO marcado continua fora, e não conta como material do
- *     assistente em nenhum aviso.
- */
+/** O QUE ESTE ASSISTENTE CONSULTA ANTES DE RESPONDER (0181). */
 import * as React from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -51,13 +21,7 @@ export interface MaterialDoAcervo {
   source_type: string;
   chunks_count: number;
   last_index_status: string | null;
-  /**
-   * `false` = arquivado no acervo.
-   *
-   * Opcional de propósito: a página só carrega a coluna de quem está marcado e
-   * ficou fora da lista viva. AUSENTE quer dizer material vivo, nunca arquivado —
-   * o contrário esconderia material de quem não manda a coluna.
-   */
+  /** `false` = arquivado no acervo. */
   is_active?: boolean;
 }
 
@@ -68,16 +32,12 @@ interface Props {
   disabled?: boolean;
   /**
    * `ai_agents.config.knowledge_mode` como está no banco (#4358) — a MESMA
-   * leitura do motor (`lerModoDeConhecimento`), para a tela não inventar um
-   * vocabulário próprio. Ausente/fora do vocabulário = `busca`.
+   * leitura do motor (`lerModoDeConhecimento`), para a tela não inventar um …
    */
   modoInicial?: unknown;
   /**
    * Id do agente. O modo mora em `config` do AGENTE, não da versão, então ele
-   * grava por PATCH imediato (como o limiar de sentimento e o servidor externo)
-   * e só tem como existir depois que o agente foi criado. Sem id, o seletor não
-   * aparece: prometer o salvamento num agente novo seria mentir para quem está
-   * preenchendo o formulário.
+   * grava por PATCH imediato (como o limiar de sentimento e o servidor externo) …
    */
   agentId?: string;
 }
@@ -99,10 +59,7 @@ export function BasesDoAgente({
 
   /**
    * Troca o modo e grava no config do agente. Otimista de propósito: a
-   * explicação do modo escolhido aparece na hora. Se o PATCH falhar, volta ao
-   * valor gravado — a tela nunca fica dizendo um modo que o banco não tem, que
-   * é o mesmo defeito que esta entrega veio consertar (a tela prometia uma
-   * consulta que o motor não fazia).
+   * explicação do modo escolhido aparece na hora.
    */
   async function trocarModo(proximo: ModoDeConhecimento): Promise<void> {
     if (proximo === modo || !agentId) return;
@@ -130,13 +87,10 @@ export function BasesDoAgente({
   }
 
   // Arquivado só entra na lista quando está MARCADO — é o que devolve ao dono a
-  // caixinha para desmarcar. Arquivado e não marcado fica fora: ele não é mais
-  // material deste assistente e não pode reaparecer como se fosse.
+  // caixinha para desmarcar. Arquivado e não marcado fica fora:
   const visiveis = materiais.filter((m) => m.is_active !== false || marcados.has(m.id));
   // O acervo VIVO é a régua dos avisos e da contagem: um arquivado não pode
-  // virar "material que este assistente deixou de ler" nem entrar no "ainda não
-  // foi preparado" — foi arquivado de propósito, e cobrar preparo dele seria
-  // pedir que o dono consertasse uma decisão dele mesmo.
+  // virar "material que este assistente deixou de ler" nem entrar no "ainda não …
   const ativos = materiais.filter((m) => m.is_active !== false);
   const arquivadosMarcados = visiveis.filter((m) => m.is_active === false);
   const semPreparo = ativos.filter((m) => marcados.has(m.id) && (m.chunks_count ?? 0) === 0);

@@ -83,9 +83,7 @@ export function UsageDashboardClient({ agents, initial }: Props) {
   };
 
   const q = useAiUsage(filters);
-  // As opções de "Tipo de uso" vêm da mesma consulta SEM o filtro de tipo: o
-  // `by_kind` da consulta filtrada só tem o tipo escolhido, e a lista encolheria
-  // para ele. Sem filtro de tipo a chave é a mesma e o react-query não repete a ida.
+  // As opções de "Tipo de uso" vêm da mesma consulta SEM o filtro de tipo:
   const semTipo = useAiUsage({ ...filters, invocation_kind: undefined });
   const kinds = Object.keys(semTipo.data?.by_kind ?? {});
 

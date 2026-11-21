@@ -12,11 +12,7 @@ const pushNesteEndereco = () => window.isSecureContext && "PushManager" in windo
 // o que ele sabe (o par existe) e, logo depois, o que o navegador diz.
 const peloServidor = () => true;
 
-/**
- * O cartão de quando o par VAPID existe. O par é condição do servidor; a outra
- * metade é do navegador, e numa instalação em http://IP a tela não pode
- * prometer aviso com a aba fechada (ADR-0006, decisão c).
- */
+/** O cartão de quando o par VAPID existe. O par é condição do servidor; */
 export function PushProntoNesteEndereco() {
   const t = useT();
   const funciona = useSyncExternalStore(nadaMuda, pushNesteEndereco, peloServidor);

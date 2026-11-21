@@ -14,9 +14,7 @@ import type { AdminLgpdStatus, AdminLgpdRequestType } from "@/hooks/useAdminLGPD
 import { diasAtePrazo, prazoEmBr, progressoDoPrazo } from "@/lib/lgpd/sla";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Inline SLA Timeline (simplified — no approve button, admin observe-only)
-// ---------------------------------------------------------------------------
 
 interface SlaTimelineProps {
   received_at: string;
@@ -31,9 +29,7 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
   const now = new Date();
 
   // O FIM do dia guardado é a âncora da barra e da contagem. Antes, as duas
-  // mediam até a meia-noite UTC do dia do prazo: a barra chegava a 100% às 21h da
-  // VÉSPERA, e a contagem dizia "1d em atraso" às 9h do DIA do prazo. Medido —
-  // ver `tests/unit/lgpd-prazo-e-dia-civil.test.ts`.
+  // mediam até a meia-noite UTC do dia do prazo:
   const diasRestantes = diasAtePrazo(due_at, now);
 
   const elapsed = now.getTime() - receivedAt.getTime();
@@ -119,9 +115,7 @@ function SlaTimelineInline({ received_at, due_at, request_type }: SlaTimelinePro
   );
 }
 
-// ---------------------------------------------------------------------------
 // Inline audit trail
-// ---------------------------------------------------------------------------
 
 interface AuditEntry {
   id: string;
@@ -174,9 +168,7 @@ function AuditTrailInline({ entries }: { entries: AuditEntry[] }) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Labels
-// ---------------------------------------------------------------------------
 
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
   redact: "Client anonymization",
@@ -203,9 +195,7 @@ const STATUS_VARIANT: Record<
   pending_review: "secondary",
 };
 
-// ---------------------------------------------------------------------------
 // Row helper
-// ---------------------------------------------------------------------------
 
 function Row({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
@@ -216,9 +206,7 @@ function Row({ label, value, mono = false }: { label: string; value: string; mon
   );
 }
 
-// ---------------------------------------------------------------------------
 // Main client component
-// ---------------------------------------------------------------------------
 
 interface Props {
   id: string;

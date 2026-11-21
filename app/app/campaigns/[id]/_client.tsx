@@ -2,17 +2,6 @@
 /**
  * A campanha por dentro (PRD §25): resumo, mensagem, público, destinatários e as
  * ações que cabem NO ESTADO ATUAL.
- *
- * ═══ Por que os botões somem em vez de desabilitar ═══
- *
- * "Iniciar" numa campanha concluída não é uma ação bloqueada, é uma ação que não
- * existe. Botão cinza convida a clicar e depois explica; a máquina de estados já
- * sabe o que cabe, e a tela mostra só isso (PRD §34: evitar ações impossíveis).
- *
- * ═══ Por que o número de "quem ficou de fora" tem destaque ═══
- *
- * É a pergunta que o operador faz primeiro quando 500 viram 80. Sem o motivo ao
- * lado do número, ele conclui que o sistema comeu a lista.
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -87,12 +76,10 @@ export function DetalheDaCampanha({ id }: { id: string }) {
   const linhas = destinatarios.data?.pages.flatMap((p) => p.data) ?? [];
 
   // As ações que cabem NO ESTADO — a mesma tabela da máquina de estados do
-  // servidor, que é quem recusa de verdade. Aqui é só para não oferecer o
-  // impossível.
+  // servidor, que é quem recusa de verdade.
   const disponiveis: AcaoDeCampanha[] = [];
   // Cancelar também de rascunho e de preparada: desistir é decisão legítima
-  // antes do fim, e é mais segura quanto mais cedo. Ver a tabela em
-  // `lib/campanhas/maquina-de-estados.ts`, que diverge da Spec 12 §7.3 aqui.
+  // antes do fim, e é mais segura quanto mais cedo.
   if (c.status === "draft") disponiveis.push("preparar", "cancelar");
   if (c.status === "ready") disponiveis.push("testar", "iniciar", "cancelar");
   if (c.status === "running") disponiveis.push("pausar", "cancelar");
@@ -326,14 +313,7 @@ export function DetalheDaCampanha({ id }: { id: string }) {
   );
 }
 
-/**
- * Para quem vai o teste.
- *
- * Um campo de busca sobre os contatos que a organização já tem, e não um campo
- * de telefone livre: o envio de teste passa pela MESMA cadeia do envio real
- * (mesma conexão, mesmo renderizador, mesmos vetos), e essa cadeia fala com
- * contato do CRM. Número digitado à mão criaria cadastro fantasma a cada teste.
- */
+/** Para quem vai o teste. */
 function TesteDaCampanha({
   onCancelar,
   onEnviar,
@@ -382,13 +362,7 @@ function TesteDaCampanha({
   );
 }
 
-/**
- * O que acontece com quem responde: em qual funil o card nasce e quem atende.
- *
- * Só aparece quando a campanha DECLAROU algo. Em branco, o comportamento é o de
- * sempre (funil e agente do número) e um card dizendo "padrão" seria ruído numa
- * tela que já tem muita informação.
- */
+/** O que acontece com quem responde: em qual funil o card nasce e quem atende. */
 function DestinoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const funis = useFunis();
@@ -415,14 +389,7 @@ function DestinoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   );
 }
 
-/**
- * Por quais números a campanha fala.
- *
- * Existe porque "quem falou com esta pessoa?" é a primeira pergunta quando o
- * cliente responde citando um número — e porque o operador precisa ver que o
- * rodízio está ligado antes de estranhar que as mensagens saiam de remetentes
- * diferentes.
- */
+/** Por quais números a campanha fala. */
 function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const canais = useChannelSessions();
@@ -451,14 +418,7 @@ function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   );
 }
 
-/**
- * O ritmo, editável com a campanha EM PÉ.
- *
- * A API aceita mexer no ritmo em qualquer estado vivo (só conteúdo e público
- * ficam presos ao rascunho), e a tela precisa oferecer isso: quem vê a campanha
- * andando rápido demais tem de poder desacelerá-la agora, não duplicá-la. Em
- * branco herda o número — que é onde mora a proteção de envio da conexão.
- */
+/** O ritmo, editável com a campanha EM PÉ. */
 function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const editar = useEditarCampanha(campanha.id);
@@ -576,8 +536,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           onClick={() =>
             editar.mutate({
               // Na rápida o intervalo não vale: a rajada tem o próprio espaçamento.
-              // No broadcast a tela não oferece os máximos da campanha: a lista sai inteira,
-              // e quem freia é o teto diário do número (`tetoDaTransmissao`).
+              // No broadcast a tela não oferece os máximos da campanha:
               intervalo_segundos: velocidadeEfetiva === "gradual" ? numero(intervalo) : null,
               ...(ehOficial && !listaEntregue ? { velocidade: velocidadeEfetiva } : {}),
               teto_diario: emBroadcast ? null : numero(tetoDia),

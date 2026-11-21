@@ -1,11 +1,5 @@
 "use client";
-/**
- * O catálogo financeiro na tela.
- *
- * Três listas na mesma página, e não três telas: elas se leem juntas. A forma de
- * pagamento aponta para uma conta, e conferir isso pulando entre abas é como o
- * erro passa — "Pix cai no Caixa" só se percebe vendo os dois lado a lado.
- */
+/** O catálogo financeiro na tela. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -86,9 +80,7 @@ export function CatalogoFinanceiro({
   });
   /*
    * EDITAR (#2641): a rota PATCH já existia e validava sozinha — quem não a
-   * chamava era a tela, e o item só tinha "Desativar". O corpo é o MESMO da
-   * criação + o id, então a edição herda a validação e a régua `manager` da
-   * criação sem repetir nenhuma das duas aqui.
+   * chamava era a tela, e o item só tinha "Desativar".
    */
   const editar = useMutation({
     mutationFn: ({
@@ -401,14 +393,7 @@ export function CatalogoFinanceiro({
   );
 }
 
-/**
- * A LISTA DE ITENS — e o botão que faltava (#2641).
- *
- * Antes só havia "Desativar": corrigir um nome era desativar e cadastrar de
- * novo, e o catálogo acumulava duplicata inativa. "Editar" preenche o
- * formulário DA SEÇÃO com o item, e o Salvar vai pelo PATCH — mesma
- * validação, mesma régua `manager`, nenhum DELETE no caminho.
- */
+/** A LISTA DE ITENS — e o botão que faltava (#2641). */
 function Lista<T extends { id: string }>({
   carregando,
   vazio,

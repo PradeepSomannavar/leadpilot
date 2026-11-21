@@ -1,18 +1,4 @@
-/**
- * POST /api/v1/messages/{id}/retry — envia de novo uma mensagem que falhou, NA MESMA LINHA.
- *
- * A mesma linha, e não uma nova: uma linha nova desenharia uma segunda bolha e
- * dispararia de novo o que o INSERT dispara. Reaproveitar a linha passa pelo
- * caminho que o handler de envio já tem para isso (`internalMessageId`: o
- * INSERT colide, a linha `queued` é reaproveitada) e refaz TODAS as guardas
- * do envio — contato bloqueado, pessoal, canal arquivado ou desativado.
- *
- * O que impede o envio em dobro é a trava por `updated_at`: o UPDATE para
- * `queued` só pega se a linha ainda estiver exatamente como foi lida. Dois
- * toques simultâneos produzem um envio só, e um toque durante o envio cai em
- * "em voo" pela regra (`lib/messaging/reenvio.ts`), porque a trava adianta o
- * `updated_at` e tira o motivo da fila.
- */
+/** POST /api/v1/messages/{id}/retry — envia de novo uma mensagem que falhou, NA MESMA LINHA. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -109,8 +95,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       error_code: null,
       error_message: null,
       // Sem id do canal enquanto está em voo: é assim que a ingestão reconhece o
-      // eco deste envio (e não o lê como resposta digitada no celular). O envio
-      // aceito grava o id novo; a recusa devolve o antigo.
+      // eco deste envio (e não o lê como resposta digitada no celular).
       external_id: null,
       metadata: metadataSemMotivo,
     })
@@ -142,10 +127,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     }, input);
   } catch (err) {
     // Recusa ANTES de tocar na linha (contato bloqueado, pessoal, citação de
-    // fora) ou erro inesperado: devolve o estado lido. Qualquer erro, e não só
-    // `ApiError` — sem isto a linha ficava `queued` sem motivo, sem marca de
-    // falha na tela. A mesma trava garante que, se o handler chegou a mexer na
-    // linha, nada é desfeito por cima.
+    // fora) ou erro inesperado: devolve o estado lido.
     await supabase.from("messages")
       .update({
         status: lida.status,
@@ -161,8 +143,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // Só o envio ACEITO vai para o fim do fio: no WhatsApp do cliente ele chega
-  // agora. O que ficou na fila ou falhou de novo não saiu, e mantém a hora e o
-  // lugar de antes — senão cada toque com o canal caído mudaria a hora exibida.
+  // agora.
   if (message.status !== "queued" && message.status !== "failed") {
     const agora = new Date().toISOString();
     const { error: erroAoMover } = await supabase.from("messages")

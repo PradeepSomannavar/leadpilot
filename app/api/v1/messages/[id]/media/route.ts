@@ -1,16 +1,5 @@
 // app/api/v1/messages/[id]/media/route.ts
-/**
- * GET /api/v1/messages/[id]/media — acesso autenticado à mídia da mensagem.
- * Persistida → 302 pra signed URL (TTL 1h) do bucket whatsapp-media.
- * Ainda não persistida (janela até o worker rodar) → proxy dos bytes do WAHA.
- * A URL desta rota é usada diretamente como src de <img>/<video>/<audio>
- * (cookie de sessão vai junto por ser same-origin; RLS decide o acesso).
- *
- * `?formato=aac` (F2 da ADR-0006): áudio ogg/webm/opus convertido NA HORA para
- * AAC em MP4, para o aparelho que não toca opus (Safari do iPhone antes do
- * 18.4). Os bytes vão direto na resposta, `no-store`, e o aparelho toca em
- * memória: nada é guardado no Storage nem no aparelho.
- */
+/** GET /api/v1/messages/[id]/media — acesso autenticado à mídia da mensagem. */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
@@ -43,20 +32,11 @@ export const dynamic = "force-dynamic";
 
 const Consulta = z.object({
   formato: z.enum(["aac"]).optional(),
-  /**
-   * `?baixar=1` — pedido de DOWNLOAD com o nome original (#2613).
-   *
-   * `string` e não `coerce.boolean()`: query é texto, e `coerce` transformaria
-   * `?baixar=0` em `true`. Quem decide é a comparação com `"1"`, no handler.
-   */
+  /** `?baixar=1` — pedido de DOWNLOAD com o nome original (#2613). */
   baixar: z.string().optional(),
 });
 
-/**
- * Teto da conversão para tocar: cada pedido é ffmpeg na CPU da VPS. O da
- * pessoa vem primeiro — quem martela o play esgota o próprio minuto, não o dos
- * colegas —, e o da organização segura a soma.
- */
+/** Teto da conversão para tocar: cada pedido é ffmpeg na CPU da VPS. */
 const TETO_CONVERSAO_POR_USUARIO = 30;
 const TETO_CONVERSAO_POR_ORGANIZACAO = 120;
 const JANELA_CONVERSAO_S = 60;
@@ -74,8 +54,7 @@ type Linha = {
 
 /**
  * Os bytes que o worker ainda não persistiu, pelo ADAPTER do canal — nunca por
- * uma função fixa de um provedor. `null` = canal sem mídia de entrada, que é
- * estado normal e não defeito.
+ * uma função fixa de um provedor.
  */
 async function buscarNoCanal(orgId: string, msg: Linha) {
   const admin = createAdminClient();
@@ -136,8 +115,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
   const paraTocar = consulta.data.formato === "aac";
   // `?baixar=1` e só ele (#2613): query é texto, e qualquer outro valor — `0`
-  // inclusive — não deve virar download. Também não vale para a reprodução
-  // convertida, que devolve bytes na hora e nunca foi download.
+  // inclusive — não deve virar download.
   const baixar = consulta.data.baixar === "1" && !paraTocar;
   if (paraTocar) {
     const porUsuario = await checkRateLimit(
@@ -180,10 +158,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // O nome do arquivo SÓ no pedido de download — o preview abre como sempre.
-  // O original guardado pela ingestão (#2613) vence; sem ele (foto, vídeo e
-  // áudio da API oficial chegam sem nome), `nomeParaBaixar` monta um com tipo,
-  // data e hora. Antes, sem nome não havia `Content-Disposition`, e o
-  // "baixar" de uma foto só a abria no navegador.
+  // O original guardado pela ingestão (#2613) vence;
   const nomeOriginal = baixar ? nomeOriginalDaMensagem(msg.metadata) : null;
   const nomeDoArquivo = !baixar
     ? null
@@ -199,11 +174,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       );
   if (!msg.media_storage_path && !msg.media_url) {
     // A mídia foi podada pela retenção (o marcador `expired` da migration 0557 é
-    // a prova escrita). 404 seria "não há o que servir" e deixaria a tela cair
-    // no aviso genérico; 410 diz a verdade — o recurso EXISTIU e foi retirado
-    // por política. O aceite do #1534 manda a rota NÃO buscar de novo do
-    // provedor o que expirou: aqui nem um nem outro caminho roda, porque não há
-    // `media_url` para o fallback seguir.
+    // a prova escrita).
     const meta = (msg.metadata ?? {}) as Record<string, unknown>;
     const expirada = meta.media_status === "expired";
     const dias = typeof meta.media_retention_days === "number" ? meta.media_retention_days : null;
@@ -220,8 +191,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A RLS autoriza a linha, não o objeto apontado por ela. O cliente admin
-  // ignora a RLS do Storage: valide ANTES de assinar ou baixar para conversão.
-  // Caminho inválido não pode cair no fallback do canal.
+  // ignora a RLS do Storage:
   if (msg.media_storage_path != null && !isMediaPathInOrganization(msg.media_storage_path, activeOrg.orgId)) {
     return fail("not_found", t("Message has no media."), 404, { requestId });
   }
@@ -231,8 +201,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (msg.media_storage_path) {
     const admin = createAdminClient();
     // `download` é o que faz o Storage responder `Content-Disposition:
-    // attachment; filename=<nome>` em vez do basename canônico — é a última
-    // milha do #2613, onde o nome já aparecia na tela e morria no arquivo salvo.
+    // attachment;
     const { data: signed, error: signErr } = await admin.storage
       .from("whatsapp-media")
       .createSignedUrl(
@@ -256,16 +225,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     }
   }
 
-  // ── Fallback: o worker ainda não persistiu ──────────────────────────────────
-  //
   // O drain é cron de minuto a minuto, então esta janela é diária: quem abre a
-  // conversa antes da persistência cai aqui. O browser não alcança o transporte
-  // nem tem a credencial, por isso o proxy é server-side.
-  //
-  // Pelo ADAPTER, não por uma função fixa. Esta era literalmente a linha que o
-  // conserto do worker removeu de lá e esqueceu aqui: com `fetchWahaMedia` em
-  // duro, o path de um anexo do canal intermediado era procurado dentro do
-  // contêiner do canal por QR — 404, e a tela dizia "mídia indisponível".
+  // conversa antes da persistência cai aqui.
   if (msg.media_url) {
     try {
       const media = await buscarNoCanal(activeOrg.orgId, msg);
@@ -280,9 +241,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
           "Content-Type": media.mime,
           "Cache-Control": "private, max-age=60",
           // Mesmo nome do caminho persistido, pelo cabeçalho: aqui os bytes
-          // saem da NOSSA resposta (o worker ainda não subiu pro Storage), e
-          // sem isto o download desta janela perderia o nome mesmo tendo sido
-          // pedido com `?baixar=1`.
+          // saem da NOSSA resposta (o worker ainda não subiu pro Storage), e …
           ...(nomeDoArquivo ? { "Content-Disposition": cabecalhoDeDownload(nomeDoArquivo) } : {}),
           "X-Request-Id": requestId,
         },
@@ -295,12 +254,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   return fail("not_found", t("Message has no media."), 404, { requestId });
 }
 
-/**
- * `?formato=aac`: os bytes do áudio, convertidos para AAC em MP4.
- *
- * O tamanho é conferido ANTES de baixar (quando já se sabe) e depois: o
- * `media_size_bytes` do que o worker ainda não persistiu pode faltar.
- */
+/** `?formato=aac`: os bytes do áudio, convertidos para AAC em MP4. */
 async function converterParaTocar(
   orgId: string,
   msg: Linha & { media_storage_path: string | null; media_size_bytes: number | null },

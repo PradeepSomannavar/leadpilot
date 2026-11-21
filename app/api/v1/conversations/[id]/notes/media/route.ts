@@ -2,26 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/notes/media — upload do ANEXO DA NOTA INTERNA
  * (issue #1863, F3).
- *
- * Mesmo desenho da rota irmã `../media`, com UMA diferença que é o ponto inteiro
- * desta rota: o bucket é `internal-media`, e não `whatsapp-media`.
- *
- *   · `whatsapp-media` é o bucket do CANAL DO CLIENTE. Um arquivo de nota por lá
- *     seria alcançado pelo varredor órfão da 0435 (passo 2, roda TODO DIA às
- *     05:20, só enxerga `messages.media_storage_path`) e apagado em 1 dia: a
- *     anotação de ontem já estaria sem o print hoje.
- *   · `internal-media` nasce fora desse varredor e fora do caminho de envio:
- *     a nota não passa por `useSendMessage`, não vira mensagem, não chega ao
- *     cliente. É a razão de existir do bucket criado pela migration 0483.
- *
- * O path segue o MESMO molde da rota irmã — `{org}/{conversa}/note-{uuid}.{ext}`
- * — porque é o que `isMediaPathOwnedBy` valida e o que a RLS/posse por organização
- * espera: o prefixo da org e o da conversa vêm antes do nome do arquivo.
- *
- * Sem `transcodificarNotaDeVoz`: aquele conversor existe para o CANAL ACEITAR o
- * arquivo (o WhatsApp recusa webm). A nota não sai para lugar nenhum, então o
- * container gravado é o que o render vai ler — converter aqui só quebraria o
- * arquivo que o próprio navegador acabou de subir.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -58,15 +38,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
   // Está em PUBLIC_PATHS: o Bearer chega ao handler, e o teto de escrita do
-  // token é o único que conta as chamadas dele (sem o teto daqui não há
-  // contagem a montante). Anexo de nota é escrita real no bucket.
+  // token é o único que conta as chamadas dele (sem o teto daqui não há …
   const teto = await tetoDeEscritaDoToken(authz, "conversation_notes", requestId);
   if (teto) return teto;
   const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Mesmo motivo da rota irmã: no ramo do token não há cookie de sessão, então o
-  // client de sessão seria anônimo e a RLS devolveria zero linha. Quem protege é
-  // o filtro explícito de organization_id, que vale nos dois ramos.
+  // client de sessão seria anônimo e a RLS devolveria zero linha.
   const supabase = authz.supabase;
 
   const { data: conv, error: convErr } = await supabase

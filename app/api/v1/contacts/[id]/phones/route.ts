@@ -1,14 +1,4 @@
-/**
- * POST /api/v1/contacts/[id]/phones — adiciona um telefone à ficha (Spec 31, B2).
- *
- * Ficha sem principal → o número vira o principal: `{ became_primary: true }`.
- * Ficha com principal → vira extra: `201` com o extra (sem `wa_lid`).
- * Número inválido → 422 `invalid_phone`; número de outra ficha viva → 409 `phone_in_use`.
- *
- * Thin wrapper: sessão + papel `agent` + `requireSupportWrite` antes do efeito +
- * Zod + envelope. A regra mora em `./_handler.ts`. Sem bearer (sem entrada em
- * `lib/auth/public-paths.ts`), como as demais rotas de contato.
- */
+/** POST /api/v1/contacts/[id]/phones — adiciona um telefone à ficha (Spec 31, B2). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

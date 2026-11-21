@@ -4,33 +4,6 @@ import { listarLinks, metricasLinks } from "@/lib/plataformas-de-anuncio/rastrei
 /**
  * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
  * e vê quais vendas foram (ou não foram) reportadas de volta.
- *
- * ── Por que esta tela nasce JUNTO com o mecanismo, e não depois ──────────────
- *
- * Invariante 6 da doutrina de restrição de canal: "nenhum mecanismo de backend
- * pode depender de estado configurável que não tenha tela para ver, tela para
- * mudar, e caminho visível de falha". A #144 mediu o preço de ignorar isso —
- * rodízio e visibilidade por atendente existiam INTEIROS, sem tela, e um
- * contribuidor abriu issue pedindo a feature que já estava construída.
- *
- * O handler de conversões teria caído no mesmo buraco, e pior: a falha mais
- * comum dele (`sem_valor`) é ACIONÁVEL por quem opera. Sem esta lista, "a Meta
- * não recebe minhas vendas" não teria resposta em lugar nenhum do produto.
- *
- * ── Por que ADMIN CLIENT para ler, diferente de `settings/marca` ─────────────
- *
- * A tela da marca lê `organizations` pelo client de sessão, porque a RLS
- * entrega essa linha a qualquer membro. Aqui não existe policy nenhuma:
- * `ad_platform_connections` e `ad_conversion_dispatches` têm RLS ligada com ZERO
- * policies e grants revogados de anon/authenticated (0204), exatamente para não
- * serem alcançáveis pela anon key que vai para o browser. Pelo client de sessão
- * esta página mostraria vazio para todo mundo — o gate de papel acima é o que
- * autoriza, e a leitura privilegiada acontece no servidor.
- *
- * ── Por que `admin`, e não `manager` ────────────────────────────────────────
- *
- * O objeto é uma credencial que escreve na conta de anúncios da empresa, ao lado
- * de billing e API tokens na mesma prancheta. Mesmo gate de `settings/marca`.
  */
 import { ScriptDoSite } from "./_scriptDoSite";
 import { redirect } from "next/navigation";
@@ -184,8 +157,7 @@ export default async function ConversoesPage({
   // faz no caminho do envio, para a tela e o envio nunca divergirem.
   const identidadeMeta = identidadeDaMeta(linhaDaOrganizacao?.settings);
   // As regras de etapa da Meta têm dois destinos: a conexão direta OU a ponte
-  // do canal da conversa (a mesma chave da venda). Escondê-las sem a conexão
-  // direta deixava quem só tem o canal com regras que enviam e que ninguém vê.
+  // do canal da conversa (a mesma chave da venda).
   const vendaPeloCanal = vendaPeloCanalLigada(linhaDaOrganizacao?.settings);
   // Etapas abertas agrupadas por funil, na ordem do funil; a primeira de cada
   // funil é onde o lead nasce (a sugestão "Novo lead" do recomendado).
@@ -248,14 +220,7 @@ export default async function ConversoesPage({
   const idioma = user.idioma;
   const t = (texto: string) => traduzir(texto, idioma);
 
-  /**
-   * O exemplo do link é GERADO aqui, e não escrito à mão.
-   *
-   * Um exemplo fixo envelhece: no dia em que o contrato mudar, a tela passa a
-   * ensinar um link que a ingestão não reconhece — e o defeito só apareceria na
-   * atribuição de quem seguiu a instrução, meses depois. Gerando pelo mesmo
-   * módulo que a ingestão lê, o exemplo é verdadeiro por construção.
-   */
+  /** O exemplo do link é GERADO aqui, e não escrito à mão. */
   const codigoDeExemplo =
     montarCodigoDeOrigemDoSite({ utm_source: "instagram", utm_campaign: "promo-junina" }) ?? "";
   const linkDeExemplo = `https://wa.me/5511999999999?text=${encodeURIComponent(

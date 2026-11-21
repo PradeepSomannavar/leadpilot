@@ -17,16 +17,7 @@ interface Props {
 
 /**
  * O bloqueio da caixa de mensagem até assumir (#3012), em
- * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já
- * grava `interface_settings`.
- *
- * A regra viaja na preferência que já existe (nenhum schema novo). Este cartão
- * manda SÓ a chave (`atualizarBloqueioAteAssumir`), e o servidor a troca dentro
- * do que está gravado: mandar o objeto lido na montagem desfaria a escolha de
- * menu feita logo acima depois que a página abriu — as duas moram no mesmo campo.
- *
- * Ligada, vale para a EMPRESA toda: não é preferência de um vínculo, e não
- * concede nem tira acesso. Desligada é o padrão de quem nunca abriu esta tela.
+ * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já …
  */
 export function InboxDaEmpresaForm({ initial }: Props) {
   const t = useT();

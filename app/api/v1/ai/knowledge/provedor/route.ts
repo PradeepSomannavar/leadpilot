@@ -1,33 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PUT /api/v1/ai/knowledge/provedor — quem prepara a base: OpenAI ou Google.
- *
- * Contribuição de @vgamkt (#1130): a base de conhecimento exigia uma chave da
- * OpenAI, e quem só tinha a do Google ficava sem base.
- *
- * A escolha mora em `organizations.settings.base_de_conhecimento.familia`, e
- * este é o ÚNICO lugar que a escreve. É ela que fixa a família dos dois pontos
- * (indexar e consultar) em `lib/ai/embeddings/chave.ts` — cadastrar ou remover
- * credencial não a troca; antes, a família saía da credencial que aparecia
- * primeiro na escada, e uma chave OpenAI cadastrada depois fazia a busca de
- * uma base do Google devolver zero trechos, calada (revisão do #1864).
- *
- * A troca só vale se a família pedida TEM chave utilizável agora
- * (`resolverChaveDeEmbedding` restrito a ela); sem, 422 — gravar uma família
- * sem chave deixaria a base parada.
- *
- * Trocar REFAZ A BASE: a busca só compara trechos do mesmo modelo, e o indexador
- * reembeda toda fonte cujo modelo mudou. A fila sai neste mesmo pedido
- * (`enfileirarTodosOsMateriais`), não num segundo clique.
- *
- * Auth: admin — decide para qual fornecedor o texto do material vai. A
- * organização vem da sessão, nunca do corpo. Audita `ai.knowledge_provider_changed`
- * quando a troca acontece; pedir o provedor que já está valendo não é mutação.
- *
- * `organizations` só aceita escrita de platform admin pela RLS, então a escrita
- * é pelo admin client com `.eq("id", orgId)` da sessão, e em MERGE: `settings`
- * é jsonb compartilhado (precedente: `lib/ai/pontos/padrao-da-organizacao.ts`).
- */
+/** PUT /api/v1/ai/knowledge/provedor — quem prepara a base: OpenAI ou Google. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -136,8 +108,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
         .maybeSingle()
     : { data: null, error: null };
   // Leitura vazia não pode virar `settings` novo em branco (apagaria marca, MFA
-  // e o resto), e zero linhas na escrita volta como SUCESSO no PostgREST: sem
-  // esta conferência, a tela diria "trocado" sem nada gravado.
+  // e o resto), e zero linhas na escrita volta como SUCESSO no PostgREST:
   if (escritaErr || !gravado) {
     logger.error("[ai-knowledge-provedor] falha ao gravar a escolha", {
       error: escritaErr?.message ?? "nenhuma_linha",
@@ -147,8 +118,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   // A troca já valeu; a fila é o que refaz a base. Se ela falhar, o botão
-  // "Preparar tudo de novo" da mesma tela é o caminho de volta — e a resposta
-  // diz isso em vez de fingir sucesso inteiro.
+  // "Preparar tudo de novo" da mesma tela é o caminho de volta — e a resposta …
   let fila = null;
   try {
     fila = await enfileirarTodosOsMateriais({

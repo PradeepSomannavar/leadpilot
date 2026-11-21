@@ -70,9 +70,7 @@ async function lerAgenciaDoTenant(orgId: string) {
 
 /**
  * A empresa nasceu com a IA do molde da instalação (migration 9096)? A fonte é
- * a linha `ai.molde_de_ia_aplicado` que o gatilho gravou na auditoria DELA.
- * `null` = não nasceu (ou a leitura falhou): sem cartão, a página fica como era
- * — o cartão é informação, e não vale um 500.
+ * a linha `ai.molde_de_ia_aplicado` que o gatilho gravou na auditoria DELA. …
  */
 async function lerIaDoMolde(orgId: string): Promise<IaDoMolde | null> {
   if (!z.string().uuid().safeParse(orgId).success) return null;
@@ -121,9 +119,7 @@ async function lerIaDoMolde(orgId: string): Promise<IaDoMolde | null> {
 
 /**
  * O card Cobrança (spec da cobrança §9). `null` = a chave está desligada: a
- * página fica como sempre foi. Leitura que falha LANÇA: o card não mostra
- * "isenta" de uma empresa cuja assinatura ninguém leu. O platform admin é
- * conferido pelo layout desta rota.
+ * página fica como sempre foi. Leitura que falha LANÇA:
  */
 async function lerCobrancaDoTenant(orgId: string) {
   // Id que não é uuid daria 22P02 no PostgREST e esta página LANÇARIA (500);

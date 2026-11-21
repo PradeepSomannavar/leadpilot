@@ -1,10 +1,6 @@
 /**
  * Épico Operação Visível (F1) — central de avisos do agente.
- * GET → agent_inbox_items da org (default: abertos). Abertos: os mais graves
- * primeiro e, entre iguais, os mais recentes; resolvidos/todos: mais recente
- * primeiro (é histórico, não fila).
- * Itens de plataforma (organization_id null) são do operador do sistema, não
- * do tenant — nunca entram aqui.
+ * GET → agent_inbox_items da org (default: abertos). Abertos:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -62,9 +58,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return query;
   };
   // Ordenar em memória os N mais recentes esconderia um crítico mais antigo
-  // que não coube nos N: a fila aberta é buscada POR CAMADA de gravidade.
-  // ponytail: até 3×limit linhas lidas para devolver `limit`; consulta
-  // sequencial que para quando enche, se um dia pesar.
+  // que não coube nos N:
   const resultados = await Promise.all(
     status === "open" ? GRAVIDADES.map((g) => buscar(g)) : [buscar()],
   );

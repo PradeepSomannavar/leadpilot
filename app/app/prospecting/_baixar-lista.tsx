@@ -2,21 +2,6 @@
 /**
  * "Baixar lista" do cartão da campanha: as duas listas da mesma rota
  * (`GET /api/v1/prospecting/:id/exportar?quem=`).
- *
- * A contagem do menu vem do SERVIDOR (`?resumo=1`), da mesma leitura e da mesma
- * régua do arquivo (`resumoDaLista`, `lib/prospecting/exportar.ts`). A tela não
- * tem como contar sozinha: quem pediu para parar é achado também pelo telefone
- * da empresa, e esse vínculo não vem na lista de candidatos. Um número contado
- * aqui prometeria um arquivo que não sai.
- *
- * A contagem só é pedida quando o menu ABRE: o cartão aberto não paga uma
- * consulta por campanha, e cada abertura conta de novo (a campanha em andamento
- * muda a cada envio).
- *
- * Só vale a contagem DESTA abertura. Ao reabrir, o react-query devolve a
- * contagem da abertura anterior enquanto conta de novo, e guarda a última que
- * deu certo quando a nova falha. Esse número velho não serve: as 3 não
- * abordadas de antes podem já ter sido abordadas, e o item baixaria a recusa.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -74,10 +59,7 @@ export function BaixarLista({ campaignId }: { campaignId: string }) {
   function item(quem: QualLista, rotulo: string, quantas: number | undefined) {
     const texto = quantas === undefined ? rotulo : `${rotulo} (${quantas})`;
     // Só vira link com a contagem na mão e maior que zero. Lista vazia seria só
-    // o cabeçalho (a rota recusa com 422); e enquanto a contagem carrega, ou se
-    // ela falhou (na primeira abertura ou ao reabrir), ninguém sabe se há o que
-    // baixar: um `<a download>` ali salvaria o corpo da recusa como se fosse a
-    // planilha.
+    // o cabeçalho (a rota recusa com 422);
     if (quantas === undefined || quantas === 0)
       return (
         <DropdownMenuItem disabled data-testid={`baixar-lista-${quem}`}>

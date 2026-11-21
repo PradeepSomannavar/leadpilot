@@ -1,10 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/cold-call/resultado — o que aconteceu na ligação.
- *
- * Move ou encerra o lead pelos MESMOS caminhos do quadro (`moveLeadHandler`, `encerraDemanda`),
- * e deixa uma linha na timeline: é dela que saem as tentativas da fila.
- */
+/** POST /api/v1/cold-call/resultado — o que aconteceu na ligação. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -31,10 +26,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Funil criado antes de nascer com os motivos do Cold Call recusava todo encerramento com 422
- * `lost_reason_invalid` (#3941). Aqui eles entram antes de encerrar, uma vez só. Admin client
- * porque quem liga é `agent` e a RLS de `crm_pipelines` só deixa `manager` escrever; o alcance é
- * este funil desta organização, conferido de novo como cold call, e só a lista fixa do módulo.
- * Devolve se acrescentou; erro de banco sobe.
+ * `lost_reason_invalid` (#3941). Aqui eles entram antes de encerrar, uma vez só.
  */
 async function garanteMotivosDoColdCall(orgId: string, pipelineId: string, lidos: unknown): Promise<boolean> {
   if (!comMotivosDoColdCall(lidos)) return false;
@@ -93,8 +85,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Quem pediu para não ser incomodado não recebe ligação — a regra da rota de voz
-  // (app/api/v1/voice/calls/route.ts), com os mesmos códigos. Se não houve ligação, não há
-  // resultado de ligação para gravar. "Tirado da fila" passa: é o gesto certo para esse contato.
+  // (app/api/v1/voice/calls/route.ts), com os mesmos códigos.
   if (resultado !== "removido" && lead.contact_id) {
     const { data: contato, error: erroContato } = await supabase
       .from("contacts")

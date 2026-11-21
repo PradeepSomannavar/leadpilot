@@ -12,31 +12,7 @@ import { PedidosPendentes } from "./_pedidos";
 export const metadata = { title: "Sign-up on the installation" };
 export const dynamic = "force-dynamic";
 
-/**
- * A tela onde o dono da instalação decide se aceita cadastro aberto.
- *
- * ── O defeito que ela fecha ─────────────────────────────────────────────────
- *
- * `/signup` sempre foi aberto e não havia como fechá-lo pelo produto. Quem
- * hospeda a própria instalação e vende tenant precisava bloquear a rota no
- * proxy reverso — fora do produto, e sem saber o que é um convite. Medido numa
- * instalação real em 2026-09-10: a regra de nginx que fazia isso barrava junto
- * o `/signup?invite=…`, exatamente quem deveria passar.
- *
- * ── Por que `/admin`, e não `/app/settings` ─────────────────────────────────
- *
- * O objeto é a INSTALAÇÃO. Num revendedor que hospeda várias empresas, deixar o
- * admin de um tenant fechar o cadastro impediria QUALQUER outra empresa de
- * entrar. Mesmo argumento de `/admin/marca` e `/admin/google`, e esta tela é
- * irmã das duas.
- *
- * ── Por que `notFound()`, e não `redirect('/403')` ──────────────────────────
- *
- * Para quem não administra a instalação, esta tela não faz parte do produto. O
- * layout de `(protected)` já roda `requirePlatformAdmin()`, então o gate abaixo
- * é redundante HOJE; ele fica porque a garantia precisa ser local, e um layout
- * pode ser movido. Mesma decisão, mesma frase, de `/admin/google`.
- */
+/** A tela onde o dono da instalação decide se aceita cadastro aberto. */
 export default async function Page() {
   const usuario = await loadAuthUser();
   if (!usuario?.is_platform_admin) notFound();
@@ -46,14 +22,10 @@ export default async function Page() {
   const pedidos = modo === "com_aprovacao" ? await listPendingRegistrationRequests() : null;
 
   // #1668 — o kit só leva o modo novo ao GoTrue no `install`/`update.sh`, então
-  // a troca feita aqui vale para a regra do CRM na hora e para o cadastro DIRETO
-  // só na próxima atualização. Se dá para perguntar ao GoTrue e ele está com
-  // outro valor, a tela conta; não deu para perguntar, não há o que contar.
+  // a troca feita aqui vale para a regra do CRM na hora e para o cadastro DIRETO …
   const aviso = await haAvisoDeTrocaDeModo(modo);
   // O `update.sh` só grava o `DISABLE_SIGNUP` sob `SINGLE_SERVER=1` (a mesma
-  // variável, no mesmo `.env` que o compose passa ao app). Com Supabase
-  // separado, mandar rodar o update.sh seria instrução errada e aviso eterno:
-  // ali quem muda é o operador, no painel ou no env do GoTrue próprio.
+  // variável, no mesmo `.env` que o compose passa ao app).
   const kitSincroniza = process.env.SINGLE_SERVER === "1";
   const alvoDoGoTrue = modo === "so_convite" ? "true" : "false";
 

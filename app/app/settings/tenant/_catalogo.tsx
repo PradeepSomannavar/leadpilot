@@ -11,13 +11,7 @@ import { apiClient } from "@/lib/api/client";
 
 type Chaves = { apresentacao: boolean; capacidade: boolean };
 
-/**
- * As chaves do catálogo que valem para a empresa inteira e nascem desligadas:
- * a apresentação pela IA (#3525), porque nem toda empresa vende por sequência de
- * texto, áudio e foto; e o campo Capacidade (#3472), porque o catálogo é o mesmo
- * para uma loja de celulares e para uma clínica. Salvar envia só a chave que
- * mudou, para a auditoria não registrar troca que não houve.
- */
+/** As chaves do catálogo que valem para a empresa inteira e nascem desligadas: */
 export function CatalogoDaEmpresaForm({ inicial }: { inicial: Chaves }) {
   const t = useT();
   const [salvo, setSalvo] = useState(inicial);

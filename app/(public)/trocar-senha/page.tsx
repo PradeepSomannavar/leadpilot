@@ -9,13 +9,6 @@ import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 /**
  * `/trocar-senha` — a única tela que a pessoa criada sem convite pode ver antes
  * de escolher a própria senha (#3876).
- *
- * Mora FORA de `/app` de propósito: o layout de `/app` é quem manda para cá
- * enquanto `senha_provisoria` for `true`, e uma tela dentro dele redirecionaria
- * para si mesma.
- *
- * Sem sessão não há o que trocar — a tela é para quem ACABOU de entrar, e quem
- * não entrou volta ao login como em qualquer página autenticada.
  */
 export const dynamic = "force-dynamic";
 

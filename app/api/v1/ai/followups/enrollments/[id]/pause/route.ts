@@ -1,11 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followups/enrollments/:id/pause (manager+) — segura o
- * follow-up sem matá-lo. O enrollment sai do relógio (`paused_manual`, sem
- * `next_eval_at`), então `fn_claim_due_followup_enrollments` deixa de vê-lo, e
- * a caminhada fica exatamente onde estava.
- *
- * A regra e a corrida contra o motor estão em `lib/followup/intervencao.ts`.
+ * follow-up sem matá-lo.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

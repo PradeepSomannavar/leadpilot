@@ -1,35 +1,4 @@
-/**
- * GET /api/v1/metrics/channels — o RELATÓRIO POR CANAL (issue #2390).
- *
- * Uma pergunta que as duas telas de relatório não respondem: **quantos
- * atendimentos veio por cada número/conexão**. O dado já existe
- * (`conversations.channel_session_id` + `channel`, migration 0027); a conta é a
- * RPC `fn_channel_metrics` (migration 0590), que copia a régua da irmã
- * `fn_attendant_metrics` (0037) e só troca o `group by` por
- * `channel_session_id`.
- *
- * ## Escopo = a PRÓPRIA RLS
- *
- * Igual à rota irmã: a RPC é SECURITY INVOKER e roda com o client de SESSÃO
- * (cookie validado), então a policy de `conversations` (0035) faz o recorte —
- * agent vê só as próprias conversas, manager+ a organização (e `owner_user_id`
- * restringe ainda mais quem compara). A organização vem de
- * `authz.org.orgId`, NUNCA da query: quem escreve a query é quem já está
- * logado nela. Piso de rota = `agent`, o mesmo da irmã — um piso maior
- * esconderia da pessoa as conversas dela.
- *
- * ## Read-only ⇒ sem audit
- *
- * Nenhuma mutação, nenhum service role: a doutrina de audit cobre
- * POST/PATCH/DELETE, e este handler nem importa `lib/audit`.
- *
- * ## Teto de janela: declarar o corte em vez de cortar em silêncio
- *
- * Mesma doutrina de `DIAS_MAXIMOS = 90` em `/reports/activities` e
- * `/reports/tags`: a janela padrão é 30 dias, e um "desde sempre" chega pela
- * query string de qualquer um. Passou do teto ⇒ 422 COM O MOTIVO — a rota
- * recusa em vez de devolver número cortado com cara de número inteiro.
- */
+/** GET /api/v1/metrics/channels — o RELATÓRIO POR CANAL (issue #2390). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -47,14 +16,7 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 /**
  * Quantos dias a janela pode cobrir. O teto limita o que o relatório AFIRMA,
- * não o custo. Desde a migration 0596 (#2554), esta RPC e a irmã
- * `fn_attendant_metrics` cortam pela janela ANTES do lateral: o custo acompanha
- * as conversas DA janela, não o histórico inteiro da organização. Medido na
- * triagem do #2554 (Postgres do baseline, 10 mil conversas espalhadas em 120
- * dias, sob RLS, limite de 8 s do papel authenticated): janela de 1 dia em
- * ~1,4–1,8 s; 30 dias (~2.500 conversas na janela, a janela que a tela usa) e
- * 90 dias ainda passam de 8 s — nesse volume a tela recebe ERRO em vez de
- * lentidão, aqui e na irmã por atendente (issue #2514).
+ * não o custo.
  */
 const DIAS_MAXIMOS = 90;
 

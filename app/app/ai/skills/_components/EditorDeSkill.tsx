@@ -95,8 +95,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
           body: corpo,
           matcher: {
             // Skill sem palavra-chave é legítima (#4458): matcher vazio = fora do roteamento
-            // automático, usada só quando o roteiro a puxa pelo nome. Lista vazia seria
-            // recusada pela API, então o campo simplesmente não vai.
+            // automático, usada só quando o roteiro a puxa pelo nome.
             ...(anyKeywords.length > 0 ? { any_keywords: anyKeywords } : {}),
             ...(probe ? { probe_keywords: probe } : {}),
             ...(anyTags.length > 0 ? { any_tags: anyTags } : {}),
@@ -268,9 +267,7 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
           <Button
             onClick={salvarSkill}
             // `veioDePacote` NÃO entra aqui: o texto de skill de pacote é
-            // editável e o PUT herda os arquivos na versão nova (#2047). O que
-            // continua bloqueado é a estrutura (arquivo), e a tela explica isso
-            // no aviso acima — o único veto do botão é o teto de linhas.
+            // editável e o PUT herda os arquivos na versão nova (#2047).
             disabled={salvar.isPending || skill.isLoading || excedeTeto}
           >
             {salvar.isPending ? t("Saving…") : t("Save")}

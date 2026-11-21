@@ -1,14 +1,6 @@
 /**
  * Telefones da ficha além do principal (Spec 31, B2): adicionar, editar tipo /
  * WhatsApp / rótulo, remover e "Tornar principal".
- *
- * As rotas em `..` cuidam de sessão, papel (`agent`), `requireSupportWrite` e do
- * envelope. Aqui fica a regra: a ficha precisa estar viva (não mesclada, não
- * anonimizada) e da organização, e cada consulta filtra organização e ficha —
- * o `{id}` da URL não basta sozinho, porque o `{phoneId}` pode ser de outra ficha.
- *
- * O audit leva ids, tipo e WhatsApp; o NÚMERO não entra no metadata (a trilha é
- * append-only e a cascata de LGPD não a alcança).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -125,9 +117,7 @@ async function fichaViva(ctx: TelefoneCtx): Promise<{ id: string; phone_number: 
 
 /**
  * O número no formato E.164, pela MESMA régua do `PATCH /contacts/{id}` (`telefoneDoPais`):
- * no Brasil o nacional ganha o +55; fora dele só vale quem já veio em E.164. Sem isso, numa
- * organização estrangeira `1123456789` virava `+551123456789`, e o telefone de outro país
- * era gravado como brasileiro.
+ * no Brasil o nacional ganha o +55; fora dele só vale quem já veio em E.164.
  */
 async function numeroCanonico(ctx: TelefoneCtx, bruto: string): Promise<string> {
   const perfil = await perfilDaOrganizacao(ctx.supabase, ctx.organizationId);
@@ -327,8 +317,7 @@ export async function removerTelefoneExtra(ctx: TelefoneCtx, phoneId: string): P
 
 /**
  * `POST /contacts/{id}/phones/{phoneId}/primary`: a troca numa operação só, na
- * função `fn_tornar_telefone_principal` (migration 9048). `P0002` = o extra não é
- * desta ficha, ou a ficha não está viva.
+ * função `fn_tornar_telefone_principal` (migration 9048).
  */
 export async function tornarTelefonePrincipal(ctx: TelefoneCtx, phoneId: string): Promise<void> {
   const { error } = await ctx.supabase.rpc("fn_tornar_telefone_principal", {

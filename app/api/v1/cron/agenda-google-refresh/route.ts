@@ -1,33 +1,4 @@
-/**
- * GET/POST /api/v1/cron/agenda-google-refresh — o anti-morte da agenda conectada.
- *
- * ─── Por que esta rota é trabalho novo, e não cópia de nada ───────────────
- *
- * Medido antes de escrever: **não existe nenhum worker, cron ou rota de refresh
- * de token OAuth neste repo**. `tenant_integrations` tem
- * `oauth_refresh_token_encrypted` e `expires_at` desde sempre, com ZERO leitores
- * e ZERO escritores — porque o token da Nuvemshop não expira. O do Google expira
- * em cerca de uma hora, e sem esta rodada a agenda conectada morre no fim do
- * primeiro dia útil, calada.
- *
- * É o invariante 7 do Sistema Vivo em forma de rota: o laço que fecha quando a
- * conexão erra.
- *
- * ─── O que ela NÃO faz, e cada ausência tem razão ─────────────────────────
- *
- * - **Não renova o que não está para vencer.** A varredura usa a folga de
- *   `precisaRenovar`, e o índice parcial que a 0177 criou para isto
- *   (`calendar_connections_renovacao_idx`) já exclui conexão desconectada.
- * - **Não desiste da rodada quando uma conexão falha.** Cada uma é tratada
- *   sozinha; um timeout numa agenda não pode deixar as outras sem renovar. É
- *   por isso que `renovarToken` e `classificarErroDoGoogle` não lançam.
- * - **Não audita rodada vazia.** Cron que não fez nada não é mutação — esta base
- *   já pagou 51.840 linhas/mês de batida vazia, e há um gate que varre o AST de
- *   toda rota de `app/api/v1/cron/` para impedir a reincidência.
- * - **Não apaga o `refresh_token`.** A resposta da renovação vem sem ele; quem
- *   gravar o que chegou apaga a chave que acabou de renovar. Por isso o token
- *   passa por `fundirTokens` antes de qualquer escrita.
- */
+/** GET/POST /api/v1/cron/agenda-google-refresh — o anti-morte da agenda conectada. */
 
 import { NextResponse, type NextRequest } from "next/server";
 import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
@@ -125,8 +96,7 @@ export async function renovarAgendasDoGoogle(
     const refresh = await decryptWebhookSecret(admin, linha.oauth_refresh_token_encrypted);
     if (!refresh) {
       // Decifra que falha é a chave de cifra da instalação ausente ou trocada.
-      // Não rebaixa a conexão: o problema é do servidor, não da autorização, e
-      // marcar `token_expired` mandaria a pessoa reconectar uma agenda boa.
+      // Não rebaixa a conexão:
       resumo.falhas += 1;
       continue;
     }

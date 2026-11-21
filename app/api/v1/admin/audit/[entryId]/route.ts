@@ -10,9 +10,7 @@ const paramsSchema = z.object({
   entryId: z.string().uuid(),
 });
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/audit/[entryId]
-// ---------------------------------------------------------------------------
 
 export async function GET(
   _req: NextRequest,

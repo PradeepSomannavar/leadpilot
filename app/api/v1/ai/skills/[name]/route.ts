@@ -1,24 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/ai/skills/[name]  — lê o corpo/matcher da skill instalada (editor)
- * PUT    /api/v1/ai/skills/[name]  — salva nova versão do corpo + move o ponteiro
- * DELETE /api/v1/ai/skills/[name]
- *
- * DELETE desinstala uma skill da org: remove SÓ o `skill_pointers` da org pra esse name — a
- * skill some do agente (loadSkills não a resolve mais para este tenant). As
- * `skill_versions` NÃO são apagadas (histórico imutável — regra dura 9/CLAUDE.md);
- * reinstalar/reimportar cria versão nova.
- *
- * PUT é o editor da tela (Fase 2 do PLANO-CONFIG-UI-AGENTE): cria uma versão NOVA
- * (nunca edita a antiga — imutabilidade) e move o ponteiro da org. Só edita skill
- * já instalada na org (criar é pelo .zip) e separa o que é EDITÁVEL do que é
- * ESTRUTURAL: descrição/matcher/body passam aqui, arquivo não (schema `.strict()` —
- * 422, a estrutura só muda por novo .zip). Skill de pacote com `references/`/
- * `assets/` também salva (#2047): a versão nova herda o manifesto e os objetos
- * são copiados pro prefixo dela (lib/ai/skills/package-files.ts) ANTES do ponteiro
- * mover — falha na cópia = 500 e nada muda na tela do agente.
- *
- * organization_id vem SEMPRE de requireRole — NUNCA de query/body.
+ * PUT    /api/v1/ai/skills/[name]  — salva nova versão do corpo + move o ponteiro …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -109,8 +92,7 @@ export async function GET(
       version_id: version.id,
       updated_at: pointer.updated_at,
       // Skill de pacote: o texto É editável (o PUT herda manifesto + arquivos na
-      // versão nova) e a tela mostra o que é estrutural — mudar arquivo é por
-      // novo .zip (#2047).
+      // versão nova) e a tela mostra o que é estrutural — mudar arquivo é por …
       tem_arquivos_do_pacote: arquivosDoPacote.length > 0,
       arquivos_do_pacote: arquivosDoPacote,
     },
@@ -169,8 +151,7 @@ export async function PUT(
     return fail("not_found", t("The skill isn't installed in this organization."), 404, { requestId });
   }
   // `forked_from_version_id` desce junto: a cópia editada continua sendo cópia da
-  // MESMA versão de plataforma (não vira manual), senão o aviso de versão nova
-  // some no 1º edit — `temVersaoNovaNoCatalogo` precisa do vínculo pra comparar.
+  // MESMA versão de plataforma (não vira manual), senão o aviso de versão nova …
   const { data: atual, error: verErr } = await admin
     .from("skill_versions")
     .select("manifest, forked_from_version_id")
@@ -181,12 +162,7 @@ export async function PUT(
     return fail("internal_error", "Error loading the skill.", 500, { requestId });
   }
   // Os arquivos do pacote moram no Storage sob o id da VERSÃO
-  // (`skill-references.ts`). Uma versão nova nasce sem eles — por isso a edição
-  // textual de skill de pacote HERDA o manifesto aqui e copia os objetos pro
-  // prefixo novo antes de mover o ponteiro (lib/ai/skills/package-files.ts).
-  // Falha na cópia => 500 sem mover nada: o agente segue lendo a versão antiga,
-  // intacta. O que NÃO passa por este PUT é a estrutura: o schema é `.strict()`,
-  // então `manifest`/`files` no body dão 422 — mudar arquivo é por novo .zip.
+  // (`skill-references.ts`).
   const manifestAtual = Array.isArray(atual?.manifest) ? atual.manifest : [];
 
   // Validação ANTES do banco: erro de conteúdo é 422 com a mensagem que ensina;
@@ -208,9 +184,7 @@ export async function PUT(
       body: parsed.data.body,
       matcher: parsed.data.matcher,
       // Herança: a versão editada mantém os arquivos do pacote e o vínculo com
-      // o catálogo da cópia anterior (uma cópia editada continua devedora da
-      // MESMA versão de plataforma, então o aviso de versão nova segue valendo
-      // após o 1º edit — antes virava manual e nunca mais avisava).
+      // o catálogo da cópia anterior (uma cópia editada continua devedora da …
       manifest: manifestAtual,
       forkedFromVersionId: atual?.forked_from_version_id ?? null,
     });
@@ -234,8 +208,7 @@ export async function PUT(
           error: err instanceof Error ? err.message : String(err),
         });
         // Versão órfã no banco (nenhum ponteiro aponta pra ela) e os arquivos
-        // já copiados foram removidos pela própria cópia — a tela do agente
-        // continua na versão antiga, com as references inteiras.
+        // já copiados foram removidos pela própria cópia — a tela do agente …
         return fail(
           "internal_error",
           t("We couldn't copy the package files to the new version. Nothing changed — try again."),
@@ -314,10 +287,7 @@ export async function DELETE(
     organizationId: org.orgId,
     resourceType: "skill_pointers",
     // `resource_id` é UUID e `skill_pointers` não tem um: a chave é
-    // (organization_id, name). Mandar o nome ali fazia o INSERT do audit estourar
-    // com `invalid input syntax for type uuid` — e como audit é fire-and-forget
-    // por doutrina, a desinstalação acontecia e a trilha ficava sem a linha,
-    // silenciosamente, num DELETE. O nome identifica o recurso pelo metadata.
+    // (organization_id, name).
     resourceId: null,
     requestId,
     metadata: { name },

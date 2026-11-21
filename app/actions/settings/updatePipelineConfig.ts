@@ -70,8 +70,7 @@ export async function updatePipelineConfig(
   if (parsed.data.fields !== undefined) nextSettings.fields = parsed.data.fields;
   if (parsed.data.lost_reasons !== undefined) nextSettings.lost_reasons = parsed.data.lost_reasons;
   // #4437 — as categorias PRÓPRIAS do funil. A chave é gravada como veio,
-  // inclusive a lista VAZIA: `[]` é "escondi todas", e pular o vazio faria a
-  // tela esconder na aparência e a de fábrica voltar na próxima abertura.
+  // inclusive a lista VAZIA:
   if (parsed.data.lost_reason_categories !== undefined) {
     nextSettings.lost_reason_categories = parsed.data.lost_reason_categories;
   }
@@ -87,30 +86,22 @@ export async function updatePipelineConfig(
     nextSettings.reabertura_campos = parsed.data.reabertura_campos;
   }
   // #4076 — a janela em que o perdido recente volta a ser o MESMO card. `0` é
-  // o desligado e vai como veio: pular o zero deixaria a janela antiga gravada
-  // e quem desmarcasse a opção continuaria reabrindo card.
+  // o desligado e vai como veio:
   if (parsed.data.reabrir_perdido_dias !== undefined) {
     nextSettings.reabrir_perdido_dias = parsed.data.reabrir_perdido_dias;
   }
   // A entrada do Inbox (issue #3011): a ETAPA em que a conversa nova vira card
-  // neste funil. Grava o bloco inteiro, e não campo a campo, porque `ativa` e
-  // `stage_id` são uma decisão só — desligar sem perder a etapa escolhida é o
-  // que a tela precisa poder fazer.
+  // neste funil.
   if (parsed.data.entrada_do_inbox !== undefined) {
     nextSettings.entrada_do_inbox = parsed.data.entrada_do_inbox;
   }
   // #2995 — o recorte de encerrados antigos do quadro. `0` é um valor com
-  // significado ("desliguei") e por isso a chave é gravada como veio: pular o
-  // zero deixaria o número antigo no banco e o quadro seguiria escondendo card
-  // de quem acabou de desligar a opção.
+  // significado ("desliguei") e por isso a chave é gravada como veio:
   if (parsed.data.ocultar_encerrados_dias !== undefined) {
     nextSettings.ocultar_encerrados_dias = parsed.data.ocultar_encerrados_dias;
   }
   // OS ATALHOS DO CARD (#3487). A chave é gravada como veio, inclusive a lista
-  // VAZIA: `[]` é o "apaguei todos" que a tela precisa poder dizer, e pular o
-  // vazio deixaria os atalhos antigos no banco — a pessoa removeria o botão,
-  // salvaria, e ele continuaria no card. Quem já barrou o `javascript:` foi o
-  // schema, acima; aqui não há segunda régua a divergir.
+  // VAZIA:
   if (parsed.data.atalhos !== undefined) {
     nextSettings.atalhos = parsed.data.atalhos;
   }
@@ -156,8 +147,7 @@ export async function updatePipelineConfig(
       fields_count: parsed.data.fields?.length ?? null,
       lost_reasons_count: parsed.data.lost_reasons?.length ?? null,
       // #4437: quantas categorias o funil declara. Quais são NÃO entram na
-      // auditoria — o vocabulário é do negócio e a contagem já responde à
-      // pergunta que a auditoria faz ("mudou a configuração?").
+      // auditoria — o vocabulário é do negócio e a contagem já responde à …
       lost_reason_categories_count: parsed.data.lost_reason_categories?.length ?? null,
       won_reasons_count: parsed.data.won_reasons?.length ?? null,
       won_reason_required: parsed.data.won_reason_required ?? null,
@@ -170,9 +160,7 @@ export async function updatePipelineConfig(
       // — a auditoria registra o número (ou `0`, o desligamento).
       ocultar_encerrados_dias: parsed.data.ocultar_encerrados_dias ?? null,
       // #3487: quantos atalhos o funil passa a oferecer. O CONTEÚDO não entra
-      // na auditoria de propósito — o link montado carrega dado do cliente, e a
-      // auditoria é lida por quem administra, não necessariamente por quem vê o
-      // contato.
+      // na auditoria de propósito — o link montado carrega dado do cliente, e a …
       atalhos_count: parsed.data.atalhos?.length ?? null,
     },
   });

@@ -1,10 +1,6 @@
 /**
  * Shared helpers for onboarding Server Actions: resolve auth + active org +
- * admin client (we use service-role here because we do narrow targeted
- * UPDATEs scoped explicitly by `organization_id` resolved from the validated
- * session). The body may only CHOOSE among the user's own memberships —
- * validated here, against the same operant-org rule as `resolveActiveOrg` —
- * never name an arbitrary org id.
+ * admin client (we use service-role here because we do narrow targeted …
  */
 import { invalidarOrg } from "@/lib/auth/cache-curto";
 import { permanentAccessError, supportWriteError } from "@/lib/impersonate/support";
@@ -44,18 +40,12 @@ export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<Onboard
   if (!user) throw new OnboardingError("auth_required", "Auth required.");
   if (supportWriteError(user.support)) throw new OnboardingError("forbidden", "Read-only or closed follow-up.");
   // `sendOnboardingInvites` emite convite pelo client de serviço, e o bloqueio de
-  // acesso permanente não pode depender de caminho de rota, que Server Action
-  // não tem. O layout do onboarding já expulsa toda sessão de acompanhamento,
-  // então nenhum uso legítimo passa por aqui.
+  // acesso permanente não pode depender de caminho de rota, que Server Action …
   const acessoPermanente = permanentAccessError(user.support);
   if (acessoPermanente) throw new OnboardingError("forbidden", acessoPermanente);
 
   // A aba de boas-vindas foi aberta para UMA organização. Trocar de org ativa
-  // em outra aba (o cookie `active_org`) NÃO pode redirecionar este submit
-  // para a organização errada: o id vem da própria aba e só é aceito se for
-  // uma membership REAL do usuário. Um id arbitrário do corpo jamais alcança
-  // o `.eq("id", …)` do UPDATE — sem membership ele é RECUSADO (cair na org
-  // ativa seria o próprio #2068 por outra porta).
+  // em outra aba (o cookie `active_org`) NÃO pode redirecionar este submit …
   if (orgIdDaAba) {
     const membro = user.organizations.find((o) => o.organization_id === orgIdDaAba);
     if (membro) {
@@ -72,9 +62,7 @@ export async function requireOnboardingCtx(orgIdDaAba?: string): Promise<Onboard
       };
     }
     // Acompanhamento (suporte) não tem membership e cairia aqui — mas o layout
-    // do onboarding já expulsa essas sessões (`app/onboarding/layout.tsx`,
-    // `if (user.support) redirect(...)`), então a recusa não corta o suporte.
-    // Se aquele redirect sair, o teste "acompanhamento ... é recusado" mostra.
+    // do onboarding já expulsa essas sessões (`app/onboarding/layout.tsx` …
     throw new OnboardingError("forbidden", "The organization in this tab is no longer among your memberships.");
   }
 
@@ -114,11 +102,7 @@ export async function patchOnboardingState(
   extra?: { display_name?: string; timezone?: string },
   /**
    * `soNoWizard`: grava só se a organização ainda NÃO terminou o onboarding
-   * e recusa com `org_ja_configurada` caso contrário. Só as boas-vindas pedem
-   * isso (#2113). Os outros passos já tiveram efeito fora daqui (agente
-   * publicado, convite enviado, quadro aplicado) e precisam registrar o passo
-   * mesmo numa aba antiga — recusar ali deixaria o efeito sem estado,
-   * auditoria nem evento.
+   * e recusa com `org_ja_configurada` caso contrário.
    */
   opcoes?: { soNoWizard?: boolean },
 ): Promise<void> {
@@ -151,11 +135,7 @@ async function gravarPatchDoOnboarding(
     return;
   }
   // #2113: a aba de boas-vindas pode ficar aberta enquanto o onboarding é
-  // concluído em OUTRA aba. Sem esta condição, o submit regravava
-  // `display_name` e `onboarding_state` numa organização já configurada.
-  // O `.is("onboarded_at", null)` faz a escrita só na organização que ainda
-  // está no wizard; o `.select("id")` devolve as linhas afetadas (PostgREST),
-  // e zero linhas quer dizer "alguém terminou antes" — aí NÃO se grava nada.
+  // concluído em OUTRA aba.
   const { data, error } = await admin
     .from("organizations")
     .update(update)
@@ -164,9 +144,6 @@ async function gravarPatchDoOnboarding(
     .select("id");
   if (error) throw new OnboardingError("db_error", error.message);
   // Com `.select("id")` o contrato do PostgREST é um ARRAY de linhas afetadas:
-  // `[]` = nenhuma bateu no filtro (org já configurada, ou finalizada entre a
-  // releitura e a escrita). Um array vazio é a única resposta que significa
-  // "zero linhas" — `data` nulo vem de dublê que não simula o `select`.
   if (Array.isArray(data) && data.length === 0) {
     throw new OnboardingError("org_ja_configurada", "Organization already set up.");
   }

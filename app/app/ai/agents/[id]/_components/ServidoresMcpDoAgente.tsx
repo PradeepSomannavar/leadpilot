@@ -1,17 +1,5 @@
 "use client";
-/**
- * "Servidores MCP" — os servidores MCP externos DESTE agente (migration 9095).
- *
- * Lista, adiciona, edita, remove e testa. Para `oauth_por_contato` mostra o que
- * a descoberta achou (authorization server, escopos, registro dinâmico,
- * revogação) e as opções de retenção e de escrita delegada, com o risco escrito.
- * A ESCOLHA das ferramentas de cada servidor vai para o `tool_ids` da versão
- * (`mcp_externo:<servidor_id>:<marca>:<nome>`), pelo mesmo salvar do formulário
- * — as funções puras de `escolha-do-editor.ts` fazem a conta.
- *
- * Só `admin` vê (as actions recusam o resto). Segredo nunca volta: a tela vê o
- * `last4` da chave e se há `client_secret`.
- */
+/** "Servidores MCP" — os servidores MCP externos DESTE agente (migration 9095). */
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 

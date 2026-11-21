@@ -60,9 +60,7 @@ export type ConfigDoAtribuir =
       user_id: string;
       /**
        * #3514 — a passagem SDR → Closer. O negócio muda de dono sempre; estas
-       * duas caixas decidem se o CLIENTE vai junto. Desligadas por padrão, e
-       * `undefined` (não `false`) é o que está gravado nas regras de antes: o
-       * payload antigo continua idêntico.
+       * duas caixas decidem se o CLIENTE vai junto.
        */
       contato?: boolean;
       conversas?: boolean;
@@ -94,8 +92,7 @@ export type ModoDaAtribuicao = "fixo" | "rodizio" | "destino";
 
 /**
  * Os destinos do #3804, na ordem em que são tentados — o MESMO vocabulário de
- * `DESTINOS_DO_ATRIBUTO` no schema da API (`lib/schemas/webhooks`). Aqui como
- * constante própria para a tela não puxar o zod para o bundle do cliente.
+ * `DESTINOS_DO_ATRIBUTO` no schema da API (`lib/schemas/webhooks`).
  */
 export const DESTINOS_DO_ATRIBUIR = ["responsavel_do_negocio", "dono_da_carteira"] as const;
 export type DestinoDoAtribuir = (typeof DESTINOS_DO_ATRIBUIR)[number];
@@ -108,10 +105,7 @@ export type ActionItem =
         stage_id: string;
         /**
          * #4297 — o motivo da perda, exigido quando a etapa de destino é de
-         * perda (`is_lost`). O valor é o mesmo que o arrasto grava: canônico do
-         * produto ou um dos motivos cadastrados no funil. Ausente = regra que
-         * não passa por etapa de perda (ou regra antiga, que falha com o código
-         * real no recibo).
+         * perda (`is_lost`). O valor é o mesmo que o arrasto grava:
          */
         lost_reason?: string;
       };
@@ -239,13 +233,11 @@ export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
     case "set_lead_date_field":
       return { type, config: { pipeline_id: "", campo: "" } };
     // #2642 — o destino é o WhatsApp que o ADMIN cadastrou em Avisos, e só
-    // ele: depois do recorte do PR #2834 não há pessoa nem canal a escolher, e
-    // por isso o `config` guarda apenas o canal (o schema exige o literal).
+    // ele:
     case "notify_team":
       return { type, config: { canal: "whatsapp" } };
     // #3881 — o setor nasce vazio: a lista é da INSTALAÇÃO (módulo `setores`) e
-    // quem escolhe é quem monta a regra. Sem escolha, a regra falha nomeada no
-    // disparo (`sector_id_ausente`) em vez de gravar qualquer coisa.
+    // quem escolhe é quem monta a regra.
     case "define_sector":
       return { type, config: { sector_id: "" } };
   }
@@ -256,24 +248,7 @@ interface FormProps<T> {
   onChange: (config: T) => void;
 }
 
-/**
- * O CONFIG DO PASSO com a escolha nova — preservando o resto.
- *
- * #3813 — a escolha mora no `config` do PASSO que envia, e não no
- * `trigger_config`: é de lá que `lerEscolhaNoEnvio` a lê no disparo
- * (`send-whatsapp.ts:24`, `send-ai-message.ts:64`), e gravar no gatilho daria
- * uma tela que o motor não obedece. Cada passo tem a sua — a mesma regra pode
- * adiar o lembrete de cobrança e mandar o pós-atendimento na hora.
- *
- * `...config` é o que impede a escolha de apagar o número, a mensagem e a
- * mídia que a pessoa acabou de preencher. `adiar` é o padrão declarado da
- * leitura tolerante, então voltar para ele REMOVE a chave: a regra de antes
- * desta entrega não a tem, e um payload sem ela é byte a byte o de sempre.
- *
- * (A lista de opções e o rádio vivem em
- * `components/agenda/EscolhaQuandoHaCompromisso` — a MESMA tela serve ao
- * follow-up do agente desde esta entrega.)
- */
+/** O CONFIG DO PASSO com a escolha nova — preservando o resto. */
 function configComEscolha<T extends object>(config: T, escolha: EscolhaNoEnvio): T {
   const { [CHAVE_DA_ESCOLHA]: _anterior, ...resto } = config as Record<string, unknown>;
   return (
@@ -294,15 +269,7 @@ function CreateOrMoveLeadForm({
   const pipelines = pipelinesRes?.data ?? [];
   const stages = boardRes?.data?.stages ?? [];
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
-  /**
-   * #4297 — A ETAPA DE DESTINO FECHA O NEGÓCIO COMO PERDA?
-   *
-   * É a MESMA coluna que o #917 lê no servidor (`is_lost`), e a lista de
-   * motivos é a MESMA do arrasto (`opcoesDeMotivoDePerda` sobre os
-   * `settings.lost_reasons` do funil): canônicos do produto, ou os que o
-   * operador cadastrou em Configurações › Funis. Redigitar a lista aqui faria a
-   * regra oferecer um motivo que o banco recusa no clique.
-   */
+  /** #4297 — A ETAPA DE DESTINO FECHA O NEGÓCIO COMO PERDA? */
   const etapaDePerda = stages.find((s) => s.id === config.stage_id)?.is_lost === true;
   const motivos = opcoesDeMotivoDePerda(motivosDoFunil(funil?.settings ?? null));
 
@@ -334,8 +301,7 @@ function CreateOrMoveLeadForm({
           onValueChange={(v) => {
             if (stages.find((s) => s.id === v)?.is_lost !== true) {
               // Sair da etapa de perda tira o motivo junto: guardar um motivo
-              // numa ação que não perde nada é dado morto, e ele voltaria a
-              // valer sozinho se alguém trocasse a etapa de novo.
+              // numa ação que não perde nada é dado morto, e ele voltaria a …
               onChange({ pipeline_id: config.pipeline_id, stage_id: v });
               return;
             }
@@ -390,17 +356,7 @@ function CreateOrMoveLeadForm({
 
 /**
  * O que a automação oferece além do catálogo (#3687): o título do card e os
- * campos que a organização criou no funil. Os campos NÃO entram no catálogo: a
- * chave nasce em runtime, e o rótulo é texto que a pessoa escreveu — dado não se
- * traduz.
- *
- * `{{lead.title}}` está aqui porque o catálogo só conhece o CURINGA `lead.*`, e
- * curinga não é token: o seletor o mostra como dica, nunca como item de inserir
- * (`{{lead.*}}` iria literal para o cliente). O título é o caminho que o botão
- * antigo « Título do lead » inseria, e continua a um clique.
- *
- * As variáveis fechadas de CRM (`{{nome}}`, `{{telefone}}`…) não estão nesta
- * lista: quem as oferece é `SeletorDeVariavel`, lendo o catálogo.
+ * campos que a organização criou no funil. Os campos NÃO entram no
  */
 function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): AtalhoDeVariavel[] {
   return [
@@ -427,8 +383,7 @@ function SendWhatsappForm({
   // Uma regra pode ter mais de uma ação de WhatsApp: id fixo repetiria na página.
   const midiaId = React.useId();
   // Os campos cadastrados no funil (Configurações › Funis) viram botões: quem
-  // monta a mensagem clica em "Serviço" em vez de adivinhar o nome interno. O
-  // token é só a chave — `renderTemplate` a resolve em `lead.custom_fields`.
+  // monta a mensagem clica em "Serviço" em vez de adivinhar o nome interno.
   const pipeline = useDefaultPipeline(true);
   const atalhos = atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t);
 
@@ -512,25 +467,7 @@ function SendWhatsappForm({
   );
 }
 
-/**
- * "Enviar e-mail" (#2726) — quem recebe, o assunto e o corpo.
- *
- * O corpo usa o MESMO jogo de variáveis da irmã de WhatsApp (`TEMPLATE_VARS`
- * + os campos do funil), porque quem montou a regra já escreveu aquela
- * mensagem e não deve recomeçar: `{{destino}}` resolve igual nos dois canais.
- *
- * #2642 (recorte do PR #2834) acrescentou duas coisas, e é aqui que elas
- * aparecem: o destinatário "membro da equipe" (o e-mail que antes morava no
- * `notify_team`) e o botão `{{resumo}}`, que insere o resumo automático do
- * negócio. O endereço da pessoa NÃO se digita: vem do acesso dela, e o vínculo
- * com a empresa é conferido no momento do envio — por isso o aviso embaixo do
- * campo.
- *
- * O que NÃO está aqui de propósito: transporte, credencial e remetente. O
- * envio sai pelo que já foi configurado em Admin › E-mail (SMTP ou Resend) —
- * e o aviso embaixo do corpo diz isso, porque sem ele a pessoa procura uma
- * chave nova que não existe e conclui que a ação não funciona.
- */
+/** "Enviar e-mail" (#2726) — quem recebe, o assunto e o corpo. */
 function SendEmailForm({
   config,
   onChange,
@@ -549,10 +486,7 @@ function SendEmailForm({
   const atalhos: AtalhoDeVariavel[] = [
     ...atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t),
     // #2642 — a variável desta ação: o resumo do negócio montado no disparo
-    // (só dado de forma fixa + atalho para a ficha; doc 176 A). Fica só no
-    // e-mail de propósito: no WhatsApp da equipe o corpo É o resumo, sem
-    // modelo. `{{resumo}}` entra no contexto em `send-email.ts` e o resolvedor
-    // a lê de lá; não é variável de CRM, por isso não está no catálogo.
+    // (só dado de forma fixa + atalho para a ficha; doc 176 A).
     { chave: "resumo", rotulo: t("Deal summary"), grupo: "acao" },
   ];
 
@@ -693,19 +627,7 @@ function SendEmailForm({
   );
 }
 
-/**
- * "Mensagem escrita pela IA" — o agente publicado lê o formulário e escreve.
- *
- * Três campos e uma ordem deliberada: QUEM escreve (o agente, que carrega o
- * tom e o conhecimento do negócio), POR ONDE sai (o número), e — o campo que
- * faz a diferença — O QUE FAZER com o que a pessoa preencheu.
- *
- * Esse terceiro campo é o mesmo desenho do "Instrução para a IA" de um passo de
- * follow-up. Sem ele o agente receberia um punhado de dados e nenhuma tarefa, e
- * escreveria o genérico que qualquer IA escreve. Os exemplos abaixo do campo
- * não são enfeite: eles mostram o NÍVEL de instrução que funciona, que é a
- * dúvida real de quem nunca escreveu prompt.
- */
+/** "Mensagem escrita pela IA" — o agente publicado lê o formulário e escreve. */
 function SendAiMessageForm({
   config,
   onChange,
@@ -792,15 +714,7 @@ function SendAiMessageForm({
   );
 }
 
-/**
- * `add_tag` (#2498) — as tags, e AGORA o DESTINO delas.
- *
- * O destino é opcional na forma e no efeito: quem nunca mexeu continua sem
- * chave no config e gravando no card, que é o comportamento de sempre. Só quem
- * escolhe "Contato do lead" passa a gravar na caixa que o Inbox consulta — e
- * a tela diz o que acontece quando o lead não tem contato (a ação é ignorada,
- * nunca troca de destino sozinha).
- */
+/** `add_tag` (#2498) — as tags, e AGORA o DESTINO delas. */
 function AddTagForm({
   config,
   onChange,
@@ -894,10 +808,7 @@ function AddTagForm({
 
 /**
  * A fila do rodízio (#2041) — o editor de quem entra, em que ordem, e quem está
- * pausado. Ele mora em UM lugar porque a fila mora em dois: o modo `rodizio` e o
- * `fallback` do destino dinâmico (#3804) usam a MESMA fila e a mesma vez
- * (`fn_automation_rodizio_atribuir`); duplicar o editor faria a segunda cópia
- * envelhecer sozinha.
+ * pausado. Ele mora em UM lugar porque a fila mora em dois:
  */
 function FilaDoRodizio({
   fila,
@@ -945,8 +856,7 @@ function FilaDoRodizio({
           const nomeCarregado = nomeDe(pessoa.user_id);
           const nome = nomeCarregado ?? String(i + 1);
           // Duas partes que QUEBRAM de linha quando a largura não cabe as
-          // duas (celular): o nome nunca disputa espaço com os 4 botões de
-          // 44px — a 360px ele ficava com 51px, e com 0px quando pausado.
+          // duas (celular):
           return (
             <li
               key={pessoa.user_id}
@@ -1036,10 +946,7 @@ function FilaDoRodizio({
 
 /**
  * As caixas da #3514 — a passagem SDR → Closer. OPT-IN, e o texto diz o que NÃO
- * muda quando a caixa está desligada: quem já tem automação no ar não pode passar
- * a mover conversa por causa de uma tela nova. As mesmas caixas valem para os
- * destinos dinâmicos (#3804): lá a pessoa é resolvida no disparo, mas a passagem
- * do cliente e das conversas é a mesma decisão do operador.
+ * muda quando a caixa está desligada:
  */
 function OpcoesDePassagem({
   config,
@@ -1099,8 +1006,7 @@ function pessoaDaConfig(config: ConfigDoAtribuir): string {
 
 /**
  * Troca o modo levando junto quem já estava escolhido: mudar de "pessoa fixa"
- * para "rodízio" (ou para o fallback do destino) não pode obrigar o operador a
- * escolher a pessoa de novo. As caixas da #3514 seguem com ele.
+ * para "rodízio" (ou para o fallback do destino) não pode obrigar o operador a …
  */
 function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: (c: ConfigDoAtribuir) => void) {
   const pessoa = pessoaDaConfig(config);
@@ -1131,11 +1037,6 @@ function trocarModo(modo: ModoDaAtribuicao, config: ConfigDoAtribuir, onChange: 
 /**
  * O destino dinâmico (#3804): "responsável do negócio" e "dono da carteira do
  * contato", na ordem em que são tentados, e um fallback OBRIGATÓRIO.
- *
- * O fallback não é enfeite de formulário: sem ele, a regra que não acha ninguém
- * simplesmente não atribui e o negócio fica sem dono em silêncio — o defeito que
- * a issue existe para eliminar. Por isso ele nunca fica vazio na tela: nasce com
- * a pessoa que já estava escolhida e o rodízio com a fila de antes.
  */
 function DestinoForm({ config, onChange }: { config: ConfigDoDestino; onChange: (c: ConfigDoAtribuir) => void }) {
   const t = useT();
@@ -1325,13 +1226,7 @@ function ModoDoAtribuir({ modo, onChange }: { modo: ModoDaAtribuicao; onChange: 
   );
 }
 
-/**
- * `create_task` (#1540) — o formulário do lembrete que NÃO vira mensagem.
- *
- * Atribuição nominal (`dono_do_lead`) é o padrão e continua sendo a opção que o
- * operador mantém quando o dono do negócio muda; quem quiser fixar uma pessoa
- * escolhe na lista dos atendentes ativos (mesma lista do `assign_owner`).
- */
+/** `create_task` (#1540) — o formulário do lembrete que NÃO vira mensagem. */
 function CreateTaskForm({
   config,
   onChange,
@@ -1410,8 +1305,7 @@ function CallWebhookForm({
 }: FormProps<{ url: string; secret?: string; secret_enc?: string; include_owner?: boolean }>) {
   const t = useT();
   // O segredo é write-only: o servidor guarda cifrado (secret_enc) e nunca
-  // devolve o valor. Digitar aqui envia `secret` novo; deixar em branco
-  // preserva o secret_enc existente no round-trip do editor.
+  // devolve o valor. Digitar aqui envia `secret` novo;
   const hasStoredSecret = Boolean(config.secret_enc) && !config.secret;
   return (
     <div className="space-y-2">
@@ -1472,18 +1366,7 @@ function CallWebhookForm({
   );
 }
 
-/**
- * `start_message_flow` (#2647) — o seletor ganhou a SUPERFÍCIE do fluxo.
- *
- * O padrão é follow-up, que é o que toda regra já gravada aponta: mesma lista,
- * mesma rota e MESMO caminho de inscrição de antes. Escolher atendimento troca
- * a lista pela dos roteiros publicados (`?surface=atendimento`) e, na hora de
- * executar, a ação passa por `iniciarFluxoDeAtendimento` — a entrada da
- * palavra-gatilho e do roteador.
- *
- * Trocar de superfície LIMPA o fluxo escolhido: um id de follow-up não é um
- * roteiro, e a regra não pode ficar gravada apontando para o outro lado.
- */
+/** `start_message_flow` (#2647) — o seletor ganhou a SUPERFÍCIE do fluxo. */
 function StartMessageFlowForm({
   config,
   onChange,
@@ -1604,16 +1487,7 @@ function StartMessageFlowForm({
   );
 }
 
-/**
- * `apply_task_plan` (#1752) — o seletor dos planos CADASTRADOS.
- *
- * A lista vem da MESMA rota que a tela Tarefas › Planos grava
- * (`settings/task-plans`), e é o motor quem a filtra: o que aparece aqui é
- * exatamente o que `lib/tarefas/plano.ts` aplicaria. Um `plano_id` escrito à
- * mão (regra criada pela API) morreria como `plano_nao_encontrado` em cada
- * disparo — o seletor existe para que isso só aconteça se o plano for apagado
- * DEPOIS de a regra estar pronta.
- */
+/** `apply_task_plan` (#1752) — o seletor dos planos CADASTRADOS. */
 function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>) {
   const t = useT();
   const { data, isLoading } = useQuery({
@@ -1667,17 +1541,6 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
 /**
  * `set_lead_date_field` (#3727) — a data do comparecimento vai para um campo de
  * DATA do negócio, e quem conta os dias é o gatilho de data do funil (#989).
- *
- * As duas escolhas são as MESMAS do `trigger_config` daquele gatilho — funil e
- * chave do campo —, e a lista de campos é a `camposDeDataDoNegocio`, nunca
- * `camposDoFunil`: campo de data do CONTATO mora em `contacts.custom_fields` e a
- * varredura só lê o negócio, então oferecê-lo aqui gravaria num lugar que
- * ninguém consulta (a recusa do servidor diria o mesmo, depois do save).
- *
- * A frase de baixo é o que o operador precisa saber e o formulário não pode
- * dizer sozinho: o PRAZO não mora aqui. Quem escreve N é a regra de data, com N
- * NEGATIVO para "depois" — e é isso que faz um único campo servir à manutenção
- * de 4 meses e à de 6.
  */
 function SetLeadDateFieldForm({
   config,
@@ -1745,19 +1608,7 @@ function SetLeadDateFieldForm({
   );
 }
 
-/**
- * `notify_team` (#2642) — o formulário do aviso que NUNCA vai para o lead.
- *
- * Depois do recorte do PR #2834 não há escolha nenhuma aqui: o resumo vai para
- * o WhatsApp que o ADMIN cadastrou em Avisos, e o corpo é montado no disparo
- * só com dado de forma fixa e o atalho para a ficha. O formulário NÃO
- * oferece destino colado, pessoa nem texto — um campo de texto seria um
- * template, que é exatamente o defeito do aviso de caso que esta ação fecha, e
- * "quem recebe" virou pergunta sem resposta útil (o destino é o da empresa).
- *
- * O e-mail para uma pessoa da equipe mora no `send_email`, no destinatário
- * "E-mail de uma pessoa da equipe".
- */
+/** `notify_team` (#2642) — o formulário do aviso que NUNCA vai para o lead. */
 function NotifyTeamForm() {
   const t = useT();
   return (
@@ -1773,18 +1624,7 @@ function NotifyTeamForm() {
   );
 }
 
-/**
- * `define_sector` (#3881) — a regra classifica a conversa num SETOR.
- *
- * A lista vem de `/api/v1/attendants/sectors` (o mesmo leitor da aba Equipe:
- * uma pergunta, um dono). Módulo `setores` desligado ⇒ a rota responde 404 e a
- * tela diz isso, em vez de oferecer uma escolha que não existe na instalação.
- *
- * A caixa de sobrescrita nasce DESMARCADA e o texto diz o que ela faz: sem ela,
- * a regra só classifica conversa sem setor ou conversa que a própria automação
- * classificou. É a precedência do trabalho manual, dita na tela de quem monta a
- * regra — não escondida no executor.
- */
+/** `define_sector` (#3881) — a regra classifica a conversa num SETOR. */
 function DefineSectorForm({
   config,
   onChange,

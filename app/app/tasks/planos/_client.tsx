@@ -1,23 +1,5 @@
 "use client";
-/**
- * TAREFAS › PLANOS — onde o plano nasce, cresce e morre (#1752).
- *
- * ═══ Por que esta tela existe ═══
- *
- * Sem ela, gravar um plano exigia editar `organizations.settings.task_plans`
- * à mão no banco: o motor já lia, mas ninguém numa VPS conseguia CADASTRAR.
- * A tela só fala com a rota `settings/task-plans`, que valida com o mesmo
- * `planosSchema` do motor — o que aparece aqui é exatamente o que
- * `apply_task_plan` vai aplicar, e o que não passa daqui jamais chega ao
- * settings.
- *
- * ═══ O que ela NÃO faz ═══
- *
- * Não aplica o plano a negócio nenhum: aplicar é ação de regra (ou do card do
- * lead, quando ele existir). Aqui se monta a sequência; quem dispara é quem
- * decide o momento — misturar os dois ensinaria o operador a aplicar plano na
- * mão e a confiar na marca de idempotência só metade das vezes.
- */
+/** TAREFAS › PLANOS — onde o plano nasce, cresce e morre (#1752). */
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -107,8 +89,7 @@ export function PlanosDeTarefa() {
   });
 
   // O PATCH substitui a lista INTEIRA. Sem a lista lida (carregando ou com erro),
-  // `[]` fingiria "não há planos" e salvar apagaria os que existem: tudo que
-  // grava fica desativado até `q.data` chegar.
+  // `[]` fingiria "não há planos" e salvar apagaria os que existem:
   const listaLida = q.data !== undefined;
   const planos = q.data?.planos ?? [];
 

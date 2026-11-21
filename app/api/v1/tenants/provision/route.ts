@@ -1,23 +1,6 @@
 /**
  * POST /api/v1/tenants/provision — um sistema externo cria (ou reencontra,
- * idempotente por integração + id externo) uma organização e recebe uma chave
- * de API `dsk_…` para operá-la.
- *
- * Decisão do dono (doc 38, opção b): a porta existe, mas a chave é do DONO DA
- * INSTALAÇÃO — `TENANT_PROVISIONING_SECRET` no `.env`, nunca uma chave de
- * organização — e nasce DESLIGADA. Sem o segredo (ou com um curto demais), a
- * rota responde 404: para quem não ligou, ela não existe. É uma segunda porta
- * de cadastro que não passa pela chave de cadastro da instalação, então só quem
- * já manda na instalação pode abri-la.
- *
- * O `organization_id` não vem do cliente em momento nenhum: ele nasce aqui, ou é
- * reencontrado pelo marcador que o próprio provisionamento gravou.
- *
- * A chave devolvida tem `mcp:read`/`mcp:write` e papel `agent` — abre as
- * ferramentas e rotas de atendente, não as de `ai_operator`/`manager` (ver
- * `lib/tenants/api-key.ts`). E não há teto de organizações por instalação:
- * quem tem o segredo cria quantas quiser, variando `external_id`. É por isso
- * que o segredo é do dono da instalação e a rota nasce desligada.
+ * idempotente por integração + id externo) uma organização e recebe uma chave …
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -50,14 +33,7 @@ function segredoDaInstalacao(): string | null {
   return segredo.length >= TAMANHO_MINIMO_DO_SEGREDO ? segredo : null;
 }
 
-/**
- * Comparação em tempo constante; tamanhos diferentes nunca autenticam.
- *
- * O extrator é o canônico do repo (`/^Bearer\s+(.+)$/i`), e não um
- * `startsWith("Bearer ")` próprio: este é sensível a maiúscula e a exatamente
- * um espaço, e um parceiro que mandasse `bearer <segredo>` levaria 401 aqui e
- * 200 em qualquer outra rota com bearer.
- */
+/** Comparação em tempo constante; tamanhos diferentes nunca autenticam. */
 function bearerConfere(req: NextRequest, esperado: string): boolean {
   const recebido = extractBearer(req.headers.get("authorization")) ?? "";
   const a = Buffer.from(recebido);
@@ -73,20 +49,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // O limite existe para quem tenta ADIVINHAR o segredo, então ele conta
   // FALHAS, não chamadas: a integração legítima acerta e nunca esbarra nele.
-  //
-  // Sem IP não há balde por IP — e isto é decisão de segurança, a mesma de
-  // `lib/auth/rate-limit.ts:88`. Um sentinela `"desconhecido"` jogaria todo
-  // mundo num balde só, e o kit self-host expõe o app sem proxy, então
-  // `x-forwarded-for` ausente é o caminho NORMAL: o atacante dividiria o balde
-  // com a integração e derrubaria a rota da instalação inteira. O balde por IP
-  // é isolamento, nunca prova de origem: forjar o header só troca de balde.
   const ip = ipDoCliente(req.headers);
   const balde = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
   const falhas = balde === null ? 0 : await peekRateLimit(balde, 60);
   // Tipado como mapa de strings de propósito: o ternário devolveria a UNIÃO
-  // `{} | {…}`, e sob `exactOptionalPropertyTypes` a união espalhada carrega as
-  // chaves como `?: undefined` — que não é `HeadersInit`. O tipo explícito é o
-  // que existe de menos invasivo aqui; alargar `HeadersInit` seria o contrário.
+  // `{} | {…}`, e sob `exactOptionalPropertyTypes` a união espalhada carrega as …
   const cabecalhosDoLimite: Record<string, string> =
     balde === null
       ? {}
@@ -167,9 +134,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
     // #2846 (doc 146): com a cobrança ligada e planos oferecidos sem um padrão, o
-    // gatilho da 0679 não deixa a empresa nascer sem plano. É configuração da
-    // instalação, não falha: o integrador recebe o motivo, e repetir depois que
-    // houver padrão funciona (o dono já criado é reaproveitado).
+    // gatilho da 0679 não deixa a empresa nascer sem plano.
     if (err instanceof Error && err.message.includes("plano_obrigatorio")) {
       return fail(
         "plano_obrigatorio",

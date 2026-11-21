@@ -1,26 +1,4 @@
-/**
- * POST /api/v1/calls
- *
- * Cria a linha em voice_calls (provider='sip') como 'ringing' e origina via
- * ARI. O worker voice-agent (StasisStart, args[0] === "outbound") acha essa
- * linha pelo asterisk_channel_id e segue o fluxo dele.
- *
- * `voice_calls` é compartilhada com o canal de chamada por WhatsApp (WaCalls,
- * #628/#697) — ver migration 0348. `provider` discrimina as duas origens;
- * o vocabulário de `status` (starting/ringing/connected/ended) é do binário
- * WaCalls upstream, reaproveitado aqui em vez de estender o CHECK. A rota GET
- * traduz isso pra um `status` mais rico na resposta (ver mapStatusParaApi).
- *
- * O endpoint do trunk vem de `voip_trunk_settings` (Configurações > Trunk
- * SIP, migration 0349) — um trunk por organização, cadastrado numa tela em
- * vez de fixo em env. `VOIP_TRUNK_ENDPOINT` continua como fallback pra quem
- * ainda não migrou pra tela (compatibilidade, não fica pra sempre).
- *
- * "mode: human" fica pra quando o atendente quer discar direto (a IA não
- * entra na ponte de áudio) — mesmo endpoint, o worker decide com base nesse
- * campo. A ponte WebRTC pro navegador do atendente não está implementada
- * neste esqueleto.
- */
+/** POST /api/v1/calls */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -42,12 +20,7 @@ const LIST_COLS =
 
 /**
  * Traduz o vocabulário compartilhado (status do binário WaCalls upstream +
- * end_reason livre) pro vocabulário rico que a tela de chamadas SIP sempre
- * teve (`ringing`/`in_progress`/`completed`/`no_answer`/`busy`/`failed`/`canceled`)
- * — feito aqui, não no banco, porque o CHECK de `status` em `voice_calls` é
- * vocabulário de terceiro (não é nosso pra estender).
- *
- * Exportada para o teste provar o mapeamento da recusada de bloqueado.
+ * end_reason livre) pro vocabulário rico que a tela de chamadas SIP sempre …
  */
 export function mapStatusParaApi(status: string, endReason: string | null): string {
   if (status === "connected") return "in_progress";
@@ -62,9 +35,7 @@ export function mapStatusParaApi(status: string, endReason: string | null): stri
     case "cancelled":
       return "canceled";
     // Bloqueado na ligação é recusado — a recusada (contato
-    // "privado") cai em "Cancelada", o rótulo existente mais próximo de
-    // recusa, sem inventar vocabulário novo e sem expor `end_reason`.
-    // SABOTAGEM: remover este case = recusada volta a "completed" (vermelho).
+    // "privado") cai em "Cancelada", o rótulo existente mais próximo de …
     case "contact_blocked":
       return "canceled";
     default:
@@ -74,8 +45,7 @@ export function mapStatusParaApi(status: string, endReason: string | null): stri
 
 /**
  * GET /api/v1/calls — lista chamadas SIP da org ativa, mais recente primeiro.
- * `provider=eq.sip` sempre: chamada de WhatsApp (WaCalls) tem tela própria
- * (app/api/v1/voice/calls/*), não entra aqui.
+ * `provider=eq.sip` sempre:
  */
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -100,9 +70,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .limit(q.limit);
 
   // Chamada de pessoal fica ESCONDIDA (spec 21, etapa 14): some do histórico e
-  // só volta ao desmarcar. A de bloqueado continua aparecendo como recusada
-  // (`contact_blocked` → `canceled` em `mapStatusParaApi`) — por isso o filtro
-  // é só de pessoal, pela mesma primitiva de ids da lista do inbox.
+  // só volta ao desmarcar.
   const pessoais = await idsDeContatosPessoais(supabase, activeOrg.orgId);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
@@ -120,8 +88,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       direction: row.direction,
       status: apiStatus,
       // peer_phone é sempre o número do cliente — a UI só lê o campo que
-      // bate com a direção (counterpartNumber em app/app/calls/_client.tsx),
-      // então os dois recebem o mesmo valor.
+      // bate com a direção (counterpartNumber em app/app/calls/_client.tsx) …
       from_number: row.peer_phone,
       to_number: row.peer_phone,
       handled_by: row.handled_by,
@@ -142,10 +109,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
+  // client de service role:
   const acompanhamentoNegado = await requireSupportWrite();
   if (acompanhamentoNegado) return acompanhamentoNegado;
 
@@ -169,10 +133,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Ligar para pessoal é envio para fora da operação (spec 21, etapa 12): a
-  // discagem recusa como o `send` recusa — sem exceção, em todo papel que
-  // alcança esta rota. Via lead, resolve o contato do negócio antes de
-  // perguntar; sem contato ligado, não há o que vetar.
+  // Ligar para pessoal é envio para fora da operação (spec 21, etapa 12):
   {
     let contatoId: string | null = input.contactId ?? null;
     if (!contatoId && input.leadId) {
@@ -218,10 +179,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Gerado ANTES do insert e passado como `channelId` pro ARI (originateCall):
-  // fecha a race entre o worker recebendo StasisStart (via WebSocket, processo
-  // separado) e este handler gravando asterisk_channel_id DEPOIS que o ARI
-  // responde — se o Stasis chegar primeiro, a linha já existe com o id certo,
-  // nunca precisa de um update() separado torcendo pra chegar a tempo.
   const channelId = randomUUID();
 
   const { data: callRow, error: insertError } = await supabase

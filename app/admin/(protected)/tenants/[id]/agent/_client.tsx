@@ -7,17 +7,13 @@ import { useTenantAgent } from "@/hooks/useTenantAgent";
 import { ArrowsClockwise } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantAgentClientProps {
   id: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function TenantAgentClient({ id }: TenantAgentClientProps) {
   const tagDoIdioma = useTagDeIdioma();

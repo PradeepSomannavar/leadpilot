@@ -1,12 +1,6 @@
 "use client";
 
-/**
- * O interruptor POR EMPRESA do passo `ai_decide` (#2367).
- *
- * Salva no clique: é uma chave só, sem formulário em volta — mesmo desenho de
- * `../conversoes/_vendaPeloCanal.tsx`. O que a chave faz (e por que o padrão é
- * LIGADO) está em `lib/automation/ai-decide-da-org.ts`.
- */
+/** O interruptor POR EMPRESA do passo `ai_decide` (#2367). */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

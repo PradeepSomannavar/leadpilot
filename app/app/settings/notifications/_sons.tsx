@@ -2,10 +2,6 @@
 /**
  * Os sons dos avisos da Central — a etapa que avisa e o pedido de pessoa.
  * Ver `lib/notifications/sons-da-org.ts` e `app/api/v1/settings/sons`.
- *
- * Todo membro ouve e vê qual som está valendo; trocar e voltar ao do sistema é
- * de `manager` para cima (a mesma régua da rota). Quem não pode trocar não vê
- * o botão — um botão que devolve 403 é uma promessa falsa.
  */
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";

@@ -14,15 +14,7 @@ import { useT } from "@/hooks/i18n/useT";
 const EXEMPLO_CLARO = `.text-muted-foreground {\n  color: #52645a;\n}\n\n.rounded-md {\n  border-radius: 12px;\n}`;
 const EXEMPLO_ESCURO = `.nav-grupo-crm .rounded-md:hover {\n  background-color: #1f3a2b;\n}\n\n.card {\n  background-color: #10261a;\n}`;
 
-/**
- * O editor das DUAS folhas de CSS personalizado (#4463).
- *
- * São dois campos porque o problema tem duas metades: uma cor fixa que fica boa
- * no claro fica ilegível no escuro, e até aqui não havia como escrever uma regra
- * só para o escuro. O campo do escuro é prefixado com
- * `:root:root[data-theme="dark"]` no servidor, então o texto que o cliente
- * escreve continua sendo só seletor de classe.
- */
+/** O editor das DUAS folhas de CSS personalizado (#4463). */
 export function CssPersonalizado({
   gravado,
   gravadoEscuro,

@@ -1,25 +1,4 @@
-/**
- * GET /api/v1/lgpd/requests/[id]
- *
- * Detail of a single lgpd_request + audit trail entries for that request.
- * If completed or pending_review and result.pdf_path exists, generates a 72h
- * signed URL — pending_review is the export the worker could not deliver (no
- * e-mail configured, or no titular address), and the operator delivers it by hand.
- *
- * ── O pacote é DOIS arquivos, e o caminho manual entregava um (issue #2341) ──
- *
- * Quando não há transporte de e-mail nem endereço do titular, quem entrega é uma
- * pessoa — e esta rota é a única fonte dela. Ela assinava só o `report.pdf`: o
- * `data.json`, que o worker sobe ao lado e que o e-mail leva por ligação,
- * ficava no Storage sem chegar a ninguém, ainda que o pedido guardasse o
- * `json_path` no `result`. O titular recebia o relatório e não recebia a cópia —
- * o mesmo defeito que a issue descreve, agora no caminho sem e-mail. Por isso as
- * duas assinaturas saem juntas, com o MESMO prazo: o arquivo não pode vencer
- * antes do relatório a que acompanha.
- *
- * Auth: cookie session, role >= admin.
- * organization_id resolved from session — never from body or path.
- */
+/** GET /api/v1/lgpd/requests/[id] */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -72,8 +51,7 @@ export async function GET(
   }
 
   // Quem recebe e para onde vai: o admin aprova o envio VENDO o nome do
-  // titular e o e-mail de destino (doc 134). O destino é o mesmo que o worker
-  // usa — o endereço que veio no pedido, senão o e-mail do contato.
+  // titular e o e-mail de destino (doc 134).
   let contato: { display_name: string | null; email: string | null } | null = null;
   if (request.contact_id) {
     const { data: c } = await admin
@@ -115,8 +93,7 @@ export async function GET(
   const audit_trail = auditRows ?? [];
 
   // Signed URLs when the export exists: delivered (completed) or waiting for the
-  // operator to deliver it by hand (pending_review). O pacote é DOIS arquivos —
-  // ver o cabeçalho: o manual entregava só o PDF.
+  // operator to deliver it by hand (pending_review).
   let signed_pdf_url: string | null = null;
   let signed_json_url: string | null = null;
 
@@ -124,8 +101,7 @@ export async function GET(
     const result = request.result as Record<string, unknown>;
     const pdfPath = typeof result.pdf_path === "string" ? result.pdf_path : null;
     // `json_path` é gravado pelo worker desde o doc 103; resultado anterior a
-    // ele (arquivo que nunca subiu) não ganha ligação nenhuma — e não derruba a
-    // do PDF.
+    // ele (arquivo que nunca subiu) não ganha ligação nenhuma — e não derruba a …
     const jsonPath = typeof result.json_path === "string" ? result.json_path : null;
 
     const assinar = async (caminho: string, rotulo: "pdf" | "json"): Promise<string | null> => {

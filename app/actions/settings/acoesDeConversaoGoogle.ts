@@ -1,12 +1,6 @@
 "use server";
 
-/**
- * Criar e listar ações de conversão direto na conta Google Ads (0436).
- *
- * Criar é uma escrita na conta de anúncios do cliente — mesmo gate da conexão:
- * `admin` da organização, MFA quando houver fator, e auditoria. Listar só lê,
- * mas lê pela credencial da organização, então o gate é o mesmo.
- */
+/** Criar e listar ações de conversão direto na conta Google Ads (0436). */
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";

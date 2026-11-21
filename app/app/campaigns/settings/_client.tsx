@@ -1,22 +1,5 @@
 "use client";
-/**
- * Configuração de campanhas — as três coisas que valem para TODAS elas.
- *
- * ═══ Por que uma tela e não três ═══
- *
- * "Cadê a tela de configuração das campanhas?" foi a pergunta que a criou. Três
- * telas separadas (padrões, textos, exclusões) seriam três lugares para
- * procurar, e a pessoa que pergunta isso está procurando UM. O que as une é o
- * escopo: nada aqui pertence a uma campanha, tudo vale para a próxima também.
- *
- * ═══ O que NÃO está aqui, e onde está ═══
- *
- * A proteção do NÚMERO — intervalo, janela, teto diário e aquecimento — vive em
- * Conexões › Proteção de envio, porque protege o número inteiro, inclusive o
- * que o agente manda. Esta tela guarda o padrão da CAMPANHA, e campanha só sabe
- * ir mais devagar que o número. O link está escrito na própria seção: mandar
- * alguém procurar é o mesmo defeito que criou esta tela.
- */
+/** Configuração de campanhas — as três coisas que valem para TODAS elas. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 

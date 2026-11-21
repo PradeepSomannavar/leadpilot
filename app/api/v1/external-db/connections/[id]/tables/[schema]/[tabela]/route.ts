@@ -1,14 +1,4 @@
-/**
- * GET /api/v1/external-db/connections/:id/tables/:schema/:tabela
- *
- * Dados paginados de uma tabela/view. O SELECT é montado no servidor
- * (`lib/external-db/leitura`): a projeção e a ordem são validadas contra as
- * colunas REAIS lidas do catálogo, e só existe a lista fechada de operadores.
- *
- * SEM FILTRO pela querystring, de propósito: filtro carrega VALOR, valor carrega
- * PII, e querystring vai para log de proxy. A consulta filtrada é da IA (Fase 5),
- * que chama o núcleo direto.
- */
+/** GET /api/v1/external-db/connections/:id/tables/:schema/:tabela */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

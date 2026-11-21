@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/automation-rules — lista as regras de automação da org ativa.
- * POST /api/v1/automation-rules — cria uma regra. is_active NUNCA aceito no
- *   create (schema não tem o campo) — regra nasce pausada (default FALSE do banco).
+ * GET /api/v1/automation-rules — lista as regras de automação da org ativa.
+ * POST /api/v1/automation-rules — cria uma regra.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -81,12 +80,8 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ── A ETAPA DE PERDA EXIGE MOTIVO — RECUSADA NO CADASTRO (#4297) ───────────
-  //
   // A ação não tinha como informar o motivo, então a regra que apontava para a
-  // etapa de perda era SALVA e falhava em toda execução (o #917 recusa mover
-  // sem motivo). A pergunta é da porta: a etapa de destino fecha o negócio como
-  // perdido e a ação não diz por quê?
+  // etapa de perda era SALVA e falhava em toda execução (o #917 recusa mover …
   const etapasDaRegra = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
   if ("erro" in etapasDaRegra) return fail("internal_error", etapasDaRegra.erro, 500, { requestId });
   const semMotivo = acoesDePerdaSemMotivo(parsed.data.actions, etapasDaRegra.etapas);
@@ -132,8 +127,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       conditions: parsed.data.conditions,
       actions: safeActions,
       // O gatilho de data do funil (#989) precisa que a regra guarde o funil, o
-      // campo e o N assinado — sem isso a varredura não sabe onde olhar. Os
-      // outros gatilhos gravam o objeto vazio do default.
+      // campo e o N assinado — sem isso a varredura não sabe onde olhar.
       trigger_config: parsed.data.trigger_config ?? {},
     })
     .select("*")

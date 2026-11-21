@@ -1,9 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-/**
- * Core handlers para /api/v1/conversations.
- *
- * Reusados pelo Route Handler REST e por MCP tools (S-13.03/04).
- */
+/** Core handlers para /api/v1/conversations. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ApiError } from "@/lib/api/types";
@@ -28,38 +24,13 @@ export { termoSeguroParaOr };
 
 type SB = SupabaseClient;
 
-/**
- * Quantos contatos a busca do Inbox casa antes de cortar.
- *
- * Não é um número estético: os ids viajam DENTRO da querystring do PostgREST
- * (`contact_id.in.(<uuid>,<uuid>,…)`), e requisição GET tem teto no gateway.
- */
+/** Quantos contatos a busca do Inbox casa antes de cortar. */
 const TETO_DE_CONTATOS_NA_BUSCA = 120;
 
-/**
- * O orçamento de bytes que a lista de ids pode ocupar na URL.
- *
- * O muro real é 8.192 B na linha de requisição (Kong e nginx, ambos no default),
- * e a URL leva mais coisa além dos ids: caminho, `select` com todas as
- * `SELECT_COLS`, o filtro de organização, o `order`, o `limit` e o próprio
- * `ilike` do termo. Medido neste arquivo, com 1 id a URL já tem 892 B — então o
- * que sobra para os ids é o resto, e 5.000 B deixa folga confortável para o
- * termo de busca crescer sem que ninguém precise voltar aqui.
- *
- * Cortar por BYTES e não por quantidade é o que faz esta guarda sobreviver a
- * uma coluna nova em `SELECT_COLS` ou a um formato de id diferente.
- */
+/** O orçamento de bytes que a lista de ids pode ocupar na URL. */
 const ORCAMENTO_DE_IDS_NA_URL = 5_000;
 
-/**
- * Corta a lista de ids no que cabe no orçamento da URL.
- *
- * Devolver menos contatos torna a busca INCOMPLETA — o que é ruim — mas devolver
- * todos torna a tela QUEBRADA, com `414` virando `500` na cara do operador. Entre
- * uma lista pobre e uma tela que não abre, a lista pobre ganha; e a diferença
- * aparece porque a busca por conteúdo (`last_message_preview`) continua rodando
- * ao lado, sem depender desta lista.
- */
+/** Corta a lista de ids no que cabe no orçamento da URL. */
 function idsQueCabemNaURL(ids: string[]): string[] {
   const cabem: string[] = [];
   let bytes = 0;
@@ -87,19 +58,7 @@ const SELECT_COLS = `
   channel_sessions:channel_session_id (phone_number, display_name, provider, social_platform:metadata->>social_platform)
 `;
 
-/**
- * Os ids dos contatos marcados como pessoais na organização (spec 21, etapa 7).
- *
- * A conversa de pessoal some da lista, da busca e das contagens — e `conversations`
- * não tem a coluna, então quem filtra precisa dos ids antes da query principal
- * (a mesma primitiva da busca por contato). Cortados pelo orçamento da URL, como
- * os da busca: pessoal se marca um a um, à mão, então a lista é curta por
- * construção — mas o teto impede o `414` se um dia não for.
- *
- * Exportado porque a rota de contagens (`counts/route.ts`) aplica a MESMA
- * exclusão: badge que conta o que a aba não mostra manda o atendente procurar
- * trabalho que não existe.
- */
+/** Os ids dos contatos marcados como pessoais na organização (spec 21, etapa 7). */
 export async function idsDeContatosPessoais(
   supabase: SB,
   organizationId: string,
@@ -155,9 +114,7 @@ function actorAuditPayload(actor: Actor): {
   };
 }
 
-// ---------------------------------------------------------------------------
 // list
-// ---------------------------------------------------------------------------
 
 export interface ListConversationsResult {
   conversations: Conversation[];
@@ -170,22 +127,10 @@ export async function listConversationsHandler(
   ctx: HandlerCtx,
   q: ListConversationsQuery,
 ): Promise<ListConversationsResult> {
-  // Fila: ordena por TEMPO DE ESPERA — quem espera há mais tempo primeiro. A
-  // régua é `awaiting_since` = a mensagem do cliente MAIS ANTIGA sem resposta
-  // (não `last_inbound_at`, que é reescrito a cada mensagem dele e fazia quem
-  // insiste descer para o fim da fila — #990; e não `created_at`, que pode ser uma
-  // conversa antiga reaberta). Demais visões: por atividade recente.
-  // A Fila deixou de se identificar por `assigned_to=unassigned` — ela agora pede
-  // `comando`. Sem esta linha o `isQueue` ficaria PARA SEMPRE falso na aba Fila e
-  // a ordenação por tempo de espera sumiria **sem nenhum sintoma na tela**: a
-  // lista continuaria populada, só que ordenada por atividade recente, e quem
-  // espera desde ontem afundaria embaixo de quem escreveu agora.
+  // Fila: ordena por TEMPO DE ESPERA — quem espera há mais tempo primeiro.
   const isQueue = ehAFila(q);
   // A régua da Fila não se escreve aqui: vem de `ORDEM_DA_ESPERA`, a mesma que
-  // numera a posição da linha na tela e o número que o cliente ouve. Enquanto
-  // cada lugar tinha a sua cópia, trocar uma só fazia a lista ordenar por uma
-  // pergunta e a posição responder outra — sem sintoma nenhum, porque as duas
-  // telas continuam populadas e plausíveis.
+  // numera a posição da linha na tela e o número que o cliente ouve.
   const sortCol = isQueue ? ORDEM_DA_ESPERA.coluna : "last_message_at";
   const ordem = isQueue ? ORDEM_DA_ESPERA.opcoes : ({ ascending: false, nullsFirst: false } as const);
   const asc = isQueue;
@@ -199,33 +144,24 @@ export async function listConversationsHandler(
     .limit(q.limit + 1);
 
   // Contato pessoal some da lista (spec 21, etapa 7 — critério 1): conversa cujo
-  // contato é pessoal não aparece em nenhuma visão. ANTES de todo filtro
-  // opcional, para que cursor e `has_more` descrevam o conjunto já escondido.
+  // contato é pessoal não aparece em nenhuma visão.
   const pessoais = await idsDeContatosPessoais(supabase, ctx.organization_id);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
 
   // `.in` e não `.eq`: o filtro agora chega como LISTA (um valor vira lista de um,
-  // e o SQL resultante é equivalente). É o que deixa a aba Fila pedir os dois
-  // estados de espera numa consulta só, em vez de filtrar em memória o que a
-  // página já truncou.
+  // e o SQL resultante é equivalente).
   if (q.status && q.status.length > 0) query = query.in("status", q.status);
   // O filtro de QUEM MANDA (migration 0203). Vai no banco, e não em memória, para
-  // o cursor de paginação continuar valendo: filtrar depois de paginar devolveria
-  // páginas curtas e um "carregar mais" que às vezes não traz nada.
+  // o cursor de paginação continuar valendo:
   if (q.comando && q.comando.length > 0) {
     // O PRÉ-FILTRO (#4325): quando o comando pedido é subconjunto de
-    // {aguardando, automatico}, as duas condições que a função já exige
-    // (sem dono, status fora do histórico fechado) vão também para o `WHERE`.
-    // Elas NÃO substituem `comando_da_conversa` — só reduzem as linhas que ela
-    // avalia, que hoje são todas as da organização. Comando fora do conjunto
-    // devolve a consulta intacta.
+    // {aguardando, automatico}, as duas condições que a função já exige …
     query = comPreFiltroDoComando(query.in("comando_da_conversa", q.comando), q.comando);
   }
   // Depois do `status` de propósito: pedir um status terminal E `exclude_finished`
-  // é contradição, e a resposta certa para uma contradição é lista vazia — não
-  // um dos dois lados escolhido em silêncio.
+  // é contradição, e a resposta certa para uma contradição é lista vazia — não …
   if (q.exclude_finished) {
     query = query.not("status", "in", `(${CONVERSATION_TERMINAL_STATUSES.join(",")})`);
   }
@@ -235,64 +171,22 @@ export async function listConversationsHandler(
   // sem junção: a lista que o seletor de fila do Inbox mostra é esta.
   if (q.sector_id) query = query.eq("sector_id", q.sector_id);
   // Canal desativado nunca entra na inbox (quarentena): exclui as conversas
-  // dele aqui e nos badges, mantendo o acesso direto por id para auditoria e
-  // suporte. Reativou, reaparecem sem reimportar nada.
+  // dele aqui e nos badges, mantendo o acesso direto por id para auditoria e …
   const idsDesativados = await idsDosCanaisDesativados(supabase, ctx.organization_id);
   if (idsDesativados.length > 0) {
     query = query.not("channel_session_id", "in", `(${idsDesativados.join(",")})`);
   }
-  // ── O CONTATO, NO PRÓPRIO `WHERE` (#2184) ──────────────────────────────
-  //
   // `crm_list_conversations` filtrava o contato DEPOIS do handler devolver a
-  // página: a conversa mais antiga do mesmo cliente, fora daquela página, era
-  // inalcançável — e o `has_more: false` que saía junto dizia ao agente que
-  // não havia mais nada. Filtrar antes do `.limit` é o que faz cursor e
-  // `has_more` descreverem o conjunto DO CONTATO: a próxima página continua
-  // sendo do mesmo cliente.
-  //
-  // Compondo sobre a MESMA query, que já carrega `.eq("organization_id", …)` —
-  // este handler usa o admin client, que passa por cima da RLS: o filtro
-  // manual de organização é a única barreira, e uma consulta nova nasceria
-  // sem nenhuma.
+  // página:
   if (q.contact_id) query = query.eq("contact_id", q.contact_id);
   // A aba "Grupos" (Task 10). `undefined` (ausente) = sem filtro, a lista
-  // mostra tudo, como hoje — checagem explícita contra `undefined`, e não
-  // `if (q.is_group)`, porque `"false"` é um valor válido e verdadeiro-truthy
-  // como string.
+  // mostra tudo, como hoje — checagem explícita contra `undefined`, e não …
   if (q.is_group !== undefined) query = query.eq("is_group", q.is_group === "true");
   // ⚠️ O MARCADOR FILTRADO É O DA CONVERSA **OU** O DO CONTATO.
-  //
-  // Era só `conversations.tags`, e o relato mede o buraco: *"adicionei a tag nele
-  // para testar e ele n aparece no filtro"* — o marcador fora posto no CONTATO
-  // (`ContactTagsEditor`, a mesma caixa da ficha e da campanha). Trocar a fonte
-  // pelo contato consertaria o relato e tiraria o filtro de quem marca a
-  // CONVERSA (`ConversationTagsEditor`, e a IA por `crm_manage_tags`): o marcador
-  // continuaria editável e deixaria de ser filtrável. As duas caixas, então.
-  //
-  // O lado do contato é o campo calculado `tags_do_contato` (migration 0323), e
-  // não um `contact_id.in.(…)`: a lista de ids viaja na URL e tem teto (ver
-  // `idsQueCabemNaURL`) — numa org com mais contatos marcados que isso, conversas
-  // sumiriam do filtro sem aviso. Este `or=` compõe por AND com o da busca e o do
-  // cursor: o PostgREST junta os parâmetros repetidos com E.
-  // A régua do marcador mora num lugar só (`lib/inbox/marcador-da-conversa.ts`),
-  // porque a segunda régua sempre diverge: foi assim que a contagem das abas
-  // passou a pedir uma coluna que não existe (#1223). Aqui ela é só aplicada.
-  //
-  // ⚠️ `aplicarMarcadores`, e o `modo` vai junto (#1274). O filtro passou a
-  // aceitar VÁRIAS etiquetas com E/OU, e `aplicarMarcadores` é quem sabe as
-  // duas coisas: que uma etiqueta só tem de sair byte a byte como antes, e que
-  // E (`cs`) e OU (`ov`) são operadores diferentes. Chamar `aplicarMarcador`
-  // aqui com a lista inteira faria o TypeScript aceitar e o filtro casar o
-  // ARRAY como se fosse um marcador só — lista vazia, sem erro.
   if (q.tag) query = aplicarMarcadores(query, q.tag, q.modo);
 
   // No BANCO, e não em memória: filtrar depois de paginar devolveria páginas curtas —
-  // e, quando a página inteira estivesse lida, uma lista vazia que a tela apresentava
-  // como caixa vazia, sem sequer oferecer "Carregar mais".
-  //
-  // ⛔ Compõe sobre `query`, que JÁ tem `.eq("organization_id", ctx.organization_id)`.
-  // Este handler usa o admin client, que passa por cima da RLS: esse filtro é a Única
-  // barreira. Consulta nova só para os não lidos nasceria sem barreira nenhuma.
+  // e, quando a página inteira estivesse lida, uma lista vazia que a tela apresentava …
   if (q.unread) query = query.gt("unread_count_for_assignee", 0);
 
   if (q.assigned_to === "me") {
@@ -306,17 +200,7 @@ export async function listConversationsHandler(
       );
     }
     // "Minhas" é também o que eu PARTICIPO: o convite é da conversa e a aba Minhas
-    // é onde a convidada tem de achar — medido com navegador na mão no CR de 24/10
-    // (#2848). Sem isto, com `own_and_unassigned` ela nem alcança a aba "Todas" e a
-    // conversa não aparece em lugar nenhum: Fila 0, Minhas 0.
-    //
-    // Sem participações o predicado é o MESMO de antes (`.eq`), byte a byte: o `or`
-    // só nasce quando existe convite de pé, então quem não participa de nada mede o
-    // mesmo de sempre. Quando existe, o `or=` compõe por AND com os demais
-    // (organização, busca, cursor): o PostgREST junta parâmetros repetidos com E.
-    // ⚠️ Se esta pergunta falhar (banco fora, mock de teste sem `.is`), o caminho
-    // é o de SEMPRE (`.eq`): o filtro nunca muda de regra sozinho, só ganha as
-    // conversas de quem participa quando a pergunta responde.
+    // é onde a convidada tem de achar — medido com navegador na mão no CR de 24/10 …
     let idsParticipadas: string[] = [];
     try {
       const participadas = await supabase
@@ -331,9 +215,7 @@ export async function listConversationsHandler(
     }
     if (idsParticipadas.length > 0) {
       // ⚠️ participações ativas são convites manuais (poucas por pessoa) — daí
-      // entrarem juntas no `in()`. Se um dia alguém participar de centenas, este
-      // `or=` fica longo; aí o conserto é subquery via RPC — e nunca corte
-      // silencioso: um corte escondido manda a convidada voltar a não achar.
+      // entrarem juntas no `in()`.
       query = query.or(
         `assigned_to_user_id.eq.${ctx.actor.id},id.in.(${idsParticipadas.join(",")})`,
       );
@@ -347,95 +229,20 @@ export async function listConversationsHandler(
   }
 
   if (q.search) {
-    // ─── O TERMO NÃO PODE QUEBRAR A SINTAXE DO `.or()` ────────────────────
-    //
     // Dois escapes diferentes, para dois parsers diferentes, e eles NÃO se
     // substituem:
-    //
-    //   `%` e `_` são curingas do `ilike` (Postgres) — escapados com `\`.
-    //   `,` `(` `)` são a GRAMÁTICA do `or=` (PostgREST) — e para eles o
-    //   PostgREST não oferece escape nenhum dentro de um valor sem aspas.
-    //
-    // Medido contra o PostgREST v14.10 do stack local deste repo, buscando um
-    // contato que existe:
-    //
-    //   or=(display_name.ilike.*DIAG, 178*,…)   → HTTP 400 PGRST100
-    //                                             "failed to parse logic tree"
-    //   or=(display_name.ilike.*DIAG* 178*,…)   → 200, 3 resultados
-    //
-    // Ou seja: um cliente cadastrado como "Sobrenome, Nome" — que é como meia
-    // agenda de CRM é digitada — DERRUBA a busca do Inbox, não devolve lista
-    // vazia. E a vírgula não precisa estar no banco: basta o atendente digitá-la.
-    //
-    // AS DUAS SAÍDAS ÓBVIAS FORAM MEDIDAS E AS DUAS FALHAM:
-    //
-    //   aspas duplas no valor .... `ilike."*IAG*"` → 0 resultados contra
-    //                              `ilike.*IAG*` → 3. Dentro das aspas o `*`
-    //                              deixa de ser curinga; consertaria a sintaxe
-    //                              e mataria a busca.
-    //   barra invertida .......... `ilike.*I\,AG*` → HTTP 400. O PostgREST não
-    //                              tem escape para a vírgula fora de aspas.
-    //
-    // O que sobra, e é o que está aqui: trocar o metacaractere pelo PRÓPRIO
-    // curinga. "Silva, João" vira `*Silva* João*`, que casa "Silva, João" no
-    // banco — o `%` cobre a vírgula. A busca fica ligeiramente mais larga, e
-    // essa direção é a certa: o custo é achar um vizinho a mais; o custo do
-    // outro lado é a tela em branco com 400.
-    //
-    // O controle que impede o degenerado está no teste: termo inexistente
-    // continua devolvendo ZERO. Sem ele, "troque tudo por `*`" passaria.
-    // Duas normalizações, em ordem, com responsabilidades diferentes:
-    //   normalizarTermoDeBusca → como a PESSOA digitou (espaço duplo, vírgula e
-    //                            ponto e vírgula viram o mesmo curinga)
-    //   termoSeguroParaOr      → a GRAMÁTICA do `or=` do PostgREST (não mexer)
-    //
-    // A ordem importa e a composição é segura: `termoSeguroParaOr` escapa `%` e
-    // `_` e troca `,()` por `*`, mas NÃO escapa `*` — então o curinga posto pela
-    // primeira chega inteiro ao banco. O telefone também sobrevive: `somenteDigitos`
-    // descarta tudo que não é dígito, inclusive o curinga.
     const s = termoSeguroParaOr(normalizarTermoDeBusca(q.search));
 
-    // ─── A BUSCA ALCANÇA O CONTATO, NÃO SÓ A ÚLTIMA MENSAGEM ──────────────
-    //
     // Aqui havia só o `ilike` em `last_message_preview`. Para um atendente,
-    // achar a conversa pelo NOME do cliente é o caso mais comum — bem mais que
-    // lembrar um trecho literal de mensagem —, e com milhares de contatos
-    // importados a única saída era rolar a lista. (issue #341)
-    //
-    // Dois passos, e não um `!inner` no embed do contato: transformar o embed
-    // em inner mudaria a semântica da LISTA inteira (conversa sem contato
-    // sumiria da caixa). A consulta curta abaixo devolve ids e o predicado os
-    // soma ao casamento por conteúdo, que continua valendo.
+    // achar a conversa pelo NOME do cliente é o caso mais comum — bem mais que …
     const somenteDigitos = s.replace(/\D/g, "");
     // 4 dígitos é o piso: "12" casaria metade da base e devolveria a lista
     // inteira embaralhada — pior que não achar, porque PARECE que funcionou.
     const pareceTelefone = somenteDigitos.length >= 4;
 
     const camposDoContato = [
-      // ─── O NOME DO CONTATO CASA SEM ACENTO (#3918) ────────────────────────
-      //
       // Aqui havia `display_name.ilike.*s*`, `name.ilike.*s*` e
-      // `address_book_name.ilike.*s*`, e os três tinham o mesmo buraco: `ILIKE`
-      // dobra a CAIXA, não o ACENTO. `lower('Á') = 'á'`, que não é `'a'` — quem
-      // digita "Andreia" não acha "Andréia", e quem digita "Andréia" não acha
-      // quem foi cadastrado sem acento. No Brasil as duas grafias convivem, e o
-      // atendente digita rápido, sem acento: o cliente parece não existir.
-      //
-      // A correção precisa dos DOIS lados normalizados, e é por isso que ela não
-      // caberia só aqui: limpar o termo e comparar com a coluna crua continua
-      // devolvendo zero. O lado do banco é a coluna GERADA
-      // `contacts.busca_sem_acento` — `lower(public.f_unaccent(display_name,
-      // name, address_book_name))`, com índice `pg_trgm` (migration 9098) —, e o
-      // lado do termo é `termoSemAcento`, que é a mesma régua em TypeScript.
-      // As duas são comparadas por `tests/invariants/busca-do-inbox-ignora-acento.test.ts`.
-      //
-      // Por que `like` e não `ilike`: a coluna já é minúscula. `like` sobre ela
-      // com o termo minúsculo dá o mesmo resultado sem depender de o plano
-      // dobrar caixa em cima de uma coluna gerada — e o índice GIN de trigrama
-      // serve os dois operadores.
-      //
-      // O nome da agenda do celular (#2439) continua entrando: ele é a terceira
-      // parte da coluna gerada, e a lista o mostra — a busca tem de achá-lo.
+      // `address_book_name.ilike.*s*`, e os três tinham o mesmo
       `busca_sem_acento.like.*${termoSemAcento(s)}*`,
       // O telefone tem OUTRO caminho: dígitos não têm acento, e o número é
       // comparado só por dígitos (o `somenteDigitos` descarta o resto).
@@ -476,8 +283,7 @@ export async function listConversationsHandler(
       .limit(TETO_DE_CONTATOS_NA_BUSCA);
 
     // Ficha cujo TELEFONE EXTRA casa o número também entra na lista: a busca acima
-    // só olha o principal. A consulta embute a ficha e aplica os mesmos filtros de
-    // organização, anonimizado, pessoal e lápide — e não manda lista de ids na URL.
+    // só olha o principal.
     let idsDoExtra: string[] = [];
     if (pareceTelefone) {
       const { data: extras } = await supabase
@@ -547,9 +353,7 @@ export async function listConversationsHandler(
   return { conversations: page, cursor, has_more: hasMore };
 }
 
-// ---------------------------------------------------------------------------
 // get
-// ---------------------------------------------------------------------------
 
 export async function getConversationHandler(
   supabase: SB,
@@ -575,9 +379,7 @@ export async function getConversationHandler(
       traduzir("Conversation not found.", ctx.idioma ?? "en"),
     );
   }
-  // Pessoal some até por link direto (spec 21, D10 — critério 1): a conversa de
-  // contato pessoal responde 404, com a mesma mensagem de "não existe", para
-  // não revelar que ela está lá. O desmarcar acontece pela ficha de Contatos.
+  // Pessoal some até por link direto (spec 21, D10 — critério 1):
   const pessoal = (data as unknown as { contacts?: { is_personal?: boolean } | null }).contacts
     ?.is_personal;
   if (pessoal === true) {
@@ -592,9 +394,7 @@ export async function getConversationHandler(
   return data as unknown as Conversation;
 }
 
-// ---------------------------------------------------------------------------
 // update status (claim/close/release)
-// ---------------------------------------------------------------------------
 
 export async function patchConversationHandler(
   supabase: SB,
@@ -608,20 +408,7 @@ export async function patchConversationHandler(
     : null;
   if (observed) await exigirControleDaConversa(supabase, ctx, observed);
 
-  /**
-   * O ATALHO `status='claimed'` PASSA PELA RPC, e não escreve o dono aqui.
-   *
-   * Ele gravava `assigned_to_user_id` direto na tabela, e isso deixava TRÊS
-   * coisas para trás em relação ao `POST /claim`: nenhum evento em
-   * `conversation_assignment_events` (a auditoria de troca de dono simplesmente
-   * não existia por este caminho), `assignee_kind` intocado — o que viola a
-   * constraint `conversations_assignee_kind_coherence` quando a linha já tinha
-   * `assignee_kind='ai'` — e, desde a 0173, o silêncio do automático não sendo
-   * ligado, produzindo uma conversa com dono humano e o robô ainda respondendo.
-   *
-   * É a API pública versionada, alcançável por qualquer bearer agent+: dois
-   * caminhos de assumir com efeitos diferentes é o defeito, não a conveniência.
-   */
+  /** O ATALHO `status='claimed'` PASSA PELA RPC, e não escreve o dono aqui. */
   const assumirPelaRpc =
     input.status === "claimed" && ctx.actor.type === "user" ? ctx.actor.id : null;
 
@@ -715,9 +502,7 @@ export async function patchConversationHandler(
   return conv;
 }
 
-// ---------------------------------------------------------------------------
 // mark read
-// ---------------------------------------------------------------------------
 
 export async function markConversationReadHandler(
   supabase: SB,

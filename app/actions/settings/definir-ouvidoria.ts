@@ -1,31 +1,6 @@
 "use server";
 
-/**
- * LIGAR/DESLIGAR O MÓDULO DE OUVIDORIA DA EMPRESA (#3611, fatia 1).
- *
- * O que a chave decide e como ela é lida estão em `lib/schemas/settings.ts`
- * (`ouvidoriaDeclarada`); quem a consulta é `lib/ouvidoria/registro.ts`. Aqui só
- * a gravação.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirEntradaAutomaticaNoFunil` e `definirAiDecideDaEmpresa`: pelo cliente de
- * sessão, o UPDATE de um admin de tenant em `organizations` casa ZERO linhas e o
- * PostgREST devolve sucesso — a tela diria "salvo" e nada teria sido gravado. O
- * id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ⚠️ `settings` é jsonb COMPARTILHADO: ler, mesclar NO NÍVEL DA CHAVE e gravar.
- * Um `update({ settings: { ouvidoria } })` ingênuo apagaria `branding`,
- * `conversions`, `crm`, `fidelidade` e o resto em silêncio.
- *
- * ⚠️ ADMIN, e não `manager`: quem liga a porta por onde entra reclamação com
- * dado sensível é o mesmo papel que pode LER o que entrou (a RLS da 9040 exige
- * `admin`). Deixar o Gerente ligar criaria a promessa de um módulo que ele
- * próprio não consegue abrir.
- *
- * ⚠️ LIGAR exige o módulo INSTALADO (`modulos_instalados`, `/admin/modulos`): sem
- * ele a tabela não existe e `ativa: true` seria uma promessa sem efeito.
- * DESLIGAR segue livre, para nenhuma empresa ficar presa com a chave ligada.
- */
+/** LIGAR/DESLIGAR O MÓDULO DE OUVIDORIA DA EMPRESA (#3611, fatia 1). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

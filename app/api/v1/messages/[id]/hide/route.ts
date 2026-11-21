@@ -55,9 +55,7 @@ async function alterar(req: NextRequest, ctx: Ctx, ocultar: boolean): Promise<Re
     .order("sent_at", { ascending: false }).limit(1).maybeSingle();
   if (latest?.id === id) {
     // A régua do filtro é a MESMA que gravou a coluna: em grupo, a ingestão grava
-    // a prévia com a menção já resolvida (`@Maria`, #3566). Recalcular do corpo
-    // cru (`@<lid>`) faria o compare-and-set não achar a linha — a rota responde
-    // 200 e a lista segue mostrando o texto que o gestor acabou de ocultar.
+    // a prévia com a menção já resolvida (`@Maria`, #3566).
     const antigoPreview = previaDaMensagem(
       textoComMencoesResolvidas(message.body, lerMencoesDeGrupo(message.metadata)),
       message.type,

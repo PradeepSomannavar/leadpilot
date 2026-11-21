@@ -18,14 +18,7 @@ interface Props {
   aoSalvar?: (ligado: boolean) => void;
 }
 
-/**
- * Cartão "Comandos pelo celular" na tela do AGENTE (C-076).
- *
- * Liga/desliga o reconhecimento de `#on`/`#off` enviados do celular vinculado.
- * É uma decisão de PRODUTO, e por isso mora na tela e não numa migration: o
- * comando é digitado no chat do CLIENTE, que pode vê-lo. Desligado (default), a
- * mensagem do operador apenas pausa a IA, como qualquer outra.
- */
+/** Cartão "Comandos pelo celular" na tela do AGENTE (C-076). */
 export function ComandosDoCelular({ agentId, inicial, disabled, aoSalvar }: Props) {
   const t = useT();
   const [ligado, setLigado] = useState<boolean>(inicial === true);

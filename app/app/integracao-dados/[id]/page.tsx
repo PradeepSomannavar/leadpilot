@@ -1,19 +1,4 @@
-/**
- * Integração de dados → explorador de uma conexão.
- *
- * A conexão é lida pela SESSÃO (`createClient`), então a RLS decide: id de outra
- * organização simplesmente não existe aqui, e a página vira 404 — sem revelar
- * que o id existe.
- *
- * A árvore de tabelas e os dados chegam pelo cliente, via a API, porque a
- * introspecção é AO VIVO e o catálogo pode levar alguns segundos; travar o
- * primeiro render do servidor nisso seguraria a navegação inteira.
- *
- * O painel "O que o assistente pode ver" mora aqui, sem porta nova. Ele abre já
- * expandido quando a conexão acabou de nascer (`?fontes=1`) ou quando o modo é
- * `list` e nada foi marcado — conexão nova enxerga NADA, e a primeira impressão
- * não pode ser um assistente mudo sem explicação.
- */
+/** Integração de dados → explorador de uma conexão. */
 import { notFound, redirect } from "next/navigation";
 
 import { ExploradorDeDados } from "./_components/ExploradorDeDados";

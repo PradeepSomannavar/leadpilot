@@ -1,15 +1,6 @@
 /**
  * PATCH /api/v1/admin/cobranca/planos/[id] — editar, marcar como plano do
  * cadastro, arquivar e desarquivar (spec da cobrança do revendedor §2.2, §7g).
- *
- * Preço e intervalo NÃO mudam enquanto houver assinatura apontando para o
- * plano (em `plano_id` ou `plano_agendado_id`): 409 `plano_com_assinantes`,
- * "arquive e crie outro". Nome, limites, dias de teste e o padrão do cadastro
- * mudam sempre. Limite novo vale para quem já assina: é a alavanca de "limite
- * errado: edita o plano" (§13).
- *
- * `arquivado: true` grava `arquivado_em`: o plano sai do cadastro e da troca, e
- * quem já assina segue nele. Dois planos do cadastro → 409 `state_conflict`.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";

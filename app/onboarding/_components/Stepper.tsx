@@ -11,25 +11,7 @@ export interface PassoVisivel {
   cumprido: boolean;
 }
 
-/**
- * O indicador de progresso.
- *
- * Duas coisas mudaram, e as duas eram defeito:
- *
- * 1. A lista era FIXA aqui dentro. Ela mostrava "Loja" mesmo quando a
- *    integração estava desligada — o padrão de toda instalação pelo kit — e a
- *    pessoa via um passo que nunca lhe seria oferecido. Agora os passos chegam
- *    de `lib/onboarding/passos.ts`, a mesma fonte que decide a ordem e monta o
- *    resumo final.
- *
- * 2. "Concluído" era `índice < atual`: bastava estar num passo adiante para os
- *    anteriores ficarem verdes, inclusive os que a pessoa pulou e os que nunca
- *    apareceram. Agora quem responde é o estado gravado.
- *
- * O passo ATUAL continua saindo da rota — o header `x-pathname` que alimentava
- * isso antes nunca era escrito por ninguém, e o indicador ficava travado no
- * primeiro passo o wizard inteiro.
- */
+/** O indicador de progresso. */
 export function Stepper({ passos }: { passos: PassoVisivel[] }) {
   const t = useT();
   const pathname = usePathname() ?? "";

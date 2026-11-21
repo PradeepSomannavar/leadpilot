@@ -6,9 +6,7 @@ import { SQL_MYSQL_CRIAR_E_LIBERAR_VIEW, SQL_MYSQL_CRIAR_USUARIO } from "@/lib/e
 
 /**
  * Guia rápido, em linguagem de quem NÃO programa, dentro da janela de conexão: a
- * explicação precisa estar onde a função é usada (padrão do ComoUsar). Só MySQL —
- * os comandos foram medidos num MySQL 8; para PostgreSQL não há comando medido e
- * o guia não aparece.
+ * explicação precisa estar onde a função é usada (padrão do ComoUsar).
  */
 export function ComoCriarAcesso({ motor }: { motor: "postgres" | "mysql" }) {
   const t = useT();

@@ -1,10 +1,6 @@
 /**
  * GET /api/v1/conversation-tags — vocabulário canônico de tags de conversa da
  * org ativa (spec 13 §3.3, G3-05). Sugestões para o inbox.
- *
- * Server route (não query browser-supabase direta): o cookie de sessão é
- * HttpOnly, então o client do browser não lê a sessão — leitura autenticada
- * passa pelo servidor, mesmo padrão do board de pipelines.
  */
 import { randomUUID } from "node:crypto";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";
@@ -19,9 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 // Quantas conversas a ORDENAÇÃO por uso lê (#3180). A lista de etiquetas em si
-// não tem teto aqui — quem a devolve é `fn_tags_de_conversa_em_uso`, com teto
-// de 200 na própria função. Este número é só da amostra que conta o peso,
-// espelhando o `CONTATOS_LIDOS` da rota irmã (`/api/v1/contact-tags`).
+// não tem teto aqui — quem a devolve é `fn_tags_de_conversa_em_uso`, com teto …
 const CONVERSAS_LIDAS = 1000;
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -55,17 +49,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
   ];
   const canonicas = canonicalConversationTagsSchema.parse(raw ?? []);
 
-  // ─── E AS QUE ESTÃO EM USO ───────────────────────────────────────────────
-  //
   // Só o vocabulário canônico é uma lista curada à mão. Medido numa instalação
-  // real: o seletor oferecia 8 etiquetas de semente, NENHUMA conversa tinha
-  // etiqueta, filtrar por qualquer uma devolvia zero — e a etiqueta que a lista
-  // de conversas EXIBIA não estava entre as 8. O operador vê a etiqueta na tela
-  // e não consegue filtrar por ela.
-  //
-  // A organização vem de `requireRole`, NUNCA do body. E `supabase` aqui é o
-  // client da SESSÃO: a função é `security invoker`, então a RLS de
-  // `conversations` isola sozinha — pedir a de outra organização devolve zero.
+  // real:
   const { data: emUso, error: erroEmUso } = await supabase.rpc(
     "fn_tags_de_conversa_em_uso",
     { p_org: activeOrg.orgId },
@@ -76,18 +61,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const usadas = (emUso ?? []).map((l: { tag: string }) => l.tag);
 
-  // ─── A ORDEM PASSA A SER A DE USO (#3180) ──────────────────────────────────
-  //
   // O editor de etiquetas da conversa sugere as PRIMEIRAS desta lista quando o
-  // campo está vazio. Em ordem alfabética isso era sempre o mesmo bloco do
-  // começo do alfabeto: com 73 etiquetas, as mesmas oito, para todo mundo. As
-  // mais usadas são a sugestão útil de quem ainda não digitou nada.
-  //
-  // A contagem precisa de uma leitura a mais: a função acima responde QUAIS
-  // etiquetas existem (todas as conversas, teto 200), não quanto pesam, e o
-  // PostgREST não agrega `unnest`. A lista continua vindo da função — esta
-  // leitura só ORDENA, então uma etiqueta fora da amostra aparece igual, mais
-  // abaixo (mesma dívida declarada da rota irmã, `/api/v1/contact-tags`).
+  // campo está vazio.
   const { data: conversas, error: erroDaContagem } = await supabase
     .from("conversations")
     .select("tags")
@@ -97,9 +72,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .limit(CONVERSAS_LIDAS);
   if (erroDaContagem) {
     // O contrato desta rota é a LISTA, e ela está inteira: quem respondeu foi a
-    // função, com todas as conversas. Só a ORDEM se perde — volta a ser
-    // alfabética, como era antes da #3180 —, e por isso a falha fica no log em
-    // vez de virar um 500 sobre uma resposta que existe.
+    // função, com todas as conversas.
     logger.warn("conversation-tags: contagem de uso falhou; ordem alfabética", {
       requestId,
       orgId: activeOrg.orgId,

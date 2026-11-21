@@ -22,10 +22,6 @@ const CREDENTIAL_COLUMNS =
 /**
  * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
  * Credenciais.
- *
- * Sai de `lerAmbiente`, a mesma leitura que o retrato da instalação usa — uma
- * segunda lista de nomes de variável divergiria no dia em que um provedor novo
- * entrasse.
  */
 function provedoresDaInstalacao(): string[] {
   const a = lerAmbiente();
@@ -45,8 +41,7 @@ export default async function NewAgentPage() {
   const supabase = await createClient();
   const [orgRes, credentialsRes, channelSessions] = await Promise.all([
     // O provedor que a organização JÁ usa: sem ele, o agente novo nascia
-    // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para
-    // quem só tem chave da OpenAI.
+    // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para …
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
     supabase
       .from("ai_provider_credentials_safe")

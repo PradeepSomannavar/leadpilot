@@ -2,37 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/transferir-agente — passa a conversa de um
  * agente de IA para outro, no MESMO número (#3770).
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * A passagem entre agentes de IA só existia como efeito do classificador: com
- * roteador sticky, a próxima mensagem do cliente é classificada e, se casar com
- * o membro certo, o agente muda (`ai_router_decisions.outcome = 'reclassified'`).
- * Não havia como PEDIR a passagem — dependia de o modelo acertar a descrição do
- * membro, a cada mensagem, e custava uma chamada de classificador por mensagem.
- *
- * Esta rota é a ação explícita: o destino vem no corpo, nada é classificado, e a
- * decisão entra na trilha do roteador com desfecho e origem próprios
- * (`transferred` / `acao`) — ver `lib/agent-engine/agent/transferir-agente.ts`,
- * que é quem faz o trabalho e é reusável por qualquer caminho do motor que já
- * tenha (organização, conversa).
- *
- * ─── O que esta rota NÃO faz (declarado, não esquecido) ────────────────────
- *
- * A fronteira entre números é "membro do roteador ativo deste número": o destino
- * que não é membro é RECUSADO com 409 (`agente_fora_do_roteador`). Onde o turno
- * seguinte não respeitaria a passagem (sem roteador, sticky desligado, roteador
- * por remetente, conversa de campanha) a recusa também é 409, com o código da
- * régua — nunca um "feito" que o turno ignoraria.
- *
- * ─── Auth ──────────────────────────────────────────────────────────────────
- *
- * Cookie session, agent+ (spec 13 §4: escrita é agent+, viewer é read-only):
- * passar a conversa para outro agente é a mesma classe de gesto de transferir
- * para um colega, que já é agent+. A leitura da conversa é feita pelo cliente da
- * SESSÃO — é a policy `conversations_select` que aplica o `visibility_mode`, e
- * ler com service role deixaria um agent transferir uma conversa que ele nem
- * enxerga.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -59,8 +28,7 @@ interface RouteCtx {
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Só o destino vem do corpo. O motivo é FIXO: quem chama esta rota é uma
-// pessoa (`pedido_do_operador`); `pedido_do_agente` é da ferramenta do agente em
-// turno, e o corpo não escolhe o que a trilha diz sobre quem pediu.
+// pessoa (`pedido_do_operador`);
 const corpoSchema = z
   .object({
     agente_id: z.string().uuid(),
@@ -136,8 +104,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       return fail(err.codigo, t(err.message), status, { requestId });
     }
     // `getRequestPool` sem SUPABASE_DB_URL é instalação sem caminho para o
-    // banco do motor: a ação não está disponível aqui, e isso é 503 — nunca
-    // 500 com stack na resposta.
+    // banco do motor:
     if (process.env.SUPABASE_DB_URL === undefined || process.env.SUPABASE_DB_URL === "") {
       return fail(
         "unavailable",

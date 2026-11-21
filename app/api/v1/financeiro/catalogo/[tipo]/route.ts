@@ -1,16 +1,4 @@
-/**
- * O catálogo financeiro: contas, formas de pagamento e plano de contas.
- *
- * ⚠️ USA O CLIENT DE SESSÃO, nunca o admin. A RLS já diz quem lê (a organização)
- * e quem escreve (manager+), e repetir a regra aqui criaria uma segunda fonte da
- * mesma verdade — a que roda em TypeScript seria a pior das duas. `requireRole`
- * é só a borda de autenticação.
- *
- * ⚠️ DELETE INATIVA, não apaga. Conta com lançamento é história; apagá-la
- * deixaria o lançamento órfão ou o levaria junto. É a mesma decisão de
- * `agenda/tipos`, e a razão é igual: o passado não se reescreve porque alguém
- * parou de usar uma forma de pagamento.
- */
+/** O catálogo financeiro: contas, formas de pagamento e plano de contas. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -47,9 +35,7 @@ async function entidade(ctx: Ctx, requestId: string) {
       response: fail("not_found", "Unknown catalog.", 404, { requestId }),
     };
   }
-  // #1907: `commission_rules` é tabela do módulo `financeiro` (a comanda). Sem ele
-  // instalado ela não existe, e este catálogo também não — 404, como as rotas de
-  // comandas. As outras entidades são do caixa, que é núcleo.
+  // #1907: `commission_rules` é tabela do módulo `financeiro` (a comanda).
   if (tipo === "regras_de_comissao" && !(await moduloLigado(createAdminClient(), "financeiro"))) {
     return {
       ok: false as const,
@@ -105,14 +91,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ─── A MOEDA É DA ORGANIZAÇÃO, NUNCA DO CORPO (#3379) ──────────────────
-  //
   // `financial_accounts.currency` e `recurring_entries.currency` têm
-  // `default 'BRL'` no banco, e nenhum dos dois schemas declara o campo: sem
-  // esta linha a conta e o molde de uma organização em dólar nasciam em real —
-  // e o cron da recorrência copiava essa moeda para cada lançamento do mês, para
-  // sempre. O leitor é o mesmo do cadastro de produto (`moedaDaOrganizacao`),
-  // porque são a mesma pergunta: qual é a moeda desta organização.
+  // `default 'BRL'` no banco, e nenhum dos dois schemas declara o
   const linha: Record<string, unknown> = {
     ...lido.data,
     organization_id: authz.org.orgId,
@@ -148,10 +128,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     organizationId: authz.org.orgId,
     resourceType: e.tabela,
     // ⚠️ Cast por `unknown`: `lib/database.types.ts` ainda não conhece estas
-    // três tabelas, porque ele é gerado a partir de um banco que já tem a
-    // migration aplicada — e ela nasce neste mesmo PR. Regenerar os tipos é o
-    // passo seguinte ao merge, e aí estes casts saem. Registrado aqui para não
-    // virar `any` esquecido.
+    // três tabelas, porque ele é gerado a partir de um banco que já tem a …
     resourceId: (data as unknown as { id: string }).id,
     requestId,
     metadata: { tipo: e.tipo, nome: lido.data.name },

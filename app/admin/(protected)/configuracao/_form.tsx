@@ -16,14 +16,7 @@ interface Grupo {
   titulo: string;
   resumo: string;
   linhas: LinhaDaTela[];
-  /**
-   * Para onde foi o que NÃO está aqui.
-   *
-   * A chave do serviço externo de e-mail saiu desta tela para `/admin/email`
-   * (DEC-009). Sem este ponteiro, quem procurar por ela aqui — onde ela esteve —
-   * conclui que ela sumiu, e "sumiu" é o que o operador entende por "não dá
-   * mais para configurar". O ponteiro é o custo de ter mudado o lugar.
-   */
+  /** Para onde foi o que NÃO está aqui. */
   ponteiro?: { href: string; texto: string };
 }
 
@@ -65,11 +58,7 @@ function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idi
         onClick={() => setAberto((v) => !v)}
         aria-expanded={aberto}
         // `py-1.5` não é estética: sem ele o alvo de toque fica abaixo de 24px de
-        // altura e vira difícil de acertar no celular. Medido pela própria
-        // bateria E2E (`getBoundingClientRect`), que reprovou 9 destes botões.
-        // `inline-flex` porque um `<button>` inline não aplica padding vertical
-        // na caixa — o padding sai, a ALTURA não muda, e a medição continua
-        // reprovando com o CSS "corrigido".
+        // altura e vira difícil de acertar no celular.
         className="inline-flex items-center py-1.5 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-foreground"
       >
         {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Can't be changed here")}

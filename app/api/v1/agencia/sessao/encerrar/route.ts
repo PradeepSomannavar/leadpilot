@@ -23,8 +23,7 @@ export async function POST() {
     });
   const store = await cookies();
   // O contexto positivo também precisa cair antes da volta à agência. A
-  // invalidação por usuário atravessa os runtimes da rota e da página; a chave
-  // da sessão fecha a entrada específica quando ela estiver disponível.
+  // invalidação por usuário atravessa os runtimes da rota e da página;
   invalidarUsuario(user.id);
   const sessaoAtual = sessaoDosCookies(store.getAll());
   if (sessaoAtual) invalidarSessao(sessaoAtual.chave);

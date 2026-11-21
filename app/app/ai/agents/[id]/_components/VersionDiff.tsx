@@ -1,13 +1,5 @@
 "use client";
-/**
- * VersionDiff — diff side-by-side de duas versions (S-13.12).
- *
- * Implementação intencionalmente simples (sem `react-diff-viewer`):
- *   - Tools: pills added/removed.
- *   - Provider/model/limits: lista de mudanças key→A/B.
- *   - System prompt: diff naive linha-a-linha (LCS via dynamic programming
- *     pequeno) com marcadores `+`/`-`/` `.
- */
+/** VersionDiff — diff side-by-side de duas versions (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -138,8 +130,7 @@ export function VersionDiff({ versionA, versionB }: Props) {
           <p className="text-xs text-muted-foreground">{t("No changes.")}</p>
         ) : (
           // `overflow-x-auto` isolado: campos como `channel_session_id`
-          // (uuid, monoespaçado) em 3 colunas passavam da largura de um
-          // celular pequeno sem isso.
+          // (uuid, monoespaçado) em 3 colunas passavam da largura de um …
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>

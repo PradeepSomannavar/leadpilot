@@ -1,21 +1,4 @@
-/**
- * ESTORNAR a comanda.
- *
- * Estorno não é o desfazer de cancelar: cancelar vale para comanda ABERTA, que
- * ainda não virou nada; estornar vale para a FINALIZADA, que já virou
- * lançamento, comissão e ponto. Por isso são duas operações e não um botão com
- * dois sentidos.
- *
- * E estorno **nunca apaga**. `fn_estornar_comanda` insere o contra-lançamento e
- * deixa o original intacto — ele está pago, e o trigger `fn_lancamento_pago_e_
- * imutavel` recusaria a alteração de qualquer forma. A comissão vira
- * `reversed`, e não some, porque ela existiu e alguém pode já ter sido pago por
- * ela.
- *
- * ⚠️ Exige `manager`, um degrau acima de finalizar. Desfazer dinheiro que já
- * entrou é decisão de quem responde pelo caixa, não de quem opera o balcão — e
- * quem impõe isso é a própria função, no banco.
- */
+/** ESTORNAR a comanda. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -57,8 +40,7 @@ function traduzirErro(mensagem: string): { code: string; status: number; texto: 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -100,16 +82,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (!desfecho.ja_estornada) {
     // ⚠️ O MOTIVO NÃO ENTRA NO AUDIT. Ele é texto livre de até 500 caracteres
-    // que uma pessoa escreve sobre outra ("estornado porque a paciente passou
-    // mal com o procedimento"), e `lib/audit` grava `metadata` cru em
-    // `api_audit_log` — tabela de retenção longa que a cascata de anonimização
-    // da LGPD não alcança, porque nenhum papel tem GRANT de UPDATE/DELETE nela,
-    // nem `service_role`. Anonimizar o titular redigiria `sales.reverse_reason`
-    // e deixaria a mesma frase viva aqui, para sempre.
-    //
-    // O motivo continua GUARDADO onde a LGPD chega: `fn_estornar_comanda` o
-    // grava em `sales.reverse_reason`. O audit só precisa provar que houve
-    // motivo — que é o que a obrigatoriedade do campo existe para garantir.
+    // que uma pessoa escreve sobre outra ("estornado porque a paciente passou …
     await audit({
       action: "comanda.estornada",
       resourceType: "sale",

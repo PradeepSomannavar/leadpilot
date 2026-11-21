@@ -1,12 +1,4 @@
-/**
- * O CRON DA COBRANÇA DO REVENDEDOR (spec §8): de hora em hora, pelo scheduler.
- *
- * Uma hora basta: a reativação vem pelo aviso do provedor, em segundos, e a
- * régua conta em dias. Chave desligada → sai sem auditar. Rodada que mudou
- * alguma coisa → uma linha `cobranca.rodada` com as contagens; rodada vazia, ou
- * só com leituras que falharam, não audita (cron-audita-so-quando-ha-efeito).
- * A empresa parada é filtrada na régua (`ehOperante` em lib/cobranca).
- */
+/** O CRON DA COBRANÇA DO REVENDEDOR (spec §8): de hora em hora, pelo scheduler. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

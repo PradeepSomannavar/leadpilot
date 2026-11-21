@@ -3,30 +3,6 @@
 /**
  * AS CATEGORIAS DE PERDA DO FUNIL (#4437) — o cadastro que a tela de Funis
  * edita: acrescentar, renomear e esconder.
- *
- * ─── Por que isto existe ────────────────────────────────────────────────────
- *
- * A lista era do PRODUTO (`CATEGORIAS_DE_PERDA`: Cliente, Concorrência, Mérito,
- * Nós, Ausência), fixa no código. Uma clínica não perde por "Concorrência" e uma
- * loja precisa de "Risco"; e quem tinha uma categoria fora da lista — o
- * "Possível fraude" com "Risco", gravado à mão antes desta tela existir — via a
- * categoria sumir no primeiro rename, porque o menu só oferecia a lista fixa
- * somada à categoria atual daquele motivo.
- *
- * ─── As três operações, e o que cada uma NÃO faz ───────────────────────────
- *
- * - ACRESCENTAR só põe o nome na lista. Nada é atribuído automaticamente: quem
- *   decide qual motivo é de qual categoria é o menu de cada motivo.
- * - RENOMEAR troca o nome e o pai reescreve a categoria dos motivos que usavam
- *   o nome antigo (`aoRenomear`). Sem isso, renomear a categoria órfãva todos os
- *   motivos que apontavam para ela — o mesmo defeito do rename de motivo, um
- *   nível acima.
- * - ESCONDER é remover da lista, e SÓ isso. O `categoria` gravado no motivo não
- *   é tocado: quem já era "Mérito" continua agrupado como "Mérito" no relatório
- *   e continua vendo "Mérito" no próprio menu. O que muda é que a categoria
- *   deixa de ser oferecida aos OUTROS motivos — que é o que "não uso" significa.
- *   Por isso o contador "em uso" aparece na linha: esconder uma categoria em uso
- *   é decisão com consequência visível, não um clique silencioso.
  */
 import { useState } from "react";
 
@@ -84,8 +60,7 @@ export function CategoriasDePerda({
 
   /**
    * Renomear confirma no blur/Enter, não a cada tecla: a cada tecla o nome
-   * antigo deixaria de existir no meio da edição e os motivos perderiam o
-   * vínculo por um instante — e um save no meio da digitação gravaria o órfão.
+   * antigo deixaria de existir no meio da edição e os motivos perderiam o …
    */
   const confirmarRenome = (de: string) => {
     const para = nomeLimpo(rascunhos[de] ?? de);

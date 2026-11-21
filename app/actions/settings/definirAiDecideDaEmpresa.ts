@@ -1,20 +1,6 @@
 "use server";
 
-/**
- * Liga e desliga o passo `ai_decide` para a EMPRESA INTEIRA (#2367).
- *
- * O que a chave decide e o default (LIGADO) estão em
- * `lib/automation/ai-decide-da-org.ts`; aqui só a gravação.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirVendaPeloCanal`: pelo client de sessão, o UPDATE de um admin de
- * tenant em `organizations` casa ZERO linhas e devolve sucesso. O id vem de
- * `resolveActiveOrg`, nunca de argumento.
- *
- * `settings` é jsonb compartilhado: ler, mesclar nos DOIS níveis e gravar
- * preserva o que não é nosso — um `update({ settings: { automacoes } })`
- * ingênuo apagaria `branding`, `conversions` e o resto em silêncio.
- */
+/** Liga e desliga o passo `ai_decide` para a EMPRESA INTEIRA (#2367). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

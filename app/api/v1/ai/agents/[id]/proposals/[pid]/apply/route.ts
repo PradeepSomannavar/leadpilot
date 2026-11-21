@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * Épico Operação Visível (F3) — POST: aplica uma proposta do flywheel como
- * versão NOVA do agente via publish-por-ponteiro (o clique É o gate humano).
- * Idempotência: proposta já aplicada → 409 (applied_at, migration 0053).
+ * versão NOVA do agente via publish-por-ponteiro (o clique É o gate humano). …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

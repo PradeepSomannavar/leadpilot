@@ -20,15 +20,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * A frase de cada opção que exige assinatura (#2316).
- *
- * Literal e no arquivo, e não montada com `opcao`: a chave do dicionário de i18n
- * é o TEXTO em português. Uma frase interpolada existiria só neste ponto do
- * código e a varredura de tradução não a veria — a tela em espanhol mostraria
- * português, e `i18n-espanhol-cobre-a-tela` só acusaria se alguém compusesse a
- * string em JSX.
- */
+/** A frase de cada opção que exige assinatura (#2316). */
 const FRASE_DA_OPCAO_SEM_ASSINATURA = {
   ai: "Configure the source signature before authorizing AI. To remove the signature, first turn off AI authorization.",
   update_lead:
@@ -78,14 +70,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
   if (!existing) return fail("not_found", t("Source not found."), 404, { requestId });
 
-  // ─── A página, o token e a busca são de ADMINISTRADOR (issue #3768) ───────
-  //
   // O resto da fonte (nome, funil, etapa, opções) é do `manager`, como sempre
-  // foi. O que entra aqui é CREDENCIAL e ROTEAMENTO: o token de página lê os
-  // leads da página inteira, ligar a busca é o que faz esta instalação chamar a
-  // Graph API com ele, e a página decide para qual fonte o lead vai. Por isso o
-  // portão é um degrau acima, e só quando o corpo toca um dos três — quem edita
-  // o funil da fonte não precisa ser admin para isso.
+  // foi. O que entra aqui é CREDENCIAL e ROTEAMENTO:
   const tocaCredencialDaPagina =
     parsed.data.meta_page_id !== undefined ||
     parsed.data.meta_page_token !== undefined ||
@@ -96,9 +82,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // As opções que dependem de prova de origem (#2316, #3101) recusam pelo mesmo
-  // lugar — e cada uma com a própria frase: uma mensagem só para todas faria
-  // quem ligou a atualização de card ler "autorizar IA" e procurar o problema
-  // na tela errada.
+  // lugar — e cada uma com a própria frase:
   const opcaoQuePedeAssinatura = opcaoSemAssinatura(existing, parsed.data);
   if (opcaoQuePedeAssinatura) {
     return fail(
@@ -111,17 +95,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   // secret plaintext do input vira secret_encrypted (migration 0041); a coluna
   // em claro não existe mais. `secret: null` remove o segredo da fonte.
-  //
-  // `meta_page_token` segue a MESMA regra (migration 9320): sai do corpo como
-  // texto claro, entra como `meta_page_token_encrypted` pela mesma RPC, e nunca
-  // chega ao UPDATE com o nome do campo do input — um `...restPatch` inocente
-  // tentaria gravar uma coluna que não existe.
   const { secret: patchedSecret, meta_page_token: patchedPageToken, ...restPatch } = parsed.data;
 
   // A BUSCA NÃO LIGA SEM TOKEN. A opção promete buscar as respostas; sem
-  // credencial ela só produziria um `sem_token_da_pagina` por lead. A régua olha
-  // o que vai FICAR gravado: o token que este PATCH traz, ou o que já está na
-  // linha (round-trip da tela que não redigita o token).
+  // credencial ela só produziria um `sem_token_da_pagina` por lead.
   const buscaFicariaLigada = restPatch.meta_lead_retrieval ?? (existing.meta_lead_retrieval === true);
   const tokenFicariaGravado =
     patchedPageToken === undefined
@@ -138,12 +115,8 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  // ─── A PÁGINA DA FONTE É A QUE O TOKEN LÊ ──────────────────────────────────
-  //
   // O lead é roteado pela página (rota `webhooks/meta-lead-ads`), então uma
-  // página declarada sem prova mandaria para esta fonte os avisos de quem é dono
-  // de verdade. A regra: página gravada só com token gravado, e sempre a mesma
-  // que o token lê (`/me`). Página em branco com token novo = a página do token.
+  // página declarada sem prova mandaria para esta fonte os avisos de quem é dono …
   const tokenMuda = patchedPageToken !== undefined;
   const paginaMuda = restPatch.meta_page_id !== undefined;
   if (tokenMuda || paginaMuda) {
@@ -190,9 +163,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       );
     }
   }
-  // A autoria vai junto de TODA escrita, pelo mesmo helper que o agente usa: a
-  // tela precisa distinguir o que ela mesma mudou do que o assistente mudou, e
-  // duas contas de "quem mexeu" divergiriam no primeiro ajuste (migration 0101).
+  // A autoria vai junto de TODA escrita, pelo mesmo helper que o agente usa:
   const patch: Record<string, unknown> = {
     ...restPatch,
     updated_at: new Date().toISOString(),
@@ -236,10 +207,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
   }
 
-  // A página, o token e a busca só mudam pelo cliente do SERVIDOR: o gatilho
-  // `trg_fonte_do_lead_ads_so_pelo_servidor` (migration 9320) recusa essas três
-  // colunas pela sessão, para que a conferência acima não se contorne pelo
-  // PostgREST. O filtro de organização abaixo é o da sessão já resolvida.
+  // A página, o token e a busca só mudam pelo cliente do SERVIDOR:
   const escritor = tocaCredencialDaPagina ? createAdminClient() : supabase;
   const { data: updated, error: updErr } = await escritor
     .from("webhook_sources")
@@ -250,9 +218,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .single();
   if (updErr) {
     // Página já reivindicada por outra fonte (`uniq_webhook_sources_meta_page`,
-    // migration 9320). É 409 e não 500: a outra fonte pode ser de OUTRA
-    // organização, então a resposta não diz qual — dizer seria vazar a existência
-    // de outra empresa na instalação.
+    // migration 9320). É 409 e não 500:
     if (updErr.code === "23505" && restPatch.meta_page_id !== undefined && restPatch.meta_page_id !== null) {
       return fail(
         "conflict",

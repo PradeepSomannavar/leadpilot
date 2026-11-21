@@ -1,71 +1,4 @@
-/**
- * channel-pause-scheduler — a janela de manutenção pausa sozinha e RETOMA sozinha.
- *
- * ─── O defeito (issue #2388) ────────────────────────────────────────────────
- *
- * A pausa de conexão existe só como ação manual imediata: um clique em
- * `metadata.disabled` pela Central (RPC da 0545) e ninguém volta para desfazer.
- * Para uma janela de manutenção isso é "alguém acorda às 3h para clicar" — ou o
- * número fica pausado até segunda ordem, e a entrega é gravada e some da inbox
- * em silêncio.
- *
- * ─── Por que esta rota, e não um campo na outra ──────────────────────────────
- *
- * A janela é UM registro (`channel_schedules`), não um estado embutido na
- * conexão: pausa-se um canal ou a organização inteira, a janela tem autor,
- * horário, estado e a lista do que ela mesma pausou. A escrita é a MESMA da
- * pausa manual — `fn_definir_pausa_de_canal`, a peça da qual
- * `fn_definir_canal_desativado` delega — então não existe estado paralelo nem
- * segunda forma de desligar: uma só chave (`disabled`) escreve nos dois caminhos.
- *
- * ─── A régua de quem volta (critério 3) ──────────────────────────────────────
- *
- * No fim da janela, quem volta é SÓ o que ESTA agenda pausou:
- * `canalElegivelParaRetomada` exige `disabled_by = 'schedule'` e
- * `disabled_schedule_id = id da agenda`. Quem o operador pausou com a janela
- * aberta (ou antes dela) fica pausado — a mão do humano não é sobrescrita pelo
- * relógio. Ausência de origem (chave anterior) também não elegibiliza: o
- * desconhecido não é retomado às cegas.
- *
- * Janelas sobrepostas no mesmo canal: a que abre com o canal já pausado não
- * toma posse dele, então o fim da primeira NÃO o religa enquanto outra janela
- * aberta o cobrir — passa a posse a ela (`janelaQueHerdaAPausa`), e é o fim
- * da última que retoma.
- *
- * ─── O aviso da Central acompanha (#2389) ───────────────────────────────────
- *
- * Pausar e retomar daqui chama `sincronizarAvisoDePausa`, como a pausa manual:
- * o aviso "canal pausado" abre quando a janela pausa e fecha quando ela
- * retoma. Na passagem de posse entre janelas nada muda no canal, e o aviso
- * fica como está.
- *
- * ─── Mensagem nenhuma se perde durante a pausa (critério 1) ──────────────────
- *
- * Pausar aqui É o `disabled` de hoje: o webhook de entrada do canal continua gravando
- * mensagem de entrada na inbox e ela volta à fila na retomada (a lei do #2318 —
- * "nada do que foi recebido se perde por causa da pausa" — é a mesma). Nesta
- * rota não existe nenhuma chamada de rede, muito menos parar/retomar sessão de
- * transporte: ela toca banco e mais nada.
- *
- * ─── Relógio injetado, idempotência e concorrência (critério 2) ──────────────
- *
- * `aplicarAgendas(db, agora)` recebe o instante de quem chama (a rota passa
- * `new Date()`; o teste passa instantes fixos — nunca `sleep`). Cada transição
- * de estado é um `update` filtrado pelo status esperado (claim): duas batidas
- * simultâneas (cron + `curl` à mão, duas instâncias) não aplicam duas vezes —
- * só uma "ganha" a linha.
- *
- * ─── Janela que passou inteira (critério 4) ──────────────────────────────────
- *
- * Se o cron caiu a janela toda, o próximo acorde NÃO pausa para o passado:
- * `acaoDaAgenda` devolve `expirada`, a rota só encerra a linha (recuperando o
- * que tenha ficado pausado numa falha parcial) e o relatório diz quantas foram.
- *
- * ─── Organização parada (cerca `cron-respeita-org-operante`) ─────────────────
- *
- * Suspensa não gasta nem fala: `idsDeOrgsParadas` é filtro real e não
- * "não deu erro" — o passe é filtrar, contar e seguir.
- */
+/** channel-pause-scheduler — a janela de manutenção pausa sozinha e RETOMA sozinha. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -94,8 +27,7 @@ export const dynamic = "force-dynamic";
 const LIMITE_AGENDAS = 200;
 /**
  * Teto de canais alcançados por batida no escopo "toda a organização". Passar
- * disso é declarado, não esquecido: a agenda deixa de ser aplicada por completo
- * e a batida seguinte tenta o resto (quem já foi pausado não é pausado de novo).
+ * disso é declarado, não esquecido:
  */
 const LIMITE_CANAIS = 1000;
 
@@ -123,12 +55,7 @@ type AgendaDaTabela = AgendaDePausa & {
 
 type CanalAlvo = { id: string; metadata: unknown };
 
-/**
- * Quem a Central nomeia como autor da pausa/retomada programada. O aviso
- * "canal pausado" (#2389) nasce e morre pela MESMA chave `disabled` que este
- * cron escreve — se ele não sincronizasse, a pausa da madrugada ficaria
- * invisível para quem não agendou, e a retomada deixaria o aviso aberto.
- */
+/** Quem a Central nomeia como autor da pausa/retomada programada. */
 const AUTOR_DA_JANELA = "the scheduled maintenance window";
 
 async function canaisDaAgenda(db: SupabaseClient, agenda: AgendaDaTabela): Promise<CanalAlvo[]> {
@@ -145,9 +72,7 @@ async function canaisDaAgenda(db: SupabaseClient, agenda: AgendaDaTabela): Promi
 
 /**
  * Claim: só escreve quem ainda enxerga o status esperado. `false` = outra
- * batida chegou primeiro (não é erro, é corrida perdida com honestidade).
- * Erro de banco LANÇA — quem chama decide (a rota responde 500 e o cron tenta
- * na batida seguinte; nada aqui finge sucesso em silêncio).
+ * batida chegou primeiro (não é erro, é corrida perdida com honestidade). …
  */
 async function marcar(
   db: SupabaseClient,
@@ -183,8 +108,7 @@ async function pausarAgenda(
 
   for (const canal of canais) {
     // Só quem está LIGADO: quem já está pausado (à mão ou por outra janela)
-    // não muda de dono — é por isso que a agenda não toma posse de uma pausa
-    // manual anterior (critério 3).
+    // não muda de dono — é por isso que a agenda não toma posse de uma pausa …
     if (!canalElegivelParaPausa(canal.metadata)) continue;
     const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
       p_org: agenda.organization_id,
@@ -229,8 +153,7 @@ async function pausarAgenda(
   }
 
   // Batida que não pausou nada não ocupa linha na trilha — cerca
-  // `cron-audita-so-quando-ha-efeito`: um cron de minuto em minuto que audita
-  // sempre grava ~43.200 linhas/mês numa instalação parada.
+  // `cron-audita-so-quando-ha-efeito`:
   if (trilha.length > 0) {
     for (const rastro of trilha) void audit(rastro);
   }
@@ -309,9 +232,7 @@ async function retomarAgenda(
 
 /**
  * Uma batida inteira. `agora` é INJETADO: o cron passa `new Date()`, o teste
- * passa instantes fixos — a fronteira do fim de janela é provada sem dormir.
- * Qualquer erro de leitura/escrita LANÇA (a rota vira 500 e o cron tenta de
- * novo); nada é engolido com `catch` silencioso.
+ * passa instantes fixos — a fronteira do fim de janela é provada sem dormir. …
  */
 export async function aplicarAgendas(
   db: SupabaseClient,
@@ -401,14 +322,7 @@ export async function aplicarAgendas(
   return resumo;
 }
 
-/**
- * A batida COM o aviso da Central (critério 6 da #2388).
- *
- * Envolve `aplicarAgendas` e sincroniza o aviso do agendador: falha vira aviso
- * (o motivo vai para o log); batida inteira fecha o aviso de uma falha anterior (o laço de
- * retorno, DoD 13). O erro da batida CONTINUA subindo — a rota responde 500 e o
- * cron tenta de novo; o aviso é acessório e nunca engole o incidente.
- */
+/** A batida COM o aviso da Central (critério 6 da #2388). */
 export async function aplicarAgendasEavisar(
   db: SupabaseClient,
   agora: Date,
@@ -434,11 +348,7 @@ export async function aplicarAgendasEavisar(
   }
 }
 
-/**
- * Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` lê o AST e reprova se divergir:
- * passo novo aqui embaixo NÃO roda numa instalação sem janela começada.
- */
+/** Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo. */
 const PASSOS_DEPOIS_DO_PORTAO = ["const db", "try"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
@@ -450,12 +360,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // #3694 (crédito: @webtecnica): sem janela viva (nada `scheduled`/`running`
-  // que já tenha começado), a batida saía vazia 120 de 120 vezes. O sinal do
-  // piso ocioso é a MESMA condição de `aplicarAgendas` — inclusive
-  // `starts_at <= now()`, porque a rodada nunca lê a janela que ainda vai
-  // começar. Batida com falha deixa a janela viva (não vira `done`), então a
-  // seguinte roda e fecha o aviso do agendador. O custo de perceber a abertura:
-  // até o TTL do retrato (30 s), no máximo um tique.
+  // que já tenha começado), a batida saía vazia 120 de 120 vezes.
   if (await recursoOcioso("pausa_de_canal")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const db = createAdminClient();

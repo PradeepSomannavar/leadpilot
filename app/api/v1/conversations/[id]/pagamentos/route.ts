@@ -1,28 +1,6 @@
 /**
  * POST /api/v1/conversations/[id]/pagamentos — REGISTRAR um recebimento na
  * conversa e entregar o ENDEREÇO DE AVISO dele (issue #3509, degrau 1).
- *
- * ─── O que esta rota NÃO faz ────────────────────────────────────────────────
- *
- * Não gera link, não chama provedor e não envia mensagem. Gerar o link é da
- * conta do dono no aplicativo do meio de pagamento, e enviar é sempre um clique
- * humano. O que a rota faz é criar o recebimento (`pendente`) e devolver a URL
- * que a atendente cola como "URL do Webhook" ao criar o link
- * (`lib/pagamentos/registrar.ts` explica a ordem).
- *
- * ─── O segredo é mostrado UMA vez ───────────────────────────────────────────
- *
- * A URL leva o segredo deste recebimento, e só o hash fica no banco. Repetir o
- * registro cria OUTRO recebimento com outra URL; o anterior fica pendente e
- * ninguém o confirma. Por isso a resposta não é cacheável.
- *
- * ─── Quem pode ──────────────────────────────────────────────────────────────
- *
- * `agent` para cima, com o módulo `link_de_pagamento` ligado (desligado: 404).
- * A organização vem da SESSÃO, nunca do corpo. A conversa é lida com o cliente
- * da REQUISIÇÃO antes de registrar, como em `pause-ai` e `close`: é a policy
- * `conversations_select` que aplica o escopo de visibilidade do atendimento, e
- * conversa que quem pede não enxerga responde 404, igual a id de outra empresa.
  */
 import { randomUUID } from "node:crypto";
 
@@ -62,8 +40,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   const { id: conversationId } = await ctx.params;
 
   // O acompanhamento administrativo é LEITURA por desenho: registrar pagamento
-  // em nome do cliente durante um suporte é escrita, e a guarda de efeito vem
-  // antes de qualquer service role (não substitui o RBAC abaixo).
+  // em nome do cliente durante um suporte é escrita, e a guarda de efeito vem …
   const suporte = await requireSupportWrite();
   if (suporte) return suporte;
 
@@ -102,8 +79,7 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   }
 
   // Client da REQUISIÇÃO, nunca admin: o registro só acontece numa conversa que
-  // quem pede enxerga. O `registrarRecebimento` lê de novo com o admin para
-  // achar o contato; esta leitura é a que decide se pode.
+  // quem pede enxerga.
   const supabase = await createClient();
   const { data: visivel, error: erroDaLeitura } = await supabase
     .from("conversations")

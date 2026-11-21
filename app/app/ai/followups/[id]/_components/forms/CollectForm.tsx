@@ -25,15 +25,7 @@ import type { ConfigOf } from "./shared";
 
 /**
  * Pergunta de um fluxo de ATENDIMENTO (nó `collect`). O nó não envia nada: ele
- * declara o CAMPO que precisa ser preenchido. Por padrão o valor entra em
- * `contacts.custom_fields` (chave = `key`) e, quando todos os obrigatórios estão
- * preenchidos, o fluxo conclui; com o destino no NEGÓCIO (#3363) ele entra em
- * `crm_leads.custom_fields` do card aberto — o que o card da tela e os campos
- * obrigatórios da etapa do funil leem — e cada negócio responde por si.
- *
- * Mesma regra dos demais formulários: o campo só grava no nó vivo quando o
- * candidato passa no schema — senão erro inline e o canvas mantém o último
- * válido.
+ * declara o CAMPO que precisa ser preenchido.
  */
 export function CollectForm({
   config,

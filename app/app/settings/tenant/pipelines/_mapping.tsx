@@ -26,20 +26,6 @@ import { useT } from "@/hooks/i18n/useT";
 /**
  * Onde o dono do negócio diz ao agente para onde levar o card em cada momento do
  * atendimento.
- *
- * ⚠️ A TELA INVERTE O BANCO, DE PROPÓSITO. `crm_stages.agent_stage_hint` guarda
- * etapa → passo; aqui é uma linha por PASSO, na ordem em que o cliente avança,
- * escolhendo a etapa. É o modelo mental de quem configura ("quando o agente
- * qualificar, mova para…") e torna impossível pedir dois destinos para o mesmo
- * passo — o formulário não tem como expressar isso.
- *
- * ⚠️ O ÍNDICE ÚNICO DO BANCO VIRA AUSÊNCIA, NÃO ERRO. Etapa já escolhida por
- * outro passo simplesmente não aparece nas demais listas; o mesmo vale para a
- * coerência com ganho/perda (CHECK da 0084). A recusa da API continua existindo
- * para a tela desatualizada — mas o caminho normal nunca a alcança.
- *
- * ⚠️ «NÃO MOVER» É ESCOLHA, NÃO PENDÊNCIA (migration 0084, com todas as letras).
- * Nada nesta tela marca esse estado como erro, incompleto ou faltando.
  */
 
 /** Sentinela do «não mover»: o Radix Select proíbe item com valor vazio. */
@@ -50,9 +36,7 @@ export const ancoraDoMapeamento = (pipelineId: string) => `mapeamento-${pipeline
 
 /**
  * Quando cada passo acontece, em linguagem de quem atende — não é uma segunda
- * tradução do nome (esse vem inteiro de `ROTULO_DO_PASSO`, fonte única), é a
- * explicação que responde "e quando é isso?" sem obrigar o dono da clínica a
- * adivinhar o vocabulário de CRM.
+ * tradução do nome (esse vem inteiro de `ROTULO_DO_PASSO`, fonte única), é a …
  */
 const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
   new: "the person just reached out and no one has replied yet",
@@ -64,15 +48,7 @@ const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
   lost: "the person gave up or stopped responding",
 } as const;
 
-/**
- * As etapas que este passo pode receber — a regra da API escrita como ausência.
- *
- * Três filtros, e cada um evita um erro DIFERENTE que o banco devolveria:
- *  • etapa já escolhida por outro passo → índice único `uniq_crm_stages_pipeline_hint`;
- *  • «Ganho»/«Perdido» só em etapa de fechamento/perda → CHECK da 0084;
- *  • os outros cinco passos NUNCA em etapa de fechamento/perda → o mesmo CHECK,
- *    no sentido inverso (uma etapa de ganho só pode representar «Ganho»).
- */
+/** As etapas que este passo pode receber — a regra da API escrita como ausência. */
 function serveParaOPasso(passo: LeadStage, etapa: EtapaDoFunil): boolean {
   if (passo === "won") return etapa.is_won;
   if (passo === "lost") return etapa.is_lost;
@@ -95,16 +71,6 @@ export function opcoesDoPasso(
 /**
  * Por que a lista está vazia — lista vazia muda é o pior desfecho possível:
  * o usuário conclui que a tela está quebrada.
- *
- * ⚠️ "JÁ ESTÃO EM USO" É UMA AFIRMAÇÃO, e só pode ser feita depois de conferir
- * que existe alguma etapa que serviria. Num funil só com ganho e perda, os cinco
- * passos comuns não têm nenhuma candidata — mandar "libere uma delas" ali seria
- * pedir para liberar uma etapa que não existe. Por isso o primeiro teste é
- * SEMPRE "existe candidata?", e só o segundo é sobre ocupação.
- *
- * As duas causas pedem respostas opostas: a ausência de etapa é fato sobre o
- * funil (e conserta-se na seção de ETAPAS, logo acima — hoje ela existe), a
- * ocupação é reversível aqui mesmo.
  */
 export function motivoDaListaVazia(
   passo: LeadStage,
@@ -136,27 +102,12 @@ export function motivoDaListaVazia(
 /**
  * A lacuna se conserta na seção de ETAPAS, e não aqui — é quando vale mostrar o
  * link para lá.
- *
- * Definida pela MESMA condição de `motivoDaListaVazia` (a negação do primeiro
- * ramo, sobre o mesmo `serveParaOPasso`) de propósito: um segundo critério para
- * decidir a mesma coisa acabaria mandando o usuário para a seção errada. O teste
- * de coerência entre as duas está em `_mapping.test.tsx`.
  */
 export function conserteNasEtapas(passo: LeadStage, etapas: EtapaDoFunil[]): boolean {
   return !etapas.some((e) => serveParaOPasso(passo, e));
 }
 
-/**
- * ⚠️ NEM TODA MENSAGEM DO SERVIDOR É TEXTO DE TELA.
- *
- * As recusas de REGRA (409/422) foram escritas em português, citam o nome da
- * etapa e ensinam o que fazer — vão inteiras para o usuário, e é para isso que
- * a camada pura existe. O MESMO canal, porém, carrega frase de infraestrutura:
- * «Permissão insuficiente. Requer role >= manager» (a palavra "role" na tela do
- * dono de clínica) e, nos 500, texto cru do Postgres em inglês — exatamente o
- * que o docblock de `agent-mapping.ts` diz existir para evitar. Imprimir tudo
- * verbatim traz de volta pela porta dos fundos o que a Task 1 fechou.
- */
+/** ⚠️ NEM TODA MENSAGEM DO SERVIDOR É TEXTO DE TELA. */
 export function mensagemDeErro(
   e: unknown,
   t: (texto: string) => string = (texto) => texto,
@@ -191,11 +142,7 @@ export function AgentMappingSection({
   const ultimaLeitura = useRef(0);
 
   // ⚠️ TODA LEITURA NOVA DO SERVIDOR SUBSTITUI O RASCUNHO — inclusive a releitura
-  // que o erro dispara. É o que impede o usuário de reenviar sobre um funil que
-  // mudou embaixo dele: sem isto, o segundo envio grava por cima da decisão de
-  // outra pessoa e ninguém fica sabendo. `dataUpdatedAt` e não a referência de
-  // `data`: o react-query preserva a referência quando o conteúdo volta igual, e
-  // aí o rascunho velho sobreviveria justamente ao caso que motivou a releitura.
+  // que o erro dispara.
   const { data, dataUpdatedAt } = consulta;
   useEffect(() => {
     if (!data || dataUpdatedAt === ultimaLeitura.current) return;
@@ -236,8 +183,7 @@ export function AgentMappingSection({
     // corpo parcial com 422.
     salvar.mutate(rascunho, {
       // Sucesso em toast, igual ao resto da tela (e do app). O ERRO fica inline
-      // e persistente de propósito: ele explica por que as escolhas na frente do
-      // usuário mudaram sozinhas, e um toast some antes de ele ler.
+      // e persistente de propósito:
       onSuccess: () => toast.success(t("Choices saved.")),
       onError: (e) => setErro(mensagemDeErro(e, t)),
     });
@@ -266,8 +212,7 @@ export function AgentMappingSection({
         {LEAD_STAGES.map((passo) => {
           const opcoes = opcoesDoPasso(passo, etapas, rascunho);
           // A etapa já escolhida some das opções DOS OUTROS passos, nunca das
-          // suas — por isso lista vazia implica escolha nenhuma, e o Select
-          // nunca fica com um valor sem rótulo.
+          // suas — por isso lista vazia implica escolha nenhuma, e o Select …
           const escolhida = rascunho[passo];
           return (
             <li

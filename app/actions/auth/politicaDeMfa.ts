@@ -1,18 +1,6 @@
 "use server";
 
-/**
- * LIGAR E DESLIGAR A VERIFICAÇÃO EM DUAS ETAPAS — a da conta e a da empresa.
- *
- * O produto forçava TOTP para todo admin e não oferecia nem um nem outro: não
- * havia como ativar fora do bloqueador de tela cheia (o único ponto de enroll),
- * nem como desativar depois de ativado — `enrollMfa` só apaga fator
- * `unverified`, e os únicos caminhos que removiam um fator verificado eram o
- * código de recuperação e o suporte.
- *
- * Com o cadastro virando opcional, os dois caminhos passam a ser obrigatórios:
- * sem "ativar", a verificação fica INALCANÇÁVEL; sem "desativar", ligá-la é uma
- * porta sem volta.
- */
+/** LIGAR E DESLIGAR A VERIFICAÇÃO EM DUAS ETAPAS — a da conta e a da empresa. */
 import { supportWriteError } from "@/lib/impersonate/support";
 import { revalidatePath } from "next/cache";
 
@@ -45,19 +33,6 @@ export interface AlvoDaPoliticaDeMfa {
 /**
  * A empresa passa a exigir (ou deixa de exigir) a verificação — de QUEM, e com
  * QUANTOS DIAS de carência (#1533).
- *
- * As três chaves novas moram no MESMO `settings.security` jsonb que já guarda
- * `mfa_required`, e o booleano continua sendo escrito junto: `mfa_required` é o
- * que a leitura legada enxerga, e ele tem que continuar dizendo a verdade
- * (`true` = alguém é cobrado). A carência é ancorada por
- * `mfa_policy_changed_at`, que só é gravado AQUI, quando a política muda de
- * verdade — regravar o mesmo valor reiniciaria o prazo de todo mundo sem que
- * ninguém tenha mudado nada.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL. A única policy de
- * escrita em `organizations` é `orgs_write_platform_admin`: pelo client de
- * sessão, o UPDATE de um admin de tenant casa ZERO linhas e devolve sucesso — a
- * tela diria "salvo" sobre nada. O id vem de `resolveActiveOrg`, nunca do corpo.
  */
 export async function definirExigenciaDeMfa(
   alvo: AlvoDaPoliticaDeMfa | boolean,
@@ -71,16 +46,13 @@ export async function definirExigenciaDeMfa(
   if (org.role !== "admin") {
     return { ok: false, erro: "Only an administrator can change this rule." };
   }
-  // Depois do papel: só quem passaria por ele é cobrado pelo segundo fator. A
-  // regra da empresa inteira é escrita tão sensível quanto desligar o próprio
-  // fator — quem TEM fator prova nesta sessão, como nas rotas (`requireRole`).
+  // Depois do papel: só quem passaria por ele é cobrado pelo segundo fator.
   if (await mfaEmDivida()) {
     return { ok: false, erro: "Confirm two-step verification in this session." };
   }
 
   // `boolean` ainda é aceito: é a assinatura antiga desta mesma ação, e a
-  // leitura legada (`mfa_required` sem `min_role`) significa exatamente ele —
-  // `true` vira "só dos administradores".
+  // leitura legada (`mfa_required` sem `min_role`) significa exatamente ele …
   const corpo = typeof alvo === "object" && alvo !== null ? alvo : null;
   if (corpo === null && typeof alvo !== "boolean") return { ok: false, erro: "Invalid minimum role." };
   const minRole = corpo ? papelMinimoValido(corpo.minRole) : alvo === true ? "admin" : "none";
@@ -99,20 +71,17 @@ export async function definirExigenciaDeMfa(
   if (erroLeitura) return { ok: false, erro: "I couldn't read the setting right now." };
 
   // `settings` é jsonb livre e compartilhado (o provedor de IA mora nele): ler,
-  // mesclar e gravar preserva o que não é nosso. Um UPDATE com o objeto montado
-  // do zero apagaria a escolha de IA da instalação.
+  // mesclar e gravar preserva o que não é nosso.
   const settings = (atual?.settings ?? {}) as Record<string, unknown>;
   const security = (settings.security ?? {}) as Record<string, unknown>;
 
   // O valor atual é resolvido como a REGRA resolve: a chave nova, e na falta
-  // dela o booleano legado (ausente = `none`). Sem isto, "não mudou nada" seria
-  // mentira para toda organização que só tem `mfa_required`.
+  // dela o booleano legado (ausente = `none`).
   const cfg = politicaDaEmpresa(settings);
   const papelAtual = cfg.papelMinimo ?? (empresaExigeMfa(settings) ? "admin" : "none");
   if (papelAtual === minRole && cfg.diasDeCarencia === graceDays) {
     // Nada mudou: sem escrita e sem auditoria. Uma linha de audit dizendo que a
-    // política "mudou" para o mesmo valor é ruído que ensina quem lê a desconfiar
-    // do log — e regravar `mfa_policy_changed_at` aqui reiniciaria a carência.
+    // política "mudou" para o mesmo valor é ruído que ensina quem lê a desconfiar …
     return { ok: true };
   }
 
@@ -131,8 +100,7 @@ export async function definirExigenciaDeMfa(
   if (error) return { ok: false, erro: "I couldn't save that change right now." };
 
   // A troca fica auditada com o valor ANTERIOR e o NOVO — o critério de aceite
-  // da issue. O código de ação continua sendo o de sempre (exigida/dispensada),
-  // porque é ele que o painel de auditoria já filtra.
+  // da issue.
   await audit({
     action: minRole !== "none" ? "security.mfa_exigida" : "security.mfa_dispensada",
     actorUserId: user.id,
@@ -153,18 +121,7 @@ export async function definirExigenciaDeMfa(
   return { ok: true };
 }
 
-/**
- * Desliga a verificação da PRÓPRIA conta, removendo os fatores.
- *
- * ⚠️ EXIGE TER PROVADO O FATOR NESTA SESSÃO (`aal2`). Sem isso, uma sessão
- * roubada — que é exatamente o cenário que a verificação em duas etapas existe
- * para conter — desligaria a proteção com um clique. É a mesma razão pela qual
- * trocar senha pede a senha atual.
- *
- * ⚠️ E RECUSA QUANDO A POLÍTICA OBRIGA. Deixar desligar o que a empresa (ou a
- * plataforma) exige devolveria a pessoa ao bloqueador de tela cheia no próximo
- * carregamento — um botão cujo efeito é ser desfeito.
- */
+/** Desliga a verificação da PRÓPRIA conta, removendo os fatores. */
 export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, erro: "Your session expired. Sign in again." };
@@ -196,8 +153,7 @@ export async function desativarMfaDaConta(): Promise<ResultadoDaPolitica> {
       .maybeSingle();
     empresaExige = empresaExigeMfa(data?.settings);
     // A mesma regra nova do gate: com `mfa_required_min_role`, um atendente já
-    // está obrigado, e obrigado não desliga o próprio fator — senão a carência
-    // viraria a janela em que alguém escapa do bloqueio.
+    // está obrigado, e obrigado não desliga o próprio fator — senão a carência …
     papelMinimo = politicaDaEmpresa(data?.settings).papelMinimo;
   }
 

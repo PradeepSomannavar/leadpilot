@@ -2,19 +2,7 @@
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
-/**
- * A tela de execuções de IA.
- *
- * Abre pelo RESUMO, não pela lista. A pergunta que traz alguém aqui é "está
- * tudo bem?", e obrigar a ler cem linhas para descobrir isso é como um painel
- * de log para de ser aberto. A lista completa fica logo abaixo, para quem já
- * sabe o que procura.
- *
- * Cada falha mostra três coisas, nesta ordem: o que o CLIENTE viu acontecer, o
- * que fazer a respeito, e só então a mensagem crua do provedor. A ordem é a
- * decisão de desenho mais importante aqui — invertê-la faz a tela abrir com
- * jargão e devolve ao operador o trabalho de adivinhação que ela veio acabar.
- */
+/** A tela de execuções de IA. */
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -33,8 +21,7 @@ const usd = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "USD",
   // 6 casas porque uma execução isolada custa fração de centavo, e arredondar
-  // mostraria "US$ 0,00" — o zero que não é zero. Com 4, era o caso de TODA
-  // medição do Jev (~US$ 0,000016); o cartão dele já usava 6.
+  // mostraria "US$ 0,00" — o zero que não é zero.
   minimumFractionDigits: 2,
   maximumFractionDigits: 6,
 });
@@ -84,8 +71,6 @@ export function ExecucoesDeIa() {
 
   const carregar = useCallback(async () => {
     // Mesmo tratamento do painel de provedores, e pela mesma razão medida lá:
-    // sem ele, uma resposta não-JSON prende a tela em "Carregando…" sem nada
-    // explicando — a falha muda que estas telas existem para acabar.
     try {
       const busca = new URLSearchParams();
       if (soErros) busca.set("status", "erro");

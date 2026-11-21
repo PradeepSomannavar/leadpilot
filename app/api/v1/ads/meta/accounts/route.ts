@@ -1,20 +1,4 @@
-/**
- * GET /api/v1/ads/meta/accounts — as contas de anúncio que o token alcança.
- *
- * Existe separada de `campaigns` porque responde a uma pergunta de outra
- * frequência: a lista de contas muda quando alguém ganha acesso a um cliente
- * novo (raro), e as métricas mudam o tempo todo. Fundir as duas faria toda
- * atualização da tabela gastar uma terceira chamada de cota para reconfirmar uma
- * lista que não mudou — e a cota é o recurso escasso aqui (a conta sondada está
- * em `development_access`).
- *
- * Piso `manager`: gasto de mídia é dado comercial, do mesmo grau de Evolução da
- * IA e Audit Log, os vizinhos desta tela no grupo Análise. `viewer` — que nesta
- * casa é quem só acompanha o próprio trabalho — não precisa ver orçamento.
- *
- * Org da org ativa (cookie validado), NUNCA do query/body. Read-only ⇒ sem
- * audit, mesma regra de `metrics/attendants`.
- */
+/** GET /api/v1/ads/meta/accounts — as contas de anúncio que o token alcança. */
 import { randomUUID } from "node:crypto";
 
 import { requireRole } from "@/lib/auth/require-role";

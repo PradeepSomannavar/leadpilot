@@ -1,7 +1,6 @@
 /**
  * POST /api/v1/voice/calls/[id]/webrtc — relay puro do SDP entre o navegador
- * e o WaCalls (§4.1 da spec). A MÍDIA em si (ICE/SRTP) não passa por aqui —
- * só a troca inicial de oferta/resposta.
+ * e o WaCalls (§4.1 da spec).
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -18,9 +17,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * `aba` é um identificador aleatório por aba do navegador (`sessionStorage`),
- * sem dado pessoal. Vai para o audit para responder, no banco, "quantas abas
- * abriram áudio nesta ligação?" — a pergunta que o incidente de 2026-09-15 não
- * conseguia responder sem o console de quem ligou.
+ * sem dado pessoal.
  */
 const bodySchema = z.object({
   sdpOffer: z.string().min(1),
@@ -54,9 +51,7 @@ export async function POST(
   if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
   // Trocar SDP é ABRIR O ÁUDIO desta ligação para um navegador. A mesma regra
-  // de quem pode desligar vale, e por um motivo mais forte: sem ela, qualquer
-  // colega da organização ligava o próprio microfone e o próprio alto-falante
-  // na conversa de outra pessoa com um cliente.
+  // de quem pode desligar vale, e por um motivo mais forte:
   if (!podeEncerrar(call, user.id)) {
     return fail(
       "voice_call_not_yours",

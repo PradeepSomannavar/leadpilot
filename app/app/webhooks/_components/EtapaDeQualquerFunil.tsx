@@ -14,15 +14,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * O valor da condição "Etapa de destino" com as etapas de TODOS os funis,
- * agrupadas por funil. Antes a lista vinha só do funil padrão, e quem tinha
- * mais de um funil não conseguia escolher etapa dos outros pela tela.
- *
- * A regra continua gravando só o `stage_id`: ele é único entre funis e o motor
- * compara ids (`lib/automation/conditions.ts`), então nada muda no que é salvo
- * nem no que o motor lê.
- *
- * As etapas vêm do mesmo hook do construtor de follow-up — só as ativas, e com
- * «Etapa · Funil», porque todo funil nasce com «Novo / Ganho / Perdido».
+ * agrupadas por funil.
  */
 export function EtapaDeQualquerFunil({
   value,

@@ -3,17 +3,6 @@
 /**
  * O INTERRUPTOR DA #2593 (item 1 do CR): o telefone de uma ficha SEM número
  * entra sozinho, ou espera uma pessoa.
- *
- * Salva no clique — é uma chave só, sem formulário em volta, e nada de dado é
- * reescrito em nenhum dos dois sentidos (a regra é lida NO ATO, na hora da
- * conversa). Por isso não há diálogo de confirmação, ao contrário do
- * `ClientePelaAgenda`, cuja ligação etiqueta o histórico inteiro de uma vez.
- *
- * ⚠️ O TEXTO DIZ O QUE NÃO ACONTECE, e não é enfeite: quem liga isto precisa
- * saber, ANTES, que (a) a opção não troca o número de quem já tem, (b) não
- * abre os outros campos e (c) o que entrar sozinho fica visível na linha do
- * tempo. Uma frase a menos em cada uma dessas três e o interruptor vira uma
- * aposta sobre o que ele faz.
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

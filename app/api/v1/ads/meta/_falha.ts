@@ -1,19 +1,4 @@
-/**
- * A tradução de uma falha de leitura para uma resposta HTTP.
- *
- * Compartilhada pelas duas rotas de anúncios porque a MESMA falha tem de
- * produzir o MESMO código nas duas — o cliente escolhe a frase da tela pelo
- * `error.code`, e duas rotas discordando sobre o que é "token expirado" faria a
- * mesma causa aparecer com dois textos diferentes.
- *
- * ─── Por que NENHUMA delas devolve 401 ──────────────────────────────────────
- *
- * O token que falhou é o da PLATAFORMA, não a sessão de quem está olhando a
- * tela. Um 401 aqui seria lido pelo interceptor do `apiClient` como "sua sessão
- * caiu" e expulsaria para o login um usuário perfeitamente autenticado, cujo
- * problema real é uma credencial de terceiro guardada em Configurações. O
- * estado errado é do RECURSO, e 422 é o que diz isso.
- */
+/** A tradução de uma falha de leitura para uma resposta HTTP. */
 import { fail, type ApiError } from "@/lib/api/wrappers";
 import type { NextResponse } from "next/server";
 import type { FalhaDeLeitura } from "@/lib/plataformas-de-anuncio/types";
@@ -48,17 +33,6 @@ export function respostaDeFalha(
 
     case "limite_de_chamadas":
       // ⚠️ 422, e NÃO o 429 que a semântica pediria. A razão é local e concreta:
-      // `RETRYABLE_STATUSES` em `lib/api/client.ts` é `{429, 503}`, e o retry
-      // acontece DENTRO do `request()` — antes do react-query, fora do alcance
-      // de qualquer opção do hook. Devolver 429 faria o cliente repetir 3 vezes
-      // com backoff, e cada tentativa gasta 2 chamadas na plataforma (campanhas
-      // + insights). Um rate limit viraria 6 chamadas a mais numa conta que a
-      // sondagem mostrou estar em `development_access` — ou seja, o status
-      // "correto" fundo o próprio problema que ele descreve.
-      //
-      // O significado não se perde: `ApiError` expõe `code`, e é por ele que a
-      // tela escolhe a frase. Se um dia o cliente parar de re-tentar 429 por
-      // conta própria, este é o lugar de voltar atrás.
       return fail(
         "ads_limite_de_chamadas",
         "The platform limited the calls. Wait a few minutes and refresh again.",
@@ -68,8 +42,7 @@ export function respostaDeFalha(
 
     case "campo_invalido":
       // 502 porque a culpa não é de quem pediu: ou é bug nosso, ou a plataforma
-      // removeu um campo da versão que fixamos. Foi o que aconteceu com
-      // `video_3_sec_watched_actions` entre a v21 e a v22.
+      // removeu um campo da versão que fixamos.
       return fail(
         "ads_campo_invalido",
         "The platform rejected a field in this query. This is a system issue, not your account's — let whoever maintains the installation know.",
@@ -93,9 +66,7 @@ export function respostaSemConexao(
   { requestId }: Opcoes = {},
 ): NextResponse<ApiError> {
   if (motivo === "cifra_indisponivel") {
-    // Problema de INSTALAÇÃO (a chave mestra não está no ambiente). Mandar
-    // reconectar aqui faria o novo cadastro falhar igual — mesma lição que
-    // `credenciais.ts` documenta para o eixo de conversões.
+    // Problema de INSTALAÇÃO (a chave mestra não está no ambiente).
     return fail(
       "ads_cifra_indisponivel",
       "The installation's encryption key isn't available, so the saved token can't be read. This is a server configuration issue.",

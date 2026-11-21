@@ -1,21 +1,5 @@
 "use server";
-/**
- * Server actions para o editor de agent (Spec 12 §3 / S-13.11).
- *
- * `saveAgentDraftAction`  — admin. Cria/atualiza version draft.
- *   Estratégia: se já existir uma draft pro agent, PATCH nela (evita explosão
- *   de versões para edits incrementais). Senão, POST cria nova draft com
- *   version_number = max+1.
- *
- * `publishAgentAction`    — admin. Publica via `fn_publish_ai_agent_version`.
- *
- * `createMcpAgentAction`  — admin. Cria agent kind=mcp_agent + v1 draft (rota
- *   POST /api/v1/ai/agents Modo B).
- *
- * Todos os actions devolvem o objeto de resultado simples `{ ok, data?, error?, message? }`
- * porque a UI consome direto. Audit é emitido pelas rotas REST onde aplicável;
- * aqui chamamos os handlers internos para reusar a lógica.
- */
+/** Server actions para o editor de agent (Spec 12 §3 / S-13.11). */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -62,17 +46,9 @@ async function ensureAdmin() {
   return { ok: true as const, authUser, activeOrg };
 }
 
-// ---------------------------------------------------------------------------
 // saveAgentDraftAction
-// ---------------------------------------------------------------------------
 
-/**
- * Grava as colunas de cadastro em `ai_agents` — e só quando alguma mudou.
- *
- * Uma rodada que não mudou nada não é mutação, e auditar todo "Salvar rascunho"
- * encheria `api_audit_log` de linha sem efeito. A comparação é contra a linha
- * lida no mesmo request.
- */
+/** Grava as colunas de cadastro em `ai_agents` — e só quando alguma mudou. */
 async function gravarCadastroDoAgente(
   admin: ReturnType<typeof createAdminClient>,
   args: {
@@ -118,12 +94,7 @@ export async function saveAgentDraftAction(
   payload: unknown,
   /**
    * Nome, descrição e ordem de preferência — as três colunas que moram em
-   * `ai_agents` e que `ai_agent_versions` NÃO tem. Elas viajavam só na criação;
-   * em modo edição, `toVersionPayload` era o único construtor do envio e não as
-   * incluía. A pessoa digitava o nome, via "Rascunho vN salvo.", publicava com
-   * sucesso — e o cartão da lista seguia com o nome antigo, porque nada daquilo
-   * era mentira: tudo se referia à VERSÃO, a única coisa realmente gravada.
-   * (issue #463)
+   * `ai_agents` e que `ai_agent_versions` NÃO tem.
    */
   cadastro?: unknown,
 ): Promise<ActionResult<{ version_id: string; version_number: number }>> {
@@ -141,15 +112,7 @@ export async function saveAgentDraftAction(
     };
   }
   // Validado ANTES de qualquer escrita, junto do resto. Se o cadastro fosse
-  // conferido depois, uma ordem inválida devolveria erro com a versão já
-  // gravada; se fosse GRAVADO antes, um escopo inválido devolveria erro com o
-  // nome já trocado — a lista mostrando o novo e o editor o velho.
-  // `agentMcpPatchSchema` NÃO é a régua da rota REST (essa é `agentPatchSchema`,
-  // em lib/ai/guardrails-schema.ts — mais estrita em name/description). É a régua
-  // do cadastro do editor MCP, a mesma do formulário (AgentForm.tsx) e alinhada de
-  // propósito com `agentMcpCreateSchema`, para criar e editar terem a mesma régua.
-  // A afirmação de equivalência com o REST era falsa e ficou parada aqui até o
-  // achado #532 medir a divergência.
+  // conferido depois, uma ordem inválida devolveria erro com a versão já …
   const cadastroParsed =
     cadastro === undefined ? null : agentMcpPatchSchema.safeParse(cadastro);
   if (cadastroParsed && !cadastroParsed.success) {
@@ -171,8 +134,7 @@ export async function saveAgentDraftAction(
   if (agent.archived_at) return { ok: false, error: "agent_archived" };
 
   // O escopo aponta para coisas que EXISTEM nesta organização. Marcar um
-  // material apagado (ou de outra organização) produz uma configuração muda: a
-  // tela mostra a marcação, o assistente não acha nada, e ninguém vê erro.
+  // material apagado (ou de outra organização) produz uma configuração
   const escopo = await validarEscopoDaVersao(admin, activeOrg.orgId, {
     provider: v.provider,
     pipeline_ids: v.pipeline_ids,
@@ -186,28 +148,7 @@ export async function saveAgentDraftAction(
   }
 
   // Em QUAL rascunho esta escrita cai — pela MESMA régua que a tela usa para
-  // decidir qual versão abrir (`escolherVersoesDaTela`, chamada em `page.tsx`).
-  // Uma segunda régua aqui é o defeito, não uma economia de consulta.
-  //
-  // Era "o rascunho de maior version_number, sem perguntar se ainda vale", e as
-  // duas respostas divergiam no rascunho SUPERADO — o rascunho ANTERIOR à
-  // publicada, estado que `revertToVersionAction` cria toda vez que alguém com
-  // trabalho em andamento reverte pelo Histórico. Medido com [v5 draft, v6
-  // publicada]: a tela responde `draft = null` (e chama a v5 de
-  // `draftObsoleto`), o servidor respondia `draft = v5`. Dois estragos de uma
-  // vez:
-  //
-  //   1. O trabalho ia para uma versão que a tela não reabre e o botão não
-  //      publica (`props.draft` é nulo enquanto o rascunho for superado). Aviso
-  //      verde "Rascunho v5 salvo.", recarrega, e a tela volta a mostrar a v6 —
-  //      o mesmo desfecho do defeito que o PR #502 consertou, por outra porta.
-  //   2. O rascunho superado é um RETRATO. A tela promete "ele continua no
-  //      Histórico" (`AgentForm.tsx`, `title` do badge) e o `VersionHistory` o
-  //      lista. Regravá-lo trocava o conteúdo daquela linha por um texto que
-  //      ninguém rascunhou ali, sem erro e sem volta — e o gatilho
-  //      `fn_ai_agent_version_content_immutable` não pega este caso, porque ele
-  //      congela conteúdo de `status <> 'draft'` e o rascunho superado ainda é
-  //      `draft`.
+  // decidir qual versão abrir (`escolherVersoesDaTela`, chamada em `page.tsx`). …
   const { data: versoes } = await admin
     .from("ai_agent_versions")
     .select("id, version_number, status")
@@ -218,15 +159,7 @@ export async function saveAgentDraftAction(
   const { draft: existingDraft } = escolherVersoesDaTela(
     versoes ?? [],
     // MEDIDA, não palpite. O ponteiro é o que o motor executa (`agent-config.ts`
-    // faz `join … on v.id = a.published_version_id`); `status = 'published'` é
-    // rótulo, e os dois já divergem em produção. `?? null` é obrigatório e não
-    // enfeite: no schema a coluna é `uuid` NULL sem default (procure por
-    // `"published_version_id" "uuid"` em `supabase/baseline.sql`; a FK é `on
-    // delete set null`), então `null` é o dado "não há publicada" —
-    // enquanto `undefined` faria a régua cair no palpite. Medido com [v8
-    // published, v7 draft, v6 published] e ponteiro em v6: pela medida o
-    // rascunho vigente é a v7; pelo palpite não há rascunho vigente nenhum, e
-    // cada salvamento nasceria uma versão nova.
+    // faz `join … on v.id = a.published_version_id`);
     agent.published_version_id ?? null,
   );
 
@@ -272,10 +205,7 @@ export async function saveAgentDraftAction(
       // gravou: um toast verde genérico aqui reproduz o defeito com outra cara.
       if ("erro" in r) {
         if (ehNomeDeAgenteRepetido(r.doBanco)) {
-          // O rascunho FOI salvo — o que não entrou foi o nome do cadastro. Dizer
-          // só "já existe um agente com esse nome" faria a pessoa achar que
-          // perdeu o trabalho; dizer só "o cadastro não" mandaria procurar
-          // defeito onde há um nome para trocar.
+          // O rascunho FOI salvo — o que não entrou foi o nome do cadastro.
           return {
             ok: false,
             error: CODIGO_NOME_DE_AGENTE_EM_USO,
@@ -403,9 +333,7 @@ export async function saveAgentDraftAction(
   return { ok: false, error: "internal_error", message: "Versioning conflict." };
 }
 
-// ---------------------------------------------------------------------------
 // publishAgentAction
-// ---------------------------------------------------------------------------
 
 export async function publishAgentAction(
   agentId: string,
@@ -458,11 +386,7 @@ export async function publishAgentAction(
       organization_id: activeOrg.orgId,
       event_type: "ai_agent.published",
       // `entity_kind` é NOT NULL sem default (`baseline.sql`): sem esta linha o
-      // insert viola a constraint e o evento de publicação NUNCA é gravado. E o
-      // insert é `void` + `.then()`, então a violação cai num `console.error`
-      // que ninguém lê — o Sistema Vivo perde o registro em silêncio. Visto no
-      // log do CI de hoje: `null value in column "entity_kind" ... violates
-      // not-null constraint`.
+      // insert viola a constraint e o evento de publicação NUNCA é gravado.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,
@@ -493,14 +417,7 @@ export async function publishAgentAction(
   };
 }
 
-// ---------------------------------------------------------------------------
 // revertToVersionAction
-// ---------------------------------------------------------------------------
-//
-// Cria uma nova draft idêntica a `versionId` e a publica imediatamente. O
-// fluxo é: clone → INSERT draft v(max+1) → publishAgentVersion. Audit
-// `ai_agent.reverted` registra a ponta original. Mesma validação de tools do
-// publish original (espelha publish/route.ts).
 
 export async function revertToVersionAction(
   agentId: string,
@@ -629,8 +546,7 @@ export async function revertToVersionAction(
         handoff_keywords: src.handoff_keywords,
         handoff_tool_enabled: src.handoff_tool_enabled,
         // Reverter/duplicar leva a chave junto: voltar para uma versão sem ela
-        // seria publicar uma configuração que nunca existiu (mesma régua de
-        // `pipeline_ids` logo abaixo).
+        // seria publicar uma configuração que nunca existiu (mesma régua de …
         handoff_legal_enabled: src.handoff_legal_enabled,
         // A visão de foto vai junto pela mesma régua (9108).
         image_vision_enabled: src.image_vision_enabled ?? true,
@@ -640,9 +556,7 @@ export async function revertToVersionAction(
         operator_model: src.operator_model,
         operator_tool_ids: src.operator_tool_ids,
         // O revert leva o escopo junto: voltar para uma versão e NÃO voltar a
-        // permissão dela seria publicar uma configuração que nunca existiu.
-        // Vale igual para o acervo: reverter e o assistente esquecer o material
-        // que aquela versão consultava é publicar uma configuração inventada.
+        // permissão dela seria publicar uma configuração que nunca existiu. …
         pipeline_ids: src.pipeline_ids,
         knowledge_source_ids: src.knowledge_source_ids ?? [],
         // As skills vão junto pela mesma régua: reverter e o agente voltar a usar
@@ -703,11 +617,7 @@ export async function revertToVersionAction(
       organization_id: activeOrg.orgId,
       event_type: "ai_agent.published",
       // `entity_kind` é NOT NULL sem default (`baseline.sql`): sem esta linha o
-      // insert viola a constraint e o evento de publicação NUNCA é gravado. E o
-      // insert é `void` + `.then()`, então a violação cai num `console.error`
-      // que ninguém lê — o Sistema Vivo perde o registro em silêncio. Visto no
-      // log do CI de hoje: `null value in column "entity_kind" ... violates
-      // not-null constraint`.
+      // insert viola a constraint e o evento de publicação NUNCA é gravado.
       entity_kind: "ai_agent",
       payload: {
         agent_id: result.agent_id,
@@ -747,9 +657,7 @@ export async function revertToVersionAction(
   };
 }
 
-// ---------------------------------------------------------------------------
 // createMcpAgentAction (página /ai/agents/new)
-// ---------------------------------------------------------------------------
 
 export async function createMcpAgentAction(
   payload: unknown,
@@ -792,10 +700,7 @@ export async function createMcpAgentAction(
 
   if (agentErr || !agentRow) {
     // Nome repetido na organização (#3952): o índice `ai_agents_name_unique` é
-    // `(organization_id, name)`. A tela marca o campo de nome com a frase, então
-    // a Action devolve o CÓDIGO e não a mensagem: quem traduz é o cliente, que
-    // sabe o idioma de quem está logado (`useT`), e o toast genérico não é o
-    // lugar de um erro que mora num campo.
+    // `(organization_id, name)`.
     if (ehNomeDeAgenteRepetido(agentErr)) {
       return { ok: false, error: CODIGO_NOME_DE_AGENTE_EM_USO };
     }
@@ -833,8 +738,7 @@ export async function createMcpAgentAction(
     voz_enabled: v.voz_enabled,
     voz_quando: v.voz_quando,
     // O corpo ACEITAVA estes cinco e o INSERT os descartava: criar o assistente
-    // pela tela com papel Operador, escopo de funil ou material marcado produzia
-    // uma versão com tudo no default do banco — desligado e vazio.
+    // pela tela com papel Operador, escopo de funil ou material marcado produzia …
     operator_enabled: v.operator_enabled,
     operator_model: v.operator_model,
     operator_tool_ids: v.operator_tool_ids,

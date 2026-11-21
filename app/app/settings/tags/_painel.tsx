@@ -2,42 +2,7 @@
 
 /**
  * O painel da tela de Tags: a lista do vocabulário com o PESO de cada etiqueta e
- * as operações — renomear, juntar, excluir (issue #852, fatia S4) e a cor
- * (issue #1271, fatia S6).
- *
- * ── Por que cada linha abre com os números, e não com o botão ───────────────
- *
- * A pergunta que traz o operador até aqui é "posso mexer nesta?". A resposta é o
- * número: quantos contatos, leads e conversas carregam a etiqueta, e quantas
- * regras de agente ainda escrevem esse nome. A coluna de regras é a que a lista
- * de conversas nunca mostrava — foi ela que deixou a grafia antiga voltar depois
- * da "arrumação".
- *
- * ── Por que excluir pede confirmação e renomear não ─────────────────────────
- *
- * Renomear é reversível: o nome novo aparece na lista e dá para voltar. Excluir
- * tira a etiqueta de todos os registros da organização e não existe desfazer —
- * então a confirmação diz exatamente o que sai, com o número na frente. As
- * regras `add_tag` e `remove_tag` NÃO são apagadas pela exclusão (decisão de outra
- * tela, com o runbook do agente na mão); o aviso informa quantas continuam citando.
- *
- * ── Por que a cor mora NESTA tela, e não numa tela de aparência ─────────────
- *
- * Cor de etiqueta parece cosmético e não é: é a informação que faz o operador
- * achar "reclamação" numa fila de duzentas conversas antes de ler o texto, e é a
- * que denuncia a duplicata que a contagem de uso não mostra ("orçamento" e
- * "orçamento novo" em dois tons do mesmo verde). O lugar de decidir isso é a
- * tela que já responde "onde esta etiqueta está usada" — não um painel de tema,
- * porque quem escolhe a cor aqui é quem arruma o vocabulário.
- *
- * ── Por que os tons têm NOME, e a fileira não é um seletor de cor ───────────
- *
- * A fileira oferece oito tons medidos (`PALETA_DE_ETIQUETAS`), não um seletor
- * livre: seletor livre recria em cada instalação o problema que esta tela veio
- * consertar. Cada tom tem nome porque cor não é o único jeito de escolher —
- * quem não distingue matiz (ou está com o brilho no mínimo) escolhe por
- * "Âmbar"/"Roxo", e o leitor de tela anuncia o mesmo. É a régua de redundância
- * não-cromática que o design system já usa nos estados.
+ * as operações — renomear, juntar, excluir (issue #852, fatia S4) e a cor …
  */
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,38 +21,17 @@ import { traduzir } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { AcaoDeVocabulario, LinhaDeVocabulario } from "@/lib/schemas/tags";
 
-/**
- * O TETO DA LISTA, e por que ele é declarado aqui.
- *
- * `fn_vocabulario_de_tags` termina em `limit 500` (migration 0264). A rota
- * devolve `meta.total = tags.length`, que é o tamanho da PÁGINA e não o total —
- * então nem o `meta` denuncia o corte. Sem esta linha, numa organização com mais
- * de 500 etiquetas distintas a que o operador veio arrumar podia simplesmente
- * não estar na tela, nem na lista de destinos do "juntar", sem nada dizendo que
- * faltava alguma. Lista truncada em silêncio lê como lista completa.
- *
- * O número vive nos DOIS arquivos e é vigiado por
- * `tests/unit/tags-vocabulario.test.ts` ("o teto da tela é o mesmo `limit` do
- * SQL"), que lê o `limit` da migration e esta constante: mudar um sem o outro
- * reprova.
- */
+/** O TETO DA LISTA, e por que ele é declarado aqui. */
 const TETO_DA_LISTA = 500;
 
 /**
  * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/cor-da-etiqueta` desde a
- * #2718 — junto da paleta, que o seletor de criação também usa. O teste
- * `tests/unit/tags-cor-de-etiqueta.test.ts` cobra que o mapa tenha
- * EXATAMENTE as chaves de `PALETA_DE_ETIQUETAS`.
+ * #2718 — junto da paleta, que o seletor de criação também usa.
  */
 
 /**
  * ONDE O NOME DE UMA ETIQUETA ESTÁ EM CACHE no cliente — e por isso precisa ser
- * relido depois de renomear, juntar ou excluir. Prefixos: invalidar `["contact"]`
- * alcança `["contact", id]` e as sub-chaves. `invalidarCoresDasEtiquetas` sozinho
- * repintava o MAPA de cores, mas a lista, o cartão e o editor do Inbox seguiam com
- * o nome antigo (cinza, já sem verbete de cor) por até 30 s, e o filtro de
- * etiquetas oferecia o nome morto por até 5 min (`staleTime` dos vocabulários).
- * Medido na prova de tela do #2784.
+ * relido depois de renomear, juntar ou excluir. Prefixos:
  */
 export const CHAVES_COM_NOME_DE_ETIQUETA = [
   ["conversations"],
@@ -127,23 +71,10 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
     [tags, alvo],
   );
 
-  /**
-   * O nome digitado já É uma etiqueta desta organização (issue #2801).
-   *
-   * Nesse caso `renomear` não renomeia: ele junta as duas entradas numa só, e
-   * o que sobra de cor/descrição é decidido pelo vocabulário, não por quem
-   * digitou. A tela avisa ANTES do clique — o marcador `juntou` da resposta
-   * só chega depois, quando já não há o que desfazer. Mesma régua visual do
-   * aviso de `excluir`: uma frase que diz o que vai acontecer, não um "tem
-   * certeza?".
-   *
-   * Compara com `destinos`, que já exclui a própria etiqueta: mudar só a caixa
-   * ("cliente" → "Cliente") é renome, não junção.
-   */
+  /** O nome digitado já É uma etiqueta desta organização (issue #2801). */
   const nomeDigitado = destino.trim().toLowerCase();
   // #2855 — com a lista paginada, o nome pode estar em OUTRA página: pergunta ao
-  // servidor pela mesma busca da tela (curado + em uso + regras). Serve ao aviso
-  // de renomear (#2801) e à junção, que só aceita destino que existe.
+  // servidor pela mesma busca da tela (curado + em uso + regras).
   const { data: achadasNoServidor } = useQuery({
     queryKey: ["tags-vocabulario-busca", nomeDigitado],
     enabled: paginado && nomeDigitado.length > 0 && (acao === "renomear" || acao === "juntar"),
@@ -173,10 +104,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
     setAcao(qual);
     setDestino("");
     // A cor já vem do servidor (`linha.cor`): a fileira abre com a escolha atual
-    // marcada. Sem isso, abrir a cor de uma etiqueta que JÁ tem uma faria parecer
-    // que ela não tem nenhuma, e "Confirmar" apagaria o que estava lá. Lida pela
-    // normalização porque `linha.cor` vem crua do SQL: uma etiqueta com o tom
-    // antigo da #2373 abre com o tom novo marcado.
+    // marcada.
     setCor(qual === "definir_cor" ? normalizarCorDeEtiqueta(linha.cor) : null);
   }
 
@@ -188,8 +116,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // `cor` só viaja na ação que fala dela: o servidor recusa o campo nas
-        // outras (`cor_invalida_para_acao`), e mandar sempre faria a tela
-        // depender de o servidor ignorar o que não pediu.
+        // outras (`cor_invalida_para_acao`), e mandar sempre faria a tela …
         body: JSON.stringify({
           acao,
           tag: alvo.tag,
@@ -207,14 +134,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       }
       const dados = corpo?.data ?? {};
       // TODA ação mexe no verbete de cor, não só `definir_cor`. `renomear` move
-      // o nome na MESMA escrita em que o verbete de cor vai junto (a 0336 faz o
-      // `jsonb_set` só em `{tag}`), `juntar` junta dois verbetes e `excluir`
-      // tira o de baixo — e é o MAPA do provider que pinta a lista de
-      // conversas, o funil, os filtros e os editores do Inbox. Invalidar só na
-      // cor era o que deixava o chip novo CINZO depois de um rename, por até 5
-      // minutos (o `staleTime`), até alguém dar F5: "renomear descolora"
-      // (#2771). O dado já estava certo no banco; quem não acompanhava era a
-      // tela.
+      // o nome na MESMA escrita em que o verbete de cor vai junto (a 0336 faz o …
       invalidarCoresDasEtiquetas(queryClient);
       if (acao === "definir_cor") {
         toast.success(t("Tag color updated."));
@@ -229,16 +149,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         Number(dados.contatos ?? 0) + Number(dados.leads ?? 0) + Number(dados.conversas ?? 0);
       if (dados.juntou === true) {
         // ⚠️ O AVISO DE JUNÇÃO (issue #2801). Renomear para um nome que já
-        // existia JUNTAVA as duas etiquetas e respondia como renome simples:
-        // a frase de sucesso abaixo era indistinguível da de um rename que não
-        // juntou nada, e o operador só descobria depois, na lista. O marcador
-        // vem do BANCO — é ali que se sabe se o destino já existia como
-        // entrada do vocabulário; a tela só tem a lista que ela mesma leu, e o
-        // caso interessante é justamente o que já vinha como duas linhas.
-        //
-        // `toast.warning` e não `toast.success`: a operação foi concluída, mas
-        // ela fez ALGO A MAIS do que o botão prometia, e isso não pode sair
-        // com o mesmo tom de um renome normal.
+        // existia JUNTAVA as duas etiquetas e respondia como renome simples …
         toast.warning(
           `${t("Tag merged into")} ${destino} — ${t("the two tags became one.")}`,
         );
@@ -247,9 +158,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
         return;
       }
       // ⚠️ O DADO ENTRA FORA DO `t()`. `traduzir()` casa a string EXATA, então
-      // uma frase montada em runtime nunca casa chave nenhuma —
-      // a frase sai em português para quem escolheu espanhol, e o guarda de i18n
-      // não acusa (ele só registra literal sem substituição).
+      // uma frase montada em runtime nunca casa chave nenhuma …
       toast.success(
         acao === "excluir"
           ? `${t("Tag removed from")} ${alterados} ${t("record(s).")}`
@@ -259,9 +168,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
       router.refresh();
     } catch {
       // Sem este ramo, uma falha de REDE (app reiniciando, conexão caída) não
-      // dizia nada: o botão voltava de "Aplicando..." para "Confirmar", que lê
-      // como "nada aconteceu" — enquanto a operação pode ter sido aplicada no
-      // servidor. O caminho de erro do SERVIDOR já era tratado acima.
+      // dizia nada:
       toast.error(
         t("Couldn't reach the server. Reload the page and check before trying again."),
       );
@@ -311,9 +218,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                     <ChipDeEtiqueta tag={linha.tag} cor={linha.cor} />
                     {!linha.no_vocabulario && (
                       // Em uso e fora do vocabulário curado: existe em algum
-                      // registro sem passar por nenhuma tela de cadastro. Dar cor
-                      // (o botão ao lado) traz a etiqueta para o vocabulário —
-                      // escolher como ela aparece É curá-la.
+                      // registro sem passar por nenhuma tela de cadastro.
                       <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         {t("in use, outside the vocabulary")}
                       </span>
@@ -434,9 +339,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
                     type="button"
                     onClick={() => setCor(tom)}
                     aria-pressed={cor === tom}
-                    // O nome do tom é o rótulo acessível; a cor é reforço. Quem
-                    // escolhe por "Âmbar" e quem escolhe pelo círculo chegam ao
-                    // mesmo lugar.
+                    // O nome do tom é o rótulo acessível; a cor é reforço.
                     aria-label={t(NOME_DO_TOM[tom] ?? tom)}
                     title={tom}
                     className={cn(
@@ -477,12 +380,7 @@ export function PainelDeTags({ tags, idioma, paginado = false }: { tags: LinhaDe
               />
               {destinoJaExiste && (
                 // O AVISO ANTES DO CLIQUE (issue #2801). Renomear para um nome
-                // que já existe não renomeia: junta as duas etiquetas numa só,
-                // e a cor/descrição que sobra é decidida pelo vocabulário. O
-                // `juntou` da resposta só chega DEPOIS, quando já não há o que
-                // desfazer — então quem lê este aviso ainda pode escolher
-                // "Juntar" de propósito, ou outro nome. Mesma régua visual do
-                // aviso de `excluir` abaixo: a frase diz o que vai acontecer.
+                // que já existe não renomeia:
                 <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   {t(
                     "This name already exists in the vocabulary — confirming will merge the two tags into one.",

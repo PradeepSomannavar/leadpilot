@@ -63,8 +63,7 @@ export function PersonDetailClient({ id }: { id: string }) {
   }, [load]);
 
   // Mesmos pisos das rotas (issue #3198): ligar telefone é `agent`
-  // (PATCH contacts/:id/person); ligar empresa é `agent` (POST company-people, migration 9370);
-  // desligar segue `manager` (DELETE company-people e a RLS de company_people).
+  // (PATCH contacts/:id/person);
   const souAdminDaPlataforma = Boolean(user.is_platform_admin && !user.support);
   const podeLigarContato =
     souAdminDaPlataforma || Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
@@ -113,8 +112,7 @@ export function PersonDetailClient({ id }: { id: string }) {
 
   /**
    * Telefone ou e-mail que ainda não existe: abre "Novo contato" com o que foi
-   * digitado e o e-mail da pessoa (quando nenhum contato dela o usa), para o
-   * contato nascer com os dois de uma vez.
+   * digitado e o e-mail da pessoa (quando nenhum contato dela o usa), para o …
    */
   function abrirNovoContato(texto: string) {
     const dado = telefoneOuEmail(texto);

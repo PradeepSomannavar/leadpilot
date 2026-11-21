@@ -1,12 +1,4 @@
-/**
- * POST /api/v1/campaigns/preview — quantos, quem, e quem fica de fora.
- *
- * Não grava nada. Usa as MESMAS funções da preparação (`preverAudiencia` chama a
- * mesma consulta e a mesma classificação): prévia que mede por outro caminho é
- * prévia que mente, e a mentira só aparece depois do envio.
- *
- * É POST porque o filtro é um objeto — não porque muda alguma coisa.
- */
+/** POST /api/v1/campaigns/preview — quantos, quem, e quem fica de fora. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -25,10 +17,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Guarda de suporte num handler que NÃO escreve: o gate
-  // `tests/unit/suporte-cobertura-de-efeitos.test.ts` mede por MÉTODO, não por
-  // efeito, e a exceção custaria mais que a restrição — uma sessão de suporte
-  // não poder contar a prévia é um incômodo; um POST sem guarda por engano é
-  // escrita em nome de outra pessoa.
+  // `tests/unit/suporte-cobertura-de-efeitos.test.ts` mede por MÉTODO, não por …
   const negado = await requireSupportWrite();
   if (negado) return negado;
 
@@ -46,14 +35,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Admin client com filtro explícito de organização (resolvida do papel, nunca
-  // do corpo): a prévia varre contatos da organização inteira, inclusive os que
-  // o usuário não veria por outro caminho — e é isso que ela precisa contar.
+  // do corpo):
   const admin = createAdminClient();
   try {
     // Com modelo, quem sai por "falta um dado" é decidido pelo MAPA de variáveis
-    // — a mesma conferência de salvar e de preparar. Modelo que ainda não serve
-    // (mapa incompleto) não derruba a prévia: ela conta pelo público, e a tela
-    // já mostra o que falta no mapa.
+    // — a mesma conferência de salvar e de preparar.
     let modelo: ModeloPreparado | undefined;
     if (parsed.data.modelo) {
       const m = parsed.data.modelo;

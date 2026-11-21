@@ -1,33 +1,6 @@
 "use client";
 
-/**
- * A PÁGINA DO NEGÓCIO, DO LADO DO CLIENTE (#4151).
- *
- * ─── O que esta camada faz, e o que ela NÃO faz ─────────────────────────────
- *
- * Ela NÃO desenha o negócio: quem desenha é `LeadDossier` com
- * `variante="pagina"` — os mesmos blocos da gaveta (campos, tarefas, propostas,
- * linha do tempo, conversa, atalhos). Aqui mora só o que o SERVIDOR não pode
- * fazer: reagir a um clique.
- *
- * O que ela faz é o mínimo para o cabeçalho ser vivo como no quadro:
- *
- *  1. listar quem pode ser dono (`ownerNames`) — mesma fonte do quadro;
- *  2. derivar os campos do funil (`camposPorEscopo(camposDoFunil(...))`) — mesma
- *     régua da gaveta, para os campos aparecerem iguais;
- *  3. MOVER a etapa pelo MESMO caminho do quadro (`useMoveCard`), com as mesmas
- *     recusas virando os mesmos diálogos (campos obrigatórios, motivo da perda,
- *     retomada como novo negócio).
- *
- * ─── Por que reler o negócio antes de mover ─────────────────────────────────
- *
- * `.../move` é OCC: manda-se o `updated_at` lido e o servidor recusa com 409 se
- * ele mudou. A página não tem o cache do quadro, então a régua dela é a da
- * leitura do servidor — que envelhece no instante em que alguém edita um campo
- * (inclusive a própria pessoa, no formulário logo abaixo). Ler a linha de novo
- * antes de escrever é o que evita "modificado por outro usuário" para quem
- * acabou de editar. Uma linha, uma vez, por mudança de etapa.
- */
+/** A PÁGINA DO NEGÓCIO, DO LADO DO CLIENTE (#4151). */
 
 import { useCallback, useMemo, useState } from "react";
 
@@ -49,13 +22,7 @@ import { decideMotivoDaPerda } from "@/lib/leads/motivo-da-perda";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
 import type { Lead } from "@/lib/types/leads";
 
-/**
- * A leitura fresca de UMA linha — a régua do `updated_at`.
- *
- * Envelope tolerante como no `fetchBoard` (`{ data }` ou o corpo cru): o
- * `apiClient` já desembrulha em alguns helpers e não em outros, e um `undefined`
- * aqui viraria 409 sem motivo.
- */
+/** A leitura fresca de UMA linha — a régua do `updated_at`. */
 async function lerONegocio(leadId: string): Promise<Lead | null> {
   try {
     const res = await apiClient.get<{ data?: Lead } | Lead>(`/api/v1/leads/${leadId}`);
@@ -82,8 +49,7 @@ export function PaginaDoNegocio({
   voltarHref: string;
 }) {
   // O estado do negócio começa na leitura do servidor e anda com as escritas
-  // desta tela (mover etapa). O formulário de campos grava por conta própria —
-  // a régua dele é lida de novo antes do próximo move (ver acima).
+  // desta tela (mover etapa).
   const [negocio, setNegocio] = useState<Lead>(lead);
 
   const { data: members } = useAssignableMembers(true);
@@ -107,9 +73,7 @@ export function PaginaDoNegocio({
 
   /**
    * O MESMO hook do quadro: recusa por campos obrigatórios abre o diálogo que
-   * coleta e reenvia NA MESMA escrita; `reabertura_cria_novo` abre a retomada.
-   * Sem esta fiação, "mudar a etapa" na página teria um caminho mais pobre que
-   * o do card — e a página existe para trabalhar o negócio, não para vê-lo.
+   * coleta e reenvia NA MESMA escrita;
    */
   const moveCard = useMoveCard(funil.id, {
     onCamposFaltando: setRecusa,
@@ -204,8 +168,7 @@ export function PaginaDoNegocio({
           const args = perda;
           setPerda(null);
           // `onConfirm` (e não `leadId`): a escrita é UMA só — o move com o
-          // motivo dentro, como no quadro. Pela rota `lose` seriam dois
-          // pedidos, e o segundo com a etapa já mudada.
+          // motivo dentro, como no quadro.
           moveCard.mutate(
             { ...args, lostReason },
             {

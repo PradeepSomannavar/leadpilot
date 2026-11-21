@@ -18,52 +18,20 @@ import { TiposDeAgendamentoClient, type TipoRow } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/**
- * TIPOS DE AGENDAMENTO — a configuração que o produto prometia e não tinha.
- *
- * ─── Por que aqui, e não dentro da Agenda ────────────────────────────────
- *
- * O comentário do `lib/navigation/registry.ts` já dizia, antes de esta tela
- * existir: *"Os TIPOS de agendamento e a disponibilidade — que são configuração
- * de verdade — vão para Configurações quando existirem."* A Agenda é onde o dia
- * ACONTECE; aqui é onde ele se configura.
- *
- * ─── O que estava faltando ───────────────────────────────────────────────
- *
- * A `calendar_event_types` tem dez categorias no CHECK, duração, buffers,
- * antecedência mínima, janela de agendamento e local — e não havia como criar ou
- * editar um tipo por lugar nenhum. Toda organização recebia três tipos semeados
- * (`fn_semear_tipos_de_agendamento`) e ficava com eles para sempre; uma clínica
- * que quisesse "Retorno de 15 minutos" não tinha caminho.
- */
+/** TIPOS DE AGENDAMENTO — a configuração que o produto prometia e não tinha. */
 export default async function TiposDeAgendamentoPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`).
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const t = (texto: string) => traduzir(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   // `viewer` vê a lista (é informação de operação: quanto dura uma consulta);
-  // criar e alterar é `manager`, e a rota cobra de novo — a tela esconder não é
-  // autorização, é cortesia.
   const podeEditar =
     (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
 
   const supabase = await createClient();
   // ⚠️ O `error` NÃO é descartável, e descartá-lo já mentiu para quem opera.
-  //
-  // Medido em 2026-09-16: esta consulta pedia `reminder_extra_offsets_minutes`,
-  // coluna que o banco daquela instalação não tinha (migration 0254 nunca
-  // aplicada). O PostgREST recusava a consulta INTEIRA, `data` vinha `null`, e
-  // a tela dizia "Nenhum tipo de agendamento ainda" — com QUATRO tipos ativos
-  // no banco, um deles o "Retirada de pedido" que a API recusava recriar por
-  // duplicidade. Erro de leitura virou afirmação sobre os dados, e as duas
-  // telas passaram a discordar sem que nenhuma estivesse "quebrada" aos olhos
-  // de quem olhava.
-  //
-  // Lista vazia e falha de leitura são fatos diferentes, e a tela tem de
-  // dizer qual dos dois aconteceu.
   const [
     { data: tipos, error: erroTipos },
     { data: pessoas },
@@ -83,8 +51,7 @@ export default async function TiposDeAgendamentoPage() {
       .eq("organization_id", activeOrg.orgId)
       .is("revoked_at", null),
     // A regra "Clientes pela agenda" mora em `organizations.settings.crm`. LER
-    // pela sessão funciona (a policy de leitura é de membro); gravar é só pela
-    // RPC, que a action chama.
+    // pela sessão funciona (a policy de leitura é de membro);
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
     listSelectableChannels(supabase, activeOrg.orgId)
       .then((data) => ({ data, error: null }))
@@ -93,8 +60,6 @@ export default async function TiposDeAgendamentoPage() {
         error: { message: error instanceof Error ? error.message : String(error) },
       })),
     // Os modelos aprovados que o lembrete consegue mandar fora da janela de 24 h.
-    // Falha de leitura é dita como falha (e o seletor fica travado, preservando a
-    // escolha guardada), nunca como "nenhum modelo".
     modelosQueOLembreteEnvia(supabase, activeOrg.orgId)
       .then((data) => ({ data, error: null }))
       .catch((error: unknown) => ({
@@ -144,8 +109,7 @@ export default async function TiposDeAgendamentoPage() {
         podeEditar={podeEditar}
         clientePelaAgendaLigado={clientePelaAgendaLigado(org?.settings)}
         // A OPÇÃO DA AGENDA (migration 0343, issue #978): LIGADA por padrão, e a
-        // régua de "ligado" é a ausência da chave — quem já instalou está no
-        // padrão sem ter nada gravado. Mesma leitura do banco.
+        // régua de "ligado" é a ausência da chave — quem já instalou está no …
         colegasPodemMexerNaAgendaLigado={colegasPodemMexerNaAgendaLigado(org?.settings)}
         // `manager` aqui, e não o `admin` de clientes: esta é regra da AGENDA, a
         // mesma tela dos prazos, e não reescreve dado nenhum. A RPC cobra de novo.

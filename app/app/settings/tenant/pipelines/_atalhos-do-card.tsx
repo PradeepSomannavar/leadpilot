@@ -23,32 +23,7 @@ import {
 } from "@/lib/leads/atalhos-do-card";
 import { Plus, Trash } from "@/lib/ui/icons";
 
-/**
- * O CADASTRO DOS ATALHOS DO CARD (issue #3487) — Configurações › Funis.
- *
- * ─── Por que este arquivo é separado da tela ────────────────────────────────
- *
- * `_client.tsx` já passa de 1.500 linhas; a tela de funis não precisa de mais
- * 120. Aqui ficam só os campos e a marcação do erro; o ESTADO vive no editor do
- * funil, junto dos outros ajustes, porque o "Salvar" é UM só — e um atalho
- * salvo por um botão diferente do resto do formulário é a receita para metade
- * das mudanças ir embora sem ninguém notar.
- *
- * ─── O erro aparece NA LINHA, antes de salvar ───────────────────────────────
- *
- * A regra (`modeloAceito`) é a mesma da gravação e da renderização; aqui ela é
- * aplicada enquanto a pessoa digita. Sem isso o `javascript:` digitado por
- * engano viraria "Erro: validation_failed" no toast — uma frase que não diz
- * qual dos seis campos está errado nem por quê.
- *
- * ─── Por que o `t` entra por PARÂMETRO ─────────────────────────────────────
- *
- * A chave de tradução é o texto em português, e o guarda de espanhol varre o AST
- * procurando `t("…")` com literal. `t(fraseDaRecusa(recusa))` seria uma chave
- * dinâmica — invisível para o guarda e impossível de traduzir sem adivinhar. As
- * frases moram nas funções abaixo, cada uma com o seu literal, do mesmo jeito
- * que `rotuloDoTipo` (`lib/schemas/rotulos-do-campo`) faz na tela de campos.
- */
+/** O CADASTRO DOS ATALHOS DO CARD (issue #3487) — Configurações › Funis. */
 
 type Tradutor = (texto: string) => string;
 
@@ -72,8 +47,7 @@ function fraseDaRecusa(recusa: RecusaDoModelo, t: Tradutor): string {
       return t("The domain must be fixed: use markers only after the first /.");
   }
   // Inalcançável: o switch cobre a união inteira. Existe para o dia em que um
-  // código novo entrar em `RecusaDoModelo` sem frase — aí o TypeScript acusa
-  // aqui, em vez de a tela mostrar `undefined`.
+  // código novo entrar em `RecusaDoModelo` sem frase — aí o TypeScript acusa …
   return "";
 }
 
@@ -113,9 +87,7 @@ export function EditorDeAtalhos({
 
   /**
    * Troca UM campo da linha. O `Patch` é tipado, e não um `keyof AtalhoDoCard`
-   * com valor `string`: o ícone é uma UNIÃO fechada (`IconeDeAtalho`), e passar
-   * o nome do campo + texto solto faria o TypeScript aceitar `icone: "foguete"`
-   * — exatamente o valor que a gravação recusa depois.
+   * com valor `string`:
    */
   function trocar(indice: number, patch: Partial<AtalhoDoCard>) {
     const atual = valor[indice];

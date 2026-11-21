@@ -1,18 +1,4 @@
-/**
- * Marcar uma parcela de honorários como PAGA.
- *
- * DIRC "integrar", não "duplicar": não existe uma tabela de "pagamento" própria do módulo. Pagar
- * cria um `financial_entries` (direction='in', origin='manual' — o CHECK de `financial_entries`
- * não tem valor `'honorarios'`, e adicioná-lo mudaria o caixa NÚCLEO por causa de uma extensão)
- * e liga por `financial_entry_id`; o extrato do caixa já enxerga o dinheiro sem saber de onde veio.
- *
- * ⚠️ ATÔMICO POR RPC (achado da revisão do PR #1578), não três chamadas separadas do
- * PostgREST: ler status, inserir o lançamento e atualizar a parcela em requests distintos
- * deixava uma janela onde dois cliques (ou um retry) na mesma parcela liam "pendente" nos
- * dois e cada um lançava o SEU financial_entries — pagamento em dobro no caixa.
- * `fn_honorarios_parcela_pagar` (migration 0480) faz os três passos numa função com
- * `for update`, o mesmo desenho de `fn_finalizar_comanda`.
- */
+/** Marcar uma parcela de honorários como PAGA. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -73,8 +59,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   /**
    * O efeito. Lança `Recusa` quando a função recusa: o helper de idempotência
-   * propaga sem gravar recibo, e a retentativa com a mesma chave executa de novo
-   * em vez de receber o replay de um pagamento que não aconteceu.
+   * propaga sem gravar recibo, e a retentativa com a mesma chave executa de novo …
    */
   async function pagar(): Promise<ParcelaPaga> {
     const { data, error } = await supabase.rpc("fn_honorarios_parcela_pagar", {
@@ -103,8 +88,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     if (chave === null) return ok(await pagar(), { requestId });
 
     // Com a chave, um retry do MESMO pedido (rede que caiu depois do pagamento)
-    // devolve o recibo gravado em vez de "já paga". O corpo do hash leva a
-    // parcela: a mesma chave numa parcela diferente é conflito, não replay.
+    // devolve o recibo gravado em vez de "já paga".
     const desfecho = await comIdempotencia({
       db: supabase,
       organizationId: orgId,

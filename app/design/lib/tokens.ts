@@ -1,6 +1,5 @@
 // Design tokens for DeskcommCRM showcase.
-// "Soft-tech / calmo" — neutros desaturados (greige/warm-gray), accent não-saturado.
-// 5-Constraint Rule applied: Shape, Color (exact hex), Typography, Motion, Layout.
+// "Soft-tech / calmo" — neutros desaturados (greige/warm-gray), accent não-saturado. …
 
 export type PaletteId = "sage" | "clay" | "mist" | "plum" | "olive";
 export type TypoId = "bricolage-jakarta" | "fraunces-manrope" | "atkinson" | "source-plex";

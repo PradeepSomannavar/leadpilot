@@ -104,8 +104,7 @@ function regraGravadaDe(regra: AutomationRuleRow | null): RegraGravada | null {
     trigger_event: regra.trigger_event,
     trigger_config: regra.trigger_config,
     // As condições vão INTEIRAS: quem decide se o desenho as edita (lista) ou as
-    // preserva (grupo `{any:[…]}`) é o `desenhoDaRegra` (#2727). Achatar aqui
-    // antes era o começo da destruição — a regra voltava como "todas".
+    // preserva (grupo `{any:[…]}`) é o `desenhoDaRegra` (#2727).
     conditions: regra.conditions,
     actions: regra.actions,
   };
@@ -357,9 +356,7 @@ export function CanvasDaAutomacao({ regra }: Props) {
   const ligacao = ligacoes.find((l) => l.id === ligacaoSelecionada) ?? null;
   /**
    * #2727 — a caixa de condições que guarda um grupo do topo (`{any:[…]}`) NÃO
-   * pode ser excluída: `corpoDoDesenho` devolve o grupo por ela, e sem a caixa o
-   * salvar mandaria `[]`, que vale "todas" — a regra passaria a disparar para
-   * todo mundo. O desenho recusa editar e grava o grupo como está.
+   * pode ser excluída:
    */
   const preservadas = desenho.caixas.some((c) => c.data.kind === "condicoes" && Boolean(c.data.grupoPreservado));
   const selecionadoGuardaGrupo =

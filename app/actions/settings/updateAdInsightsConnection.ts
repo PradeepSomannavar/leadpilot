@@ -12,40 +12,7 @@ import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-/**
- * Conectar a conta de anúncios para LER as métricas — pela tela.
- *
- * Irmã de `updateAdPlatformConnection.ts`, que faz o mesmo para o eixo de
- * conversões, e separada dela pelas razões no cabeçalho da migration 0214 (a
- * decisiva: o índice único da 0213 é `(organization_id, platform)` e os dois
- * tokens têm escopos diferentes na plataforma).
- *
- * ─── O que isto fecha (invariante 6 da doutrina de restrição de canal) ──────
- *
- * "Nenhum mecanismo de backend pode depender de estado configurável que não
- * tenha tela para ver, tela para mudar, e caminho visível de falha." As rotas
- * `/api/v1/ads/meta/*` nasceriam violando isso: sem esta ação, a credencial
- * delas só existiria para quem sabe dar INSERT numa tabela.
- *
- * ─── Por que `admin` da ORGANIZAÇÃO ─────────────────────────────────────────
- *
- * Mesmo gate de `updateAdPlatformConnection.ts`, e pelo mesmo motivo: o objeto é
- * a conta de anúncios de um negócio. Numa agência que hospeda dois clientes na
- * mesma VPS, cada um tem a sua, e exigir platform admin faria o dono do próprio
- * tráfego depender de quem hospeda para uma decisão que é dele.
- *
- * O papel é `admin` mesmo o token sendo SÓ DE LEITURA. Ele expõe orçamento,
- * criativo e performance de toda a conta — dado que um concorrente pagaria para
- * ver —, e quem pode LER a tela (`manager`) não precisa poder trocar a
- * credencial que a alimenta.
- *
- * ─── NUNCA em claro ─────────────────────────────────────────────────────────
- *
- * Se `fn_encrypt_oauth` não puder cifrar, o save RECUSA. Cair para texto puro
- * trocaria "não dá para configurar" por "está configurado e desprotegido", e o
- * segundo não tem sintoma. Mesma decisão de `updateGoogleOAuth.ts`,
- * `updateAdPlatformConnection.ts` e `channels/official/route.ts`.
- */
+/** Conectar a conta de anúncios para LER as métricas — pela tela. */
 export type UpdateAdInsightsConnectionResult =
   | { ok: true }
   | {
@@ -64,18 +31,12 @@ export type UpdateAdInsightsConnectionResult =
 const entradaSchema = z.object({
   /**
    * Só `meta_ads` hoje. `google_ads` fica FORA do enum pela mesma razão da
-   * 0204: aceitar o cadastro de uma plataforma sem leitor deixaria o operador
-   * colar um token e esperar uma tabela que nunca carregaria.
+   * 0204:
    */
   platform: z.literal("meta_ads"),
   /**
    * OPCIONAL: permite trocar a conta padrão sem redigitar o token, que a tela
-   * nunca mostra de volta. Vazio = "mantenha o que está gravado", NUNCA
-   * "apague" — mesma regra da 0213, pelo mesmo motivo (um salvamento distraído
-   * não pode derrubar o que já funcionava).
-   *
-   * Na PRIMEIRA conexão ele é obrigatório, e quem garante isso é o handler
-   * abaixo: sem linha gravada, não há o que manter.
+   * nunca mostra de volta.
    */
   access_token: z.string().trim().min(20).max(1000).optional(),
   default_account_id: z
@@ -121,10 +82,7 @@ export async function updateAdInsightsConnection(
     return { ok: false, error: "erro_ao_gravar", details: erroDeLeitura.message };
   }
 
-  // Primeira conexão SEM token é `validation_failed`, não `erro_ao_gravar`: a
-  // coluna é NOT NULL (0214) e o banco recusaria de qualquer jeito, mas com uma
-  // mensagem de constraint que não diz a quem lê a tela o que fazer. O erro
-  // certo é "o token é obrigatório da primeira vez".
+  // Primeira conexão SEM token é `validation_failed`, não `erro_ao_gravar`:
   if (!existente && !parsed.data.access_token) {
     return {
       ok: false,
@@ -152,9 +110,7 @@ export async function updateAdInsightsConnection(
   }
 
   // `upsert` e não `update`: a linha não existe em quem nunca conectou, e um
-  // `update` casaria zero linhas devolvendo SUCESSO — a tela diria "salvo" e
-  // nada seria gravado. Mesmo modo de falha que a #144 mediu em `organizations`.
-  // O `onConflict` é o índice único `(organization_id, platform)` da 0214.
+  // `update` casaria zero linhas devolvendo SUCESSO — a tela diria "salvo" e …
   const { error } = await admin
     .from("ad_insights_connections")
     .upsert(valores, { onConflict: "organization_id,platform" });
@@ -186,15 +142,7 @@ export async function updateAdInsightsConnection(
   return { ok: true };
 }
 
-/**
- * Desconectar — apagar a linha.
- *
- * Não existe "pausar" nesta feature (a 0205 não tem `enabled`, e o porquê está
- * no cabeçalho dela): como nada roda sozinho, um estado "conectado mas
- * desligado" teria a mesma consequência visível de não estar conectado. Então
- * desconectar é apagar, e reconectar é colar o token de novo — o mesmo trabalho
- * que religar daria.
- */
+/** Desconectar — apagar a linha. */
 export async function disconnectAdInsights(): Promise<UpdateAdInsightsConnectionResult> {
   const authUser = await loadAuthUser();
   if (!authUser) return { ok: false, error: "unauthenticated" };

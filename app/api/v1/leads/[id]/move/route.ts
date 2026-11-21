@@ -1,14 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/move
- *
- * Moves a lead within its pipeline (P-01: cross-pipeline moves require clone).
- * Uses Pattern B optimistic concurrency (P-08): client sends `expected_updated_at`,
- * UPDATE filters by it, zero rows affected ⇒ 409 lead_stage_changed_concurrent.
- *
- * Status transitions are driven by trigger `fn_crm_lead_close_on_stage` (P-02);
- * this endpoint NEVER sets `status` directly.
- */
+/** POST /api/v1/leads/[id]/move */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { audit } from "@/lib/audit";
@@ -83,8 +74,7 @@ export async function POST(
   }
 
   // Fetch target stage to validate same pipeline (P-01) — e `is_lost`/`is_won`,
-  // que decidem respectivamente o motivo da perda (#917) e se a escrita
-  // REABRIRIA um negócio encerrado (issue #1538).
+  // que decidem respectivamente o motivo da perda (#917) e se a escrita …
   const { data: stage, error: stageErr } = await supabase
     .from("crm_stages")
     .select("id, pipeline_id, name, is_lost, is_won")
@@ -106,16 +96,8 @@ export async function POST(
     );
   }
 
-  // ── O FUNIL DECIDE SE ESTA ESCRITA REABRIRIA O NEGÓCIO (issue #1538) ───────
-  //
   // O arrasto é UM dos quatro caminhos; os outros três (lote, IA, automação e
-  // MCP) passam pelo `moveLeadHandler`, que faz a MESMA pergunta com a mesma
-  // função. Em `mesmo_registro` — o padrão, e o de todo funil que não declarou
-  // nada — `recusaReabertura` devolve null e nada aqui muda.
-  //
-  // Vem ANTES da régua de campos: o card encerrado não reabre, então perguntar
-  // pelos campos da etapa seria abrir um diálogo para uma escrita que o 409
-  // abaixo recusa de qualquer jeito.
+  // MCP) passam pelo `moveLeadHandler`, que faz a MESMA pergunta com a mesma …
   const settings = await settingsDoFunil(supabase, lead.pipeline_id);
   const recusa = recusaReabertura({
     modo: modoDeReabertura(settings),
@@ -125,39 +107,18 @@ export async function POST(
   });
   if (recusa) {
     // 409 e não 422: o board já trata 409 como "o servidor tem outro estado e
-    // a tela precisa se reconciliar com ele" — e aqui é exatamente isso, o
-    // negócio encerrado que continua encerrado. O `details.use` é o ponteiro
-    // para a porta que resolve, o mesmo formato do 422 do clone.
+    // a tela precisa se reconciliar com ele" — e aqui é exatamente isso, o …
     return fail(recusa.codigo, recusa.mensagem, 409, {
       requestId,
       details: { use: "/api/v1/leads/{id}/retomar", lead_id: leadId },
     });
   }
 
-  // ── A MESMA ETAPA É REORDENAÇÃO, NÃO ENTRADA (CR do mantenedor, #1536) ──────
-  //
   // O card que já está NA coluna de destino não está ENTRANDO nela: arrastar
-  // dentro da própria coluna só troca a posição. A régua abaixo pergunta "este
-  // destino exige campos que o lead não tem?" e, sem esta comparação, respondia
-  // 422 para um movimento que não muda de etapa — na coluna exigente o card
-  // ficava preso sem ninguém conseguir reordená-lo, e com `won_reason_required`
-  // valia para TODO card antigo da coluna Ganho (o `won_reason` nasce `null`,
-  // então reordenar a coluna virava 422).
-  //
-  // Comparado AQUI, antes da régua, e não dentro dela: `campos-exigidos.ts`
-  // continua não sabendo nada sobre "mesma etapa" — quem sabe é esta rota, que
-  // é quem lê `lead.stage_id` ao lado do destino. As regras de vocabulário do
-  // ganho e da perda (#917) SEGUEM valendo: elas decidem sobre VALORES que a
-  // escrita traz, não sobre a entrada em si.
+  // dentro da própria coluna só troca a posição.
   const mesmaEtapa = input.stage_id === lead.stage_id;
 
-  // ── OS CAMPOS OBRIGATÓRIOS (issue #1536) ────────────────────────────────────
-  //
   // A mesma pergunta dos outros cinco caminhos, respondida pela MESMA função:
-  // este destino exige campos que o lead não tem? Decidido ANTES do update, pela
-  // mesma razão da perda abaixo — depois dele só existiria a linha recusada.
-  // `details.faltando` nomeia chave e rótulo de cada campo: é ele que a tela
-  // vira em diálogo (o único caminho onde dá para PREENCHER e tentar de novo).
   const vereditoDeCampos = mesmaEtapa
     ? { faltando: [] }
     : validaCamposExigidos({
@@ -194,11 +155,8 @@ export async function POST(
     }
   }
 
-  // ── O MOTIVO DA PERDA (issue #917) ──────────────────────────────────────────
-  //
   // A etapa de destino é de perda? Então esta escrita fecha o negócio, e o banco
-  // exige o motivo. Decidido ANTES do update, porque depois dele o que existe é a
-  // linha recusada — e a recusa do Postgres chegava ao board como 500.
+  // exige o motivo.
   const veredito = decideMotivoDaPerda({
     etapaDeDestino: stage,
     motivo: input.lost_reason,
@@ -211,16 +169,6 @@ export async function POST(
 
   // OCC update (Pattern B / Spec 09 §7.2). O motivo da perda entra NA MESMA
   // escrita que muda a etapa — nunca numa segunda, que teria janela.
-  //
-  // ── A POSIÇÃO QUANDO NINGUÉM A MANDA (#4151) ──────────────────────────────
-  //
-  // Quem move pela PÁGINA INTEIRA do negócio só conhece a etapa de destino: não
-  // há coluna na tela para escolher o ponto entre dois cards. Posicionar isso no
-  // cliente seria adivinhação — a página não carrega o funil inteiro (é a mesma
-  // leitura que a aba Lista existe para não pagar). Então o servidor lê a PONTA
-  // da etapa de destino e aplica a MESMA régua do `moveLeadHandler` / menu
-  // "Mover para…" (#3461): quem CHEGA entra no topo (min − 1000); a mesma etapa
-  // é reordenação e vai para o fim (max + 1000). Uma regra, um lugar.
   let position = input.position_in_stage;
   if (position === undefined) {
     const mesmaEtapaJa = input.stage_id === lead.stage_id;
@@ -269,9 +217,7 @@ export async function POST(
 
   if (updErr) {
     // Rede de segurança (issue #917): se o banco recusar por motivo da perda mesmo
-    // com a decisão acima, quem está na tela recebe a recusa de negócio. Sem isto,
-    // qualquer caminho novo que escreva `stage_id` sem passar pela decisão volta a
-    // chegar aqui como 500 — que é o defeito, com outro nome.
+    // com a decisão acima, quem está na tela recebe a recusa de negócio.
     const recusa = recusaDeMotivoDaPerdaPeloBanco(updErr, user.idioma);
     if (recusa) return fail(recusa.codigo, recusa.mensagem, 422, { requestId });
     return fail("internal_error", updErr.message, 500, { requestId });
@@ -296,9 +242,7 @@ export async function POST(
   }
 
   // Wave 3 (CORE 2): esta é a rota que o BOARD usa — arrastar o card passa por
-  // aqui, não pelo moveLeadHandler. O emissor é o mesmo dos outros escritores
-  // (lib/leads/activity-emitter), para os quatro caminhos escreverem a mesma
-  // linha na timeline.
+  // aqui, não pelo moveLeadHandler.
   const { data: fromStage } = await supabase
     .from("crm_stages")
     .select("name")
@@ -334,10 +278,7 @@ export async function POST(
   }
 
   // Re-SELECT so trigger-driven status/closed_at changes are reflected — e
-  // DEPOIS da atividade: gravá-la dispara `trg_update_last_activity_at`, que
-  // escreve no lead e troca o `updated_at` de novo. Relido antes, a resposta
-  // levava um `updated_at` já vencido e o próximo arrastar do mesmo card caía
-  // na OCC com 409 "modificado por outro usuário" (issue #916).
+  // DEPOIS da atividade:
   const { data: fresh } = await supabase
     .from("crm_leads")
     .select("*")

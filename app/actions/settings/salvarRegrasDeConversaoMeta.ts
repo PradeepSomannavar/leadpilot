@@ -1,13 +1,6 @@
 "use server";
 
-/**
- * Grava as regras de conversão da Meta por etapa (migration 0524).
- *
- * O par de `salvarRegrasDeConversaoGoogle.ts`, com a mesma regra de ouro: a
- * tela manda a lista INTEIRA das etapas abertas, e a regra que some da lista é
- * DESLIGADA, nunca apagada — a linha guarda o `event_name` que o livro-razão já
- * usa para aquela etapa.
- */
+/** Grava as regras de conversão da Meta por etapa (migration 0524). */
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";

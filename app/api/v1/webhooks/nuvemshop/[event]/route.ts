@@ -1,17 +1,4 @@
-/**
- * POST /api/v1/webhooks/nuvemshop/[event]
- *
- * Catch-all receiver for the 8 mandatory Nuvemshop webhooks. Behavior:
- *  1. Read raw body (for HMAC verification — must NOT be re-stringified).
- *  2. Parse JSON, look up tenant_integrations by store_id (in store_metadata).
- *  3. Verify HMAC SHA256 using the per-tenant webhook_secret_encrypted (=
- *     app client_secret at connect time).
- *  4. Insert webhook_events_log; rely on the partial unique constraint to
- *     deduplicate (provider, organization_id, external_id) for idempotency.
- *  5. Emit a row in event_log via the `emit_event` SQL function. Workers
- *     consume from there — no heavy processing inside the request lifecycle.
- *  6. Always 200 quickly (Nuvemshop disables webhooks after 5 consecutive 5xx).
- */
+/** POST /api/v1/webhooks/nuvemshop/[event] */
 
 import type { NextRequest, NextResponse } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
@@ -147,25 +134,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     console.error("[nuvemshop.webhook] webhook_events_log insert failed", insertErr.message);
   }
 
-  // ── O CATÁLOGO NUNCA CHEGAVA AO ACERVO ────────────────────────────────────
-  //
   // Dois desencontros no mesmo caminho, e cada um sozinho já bastava para o
   // material do agente ficar vazio para sempre:
-  //
-  //  1. NOME. Produto virava `nuvemshop.product_created|updated|deleted` pelo
-  //     mapeamento genérico, e o indexador (`workers/rag-indexer.handler.ts`)
-  //     escuta `nuvemshop.product_synced` — um nome que NINGUÉM emitia. Os
-  //     três nomes de produto também não tinham consumidor nenhum.
-  //  2. CAMPO. `fonteDoEvento` lê `payload.product_id`, e o corpo cru da
-  //     plataforma traz `id`. Mesmo com o nome certo, o evento morreria em
-  //     `evento_sem_product_id`.
-  //
-  // Medido numa instalação real: integração `healthy`, 8 webhooks
-  // assinados, 879 produtos na loja e ZERO no acervo. O modo de falha é mudo —
-  // conexão saudável, auditoria limpa, acervo vazio.
-  //
-  // O nome do evento de produto passa a ser o que o indexador escuta, e o
-  // payload ganha `product_id` normalizado SEM perder o corpo original.
   const ehProduto = event.startsWith("product/");
   // event_type for event_log must match `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
   // Map e.g. "order/created" -> "nuvemshop.order_created".

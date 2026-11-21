@@ -5,20 +5,7 @@ import { emitirConvite } from "@/lib/team/convites";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { lerLimiteDoPlano, mensagemDoLimite } from "@/lib/cobranca/limites";
 import { logger } from "@/lib/logger";
-/**
- * POST /api/v1/team/invite — bulk-invite up to 20 emails.
- *
- * O que viaja no e-mail é um token HMAC stateless (`lib/auth/invite-token.ts`).
- * Quando o service-role está configurado, cada convite também vira uma linha em
- * `team_invites` (migration 0238) — é o que a tela de Equipe lista e o que
- * torna a revogação possível. Reconvidar um e-mail com convite pendente RENOVA
- * a linha. Sem service-role, degrada para só-token (nada some, só não persiste).
- *
- * Se o e-mail já tem membership ATIVA na org, pula com `already_member`.
- *
- * Membership row is created at /accept-invite time (Server Action) — that's
- * also when audit emits `member.accepted`. Here we audit `member.invited`.
- */
+/** POST /api/v1/team/invite — bulk-invite up to 20 emails. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -73,9 +60,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;
   const inviterName = authUser.full_name ?? authUser.email ?? "A colleague";
   // Emails com membership ATIVA na org — para pular o reconvite de quem já é membro.
-  // O schema `auth` NÃO é acessível via PostgREST (erro "Invalid schema: auth"), então
-  // resolvemos email↔usuário pela GoTrue admin API (getUserById) — mesmo padrão de
-  // app/api/v1/team/route.ts. N pequeno (poucos membros por org no perfil BPO).
+  // O schema `auth` NÃO é acessível via PostgREST (erro "Invalid schema:
   const memberEmails = new Set<string>();
   if (admin) {
     const { data: members } = await admin
@@ -85,10 +70,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       .is("revoked_at", null);
 
     // Plano cheio: RECUSA antes do e-mail (spec cobrança §5, D-10; decisão do
-    // dono de 30/09), com a saída na frase. A trava do que já foi convidado
-    // segue no gatilho de assentos, no ACEITE. Convite pendente não conta, e o
-    // provisório do handover também não — a mesma contagem do gatilho. Ler o
-    // limite falhou → segue: falhou a informação, e a trava continua no banco.
+    // dono de 30/09), com a saída na frase.
     const ativos = (members ?? []).filter((m) => !m.provisional_until_handover).length;
     let limite: number | null = null;
     try {

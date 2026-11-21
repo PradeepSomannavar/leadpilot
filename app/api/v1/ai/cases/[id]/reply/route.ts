@@ -4,26 +4,7 @@ import { registrarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-ob
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/cases/:id/reply — a ação do humano sobre um caso aberto
- * (spec 15 §7/§9, Wave 5). Três ações: `resolved` (fecha e repassa ao lead),
- * `need_lead_info` (pede algo ao lead e reabre a re-entrada do agente) e
- * `escalate` (fecha o caso e aciona o handoff humano de verdade).
- *
- * As transições do repositório (`lib/agent-engine/agent/human-cases.ts`) e
- * `enqueueJob`/`performHumanHandoff` rodam sobre `pg.Pool` (mundo do engine),
- * não supabase-js — reusa o singleton lazy `getRequestPool()` criado na Onda
- * 5.1 (mesmo pool do draft-reply). A leitura do caso (404/estado/ids) roda no
- * MESMO pool para não divergir do que as transições veem.
- *
- * ids (conversation_id/contact_id) resolvidos AQUI a partir do caso — nunca do
- * body. O único estado de entrada aceito é `awaiting_human`: qualquer outro
- * (terminal OU aguardando o lead) devolve 409 `invalid_state`, espelhando a
- * precondição das próprias funções de transição (não pisar em estado errado).
- *
- * Transição e efeito andam juntos: `resolved`/`need_lead_info` fecham transição +
- * enqueue no mesmo commit, e `escalate` roda o handoff (idempotente) antes de
- * fechar o caso. As duas escolhas existem pelo mesmo motivo — nenhuma falha no
- * meio pode deixar um caso fora de `awaiting_human` sem o efeito prometido,
- * porque esse estado não tem caminho de volta pela API (viraria 409 eterno).
+ * (spec 15 §7/§9, Wave 5). Três ações:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -152,15 +133,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       serviceBoundary: boundary!,
     });
 
-    // O handoff roda ANTES de fechar o caso, e nesta ordem de propósito: ele é
-    // idempotente (re-executar é no-op) e recebe um pg.Pool próprio, então não
-    // entra na transação abaixo. Se ele falhar, o caso continua `awaiting_human`
-    // e a retentativa se cura sozinha; na ordem inversa sobraria um caso
-    // `escalated` que nunca chegou a humano nenhum — e sem volta pela API.
-    // O contexto de quem assume era SÓ o caso — título, resumo e bloqueio. A
-    // spec 15 já mandava levar o resumo do checkpoint da conversa junto, e o
-    // código nunca o fez: quem recebia a passagem de um caso escalado não via
-    // nada do que a IA tinha conversado com o cliente antes de travar.
+    // O handoff roda ANTES de fechar o caso, e nesta ordem de propósito:
     const briefing = montarBriefingDaPassagem({
       checkpoint: await checkpointDaConversa(pool, org.orgId, contactId),
       motivo: { codigo: "caso_escalado", texto: body },
@@ -200,21 +173,17 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     const escalated = await escalateCase(pool, org.orgId, caseId, user.id, body);
     if (!escalated) {
       // Corrida perdida entre a leitura e o update. O handoff já aconteceu (e é
-      // idempotente), então não mentimos dizendo que escalamos: devolvemos o
-      // conflito para a UI reler o caso.
+      // idempotente), então não mentimos dizendo que escalamos:
       return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
         requestId,
       });
     }
   } else {
     // Transição e enqueue no MESMO commit (mesmo princípio do completeJob do
-    // engine): sem isso, um enqueue que falhasse depois da transição deixaria o
-    // caso fora de `awaiting_human` e sem job — o lead nunca seria avisado e a
-    // API passaria a responder 409, sem caminho de recuperação.
+    // engine):
     const client = await pool.connect();
     // #2506: consulta que estoura o query_timeout rejeita sem destruir o socket
-    // (pg 8.23). Liberado com release() sem erro, este cliente volta ao pool com a
-    // transação antiga aberta e é reemprestado nela. O finally lê desta marcação.
+    // (pg 8.23).
     let erroNaTransacao: Error | undefined;
     let transitioned: boolean;
     try {
@@ -260,13 +229,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok({ status: NEW_STATUS[action] }, { requestId });
 }
 
-/**
- * O checkpoint durável da conversa, para a montagem do briefing.
- *
- * Lido por `pg` porque a rota já tem o pool aberto (o handoff usa o mesmo).
- * Nunca lança: contexto a menos é pior, contexto nenhum é o estado de hoje —
- * mas uma passagem que não acontece porque um `select` falhou é inaceitável.
- */
+/** O checkpoint durável da conversa, para a montagem do briefing. */
 async function checkpointDaConversa(
   pool: ReturnType<typeof getRequestPool>,
   organizationId: string,

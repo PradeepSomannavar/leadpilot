@@ -1,26 +1,6 @@
 "use server";
 
-/**
- * LIGAR E DESLIGAR "CLIENTES PELA AGENDA" — a regra da migration 0262.
- *
- * Com ela ligada, quem tem horário marcado ganha a etiqueta `cliente` e a data
- * de "Cliente desde"; ao ligar, o histórico da organização é classificado na
- * mesma transação. Desligada (o padrão de toda organização), nada acontece.
- *
- * ⚠️ PELO CLIENT DA SESSÃO, E NÃO PELO ADMIN CLIENT — ao contrário de
- * `definirExigenciaDeMfa`. Lá é leitura-mescla-escrita de um booleano; aqui
- * ligar é gravar a chave E reescrever etiquetas de toda a organização, e só o
- * banco dá as duas coisas atômicas e serializadas com os agendamentos em voo.
- * `fn_definir_cliente_pela_agenda` confere papel, suporte e MFA pelo
- * `auth.uid()`, que o admin client não tem. E nunca
- * `.from("organizations").update(...)`: pela sessão de um admin de tenant ele
- * casa ZERO linhas e devolve sucesso.
- *
- * ⚠️ O PAPEL É CONFERIDO TRÊS VEZES, e só a última é autoridade: a tela
- * (esconde), esta action (não chama a RPC à toa) e o corpo da função (decide).
- *
- * O `organization_id` vem de `resolveActiveOrg`, nunca de argumento.
- */
+/** LIGAR E DESLIGAR "CLIENTES PELA AGENDA" — a regra da migration 0262. */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -38,14 +18,7 @@ const resultadoSchema = z.object({
   ganharam_etiqueta: z.number().int().nonnegative(),
   perderam_etiqueta: z.number().int().nonnegative(),
   clientes: z.number().int().nonnegative(),
-  /**
-   * Contatos que TÊM horário e nenhum que conte (todos cancelados ou faltas).
-   * É o que distingue "esta agenda está vazia" de "esta agenda só tem
-   * cancelamento" — sem ele a tela dizia a primeira frase sobre a segunda
-   * organização. `.default(0)` porque a coluna é nova no corpo da RPC: um banco
-   * que ainda não aplicou o apêndice devolve o corpo antigo, e um campo
-   * obrigatório transformaria isso em "Não consegui salvar essa mudança agora".
-   */
+  /** Contatos que TÊM horário e nenhum que conte (todos cancelados ou faltas). */
   com_agendamento_que_nao_conta: z.number().int().nonnegative().default(0),
 });
 
@@ -93,15 +66,7 @@ export async function definirClientePelaAgenda(
       return { ok: false, erro: error.message.includes("mfa_required") ? "mfa" : "sem_permissao" };
     }
     // A ligação espera, na trava da organização, todo agendamento e toda junção
-    // de contatos em voo naquela organização (migration 0262). Três desfechos
-    // dessa espera voltam a transação inteira — nada foi gravado — e tentar de
-    // novo resolve:
-    //   55P03  o prazo de 4s do papel `authenticated` (migration 0243) venceu;
-    //   40P01  o Postgres escolheu esta transação para desfazer um ciclo;
-    //   40001  conflito de serialização.
-    // O 40P01 não é o caminho esperado: a ordem das travas (organização antes do
-    // contato, na fusão e no recálculo) existe para que ele não aconteça, e as
-    // corridas I32/I33 do invariante medem as duas que aconteciam.
+    // de contatos em voo naquela organização (migration 0262).
     if (error.code === "55P03" || error.code === "40P01" || error.code === "40001") {
       return { ok: false, erro: "tente_de_novo" };
     }
@@ -133,8 +98,7 @@ export async function definirClientePelaAgenda(
   }
 
   // O selo de Contatos, a data da ficha e o funil de clientes leem a regra pelo
-  // `ActiveOrg` que o layout monta: sem invalidar o layout, a mudança só
-  // apareceria no próximo recarregamento completo.
+  // `ActiveOrg` que o layout monta:
   revalidatePath("/app", "layout");
   return { ok: true, ...resultado.data };
 }

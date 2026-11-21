@@ -10,17 +10,7 @@ import { useEtapasDoFluxo } from "../EtapasDoFluxo";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 
-/**
- * O nó `move_lead` no canvas (#2065) — "mover lead no funil".
- *
- * Mesma forma do `internal_task`: a paleta, o schema, o publish e o motor já a
- * conhecem; sem esta linha o React Flow renderizaria o fallback cinza, sem
- * rótulo e sem subtítulo.
- *
- * Destino em etapa de perda mostra o motivo escolhido — ou o aviso de que ele
- * falta, no padrão dos outros nós ("sem etapa de destino"): sem motivo o
- * publish recusa, e o aviso é no card que quem monta olha sem abrir nada.
- */
+/** O nó `move_lead` no canvas (#2065) — "mover lead no funil". */
 export function MoveLeadNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();
   const { etapas } = useEtapasDoFluxo();

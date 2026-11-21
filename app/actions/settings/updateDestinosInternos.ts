@@ -22,29 +22,6 @@ export type UpdateDestinosInternosResult =
 /**
  * A lista de endereços internos que ESTA INSTALAÇÃO pode alcançar — decisão
  * 22-d, issue #1004.
- *
- * ── Por que `is_platform_admin`, e não `admin` do tenant ────────────────────
- *
- * O objeto é a rede da máquina, não a configuração de uma empresa. Se o admin
- * de um tenant pudesse escrever aqui, a regra 2 da decisão ("a empresa continua
- * sem poder apontar para dentro sozinha") viraria letra morta por um caminho
- * mais curto que o que ela fecha. Mesmo gate de `updateSignupMode.ts`, que este
- * arquivo espelha.
- *
- * ── Por que a validação é aqui, e não só no módulo ──────────────────────────
- *
- * A leitura já ignora entrada fora do formato, e ignorar é recusar — então o
- * banco sujo não abre a rede. O que ele faz é pior de outro jeito: a tela
- * mostraria `10.1.0.0/artes` salvo e em vigor, e o operador concluiria que
- * autorizou algo. Recusar na escrita é o que faz a tela dizer a verdade.
- *
- * ── Por que auditar ────────────────────────────────────────────────────────
- *
- * "Desde quando este servidor fala com a rede interna?" só tem resposta aqui:
- * a mudança não deixa rastro em nenhuma outra tabela, e não há consumidor de
- * event_log para o tipo (evento sem consumer é o anti-pattern nº 3). A trilha
- * tem consumidor real, que é `/admin/audit`. A linha carrega a lista ANTERIOR
- * e a nova: sem as duas, ela responde "quem mexeu" e não "o que mudou".
  */
 const entradaSchema = z.object({
   /** Uma entrada por linha, como a pessoa digita. Vírgula também separa. */

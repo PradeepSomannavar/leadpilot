@@ -1,18 +1,4 @@
-/**
- * GET /api/v1/ai/skills
- *
- * Skills instaláveis (Fase 2 do épico harness — spec 2026-07-23). Devolve o estado
- * completo pra tela: `installed` (pointers da PRÓPRIA org, com a descrição da versão
- * ativa e `source` derivado de `forked_from_version_id` — 'catalog' quando veio de um
- * install do marketplace, 'manual' quando foi importada via .zip) e `catalog` (skills
- * de PLATAFORMA — organization_id null — que a org ainda NÃO instalou).
- *
- * Nota: isto é a lista do que a org geriu explicitamente, não a resolução completa do
- * runtime (`loadSkills`, que aplica skills de plataforma não-instaladas como fallback
- * global) — uma skill de catálogo já funciona pro agente antes de "instalada" aqui.
- *
- * organization_id vem SEMPRE de requireRole — nunca de query param.
- */
+/** GET /api/v1/ai/skills */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -96,9 +82,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const versionById = new Map(versions.map((v) => [v.id, v]));
 
   // Versão ATUAL de cada skill no catálogo de plataforma, por name. É o alvo do
-  // aviso de versão nova: uma cópia da org estará desatualizada quando o
-  // `forked_from_version_id` (a versão de plataforma de onde ela foi forked)
-  // diferir da `version_id` que o ponteiro de plataforma aponta HOJE.
+  // aviso de versão nova:
   const platformVersionByName = new Map(platformRows.map((p) => [p.name, p.version_id]));
 
   const installed = orgRows.map((p) => {
@@ -107,8 +91,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     const plataforma = platformVersionByName.get(p.name);
     const versaoNova = temVersaoNovaNoCatalogo(forked, plataforma);
     // Comparativo (o que mudou) entre a cópia da org e a versão atual do catálogo,
-    // para o operador decidir adotar (issue #1962). Só faz sentido quando o catálogo
-    // publicou versão nova E as duas versões trazem corpo/matcher para comparar.
+    // para o operador decidir adotar (issue #1962).
     const versaoCatalogo = plataforma ? versionById.get(plataforma) : undefined;
     let comparativo: ReturnType<typeof compararSkill> | null = null;
     if (versaoNova && v && versaoCatalogo && v.matcher && versaoCatalogo.matcher) {
@@ -130,8 +113,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
       version_id: p.version_id,
       source: (forked ? "catalog" : "manual") as "catalog" | "manual",
       // Só faz sentido pra skill de catálogo: a cópia da org veio de um fork de uma
-      // versão de plataforma; se o ponteiro de plataforma hoje aponta outra versão,
-      // o catálogo publicou versão nova depois de instalada aqui. Manual nunca → false.
+      // versão de plataforma;
       versao_nova_catalogo: versaoNova,
       comparativo,
       updated_at: p.updated_at,

@@ -1,29 +1,4 @@
 // app/api/v1/conversations/[id]/export/route.ts
-//
-// GET /api/v1/conversations/[id]/export?formato=pdf — o histórico de UMA
-// conversa como PDF, para o atendente/supervisor baixar (issue #1982, F1).
-//
-// O operador não tem para onde ir: só existe o export LGPD, e aquele é devido
-// ao TITULAR (ele pede, a lista engloba outras tabelas e sai por e-mail). Um
-// histórico de UMA conversa, datado e em ordem, é prova citável que o operador
-// precisa guardar no caso — art. 18, II e V, do LGPD (meios para acessar e
-// confirmar a existência do tratamento) não fazem distinção entre quem pede.
-//
-// ─── Acesso ─────────────────────────────────────────────────────────────────
-// Gate ANTES de qualquer leitura: `requireRole("agent")`, o mesmo das outras
-// rotas de `conversations/[id]` (claim, transfer, notes). `viewer` segue lendo
-// a conversa na Inbox — baixar é outra coisa: um arquivo é o histórico inteiro
-// num download portátil, e papel que só olha não leva o arquivo. Além do papel:
-// o client da SESSÃO na leitura (RLS + `fn_can_view_conversation` decidem se a
-// linha é desta org/deste atendente) e `organization_id` filtrado em cada
-// consulta. Conversa invisível vira 404 — não se revela existência alheia.
-//
-// ─── O PDF ──────────────────────────────────────────────────────────────────
-// `lib/conversas/exporta-pdf.ts` monta o documento reaproveitando o padrão de
-// `lib/propostas/pdf-da-proposta.ts` (mesma biblioteca, mesmo contrato
-// `{ ok, motivo }`, marca da org). O export LGPD não é tocado por este PR.
-//
-// LGPD: nada do corpo da mensagem vira log aqui — só ids e contagem no audit.
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -48,8 +23,7 @@ import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
 export const dynamic = "force-dynamic";
 
 // O render é a parte cara: CPU e memória do mesmo processo que serve o CRM
-// inteiro. O teto por pessoa barra o clique repetido; o da organização, vários
-// atendentes exportando ao mesmo tempo. Mesmo padrão de `ai/knowledge/busca`.
+// inteiro. O teto por pessoa barra o clique repetido;
 const TETO_POR_USUARIO = 5;
 const TETO_POR_ORGANIZACAO = 20;
 const JANELA_SEGUNDOS = 60;
@@ -158,8 +132,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const mensagens = truncada ? lidas.slice(-LIMITE_DE_MENSAGENS) : lidas;
 
   // Uma leitura por user id DISTINTO (o helper deduplica) — nome de quem
-  // enviou não fica na linha da mensagem, e "Atendente" no PDF de prova é a
-  // metade da prova. Se o lookup cair, o rótulo cai junto, sem falhar o export.
+  // enviou não fica na linha da mensagem, e "Atendente" no PDF de prova é a …
   const nomesDosUsuarios = await nomesDosAtendentes(
     authz.org.orgId,
     mensagens.map((m) => m.sent_by_user_id),

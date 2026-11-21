@@ -1,7 +1,6 @@
 /**
  * GET /api/v1/voice/sessions/status — estado do pareamento de chamada de voz
- * da organização ativa. Usado pelo discador (§5.1 da spec) pra decidir se
- * mostra o botão "Ligar".
+ * da organização ativa.
  */
 import { randomUUID } from "node:crypto";
 

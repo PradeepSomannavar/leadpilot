@@ -1,26 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/agents  — list agents da org ativa (manager+).
- *                            Inclui kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at,
- *                            e o provider/model da VERSÃO PUBLICADA (ver abaixo).
- *                            Filtro `?include_archived=true` opcional.
- * POST /api/v1/ai/agents  — create agent (admin). UM caminho de escrita.
- *                            Mode A (corpo legado, Spec 05 / EPIC-06): body sem
- *                              `version` → o corpo é CONVERTIDO num `version`
- *                              (ver `corpoLegadoComoCorpoDeCriacao`) e segue o
- *                              mesmo bloco
- *                              do Mode B. Nascia `kind='rag_bot'` SEM nenhuma
- *                              linha em `ai_agent_versions` — invisível para os
- *                              dois runtimes, que resolvem o agente pelo join de
- *                              `published_version_id` (#1357). Continua aceito,
- *                              continua devolvendo a linha do agente.
- *                            Mode B (mcp_agent S-13.06): body com `version` → cria
- *                              agent kind='mcp_agent' + ai_agent_versions v1 draft
- *                              numa sequência ordenada (rollback se versão falhar).
- *
- * Auth: sessão de navegador OU Bearer `dsk_...` (api_tokens), resolvidos por
- * `lib/api/auth-dual.ts`. `organization_id` sai do JWT (sessão) ou da LINHA DO
- * TOKEN — nunca do body.
+ * Inclui kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -52,16 +33,6 @@ export const dynamic = "force-dynamic";
 /**
  * O `settings.llm` da organização — o provedor e o modelo que o produto usa
  * quando ninguém escolheu outro.
- *
- * Nunca lança: leitura que falha devolve `null` com o motivo no log, e a
- * resolução segue para a compatibilidade explícita do produto. Mesma doutrina
- * de `llmDaOrganizacao` em `lib/ai/gateway-binding.ts` — um clone sem o baseline
- * aplicado não pode deixar de criar agente por causa de uma consulta a mais.
- *
- * O client é o ADMIN (service role) com filtro programático por organização:
- * `organizations` só aceita escrita de platform admin, e a leitura por client de
- * sessão casaria zero linhas devolvendo SUCESSO (a armadilha medida em
- * `lib/ai/pontos/padrao-da-organizacao.ts`).
  */
 async function lerLlmDaOrganizacao(
   admin: ReturnType<typeof createAdminClient>,
@@ -95,18 +66,7 @@ async function lerLlmDaOrganizacao(
 const AGENT_COLUMNS =
   "id, organization_id, name, description, model, system_prompt, is_active, is_default, kind, priority, published_version_id, paused_at, operation_mode, operation_revision, archived_at, config, guardrails, active_kb_version_id, created_at, updated_at";
 
-/**
- * As mesmas colunas MAIS o join da versão publicada — só para a LISTAGEM.
- *
- * Existe porque `useAgentsList` refaz a busca por esta rota depois da primeira
- * pintura: sem o join aqui, o "modelo em vigor" do cartão voltava a ser o id do
- * CADASTRO no primeiro refetch, e o conserto durava um instante. Duas fontes para
- * a mesma lista têm de pedir as mesmas colunas.
- *
- * NÃO entra no POST de propósito: agente recém-criado tem
- * `published_version_id = null` por construção, o embed seria sempre nulo, e
- * pedi-lo ali faz o tipo gerado da linha inserida deixar de resolver (`GenericStringError`).
- */
+/** As mesmas colunas MAIS o join da versão publicada — só para a LISTAGEM. */
 const AGENT_COLUMNS_COM_VERSAO =
   AGENT_COLUMNS +
   ", versao_publicada:ai_agent_versions!ai_agents_published_version_id_fkey(provider, model)";
@@ -114,9 +74,7 @@ const AGENT_COLUMNS_COM_VERSAO =
 const VERSION_COLUMNS =
   "id, organization_id, agent_id, version_number, system_prompt, provider, model, credential_id, tool_ids, trigger_config, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, handoff_legal_enabled, proposal_ai_draft_enabled, cases_enabled, split_messages, split_max_chars, followup, voz_enabled, voz_quando, operator_enabled, operator_model, operator_tool_ids, status, published_at, superseded_at, created_at, created_by,pipeline_ids,knowledge_source_ids,skill_names,image_vision_enabled,provisioning_origin,inbound_debounce_ms,reply_min_interval_ms";
 
-// ---------------------------------------------------------------------------
 // GET — list
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -147,9 +105,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok(data ?? [], { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // POST — create
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -187,16 +143,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
 
   // Dois formatos de corpo, UM caminho de escrita (issue #1357).
-  //
-  // O corpo legado — sem `version` — gravava `kind='rag_bot'` direto em
-  // `ai_agents`, sem NENHUMA linha em `ai_agent_versions`. Era o formato que só
-  // o editor antigo abria, e que os dois runtimes atuais nem enxergam: o
-  // dispatcher do CRM e o agent-engine resolvem o agente por
-  // `join ai_agent_versions v on v.id = a.published_version_id`
-  // (`lib/agent-engine/agent/agent-config.ts:252`) — o agente nascia mudo, e a
-  // única saída era a recuperação legada da tela. Ele agora deriva o payload de
-  // versão a partir do próprio corpo e cai no MESMO bloco de quem já manda
-  // `version`: criar passa a rascunhar v1, como fazem a tela e o onboarding.
   let corpo: unknown = rawBody;
   let veioDoCorpoLegado = false;
   if (!wantsMcp) {
@@ -208,18 +154,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       });
     }
     // ═══ O PAR (PROVEDOR, MODELO) DESTE AGENTE — issue #2377 ═══
-    //
-    // O corpo legado pode OMITIR `model`, e até aqui omitir injetava
-    // `anthropic/claude-sonnet-5` fixo. Numa instalação cujo provedor efetivo é
-    // OpenAI (ou OpenRouter, ou Google), o agente nascia com um id que aquele
-    // endereço não executa — o par cruzado nascia na ESCRITA, ficava gravado em
-    // `ai_agent_versions` e só aparecia no turno, longe da tela que mostra o
-    // provedor geral. Agora o par sai do MESMO ponto único que confere a
-    // execução (`lib/ai/par-provedor-modelo.ts`): o padrão da organização
-    // quando ele se sustenta, a compatibilidade EXPLÍCITA do provedor depois
-    // (a Anthropic do legado, e só ela), o catálogo do provedor efetivo em
-    // seguida — e, sem par sustentável, a criação é RECUSADA aqui, antes de
-    // qualquer insert.
     const par = await resolverParEfetivo({
       modeloInformado: parseLegado.data.model,
       llmDaOrganizacao: await lerLlmDaOrganizacao(admin, organizationId),
@@ -229,10 +163,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       },
     });
     // O log estruturado da resolução: provedor, modelo, propósito e origem da
-    // configuração — nunca chave, prompt, telefone ou conteúdo de conversa. O
-    // propósito é `agent_turn` porque é ele que o modelo da versão executa
-    // (`lib/agent-engine/agent/agent-config.ts` lê o da versão publicada): um
-    // rótulo novo seria ponto oculto para o registro de IA.
+    // configuração — nunca chave, prompt, telefone ou conteúdo de conversa.
     logarResolucaoDeModelo(logger, {
       organization_id: organizationId,
       purpose: "agent_turn",
@@ -243,9 +174,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
     if (!par.ok) {
       // A frase da recusa é LITERAL — chave montada em runtime não entra em
-      // dicionário nenhum e o `t()` com template é reprovado por
-      // `tests/unit/i18n-espanhol-cobre-a-tela.test.ts`. O motivo, que é
-      // diagnóstico e varia com a instalação, vai concatenado.
+      // dicionário nenhum e o `t()` com template é reprovado por …
       return fail(
         "validation_failed",
         `${t("We couldn't set this agent's provider and model.")} ${par.motivo}. Nothing was created.`,
@@ -256,8 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     corpo = corpoLegadoComoCorpoDeCriacao({
       ...parseLegado.data,
       // O par vai INTEIRO (`provedor/modelo`): a ponte do legado reparte na
-      // primeira barra, então um modelo de outro provedor deixa de cair no
-      // provedor padrão dela por omissão.
+      // primeira barra, então um modelo de outro provedor deixa de cair no …
       model: `${par.provider}/${par.model}`,
     });
     veioDoCorpoLegado = true;
@@ -282,9 +210,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
   if (agentError || !agentRow) {
     // Nome repetido na organização (#3952): o índice `ai_agents_name_unique` é
-    // `(organization_id, name)` e o `23505` dele era 500. A recusa é do CORPO do
-    // pedido, não do servidor — 409 com código estável, e a régua que distingue
-    // este índice dos outros `23505` mora em `lib/ai/agents/nome-repetido.ts`.
+    // `(organization_id, name)` e o `23505` dele era 500.
     if (ehNomeDeAgenteRepetido(agentError)) {
       return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
     }
@@ -323,10 +249,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   // O contrato de resposta de cada formato se mantém: o corpo legado pedia a
-  // LINHA do agente e continua recebendo-a (agora com `kind = "mcp_agent"`; a v1
-  // nasce RASCUNHO, então `published_version_id` fica null até publicar); o corpo
-  // com `version` segue devolvendo `{ agent, version }`. Mudar o formato que
-  // integrador já consome seria trocar o defeito por outro.
+  // LINHA do agente e continua recebendo-a (agora com `kind = "mcp_agent"`;
   return ok(veioDoCorpoLegado ? (agentRow as unknown) : { agent: agentRow, version: versionRow }, {
     status: 201,
     requestId,

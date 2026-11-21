@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 
 /**
- * @xyflow/react is a large dependency — this is the ONLY route that loads it.
  * `ssr:false` + dynamic import keeps it out of the main bundle entirely; see
  * the bundle delta note in the task report.
  */

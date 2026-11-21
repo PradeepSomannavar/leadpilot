@@ -19,8 +19,7 @@ import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
 /**
  * Derivado de `lib/ai/pontos/provedores.ts` — a mesma lista única da tela de
- * Credenciais e da rota. Como literal aqui, o seletor de modelo do agente não
- * conseguia representar um agente publicado em OpenRouter.
+ * Credenciais e da rota.
  */
 export type Provider = (typeof PROVEDORES)[number]["id"];
 
@@ -43,8 +42,7 @@ interface Props {
   id?: string;
   /**
    * Texto do estado "nada escolhido". Existe porque nem todo uso deste seletor
-   * trata vazio como erro: no papel Operador, vazio SIGNIFICA "usa o mesmo
-   * modelo que conversa", e chamar isso de "Selecione um modelo" mentiria.
+   * trata vazio como erro:
    */
   placeholder?: string;
 }
@@ -55,8 +53,7 @@ interface ApiResponse {
 
 /**
  * A falha da listagem aparece na tela (#2602). Antes o erro era ignorado e o
- * seletor caía calado no campo livre: o 409 "conecte a assinatura" e o 502 com
- * o motivo só existiam na aba de rede.
+ * seletor caía calado no campo livre:
  */
 function avisoDaFalha(
   provider: Provider,
@@ -95,8 +92,7 @@ function filtrarModelos(models: ModelOption[], busca: string): ModelOption[] {
 
 /**
  * O custo do modelo, em dólares por milhão de tokens. Preço desconhecido
- * (`null`) diz "não informado" — nunca "grátis": quem escolhe pelo preço
- * confiaria num zero que ninguém mediu.
+ * (`null`) diz "não informado" — nunca "grátis":
  */
 function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
   const t = useT();
@@ -154,10 +150,7 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
   const visiveis = React.useMemo(() => filtrarModelos(models, busca), [models, busca]);
   const escolhido = models.find((m) => m.model_id === value);
   // O agente pode já ter salvo um id que a lista não oferece mais (a variante
-  // `:batch`, ou um id digitado à mão): o gatilho mostra o que está salvo em vez
-  // de ficar em branco, e a variante em lote ganha o aviso do porquê não serve.
-  // Enquanto a lista carrega, o id cru não vira rótulo: o gatilho diz "Carregando…"
-  // e só depois troca pelo nome de exibição (ou, se a lista não o conhece, pelo id).
+  // `:batch`, ou um id digitado à mão):
   const nomeDoEscolhido = escolhido ? escolhido.display_name : null;
   const rotuloDoGatilho = nomeDoEscolhido ?? (query.isLoading ? null : value || null);
 

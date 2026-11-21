@@ -10,8 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Editor de um fluxo de FOLLOW-UP. A leitura é a MESMA do editor de atendimento
- * (`carregarFluxoParaEdicao`): uma lista de colunas própria aqui já deixou o
- * `send_when_assigned` de fora, e o switch abria desligado com o banco ligado.
+ * (`carregarFluxoParaEdicao`):
  */
 export default async function FollowupFlowBuilderPage({
   params,

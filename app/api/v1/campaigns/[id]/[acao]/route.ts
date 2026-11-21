@@ -1,18 +1,6 @@
 /**
  * POST /api/v1/campaigns/:id/:acao — preparar, iniciar, agendar, pausar,
  * retomar, cancelar, duplicar e testar.
- *
- * ═══ Por que UMA rota e não oito ═══
- *
- * As oito fazem a mesma coisa em volta: conferir papel, carregar a campanha da
- * organização certa, pedir a transição à máquina de estados, auditar. Espalhado
- * em oito arquivos, esse "em volta" diverge — e o dia em que um deles esquecer de
- * conferir o estado é o dia em que uma campanha cancelada volta a enviar. As
- * ações em si moram em `lib/campanhas/acoes.ts`; aqui só há despacho.
- *
- * O caminho na URL continua sendo o da Spec 12 §16 (`/prepare`, `/start`, …, em
- * português): `acao` é validada contra um mapa fechado, então nenhuma URL
- * inventada chega ao banco.
  */
 import { randomUUID } from "node:crypto";
 
@@ -76,8 +64,7 @@ export async function POST(
   }
 
   // Admin client porque duas ações ENVIAM (teste e, por tabela, a preparação
-  // lê contatos de toda a organização). Toda consulta filtra `organization_id`
-  // à mão, resolvido do papel conferido acima — nunca do corpo.
+  // lê contatos de toda a organização).
   const admin = createAdminClient();
   const carregada = await carregarCampanha(admin, authz.org.orgId, id);
   if (!carregada.ok) {

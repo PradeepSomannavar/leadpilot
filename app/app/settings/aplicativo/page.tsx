@@ -5,12 +5,7 @@ import { AplicativoNoCelular } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Instalar o sistema no celular (ADR-0006, fase F1).
- *
- * O servidor não sabe em que aparelho, navegador ou endereço a pessoa está —
- * tudo o que decide o passo a passo é lido no cliente, depois de montar.
- */
+/** Instalar o sistema no celular (ADR-0006, fase F1). */
 export default async function AplicativoPage() {
   const user = await requireAuth();
   const t = (texto: string) => traduzir(texto, user.idioma);

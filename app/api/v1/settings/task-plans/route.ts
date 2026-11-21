@@ -1,19 +1,6 @@
 /**
  * GET   /api/v1/settings/task-plans — os planos de tarefa da organização.
  * PATCH /api/v1/settings/task-plans — grava (manager+).
- *
- * Mesma forma da rota de campanhas (`settings/campanhas`): merge NÃO destrutivo
- * do jsonb `organizations.settings`, preservando as demais chaves. Sobrescrever
- * o objeto inteiro apagaria `campanhas`, `routing` e o resto — e o estrago só
- * apareceria na próxima vez que alguém precisasse deles.
- *
- * O PATCH valida com o `planosSchema` de `lib/tarefas/plano.ts` — o MESMO que a
- * leitura do motor usa. Sem esta porta, criar um plano exigia editar o banco à
- * mão; com ela, o que a tela grava é exatamente o que `apply_task_plan` aplica.
- *
- * O GET devolve os planos VÁLIDOS (`lePlanosDoSettings`): é o que o motor
- * enxerga e o que o editor de regras oferece. Um item torto não é aplicável hoje
- * — ele já não estava em nenhum seletor, e o próximo salvamento o normaliza.
  */
 import { randomUUID } from "node:crypto";
 

@@ -29,8 +29,7 @@ const BLOCKER_LABEL: Record<PresentationBlocker, string> = {
 };
 
 // A API pública confirma a existência do áudio sem expor o path privado. O
-// planner precisa apenas de uma referência opaca para montar a sequência; a
-// tela continua usando a URL assinada exclusivamente para reprodução.
+// planner precisa apenas de uma referência opaca para montar a sequência;
 const AUDIO_REFERENCE_FOR_PREVIEW = "preview/catalog-presentation.ogg";
 
 function messageFrom(response: unknown, fallback: string): string {

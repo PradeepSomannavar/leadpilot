@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * O formulário da marca por organização.
- *
- * ── Por que a prévia remonta a PILHA INTEIRA, e não só a cor digitada ────────
- *
- * A tela da instalação (`/admin/marca`) resolve só a camada dela, porque lá não
- * há nada acima nem abaixo que dispute. Aqui há: a organização fica no topo, a
- * instalação no meio e o arquivo de instalação embaixo, com precedência POR
- * CAMPO — quem define só a cor mantém o nome do revendedor. Uma prévia que
- * ignorasse as camadas de baixo acertaria o caso comum e erraria exatamente o
- * caso de borda, que é o que esta tela existe para mostrar.
- *
- * A mesma ordem de camadas é a que `app/app/layout.tsx` usa no render, por
- * `lib/branding/organizacao.ts`. Ela é montada aqui a partir do MESMO array
- * (`abaixo`), usado duas vezes: uma para saber o que aparece sem a organização
- * (o placeholder) e outra com a camada dela no topo. Dois arrays divergiriam.
- */
+/** O formulário da marca por organização. */
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -54,15 +38,7 @@ import { dicaDoRelatorio, type VocabularioDaEmpresa } from "@/lib/legal/dica-do-
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
-  /**
-   * O que está gravado em `settings.branding` desta organização.
-   *
-   * `logo_path` entra aqui porque a PRÉVIA precisa saber se o logo é desta
-   * camada ou herdado — e as duas frases que a tela escreve são diferentes. Ele
-   * NÃO entra no `Salvar`: o arquivo tem rota própria e escritor próprio no
-   * banco (`fn_definir_logo_da_organizacao`), justamente porque a função da
-   * marca substitui o objeto `branding` inteiro.
-   */
+  /** O que está gravado em `settings.branding` desta organização. */
   readonly gravada: {
     readonly app_name: string | null;
     readonly accent_hex: string | null;
@@ -72,16 +48,14 @@ interface Props {
     readonly logo_dark_path: string | null;
     /**
      * O remetente do e-mail de AUTOMAÇÃO (#3287, fatia 1) — nome de exibição e
-     * "responder para". `null` = a organização não configurou, e o e-mail sai
-     * com o remetente da plataforma.
+     * "responder para".
      */
     readonly email_from_name: string | null;
     readonly email_reply_to: string | null;
   };
   /**
    * A conta Resend conectada (#3287, fatia da conta própria) — só o que a tela
-   * PODE ver: o endereço de remetente e os 4 últimos da chave. A chave em claro
-   * e o ciphertext não saem do servidor (critério D).
+   * PODE ver: o endereço de remetente e os 4 últimos da chave.
    */
   readonly contaResend: {
     readonly from_email: string | null;
@@ -99,10 +73,6 @@ interface Props {
   /**
    * O vocabulário da EMPRESA no país da organização (#2503): o rótulo do nome
    * legal e o nome da lei, resolvidos do perfil (`lib/legal/perfil-do-pais`).
-   *
-   * Vem de fora porque é propriedade do PAÍS, não do componente — a mesma
-   * régua do #1946. Sem ele, a dica do relatório mandava a organização
-   * portuguesa conferir um campo com outro nome.
    */
   readonly vocabulario: VocabularioDaEmpresa;
 }
@@ -113,23 +83,14 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   unauthenticated: "Your session expired. Sign in again to save.",
   forbidden_tenant: "Couldn't identify your company. Reload the page.",
   forbidden_role: "Only someone who administers this company can change the brand.",
-  // A sessão está com um fator cadastrado mas não confirmado AGORA. Sem esta
-  // linha o toast mostraria o código cru — a action passou a cobrar o segundo
-  // fator, e o gate de MFA das telas não alcança Server Action.
+  // A sessão está com um fator cadastrado mas não confirmado AGORA.
   mfa_required: "Confirm the code from your two-step verification app and try again.",
   // NUNCA "salvo com uma ressalva": este código existe justamente porque a
-  // gravação não casou nenhuma linha, e a tela dizer "salvo" quando nada foi
-  // gravado é a forma exata do defeito que a função SQL veio fechar.
+  // gravação não casou nenhuma linha, e a tela dizer "salvo" quando nada foi …
   nao_gravou: "The change didn't reach the database — nothing was changed. Try again.",
 };
 
-/**
- * Mensagem por código de recusa ao CONECTAR a conta Resend (#3287).
- *
- * `dominio_nao_verificado` ganha frase PRÓPRIA com o domínio — é o critério
- * (E): a pessoa lê "verifique este domínio na Resend", não um erro cru da API
- * em inglês no meio de uma automação.
- */
+/** Mensagem por código de recusa ao CONECTAR a conta Resend (#3287). */
 const ERRO_DA_CONTA_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the key and the email address.",
   unauthenticated: "Your session expired. Sign in again to connect.",
@@ -155,15 +116,7 @@ const CLASSE_DO_TOM: Record<Tom, string> = {
 /** Cinza médio para o seletor visual quando o campo ainda não tem cor válida. */
 const COR_NEUTRA_DO_SELETOR = "#808080";
 
-/**
- * De onde veio o campo, na língua de quem administra UMA empresa.
- *
- * Três estados e não dois: para este leitor, "quem instalou o sistema escolheu"
- * e "ninguém escolheu, é o padrão" levam a ações diferentes — no primeiro caso
- * ele pede ao fornecedor, no segundo ele mesmo resolve aqui. A distinção interna
- * entre a tabela da instalação e o arquivo do servidor, essa sim, não muda nada
- * para ele e some.
- */
+/** De onde veio o campo, na língua de quem administra UMA empresa. */
 function origemEmPortugues(
   origem: string,
   t: (texto: string) => string = (texto) => texto,
@@ -189,14 +142,11 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
   const [hex, setHex] = useState(gravada.accent_hex ?? "");
   const [hexEscuro, setHexEscuro] = useState(gravada.accent_dark_hex ?? "");
   // O remetente do e-mail de AUTOMAÇÃO (#3287, fatia 1). Fora da pilha de marca
-  // de propósito: ele não pinta tela nenhuma, então não entra no `resolverMarca`
-  // nem na prévia — só no `Salvar`.
+  // de propósito:
   const [remetenteNome, setRemetenteNome] = useState(gravada.email_from_name ?? "");
   const [responderPara, setResponderPara] = useState(gravada.email_reply_to ?? "");
   // A conta Resend da organização (#3287, fatia da conta própria). Estado
-  // SEPARADO do `Salvar` da marca: conectar chama a action própria (que vai à
-  // API da Resend conferir o domínio e cifra a chave), então não pode esperar o
-  // submit do formulário de cor/nome.
+  // SEPARADO do `Salvar` da marca:
   const [contaConectada, setContaConectada] = useState(contaResend.from_email);
   const [chaveResend, setChaveResend] = useState("");
   const [emailRemetenteResend, setEmailRemetenteResend] = useState(contaResend.from_email ?? "");
@@ -218,8 +168,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
     responderParaLimpo.length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responderParaLimpo);
 
   // As duas camadas de baixo, montadas uma vez. `abaixo` sozinho responde "o que
-  // aparece se eu não definir nada"; com a camada da organização na frente,
-  // responde "o que vai aparecer se eu salvar isto".
+  // aparece se eu não definir nada";
   const abaixo = useMemo(
     () => [camadaDaInstalacao(instalacao), camadaDoAmbiente(ambiente)],
     [instalacao, ambiente],
@@ -236,12 +185,10 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
             app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
             accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
             // O par (#2482): mesma camada, mesma precedência por campo —
-            // organização sem cor do escuro não herda a do revendedor, assim
-            // como não herda o logo dele quando define o próprio.
+            // organização sem cor do escuro não herda a do revendedor, assim …
             accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,
             // GRAVADO, não digitado: o logo não é campo deste formulário — ele
-            // já está no banco quando esta tela renderiza. Entra na prévia para
-            // que o bloco "de onde vem cada coisa" possa responder sobre ele.
+            // já está no banco quando esta tela renderiza.
             logo_path: gravada.logo_path,
             logo_dark_path: gravada.logo_dark_path,
           }),
@@ -253,9 +200,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
   );
 
   // A MESMA serialização, com o MESMO escopo, que o layout de `/app` roda no
-  // servidor — inclusive o seletor. É o que permite a tela dizer "esta cor não
-  // seria aplicada" ANTES de salvar, em vez de a pessoa descobrir pela tela
-  // continuar igual depois.
+  // servidor — inclusive o seletor.
   const serializacao = useMemo(
     () => cssDaMarca(resolvida.cor, ESCOPO_DA_ORGANIZACAO),
     [resolvida.cor],
@@ -268,11 +213,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
    */
   const derivadaEscura = resolvida.cor?.corEscura?.derivada ?? derivada;
 
-  /**
-   * Em que degrau da escada cada papel pousou. O clamp não é zelo: com
-   * deslocamento grande o índice aritmético sai do array, e o motor prende nas
-   * pontas (`stop()`). A tira tem de marcar o degrau que de fato pinta.
-   */
+  /** Em que degrau da escada cada papel pousou. O clamp não é zelo: */
   const degraus = useMemo(() => {
     // Os DOIS têm de ser não-nulos: `derivadaEscura` é `?? derivada`, então a
     // guarda de cima estreita a variável errada e o TS não infere o par.
@@ -328,9 +269,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
       accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,
       // O remetente da automação (#3287, fatia 1). Vão SEMPRE, mesmo quando a
-      // pessoa só mexeu na cor: o `Save` da marca substitui o objeto `branding`
-      // inteiro (só o `logo_path` é preservado no banco), então omitir um campo
-      // aqui o APAGARIA em silêncio no próximo salvamento de qualquer outro.
+      // pessoa só mexeu na cor:
       email_from_name: remetenteNomeLimpo.length > 0 ? remetenteNomeLimpo : null,
       email_reply_to: responderParaLimpo.length > 0 ? responderParaLimpo : null,
     });
@@ -344,25 +283,19 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       if (resultado.ok) {
         toast.success(t("Brand saved."));
         // O bloco de cor e o nome no menu são emitidos pelo LAYOUT de `/app`, e a
-        // action já revalidou `/app` como layout. O refresh é o que traz esse
-        // render novo para esta aba — sem ele a pessoa salvaria, veria "ok" e
-        // continuaria navegando com a cor velha até recarregar na mão.
+        // action já revalidou `/app` como layout.
         router.refresh();
         return;
       }
       toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
       // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
-      // o texto cru é o que torna o problema diagnosticável para quem tem acesso
-      // ao servidor. Falhar fechado na ação, aberto na informação.
       if (!ERRO_EM_PORTUGUES[resultado.error]) setErroTecnico(resultado.error);
     });
   }
 
   /**
    * Conecta a conta Resend (#3287). A action confere o DOMÍNIO pela API da
-   * Resend e CIFRA a chave antes de gravar; aqui só se traduz o desfecho. O
-   * campo da chave é esvaziado no sucesso — a chave já está cifrada no banco, e
-   * deixá-la no estado do navegador seria mantê-la viva na tela sem motivo.
+   * Resend e CIFRA a chave antes de gravar; aqui só se traduz o desfecho.
    */
   async function handleConectarResend() {
     setErroConta(null);
@@ -382,8 +315,7 @@ export function FormularioDaMarcaDaOrganizacao({ gravada, contaResend, instalaca
       setErroConta(
         resultado.error === "dominio_nao_verificado" && typeof resultado.details === "string"
           ? // Literal com PLACEHOLDER: `t()` tem de receber a frase escrita, não
-            // a montada em runtime — quem escolhe espanhol senão recebe português
-            // (o gate de i18n cobre 100% das chamadas). O domínio entra depois.
+          // a montada em runtime — quem escolhe espanhol senão recebe português …
             t(
               "The domain {dominio} isn't verified in your Resend account yet. Check its records in the Resend dashboard and try again.",
             ).replace("{dominio}", resultado.details)

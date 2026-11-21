@@ -2,14 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/knowledge/sources — os materiais da organização
  * POST /api/v1/ai/knowledge/sources — cadastra um material
- *
- * Desde a 0181 o acervo é da ORGANIZAÇÃO, não de um agente. `agent_id` continua
- * aceito e vira registro histórico de onde o material nasceu; quem lê o quê é
- * escolha da versão publicada de cada assistente
- * (`ai_agent_versions.knowledge_source_ids`).
- *
- * Auth: sessão por cookie, papel >= manager para escrever.
- * `organization_id` SEMPRE sai da sessão autenticada — nunca do corpo.
  */
 
 import { randomUUID } from "node:crypto";
@@ -34,9 +26,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-// ---------------------------------------------------------------------------
 // Zod
-// ---------------------------------------------------------------------------
 
 const faqItemSchema = z.object({
   question: z.string().min(1),
@@ -45,14 +35,7 @@ const faqItemSchema = z.object({
   locale: z.string().optional().default("pt-BR"),
 });
 
-/**
- * O tipo chega como texto livre e é CANONIZADO na borda.
- *
- * Um `z.enum` aqui recusaria os nomes legados (`policy`, `conversations`) que
- * quem integrou por API ainda manda — e o CHECK do banco saiu justamente para o
- * vocabulário poder crescer sem migration. `canonizarTipoDeFonte` traduz; o que
- * não traduzir é recusado com a lista do que existe.
- */
+/** O tipo chega como texto livre e é CANONIZADO na borda. */
 const createSourceSchema = z.object({
   /** Opcional desde a 0181: o material é da organização. */
   agent_id: z.string().uuid().optional(),
@@ -68,9 +51,7 @@ const SELECT_COLUNAS =
   "last_index_error, last_indexed_at, chunks_count, is_active, source_metadata, " +
   "active_kb_version_id, ingested_at, created_at, updated_at";
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -103,9 +84,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   return ok(data ?? [], { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // POST
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -145,8 +124,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Conteúdo mandado para um tipo que esta rota não ingere era ACEITO e
-  // descartado em silêncio: a fonte nascia vazia, com 201, e ninguém entendia
-  // por que o agente não sabia nada dali. Recusar alto é a única resposta honesta.
+  // descartado em silêncio:
   const temConteudo =
     (input.items?.length ?? 0) > 0 || (input.markdown_blob?.trim().length ?? 0) > 0;
   if (temConteudo && !aceitaTextoColado(tipo)) {
@@ -216,14 +194,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const admin = createAdminClient();
 
   // TEXTO COLADO DE DOCUMENTO VIRA ARQUIVO.
-  //
-  // Um documento não é uma lista de pergunta/resposta: é texto corrido, e não
-  // havia onde guardá-lo — o indexador só sabia ler `ai_faq_items`, e era por
-  // isso que colar uma política produzia uma fonte que nunca indexava nada.
-  //
-  // Em vez de uma tabela nova para "texto que não é P/R", o texto é guardado
-  // como `.md` no mesmo bucket dos arquivos e segue exatamente a mesma rota de
-  // extração. Um destino, um caminho, um lugar para consertar.
   let metadata: Record<string, unknown> = { ...(input.source_metadata ?? {}) };
   if (tipo === "documento" && input.markdown_blob) {
     const blobPath = `${activeOrg.orgId}/${randomUUID()}.md`;
@@ -257,8 +227,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (ksErr || !ks) {
     // `ai_knowledge_sources_nome_unico_por_org`: dois materiais ativos não podem
-    // ter o mesmo nome — é por ele que a pessoa os distingue na tela e no
-    // seletor do assistente. Sem esta tradução o 23505 saía como 500.
+    // ter o mesmo nome — é por ele que a pessoa os distingue na tela e no …
     if (ksErr?.code === "23505") {
       return fail(
         "knowledge_source_name_in_use",
@@ -326,8 +295,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   // A resposta DIZ se a indexação vai acontecer. Sem isto a tela prometia
-  // "começa em instantes" para uma organização sem chave de embedding, e o
-  // material ficava parado sem que nada na tela mudasse.
+  // "começa em instantes" para uma organização sem chave de embedding, e o …
   const temChave = await temChaveDeEmbedding(activeOrg.orgId);
 
   return ok(

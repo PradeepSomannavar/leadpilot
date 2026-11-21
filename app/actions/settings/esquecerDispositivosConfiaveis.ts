@@ -9,8 +9,7 @@ import { esquecerDispositivosConfiaveis as esquecer } from "@/lib/auth/dispositi
 
 /**
  * "Esquecer todos os dispositivos": o próximo login em qualquer navegador volta
- * a pedir o código. As sessões que esses dispositivos provavam deixam de contar
- * como provadas na hora — o banco só aceita a sessão enquanto a linha existe.
+ * a pedir o código.
  */
 export async function esquecerDispositivosConfiaveis(): Promise<{ ok: boolean }> {
   const supabase = await createClient();

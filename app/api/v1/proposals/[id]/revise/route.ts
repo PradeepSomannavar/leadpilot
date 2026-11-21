@@ -1,9 +1,6 @@
 /**
  * POST /api/v1/proposals/[id]/revise — D4. Cria a v2 em RASCUNHO a partir de
- * uma proposta ENVIADA: copia titulo/condicoes/valid_until/itens, herda
- * numero/ano, aponta substitui_id para a v1. A v1 CONTINUA `enviada` — só
- * vira `substituida` quando a v2 for efetivamente enviada
- * (app/api/v1/proposals/[id]/send/route.ts).
+ * uma proposta ENVIADA:
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -63,10 +60,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .order("position");
 
   // Achado Importante da revisão C4: copiar `preco_unitario_cents` da v1 sem
-  // passar pelo resolvedor único (C3, D5) reintroduzia a mesma classe de bug
-  // que a C3 fechou — preço congelado do momento da v1, em vez do preço
-  // ATUAL do catálogo. Resolve de novo aqui, igual a toda outra escrita de
-  // itens de proposta (criação, PATCH, ferramenta da IA).
+  // passar pelo resolvedor único (C3, D5) reintroduzia a mesma classe de bug …
   const resolvido = await resolverItensDaProposta(
     admin,
     authz.org.orgId,
@@ -87,8 +81,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // §5.3 — a v2 conta como "o" rascunho aberto do negócio. Se por algum
-  // motivo já houver outro rascunho aberto (de uma cadeia diferente), o
-  // índice único do banco recusa — capturado abaixo como 23505.
+  // motivo já houver outro rascunho aberto (de uma cadeia diferente), o …
   const { data: nova, error: novaErr } = await admin
     .from("crm_proposals")
     .insert({

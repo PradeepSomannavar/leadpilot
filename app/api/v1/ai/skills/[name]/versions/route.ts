@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/ai/skills/[name]/versions
- *
- * Histórico de versões da skill NESTA organização (Fase 5 do
- * PLANO-CONFIG-UI-AGENTE). Alimenta o seletor de rollback do editor: cada
- * `skill_versions` é imutável, então restaurar = mover o ponteiro para uma
- * versão antiga (não cria versão nova).
- *
- * organization_id vem SEMPRE de requireRole — nunca de query.
- */
+/** GET /api/v1/ai/skills/[name]/versions */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

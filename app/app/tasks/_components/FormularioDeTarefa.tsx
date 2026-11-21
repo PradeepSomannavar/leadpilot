@@ -44,14 +44,12 @@ interface Props {
   contactId?: string | null;
   /**
    * A demanda do atendimento a que a tarefa nova fica presa (#2818). Quem cria
-   * de dentro do inbox passa a demanda vigente da conversa: a tarefa nasce no
-   * assunto que a originou, e volta para a lista de quem precisa cumpri-la.
+   * de dentro do inbox passa a demanda vigente da conversa:
    */
   demandaId?: string | null;
   /**
    * Quem nasce como responsável numa tarefa NOVA. O dossiê do negócio passa o
-   * próprio usuário: quem anota "ligar sexta" no card quase sempre é quem vai
-   * ligar. Ausente = ninguém, como antes.
+   * próprio usuário:
    */
   responsavelPadrao?: string | null;
 }
@@ -59,14 +57,7 @@ interface Props {
 /** O valor do "ninguém" no Select — o Radix não aceita item com valor vazio. */
 const NINGUEM = "__ninguem__";
 
-/**
- * Um dia da semana no seletor da série (#4595).
- *
- * O rótulo chega JÁ traduzido — `t()` é de quem conhece o idioma, e um
- * `t(rotulo)` aqui seria chave montada em runtime, que o gate de espanhol
- * recusa. Este componente só desenha; a regra de marcar/desmarcar fica no
- * formulário, que é quem conhece o estado.
- */
+/** Um dia da semana no seletor da série (#4595). */
 function BotaoDeDia({
   rotulo,
   marcado,
@@ -89,13 +80,7 @@ function BotaoDeDia({
   );
 }
 
-/**
- * ISO → os dois campos que a pessoa preenche, no fuso DELA.
- *
- * ⚠️ `toISOString().slice(0,10)` para a data era o do original, e ele lê o dia
- * em UTC: 31/12 às 21h em Brasília voltava como 01/01. A pessoa abriria para
- * editar e veria outro dia.
- */
+/** ISO → os dois campos que a pessoa preenche, no fuso DELA. */
 function separaPrazo(iso: string | null | undefined): { dia: string; hora: string } {
   if (!iso) return { dia: "", hora: "09:00" };
   const d = new Date(iso);
@@ -125,11 +110,7 @@ export function FormularioDeTarefa({
   const membros = useAssignableMembers(aberto);
 
   // ⚠️ O ESTADO NASCE DAS PROPS, e não de um `useEffect` que dá setState no
-  // corpo — que era o do original e o que o `react-hooks/set-state-in-effect`
-  // acusa. Quem garante que o formulário reflete a tarefa certa é a `key` que o
-  // pai passa: ela muda a cada abertura, então o componente REMONTA e o
-  // inicializador roda de novo. Efeito para sincronizar props com estado é
-  // render em cascata e uma janela em que a tela mostra a tarefa anterior.
+  // corpo — que era o do original e o que o `react-hooks/set-state-in-effect` …
   const prazo = separaPrazo(tarefa?.due_date);
   const [titulo, setTitulo] = useState(tarefa?.title ?? "");
   const [descricao, setDescricao] = useState(tarefa?.description ?? "");
@@ -142,10 +123,6 @@ export function FormularioDeTarefa({
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   // ═══ A TAREFA QUE SE REPETE (#4595) ═══
-  //
-  // `diasDaSerie` é dia da semana LOCAL (domingo = 0, a mesma régua do banco) e
-  // a HORA da série é o campo "Horário" acima: a pessoa já escolheu a hora da
-  // tarefa, e pedir a mesma hora outra vez seria um campo a mais para errar.
   const regraDaTarefa = tarefa?.recurrence ?? null;
   const [repetir, setRepetir] = useState(Boolean(regraDaTarefa?.ativa));
   const [diasDaSerie, setDiasDaSerie] = useState<number[]>(regraDaTarefa?.dias ?? []);
@@ -163,8 +140,6 @@ export function FormularioDeTarefa({
       return;
     }
     // Prazo é OPCIONAL — a coluna é nullable de propósito (migration 0210).
-    // Sem dia não há hora que valha, e uma hora solta viraria "hoje às 9h" sem
-    // ninguém ter pedido.
     const prazo = dia ? new Date(`${dia}T${hora || "00:00"}:00`).toISOString() : null;
 
     // Série sem dia escolhido não gera nada — recusar aqui é melhor que gravar
@@ -184,8 +159,7 @@ export function FormularioDeTarefa({
         priority: prioridade,
         status: situacao,
         // `null` DESLIGA a série: a tarefa que repetia para de gerar e as
-        // ocorrências que já nasceram continuam na lista. Na criação, sem
-        // repetição o campo nem viaja — tarefa avulsa é o caso de hoje.
+        // ocorrências que já nasceram continuam na lista.
         ...(repetir
           ? { recurrence: { dias: diasDaSerie, hora: Number((hora || "09:00").slice(0, 2)), ativa: true } }
           : editando && regraDaTarefa
@@ -194,13 +168,10 @@ export function FormularioDeTarefa({
         lead_id: tarefa?.lead_id ?? leadId ?? null,
         contact_id: tarefa?.contact_id ?? contactId ?? null,
         // A demanda só viaja em CRIAÇÃO. Ao editar uma tarefa existente,
-        // reenviar o vínculo o sobrescreveria com o do formulário — e o
-        // formulário de edição não é onde se re-vincula (a tela de Tarefas não
-        // ganhou esse campo). Criar de dentro do inbox, sim: nasce presa.
+        // reenviar o vínculo o sobrescreveria com o do formulário — e o …
         ...(editando ? {} : { demanda_id: demandaId ?? null }),
         // Só vai quando MUDOU. Uma tarefa antiga pode ter como responsável
-        // alguém que saiu da equipe: reenviar o mesmo id faria a rota recusar a
-        // edição do título por causa de um campo em que ninguém mexeu.
+        // alguém que saiu da equipe:
         ...(responsavel !== responsavelInicial || !editando
           ? { assigned_to: responsavel === NINGUEM ? null : responsavel }
           : {}),

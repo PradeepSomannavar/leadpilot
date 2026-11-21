@@ -36,27 +36,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { mensagemDeErro } from "./_mapping";
 
-/**
- * Onde o dono do negócio transforma o funil que veio de fábrica no funil dele.
- *
- * ⚠️ ESTA TELA EXISTE PORQUE O SISTEMA JÁ DECIDE POR QUEM INSTALA. O gatilho
- * `trg_seed_default_pipeline_for_org` semeia um funil de e-commerce em TODA
- * organização criada — uma clínica abre o produto e vê "Carrinho abandonado",
- * "Aguardando pagamento", "Em separacao". Até aqui não havia tela, rota nem
- * action que renomeasse, criasse ou tirasse uma etapa do quadro.
- *
- * ⚠️ AS REGRAS SÃO DA API; AQUI SÓ HÁ REFLEXO. Nada nesta tela recalcula o que
- * `lib/leads/stage-editing.ts` já decide — quando a operação é impossível, quem
- * diz é o servidor, e a frase dele (escrita para leigo, citando o nome da etapa)
- * vai inteira para a tela. O que a tela faz por conta própria é só o que ela
- * pode saber antes de perguntar: não OFERECER um destino que a API recusaria
- * (etapa de fechamento ou de perda receberia negócios e os daria por encerrados)
- * e avisar ANTES que marcar o fechamento aqui o tira de lá.
- *
- * ⚠️ ARQUIVAR É O ÚNICO "REMOVER" QUE EXISTE, e não é eufemismo:
- * `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT` — o histórico dos negócios
- * aponta para a etapa e apagá-la levaria o histórico junto.
- */
+/** Onde o dono do negócio transforma o funil que veio de fábrica no funil dele. */
 
 /** A âncora desta seção. O mapeamento linka para cá quando aponta uma lacuna do funil. */
 export const ancoraDasEtapas = (pipelineId: string) => `etapas-${pipelineId}`;
@@ -66,10 +46,7 @@ export type Papel = "nenhum" | "won" | "lost";
 
 /**
  * ⚠️ OS RÓTULOS SÓ FAZEM SENTIDO SOB O CABEÇALHO DA COLUNA («O que acontece
- * nesta coluna»), e é assim que foram escritos. A primeira versão dizia
- * «Nenhuma das duas» — correto em relação ao parágrafo do topo, e ilegível na
- * linha: um seletor solto dizendo "nenhuma das duas" faz o dono da clínica
- * perguntar "das duas o quê?". Se o cabeçalho sair, estes textos saem junto.
+ * nesta coluna»), e é assim que foram escritos.
  */
 const ROTULO_DO_PAPEL: Readonly<Record<Papel, string>> = {
   nenhum: "Nothing special",
@@ -83,15 +60,7 @@ export function papelDaEtapa(etapa: EtapaDoFunil): Papel {
   return "nenhum";
 }
 
-/**
- * O papel escolhido traduzido no corpo do PATCH.
- *
- * ⚠️ SÓ O QUE MUDA VIAJA. Mandar `is_lost: false` numa etapa que já não é de
- * perda faria a API validar uma desmarcação que ninguém pediu — e ela recusa
- * desmarcação (o funil precisa de uma etapa de perda). O campo do papel que a
- * etapa ABANDONA entra de propósito: sem ele, virar a etapa de perda em etapa de
- * fechamento pediria "ganho e perda ao mesmo tempo".
- */
+/** O papel escolhido traduzido no corpo do PATCH. */
 export function patchDePapel(etapa: EtapaDoFunil, papel: Papel): PatchDeEtapa {
   const patch: PatchDeEtapa = {};
   const querWon = papel === "won";
@@ -101,26 +70,12 @@ export function patchDePapel(etapa: EtapaDoFunil, papel: Papel): PatchDeEtapa {
   return patch;
 }
 
-/**
- * As etapas que podem receber os negócios de uma que está sendo arquivada.
- *
- * ⚠️ FECHAMENTO E PERDA FICAM DE FORA, e o motivo é grave o bastante para não
- * ser detalhe de lista: `fn_crm_lead_close_on_stage` fecha o negócio pelo
- * estágio. Mandar N negócios para a etapa de fechamento os marcaria como
- * vendidos, com data de fechamento — receita mexida por alguém arrumando o
- * quadro. A API recusa; a tela nem oferece, porque oferecer é convidar ao erro.
- */
+/** As etapas que podem receber os negócios de uma que está sendo arquivada. */
 export function destinosPossiveis(etapas: EtapaDoFunil[], etapaId: string): EtapaDoFunil[] {
   return etapas.filter((e) => e.id !== etapaId && !e.is_won && !e.is_lost);
 }
 
-/**
- * O vizinho da ESQUERDA depois de mover a etapa uma casa (`null` = primeira coluna).
- *
- * É o que o PATCH espera: quem clica na seta sabe onde a coluna vai parar, não
- * qual fração de `position` isso vira. Subir uma casa é "passar a ficar depois
- * de quem estava DUAS casas atrás" — daí o `i - 2`.
- */
+/** O vizinho da ESQUERDA depois de mover a etapa uma casa (`null` = primeira coluna). */
 export function vizinhoAoMover(
   etapas: EtapaDoFunil[],
   i: number,
@@ -148,14 +103,7 @@ export function contagemDeNegocios(
   return `${n} ${n === 1 ? t("deal") : t("deals")}`;
 }
 
-/**
- * O que o 422 do arquivamento diz sobre o caso — contagem e QUAL regra recusou.
- *
- * ⚠️ `precisaDestino` VEM DO SERVIDOR, não é re-derivado aqui. A tela troca essa
- * recusa específica por uma pergunta; decidir isso por conta própria ("tem
- * negócio e não é de ganho/perda") faria qualquer recusa NOVA sobre uma etapa
- * comum com negócios sumir atrás da pergunta.
- */
+/** O que o 422 do arquivamento diz sobre o caso — contagem e QUAL regra recusou. */
 function casoDoErro(e: unknown): { negocios: number | null; precisaDestino: boolean } {
   const d = e instanceof ApiError ? (e.details as Record<string, unknown> | undefined) : undefined;
   return {
@@ -173,18 +121,8 @@ type Arquivamento = {
   erro: string | null;
 };
 
-/**
- * As larguras das colunas, em UM lugar só.
- *
- * O cabeçalho e a linha precisam medir igual — divergência faz cada rótulo
- * nomear a coluna errada, e nenhum teste pega isso (a prova mede o alinhamento
- * no navegador, mas só depois de alguém rodá-la). Constante compartilhada torna
- * a divergência impossível em vez de indetectável.
- */
-// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído: o Tailwind
-// varre o texto-fonte, então `sm:${...}` montado por interpolação NÃO gera CSS.
-// E o prefixo é o certo de qualquer jeito — no celular a linha empilha e largura
-// fixa espremeria os controles.
+/** As larguras das colunas, em UM lugar só. */
+// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído:
 const LARGURA = {
   chance: "sm:w-[124px]",
   ordem: "sm:w-[76px]",
@@ -192,13 +130,7 @@ const LARGURA = {
   arquivar: "sm:w-[104px]",
 } as const;
 
-/**
- * O texto de cada rótulo, em UM lugar só — porque ele aparece em DOIS.
- *
- * No desktop, como cabeçalho de coluna; no celular, em cima de cada controle da
- * linha empilhada. Duas cópias divergiriam e o celular ficaria com o texto
- * antigo, que é exatamente o defeito que estes rótulos existem para consertar.
- */
+/** O texto de cada rótulo, em UM lugar só — porque ele aparece em DOIS. */
 export const ROTULO = {
   nome: "Column name (click to rename)",
   chance: "Chance of closing (0 to 100)",
@@ -206,21 +138,7 @@ export const ROTULO = {
   papel: "What happens in this column",
 } as const;
 
-/**
- * A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista.
- *
- * Três formas, e as três são honestas com o que a conta sabe:
- *
- * - `total: 0` → «sem dados». NUNCA «0%»: zero porcento afirmaria «já
- *   passaram 20 e nenhum fechou», que é o oposto do silêncio — e é o número
- *   que a previsão usaria para derrubar a etapa para perto de perda.
- * - com amostra pequena → a fração aparece (é dado), mas o convite não: com 7
- *   casos, arredondar é chute com cara de regra (`MINIMO_DE_CASOS`).
- * - com amostra suficiente → a fração e a régua, para quem opera decidir.
- *
- * O `ganhos`/`total` sai daqui como frase, não como «40%» solto: toda medida
- * publicada vem com a amostra (doutrina `sistema-vivo`, §medida do propósito).
- */
+/** A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista. */
 export function fraseDaTaxa(
   taxa: TaxaDaEtapa,
   t: (texto: string) => string = (texto) => texto,
@@ -242,8 +160,7 @@ export function fraseDaTaxa(
 
 /**
  * A ORIGEM do número, sem a qual «39%» é um chute que ninguém consegue
- * contestar. Data numérica em vez de «12 meses»: o texto não envelhece quando
- * a janela muda por query string, e `dd/MM/yyyy` é o mesmo em pt e em es.
+ * contestar. Data numérica em vez de «12 meses»:
  */
 export function periodoDaTaxa(
   inicio: string,
@@ -257,17 +174,7 @@ export function periodoDaTaxa(
 
 /**
  * A frase da ETAPA ATUAL (issue #2032) — quem está NA coluna AGORA, medido
- * pela ENTRADA do negócio na etapa (`crm_leads.stage_changed_at`, carimbada
- * pelo trigger da 0071, com `created_at` de reserva para quem não tem carimbo).
- *
- * Duas honestidades nesta frase:
- *
- * - `null` sem ninguém. Etapa vazia não ganha frase — «0 h» afirmaria que
- *   alguém acabou de entrar, que é o oposto do silêncio.
- * - A origem está ESCRITA junto, porque a taxa logo acima é de OUTRA
- *   população (quem passou pela etapa na janela de dias) e este número é de
- *   quem está aqui fora de qualquer janela. Sem as duas frases dizerem qual é
- *   qual, o leitor soma medida que não se soma.
+ * pela ENTRADA do negócio na etapa (`crm_leads.stage_changed_at`, carimbada …
  */
 export function fraseDeTempoNaEtapa(
   linha: { quantidade: number; horas_mediana: number | null },
@@ -281,22 +188,7 @@ export function fraseDeTempoNaEtapa(
   return `${contagemDeNegocios(linha.quantidade, t)} ${t("in this stage now")} — ${mediana}.`;
 }
 
-/**
- * A frase READ-ONLY dos fluxos armados nesta etapa (issue #3603).
- *
- * O gatilho por etapa já existia — quem configurou sabe que ele existe, quem
- * abre o funil depois não descobre: nenhuma tela dizia «entrar aqui dispara uma
- * sequência de toques». Esta linha é só a ponte entre o editor de follow-up e a
- * configuração do funil; ela NÃO edita nada (não há botão, não há seletor), e o
- * texto é o nome que o dono do fluxo deu a ele.
- *
- * Fluxo que pede IA e que nenhum agente com follow-up ligado arma sai com o
- * aviso entre parênteses: o motor o barra, e a linha não pode prometê-lo.
- *
- * `null` quando o campo veio ausente — a leitura dos fluxos falhou ou é cache
- * antigo. Nesse caso a tela não diz nem «tem» nem «não tem»: `[]` é a única
- * situação em que «nenhum fluxo» é afirmação verdadeira.
- */
+/** A frase READ-ONLY dos fluxos armados nesta etapa (issue #3603). */
 export function fraseDosFluxosDaEtapa(
   etapa: EtapaDoFunil,
   t: (texto: string) => string = (texto) => texto,
@@ -313,11 +205,6 @@ export function fraseDosFluxosDaEtapa(
 /**
  * A contagem ao lado do campo de probabilidade, com o convite só quando a
  * amostra sustenta.
- *
- * ⚠️ NADA GRAVA SOZINHO — este componente só CHAMA `aoAceitar`, que é o
- * mesmo `aplicar(etapa.id, { win_probability })` de digitar no campo. A
- * decisão continua sendo de quem opera, e é por isso que a proposta não toca
- * em `crm_lead_scores` nem em nenhuma outra tabela.
  */
 function SugestaoDeTaxa({
   taxa,
@@ -370,8 +257,7 @@ export function StagesSection({
   const consulta = useAgentMapping(pipelineId);
   const taxas = useTaxasDasEtapas(pipelineId);
   // Confere o FORMATO antes de confiar: esta chave pode receber o corpo de
-  // outra leitura parada no cache, e corpo errado não pode virar «sem dados» na
-  // tela do gestor.
+  // outra leitura parada no cache, e corpo errado não pode virar «sem dados» na …
   const corpoDasTaxas = taxas.data && Array.isArray(taxas.data.taxas) ? taxas.data : null;
   const criar = useCriarEtapa(pipelineId);
   const editar = useEditarEtapa(pipelineId);
@@ -408,10 +294,7 @@ export function StagesSection({
     setErro(null);
     setConfirmacao(null);
     // ⚠️ SÓ RECUSA DE PAPEL GANHA O LINK PARA O MAPEAMENTO. O vínculo com o
-    // assistente é o que trava trocar ganho/perda; ele não tem nada a ver com
-    // nome duplicado nem com ordem. Condicionar o link a "esta linha tem passo"
-    // produzia o non sequitur "Já existe uma etapa chamada «Cancelado». Ir para
-    // o mapeamento do assistente."
+    // assistente é o que trava trocar ganho/perda;
     const sobrePapel = patch.is_won !== undefined || patch.is_lost !== undefined;
     editar.mutate(
       { stageId: etapaId, patch },
@@ -433,8 +316,7 @@ export function StagesSection({
     if (Object.keys(patch).length === 0) return;
 
     // ⚠️ O AVISO CITA A ETAPA QUE PERDE A MARCAÇÃO, e é a única informação que
-    // importa aqui: "só uma pode" é regra abstrata; «Pago» é a coluna que vai
-    // deixar de fechar negócio quando ele confirmar.
+    // importa aqui: "só uma pode" é regra abstrata;
     const atual = etapas.find((e) => e.id !== etapa.id && (papel === "won" ? e.is_won : e.is_lost));
     if ((papel === "won" || papel === "lost") && atual) {
       setErro(null);
@@ -462,8 +344,7 @@ export function StagesSection({
         },
         onError: (e) => {
           // Negócios parados na etapa não é recusa final: é a pergunta "para
-          // onde eles vão?" — e QUEM DIZ que é esse o caso é o servidor
-          // (`precisa_destino`), não uma re-derivação daqui.
+          // onde eles vão?" — e QUEM DIZ que é esse o caso é o servidor …
           const caso = casoDoErro(e);
           setArquivamento({
             etapaId: etapa.id,
@@ -868,9 +749,7 @@ export function StagesSection({
                       <Button
                         size="sm"
                         data-testid={`arquivar-confirmar-${etapa.id}`}
-                        // Com negócios na etapa, arquivar sem destino não é
-                        // oferecido: perder o rastro deles não pode ser um
-                        // clique de distância.
+                        // Com negócios na etapa, arquivar sem destino não é oferecido:
                         disabled={
                           ocupado ||
                           (arquivandoAqui.negocios !== null && !arquivandoAqui.destino)
@@ -962,22 +841,7 @@ export function StagesSection({
   );
 }
 
-/**
- * A janela de "esfriando" da etapa, editada no lugar em DIAS e HORAS (#1532).
- *
- * A coluna é `crm_stages.expected_duration_hours` em HORAS, mas ninguém pensa
- * "72 horas" — pensa "3 dias". A conversão acontece AQUI, na ponta: o PATCH
- * manda horas inteiras, e a régua (1 a 8760) é a mesma da rota.
- *
- * Mesmo contrato do nome e da chance: salva ao CONFIRMAR, nunca a cada tecla.
- * VAZIO nos dois campos = sem janela configurada, e limpar é um valor
- * legítimo — a etapa volta ao padrão de 24 h/72 h do radar
- * (`resolveStageWindow`), que é o estado de quem nunca mexeu nisso.
- *
- * O blur NÃO salva quando o foco só está passando para o outro campo do
- * PAR: sem isto, digitar "2" dias e Tab para as horas gravaria 48 h por um
- * instante — dois PATCHes e um valor que ninguém digitou.
- */
+/** A janela de "esfriando" da etapa, editada no lugar em DIAS e HORAS (#1532). */
 function JanelaDaEtapa({
   etapa,
   desabilitado,
@@ -998,8 +862,7 @@ function JanelaDaEtapa({
   const diasRef = useRef<HTMLInputElement>(null);
   const horaRef = useRef<HTMLInputElement>(null);
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar.
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function restaurar() {
@@ -1089,17 +952,7 @@ function JanelaDaEtapa({
   );
 }
 
-/**
- * A probabilidade de ganho da etapa, editada no lugar (0–100).
- *
- * Mesmo contrato do nome: salva ao CONFIRMAR (Enter ou sair do campo), nunca a
- * cada tecla. Vazio = sem calibração — e limpar é um valor legítimo, não um
- * apagão acidental: a previsão passa a reportar a etapa no balde "sem
- * probabilidade" em vez de somar zero.
- *
- * `key` na linha de cima remonta o campo quando o valor GRAVADO muda, então uma
- * edição de outra aba não fica escondida atrás de um rascunho velho.
- */
+/** A probabilidade de ganho da etapa, editada no lugar (0–100). */
 function ProbabilidadeDaEtapa({
   etapa,
   desabilitado,
@@ -1117,8 +970,7 @@ function ProbabilidadeDaEtapa({
   // gravado ali seria lido por ninguém e entenderia mal quem lê a tela.
   const fixa = etapa.is_won || etapa.is_lost;
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar; o mesmo conserto do JanelaDaEtapa (#2161).
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {
@@ -1174,16 +1026,7 @@ function ProbabilidadeDaEtapa({
   );
 }
 
-/**
- * O nome da etapa, editado no lugar.
- *
- * ⚠️ SALVA AO CONFIRMAR (Enter ou sair do campo), NUNCA A CADA TECLA: um PATCH
- * por caractere gravaria "P", "Pr", "Pro"… no banco e faria a validação de nome
- * duplicado disparar no meio da digitação. O rascunho é local; a fonte da verdade
- * continua sendo o servidor — a linha inteira é remontada quando o nome gravado
- * muda (`key` da `li`), então uma edição feita em outra aba não fica escondida
- * atrás de um rascunho velho.
- */
+/** O nome da etapa, editado no lugar. */
 function NomeDaEtapa({
   etapa,
   desabilitado,
@@ -1196,8 +1039,7 @@ function NomeDaEtapa({
   const t = useT();
   const [rascunho, setRascunho] = useState(etapa.name);
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar; o mesmo conserto do JanelaDaEtapa (#2161).
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {

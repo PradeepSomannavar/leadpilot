@@ -26,21 +26,7 @@ const ROTULO_DA_PRIORIDADE: Record<(typeof PRIORIDADES_DA_TAREFA)[number], strin
   urgent: "Urgent",
 };
 
-/**
- * O nó `internal_task` (#1540) — o formulário que faltava no construtor.
- *
- * A paleta oferece a caixa (`NOS_DA_SUPERFICIE`), o schema aceita o nó, o
- * motor executa (`node-handlers.ts` → `criarTarefaInterna`) — e a tela não
- * deixava configurar título, prazo, atribuição nem prioridade: quem arrastava
- * ficava com o `defaultConfig` para sempre. Os campos são os MESMOS da ação
- * `create_task` (`ActionConfigForm`) e do schema do nó, de propósito — as
- * duas portas criam a mesma tarefa e duas telas diferentes ensinariam duas
- * verdades.
- *
- * A regra do painel vale aqui: o candidato só vira nó vivo quando passa no
- * `internalTaskConfigSchema` (`título` vazio, prazo fora de 0…365) — senão,
- * erro inline e o canvas guarda a última configuração válida.
- */
+/** O nó `internal_task` (#1540) — o formulário que faltava no construtor. */
 export function InternalTaskForm({
   config,
   onChange,

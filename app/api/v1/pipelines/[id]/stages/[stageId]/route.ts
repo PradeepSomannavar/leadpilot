@@ -2,18 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH/DELETE /api/v1/pipelines/[id]/stages/[stageId] — renomear, marcar
  * ganho/perda, reordenar e arquivar uma etapa.
- *
- * ⚠️ DELETE ARQUIVA, NÃO APAGA. `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT`:
- * etapa com negócio não pode ser apagada — e não deveria mesmo, porque o
- * histórico dos negócios aponta para ela. Por isso a operação é arquivar, e por
- * isso arquivar exige destino para os negócios (`?destino=<id>`).
- *
- * ⚠️ AQUI SÓ HÁ TRANSPORTE. As regras e a ORDEM das escritas (que é o que os
- * índices únicos imediatos cobram) vivem em `lib/leads/stage-operations.ts`,
- * compartilhadas com o agente de IA — BRIEFING §3, Decisão 4.
- *
- * Auth: sessão por cookie, papel manager+. `organization_id` sai do JWT — nunca
- * do body nem da URL.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -34,9 +22,7 @@ interface RouteCtx {
 
 /**
  * `depois_de` é o vizinho da ESQUERDA (`null` = primeira coluna), não um número
- * de posição: quem arrasta a coluna sabe onde ela caiu, não qual fração de
- * `position` isso vira. Mandar o número da tela duplicaria a conta que
- * `posicaoEntre` já faz — e as duas divergiriam no primeiro ajuste.
+ * de posição:
  */
 const bodySchema = z
   .object({
@@ -44,25 +30,13 @@ const bodySchema = z
     is_won: z.boolean().optional(),
     is_lost: z.boolean().optional(),
     depois_de: z.string().min(1).nullable().optional(),
-    /**
-     * Probabilidade de ganho da etapa, 0–100 (migration 0426). `null` limpa a
-     * calibração — e a previsão passa a reportar a etapa no balde "sem
-     * probabilidade". O CHECK do banco é a rede de segurança; recusar aqui é
-     * para a mensagem sair em português, antes de tocar no banco.
-     */
+    /** Probabilidade de ganho da etapa, 0–100 (migration 0426). */
     win_probability: z.number().int().min(0).max(100).nullable().optional(),
     /** Negócio que entra nesta etapa abre um aviso na Central (migration 0440). */
     avisar_na_central: z.boolean().optional(),
     /**
      * Janela de "esfriando" da etapa, em HORAS — a coluna
-     * `crm_stages.expected_duration_hours`, que o radar já lê
-     * (`resolveStageWindow`). `null` limpa e a etapa volta ao padrão de
-     * 24 h/72 h.
-     *
-     * 1 a 8760 inteiro (uma hora a um ano). A issue propõe um migration com
-     * `CHECK (between 1 and 8760)`, e ela é a parte 2 do escopo: a coluna hoje
-     * é `numeric` sem CHECK, então este Zod é a rede de segurança — recusar
-     * aqui é mandar a frase em português antes de tocar no banco.
+     * `crm_stages.expected_duration_hours`, que o radar já lê …
      */
     expected_duration_hours: z.number().int().min(1).max(8760).nullable().optional(),
   })

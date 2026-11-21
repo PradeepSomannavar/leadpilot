@@ -1,27 +1,4 @@
-/**
- * GET /api/v1/lgpd/requests/[id]/atestado — o atestado do pedido, para o titular.
- *
- * ─── Por que uma rota, e não um link no e-mail ──────────────────────────────
- *
- * O atestado tem de chegar a QUEM PEDIU, e quem decide o canal é quem atende: o
- * pedido entrou por WhatsApp, por e-mail, por telefone. Esta rota entrega o
- * arquivo (URL assinada de vida curta, no bucket que só a instalação alcança) a
- * quem opera, e é o operador que o repassa pelo canal do pedido — o mesmo
- * princípio do aviso do art. 12.º, que sai pelo canal em que o titular falou.
- *
- * A URL é curta de propósito (15 min): quem baixa é a pessoa certa, agora. O
- * documento em si não expira — ele está no Storage e na trilha, e é isto que o
- * torna prova.
- *
- * ─── Quando o pedido não tem atestado ──────────────────────────────────────
- *
- * 404 com `atestado_ausente`: pedido que não foi executado, organização cuja
- * execução ainda não rodou, organização no BRASIL — onde o worker não emite
- * atestado nenhum por decisão de produto de 2026-10-16 (CR do PR #3321, item 3;
- * a guarda do país é `avisaTitular`, em `workers/lgpd-redact-worker.ts`) —, ou
- * emissão que falhou (e então o motivo está em `result.atestado.erro` — a
- * resposta o traz, em vez de dizer só "não existe").
- */
+/** GET /api/v1/lgpd/requests/[id]/atestado — o atestado do pedido, para o titular. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

@@ -1,12 +1,6 @@
 "use client";
 
-/**
- * O que cada etapa do funil informa à Meta (migration 0524).
- *
- * Uma linha por etapa ABERTA de cada funil: ligada, ela manda o evento padrão
- * escolhido quando um negócio entra ali. Ganho é a compra (cartão da conexão,
- * logo acima) e perda não é conversão — por isso nenhuma das duas aparece aqui.
- */
+/** O que cada etapa do funil informa à Meta (migration 0524). */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -56,8 +50,7 @@ export function RegrasDeConversaoMeta({
   idioma: Idioma;
   /**
    * A organização tem linha de conexão direta com a Meta. Sem ela, o único
-   * caminho do evento é o canal da conversa — e é isso que decide o aviso de
-   * `eventoDaEtapaTemSaida`.
+   * caminho do evento é o canal da conversa — e é isso que decide o aviso de …
    */
   conexaoDireta: boolean;
 }) {

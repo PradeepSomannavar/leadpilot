@@ -13,48 +13,9 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * CONTATO "SEMPRE ATENDIMENTO HUMANO" — marcar e desmarcar (issue 2379).
- *
- * ## Por que esta rota existe
- *
- * Quem usa o mesmo WhatsApp para o negócio e para a vida não tem, pela tela, um
- * jeito de dizer "este contato a IA nunca atende" que **sobreviva** à devolução
- * automática. A trava de handoff (`contacts.force_human`) resolve a passagem
- * TEMPORÁRIA: ela nasce da escalação e morre no primeiro retorno
- * (`devolverAtendimentoAoAgente`, o único escritor de `force_human = false` do
- * repositório) — inclusive no retorno automático do cron `handoff-devolucao`,
- * que ninguém clicou.
- *
- * A marca nova é `contacts.ai_opt_out` (migration 0624): permanente, explícita
- * e separada da trava de handoff de propósito — misturar os dois faria toda
- * escalação automática virar permanente.
- *
- * ## O que o marcar faz
- *
- * 1) `contacts.ai_opt_out = true` — a marca que a devolução NÃO desfaz;
- * 2) `contacts.force_human = true` — a trava que os guards de envio já leem
- *    (worker nativo, harness, `before-send`), para a IA parar na hora sem
- *    depender de ninguém reprocessar a conversa.
- *
- * Quem marcou e quando fica na auditoria (`contacts.always_human_marked`).
- *
- * ## O que o desmarcar faz
- *
- * Só limpa `ai_opt_out`. Ele NÃO devolve o atendimento: a conversa continua com
- * a trava de handoff de quem a pôs, e devolvê-la é o gesto explícito do botão
- * "Devolver ao automático" (`lib/escalacao/retomada.ts`). Desmarcar devolvendo
- * o comando esconderia uma decisão atrás de outra.
- *
- * ## Por que `manager`
- *
- * Espelha o contato pessoal (spec 21, decisão 1): é decisão operacional, não
- * cadastro. Atendente recebe 403.
- */
+/** CONTATO "SEMPRE ATENDIMENTO HUMANO" — marcar e desmarcar (issue 2379). */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
-  // A guarda de efeito fica DENTRO de cada handler de propósito: o gate
-  // `suporte-cobertura-de-efeitos` lê o corpo de POST/DELETE e não enxerga
-  // através de uma função compartilhada — indireção opaca falharia aberto.
+  // A guarda de efeito fica DENTRO de cada handler de propósito:
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -99,8 +60,7 @@ async function trocar(_req: NextRequest, ctx: Context, ligar: boolean): Promise<
 
   const jaLigado = (contato as { ai_opt_out?: boolean }).ai_opt_out === true;
   // Idempotente na PROVA (mesma regra do contato pessoal): repetir o gesto não
-  // gera nova linha de auditoria, mas o UPDATE roda de novo — ele é a garantia
-  // de que uma marca pela metade (ai_opt_out ligado sem force_human) se cura.
+  // gera nova linha de auditoria, mas o UPDATE roda de novo — ele é a garantia …
   const valores = ligar ? { ai_opt_out: true, force_human: true } : { ai_opt_out: false };
 
   const { data: alterado, error: updateErro } = await admin

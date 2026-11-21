@@ -26,8 +26,7 @@ interface Props {
 
 /**
  * Os agentes que NÃO recebem a skill `nome` (skills por agente, 9107): os que
- * escolheram as próprias skills e não a marcaram. Uma skill nova chega a todo
- * agente que usa "todas", mas não a estes — e o aviso de instalação diz quais.
+ * escolheram as próprias skills e não a marcaram.
  */
 export function agentesSemASkill(
   nome: string,
@@ -96,9 +95,7 @@ export function SkillsClient({ initialState }: Props) {
   }
 
   // Catalogo publicou versão nova após a cópia da org: adotar re-faz o install
-  // (POST /install), que aponta o ponteiro da org para a versão ATUAL de
-  // plataforma numa cópia NOVA — a versão que a org tinha fica intacta no
-  // histórico, a releitura carrega o texto novo.
+  // (POST /install), que aponta o ponteiro da org para a versão ATUAL de …
   function handleAdotarVersao(name: string) {
     setPendingName(name);
     install.mutate(name, {

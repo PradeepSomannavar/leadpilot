@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET  /api/v1/ai/credentials — lista credentials da org ativa (manager+).
- *                                Lê da view `ai_provider_credentials_safe`,
- *                                que NUNCA expõe campos cifrados.
- * POST /api/v1/ai/credentials — cria credential (admin). Plaintext da api_key
- *                                entra apenas neste endpoint, é cifrado AES-GCM
- *                                e descartado da memória. Validação async não
- *                                bloqueia a resposta.
- *
- * Spec 10 §4.2 / §7.
- */
+/** GET /api/v1/ai/credentials — lista credentials da org ativa (manager+). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -30,24 +20,13 @@ const SAFE_COLUMNS =
 
 const createSchema = z.object({
   // Derivado de `lib/ai/pontos/provedores.ts`, a lista única desde a migration
-  // 0127. Enquanto era uma cópia à mão, o banco aceitava OpenRouter e ESTA rota
-  // recusava com 422 — o operador via a tela de Provedores oferecer OpenRouter
-  // e não tinha onde cadastrar a chave. A UNIÃO, e não só quem conversa: a
-  // chave do Jev (que só decide) se cadastra por aqui também.
-  //
-  // `IDS_DE_SERVICO` entra na MESMA rota (não um endpoint próprio): a
-  // credencial é a mesma tabela, a mesma cifra, o mesmo audit — só o
-  // vocabulário de quem pode ser escolhido é separado (ver o cabeçalho de
-  // `provedores-de-servico.ts`).
+  // 0127.
   provider: z.enum([...IDS_COM_CHAVE, ...IDS_DE_SERVICO]),
   label: z.string().trim().min(1).max(80),
   api_key: z.string().trim().min(8).max(2048),
   /**
    * Só o provedor personalizado (#1642): o endereço da API compatível com a
-   * OpenAI que vai RECEBER a chave. A obrigatoriedade (e a recusa para os
-   * nativos) é checada depois do parse, porque aí a resposta é a frase que
-   * diz o que falta — `z.string().min(1)` devolveria "Campos inválidos.",
-   * que manda a pessoa adivinhar qual campo.
+   * OpenAI que vai RECEBER a chave.
    */
   base_url: z.string().trim().max(500).optional(),
 });
@@ -118,9 +97,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
   // Os quatro nativos continuam 100% iguais: o endpoint deles é intrínseco, e
-  // gravar endereço ao lado de uma chave da OpenAI seria configuração que o
-  // runtime lê e ninguém preencheu pela tela. Quem quer endpoint próprio num
-  // nativo aponta o BINDING no painel de provedores — caminho que já existe.
+  // gravar endereço ao lado de uma chave da OpenAI seria configuração que o …
   if (provider !== "custom" && baseUrl !== "") {
     return fail(
       "validation_failed",
@@ -131,9 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // O miolo — cifrar, gravar, auditar e validar em segundo plano — mora em
-  // `lib/ai/credenciais/guardar.ts` porque o wizard precisa exatamente do mesmo
-  // e cada item dessa lista tem consequência de segurança se as duas cópias
-  // divergirem. Aqui ficam auth, formato do erro e o `requestId`.
+  // `lib/ai/credenciais/guardar.ts` porque o wizard precisa exatamente do mesmo …
   const guardado = await guardarCredencial({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,

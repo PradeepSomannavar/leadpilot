@@ -1,22 +1,5 @@
 "use client";
-/**
- * O faturamento na tela.
- *
- * ⚠️ NENHUM NÚMERO É CALCULADO AQUI. Todos vêm prontos de
- * `fn_relatorio_financeiro`, e isso é o desenho: somar na tela o que a API
- * devolve paginado é como um relatório passa a mentir sem ninguém perceber. Esta
- * tela formata e dispõe; ela não faz conta.
- *
- * A única exceção é a porcentagem de cada forma de pagamento sobre o faturado, e
- * ela é uma razão entre dois números que já vieram somados — não uma segunda
- * apuração dos mesmos dados.
- *
- * ⚠️ MOEDAS DIFERENTES NÃO SE SOMAM (#1531). Com lançamentos ou comandas em mais
- * de uma moeda no período, cada moeda ganha o seu bloco — cartões, ticket
- * médio e listas —, com os números que o relatório já devolve separados em
- * `por_moeda`. A ordem dos blocos é a única decisão da tela, e ela não é uma
- * conta: a moeda da organização primeiro, as demais em ordem alfabética.
- */
+/** O faturamento na tela. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 
@@ -62,29 +45,12 @@ type Pessoa = { user_id: string; full_name: string | null };
 
 /**
  * O período padrão do relatório no calendário de quem usa a tela (#2935).
- * `toISOString()` dava o dia UTC: depois das 21h em Brasília o "até" pulava para
- * amanhã e, no último dia do mês, o "dia 1º" saltava para o mês seguinte. O
- * `primeiroDoMes` é derivado do MESMO `hoje` local, então os dois andam juntos.
+ * `toISOString()` dava o dia UTC:
  */
 export const hoje = () => diaDeHojeLocal();
 export const primeiroDoMes = () => `${hoje().slice(0, 7)}-01`;
 
-/**
- * Um bloco por moeda, na ordem de `formatSomaPorMoeda` (lib/money.ts): a moeda
- * da organização primeiro, as demais em ordem alfabética do código ISO —
- * determinística, para o bloco não trocar de lugar a cada recarga.
- *
- * Sem `por_moeda` (período vazio, ou o banco ainda sem a migration 0444), um
- * bloco só com os números do topo na moeda da organização. Numa organização em
- * real é a tela de antes; em outra moeda, não.
- *
- * ponytail: nenhuma rota grava `currency` em comanda, lançamento ou recorrência
- * — as linhas nascem 'BRL' pelo default da coluna, a mesma classe de defeito que
- * a 0400 corrigiu para os negócios nascidos da conversa. Até a escrita herdar `organizations.currency`,
- * uma organização em outra moeda vê o período com movimento em R$ e o vazio na
- * moeda dela (e, sem a 0444, os totais em BRL saem com o símbolo dela). Teto
- * conhecido; o upgrade é a escrita herdar a moeda, e este fallback fica certo.
- */
+/** Um bloco por moeda, na ordem de `formatSomaPorMoeda` (lib/money.ts): */
 function blocosPorMoeda(r: Relatorio, moedaDaOrg: string): Array<[string, Totais]> {
   const blocos = Object.entries(r.por_moeda ?? {});
   if (blocos.length === 0) return [[moedaDaOrg, r]];
@@ -162,9 +128,7 @@ export function Faturamento({
       (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
   });
 
-  // O RELATÓRIO ENTRA NA INVALIDAÇÃO junto com a lista, e não só ela: lançar uma
-  // saída muda o saldo do período, e deixar o cartão com o número velho seria a
-  // tela se contradizendo a três centímetros de distância.
+  // O RELATÓRIO ENTRA NA INVALIDAÇÃO junto com a lista, e não só ela:
   const recarregar = () => {
     void qc.invalidateQueries({ queryKey: ["lancamentos"] });
     void qc.invalidateQueries({ queryKey: ["relatorio", "financeiro"] });
@@ -265,8 +229,7 @@ export function Faturamento({
         lancamentos={lancamentos.data ?? []}
         contas={contas.data ?? []}
         // A moeda da organização é a régua do valor digitado (#3367) — mesma
-        // moeda que ordena os blocos acima. A `currency` gravada na linha ainda
-        // nasce no padrão do banco, BRL (ver #3379).
+        // moeda que ordena os blocos acima.
         moeda={moedaDaOrg}
         podeLancar={podeLancar}
         onCriar={(corpo) => criar.mutate(corpo)}
@@ -277,14 +240,7 @@ export function Faturamento({
   );
 }
 
-/**
- * Os números de UMA moeda: cartões, resumo e as quatro listas.
- *
- * ⚠️ Todo valor aqui é da moeda do bloco, inclusive a porcentagem de cada forma
- * de pagamento, que é sobre o faturado DESTA moeda. Dividir o real pelo
- * faturado das duas moedas juntas seria a soma entre moedas voltando por
- * outra porta.
- */
+/** Os números de UMA moeda: cartões, resumo e as quatro listas. */
 function BlocoDaMoeda({
   moeda,
   totais,

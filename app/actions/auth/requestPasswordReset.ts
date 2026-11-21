@@ -20,8 +20,7 @@ export type RequestPasswordResetResult =
 
 /**
  * Pede o e-mail de redefinição de senha. Resposta neutra quanto à existência
- * do e-mail (o GoTrue responde 200 para e-mail desconhecido — não vaza nada);
- * erros aqui são só de infra (SMTP, rate limit).
+ * do e-mail (o GoTrue responde 200 para e-mail desconhecido — não vaza nada) …
  */
 export async function requestPasswordReset(
   input: ForgotPasswordInput,
@@ -48,17 +47,13 @@ export async function requestPasswordReset(
   }
 
   // #2755 — decidido ANTES de chamar o GoTrue, sem olhar o que ele responde:
-  // assim a resposta depende só da instalação, nunca do e-mail digitado. A
-  // régua é compartilhada com quem AVISA (o painel de atualização), em
-  // `lib/email/estado.ts`.
+  // assim a resposta depende só da instalação, nunca do e-mail digitado.
   if (await semSmtpNaInstalacao()) return { ok: false, error: "smtp_not_configured" };
 
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     // ?type=recovery sobrevive ao redirect do GoTrue (preserva query string
-    // existente ao anexar `code=`/`token_hash=`) — sem SMTP customizado o
-    // Supabase usa o template padrão dele, que só devolve `code` (PKCE), sem
-    // `type`; /auth/confirm depende deste param pra saber que é recovery.
+    // existente ao anexar `code=`/`token_hash=`) — sem SMTP customizado o …
     redirectTo: `${origin}/auth/confirm?type=recovery`,
   });
 

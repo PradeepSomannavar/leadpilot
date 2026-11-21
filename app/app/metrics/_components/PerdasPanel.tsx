@@ -3,14 +3,6 @@
 /**
  * Relatório "PERDAS" (issue #1537) — por motivo, por categoria e pela etapa de
  * onde o negócio saiu, em quantidade e em valor POR MOEDA.
- *
- * As tabelas são as chaves de `agruparPerdas`, na ordem que ela devolve (maior
- * primeiro): a conta mora em `lib/metrics/perdas.ts`, testada, e esta tela só
- * apresenta — reimplementar a soma aqui faria a tela e o teste dizerem coisas
- * diferentes.
- *
- * Só manager+ (a rota é manager+): é o funil inteiro, não o pedaço de quem
- * olha.
  */
 import { useT } from "@/hooks/i18n/useT";
 import { rotuloDoMotivoDePerda } from "@/lib/schemas/leads";

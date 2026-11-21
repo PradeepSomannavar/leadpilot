@@ -59,34 +59,18 @@ export default async function CredentialsPage() {
   const todas = (data ?? []) as CredentialRow[];
 
   // O INTERRUPTOR DA INSTALAÇÃO (#1672, itens 6 e 9): desligado, a linha do
-  // login por assinatura NÃO aparece aqui — nem no painel, nem na lista de
-  // chaves. A leitura do banco continua acontecendo (a linha é da empresa,
-  // cifrada e protegida por RLS), mas ninguém a enxerga: o leitor próprio
-  // (`lib/ai/credenciais/login-codex.ts`) também recusa quando o módulo está
-  // fora.
+  // login por assinatura NÃO aparece aqui — nem no painel, nem na lista de …
   const moduloLoginCodex = await moduloLigado(createAdminClient(), "login_codex");
 
   // A linha do login por assinatura não é uma CHAVE de API: ela guarda o par
-  // de tokens da conta da empresa, e vai para o painel próprio. Fora da lista
-  // de chaves, ela também não mentiria como "credencial" no agrupamento por
-  // provedor (que só conhece quem cadastra chave).
+  // de tokens da conta da empresa, e vai para o painel próprio.
   const linhaDeLogin = moduloLoginCodex
     ? (todas.find((c) => c.provider === PROVEDOR_POR_ASSINATURA) ?? null)
     : null;
   const credentials = todas.filter((c) => c.provider !== PROVEDOR_POR_ASSINATURA);
   const canWrite = ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   // O par PKCE DESTA renderização: o link mostrado e o verifier do campo de
-  // colagem nascem juntos — e só JUNTOS valem: o `code` que o navegador deixa
-  // não troca sem o verifier. Nenhum dos dois circula sozinho (o `code` só
-  // existe no navegador de quem conecta, e a troca acontece no servidor), mas
-  // isso não faz do verifier um valor público: é segredo de uso ÚNICO, que
-  // existe para esta conexão e morre com ela. Não é chave da OpenAI — quem
-  // tiver os dois, porém, troca o `code` por tokens.
-  //
-  // O `state` é ASSINADO com a empresa e a pessoa (o mesmo `emitirEstado` da
-  // agenda do Google): a action só troca o código cujo retorno traz este
-  // `state`. Sem segredo utilizável o painel não aparece — um login que
-  // ninguém consegue conferir não deve ser oferecido.
+  // colagem nascem juntos — e só JUNTOS valem:
   let sessaoPkce: ReturnType<typeof criarSessaoPkce> | null = null;
   let siwcAutorizado = false;
   if (moduloLoginCodex) {
@@ -119,8 +103,7 @@ export default async function CredentialsPage() {
   }
 
   // Mesma regra do DELETE — e a mesma da FK `ON DELETE RESTRICT`: TODA versão
-  // que aponta para a credencial trava a exclusão, não só a publicada. O número
-  // que a tela mostra é o que explica o bloqueio (ver `lib/ai/credenciais/uso.ts`).
+  // que aponta para a credencial trava a exclusão, não só a publicada.
   let usageMap: Record<string, number> = {};
   if (credentials.length > 0) {
     const { data: linked } = await supabase
@@ -132,10 +115,7 @@ export default async function CredentialsPage() {
   }
 
   // "Usada em" e o aviso de exclusão da chave do Jev saem da LISTA VIVA, no
-  // cliente (`CredentialsList`): calculados aqui, sobre a foto das linhas, uma
-  // chave recém-trocada (ainda sem `validated_at`) perdia a linha e só a
-  // recuperava recarregando a página, embora a lista já a mostrasse validada.
-  // Daqui saem só o que o cliente não tem: o interruptor e a IA principal.
+  // cliente (`CredentialsList`):
   const { data: orgRow } = await supabase
     .from("organizations")
     .select("settings")
@@ -144,8 +124,7 @@ export default async function CredentialsPage() {
   const configDoJev = lerConfigDoJev(orgRow?.settings);
   const jevLigado = configDoJev.ligado;
   // A camada que a manipulação acompanha: desligada, a tarefa não roda. Leitura
-  // que falha não cai no padrão do ambiente (que liga a camada): a tela deixa a
-  // tarefa de fora em vez de afirmar que ela roda — falha fechada na afirmação.
+  // que falha não cai no padrão do ambiente (que liga a camada):
   const { data: linhasDasCamadas, error: erroDasCamadas } = jevLigado
     ? await supabase.from("org_guardrail_layers").select("layer, enabled").eq("organization_id", activeOrg.orgId)
     : { data: null, error: null };
@@ -161,8 +140,7 @@ export default async function CredentialsPage() {
     : { data: null, error: null };
   const temRoteadorQuePergunta = !erroDosRoteadores && algumRoteadorQuePergunta(roteadoresAtivos ?? []);
   // O follow-up: sem um publicado com o passo "Classificar (IA)", nem uma
-  // inscrição andando numa versão com ele, ninguém lê a resposta do cliente — a
-  // mesma leitura da rota do cartão. Leitura que falha: a tarefa sai da lista, idem.
+  // inscrição andando numa versão com ele, ninguém lê a resposta do cliente — a …
   const [{ data: fluxosPublicados, error: erroDosPublicados }, { data: versoesEmCurso, error: erroDasEmCurso }] =
     jevLigado
       ? await Promise.all([

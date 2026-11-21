@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/metrics/attendants — métricas por responsável (spec 13 §6).
- *
- * Escopo = a PRÓPRIA RLS: a agregação (`fn_attendant_metrics`, SECURITY INVOKER)
- * roda com o client user-scoped (cookie session), então crm_leads (0036) e
- * conversations (0035) já filtram por atendente. agent ⇒ vê só as próprias
- * (own-scope G1-06a; a lista "por atendente" colapsa a 1 linha, a dele);
- * manager+ ⇒ org-wide + filtro opcional `owner_user_id`. Piso de rota = agent.
- * org da org ativa (cookie validado), NUNCA do body/query. Read-only ⇒ sem audit.
- */
+/** GET /api/v1/metrics/attendants — métricas por responsável (spec 13 §6). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -30,8 +21,7 @@ const querySchema = z.object({
   to: z.string().datetime({ offset: true }).optional(),
   owner_user_id: z.string().uuid().optional(),
   // #3212: etiqueta do contato cujas conversas saem da conta. Teto de 120
-  // caracteres é o da etiqueta digitável; o que passa disso é 422, não recorte
-  // silencioso. `""`/só-espaço não é etiqueta (ver `normalizarEtiqueta`).
+  // caracteres é o da etiqueta digitável;
   excluir_etiqueta: z.string().max(120).optional(),
 });
 
@@ -89,8 +79,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
   // #3212: a etiqueta do recorte passa pela MESMA normalização do banco
-  // (`normalizarEtiqueta` = `btrim` da RPC): `""`/só-espaço viram `null`, e
-  // `null` desliga o recorte em vez de excluir todo contato sem etiqueta.
+  // (`normalizarEtiqueta` = `btrim` da RPC):
   const excluirEtiqueta = normalizarEtiqueta(parsed.data.excluir_etiqueta);
   const { data, error } = await supabase.rpc("fn_attendant_metrics", {
     p_org: activeOrg.orgId,
@@ -104,9 +93,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   const metrics = (data ?? { funnel: [], attendants: [] }) as unknown as MetricsPayload;
 
   // Enriquece cada atendente com nome/email (mesmo padrão de /api/v1/team).
-  // Degrada com name=null quando o service role não está configurado (dev).
-  // Só quem tem ou teve vínculo com a org ativa é enriquecido: o admin client
-  // lê qualquer usuário da instalação (regra de `nome-do-atendente.ts`).
   const names = new Map<string, { name: string | null; email: string | null }>();
   if (isServiceRoleConfigured() && metrics.attendants.length > 0) {
     const admin = createAdminClient();

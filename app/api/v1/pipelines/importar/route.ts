@@ -1,48 +1,6 @@
 /**
  * POST /api/v1/pipelines/importar — aplica um blueprint de FUNIS na
  * organização ativa (issue #1995, fatia 2).
- *
- * ─── O que esta rota faz, em uma frase ─────────────────────────────────────
- *
- * Para cada funil do arquivo, cria um funil NOVO com as etapas na ordem do
- * arquivo. Não existe update, upsert nem "mesclar" em caminho nenhum: o
- * original nunca é tocado.
- *
- * ─── Nome repetido vira cópia ──────────────────────────────────────────────
- *
- * A decisão de duplicidade que o envelope de respostas rápidas NÃO precisou
- * tomar (lá não há índice único de conteúdo) aqui é obrigatória: funil tem
- * `uniq_crm_pipelines_org_slug` e nome repetido é recusado pelo POST. Em vez de
- * recusar o arquivo inteiro por causa de um nome, o import cria a cópia —
- * `Clínica (importado)`, `Clínica (importado 2)` — na MESMA régua de
- * comparação da tela (`chaveDeNome`: caixa, acento e espaço não distinguem).
- * Quem importou vê os dois funis e decide o que fazer; nada foi sobrescrito.
- *
- * ─── Reaplicar o mesmo arquivo não duplica ─────────────────────────────────
- *
- * Funil do arquivo que já está no destino com as MESMAS etapas (no nome dele
- * ou numa cópia `(importado)` de um import anterior) é pulado e contado em
- * `ja_existiam` — `funilJaAplicado`. Sem isso, clicar Importar duas vezes no
- * mesmo arquivo criava `Clínica (importado)` com o quadro idêntico. Quando nada
- * é criado a resposta é 200 e não há linha de audit: não houve mutação.
- *
- * ─── UMA operação, ou nada ─────────────────────────────────────────────────
- *
- * São duas escritas por funil (funil + etapas) e o PostgREST não dá transação
- * entre requisições. O desenho é o mesmo do POST de funil: compensação por
- * DELETE do que ESTA requisição criou. Funil recém-criado não tem negócio, e
- * `crm_leads_pipeline_id_fkey` é RESTRICT — o desfazimento é seguro por
- * construção. `crm_stages_pipeline_id_fkey` é CASCADE, então as etapas vão
- * junto.
- *
- * ─── O que NÃO é importado ─────────────────────────────────────────────────
- *
- * Ver o cabeçalho de `lib/templates/blueprint-de-funis.ts`: slug, posição
- * numérica, `is_default`/`is_client_pipeline`, vocabulário/custom fields e os
- * ajustes finos da etapa (janela, probabilidade, aviso na Central). O `is_default`
- * tem UMA exceção deliberada: organização sem nenhum funil recebe o primeiro
- * importado como padrão — a mesma regra do POST, e sem ela o destino ficaria sem
- * destino para lead criado sem funil escolhido.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -73,18 +31,13 @@ export const dynamic = "force-dynamic";
 
 /**
  * 2 MB, o mesmo teto do import de respostas rápidas. Um arquivo de 200 funis ×
- * 200 etapas cabe com folga; o teto existe para corpo forjado não chegar ao
- * parser.
+ * 200 etapas cabe com folga;
  */
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 
 /**
  * Cada motivo de recusa tem a sua mensagem — as três primeiras são as MESMAS do
- * import de respostas rápidas (o motivo é do envelope, não do tipo); só a de
- * `tipo` e a de `itens` mudam, porque o conteúdo é outro.
- *
- * `{marca}` NÃO é preenchido aqui: a chave precisa chegar inteira em
- * `traduzir()` para casar com o dicionário; quem cola o nome é o chamador.
+ * import de respostas rápidas (o motivo é do envelope, não do tipo);
  */
 function mensagemDoMotivo(motivo: MotivoDeRecusa): string {
   switch (motivo) {
@@ -131,8 +84,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const lido = lerBlueprintDeFunis(bruto);
   if (!lido.ok) {
     // A marca é resolvida só quando a recusa a cita (formato) — a mesma ordem do
-    // import de respostas rápidas: `traduzir()` na chave intacta e só depois
-    // `.replace("{marca}", …)`.
+    // import de respostas rápidas:
     const marca = lido.motivo === "formato" ? (await marcaDaSaida(orgId)).nome : "";
     const recusa = t(mensagemDoMotivo(lido.motivo)).replace("{marca}", marca);
     return fail("validation_failed", recusa, 422, {
@@ -303,14 +255,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
 }
 
-/**
- * Desfaz TUDO o que esta requisição criou, na ordem inversa.
- *
- * `crm_stages_pipeline_id_fkey` é CASCADE (as etapas vão junto) e o funil
- * recém-criado não tem negócio, então `crm_leads_pipeline_id_fkey` (RESTRICT)
- * não atrapalha. Falha no desfazimento não vira outra resposta: a rota já vai
- * responder 500, e o operador precisa saber que precisa conferir a lista.
- */
+/** Desfaz TUDO o que esta requisição criou, na ordem inversa. */
 async function desfazerCriados(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,

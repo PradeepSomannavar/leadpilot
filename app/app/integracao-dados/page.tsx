@@ -1,15 +1,4 @@
-/**
- * Integração de dados → lista de bancos externos conectados.
- *
- * A LISTA é de qualquer autenticado (D2): saber que a empresa tem uma fonte de
- * dados não é segredo, e é aqui que o atendente descobre de onde o agente tira a
- * resposta. CRIAR/editar/apagar é `admin`; o `canWrite` abaixo esconde os botões,
- * e a rota da API é quem de fato barra.
- *
- * A leitura sai da `_safe` view pela sessão (`createClient`), sem service role:
- * a RLS da tabela base se aplica à view `security_invoker`, então nem aqui há
- * como vazar a conexão de outra organização.
- */
+/** Integração de dados → lista de bancos externos conectados. */
 import { redirect } from "next/navigation";
 
 import { ListaDeConexoes } from "./_components/ListaDeConexoes";

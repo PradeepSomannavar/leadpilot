@@ -19,28 +19,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * A importação do histórico do número (#999), pela tela de conexões.
- *
- * A rota NUNCA executa rodada: ela só cria e muda o ESTADO da linha em
- * `importacoes_de_historico`. Quem anda o acervo é o cron
- * (`app/api/v1/cron/historico-import`), uma rodada por importação `rodando` a
- * cada chamada. Assim o clique responde na hora e a importação não depende de
- * a aba ficar aberta.
- *
- * Transições:
- *   - `previa`   → cria linha `previa` com os números (teto de custo na lib);
- *                  409 se o número já tem uma `rodando`;
- *   - `importar` → `previa` → `rodando`;
- *   - `cancelar` → `previa`/`aguardando`/`rodando`/`erro` → `cancelada`
- *                  (`aguardando` é a recuperação da queda, Spec 32);
- *   - `retomar`  → `erro` → `rodando`, limpando o erro.
- * Fora disso, 409. Uma `rodando` por número: o índice único parcial da 0761
- * garante, e a rota traduz o 23505 em 409.
- *
- * A tabela só aceita escrita do service role (RLS), daí o cliente admin, e
- * toda cadeia carrega a organização ativa e o número do path.
- */
+/** A importação do histórico do número (#999), pela tela de conexões. */
 const TABELA = "importacoes_de_historico";
 const ACERVO_DESLIGADO = "Turn on 'Keep history' and connect the number again";
 
@@ -63,9 +42,7 @@ async function sessaoOuFalha(
 
 /**
  * Escopo da importação (Spec 32): `so_crm` traz só os chats de quem já tem ficha
- * viva no CRM, sem criar ficha nova. É o padrão desde a Spec 32: quem pede a
- * importação do histórico pela tela ganha o escopo mais seguro, e `todos` é uma
- * escolha explícita do administrador.
+ * viva no CRM, sem criar ficha nova. É o padrão desde a Spec 32:
  */
 const ESCOPO = z.enum(["todos", "so_crm"]);
 
@@ -79,8 +56,7 @@ const corpo = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("cancelar"), importacaoId: z.uuid() }),
   z.object({ acao: z.literal("retomar"), importacaoId: z.uuid() }),
   // `clientesConfirmados` é a contagem que a tela MOSTROU e o administrador
-  // confirmou (decisão 315, alternativa A). Sem ela não há análise, e nunca se
-  // enfileira mais do que ela — nem mais que o teto da rodada.
+  // confirmou (decisão 315, alternativa A).
   z.object({
     acao: z.literal("analisar"),
     importacaoId: z.uuid(),
@@ -90,8 +66,7 @@ const corpo = z.discriminatedUnion("acao", [
 
 /**
  * Estados em que uma importação ainda está "em andamento" no número. A da queda
- * nasce `aguardando` e o cron a leva a `rodando`: a manual não pode passar na
- * frente de nenhuma das duas (o índice único só cobre `rodando`).
+ * nasce `aguardando` e o cron a leva a `rodando`:
  */
 const EM_ANDAMENTO = ["aguardando", "rodando"] as const;
 
@@ -123,11 +98,7 @@ async function haImportacaoEmAndamento(
   return { ocupado: data !== null };
 }
 
-/**
- * A prévia da rodada de análise (`fn_previa_historico_analise`, migration 9350):
- * contagem limitada ao teto, o que fica para a próxima, os pulados e a
- * estimativa de custo contra o orçamento mensal que já existe.
- */
+/** A prévia da rodada de análise (`fn_previa_historico_analise`, migration 9350): */
 async function lerPreviaDaAnalise(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
@@ -154,8 +125,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   if ("resposta" in lida) return lida.resposta;
   const { sessao } = lida;
   // A manual mais recente (a de sempre) e, à parte, a recuperação da queda que
-  // está aberta. A tela precisa das duas: a manual fica bloqueada enquanto a da
-  // queda espera ou roda, e sem a segunda a tela não diria por quê.
+  // está aberta. A tela precisa das duas:
   const { data, error } = await admin
     .from(TABELA)
     .select("*")
@@ -187,9 +157,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     });
     if (erroDoResumo) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
     analise = (resumo ?? null) as Record<string, number> | null;
-    // A contagem e a estimativa que a tela mostra ANTES da confirmação. Durante
-    // uma rodada a tela repete o GET a cada 10 s e não oferece rodada nova:
-    // a prévia (que lê todas as mensagens da importação) espera ela acabar.
+    // A contagem e a estimativa que a tela mostra ANTES da confirmação.
     const analisando = (analise?.pending ?? 0) + (analise?.running ?? 0) > 0;
     if (!analisando) {
       const lida = await lerPreviaDaAnalise(admin, auth.org.orgId, importacaoId);

@@ -1,16 +1,6 @@
 "use server";
 
-/**
- * Grava as regras de conversão do Google Ads por etapa (migration 0436).
- *
- * A tela manda a lista INTEIRA das etapas abertas, cada uma ligada ou não.
- * Regra que some da lista é DESLIGADA, nunca apagada: a linha guarda o
- * `event_name` que o livro-razão já usa para aquela etapa, e apagar faria uma
- * religação futura nascer com outro nome — e reenviar negócios que já foram.
- *
- * O `event_name` de uma etapa nasce uma vez (`Etapa:<uuid>`) e não muda; a
- * qualificação migrada da 0402 mantém `QualifiedLead`.
- */
+/** Grava as regras de conversão do Google Ads por etapa (migration 0436). */
 import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";

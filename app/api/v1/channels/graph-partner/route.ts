@@ -1,28 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET   /api/v1/channels/graph-partner — estado da conexão + o que colar no provedor.
- * POST  /api/v1/channels/graph-partner — VALIDA o token e só então grava.
- * PATCH /api/v1/channels/graph-partner — grava o segredo de assinatura do webhook.
- *
- * O canal parceiro que espelha a Cloud API — recorte do PR #1130, de @vgamkt.
- * O caminho e o corpo não citam o provider: quem é, como se chamam as colunas e
- * como se valida o token estão em `lib/channels/graph-parceiro/` (`lint:channels`).
- *
- * ─── Desligado por padrão ───────────────────────────────────────────────────
- *
- * Canal opcional da INSTALAÇÃO (decisão do dono, doc 54, opção b). Com o
- * interruptor desligado as três respondem 404 antes de qualquer outra coisa:
- * quem não ligou o canal não tem rota respondendo, e 404 não conta a quem
- * varre URLs que ela existe.
- *
- * ─── Duas pontas, dois passos ───────────────────────────────────────────────
- *
- * O token deixa a gente FALAR com o provedor (o número e a conta são
- * descobertos por `/me`). O segredo de assinatura deixa o provedor falar com a
- * gente: ele nasce no painel do provedor, por número, e sem ele a entrada
- * recusa tudo. Nenhum dos dois volta num GET — a tela sabe que existem, não
- * quais são.
- */
+/** GET /api/v1/channels/graph-partner — estado da conexão + o que colar no provedor. */
 import { randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";

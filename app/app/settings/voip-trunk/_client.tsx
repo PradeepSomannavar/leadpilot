@@ -78,11 +78,7 @@ export function TrunkSettingsClient({
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => estadoInicial(trunk));
   // Guarda o que foi SALVO com sucesso (não o form ao vivo) — sem isto o bloco
-  // de cópia mudaria a cada tecla digitada, antes da senha nova existir de
-  // verdade no banco. O servidor nunca devolve a senha de volta (nem cifrada);
-  // isto é a ÚNICA janela em que o bloco completo (com senha) existe pronto
-  // pra colar — o mesmo espírito de "a chave nunca mais aparece depois de
-  // salva" da tela de Credenciais de IA.
+  // de cópia mudaria a cada tecla digitada, antes da senha nova existir de …
   const [ultimoSalvo, setUltimoSalvo] = useState<FormState | null>(null);
 
   const mutation = useMutation({

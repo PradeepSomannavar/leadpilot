@@ -13,44 +13,7 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-/**
- * DESFAZ O DESCADASTRO DO CONTATO — o override que a regra W-02 prevê.
- *
- * ## Por que esta rota existe
- *
- * O pedido de descadastro (`is_blocked`) nasce da INGESTÃO, por palavra-chave, e
- * o motor o trata como parada dura: `before-send.ts` recusa com
- * `select (is_blocked or force_human) as stopped`, o funil não cria lead, o
- * follow-up não retoma, campanha e IA não enviam. É a regra W-03.
- *
- * Só que o gatilho é texto, e texto erra. O contato que escreveu "para de me
- * mandar" e mudou de ideia, ou o lead que caiu num falso positivo de nicho,
- * ficava PRESO: não havia tela, rota, action nem caminho de banco no produto
- * que desfizesse. Medido no SHA `aaabb02f`: `grep -rn 'is_blocked: false'`
- * devolve só arquivos de teste — nenhum escritor de produção.
- *
- * A regra de negócio já mandava existir. `docs/business-rules/00-business-rules-catalog.md`,
- * W-02: *"Override: Tenant admin pode desbloquear manualmente; ação auditada."*
- * Esta rota é essa frase.
- *
- * ## Por que `admin`, e não `agent`
- *
- * Editar cadastro é `agent+`. Desfazer um pedido de descadastro NÃO é edição de
- * cadastro: é reabrir um canal que o cliente fechou, com consequência jurídica
- * (é o direito de oposição do LGPD). A regra nomeia o admin, e é ele que
- * responde pela decisão — por isso `requireRole("admin")`.
- *
- * ## O que a rota NÃO faz
- *
- * Não apaga a linha de auditoria do bloqueio. O bloqueio aconteceu, foi um
- * fato, e `contact.blocked` continua no log ao lado de `contact.unblocked`.
- * Duas linhas contam a história inteira: quem pediu para sair e quem decidiu
- * reabrir. Apagar a primeira seria reescrever o passado.
- *
- * Não reativa follow-up nem campanha que o bloqueio cancelou. Quem quiser
- * retomar, retoma pelo fluxo normal — esta rota devolve o DIREITO de enviar,
- * não dispara envio nenhum.
- */
+/** DESFAZ O DESCADASTRO DO CONTATO — o override que a regra W-02 prevê. */
 export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -83,8 +46,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   if (!data) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Espelha o registro do bloqueio (`lib/channels/pos-entrada.ts`): mesmo
-  // `resourceType`, mesmo `contact_id` no metadata. O telefone NÃO entra —
-  // auditoria não é lugar de dado pessoal, e o `contact_id` já identifica.
+  // `resourceType`, mesmo `contact_id` no metadata.
   await audit({
     action: "contact.unblocked",
     actorUserId: authz.user.id,

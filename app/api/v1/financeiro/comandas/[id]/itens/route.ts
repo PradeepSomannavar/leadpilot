@@ -1,16 +1,4 @@
-/**
- * Os itens da comanda.
- *
- * ⚠️ A COMISSÃO É RESOLVIDA AQUI, NA INCLUSÃO, e gravada na linha.
- * `fn_finalizar_comanda` não consulta `commission_rules` de propósito: mudar a
- * regra amanhã não pode mexer no que foi combinado ontem. Se este cálculo
- * deixasse de acontecer, o item entraria com 0% e ninguém veria — a comanda
- * fecha, o dinheiro entra, e só falta a comissão de quem atendeu.
- *
- * ⚠️ SÓ COMANDA ABERTA RECEBE ITEM. Depois de finalizada, acrescentar item
- * deixaria o total da venda, o lançamento do financeiro e a comissão já gerada
- * discordando entre si, sem nada reclamar.
- */
+/** Os itens da comanda. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -32,8 +20,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -64,9 +51,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // Sem atendente no corpo, vale o dono do agendamento da comanda e, sem ele, o
-  // da comanda (quem a abriu). Item sem atendente não gera comissão em
-  // `fn_finalizar_comanda`, e a tela do balcão não o manda. O dono vem antes de
-  // quem abriu porque a recepção abre a comanda do serviço que outro prestou.
+  // da comanda (quem a abriu).
   const agendamento = Array.isArray(comanda.calendar_appointments)
     ? comanda.calendar_appointments[0]
     : comanda.calendar_appointments;

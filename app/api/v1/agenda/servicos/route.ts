@@ -68,8 +68,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!command.success) return fail("validation_failed", t(command.error.issues[0]?.message ?? "invalid body"), 422, { requestId });
   const db = createAdminClient();
   // Doc 283 (A): o lugar (mesa, camarote, quadra) é o módulo `reservas_de_lugar`,
-  // desligado de fábrica. Desligado, criar ou converter um recurso em lugar não
-  // existe: 404, a resposta de uma capacidade nunca instalada.
+  // desligado de fábrica.
   if (command.data.action === "resource" && command.data.input.kind === "space" && !(await moduloLigado(db, "reservas_de_lugar")))
     return fail("not_found", "Not found.", 404, { requestId });
   const ctx = { organization_id: auth.organizationId, actor: auth.actor, requestId };

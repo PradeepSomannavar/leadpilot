@@ -5,11 +5,6 @@ type Traduzir = (texto: string) => string;
 /**
  * Guia rápido, em linguagem de quem NÃO programa. Fica na própria tela dos
  * roteiros: a função é nova e a explicação precisa estar onde ela é usada.
- *
- * Reescrito no port (PR 3): o guia do autor dizia que o roteiro SÓ começava
- * pelo roteador e que o Fim oferecia "nada, devolver à IA ou skill" — não
- * falava das palavras-gatilho nem de encadear (prova prática do #1130, J1). E
- * frases inteiras, não pedaços: tradução de fragmento sai sem concordância.
  */
 export function ComoUsar({ t }: { t: Traduzir }) {
   return (

@@ -1,9 +1,7 @@
 "use client";
 /**
  * O interruptor das TRANSFERÊNCIAS (#3784). Fora do formulário do aviso de
- * propósito: aquele salva pelo RPC de `config_aviso_de_caso`, e esta opção mora
- * em `settings.crm` — misturar as duas num "Salvar" só faria uma gravação
- * depender da outra. Ligada por padrão, como o aviso de Propostas.
+ * propósito:
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

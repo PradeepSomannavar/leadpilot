@@ -14,15 +14,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 /**
  * O aviso é publicado na hora em que é criado — não há cron/worker que o
- * publique depois. Um `publicar_em` no futuro, portanto, ficaria gravado e
- * NUNCA sairia; por isso ele é recusado nesta fatia (#1418) em vez de aceito
- * em silêncio. O agendamento de verdade entra junto com quem o dispara.
- *
- * A tolerância existe para o relógio do navegador que chega alguns segundos
- * adiantado ao do servidor (skew comum): um "publicar agora" com timestamp um
- * pouco à frente continua sendo "agora", e o valor gravado é achatado no
- * relógio desta rota — nenhuma linha nasce com `publicar_em > agora`. 60 s é
- * folgado para skew e curto demais para ser um agendamento intencional.
+ * publique depois.
  */
 const TOLERANCIA_DE_RELOGIO_MS = 60_000;
 
@@ -50,8 +42,7 @@ export async function POST(req: NextRequest) {
   if (desligado) return desligado;
 
   // Guarda de EFEITO do acompanhamento administrativo: em `support_readonly` o
-  // aviso sairia como push para a empresa inteira em nome do cliente. Ela não
-  // substitui o RBAC abaixo — soma.
+  // aviso sairia como push para a empresa inteira em nome do cliente.
   const suporteNegado = await requireSupportWrite();
   if (suporteNegado) return suporteNegado;
 
@@ -75,8 +66,7 @@ export async function POST(req: NextRequest) {
   }
 
   // UM relógio para a decisão, para o achatamento da tolerância e para o
-  // `devePublicar` abaixo — três `new Date()` diferentes deixariam a janela
-  // com frestas de milissegundos.
+  // `devePublicar` abaixo — três `new Date()` diferentes deixariam a janela …
   const agora = new Date();
   const expiraEm = normalizarData(corpo.data.expira_em ?? null);
   let publicarEm = normalizarData(corpo.data.publicar_em ?? null);
@@ -108,8 +98,7 @@ export async function POST(req: NextRequest) {
       titulo,
       corpo: texto,
       // Sem data, grava o relógio desta rota. `null` explícito NÃO aciona o
-      // `default now()` da coluna (que é `not null`): o PostgREST devolve 23502
-      // e o "publicar agora", o caminho principal, viraria 500.
+      // `default now()` da coluna (que é `not null`):
       publicar_em: publicarEm ?? agora.toISOString(),
       expira_em: expiraEm,
     })

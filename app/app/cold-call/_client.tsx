@@ -1420,8 +1420,7 @@ interface Ligacao {
 
 /**
  * Uma ligação só: pelo canal de voz do CRM quando ele está pareado, senão pelo discador
- * do aparelho. No discador o CRM não sabe se alguém atendeu, e por isso não finge saber:
- * o rótulo diz que o discador foi aberto, e quem encerra é a pessoa.
+ * do aparelho.
  */
 function useLigacao(lead: Lead | null): Ligacao {
   const { data: voz, refetch: conferirVoz } = useVoiceSessionStatus();

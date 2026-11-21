@@ -1,15 +1,6 @@
 /**
  * POST /api/v1/messages/[id]/forward — encaminha uma mensagem para outra
  * conversa da organização (#2835).
- *
- * ─── Curta de propósito: o trabalho mora em `lib/inbox/encaminhar-mensagem` ──
- *
- * A rota só faz o que é papel de rota: autentica, valida entrada, monta o
- * `HandlerCtx` e traduz o desfecho. O CORAÇÃO — ler a origem, recusar destino
- * sem canal, e mandar o conteúdo pelo MESMO caminho de envio do Inbox
- * (`sendMessageHandler`) — está no módulo, para ser testável sem subir um
- * Route Handler. A prova de que o caminho é o mesmo é o spy do handler no
- * teste, não esta rota.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -58,13 +49,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // O `apiClient` carimba Idempotency-Key em todo POST — mas sorteia uma chave
-  // NOVA quando nenhuma vem (`lib/api/client.ts`: `opts.idempotencyKey ??
-  // randomId()`). Sem chave ESTÁVEL, dois cliques chegavam aqui como duas
-  // chaves e o `comIdempotencia` abaixo não reconhecia repetição nenhuma. Quem
-  // garante a estabilidade é `hooks/inbox/useEncaminharMensagem.ts`: uma chave
-  // por INTENÇÃO (mensagem + destino), guardada em ref e reusada na retentativa
-  // de rede — e o mesmo ref barra o segundo clique antes do POST. Mesma régua
-  // de `POST /api/v1/messages`: chave, quando vem, é UUID.
+  // NOVA quando nenhuma vem (`lib/api/client.ts`:
   const chave = chaveDaRequisicao(req);
   if (chave !== null && !z.string().uuid().safeParse(chave).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });

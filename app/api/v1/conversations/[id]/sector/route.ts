@@ -1,47 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PUT /api/v1/conversations/[id]/sector — a FILA de uma conversa (migration 9062).
- *
- * ─── Por que esta rota existe ────────────────────────────────────────────────
- *
- * A 0801 entregou setores de atendimento que AGRUPAM: filtram a aba Atendimento
- * da Equipe e não mudam quem recebe as conversas (é o que diz o texto do próprio
- * módulo). Sem uma coluna que ligue conversa → setor, "fila" continua sendo o
- * nome de um filtro. Esta rota grava esse vínculo pelo gesto HUMANO — o agente
- * de IA e as automações entram pela MESMA régua, em
- * `lib/atendimento/setor-da-conversa` (#3881).
- *
- * ─── Por que o destino mora na conversa ─────────────────────────────────────
- *
- * Quem escolhe a fila é o cliente (menu, triagem por IA) ou o operador — e a
- * escolha precisa sobreviver a refresh, realtime e troca de atendente. Guardar
- * a fila em `organizations.settings` (por número) expressaria a vontade do
- * GESTOR, não a escolha de quem está falando com a empresa neste momento. É a
- * diferença entre "este número é do comercial" e "esta pessoa quer o
- * comercial".
- *
- * ─── O que acontece depois de gravar ────────────────────────────────────────
- *
- * Conversa SEM dono volta para a fila de distribuição: o vínculo novo pede um
- * claim, e quem decide quem recebe é `lib/routing/eligibles.ts` com escopo de
- * fila (membro ∧ aberta agora ∧ disponível ∧ com folga). Conversa COM dono não
- * é redistribuída: mudar de fila não tira a conversa de quem já está nela —
- * isso é transferência, e tem caminho próprio (`/transfer`).
- *
- * Módulo `setores` desligado ⇒ 404, igual a toda rota de setor. A conferência
- * fica AQUI, antes de autorizar: módulo desligado não tem regra de papel para
- * responder (é o contrato que `tests/unit/setores-modulo-desligado` mede).
- *
- * ─── A escrita não é mais local (#3881) ─────────────────────────────────────
- *
- * A régua desceu para `definirSetorDaConversa` porque agora são três atores
- * (pessoa, agente de IA, automação). O que é DESTA rota continua aqui: a sessão
- * (é ela que faz a RLS de `conversations` valer para leitura E escrita), o papel
- * mínimo `agent` e a limpeza da fila (`sector_id: null`), que só gente faz.
- * Setor definido por pessoa fica marcado como `manual` em
- * `conversations.metadata.setor_origem` e não é sobrescrito pela IA sem opção
- * explícita.
- */
+/** PUT /api/v1/conversations/[id]/sector — a FILA de uma conversa (migration 9062). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -90,9 +48,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A escrita passa pelo cliente da SESSÃO: quem não enxerga a conversa não
-  // escolhe a fila dela (a RLS de sempre, sem exceção para esta rota), e o
-  // atendente com papel `agent` continua podendo classificar. O de serviço
-  // entra só onde ele já entrava: a lista de setores e o pedido de distribuição.
+  // escolhe a fila dela (a RLS de sempre, sem exceção para esta rota), e o …
   const supabase = await createClient();
   const resultado = await definirSetorDaConversa({
     db: supabase,
@@ -131,9 +87,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // Sem `emit_event` de propósito: nenhuma tela acompanha a fila ao vivo nesta
-  // fatia, e evento sem consumidor é exatamente o que o #3697 tirou da
-  // publicação em tempo real. Quando a fatia 2 (menu/IA e filtro no Inbox)
-  // chegar, o evento nasce junto com quem o escuta.
+  // fatia, e evento sem consumidor é exatamente o que o #3697 tirou da …
 
   return ok({ id, sector_id: resultado.para, redistribuiu: resultado.redistribuiu }, { requestId });
 }

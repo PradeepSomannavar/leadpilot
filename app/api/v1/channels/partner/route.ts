@@ -2,24 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/channels/partner — estado da conexão por credencial + o que colar no provedor.
  * POST /api/v1/channels/partner — VALIDA a credencial e só então grava.
- *
- * O caminho não cita o canal, e o corpo desta rota também não: quem é o
- * "parceiro", como se chamam as colunas dele e como se valida a chave estão em
- * `lib/channels/connect`. A primeira versão escrevia as colunas daqui e o
- * `lint:channels` reprovou — a catraca funcionando, porque nome de coluna com
- * provider dentro de uma rota é a feature sabendo com quem fala.
- *
- * Valida ANTES de gravar, como a conexão oficial e pelo mesmo motivo: gravar
- * primeiro e descobrir depois é o que faz o operador achar que conectou e só
- * entender que não na primeira mensagem que não sai, com o lead esperando.
- *
- * A chave **nunca volta num GET**. Uma vez gravada, a tela mostra que existe,
- * não qual é. O segredo do webhook volta UMA vez, na gravação, e só quando o
- * operador precisa colá-lo do outro lado: depois de gravar, a rota registra o
- * webhook no provedor com a própria chave, filtrado ao número, e só quando o
- * provedor recusa (chave sem permissão de webhook) a tela volta a pedir o
- * passo manual. A conexão por UM CLIQUE, pela conta da instalação, é a rota
- * irmã `./um-clique`.
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
@@ -52,15 +34,7 @@ const conectarSchema = z.object({
   api_key: z.string().trim().min(8).max(500),
 });
 
-/**
- * Endereço público desta instalação — é o que o operador cola no provedor.
- *
- * A base sai de `lib/webhooks/url-publica` desde a fatia F1 da #850: a mesma
- * pergunta ("qual é o endereço público desta instalação?") era respondida em três
- * rotas, e a resposta divergente entre elas é um webhook que a tela promete num
- * endereço e o produto atende em outro. O porquê do `env.*` no lugar do
- * `process.env.NEXT_PUBLIC_APP_URL` direto está documentado lá.
- */
+/** Endereço público desta instalação — é o que o operador cola no provedor. */
 function urlDoWebhook(req: NextRequest, token: string): string {
   return `${basePublicaDaInstalacao(req)}/api/v1/webhooks/channel/${token}`;
 }
@@ -131,8 +105,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
   const existente = await findPartnerSession(admin, orgId);
   // A conexão por um clique fala pela conta da INSTALAÇÃO, e o número está na
-  // fatura dela: gravar uma chave própria por cima deixaria esse número e o
-  // webhook dele órfãos lá. Excluir a conexão primeiro desfaz os dois.
+  // fatura dela:
   if (existente && !existente.archivedAt && existente.pelaInstalacao) {
     return fail(
       "state_conflict",
@@ -143,11 +116,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   const chaveCifrada = await encryptWebhookSecret(admin, parsed.data.api_key);
   // Segredo do webhook: é o que autentica o que ENTRA. Sem ele a rota de entrada
-  // recusa tudo — que é o comportamento certo, mas o canal ficaria mudo. Ao
-  // reconectar o MESMO número ativo, o MESMO segredo: a assinatura que já
-  // entrega continua valendo enquanto recebe o filtro, e nenhum evento se perde
-  // na troca. Conta trocada ou conexão excluída geram outro: é o jeito de
-  // aposentar um segredo que alguém de fora ainda tenha.
+  // recusa tudo — que é o comportamento certo, mas o canal ficaria mudo.
   const mesmoNumero =
     !!existente && !existente.archivedAt && existente.accountId === parsed.data.account_id.trim();
   const segredoAtual =

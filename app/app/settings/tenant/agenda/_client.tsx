@@ -59,14 +59,7 @@ export interface TipoRow {
   default_price_cents: number | null;
 }
 
-/**
- * As dez do CHECK da tabela, com o nome que o dono do negócio usa.
- *
- * ⚠️ O VALOR é o do banco e o RÓTULO é da tela — e os dois não se misturam. A
- * tabela guarda `reuniao` sem acento porque é chave; quem lê vê "Reunião". Se o
- * rótulo virasse valor, o CHECK recusaria e a recusa apareceria como erro
- * interno para quem está usando.
- */
+/** As dez do CHECK da tabela, com o nome que o dono do negócio usa. */
 const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
   { valor: "consulta", rotulo: "Consultation" },
   { valor: "procedimento", rotulo: "Procedure" },
@@ -81,8 +74,7 @@ const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
 ];
 
 // Fonte única: a tela que MARCA precisa do mesmo vocabulário, e copiá-lo para lá
-// faria uma das duas mostrar o código cru no dia em que um valor entrasse no
-// CHECK do banco. Ver o cabeçalho de `lib/agenda/locais.ts`.
+// faria uma das duas mostrar o código cru no dia em que um valor entrasse no …
 const LOCAIS = LOCAIS_DE_ATENDIMENTO;
 
 const rotuloDe = (lista: ReadonlyArray<{ valor: string; rotulo: string }>, valor: string) =>
@@ -104,20 +96,7 @@ const VAZIO: Rascunho = {
   default_owner_user_id: "",
 };
 
-/**
- * O LEMBRETE DO COMPROMISSO — a lista que faltava.
- *
- * O cron `agenda-reminder` lê `reminder_enabled` e os degraus desde o
- * `99c33257`, e a tela só deixava UM texto compartilhado e no máximo um extra
- * (mais dois escondidos numa caixa de vírgulas). Cada aviso agora é um cartão:
- * antecedência + mensagem. Quantos o operador quiser (teto de segurança no
- * CHECK, não na operação).
- *
- * ⚠️ **CAMPO DESABILITADO NÃO ENTRA NO `FormData`, e isso é o desenho.** Com o
- * aviso desligado o `PATCH` manda `reminder_enabled: false` e OMITE os degraus:
- * a lista guardada fica intacta para quando alguém religar, em vez de ser
- * sobrescrita por um valor que a tela não deixou ninguém escolher.
- */
+/** O LEMBRETE DO COMPROMISSO — a lista que faltava. */
 type CartaoDeLembrete = {
   id: string;
   quantidade: number;
@@ -132,8 +111,7 @@ export interface CanalParaLembrete {
 
 /**
  * Um modelo aprovado que o lembrete consegue mandar — a página só passa os que
- * `modeloServeAoLembrete` aceita, com o número dono no rótulo: o modelo só sai
- * por ele (`lib/agenda/lembrete-por-modelo.ts`).
+ * `modeloServeAoLembrete` aceita, com o número dono no rótulo:
  */
 export interface ModeloParaLembrete {
   id: string;
@@ -172,8 +150,7 @@ function LembreteDoCompromisso({
     }),
   );
   // Semente = quantos cartões já nasceram. Passar o valor inicial não lê
-  // `.current` no render — é o que o lint recusa em `++seq.current` no
-  // inicializador do `useState`.
+  // `.current` no render — é o que o lint recusa em `++seq.current` no …
   const seq = React.useRef(cartoes.length);
 
   function minutosDe(c: CartaoDeLembrete) {
@@ -468,30 +445,10 @@ export function TiposDeAgendamentoClient({
   const t = useT();
   const router = useRouter();
   // A moeda da organização é a régua do preço padrão digitado aqui (#3367).
-  // O leitor de sessão devolve a MESMA coluna que `moedaDaOrganizacao` lê no
-  // servidor (`organizations.currency`), e cai no padrão fora do provider —
-  // mesma degradação das outras telas de dinheiro.
   const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
   const [criando, setCriando] = React.useState(false);
   const [serviceDraft, setServiceDraft] = React.useState(false);
-  /**
-   * O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO.
-   *
-   * O tipo nascia sem dono por padrão DA PRÓPRIA TELA: `VAZIO` trazia
-   * `default_owner_user_id: ""`, o POST omitia o campo, a coluna não tem default
-   * no banco — e a lista passava a acusar "sem responsável — não aparece para
-   * marcar", um estado que a tela mesma fabricou. Foi assim que "Call
-   * Estratégica" nasceu inútil na instalação do dono do produto.
-   *
-   * A migration 0195 não alcança este caso por construção: o trigger dela é
-   * `after insert on user_organizations`, guardado ao PRIMEIRO membro ativo. Ele
-   * dispara quando entra MEMBRO, nunca quando entra TIPO — e a org do dono já
-   * tinha membro havia tempo.
-   *
-   * O default vive AQUI e não no POST de propósito: forçar o criador na rota
-   * transformaria "Definir depois" num controle decorativo, e deixar um tipo sem
-   * dono continua sendo escolha legítima de quem opera.
-   */
+  /** O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO. */
   const [rascunho, setRascunho] = React.useState<Rascunho>(() => ({
     ...VAZIO,
     default_owner_user_id: usuarioAtualId,
@@ -698,16 +655,6 @@ export function TiposDeAgendamentoClient({
               {!tipo.default_owner_user_id && !tipo.service_enabled ? (
                 // O aviso existe porque o sintoma é MUDO: sem dono, a tela de
                 // marcar simplesmente não mostra horário, sem dizer por quê.
-                //
-                // E ele É A PORTA quando há como resolver. Antes era um `<span>`
-                // inerte: acusava o estado e a única saída era descobrir sozinho
-                // que o botão "Editar" abre um seletor de responsável. Acusar sem
-                // oferecer caminho é o mesmo defeito do aviso da Agenda que não
-                // levava aos horários — dito duas vezes no mesmo produto.
-                //
-                // Mesmo `data-testid` nos dois ramos: ele é contrato de quem lê a
-                // tela, e trocá-lo faria a cerca existente parar de encontrar o
-                // aviso sem nada acusar.
                 podeEditar ? (
                   <button
                     type="button"
@@ -725,8 +672,7 @@ export function TiposDeAgendamentoClient({
               ) : null}
               {tipo.reminder_enabled ? (
                 // O estado tem de aparecer SEM abrir o formulário: um aviso que
-                // sai sozinho para o telefone do cliente é a última coisa que
-                // pode viver escondida atrás de um clique em "Editar".
+                // sai sozinho para o telefone do cliente é a última coisa que …
                 <span
                   data-testid={`lembrete-ligado-${tipo.id}`}
                   className="text-xs text-text-muted tabular-nums"
@@ -779,13 +725,6 @@ export function TiposDeAgendamentoClient({
                       onClick={() =>
                         void comErro(
                           // Rota PRÓPRIA, e o `as never` que estava aqui saiu.
-                          //
-                          // Este botão nunca funcionou: mandava `is_active` num
-                          // PATCH cujo schema é `criarSchema.partial()`, onde
-                          // esse campo não existe. Zod descarta chave
-                          // desconhecida em silêncio, o corpo chegava vazio e a
-                          // resposta era 422 "Nenhum campo para alterar.". O
-                          // cast era o que impedia o typecheck de acusar.
                           () => apiClient.post("/api/v1/agenda/tipos/reativar", { id: tipo.id }),
                           "Type reactivated.",
                         )
@@ -815,39 +754,20 @@ export function TiposDeAgendamentoClient({
                           dados.get("duration_minutes") ?? tipo.duration_minutes,
                         ),
                         // `|| null`, e NÃO omitir quando vazio.
-                        //
-                        // A tela oferece `<option value="">{t("Sem responsável")}</option>`
-                        // logo abaixo, e omitir o campo fazia essa escolha não
-                        // chegar ao servidor: depois de definido, o responsável não
-                        // podia mais ser removido. Controle que a tela oferece e o
-                        // código ignora é o pior dos dois — pior que não existir,
-                        // porque quem clica conclui que salvou.
-                        //
-                        // `alterarSchema` aceita `nullish()`, então o nulo é
-                        // contrato, não contorno. O efeito de limpar é a agenda
-                        // daquele tipo parar de oferecer horário e o aviso amarelo
-                        // voltar — que é o laço de retorno correto.
                         default_owner_user_id:
                           String(dados.get("default_owner_user_id") ?? "") || null,
                         // Caixa desmarcada não aparece no `FormData` — daí a
-                        // comparação, e não um `Boolean(...)` do valor ausente.
-                        // Vazio é uma ESCOLHA (voltar a digitar na hora), e
-                        // por isso vira `null` em vez de sumir do corpo: omitir
-                        // deixaria o preço antigo gravado e a tela mentindo.
+                        // comparação, e não um `Boolean(...)` do valor ausente. …
                         default_price_cents: (() => {
                           const bruto = String(dados.get("default_price_cents") ?? "").trim();
                           if (bruto === "") return null;
-                          // Lido pela régua da moeda da organização (#3367): em
-                          // dólar `1,300` é mil e trezentos, e o preço sugerido
-                          // que a comanda recebe nasce no mesmo centavo.
+                          // Lido pela régua da moeda da organização (#3367):
                           const cents = parseReaisToCents(bruto, moeda);
                           return cents === null ? null : cents;
                         })(),
                         reminder_enabled: dados.get("reminder_enabled") === "on",
                         levar_dados_do_negocio: dados.get("levar_dados_do_negocio") === "on",
-                        // O campo desabilitado também não aparece, e omitir é o
-                        // certo: desligar o aviso não pode apagar a lista que
-                        // alguém escolheu (ver `LembreteDoCompromisso`).
+                        // O campo desabilitado também não aparece, e omitir é o certo:
                         ...(dados.get("reminder_enabled") === "on"
                           ? (() => {
                               const emp = empacotarLembretes(

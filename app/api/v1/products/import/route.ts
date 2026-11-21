@@ -1,42 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/products/import — o catálogo a partir da planilha que a loja já tem.
- *
- * ─── Reimportar ATUALIZA, não duplica ───────────────────────────────────────
- *
- * É o gesto real: o dólar mudou, a loja corrige os preços na mesma planilha e
- * manda de novo. Se isso criasse linhas novas, o catálogo dobraria de tamanho
- * na segunda importação e o agente passaria a ver dois preços para o mesmo
- * produto — que é o desfecho que não se pode ter numa conversa com cliente.
- *
- * Por isso o `upsert` casa por `(organization_id, codigo)`, e por isso o
- * mapeador usa o NOME como código quando a planilha não traz um: sem
- * identidade estável não há como atualizar.
- *
- * ⚠️ O upsert grava só as colunas que a planilha carrega. `descricao`,
- * `imagem_url` e `ativo` ficam de fora de propósito — quem escreveu a descrição
- * pela tela não pode perdê-la porque alguém reimportou a lista de preços.
- *
- * A descrição que a planilha TRAZ (uma coluna de descrição ao lado da de nome,
- * ver `lerPlanilha`) entra num passo à parte, depois do upsert, e só onde a
- * célula tem texto: planilha sem a coluna, ou com a célula vazia, não apaga o
- * que a tela escreveu.
- *
- * ─── A foto por URL (#3587) segue a mesma regra, e por isso é uma coluna ────
- *
- * A planilha pode trazer a coluna de foto, com um link ou até 5 separados por
- * `|` (o primeiro é a capa). O servidor BAIXA cada link, guarda em
- * `catalog-photos` e grava o CAMINHO em `fotos` — o mesmo formato que a tela
- * grava e o único que o agente aceita na hora de apresentar o produto. A URL
- * não é gravada em coluna nenhuma: link de anúncio sai do ar quando o carro é
- * vendido, e aí a foto do cliente some junto.
- *
- * A linha que traz foto manda nas fotos DAQUELE produto (as anteriores saem do
- * bucket); célula vazia não fala nada e deixa o que a tela gravou em paz. E a
- * linha que declara uma foto que não dá para baixar é RECUSADA inteira, como a
- * do preço ilegível — produto no catálogo com a foto errada é o defeito que
- * esta fatia existe para não ter.
- */
+/** POST /api/v1/products/import — o catálogo a partir da planilha que a loja já tem. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -132,8 +95,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Os BYTES, não `arquivo.text()`: o Excel em pt-BR exporta cp1252 e
-  // `File.text()` decodifica sempre como UTF-8 — o nome entrava corrompido no
-  // catálogo sem um erro sequer, e é ele que o agente lê para o cliente (#483).
+  // `File.text()` decodifica sempre como UTF-8 — o nome entrava corrompido no …
   const decodificado = decodificarCsv(await arquivo.arrayBuffer());
   if ("erro" in decodificado) {
     return fail("validation_failed", t(decodificado.erro), 422, { requestId });
@@ -169,25 +131,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Os códigos já cadastrados na organização servem a duas coisas. Quem já
-  // existia com o código IGUAL é atualizado, para o resumo dizer "3 novos, 12
-  // atualizados" em vez de um número só. Quem existe com o código escrito em
-  // OUTRA caixa ("IP15" no catálogo, "ip15" na planilha) é recusado: o índice
-  // do banco criaria um segundo produto, e o agente veria os dois como um só,
-  // com dois preços (`chaveDoCodigo`, #482). O índice compara o texto exato,
-  // então a comparação sem caixa é feita aqui, em memória.
-  // O teto conhecido: lê todos os códigos da organização (varredura do índice
-  // `(organization_id, codigo)` só dela, nunca da tabela inteira). Serve a
-  // catálogo de loja; com centenas de milhares de produtos, vira uma função no
-  // banco com `lower(codigo)` e índice de expressão.
-  /**
-   * O que já está gravado: `id` e `fotos` além do código.
-   *
-   * O `id` é o que nomeia a pasta da foto no bucket (`<org>/<id>/…`) — sem ele
-   * não há como guardar a foto de um produto que já existe. E as `fotos` de
-   * hoje são o que a planilha vai substituir: sem elas, o arquivo trocado fica
-   * órfão no bucket em toda reimportação.
-   */
+  // Os códigos já cadastrados na organização servem a duas coisas.
+  /** O que já está gravado: `id` e `fotos` além do código. */
   const conhecidos: Array<{ id: string; codigo: string; fotos: string[] | null }> = [];
   // Avança pelo que VEIO, não pelo que pediu, e para na página vazia: uma
   // instalação com `max_rows` menor que a página não fica com o catálogo cortado.
@@ -241,15 +186,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const gravadosPorCodigo = new Set<string>();
 
   // A moeda vem da organização, igual ao cadastro manual — mas só entra na
-  // linha de produto NOVO. Um upsert do PostgREST monta UMA sentença
-  // `ON CONFLICT ... DO UPDATE SET col = EXCLUDED.col` para o lote inteiro: se
-  // a linha de um produto já existente também carregasse `moeda`, reimportar a
-  // MESMA planilha depois de trocar a moeda da organização reescreveria a
-  // moeda de todo produto já cadastrado — o oposto do que `descricao`,
-  // `imagem_url` e `ativo` já protegem (comentário no topo do arquivo). Por
-  // isso os grupos são upserts SEPARADOS, nunca misturados no mesmo lote: um
-  // shape por chamada (novo × existente, com foto × sem foto), sem depender de
-  // o PostgREST tratar chave ausente linha a linha.
+  // linha de produto NOVO.
   const moeda = await moedaDaOrganizacao(supabase, orgId);
 
   const base = (p: (typeof lido.produtos)[number]) => ({
@@ -268,16 +205,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   /**
-   * ─── A foto é baixada ANTES da gravação, e a linha que falha não entra ─────
-   *
    * O caminho no bucket é `<org>/<produto>/<uuid>.<ext>`: sem o id do produto
-   * não há onde guardar. O do produto que já existe vem da leitura do catálogo;
-   * o do produto novo nasce aqui, e é por isso que ele — e só ele — leva `id`
-   * no shape (ver o grupo `novo+foto` em `gravarEmLotes`).
-   *
-   * Guardar depois de gravar seria mais barato e produziria o pior relatório:
-   * "a linha 5 falhou" para um produto que ENTROU sem a foto que a planilha
-   * anunciava. Baixar antes faz a recusa ser inteira, como a do preço ilegível.
+   * não há onde guardar.
    */
   const preparadas: Array<(typeof lido.produtos)[number] & { fotos?: string[]; id?: string }> = [];
   for (const p of aceitos) {
@@ -330,8 +259,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
 
       // O lote é tudo-ou-nada. Uma linha ruim não pode derrubar as outras 199, e
-      // o relatório precisa nomear QUAL linha — então o lote que falhou é
-      // refeito produto a produto.
+      // o relatório precisa nomear QUAL linha — então o lote que falhou é …
       for (const produto of lote) {
         const { error: individual } = await enviar([semALinha(produto)]);
         if (individual) {
@@ -346,11 +274,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   /**
    * O grupo `novo+foto` NÃO é upsert: o `id` que ele carrega é o da pasta da
-   * foto, e num upsert a chave presente também é escrita no `DO UPDATE` — um
-   * código já existente (corrida entre a leitura do catálogo e esta gravação)
-   * teria a CHAVE PRIMÁRIA trocada, e as fotos do produto em uso passariam a
-   * apontar para uma pasta que não é mais dele. Com `insert`, esse caso vira o
-   * erro de código repetido que a linha já sabe relatar.
+   * foto, e num upsert a chave presente também é escrita no `DO UPDATE` — um …
    */
   const grupos = new Map<string, typeof paraGravar>();
   for (const linha of paraGravar) {
@@ -362,8 +286,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // A foto que a planilha substituiu sai do bucket — a mesma limpeza que o PUT
-  // da tela faz. Só de quem REALMENTE entrou: apagar o arquivo de um produto
-  // cuja gravação falhou deixaria a linha apontando para foto que não existe.
+  // da tela faz. Só de quem REALMENTE entrou:
   for (const p of preparadas) {
     if (!p.fotos || !gravadosPorCodigo.has(p.codigo)) continue;
     const id = p.id ?? idPorCodigo.get(p.codigo);
@@ -373,8 +296,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // A descrição, num passo À PARTE e só onde a célula trouxe texto (ver o topo
-  // do arquivo): nunca no upsert, que a apagaria de quem reimporta sem ela. Só
-  // de quem REALMENTE entrou — e a organização vai junto, como no resto.
+  // do arquivo): nunca no upsert, que a apagaria de quem reimporta sem ela.
   let descricoes = 0;
   for (const p of preparadas) {
     if (!p.descricao || !gravadosPorCodigo.has(p.codigo)) continue;
@@ -423,18 +345,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
 }
 
-/**
- * GET devolve o modelo de planilha, para a pessoa não ter de adivinhar as colunas.
- *
- * A coluna `descricao` vem ao lado da de nome, com um exemplo na primeira linha:
- * é ela que diz ao atendente de IA o que é o produto.
- *
- * A coluna `foto` vem no cabeçalho e VAZIA nas duas linhas: o modelo tem de
- * importar limpo como vem, que é o primeiro gesto de quem testa a importação.
- * Um link de exemplo ali seria baixado de verdade — de um domínio de terceiros —
- * e a linha voltaria recusada. O formato `link1|link2` é explicado na tela de
- * Produtos, ao lado do link do modelo.
- */
+/** GET devolve o modelo de planilha, para a pessoa não ter de adivinhar as colunas. */
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });

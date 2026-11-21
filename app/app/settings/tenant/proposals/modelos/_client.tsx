@@ -50,9 +50,7 @@ export function ModelosDeProposta() {
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
         // Com as propostas desligadas na organização, a rota responde 404
-        // `not_found` (lib/propostas/porta.ts): a tela mora num local que a
-        // empresa não habilitou. Em vez do toast cru e do "Carregando…"
-        // infinito, um estado próprio com o caminho para ligar.
+        // `not_found` (lib/propostas/porta.ts):
         if (e instanceof ApiError && e.code === "not_found") {
           setPropostasDesligadas(true);
           return;
@@ -87,8 +85,7 @@ export function ModelosDeProposta() {
       form.append("file", file);
       const res = await fetch("/api/v1/settings/proposal-templates/importar", { method: "POST", body: form, credentials: "same-origin" });
       // O proxy pode cortar a resposta por tempo e devolver corpo que não é
-      // JSON: sem esta guarda o `res.json()` lançava e a tela ficava em
-      // silêncio, com o botão preso em "ocupado".
+      // JSON:
       const corpo = (await res.json().catch(() => null)) as {
         data?: { disponivel: boolean; motivo?: string; modelo?: unknown };
         error?: { message: string };

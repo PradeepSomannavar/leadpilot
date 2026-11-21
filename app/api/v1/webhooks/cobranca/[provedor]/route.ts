@@ -1,15 +1,6 @@
 /**
  * POST /api/v1/webhooks/cobranca/[provedor] — o aviso do provedor de pagamento
  * (spec da cobrança do revendedor §7c, §2.4).
- *
- * O aviso só ACORDA a leitura: a rota confere a assinatura no corpo CRU, grava
- * um ponteiro (`{id,type}`, org nula, sem cabeçalhos — invisível ao tenant pela
- * própria policy) e emite `cobranca.sinal` para a empresa dona do cliente. Quem
- * decide é `sincronizar`, que relê na API. Duplicado `processed` → 200 sem
- * reemitir; linha que ficou `received`/`error` → segue de novo (reemitir é
- * inofensivo: o consumidor relê). Cliente desconhecido → `error` e 200: a
- * reconciliação cura. Falha no emit → 503, e o provedor reentrega. Falha ao
- * identificar a empresa → o ponteiro fica `received`, com o motivo, antes do 500.
  */
 import { randomUUID } from "node:crypto";
 
@@ -47,9 +38,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
   const segredo = await segredoDoWebhook(provedor);
   if (!segredo) return naoExiste();
   // Só a Stripe ASSINA (o cabeçalho é assinatura, não credencial). O Asaas manda o
-  // token estático no `asaas-access-token` — a credencial inteira, que nunca é
-  // gravada (spec §2.4). Ler `stripe-signature` de um aviso do Asaas gravaria o
-  // que quem chamou quisesse.
+  // token estático no `asaas-access-token` — a credencial inteira, que nunca é …
   const assinatura = provedor === "stripe" ? req.headers.get("stripe-signature") : null;
 
   if (Number(req.headers.get("content-length") ?? "0") > LIMITE_DO_CORPO) {
@@ -63,10 +52,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
   const sinal = adaptador(provedor).verificarWebhook(corpo, req.headers, segredo, new Date());
   if (!sinal) {
     // Só RECUSAS contam no limite: aviso válido nunca leva 429, porque é ele que
-    // reativa quem pagou. O balde é o IP (forjar só troca de balde); sem proxy à
-    // frente, um balde único — só recusas o dividem, então não bloqueia ninguém.
-    // ponytail: as leituras do módulo e do segredo acontecem antes do limite
-    // (sub-ms); um cache do segredo resolve se a inundação pesar.
+    // reativa quem pagou. O balde é o IP (forjar só troca de balde);
     const balde = ipDoCliente(req.headers) ?? "sem-proxy";
     const taxa = await checkRateLimit(`cobranca-webhook-recusado:${balde}`, RECUSAS_POR_MINUTO, 60);
     if (!taxa.allowed) {
@@ -75,10 +61,7 @@ export async function POST(req: NextRequest, { params }: Rota) {
     const motivo = motivoDaRecusa(corpo);
     logger.warn("cobranca.webhook_recusado", { provedor, motivo });
     // Recusa de segurança deixa rastro que o dono VÊ: a Visão geral conta estas
-    // linhas (Task 38). Um segredo trocado à mão faria todo aviso voltar 401 em
-    // silêncio, e a Stripe desativaria o endpoint em 3 dias. Sem org, sem id e
-    // sem cabeçalhos — nem o de assinatura, que aqui é texto livre de quem não se
-    // autenticou; a retenção de 90 dias poda.
+    // linhas (Task 38).
     await admin.from("webhook_events_log").insert({
       organization_id: null,
       provider: provedor,
@@ -94,14 +77,8 @@ export async function POST(req: NextRequest, { params }: Rota) {
   }
 
   const agora = new Date().toISOString();
-  // ─── A LEITURA DA EMPRESA NÃO PODE ENGOLIR O AVISO (#3870) ────────────────
   // A rota já gravava o ponteiro quando a leitura devolvia ERRO e quando não
-  // achava a empresa. Faltava o caso em que a leitura LANÇA — cliente do
-  // PostgREST sem rede, `fetch` abortado, resposta fora do contrato: a exceção
-  // subia, o Next devolvia 500 e o aviso ia embora sem rastro nenhum. Aqui ela
-  // vira o mesmo caminho do erro, que grava o ponteiro `received` com o motivo
-  // antes do 500 (o `sinal` já foi lido: o corpo não se perde, e a reentrega
-  // fecha a mesma linha pelo índice de idempotência).
+  // achava a empresa.
   let dona: { organization_id: string } | null = null;
   let erroDaDona: { code?: string } | null = null;
   if (sinal.clienteRef) {
@@ -126,21 +103,12 @@ export async function POST(req: NextRequest, { params }: Rota) {
   const org = dona?.organization_id ?? null;
   if (!org && provedor === "asaas") {
     // O token do Asaas é estático: vazado, ele assina avisos de clientes que não
-    // existem, e cada um viraria uma linha nova. Acima do balde, 200 SEM gravar:
-    // 429 faria o Asaas interromper a fila, e com ela os avisos verdadeiros; o
-    // que for de verdade, a reconciliação cura. Cliente conhecido só entra aqui se a
-    // leitura da empresa falhou: sem saber a dona, o aviso também vira linha nova.
-    // Chave GLOBAL por provedor, não por IP: o IP é o primeiro salto do
-    // x-forwarded-for, que quem tem o token controla — um IP por aviso daria um
-    // balde novo a cada um. O custo: o atacante pode empurrar para fora outros
-    // avisos de cliente DESCONHECIDO, e esses a reconciliação cura.
+    // existem, e cada um viraria uma linha nova.
     const taxa = await checkRateLimit(`cobranca-webhook-desconhecido:${provedor}`, DESCONHECIDOS_POR_MINUTO, 60);
     if (!taxa.allowed) return ok({ ignorado: "limite_de_desconhecidos" }, { requestId });
   }
   if (erroDaDona) {
-    // Sem a linha, este 500 não deixaria rastro. Fica `received`, e não `error`: com
-    // assinatura válida, a Visão geral lê `error` como "aviso sem empresa, pode
-    // ignorar", e aqui a empresa pode existir. A reentrega fecha a mesma linha.
+    // Sem a linha, este 500 não deixaria rastro. Fica `received`, e não `error`:
     logger.error("cobranca.empresa_nao_identificada", { provedor, codigo: erroDaDona.code ?? null });
     await gravarPonteiro(admin, provedor, sinal, assinatura, "falha_ao_identificar_empresa");
     return fail("internal_error", "Couldn't identify the company.", 500, { requestId });

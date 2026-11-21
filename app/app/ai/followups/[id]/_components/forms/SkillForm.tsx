@@ -18,8 +18,7 @@ import type { ConfigOf } from "./shared";
 
 /**
  * Puxa uma skill instalada em paralelo ao passo do fluxo (nó `skill`). O
- * seletor lê as skills instaladas da organização; trata carregando/vazio/erro
- * em vez de mostrar um campo vazio sem explicação.
+ * seletor lê as skills instaladas da organização;
  */
 export function SkillForm({
   config,

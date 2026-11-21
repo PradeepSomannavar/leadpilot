@@ -57,8 +57,7 @@ export default async function TenantSettingsPage() {
     .maybeSingle();
 
   // Os campos do NEGÓCIO dos funis — a lista que a empresa escolhe para a linha
-  // de "Últimas compras" (issue #3179). Leitura só de apresentação; a RLS decide
-  // o que aparece. Vazia quando não há funil com campos.
+  // de "Últimas compras" (issue #3179). Leitura só de apresentação;
   const { data: funis } = await supabase
     .from("crm_pipelines")
     .select("settings")
@@ -68,8 +67,6 @@ export default async function TenantSettingsPage() {
   const row = (data ?? null) as OrgRow | null;
   const idioma = user.idioma;
   // O bloco lido pela MESMA função que o relatório lê (`art15DoControlador`):
-  // o que a tela mostra é o que o PDF vai imprimir, inclusive o `null` de quem
-  // deixou a alínea em branco.
   const alineas = row ? art15DoControlador(row.settings) : null;
 
   return (
@@ -86,10 +83,7 @@ export default async function TenantSettingsPage() {
             legal_name: row.legal_name,
             cnpj: row.cnpj,
             // `null` na coluna é Brasil (migration 0277): o seletor não tem
-            // opção vazia, então o país padrão aparece EXPLÍCITO. Salvar sem
-            // trocar nada grava `BR` onde estava `null` — mesmo país, mesma
-            // lei, mesmo calendário; o que muda é a linha deixar de depender
-            // do default implícito.
+            // opção vazia, então o país padrão aparece EXPLÍCITO.
             country: row.country ?? "BR",
             timezone: row.timezone,
             // `en-US` saiu da lista (nunca teve tradução). Uma linha antiga

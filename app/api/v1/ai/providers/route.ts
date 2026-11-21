@@ -4,19 +4,7 @@ import {
   provedorDesligadoNaInstalacao,
   provedorOferecido,
 } from "@/lib/ai/pontos/provedores-oferecidos";
-/**
- * GET/PUT /api/v1/ai/providers — a configuração de IA de cada ponto do sistema.
- *
- * GET devolve, para a organização ativa: os pontos (de `lib/ai/pontos/registro`),
- * o que está valendo em cada um HOJE e POR QUÊ (a origem da escolha), as
- * credenciais cadastradas e os modelos que a organização consegue de fato usar.
- *
- * PUT grava a escolha de um ponto — e RECUSA a incompatível. A recusa acontece
- * aqui, na escrita, e não na hora da chamada: aqui existe alguém olhando a tela
- * para ler o motivo e corrigir; lá existe um cliente esperando resposta, e
- * recusar naquele instante trocaria uma configuração ruim por um atendimento
- * perdido.
- */
+/** GET/PUT /api/v1/ai/providers — a configuração de IA de cada ponto do sistema. */
 import { enxergaImagem } from "@/lib/ai/pontos/capacidade-em-vigor";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -129,9 +117,7 @@ export async function GET(): Promise<Response> {
     : null;
 
   // ⚠️ A LISTA QUE A TELA DESENHA sai daqui, e `supports_vision` dela vinha da
-  // coluna — a mesma que discordava do motor. Reconciliar aqui, uma vez, é o
-  // que faz a lista, o aviso do binding e o motor darem a MESMA resposta.
-  // Ver `lib/ai/pontos/capacidade-em-vigor.ts`.
+  // coluna — a mesma que discordava do motor.
   const modelosGlobais = ((modelosRes.data ?? []) as ModeloDoCatalogo[]).map((m) => ({
     ...m,
     supports_vision: enxergaImagem({
@@ -144,8 +130,7 @@ export async function GET(): Promise<Response> {
     (credential) => credential.provider === PROVEDOR_POR_ASSINATURA,
   );
   // A listagem da assinatura só ALIMENTA esta tela: se a API do catálogo SIWC
-  // falhar, a tela de Credenciais continua abrindo (com a lista vazia e o
-  // motivo no log) — o editor do agente é quem recebe o erro de cara (#2602).
+  // falhar, a tela de Credenciais continua abrindo (com a lista vazia e o …
   const modelosDaAssinatura = temAssinatura
     ? await listarModelosDaAssinaturaOuVazio(org.orgId)
     : null;
@@ -162,19 +147,7 @@ export async function GET(): Promise<Response> {
   ];
   const capacidadePorModelo = new Map(modelos.map((m) => [`${m.provider}|${m.model_id}`, m]));
 
-  // ─── QUEM OUVE O ÁUDIO: a MESMA escada do worker (#2189/#2190) ────────────
-  //
-  // A tela não decide sozinha o que o worker decide lá longe: ela roda a
-  // escada com os MESMOS dados que já estão nesta requisição — credenciais
-  // ativas da organização e knobs do `.env` do processo — e entrega a decisão
-  // ao resolvedor. Um lugar decide; os dois lados leem o mesmo lugar; a régua
-  // `tests/unit/a-tela-e-o-motor-concordam-sobre-imagem.test.ts` compara.
-  //
-  // A aproximação é sobre EXISTIR chave, nunca sobre qual é: o anúncio só
-  // precisa saber em qual degrau o áudio cai. "Existe" aqui é o mesmo critério
-  // de `resolveOrgLlmConfig` — credencial ATIVA e VALIDADA da organização, ou
-  // a chave da instalação em `.env` (o Google não tem chave de instalação, e
-  // `lerAmbiente` devolve `false` para ele, como o runtime recusa).
+  // A tela não decide sozinha o que o worker decide lá longe:
   const ambienteDaInstalacao = lerAmbiente();
   const credenciais = (credsRes.data ?? []) as { provider: string; validated_at: string | null }[];
   const chaveExiste = (provider: string): string | null =>
@@ -196,8 +169,7 @@ export async function GET(): Promise<Response> {
         : null,
     chaveOpenai: async () => chaveExiste("openai"),
     // Degrau 0: o mesmo critério do worker — binding ligado no Scribe E chave
-    // do ElevenLabs existente. Sem a chave, a tela anuncia o degrau seguinte,
-    // que é o que o worker de fato roda.
+    // do ElevenLabs existente.
     elevenlabsEscolhido: async () => {
       const b = bindings.get("transcricao_de_audio");
       return b?.is_enabled && b.provider === "elevenlabs" && chaveExiste("elevenlabs")
@@ -211,12 +183,7 @@ export async function GET(): Promise<Response> {
       pontoId: ponto.id,
       binding: bindings.get(ponto.id) ?? null,
       // Só os pontos que de fato consomem o agente. Em runtime quem sinaliza a
-      // herança é a PRESENÇA do `llmOverride`, e esta tela não tem esse sinal:
-      // passar o agente para todo ponto faria a coluna "está usando" anunciar o
-      // modelo do agente em ponto que nunca o herda — a mesma tela que mente,
-      // virada do avesso. O follow-up (`PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL`)
-      // entra: sem escolha no painel, ele É o agente — e a tela tem de anunciar
-      // o modelo da versão publicada, não o padrão da organização.
+      // herança é a PRESENÇA do `llmOverride`, e esta tela não tem esse sinal …
       agentePublicado:
         PONTOS_DO_AGENTE_PUBLICADO.has(ponto.id) ||
         PONTOS_DO_AGENTE_COM_ESCOLHA_NO_PAINEL.has(ponto.id) ||
@@ -224,22 +191,11 @@ export async function GET(): Promise<Response> {
           ? agentePublicado
           : null,
       // DÍVIDA, não impossibilidade. A justificativa aqui dizia "o servidor web
-      // não enxerga o env do worker", e isso é falso: `docker-compose.prod.yml`
-      // dá o MESMO `env_file: .env` ao serviço `app` e ao `worker`. O que de
-      // fato só existe do lado do worker são os knobs de NOME DE MODELO
-      // (STAGE_CLASSIFIER_MODEL e irmãos), declarados apenas no schema Zod de
-      // `lib/agent-engine/env.ts` — `process.env` os lê normalmente aqui, como
-      // `lib/instalacao/ambiente.ts` já faz para as chaves.
-      // Enquanto ficar `undefined`, a origem "veio da instalação" nunca aparece
-      // nesta tela, mesmo quando é ela que vale em runtime.
-      // Os dois pontos do degrau econômico leem o knob: com ele preenchido, o
-      // motor roda o knob e a tela anunciaria o econômico. Os demais seguem a
-      // dívida descrita acima.
+      // não enxerga o env do worker", e isso é falso:
       modeloDeAmbiente: knobDoPontoEconomico(ponto.id),
       padraoDaOrganizacao,
       // A MESMA escolha econômica do seam (`binding-do-ponto.ts`), sobre o mesmo
-      // catálogo e a mesma restrição de modelos habilitados — senão a tela
-      // anunciaria o modelo do agente num classificador que roda no econômico.
+      // catálogo e a mesma restrição de modelos habilitados — senão a tela …
       economicoDoProvedor: (provider, modeloAtual) =>
         escolherModeloEconomico(
           modelosRes.data ?? [],
@@ -264,32 +220,18 @@ export async function GET(): Promise<Response> {
       exige: ponto.exige,
       sintomaDeFalha: ponto.sintomaDeFalha,
       fixo: ponto.fixo ?? null,
-      /**
-       * Escolha do agente publicado — a tela mostra como leitura, com link.
-       *
-       * Depende de EXISTIR versão publicada: é a mesma condição que o resolvedor
-       * usa (`resolver.ts` exige `agentePublicado !== null`). Sem o `&&`, uma
-       * instalação recém-feita — nenhum agente publicado ainda — abria o painel
-       * com os DOIS pontos que respondem o cliente sem seletor, dizendo que são
-       * governados por uma versão publicada que não existe e mandando
-       * configurar num lugar vazio. É a primeira tela da feature; travá-la no
-       * primeiro uso é o pior lugar para esse defeito estar.
-       */
+      /** Escolha do agente publicado — a tela mostra como leitura, com link. */
       mandadoPeloAgente: agentePublicado !== null && PONTOS_DO_AGENTE_PUBLICADO.has(ponto.id),
       efetivo: {
         provider: decisao.provider,
         // O modelo de transcrição vem DA ESCADA, e não de um literal no
-        // registro nem de um override aqui (#2190): a mesma
-        // `decidirTranscricao` do worker escolhe o degrau, e o resolvedor
-        // devolve o anúncio daquele degrau. Um override seria um segundo
-        // lugar decidindo o mesmo assunto — a forma como o defeito nasceu.
+        // registro nem de um override aqui (#2190):
         modelId: decisao.modelId,
         credentialId: decisao.credentialId,
         baseUrl: decisao.baseUrl,
         origem: decisao.origem,
         // O motivo ESCOLHIDO, quando a origem tem um (a escada devolve o do
-        // degrau escolhido): "por que este áudio vai para aquele lugar", que a
-        // frase genérica da origem não sabe dizer.
+        // degrau escolhido):
         porQue: decisao.motivo ?? EXPLICACAO_DA_ORIGEM[decisao.origem],
       },
       avisos: [
@@ -313,18 +255,14 @@ export async function GET(): Promise<Response> {
     papeis: PAPEIS,
     pontos,
     // O padrão decide o modelo de TODO ponto sem binding explícito — numa
-    // instalação nova, 24 dos 25. Ele já era usado aqui para resolver cada
-    // ponto; o que faltava era CHEGAR À TELA, e sem isso não havia como
-    // mostrá-lo nem trocá-lo (invariante 6: toda configuração tem superfície).
+    // instalação nova, 24 dos 25.
     padrao: padraoDaOrganizacao,
     provedores: PROVEDORES.filter((p) => oferece(p.id)),
     // Só chave de quem CONVERSA. A do Jev contada aqui apagaria o aviso "você
-    // ainda não cadastrou nenhuma chave" com a empresa sem IA para atender, e
-    // nenhum ponto desta tela sabe usá-la.
+    // ainda não cadastrou nenhuma chave" com a empresa sem IA para atender, e …
     credenciais: (credsRes.data ?? []).filter((c) => oferece(c.provider)),
     // Sem chave cadastrada, o aviso só pode dizer "o atendimento usa a chave que
-    // veio na instalação" quando ela existe. A mesma conta de
-    // `app/app/ai/credentials/page.tsx`.
+    // veio na instalação" quando ela existe.
     instalacaoTemChave: instalacaoTemChaveDeIa(),
     modelos,
     podeEditar: roleAtLeast(org.role, "admin"),
@@ -334,17 +272,7 @@ export async function GET(): Promise<Response> {
 const corpoDoPut = z.object({
   purpose: z.string().min(1),
   // A migration 0127 removeu os CHECKs do banco dizendo que "a garantia de que
-  // a tela não oferece opção inválida passa a morar" na lista de provedores —
-  // mas a lista não era aplicada em NENHUM ponto de escrita. Um PUT direto (e a
-  // API é pública) gravava `provider: "foobar"`, a rota respondia 200, e todo
-  // uso daquele ponto morria em produção com provedor desconhecido. Metade da
-  // defesa transferida e nunca instalada.
-  //
-  // Também aceita provedor de SERVIÇO (voz, hoje): um ponto fixo-com-menu
-  // (`transcricao_de_audio`) pode gravar `provider: "elevenlabs"`, que não
-  // está em `ehProvedorSuportado` (lista de chat). Qual provider vale para
-  // qual PONTO é checado abaixo, em `validarBinding` — aqui só se confirma
-  // que a instalação CONHECE o provider, de algum dos dois mundos.
+  // a tela não oferece opção inválida passa a morar" na lista de provedores …
   provider: z
     .string()
     .min(1)
@@ -391,10 +319,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   // Modelos da assinatura são por organização e não entram no catálogo global
-  // `ai_models`. Resolva o catálogo da conta conectada para validar capacidades
-  // com a mesma informação que alimenta o seletor da tela. Se a consulta falhar
-  // (rede, 401/403), o modelo fica "desconhecido" e grava com aviso — o mesmo
-  // caminho de antes —, em vez de a falha virar um 500 na gravação.
+  // `ai_models`.
   const modeloDaAssinatura =
     corpo.provider === PROVEDOR_POR_ASSINATURA
       ? (await listarModelosDaAssinaturaOuVazio(org.orgId)).find((m) => m.model_id === corpo.model_id) ?? null
@@ -412,8 +337,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
           ? modeloDaAssinatura?.supports_tools ?? false
           : modelo?.supports_tools ?? false,
       // A capacidade vem do MOTOR, não da coluna: os dois discordavam e a tela
-      // avisava "não enxerga imagens" sobre modelo que enxerga. Ver
-      // `lib/ai/pontos/capacidade-em-vigor.ts`.
+      // avisava "não enxerga imagens" sobre modelo que enxerga.
       supports_vision: enxergaImagem({
         provider: modeloDaAssinatura ? "openai" : corpo.provider,
         modelId: corpo.model_id,
@@ -430,8 +354,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   // A credencial precisa ser DESTA organização. O client de sessão já aplica
-  // RLS, mas a checagem explícita devolve mensagem em vez de um silencioso
-  // "0 linhas" que a tela leria como sucesso.
+  // RLS, mas a checagem explícita devolve mensagem em vez de um silencioso …
   if (corpo.credential_id) {
     const { data: cred } = await db
       .from("ai_provider_credentials")
@@ -479,16 +402,10 @@ export async function PUT(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     resourceType: "ai_purpose_binding",
     // O ID DA LINHA, não o `purpose`. `api_audit_log.resource_id` é **uuid**, e
-    // `purpose` é texto (`stage_classifier`): o INSERT falhava com 22P02
-    // (`invalid input syntax for type uuid`) e — como o audit é
-    // fire-and-forget — o erro ia só para o log do servidor. Resultado: NENHUMA
-    // troca de modelo era auditada, num painel cujo efeito é justamente mudar
-    // para onde o dinheiro e os dados do cliente vão. Achado dirigindo a tela;
-    // nenhum gate via, porque nada assertava a linha de auditoria.
+    // `purpose` é texto (`stage_classifier`):
     resourceId: (gravado as { id?: string }).id ?? null,
     // O modelo entra no metadata, a credencial NÃO — só o id dela seria
-    // inócuo, mas o hábito de mandar campo de credencial para o audit é o que
-    // acaba vazando a chave quando alguém troca o campo de lugar.
+    // inócuo, mas o hábito de mandar campo de credencial para o audit é o que …
     metadata: {
       purpose: corpo.purpose,
       provider: corpo.provider,
@@ -515,10 +432,6 @@ const corpoDoPatch = z.object({
 /**
  * Troca o PADRÃO da organização — o modelo que vale em todo ponto sem binding
  * explícito.
- *
- * Uma escrita aqui muda o comportamento de dezenas de pontos de uma vez, e é
- * por isso que exige `admin` como o PUT: quem pode mudar um ponto pode mudar
- * todos, mas quem não pode mudar nenhum não muda o padrão pela porta dos fundos.
  */
 export async function PATCH(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -540,8 +453,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const db = await createClient();
 
   // O modelo tem de existir no catálogo DAQUELE provedor. Sem esta conferência,
-  // um erro de digitação vira padrão da organização e derruba todo ponto
-  // herdado — o mesmo modo de falha que o `PUT` já evita ponto a ponto.
+  // um erro de digitação vira padrão da organização e derruba todo ponto …
   const { data: modelo } = await db
     .from("ai_models")
     .select("model_id")
@@ -555,20 +467,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       : null;
 
   // MAS A CONFERÊNCIA SÓ VALE SE HOUVER CATÁLOGO PARA CONFERIR. `ai_models` é
-  // populada pela sincronização do catálogo; numa instalação recém-feita, ou
-  // numa que não roda scheduler, ela está VAZIA para o provedor escolhido — e o
-  // `404` abaixo recusava todo modelo, inclusive o certo, digitado de dentro da
-  // tela, que é o único caminho que sobra quando o combo está vazio. Era a
-  // segunda porta do mesmo defeito que o `PUT` já tinha resolvido: lá o
-  // `validar-binding.ts` aceita modelo fora do catálogo e devolve
-  // `conhecido: false` como aviso (é o que o `CartaoDoPonto` mostra).
-  //
-  // Então a pergunta muda de "conheço ESTE modelo?" para "conheço algum modelo
-  // deste provedor?": com catálogo presente o `404` continua e segue pegando o
-  // erro de digitação; sem catálogo nenhum, não há o que conferir — a escrita
-  // passa e sai com aviso. Recusar aqui seria inventar uma verificação que esta
-  // instalação não tem como fazer, e travar a tela que existe justamente para
-  // configurar isso.
+  // populada pela sincronização do catálogo;
   let avisos: string[] = [];
   const modeloConhecido =
     corpo.provider === PROVEDOR_POR_ASSINATURA ? modeloDaAssinatura !== null : modelo !== null;
@@ -596,28 +495,11 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   }
 
   // ⚠️ CLIENTE ADMIN, E NÃO É ATALHO: a RLS de `organizations` só deixa
-  // ESCREVER quem é platform admin. Com o cliente de sessão, o `update` abaixo
-  // casa ZERO linhas para o `admin` do próprio tenant — e o PostgREST devolve
-  // SUCESSO, sem erro. Medido: `admin` da org → 0 linhas afetadas; mesmo
-  // comando com o cliente admin → 1. É a pior forma de falhar, porque a tela
-  // diria "salvo".
-  //
-  // Como o `install.sh` cria o dono da instalação COMO platform admin, o
-  // caminho funcionaria na máquina de quem testa e quebraria para o segundo
-  // administrador do time — o tipo de defeito que só aparece no cliente.
-  //
-  // É o que fazem os oito escritores de `organizations` deste repo, com o
-  // gêmeo exato em `app/actions/auth/politicaDeMfa.ts:62`, que escreve o MESMO
-  // jsonb. O `.eq("id", org.orgId)` abaixo é obrigatório e não decorativo: o
-  // service role passa por cima da RLS, então o filtro de tenant vira
-  // responsabilidade deste arquivo. `org.orgId` vem do `requireRole` (cookie/
-  // JWT), nunca do corpo.
+  // ESCREVER quem é platform admin.
   const admin = createAdminClient();
 
   // MERGE, nunca sobrescrita. `organizations.settings` é um jsonb compartilhado
-  // — `branding` (a marca da instalação) e `security` (a política de MFA) moram
-  // nele. Um `update({ settings: { llm } })` ingênuo apaga os dois em silêncio, e
-  // o sintoma aparece dias depois, longe daqui.
+  // — `branding` (a marca da instalação) e `security` (a política de MFA) moram …
   const { data: orgAtual } = await admin
     .from("organizations")
     .select("settings")
@@ -661,9 +543,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
 /**
  * O Zod já recusou o provedor que o sistema não conhece; aqui cai o que ele
- * conhece mas esta instalação desligou (a assinatura do ChatGPT, com o módulo
- * `login_codex` fora). Sem isto, um PUT/PATCH direto gravava a assinatura num
- * ponto ou no padrão que a tela nem oferece.
+ * conhece mas esta instalação desligou (a assinatura do ChatGPT, com o módulo …
  */
 async function provedorDesligado(provider: string): Promise<Response | null> {
   if (!(await provedorDesligadoNaInstalacao(createAdminClient(), provider))) return null;

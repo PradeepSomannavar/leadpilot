@@ -3,16 +3,6 @@
 /**
  * A VELOCIDADE DA CAMPANHA (migrations 0711 e 0712): gradual, rápida ou
  * broadcast.
- *
- * Só o número oficial oferece a escolha — por QR, rajada é banimento, e a tela
- * diz isso em vez de esconder a opção sem explicar. Os números da frase saem do
- * despacho (`RAJADA` em `lib/campanhas/rajada.ts`), não de um texto solto que
- * envelhece quando alguém muda o ritmo.
- *
- * O broadcast só aparece quando o provedor do número o faz, e só pode ser
- * escolhido quando toda variável do modelo é texto fixo: o provedor manda o
- * mesmo valor a todos. Com variável por pessoa a opção fica à vista, travada,
- * com o motivo — a mesma regra que a rota cobra (`decidirVelocidade`).
  */
 import { useT } from "@/hooks/i18n/useT";
 import { RAJADA } from "@/lib/campanhas/rajada";

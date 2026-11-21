@@ -9,9 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Liga/desliga o aviso das transferências para atendimento humano (#3784).
- * Mesma porta de `definirNomeInformado`; ausente continua LIGADO, como o aviso
- * de Propostas. Quem lê: o SQL de `performHumanHandoff` (o evento nem nasce) e
- * `aplicaAvisoHandoff` (desligar no meio do caminho cancela antes da reserva).
+ * Mesma porta de `definirNomeInformado`;
  */
 export async function definirAvisoDeTransferencia(ligar: boolean): Promise<{ ok: boolean; error?: string }> {
   const entrada = z.boolean().safeParse(ligar);

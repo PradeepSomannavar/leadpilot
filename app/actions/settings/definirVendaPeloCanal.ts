@@ -1,15 +1,6 @@
 "use server";
 
-/**
- * Liga e desliga "Enviar vendas pelo canal da conversa" (doc 76, PR #1819).
- * O que a chave decide e por que mora em `organizations.settings` está em
- * `lib/conversoes/venda-pelo-canal.ts`.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirExigenciaDeMfa`: pelo client de sessão, o UPDATE de um admin de
- * tenant em `organizations` casa ZERO linhas e devolve sucesso. O id vem de
- * `resolveActiveOrg`, nunca de argumento.
- */
+/** Liga e desliga "Enviar vendas pelo canal da conversa" (doc 76, PR #1819). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

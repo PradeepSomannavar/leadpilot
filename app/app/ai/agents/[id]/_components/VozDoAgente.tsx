@@ -25,29 +25,11 @@ interface Props {
 
 /**
  * O Radix não aceita `value=""` num `SelectItem`, e "" é justamente o estado
- * "sem voz própria". O sentinela é só da TELA: o que vai ao banco continua
- * sendo `null` (ver `escolher`).
+ * "sem voz própria". O sentinela é só da TELA:
  */
 const HERDA = "__herda__";
 
-/**
- * Cartão "Voz deste agente" na tela do AGENTE (issue #4228).
- *
- * A voz da resposta falada morava só na organização (`organizations.settings.
- * voz.voice_id`, cartão em Agente de IA → Provedores): oito agentes num número
- * falavam todos com a mesma voz, e quem dava personas diferentes precisava
- * renomear os agentes para caber numa voz só.
- *
- * Aqui a porta da escolha POR AGENTE: `ai_agents.config.voz_voice_id` (jsonb,
- * o mesmo lugar dos outros knobs por agente — sem coluna nova). A opção
- * "Voz da organização" grava `null`, que é a herança e o comportamento de
- * antes desta fatia, byte a byte. A lista vem da MESMA rota do cartão da
- * organização (`GET /api/v1/ai/voz`), então não há duas réguas de qual voz
- * existe na credencial.
- *
- * Sem credencial validada (ou sem voz nenhuma), o cartão NÃO aparece: um
- * seletor vazio prometeria uma escolha que o próximo turno não faria.
- */
+/** Cartão "Voz deste agente" na tela do AGENTE (issue #4228). */
 export function VozDoAgente({ agentId, inicial, disabled }: Props) {
   const t = useT();
   const doAgente = typeof inicial === "string" ? inicial.trim() : "";
@@ -106,8 +88,7 @@ export function VozDoAgente({ agentId, inicial, disabled }: Props) {
   if (carregando || vozes.length === 0) return null;
 
   // A voz já gravada entra na lista mesmo que não esteja mais na credencial
-  // (voz apagada no ElevenLabs): o seletor mostra o que está SALVO em vez de
-  // abrir em branco e fingir que ninguém escolheu.
+  // (voz apagada no ElevenLabs):
   const opcoes = [...new Set([...(vozDaOrg ? [vozDaOrg] : []), ...(vozDoAgente ? [vozDoAgente] : []), ...vozes])];
   const contrato = vozDaOrg === "" ? t("Organization voice") : `${t("Organization voice")} (${vozDaOrg})`;
 

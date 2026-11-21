@@ -16,8 +16,7 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
 export default async function FollowupFlowsPage() {
   const user = await requireAuth();
   // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`).
+  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const t = (texto: string) => traduzir(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");

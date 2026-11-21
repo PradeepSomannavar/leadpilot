@@ -11,17 +11,7 @@ const DIAS = [0, 1, 2, 3, 4, 5, 6] as const;
 /** O mesmo padrão da faixa de follow-up do agente: dias úteis, horário comercial. */
 const HORARIO_PADRAO: HorarioDaEspera = { start: "09:00", end: "18:00", weekdays: [1, 2, 3, 4, 5] };
 
-/**
- * O horário em que a espera pode terminar (`wait.ate_o_horario`).
- *
- * Mesmo desenho e mesmas palavras do editor da faixa de follow-up do agente
- * (`FollowupWindowEditor`): quem já configurou uma reconhece a outra. São
- * escolhas independentes — aquela vale para todos os envios do agente; esta, só
- * para o fim desta espera.
- *
- * O fuso não é perguntado: é o da organização, o mesmo relógio da condição por
- * data e da faixa do agente.
- */
+/** O horário em que a espera pode terminar (`wait.ate_o_horario`). */
 export function HorarioDaEsperaEditor({
   value,
   onChange,

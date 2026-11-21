@@ -1,19 +1,4 @@
-/**
- * FINALIZAR a comanda — as seis coisas numa transação só.
- *
- * A rota não faz nenhuma delas: quem faz é `fn_finalizar_comanda`, e isso é o
- * desenho, não preguiça. Marcar a venda, gerar comissão por item, lançar a
- * entrada na conta da forma de pagamento, dar o ponto de fidelidade e concluir o
- * agendamento precisam acontecer juntos ou não acontecer — e "juntos" em
- * TypeScript, com seis chamadas ao PostgREST, é seis oportunidades de parar no
- * meio com metade do dinheiro registrado.
- *
- * A função também trava a linha (`for update`), o que a torna idempotente de
- * fato: dois toques no botão devolvem o mesmo desfecho, não dois lançamentos.
- *
- * ⚠️ Ela exige `auth.uid()` e papel `agent`. Chamar com o client admin levanta
- * `comanda_forbidden` — o client de sessão aqui não é preferência de estilo.
- */
+/** FINALIZAR a comanda — as seis coisas numa transação só. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -31,14 +16,7 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/**
- * O erro do banco vira resposta com nome.
- *
- * Cada um destes é uma recusa DELIBERADA da função, escrita no corpo dela. Sem
- * esta tradução, todos chegariam como 500 "internal_error" — e `forma_sem_conta`
- * viraria "erro no servidor" quando o que falta é alguém escolher a conta de
- * destino numa tela de configuração.
- */
+/** O erro do banco vira resposta com nome. */
 function traduzirErro(mensagem: string): { code: string; status: number; texto: string } | null {
   if (mensagem.includes("comanda_forbidden")) {
     return { code: "forbidden", status: 403, texto: "No permission to close tabs." };
@@ -66,8 +44,7 @@ function traduzirErro(mensagem: string): { code: string; status: number; texto: 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();

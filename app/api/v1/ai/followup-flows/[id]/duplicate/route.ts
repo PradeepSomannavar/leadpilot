@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/followup-flows/:id/duplicate — clona o ponteiro (manager+).
- *
- * Copia rascunho (ou a versão no ar, se o rascunho estiver vazio), gatilho e
- * política de handoff. A cópia nasce SEMPRE `draft`, sem `active_version_id`:
- * duplicar não publica e não passa a mandar mensagem. Inscrições, versões e
- * vínculo com agente ficam no original — armar o clone no agente é o mesmo
- * passo extra da instalação de modelo.
- *
- * Nome recebe sufixo " (cópia)" (ou " (cópia N)" se o primeiro já existir).
- */
+/** POST /api/v1/ai/followup-flows/:id/duplicate — clona o ponteiro (manager+). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

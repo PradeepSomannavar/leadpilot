@@ -32,8 +32,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
 
   const supabase = await createClient();
   // Filtra também por conversation_id do path: a nota tem que pertencer À
-  // conversa da URL (não só à org), senão o `[id]` seria decorativo e uma nota
-  // poderia ser apagada via a URL de outra conversa.
+  // conversa da URL (não só à org), senão o `[id]` seria decorativo e uma nota …
   const { data: note } = await supabase
     .from("conversation_notes")
     .select("created_by_user_id")

@@ -33,33 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Plus, Trash } from "@/lib/ui/icons";
 
-/**
- * Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa.
- *
- * ─── A régua é a MESMA da jornada do atendente ─────────────────────────────
- *
- * O setor é o destino da conversa (a "fila"); este diálogo configura o horário
- * dele. Mesmo shape (`{ timezone, windows: [{ dow, start, end }] }`), mesmas funções
- * puras do editor da jornada (`lib/agenda/editor-de-jornada`): copiar para os
- * dias úteis, resumo do que foi gravado, limite de janelas. O que muda é o
- * SUJEITO: aqui é a fila, lá é a pessoa.
- *
- * ─── Janela vazia é 24/7 (e isso não é a mesma coisa que a Agenda) ─────────
- *
- * No roteamento, vazio = aceita conversa a qualquer hora. A Agenda usa a MESMA
- * coluna com o significado oposto (vazio = nada publicado). A descrição abaixo
- * diz QUAL dos dois está valendo aqui, para ninguém procurar defeito no lugar
- * errado.
- *
- * ─── O resumo lê o RETORNO da gravação ─────────────────────────────────────
- *
- * Não o formulário: o rascunho pode divergir do que o servidor guardou, e o
- * resumo existe para mostrar a diferença. É a lição da issue #2312, aplicada
- * aqui de propósito — o diálogo só fecha quando a pessoa pede.
- *
- * Fora do horário, a conversa NÃO é descartada: o roteamento reenfileira e ela
- * espera a abertura. A fila fechada adia, não perde.
- */
+/** Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa. */
 export function HorarioDoSetorDialog({
   setor,
   open,

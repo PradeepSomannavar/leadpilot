@@ -17,9 +17,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 /**
  * Cada recusa vira uma frase que diz O QUE FAZER — mesma regra do formulário de
- * Conversões. `cifra_indisponivel` é a que mais importa acertar: é problema de
- * INSTALAÇÃO, e um texto genérico mandaria o admin do tenant refazer um cadastro
- * que já está certo, para falhar igual.
+ * Conversões. `cifra_indisponivel` é a que mais importa acertar:
  */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",
@@ -49,8 +47,7 @@ export function FormularioDeMetaAds({
   const [conta, setConta] = useState(contaPadrao ?? "");
 
   // Na primeira conexão o token é obrigatório — a coluna é NOT NULL (0214) e a
-  // Server Action recusa. Barrar aqui explica antes de o clique acontecer, em
-  // vez de devolver um erro de validação depois.
+  // Server Action recusa.
   const podeSalvar = conectada || token.trim().length >= 20;
 
   function salvar(evento: React.FormEvent) {

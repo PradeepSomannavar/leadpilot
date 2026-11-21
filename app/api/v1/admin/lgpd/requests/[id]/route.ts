@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/admin/lgpd/requests/[id]
- *
- * Detail of a single lgpd_request cross-tenant — platform admin only.
- * Service-role client (bypasses RLS).
- * Returns: request + tenant info + audit_trail.
- */
+/** GET /api/v1/admin/lgpd/requests/[id] */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

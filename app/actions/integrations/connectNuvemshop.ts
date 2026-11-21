@@ -1,13 +1,6 @@
 "use server";
 
-/**
- * Server Action: start the Nuvemshop OAuth flow for the active org.
- *
- * Resolves auth + active org, validates env config, mints an HMAC-signed state
- * token, then redirects to Nuvemshop's authorize URL. If credentials aren't
- * configured (dev / fresh deploy), returns `{ ok: false, error: "not_configured" }`
- * so the UI can render the "configure env" card without crashing.
- */
+/** Server Action: start the Nuvemshop OAuth flow for the active org. */
 
 import { supportWriteError, authenticatedSessionId } from "@/lib/impersonate/support";
 import { redirect } from "next/navigation";
@@ -34,8 +27,7 @@ export async function connectNuvemshop(): Promise<ConnectResult> {
     return { ok: false, error: "forbidden" };
   }
   // A mesma régua de `updateMarcaDaOrganizacao`: depois do papel, a prova do
-  // segundo fator de quem o tem (e o código, para quem age pelo poder de
-  // plataforma — `mfaEmDivida`).
+  // segundo fator de quem o tem (e o código, para quem age pelo poder de …
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
   const cfg = getConfig();

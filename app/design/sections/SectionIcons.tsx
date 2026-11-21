@@ -1,8 +1,7 @@
 "use client";
 
 // Hand-rolled SVG samples to compare 4 icon styles side-by-side without
-// installing 3 extra icon packs. Same set: inbox, message, user, calendar,
-// search, send, archive, alert.
+// installing 3 extra icon packs. Same set:
 
 const SVG_PROPS = (stroke: number) => ({
   width: 22, height: 22, viewBox: "0 0 24 24",

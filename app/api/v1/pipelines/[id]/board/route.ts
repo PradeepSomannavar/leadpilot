@@ -1,17 +1,4 @@
-/**
- * GET /api/v1/pipelines/[id]/board
- *
- * Returns the full board snapshot for the Kanban: pipeline metadata + active
- * stages (ordered by position) + open leads (excluding archived). All RLS-
- * filtered to the caller's org via cookie session.
- *
- * Why this exists: previously useBoard hit supabase-js directly from the
- * browser. The auth cookie is httpOnly, which the browser Supabase client
- * cannot read — auth.uid() came back null and RLS dropped the pipeline row,
- * surfacing as PostgREST "Cannot coerce result to a single JSON object"
- * (PGRST116). Routing through the API ensures the server-side cookie reader
- * runs, same as every other authed query.
- */
+/** GET /api/v1/pipelines/[id]/board */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -50,15 +37,6 @@ interface RouteCtx {
 /**
  * Anexa a identidade do agente dono (nome + versão publicada) aos leads que têm
  * `owner_kind='ai'`.
- *
- * **Sem filtro de `is_active`/`archived_at` de propósito.** Quem é o dono é
- * pergunta de EXIBIÇÃO e vale para qualquer agente: desativar um bot não pode
- * transformar os negócios dele em cards anônimos. A lista de agentes que PODEM
- * receber um lead (o picker, `/api/v1/ai/agents/assignable`) é outra pergunta e
- * lá os filtros estão certos.
- *
- * `organization_id` é filtrado explicitamente — vem do pipeline já validado pela
- * RLS do caller, nunca do body.
  */
 async function withOwnerAgents(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -124,26 +102,8 @@ async function withOwnerAgents(
   };
 }
 
-/**
- * Anexa a próxima ação proposta pelo agente aos leads que a receberam.
- *
- * Os candidatos são buscados por CONTATO na org inteira, e não só neste
- * pipeline: `resolveActiveLeadForContact` precisa enxergar todos os negócios
- * abertos da pessoa para poder chamar de ambíguo o que é ambíguo. Recortando a
- * lista por pipeline, dois negócios ambíguos em boards diferentes apareceriam
- * como um único negócio em cada board, e os dois exibiriam a mesma proposta.
- */
-/**
- * Abre um item de caixa por proposta sem dono — no máximo um por contato.
- *
- * Deduplicado por (kind, ref_id, status='open') porque o board é lido a cada
- * refresh: sem isto, um contato ambíguo produziria um item por render até a
- * caixa virar ruído e ninguém mais olhar.
- *
- * Falha aqui NÃO derruba o board: o aviso é importante, mas menos que a tela
- * abrir. O erro sobe para o Sentry pelo caminho normal de exceção não tratada
- * do handler — o que não pode é o usuário perder o board por causa do aviso.
- */
+/** Anexa a próxima ação proposta pelo agente aos leads que a receberam. */
+/** Abre um item de caixa por proposta sem dono — no máximo um por contato. */
 async function avisaAmbiguas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -183,17 +143,7 @@ async function avisaAmbiguas(
   await supabase.from("agent_inbox_items").insert(novos);
 }
 
-/**
- * Anexa o score aos leads que o têm — LEFT JOIN, nunca INNER.
- *
- * Score ausente é estado legítimo (sinal insuficiente, cenário 17). Um INNER
- * apagaria do quadro justamente os leads sem sinal, que são os que mais
- * precisam de atenção humana — o oposto do que o produto existe para fazer.
- *
- * A faixa vem PERSISTIDA e é entregue como está: recalculá-la aqui (ou na UI)
- * ignoraria a histerese e devolveria o card piscando na fronteira, no único
- * lugar onde o CHECK de coerência não alcança.
- */
+/** Anexa o score aos leads que o têm — LEFT JOIN, nunca INNER. */
 async function withScores(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -247,25 +197,7 @@ async function withScores(
   };
 }
 
-/**
- * Anexa a conversa mais recente do contato — o atalho do quadro para o inbox.
- *
- * LEFT, como o score: lead sem contato (criado à mão, vindo de webhook) e
- * contato sem conversa são estados normais, e sumir com esses cards do quadro
- * seria esconder justamente os que ninguém atendeu ainda.
- *
- * A MAIS RECENTE por contato, não todas: o card mostra uma linha, e escolher na
- * UI exigiria trazer o histórico inteiro de cada lead para descartar quase tudo.
- *
- * Ordena por `last_message_at` e fica com a primeira de cada contato — as
- * conversas já vêm ordenadas, então o primeiro visto é o mais recente.
- *
- * A MESMA consulta traz os marcadores de TODAS as conversas do contato
- * (`conversation_tags`, a terceira caixa — decisão do dono, doc 40, 19/09).
- * Aqui e não numa função própria porque ela já lê cada conversa do contato:
- * uma coluna a mais custa bytes; outra consulta com a mesma lista de ids na URL
- * custaria outra ida ao banco por quadro aberto.
- */
+/** Anexa a conversa mais recente do contato — o atalho do quadro para o inbox. */
 async function withConversas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -275,8 +207,7 @@ async function withConversas(
   if (contactIds.length === 0) return { leads, error: null };
 
   // Em lotes, e a ordem continua valendo para o que importa: as conversas de um
-  // contato caem todas no mesmo lote, e é DENTRO do contato que "a primeira vista
-  // vence" lê a ordem.
+  // contato caem todas no mesmo lote, e é DENTRO do contato que "a primeira vista …
   const { data, error } = await buscaEmLotes(contactIds, (lote) =>
     supabase
       .from("conversations")
@@ -321,8 +252,7 @@ async function withConversas(
       return {
         ...lead,
         // `null`, nunca ausente: contato sem conversa é "não há conversa", e é
-        // assim que o card e o dossiê sabem mostrar "Abrir conversa" (#1993).
-        // Ausente (`undefined`) fica para o lead SEM contato, que sai acima.
+        // assim que o card e o dossiê sabem mostrar "Abrir conversa" (#1993). …
         conversa: conversa ?? null,
         // Vazio não vira campo, como `contact_tags`: o payload não engorda.
         ...(marcadores && marcadores.size > 0 ? { conversation_tags: [...marcadores] } : {}),
@@ -332,23 +262,7 @@ async function withConversas(
   };
 }
 
-/**
- * Anexa os marcadores do CONTATO — a outra caixa de marcador do produto.
- *
- * O filtro de marcador do quadro lia só `crm_leads.tags`, escrita em "Editar
- * lead". Quem marca a PESSOA (no Inbox ou na ficha) escreve em `contacts.tags`,
- * e esse marcador não chegava ao quadro: não filtrava e nem aparecia na lista
- * de opções. É o mesmo desencontro que o Inbox tinha no filtro dele.
- *
- * LEFT, como o score e a conversa: negócio sem contato é estado normal, e o
- * card dele não pode sumir do quadro por não ter marcador de pessoa.
- *
- * Marcador vazio não vira campo: `contact_tags` só é escrito quando há alguma
- * etiqueta, para o payload do quadro não engordar com array vazio em todo card.
- *
- * A MESMA leitura de `contacts` também alimenta telefone, e-mail e links do card
- * (`anexarDadosDoContato`): uma consulta por quadro, não duas.
- */
+/** Anexa os marcadores do CONTATO — a outra caixa de marcador do produto. */
 async function withMarcadoresDoContato(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -430,11 +344,7 @@ async function withNextActions(
   );
 
   // Recusar o palpite não pode virar silêncio: a proposta que não achou dono vai
-  // para a caixa, onde um humano desambigua. Escrever a partir de um GET não é
-  // bonito, e é deliberado — a ambiguidade só EXISTE quando se olha o conjunto
-  // de negócios abertos AGORA, e é aqui que esse olhar acontece. Fazer no
-  // momento da escrita da proposta perderia o caso em que o segundo negócio
-  // nasce depois dela.
+  // para a caixa, onde um humano desambigua.
   await avisaAmbiguas(supabase, organizationId, ambiguas);
 
   if (porLead.size === 0) return { leads, error: null };
@@ -448,18 +358,7 @@ async function withNextActions(
   };
 }
 
-/**
- * Anexa o resumo das tarefas EM ABERTO de cada negócio — o selo do card.
- *
- * Uma leitura de `crm_tasks` para o quadro inteiro, em lotes de ids como as
- * outras: o card não pode custar uma consulta por negócio. Só as abertas vêm do
- * banco, porque é só o que o selo conta; a régua de "aberta" e "atrasada" é a
- * mesma da lista do dossiê (`lib/kanban/tarefas-no-quadro.ts`).
- *
- * Erro de leitura derruba o quadro com 500, como as outras etapas desta rota:
- * um quadro que some com o selo em silêncio diria "nenhuma tarefa pendente"
- * justamente no dia em que não sabe.
- */
+/** Anexa o resumo das tarefas EM ABERTO de cada negócio — o selo do card. */
 async function withTarefas(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -469,11 +368,7 @@ async function withTarefas(
   if (leadIds.length === 0) return { leads, error: null, truncado: false };
 
   // PAGINADO (#4321): `buscaEmLotes` sozinho quebra o `.in()` em lotes de 100
-  // ids, mas cada lote era UMA consulta sem `.range()` — e o PostgREST corta
-  // aquela consulta em 1.000 linhas caladas. Para `crm_tasks` isso não é
-  // teórico: 100 negócios com uma dúzia de tarefas abertas cada já passam de
-  // mil, e os cards do fim do lote perdiam o selo sem aviso nenhum. A ordem
-  // `id` é o desempate que faz a página seguinte ser determinística.
+  // ids, mas cada lote era UMA consulta sem `.range()` — e o PostgREST corta …
   const { linhas, truncado, erro } = await lerPaginadoEmLotes<LinhaDaTarefaNoQuadro>(
     leadIds,
     (lote, inicio, fim, contar) =>
@@ -495,21 +390,7 @@ async function withTarefas(
   };
 }
 
-/**
- * Anexa a cada negócio do quadro o que os campos `file` do funil têm (#2829).
- *
- * Uma leitura de `crm_lead_attachments` para o quadro inteiro, em lotes de ids
- * como as outras etapas: o card não pode custar uma consulta por negócio.
- *
- * Funil SEM campo `file` sai daqui sem consultar nada — o `file` é a única forma
- * de haver anexo de campo personalizado, e quem nunca criou um não paga nem a
- * ida ao banco nem um byte na resposta.
- *
- * Erro de leitura derruba o quadro com 500, como as outras etapas: um quadro que
- * escondesse o anexo em silêncio diria "nenhum documento" justamente no dia em
- * que não sabe — e é a trava de etapa seguinte (fatia 2 da #2829) que vai
- * depender desta contagem para deixar o negócio andar.
- */
+/** Anexa a cada negócio do quadro o que os campos `file` do funil têm (#2829). */
 async function withAnexos(
   supabase: Awaited<ReturnType<typeof createClient>>,
   organizationId: string,
@@ -522,9 +403,7 @@ async function withAnexos(
   const chaves = campos.map((campo) => campo.key);
 
   // Paginado pelo mesmo motivo das tarefas (#4321): os anexos de 100 negócios
-  // também crescem com o filho e também eram cortados em 1.000 por lote. A
-  // ordem é a que o card já esperava (`created_at`), com `id` como desempate
-  // para a página seguinte não repetir nem pular linha.
+  // também crescem com o filho e também eram cortados em 1.000 por lote.
   const { linhas, truncado, erro } = await lerPaginadoEmLotes<LinhaDoAnexoNoQuadro>(
     leadIds,
     (lote, inicio, fim, contar) =>
@@ -547,21 +426,7 @@ async function withAnexos(
   };
 }
 
-/**
- * As colunas do negócio que o quadro REALMENTE entrega (#4321).
- *
- * O `select("*")` antigo puxava a linha inteira de `crm_leads` — colunas que
- * nenhum card lê viajavam em cada página de cada leitura. Esta lista é a do
- * contrato `Lead` (`lib/types/leads.ts`): o que sai daqui é o que a tela
- * consome, e o que não está aqui não sai. Coluna nova no contrato do quadro
- * entra AQUI junto com o tipo — o teste de forma (`route-paginacao.test.ts`)
- * cobra as duas coisas na mesma régua.
- *
- * `organization_id` e `position_in_stage`/`id` não são decoração: são as três
- * primeiras colunas de `idx_crm_leads_org_pipeline_position_id`
- * (`supabase/baseline.sql`), o índice que só é usado quando o filtro por
- * organização vai junto — e são elas que dão a ordem estável da paginação.
- */
+/** As colunas do negócio que o quadro REALMENTE entrega (#4321). */
 const COLUNAS_DO_QUADRO = [
   "id",
   "organization_id",
@@ -612,9 +477,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "en");
 
   // O funil vem PRIMEIRO, sozinho: é desta linha — a única que a RLS do caller
-  // deixou passar — que sai a organização do quadro (#4321). Ela é a org da
-  // SESSÃO, nunca um id do corpo da requisição: um funil de outra organização
-  // nem chega a existir para quem pediu.
+  // deixou passar — que sai a organização do quadro (#4321).
   const { data: pipeline, error: pipelineErr } = await supabase
     .from("crm_pipelines")
     .select("*")
@@ -632,17 +495,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .eq("pipeline_id", pipelineId)
       .eq("is_archived", false)
       .order("position"),
-    // ─── A LEITURA PAGINADA (#4321) ────────────────────────────────────────
     // O PostgREST corta TODA resposta em `max_rows` (1000, `supabase/config.toml`)
-    // sem erro: sem `.range()` o quadro de um funil grande chegava com um pedaço
-    // arbitrário e a tela dizia que era o funil inteiro. `lerPaginado` lê por
-    // páginas e prova o fim pelo `count` exato da primeira — quando não consegue
-    // provar (mais páginas que o teto), devolve `truncado` e a resposta AVISA.
-    //
-    // O `organization_id` não é redundância com a RLS: é a PRIMEIRA coluna de
-    // `idx_crm_leads_org_pipeline_position_id` (`supabase/baseline.sql`). Sem
-    // ele o índice não serve e a consulta varre o funil inteiro filtrando a
-    // organização linha a linha.
+    // sem erro:
     lerPaginado<Lead>((inicio, fim, contar) =>
       supabase
         .from("crm_leads")
@@ -666,9 +520,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const leads = leituraDosLeads.linhas;
 
   // Contato pessoal some do board mas a linha continua no banco (spec 21, etapa
-  // 8, decisão 2 — critério 4): o card não é listado e volta ao desmarcar, com
-  // o histórico intacto. Filtro em memória sobre a lista já lida: o board não
-  // pagina, então nada se perde por filtrar depois de ler. NUNCA `delete`.
+  // 8, decisão 2 — critério 4):
   const pessoais = await idsDeContatosPessoais(
     supabase,
     (pipeline as Pipeline).organization_id,
@@ -680,22 +532,8 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         )
       : ((leads ?? []) as Lead[]);
 
-  // ─── O RECORTE DE ENCERRADOS ANTIGOS (#2995) ────────────────────────────
   // A opção é POR FUNIL (`crm_pipelines.settings.ocultar_encerrados_dias`,
-  // lida do pipeline que a consulta acima já trouxe) e vem desligada: chave
-  // ausente devolve `null` e o quadro segue trazendo tudo, como sempre trouxe.
-  //
-  // Mesmo lugar e mesma técnica do filtro de contato pessoal acima — em MEMÓRIA,
-  // sobre a lista já lida —, e pelo mesmo motivo: o quadro não pagina (ordena
-  // tudo por `position_in_stage` numa leitura só), então filtrar depois de ler
-  // não perde nada e evita uma segunda ida ao banco só para saber a opção antes
-  // de buscar. É pergunta de EXIBIÇÃO: a linha continua no banco com o
-  // histórico intacto, e desligar a opção a traz de volta inteira. Nada aqui
-  // apaga, arquiva ou mexe em `status`.
-  //
-  // O `?lead=` é o negócio que o link pediu (o dossiê abre por ele): fica mesmo
-  // antigo. Ele só é comparado com a lista JÁ filtrada acima, então não traz de
-  // volta nada que o filtro de contato pessoal tirou.
+  // lida do pipeline que a consulta acima já trouxe) e vem desligada:
   const leadsDoQuadro = recortaEncerradosAntigos(
     leadsVisiveis,
     diasDeRecorte((pipeline as Pipeline).settings),
@@ -713,8 +551,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // O NOME do responsável humano (#3945, fatia 2): leituras fixas por quadro,
-  // nunca uma por card — ver `lib/kanban/nome-do-dono.ts`. Falha aqui NÃO
-  // derruba o quadro: o card cai no rótulo anterior.
+  // nunca uma por card — ver `lib/kanban/nome-do-dono.ts`.
   const leadsComNomeDoDono = await withOwnerUserNames(
     (pipeline as Pipeline).organization_id,
     leadsWithOwner.leads,
@@ -747,10 +584,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // As tarefas entram NO MEIO da cadeia, e não no fim: a resposta continua
-  // saindo de `withMarcadoresDoContato`, a última etapa que as cercas do quadro
-  // vigiam (`kanban-atalho-conversa`, `funil-mostra-dados-do-cliente`,
-  // `funil-filtro-de-tag-le-as-duas-caixas`). A ordem não muda o resultado: cada
-  // etapa só acrescenta o próprio campo ao lead.
+  // saindo de `withMarcadoresDoContato`, a última etapa que as cercas do quadro …
   const leadsComTarefas = await withTarefas(
     supabase,
     (pipeline as Pipeline).organization_id,
@@ -761,9 +595,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // Os anexos dos campos `file` (#2829) entram ANTES da conversa e dos
-  // marcadores, que seguem sendo a última etapa vigiada pelas cercas do quadro
-  // (`kanban-atalho-conversa`, `funil-mostra-dados-do-cliente`). Cada etapa só
-  // acrescenta o próprio campo ao lead, então a ordem não muda o resultado.
+  // marcadores, que seguem sendo a última etapa vigiada pelas cercas do quadro …
   const leadsComAnexos = await withAnexos(
     supabase,
     (pipeline as Pipeline).organization_id,
@@ -775,8 +607,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // O AVISO de recorte (#4321) soma TODAS as leituras do quadro que provam o
-  // próprio fim: os negócios, as tarefas e os anexos. Antes, só a primeira
-  // sabia se tinha sido cortada — e as duas de apoio cortavam caladas.
+  // próprio fim: os negócios, as tarefas e os anexos.
   const truncado = leituraDosLeads.truncado || leadsComTarefas.truncado || leadsComAnexos.truncado;
 
   const leadsComConversa = await withConversas(
@@ -805,9 +636,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         ocultarProvaMetaNaResposta(lead as unknown as Record<string, unknown>) as unknown as Lead,
     ),
     // O AVISO anda com o corpo (#4321): quando a leitura não conseguiu provar o
-    // fim, quem desenha o quadro precisa saber que está vendo um recorte — o
-    // resto do contrato fica igual. Ausente quando o fim foi provado, então o
-    // quadro pequeno responde byte a byte o que respondia antes.
+    // fim, quem desenha o quadro precisa saber que está vendo um recorte — o …
     ...(truncado ? { truncado: true as const } : {}),
   };
 

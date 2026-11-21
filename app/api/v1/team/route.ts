@@ -1,12 +1,5 @@
 import type { InterfaceSettings } from "@/lib/navigation/interface";
-/**
- * GET /api/v1/team — list members of the active organization.
- *
- * Strategy: prefer the service-role admin client to enrich each membership
- * row with `auth.users` data (email, full_name, last_sign_in_at). When service
- * role is not configured (dev placeholder), degrade gracefully and return
- * memberships with `email = null` — the UI can still render role/status.
- */
+/** GET /api/v1/team — list members of the active organization. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

@@ -13,8 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * A mesma faixa das CHECK de `organizations` (migration 0766). A duplicação é
- * declarada: sem ela, um valor fora da faixa só voltaria como erro cru do
- * Postgres em vez de `validation_failed`.
+ * declarada:
  */
 const lembreteSchema = z
   .object({
@@ -30,12 +29,6 @@ export type LembreteDeCasoParadoResult = { ok: true } | { ok: false; error: stri
 /**
  * Grava a cadência do lembrete de caso parado da ORGANIZAÇÃO — o que o
  * `case-stale-watcher` lê para cobrar na Central o caso que espera a equipe.
- *
- * Os gates são os de `atualizarInterfaceDaEmpresa`: sessão de suporte não
- * escreve, papel `admin` (ou super-admin fora de suporte), dívida de MFA. A
- * escrita vai pelo admin client porque a única policy de escrita de
- * `organizations` é a de plataforma (issue #144), e a organização vem da
- * SESSÃO, nunca do corpo.
  */
 export async function atualizarLembreteDeCasoParado(
   input: LembreteDeCasoParado,

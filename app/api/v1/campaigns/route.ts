@@ -1,13 +1,6 @@
 /**
  * GET /api/v1/campaigns — a lista.
  * POST /api/v1/campaigns — cria um rascunho.
- *
- * Papel: `manager` para tudo. Disparar para uma lista de gente não é gesto de
- * `viewer` nem de `agent`, e a RLS de `campaigns` (migration 0375) exige o mesmo
- * papel — a porta HTTP e a do PostgREST concordam.
- *
- * Paginação: keyset sobre (created_at DESC, id DESC), o mesmo formato de
- * `lead-captures`.
  */
 import { randomUUID } from "node:crypto";
 
@@ -112,16 +105,10 @@ export async function POST(req: NextRequest): Promise<Response> {
   const entrada = parsed.data;
 
   // Client ADMIN na escrita, e não o da sessão: a migration 0375 concede ao
-  // papel `authenticated` apenas SELECT (a tela lê; só o servidor escreve), e o
-  // PostgREST com o JWT do usuário recebe "permission denied for table
-  // campaigns" — medido na VPS em 19/09/2026, pela tela. O isolamento não se
-  // perde: `org.orgId` vem do `requireRole()` acima, nunca do corpo, e entra
-  // explicitamente em toda consulta abaixo.
+  // papel `authenticated` apenas SELECT (a tela lê;
   const supabase = createAdminClient();
   // A conexão é conferida CONTRA A ORGANIZAÇÃO: a FK composta da 0375 recusaria
-  // o número de outro tenant, mas a recusa do banco chegaria como erro genérico.
-  // Sem número, o canal é E-MAIL: não há linha a conferir, e o formato vem da
-  // capability do canal (o esquema já recusou número junto com `canal: email`).
+  // o número de outro tenant, mas a recusa do banco chegaria como erro genérico. …
   const canal = await lerModoDoCanal(supabase, org.orgId, entrada.channel_session_id ?? null);
   if (!canal.existe) {
     return fail(
@@ -132,8 +119,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
   // O conteúdo segue o que o canal aceita: texto livre no QR, modelo aprovado no
-  // oficial (migration 0710), assunto + corpo no e-mail (9334). O modelo
-  // escolhido é conferido inteiro aqui, e a conta Resend também.
+  // oficial (migration 0710), assunto + corpo no e-mail (9334).
   const conteudo = await decidirConteudo(supabase, {
     organizationId: org.orgId,
     channelSessionId: entrada.channel_session_id ?? null,
@@ -195,8 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // junto com `canal: email`), então o pool só existe no caminho do WhatsApp.
   if ((entrada.channel_session_ids ?? []).length > 0 && entrada.channel_session_id) {
     // Falha do pool NÃO derruba a criação: a campanha existe e fala pelo número
-    // principal. Devolver erro aqui faria o operador achar que nada foi criado
-    // e criar de novo.
+    // principal.
     try {
       await gravarPool(supabase, {
         organizationId: org.orgId,

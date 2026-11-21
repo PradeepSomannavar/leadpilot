@@ -67,10 +67,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const orgId = authz.org.orgId;
 
   // Desligar um modelo da plataforma: some do seletor e da lista da IA, mas
-  // continua resolvendo para propostas que já o usam. Guardado em
-  // `settings.proposals.modelos_ocultos`, por MERGE — nunca sobrescrever
-  // `settings` nem `settings.proposals` (o mesmo cuidado do PATCH de
-  // `settings/proposals`, que manda só os campos dele).
+  // continua resolvendo para propostas que já o usam.
   if (parsed.data.acao === "ocultar" || parsed.data.acao === "mostrar") {
     const slug = parsed.data.slug;
     if (!Object.hasOwn(ROTULO_DO_MODELO, slug)) {

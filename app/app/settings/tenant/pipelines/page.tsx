@@ -12,19 +12,7 @@ import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * ⚠️ A PÁGINA É manager+, O EDITOR DE VOCABULÁRIO CONTINUA admin.
- *
- * O mapeamento do funil do agente mora aqui, e a rota que o grava exige manager
- * — é configuração de operação, não de estrutura da empresa. O Painel de
- * Evolução (também manager+) manda o dono da operação para cá quando aponta a
- * lacuna; se a página seguisse admin-only, o CTA levaria metade dos usuários
- * autorizados a um 403 e o ciclo "vejo o problema → conserto" morreria no meio.
- *
- * O editor de vocabulário/custom fields NÃO afrouxou: `updatePipelineConfig`
- * continua recusando quem não é admin no servidor, e a UI dele só é renderizada
- * para admin — esconder o que a ação recusaria é honestidade, não permissão nova.
- */
+/** ⚠️ A PÁGINA É manager+, O EDITOR DE VOCABULÁRIO CONTINUA admin. */
 export default async function PipelinesSettingsPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -46,13 +34,7 @@ export default async function PipelinesSettingsPage() {
   const pipelines = (data ?? []) as PipelineRow[];
 
   // AS ETAPAS DE CADA FUNIL entram para o editor de `obrigatorio_em` (#1536):
-  // sem elas a tela não tem o que oferecer como "exigir ao entrar aqui". A
-  // leitura é a mesma da página (mesmo cliente, mesma organização) e vem PRONTA
-  // do servidor: o editor não espera rede nenhuma para renderizar.
-  //
-  // `is_won`/`is_lost` entram POR CAUSA DA ENTRADA DO INBOX (#3011): card novo
-  // não nasce em "Ganho", então a tela precisa saber quais etapas são de
-  // FECHAMENTO para não oferecê-las como etapa de entrada.
+  // sem elas a tela não tem o que oferecer como "exigir ao entrar aqui".
   const { data: etapas } = await supabase
     .from("crm_stages")
     .select("id, pipeline_id, name, is_archived, is_won, is_lost")

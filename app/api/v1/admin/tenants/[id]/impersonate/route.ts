@@ -28,9 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
   if (user.support) return fail("state_conflict", "End the current support session first.", 409, { requestId });
   // Sem o porteiro das telas: com a org ativa do próprio admin suspensa,
-  // `resolveActiveOrg` redireciona, o handler responde 307, o fetch segue e o
-  // admin cai em "Conta suspensa" sem acompanhamento nenhum aberto. Aqui só se
-  // guarda para onde voltar ao fim do acompanhamento.
+  // `resolveActiveOrg` redireciona, o handler responde 307, o fetch segue e o …
   const previous = await orgAtivaSemPortao(user);
   const db = await createClient();
   const { data: claims } = await db.auth.getClaims();

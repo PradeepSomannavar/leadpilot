@@ -1,31 +1,4 @@
-/**
- * GET /api/v1/contacts/[id]/crm-summary — o resumo de CRM do painel do inbox.
- *
- * POR QUE ESTA ROTA EXISTE (não é organização, é correção de defeito):
- * o `CRMSidePanel` consultava `crm_leads`, `orders` e `crm_lead_activities`
- * DIRETO do navegador, pelo cliente de browser. O cookie de sessão é httpOnly
- * (CLAUDE.md), então o supabase-js do browser não enxerga a sessão e as
- * consultas saem como **anônimas** — provado lendo o `role` do token: `anon`,
- * com um gerente logado na tela.
- *
- * O efeito era pior que um erro:
- *   crm_leads           → a policy chama fn_can_view_lead, que `anon` não pode
- *                         executar → 401 / 42501
- *   crm_lead_activities → a policy usa fn_user_org_ids, que é PUBLIC → `anon`
- *                         chama, avalia falso → **200 com lista vazia**
- *   orders              → idem
- * Um erro e dois silêncios, e a tela traduzia os três para "Sem leads." — uma
- * afirmação sobre o NEGÓCIO feita em cima de uma falha de permissão.
- *
- * A correção **não** é dar EXECUTE a `anon`: `fn_can_view_lead` é primitiva de
- * autorização, e a policy a usa para decidir quem enxerga o quê. É trazer a
- * leitura para o servidor, onde a sessão existe — mesma decisão que o repo já
- * tomou para o fetch do board e para o token de realtime.
- *
- * **Um pedido, um veredito.** As três consultas falham juntas de propósito: a
- * alternativa (status por seção) triplicaria os estados no componente, e a
- * doença que esta rota cura é exatamente estados distintos colapsados num só.
- */
+/** GET /api/v1/contacts/[id]/crm-summary — o resumo de CRM do painel do inbox. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerAnuncioDaMensagem, lerAnuncioDoContato, mesmoAnuncio } from "@/lib/leads/atribuicao-de-anuncio";
 import { prospectEnrichmentSchema } from "@/lib/prospecting/schema";
@@ -44,40 +17,20 @@ import { situacaoDaRecusaDeOfertas } from "@/lib/lgpd/sem-interesse";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Sem o embed do funil o painel não consegue montar os campos customizados.
- * Nome do funil e da etapa entram porque dois leads de mesmo título em funis
- * diferentes ficavam idênticos na lista (#943). `!inner` para filtrar funil
- * arquivado no banco, antes do `limit(3)` — `pipeline_id` é NOT NULL.
- */
+/** Sem o embed do funil o painel não consegue montar os campos customizados. */
 // `stage_id` e as `etapas` do funil alimentam o seletor de etapa do painel: mover
-// o negócio (ex.: "Pedido confirmado") direto da conversa, sem ir ao quadro.
-// `tags` = as do NEGÓCIO, só para ler no painel (as do contato e da conversa já vinham).
+// o negócio (ex.:
 const LEAD_COLS =
   "id, title, status, value_cents, recurring_value_cents, recurring_period, recurring_months, currency, updated_at, pipeline_id, stage_id, custom_fields, tags, crm_pipelines!inner(name, settings, is_archived, etapas:crm_stages!crm_stages_pipeline_id_fkey(id, name, position, is_won, is_lost, is_archived)), crm_stages!crm_leads_stage_id_fkey(name)";
 const ORDER_COLS = "id, external_id, status, total_cents, currency, created_at";
 /** Acompanha o que a timeline mostra — `reason` e `actor_kind` inclusive. */
 /**
  * `performed_by_user_id` entra porque a timeline dizia "Você/time" para TODA
- * ação humana — o painel sabia que uma pessoa agiu e nunca QUAL. Com a troca de
- * comando virando linha da timeline, "Transferiu a conversa · Você/time" seria a
- * resposta errada para a pergunta que a entrega existe para responder.
+ * ação humana — o painel sabia que uma pessoa agiu e nunca QUAL.
  */
 const ACTIVITY_COLS =
   "id, type, source_module, performed_at, payload, reason, actor_kind, performed_by_user_id";
-/**
- * Passo 4 do cap. 5 — a DEMANDA chega ao lugar onde o humano atende.
- *
- * O painel mostrava negócios, pedidos e histórico. Nenhum dos três responde à
- * pergunta que a pessoa do outro lado está fazendo: **o que ela pediu e ainda
- * não foi resolvido.** Lead é o negócio; conversa é o canal; demanda é o que
- * precisa acabar (doutrina cap. 5).
- *
- * O caso concreto que isto evita: o atendente encerra a conversa, a demanda
- * segue aberta e sem próximo passo, e o vazamento só aparece depois — como
- * número numa métrica que ele não abre. `proximo_passo` vem junto porque a
- * ausência dele é o próprio invariante 4, e é o que precisa saltar na tela.
- */
+/** Passo 4 do cap. 5 — a DEMANDA chega ao lugar onde o humano atende. */
 const DEMANDA_COLS =
   "id, revision, aberta_em, origem, estado, proximo_passo, proximo_passo_em, prazo_em";
 
@@ -115,9 +68,7 @@ export async function GET(
       if (!candidato.data) return { enrichment: null, enrichment_error: false };
       const parsed = prospectEnrichmentSchema.safeParse(candidato.data.data);
       if (!parsed.success) return { enrichment: null, enrichment_error: true };
-      // Personalização só quando há auditoria para personalizar: sem `site`
-      // não há vocabulário a sobrescrever, e a query a mais sairia de graça
-      // em todo painel aberto (é o caminho quente do inbox).
+      // Personalização só quando há auditoria para personalizar:
       let personalizacao = null;
       if (parsed.data.site) {
         const organizacao = await admin.from("organizations")
@@ -140,13 +91,8 @@ export async function GET(
     }
   })();
   const anuncios = await anunciosDoContato(supabase, contactId, contactScope);
-  // ─── Fatia 2a da #3669: número adicional também mostra o negócio ──────────
   // O contato desta conversa pode ser um número ADICIONAL do cliente (um
-  // `crm_lead_links` com `target_kind='contact'`, `link_kind='related'`). Nesse
-  // caso o negócio tem `contact_id` do contato PRINCIPAL, e a leitura por
-  // `contact_id` devolveria vazio. Consultamos os vínculos antes e, se o
-  // contato não tiver negócio próprio ABERTO (a precedência da 1a: próprio
-  // aberto vence), trazemos os negócios em que ele aparece como relacionado.
+  // `crm_lead_links` com `target_kind='contact'`,
   const { data: vinculosRelacionados, error: vinculosErr } = await supabase
     .from("crm_lead_links")
     .select("lead_id")
@@ -201,20 +147,14 @@ export async function GET(
       .order("created_at", { ascending: false })
       .limit(3),
     // 12 e não 5. A janela de 5 foi dimensionada quando a timeline não recebia
-    // troca de comando: agora um atendimento normal (assumiu → transferiu →
-    // liberou → voltou ao automático) gasta QUATRO linhas sozinho, e com 5 o
-    // painel mostraria só a movimentação de dono, empurrando para fora o que o
-    // negócio fez. 12 cabe sem rolagem própria na coluna de 296px.
+    // troca de comando:
     supabase
       .from("crm_lead_activities")
       .select(ACTIVITY_COLS)
       .eq("contact_id", contactId).eq("organization_id", contactScope.organization_id)
       .order("performed_at", { ascending: false })
       .limit(12),
-    // Só as ABERTAS: demanda encerrada é histórico e já vive na timeline. Da
-    // mais antiga para a mais nova — quem espera há mais tempo aparece primeiro,
-    // mesma régua do Radar, para as duas telas não contarem histórias
-    // diferentes sobre o mesmo contato.
+    // Só as ABERTAS: demanda encerrada é histórico e já vive na timeline.
     supabase
       .from("demandas")
       .select(DEMANDA_COLS)
@@ -227,12 +167,7 @@ export async function GET(
   ]);
 
   // A falha SOBE. Engolir aqui devolveria lista vazia ao cliente e recriaria,
-  // do lado do servidor, exatamente a mentira que esta rota veio desfazer.
-  // Varredura e não encadeamento de `??`: o `error` que o supabase-js tipa para
-  // estas leituras vem como `null` (o TS sabe disso e reprovaria `a ?? b` com
-  // “sempre nullish”), mas em runtime ele PODE vir preenchido — o encadeamento
-  // some no typecheck e o runtime continua vendo o erro. `.find` mantém a mesma
-  // semântica (o primeiro erro vence) sem depender do tipo declarado.
+  // do lado do servidor, exatamente a mentira que esta rota veio desfazer. …
   const falha = [
     vinculosErr,
     leadsPropriosErr,
@@ -248,8 +183,7 @@ export async function GET(
   }
 
   // QUEM agiu, e não só "uma pessoa". O lookup roda sobre os autores DISTINTOS
-  // da janela (12 linhas, quase sempre 1 ou 2 pessoas), e degrada declarado
-  // quando não há service role — a tela cai no rótulo genérico que ela já usava.
+  // da janela (12 linhas, quase sempre 1 ou 2 pessoas), e degrada declarado …
   const linhas = (activities.data ?? []) as Array<{
     performed_by_user_id?: string | null;
     [k: string]: unknown;
@@ -279,18 +213,7 @@ export async function GET(
   );
 }
 
-/**
- * De qual anúncio a pessoa veio, para o painel ao lado da conversa.
- *
- * Dois anúncios, porque são duas perguntas: o de ORIGEM (primeiro toque, o que
- * o contato guarda e nunca reescreve) e o MAIS RECENTE que ela clicou, quando é
- * outro — numa loja com vários produtos, quem chegou pelo anúncio de um e
- * voltou pelo de outro está falando do segundo.
- *
- * Auxiliar e por isso fora do `Promise.all` de cima: a leitura da mensagem que
- * falha vira "sem anúncio mais recente", nunca um painel inteiro em erro. E
- * contato anonimizado não mostra anúncio nenhum.
- */
+/** De qual anúncio a pessoa veio, para o painel ao lado da conversa. */
 async function anunciosDoContato(
   supabase: Awaited<ReturnType<typeof createClient>>,
   contactId: string,
@@ -328,11 +251,7 @@ function comCamposDoFunil(row: Record<string, unknown>) {
     // O painel da conversa não tem o quadro em cache; sem isto a janela de perda cairia no padrão do produto.
     motivos_de_perda: motivosDoFunil(settingsDoEmbed(crm_pipelines)),
     // OS ATALHOS DO CARD (#3487). Vai o MODELO de link como está no `settings`,
-    // não o link montado: quem monta é o navegador de quem clica, com os dados
-    // que essa pessoa já vê (`encodeURIComponent` por valor, allowlist de
-    // esquema na renderização). Montar aqui exigiria trazer telefone e campos
-    // para o servidor só para devolver string — e o link pronto no JSON é dado
-    // do cliente viajando a mais, sem uso.
+    // não o link montado:
     atalhos: atalhosDoFunil(settingsDoEmbed(crm_pipelines)),
   };
 }

@@ -2,18 +2,6 @@
 /**
  * As ALÍNEAS do art. 15.º que o controlador preenche (#2356): o cartão de
  * `organizations.settings.art15` em Configurações › Empresa.
- *
- * Sem ele, o #2354 é meia porta: o PDF de acesso de Portugal já SABE ler as
- * alíneas a), c) e d), mas ninguém consegue escrevê-las pelo produto — hoje só
- * um `UPDATE` em SQL preenche, e toda organização PT recebe "não informado
- * pelo responsável pelo tratamento". A gravação é `PATCH /api/v1/settings/art15` (admin), com o
- * MESMO `art15SettingsSchema` da leitura: os limites 2000/2000/500 moram num
- * lugar só, e a `maxLength` daqui é só o aviso antes do 422 do servidor.
- *
- * Só fora do Brasil (`alineasDoArt15Visiveis`, em `lib/legal/art15.ts`): o
- * art. 15.º é do RGPD, e o documento brasileiro (LGPD) não tem esta seção —
- * esconder o cartão onde ele não seria lido é o mesmo corte que o PDF já faz
- * (`lib/lgpd/pdf-renderer.tsx` só renderiza `art15` quando o coletor emitiu).
  */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";

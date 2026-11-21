@@ -1,18 +1,4 @@
-/**
- * GET /api/v1/leads/reactivations — as propostas de retomada VIVAS da org.
- *
- * Rota própria, e não um campo no board, por duas razões que valem escrever:
- *
- *  1. o board devolve `crm_leads` e a proposta mora em outra tabela — embutir
- *     exigiria join na rota mais quente do produto para um dado que a maioria
- *     dos negócios não tem;
- *  2. é o MESMO desenho do radar de risco (`/leads/at-risk`), que o board já
- *     consome do mesmo jeito. Duas fontes com o mesmo formato é o que permite o
- *     card não saber de onde veio o quê.
- *
- * Só `pending`: proposta decidida ou vencida é histórico, e oferecer botão para
- * algo que acabou é a simulação de atenção que esta wave inteira combate.
- */
+/** GET /api/v1/leads/reactivations — as propostas de retomada VIVAS da org. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

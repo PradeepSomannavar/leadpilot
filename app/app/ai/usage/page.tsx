@@ -34,13 +34,6 @@ type SupabaseDaPagina = Awaited<ReturnType<typeof createClient>>;
 /**
  * Quantas chamadas de TURNO o agente fez no período — e, quando pedido, quantas
  * passaram do limite de entrada.
- *
- * `count: "exact"` com `head: true` conta no banco sem trazer linha nenhuma: a
- * tela de Uso já foi corrigida uma vez por somar `llm_calls` em JS e parar em
- * `max_rows` (1000). Não voltar a esse caminho por causa de um aviso.
- *
- * `null` é falha de medição — e falha NÃO vira aviso: um aviso baseado em zero
- * inventado acusaria (ou inocentaria) o agente errado.
  */
 async function contarTurnos(
   supabase: SupabaseDaPagina,
@@ -103,10 +96,7 @@ export default async function AiUsagePage({ searchParams }: PageProps) {
   const idioma = user.idioma;
 
   // Aviso de contexto caro (#4123): a fatia das chamadas de turno acima de 100
-  // mil tokens de entrada. Duas contagens por agente — exatas e sem linha
-  // trafegando —, e os agentes de uma organização são poucos. A janela é fixa
-  // (30 dias) de propósito: o aviso é sobre o hábito do agente, não sobre o
-  // recorte que o operador escolheu no filtro logo abaixo.
+  // mil tokens de entrada.
   const agora = new Date();
   const desdeIso = new Date(agora.getTime() - JANELA_DO_AVISO_MS).toISOString();
   const ateIso = agora.toISOString();

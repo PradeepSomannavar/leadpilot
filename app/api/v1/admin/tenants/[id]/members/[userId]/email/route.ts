@@ -1,52 +1,6 @@
 /**
  * PATCH /api/v1/admin/tenants/[id]/members/[userId]/email — o admin da
  * plataforma corrige o e-mail de LOGIN de um membro do tenant.
- *
- * O caso de uso é o cadastro com o endereço errado: a pessoa não recebe a
- * confirmação, não consegue recuperar a senha e ninguém mais consegue entrar em
- * contato. O e-mail NÃO é imutável — mas ele é o identificador de login, e por
- * isso a troca passa por todas as dependências:
- *
- *  - AUTENTICAÇÃO: o e-mail mora em `auth.users` (GoTrue). A troca é pela API
- *    admin com `email_confirm: true` — sem ela, o GoTrue exigiria confirmar no
- *    endereço NOVO, e numa instalação sem SMTP (o estado de um primeiro deploy)
- *    esse e-mail nunca sai: a troca ficaria pendente para sempre. Quem confirma
- *    aqui é o admin da plataforma, com MFA, e o ato fica auditado.
- *  - UNICIDADE: o GoTrue recusa e-mail já usado por outro login — em QUALQUER
- *    organização desta instalação —, e a recusa vira 409 com mensagem clara.
- *  - LOGIN / RECUPERAÇÃO DE SENHA / CÓDIGOS DE RECUPERAÇÃO: todos procuram a
- *    pessoa pelo e-mail em `auth.users` na hora (`useRecoveryCode`,
- *    `requestPasswordReset`), então passam a valer para o endereço novo sem
- *    nenhuma cópia a atualizar. Nenhuma tabela pública guarda o e-mail de login
- *    (conferido: a auditoria guarda só hash).
- *  - SESSÕES: continuam válidas. O e-mail não é credencial de sessão; a pessoa
- *    segue logada e usa o endereço novo no próximo login.
- *  - CONVITES pendentes para o endereço antigo continuam amarrados a ele — e é
- *    o certo: o convite é para quem controla aquela caixa.
- *
- * As três guardas que a decisão do dono exigiu para a troca (recorte do #1967):
- *
- *  (a) A EMPRESA FICA SABENDO. Um aviso `email_de_login_trocado` na Central de
- *      CADA organização em que a pessoa tem acesso ATIVO — o login é um só na
- *      instalação, então toda empresa que ele abre precisa saber, não só a que
- *      o admin escolheu na URL. Com o nome da pessoa e a data — NUNCA um
- *      endereço (a Central é lida por toda a empresa). O tenant do path também
- *      precisa ser um desses: vínculo revogado é 404, para que a empresa avisada
- *      não seja uma em que a pessoa já não está. Gravados ANTES do GoTrue: se
- *      os avisos não gravam, nada é trocado (falha fechada na ação); se o
- *      GoTrue recusar depois, os avisos recém-criados são desfeitos.
- *  (b) O ENDEREÇO ANTIGO FICA SABENDO. Depois da troca, um e-mail à caixa
- *      anterior, com a marca da instalação (`marcaDaSaida`) e sem o endereço
- *      novo. Falha ABERTA: sem envio configurado (o estado de um primeiro
- *      deploy) a troca segue, e o registro diz que o aviso não saiu.
- *  (c) QUEM TEM FATOR PROVA. `requirePlatformAdminEscrita()` → `mfaEmDividaEstrita()`:
- *      o admin com TOTP cadastrado precisa da sessão `aal2`; sem fator, a
- *      política de MFA é opcional e a troca segue.
- *
- * O que fica de fora, de propósito: trocar o e-mail de um ADMIN DA PLATAFORMA.
- * Um admin trocando o e-mail de outro seria o caminho para tomar a conta dele
- * (o endereço novo recebe a recuperação de senha). Isso se faz pelo próprio
- * dono da conta, não pela gestão de tenants.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -116,8 +70,7 @@ export async function PATCH(
   const admin = createAdminClient();
 
   // Todos os vínculos ATIVOS do login (o e-mail vale para todos eles). A
-  // pessoa precisa ter acesso ativo a ESTE tenant: a rota é da gestão de
-  // tenants, e o par do path é o que o admin escolheu na tela.
+  // pessoa precisa ter acesso ativo a ESTE tenant:
   const [lidoVinculos, lidoAdmin] = await Promise.all([
     admin
       .from("user_organizations")

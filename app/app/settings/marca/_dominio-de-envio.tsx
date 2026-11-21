@@ -1,6 +1,7 @@
 "use client";
 
-/** Card da conta conectada: estado oficial da Resend e observação DNS separados.
+/**
+ * Card da conta conectada: estado oficial da Resend e observação DNS separados.
  * O servidor resolve o From da organização ativa; a tela não escolhe domínio.
  */
 import { useState, useTransition } from "react";
@@ -26,8 +27,7 @@ const ERRO_DESCONHECIDO = "We couldn't check right now. Try again in a moment.";
 
 /**
  * O marcador do carimbo de hora. Fica em constante de MÓDULO porque a frase é um
- * literal do dicionário com um buraco: montar a chave por interpolação
- * (`t(`Conferido em ${x}`)`) sairia em português para quem escolheu espanhol.
+ * literal do dicionário com um buraco:
  */
 const MARCA_DE_QUANDO = "{quando}";
 

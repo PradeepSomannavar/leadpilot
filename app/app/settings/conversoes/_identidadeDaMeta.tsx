@@ -3,20 +3,6 @@
 /**
  * A identidade da Meta nas vendas de clique-para-WhatsApp (#2098): ID da Página
  * e ID da conta do WhatsApp Business, em `organizations.settings.conversions`.
- *
- * ─── Por que é um card separado, e não um campo do formulário da conexão ────
- *
- * O formulário ao lado grava em `ad_platform_connections`, que não tem coluna
- * para isto sem migration. Estes ids são configuração da ORGANIZAÇÃO (cada
- * cliente de uma agência tem a sua Página) e moram no jsonb de `settings`, no
- * mesmo bolso de "Enviar vendas pelo canal da conversa".
- *
- * ─── Por que vazio pode ────────────────────────────────────────────────────
- *
- * Nem toda instalação reporta venda clique-para-WhatsApp, e gravar em branco
- * seria só ruído. Com os dois vazios o envio continua exatamente como antes —
- * e a recusa da Meta aparece na lista de pendências com a frase dela, que é o
- * estado atual do sistema para quem ainda não configurou.
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

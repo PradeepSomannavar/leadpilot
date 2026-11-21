@@ -2,19 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/leads/[id]/retomar — retomar um negócio perdido como NEGÓCIO
  * NOVO (issue #1538).
- *
- * É a porta que o 409 `reabertura_cria_novo` aponta: num funil
- * `settings.reabertura = "novo_negocio"`, mover um card encerrado para uma
- * etapa aberta não reabre o registro — devolve este código e a tela oferece
- * "Retomar como novo negócio", que chama cá.
- *
- * A criação é o `retomarLeadHandler` (o MESMO caminho que a tool MCP
- * `crm_retomar_lead` usa): o negócio novo nasce com `source = "retomada"` e
- * `retomado_de_lead_id` apontando para a origem, que NÃO é tocada — status,
- * motivo e linha do tempo dela ficam intactos. Como toda criação passa pelo
- * `createLeadHandler`, o `lead.created` é disparado igual a de um lead novo.
- *
- * 201, como `POST /api/v1/leads` e como o `/clone`: aqui se cria um recurso.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -56,10 +43,7 @@ export async function POST(
     const input = await validateRequest(retomarLeadSchema, req);
 
     // Sem `audit()` próprio aqui: a criação JÁ é auditada como `lead.created`
-    // pelo `createLeadHandler`, com o ator do ctx. Uma segunda linha com a
-    // mesma ação seria ruído (o repo separa `lead.imported` de `lead.created`
-    // justamente para não contar pela terceira vez) — a marca de retomada é a
-    // LINHA do lead novo: `source = "retomada"` e `retomado_de_lead_id`.
+    // pelo `createLeadHandler`, com o ator do ctx.
     const lead = await retomarLeadHandler(supabase, handlerCtx, leadId, {
       stage_id: input.stage_id,
     });

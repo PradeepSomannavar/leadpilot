@@ -3,13 +3,6 @@
 /**
  * O formulário do ENDEREÇO DE CAPTURA — a fatia que faz o ref valer para quem
  * não escreve código.
- *
- * O que esta tela entrega é uma URL: a pessoa cola no botão de WhatsApp da
- * landing page, no lugar do `wa.me`, e o CRM passa a guardar as UTMs do clique
- * e a mandar o ref curto dentro do texto da mensagem
- * (`app/api/v1/anuncios/meta/[org]/route.ts`).
- *
- * Irmão dos dois formulários acima, e com o mesmo gate (admin + MFA na action).
  */
 
 import { useState, useSyncExternalStore, useTransition } from "react";
@@ -39,21 +32,13 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
 
 const TEXTO_PADRAO = "Hi! I came from the website. [ref:{token}]";
 
-/**
- * As macros de URL da plataforma, no exemplo que a tela manda copiar.
- *
- * Elas NÃO são traduzidas nem geradas: são o vocabulário da plataforma de
- * anúncio, e escrevê-las em espanhol faria a URL parar de funcionar em
- * silêncio.
- */
+/** As macros de URL da plataforma, no exemplo que a tela manda copiar. */
 const EXEMPLO_DE_PARAMETROS =
   "utm_source=meta&utm_campaign={{campaign.name}}&utm_adset={{adset.name}}&utm_ad={{ad.name}}&utm_placement={{placement}}";
 
 /**
  * A origem da página vence a variável de build: a `NEXT_PUBLIC_APP_URL` é
- * embutida no build e, num self-host em Docker, fica congelada no marcador do
- * Dockerfile — a URL colada na landing page apontaria para o lugar errado.
- * Mesma lição de `app/app/webhooks/_components/SourceDetail.tsx`.
+ * embutida no build e, num self-host em Docker, fica congelada no marcador do …
  */
 const assinarOrigem = () => () => {};
 const origemDoNavegador = () => window.location.origin;

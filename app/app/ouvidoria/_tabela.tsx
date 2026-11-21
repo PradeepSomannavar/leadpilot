@@ -18,28 +18,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import type { CanalDaOuvidoria, StatusDaOuvidoria } from "@/lib/ouvidoria/registro";
 import { MANIFESTACOES_POR_PAGINA, type ManifestacaoNaLista } from "@/lib/ouvidoria/tela";
 
-/**
- * A LISTA DA OUVIDORIA (#3611, fatia 3) — quatro colunas e um link.
- *
- * ─── Por que estas quatro colunas ─────────────────────────────────────────
- *
- * Protocolo, data, status e canal: é o que a issue pede para a lista, e é
- * exatamente o que basta para DECIDIR o que abrir. O texto do relato não está
- * aqui de propósito — ele é o dado sigiloso, e a lista não é o lugar de
- * carregar 25 deles para mostrar 25 números (`lib/ouvidoria/tela.ts`).
- *
- * ─── Por que o filtro é LINK, e não um `<Select>` de cliente ──────────────
- *
- * Porque o filtro muda o que o SERVIDOR lê. Com estado no cliente, a página
- * carregaria a lista inteira (ou a primeira página de todos os status) e
- * filtraria no navegador — o defeito que a tela de produtos já pagou caro
- * (`lib/catalogo/busca-da-tela.ts`). Um link por status é também o que deixa o
- * estado na URL: quem manda o endereço para outra pessoa manda o filtro junto.
- *
- * Esta é uma tela de LEITURA: quem monta a página já barrou o papel
- * (`lib/ouvidoria/acesso.ts`). Esconder o botão não autoriza nada — a action
- * cobra de novo.
- */
+/** A LISTA DA OUVIDORIA (#3611, fatia 3) — quatro colunas e um link. */
 
 const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
   recebida: "Received",

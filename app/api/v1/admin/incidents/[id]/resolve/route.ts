@@ -1,12 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/admin/incidents/[id]/resolve (S-11.11)
- *
- * Resolves an incident. Requires platform admin.
- * Body: { resolution_note: string (≥10 chars) }
- * 404 if not found; 409 if already resolved.
- * Audits incident.resolved + emits event_log domain event.
- */
+/** POST /api/v1/admin/incidents/[id]/resolve (S-11.11) */
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";

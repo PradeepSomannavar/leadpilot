@@ -1,9 +1,4 @@
-/**
- * GET /api/v1/admin/lgpd/requests
- *
- * Cross-tenant list of lgpd_requests — platform admin only.
- * Service-role client (bypasses RLS). organization_id NEVER from body.
- */
+/** GET /api/v1/admin/lgpd/requests */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -16,9 +11,7 @@ import { computeRiskLevel } from "@/lib/lgpd/balde-de-sla";
 
 export const dynamic = "force-dynamic";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   status: z
@@ -33,18 +26,9 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-// ---------------------------------------------------------------------------
 // Risk level
-//
-// `computeRiskLevel` mora em `lib/lgpd/balde-de-sla.ts`, ao lado do balde da
-// organização: os dois selos classificam o mesmo `due_at` e têm de virar no mesmo
-// instante. A versão que estava aqui comparava milissegundos e marcava `expired`
-// às 21h da VÉSPERA do prazo — a causa e a medição estão no cabeçalho de lá.
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   due_at: string | null;
@@ -64,9 +48,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // GET handler
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();

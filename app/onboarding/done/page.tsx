@@ -17,16 +17,10 @@ export default async function DonePage() {
   const { state } = await loadOnboardingState(activeOrg.orgId);
 
   // O resumo sai da MESMA fonte que decidiu a ordem e desenhou o indicador.
-  // Antes era uma terceira lista, fixa, e por isso ela listava "Loja Nuvemshop
-  // (pulado)" em instalações que nunca ofereceram esse passo — o wizard
-  // acusando a pessoa de não fazer o que ninguém lhe pediu.
   const itens = resumoDoOnboarding(state, { lojaLigada: env.NUVEMSHOP_ENABLED });
 
   const supabase = await createClient();
-  // SE O ATENDENTE ESTÁ NO AR vem do banco, não das pendências: publicar é o
-  // que coloca o agente de pé, e a tela antiga inferia isso (mal) só de
-  // "ficou algo por fazer" — daí "Seu funcionário já está de pé" dito para quem
-  // pulou a IA e para quem ficou com o rascunho.
+  // SE O ATENDENTE ESTÁ NO AR vem do banco, não das pendências:
   const { data: publicados } = await supabase
     .from("ai_agents")
     .select("id")

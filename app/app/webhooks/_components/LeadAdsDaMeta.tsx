@@ -20,14 +20,7 @@ interface EstadoDaMeta {
   buscaLigada: boolean;
 }
 
-/**
- * A porta dos formulários de anúncio da Meta, dentro da fonte (issue #3768, doc 300).
- *
- * Três campos: a página, o token da página e a chave que liga a busca das
- * respostas. Tudo é de quem ADMINISTRA (o PATCH cobra `admin`); os demais papéis
- * veem o estado e não mexem. O token vai de ida e nunca volta — a tela só sabe
- * que ele existe, como já é com o segredo da assinatura.
- */
+/** A porta dos formulários de anúncio da Meta, dentro da fonte (issue #3768, doc 300). */
 export function LeadAdsDaMeta({ source }: { source: WebhookSourceRow }) {
   const t = useT();
   const update = useUpdateWebhookSource();

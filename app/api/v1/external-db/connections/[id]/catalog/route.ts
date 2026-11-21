@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/external-db/connections/:id/catalog (admin)
- *
- * O catálogo COMPLETO do banco de origem, ignorando as fontes liberadas. Existe
- * só para a tela de marcação (o administrador precisa ver tudo para escolher o
- * que liberar). Mesma guarda de host e mesmos erros de `schemas/route.ts`.
- */
+/** GET /api/v1/external-db/connections/:id/catalog (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

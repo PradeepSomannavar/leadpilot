@@ -23,10 +23,7 @@ import { ACTION_LABELS, type ActionType } from "../../../_components/labels";
 
 /**
  * A cara de cada caixa do designer — o MESMO vocabulário visual do construtor
- * de follow-up (`app/app/ai/followups/[id]/_components/nodes/nodeVisuals.ts`):
- * chip de ícone com o par de tokens Sage do tipo e a borda esquerda na cor
- * dele. Onde a caixa é a mesma ideia do follow-up (gatilho, mensagem, tarefa,
- * tag, IA), o ícone e a cor também são os mesmos.
+ * de follow-up (`app/app/ai/followups/[id]/_components/nodes/nodeVisuals.ts`) …
  */
 export interface VisualDaCaixa {
   icon: ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
@@ -61,18 +58,13 @@ export const VISUAL_DA_ACAO: Record<ActionType, VisualDaCaixa> = {
   create_task: { icon: Bell, paleta: "Internal task", ...AVISO },
   apply_task_plan: { icon: ListChecks, paleta: "Task plan", ...AVISO },
   // #3727 — a caixa que grava um dado em vez de falar: CalendarCheck porque o
-  // dado é a data do COMPARECIMENTO, e INFO porque é escrita no card, não
-  // mensagem (mesma família do "Criar/mover lead").
+  // dado é a data do COMPARECIMENTO, e INFO porque é escrita no card, não …
   set_lead_date_field: { icon: CalendarCheck, paleta: "Appointment date", ...INFO },
   // #2642 — o único destino que não é o lead: a EQUIPE. UsersThree porque quem
-  // recebe é gente da casa (o WhatsApp cadastrado em Avisos), e SUCESSO
-  // porque a caixa envia, como as
-  // duas vizinhas de mensagem. Entrada exigida pelo Record<ActionType, …> da
-  // main (o tipo ganhou `notify_team` neste PR).
+  // recebe é gente da casa (o WhatsApp cadastrado em Avisos), e SUCESSO …
   notify_team: { icon: UsersThree, paleta: "Message to the team", ...SUCESSO },
   // #3881 — a caixa que escolhe a FILA. Signpost porque setor é uma placa que
-  // aponta para onde a conversa vai, e INFO porque é escrita no card (como
-  // atribuir e mover de etapa), não mensagem.
+  // aponta para onde a conversa vai, e INFO porque é escrita no card (como …
   define_sector: { icon: Signpost, paleta: "Conversation department", ...INFO },
 };
 

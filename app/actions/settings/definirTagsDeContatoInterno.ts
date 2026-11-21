@@ -1,31 +1,6 @@
 "use server";
 
-/**
- * GRAVA A LISTA DE ETIQUETAS DE CONTATO INTERNO (#2353).
- *
- * Contato com uma dessas etiquetas não vira card no funil nem recebe
- * atendimento da IA, mas segue normal na Inbox — inclusive para envio manual.
- * O que a lista decide está no cabeçalho de `lib/contacts/tags-internas.ts`.
- *
- * ── Por que `manager`, e não `admin` ────────────────────────────────────────
- *
- * A tela que hospeda isto é Configurações → Tags, cujo piso é `manager`
- * (`fn_vocabulario_de_tags_operar`). Um piso `admin` aqui faria a tela oferecer
- * o que a ação recusa — o controle decorativo que a página da 0262 documenta.
- *
- * ── Por que SERVICE ROLE, e não o client da sessão ──────────────────────────
- *
- * Pelo client de sessão, o UPDATE de um Gerente de tenant em `organizations`
- * casa ZERO linhas e devolve sucesso (`orgs_write_platform_admin` é a única
- * policy de escrita). O id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ── Por que não há migration ────────────────────────────────────────────────
- *
- * A lista mora em `organizations.settings.crm.internal_contact_tags`, no MESMO
- * bolso jsonb da regra `cliente_pela_agenda` (migration 0262). `settings` é
- * jsonb e a linha já existe para toda organização — mesma decisão de
- * `definirIdentidadeDaConversao`: nenhuma coluna nem tabela nova.
- */
+/** GRAVA A LISTA DE ETIQUETAS DE CONTATO INTERNO (#2353). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

@@ -1,17 +1,7 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-/**
- * O painel que responde "o que eu liguei está funcionando?".
- *
- * Configurar sem observar é meia entrega: o humano liga seis capacidades e
- * nunca descobre que uma delas falha em toda tentativa, ou que outra ocupa uma
- * das vagas há um mês sem nunca ter sido usada.
- *
- * Cada linha aqui carrega uma recomendação, não só um número — invariante 5 da
- * doutrina do sistema vivo ("um número na tela que não muda uma decisão é
- * ruído"). A classificação vive em `lib/ai/agents/uso-de-capacidades.ts`.
- */
+/** O painel que responde "o que eu liguei está funcionando?". */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 

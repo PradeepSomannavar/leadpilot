@@ -1,26 +1,4 @@
-/**
- * GET /api/v1/ai/followups/queue — fila unificada (any member): UNION de
- *   `followup_enrollments` (estado vivo do motor) + `cron_jobs` (promessas
- *   `schedule_followup`, kind='at' + job_kind='followup_turn'). Union feita em
- *   app-code (2 queries + merge), não SQL nativo — schema-simples o bastante
- *   pra não justificar uma function nova; ver nota de ordenação/cursor abaixo.
- *
- * Ordenação: (next_fire_at asc, nulls last, id asc) — terminal/disparado
- *   (next_eval_at ou next_run_at null) vai pro fim. Cursor = a chave de
- *   ordenação da última linha emitida (`{next_fire_at, id}`), aplicada a
- *   AMBAS as fontes na próxima página (seek pagination).
- *
- * Correção da paginação sobre união: cada página busca `limit+1` linhas de
- *   CADA fonte (já filtradas pelo cursor), concatena e reordena — o clássico
- *   "k-way merge lookahead": a (limit+1)-ésima menor linha GLOBAL está
- *   garantida dentro do top-(limit+1) de pelo menos uma das janelas
- *   individuais, então essa janela é suficiente pra decidir `has_more` e o
- *   próximo cursor sem pular nem duplicar linha entre páginas.
- *
- * `status`/`pointer_id` só existem pra enrollment — quando setados, a fonte
- *   de promessas é pulada (nenhuma promessa tem esses atributos, então
- *   nenhuma promessa poderia bater no filtro mesmo se buscada).
- */
+/** GET /api/v1/ai/followups/queue — fila unificada (any member): */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -165,10 +143,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   let contactIds: string[] | null = null;
   if (q) {
     // Mesmo escape de %/_ de conversations/_handler.ts (LIKE wildcards literais).
-    // Diferente de lá (um `.ilike()` fluente só), aqui os 3 termos vão dentro de
-    // um `.or()` cru — vírgula/parêntese são delimitadores do PRÓPRIO DSL do
-    // `.or()`, então também são removidos (não só escapados) pra um termo de
-    // busca nunca injetar uma condição extra na string do filtro.
     const safeQ = q.replace(/[%_]/g, (m) => `\\${m}`).replace(/[,()]/g, " ");
     const { data: matches, error: cErr } = await supabase
       .from("contacts")
@@ -271,9 +245,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       node_or_reason: payload.reason ?? "—",
       next_fire_at: j.next_run_at,
       // `enabled=false` significava DUAS coisas — disparou ou alguém desmarcou —
-      // e a fila chamava as duas de "concluída". Com o cancelamento pela tela
-      // (0102), isso viraria uma mentira frequente: a pessoa clicaria em cancelar
-      // e leria "concluída", como se o cliente tivesse recebido a mensagem.
+      // e a fila chamava as duas de "concluída".
       status: statusDaPromessaNaFila(j),
       detail: payload.promise ?? null,
     };

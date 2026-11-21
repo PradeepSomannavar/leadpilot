@@ -1,11 +1,6 @@
 /**
  * PATCH  /api/v1/campaign-templates/:id — reescreve a copy guardada.
  * DELETE /api/v1/campaign-templates/:id — tira da lista.
- *
- * Mexer aqui NÃO alcança campanha nenhuma: o texto que cada pessoa recebe é
- * congelado em `campaign_recipients.rendered_body` na preparação, com o
- * `content_version` junto. Editar um template amanhã não reescreve o que alguém
- * recebeu ontem — e apagar um template não apaga campanha que o usou.
  */
 import { randomUUID } from "node:crypto";
 

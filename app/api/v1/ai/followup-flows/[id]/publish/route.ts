@@ -1,15 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/followup-flows/:id/publish — valida o draft_graph
- * (validateFlowForPublish, Task 2.2) e, se válido, publica atomicamente via
- * fn_publish_followup_flow_version (migration 0056): insert da version +
- * ativação do pointer (active_version_id + status='active') numa função só,
- * sem janela onde a version fica órfã. EXECUTE da função é só service_role
- * (revogado de authenticated) — por isso o client aqui é o admin, com
- * organization_id sempre filtrado explicitamente (nunca do body).
- *
- * 422 validation_failed com details.errors (mesmo shape de PublishValidationError)
- * se draft_graph ausente ou reprovado na validação estrutural/semântica.
+ * (validateFlowForPublish, Task 2.2) e, se válido, publica atomicamente via …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -64,10 +56,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (!pointer) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Roteiro de atendimento: só existe com o módulo ligado (mesma resposta de
-  // quem não tem a porta), e só começa por palavra-gatilho ou roteador — nunca
-  // pelo relógio. Gatilho de relógio num roteiro criaria enrollment que o banco
-  // recusa (`trg_enrollment_superficie_coerente`, 0394); a recusa é AQUI, com
-  // uma pessoa na tela para corrigir.
+  // quem não tem a porta), e só começa por palavra-gatilho ou roteador — nunca …
   const surface = (pointer.surface ?? "followup") as FollowupFlowSurface;
   if (surface === "atendimento") {
     if (!(await moduloLigado(admin, "fluxos_atendimento"))) {
@@ -85,20 +74,6 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // ⚠️ ALLOWLIST, NÃO DENYLIST — e a diferença não é estilo.
-  //
-  // A versão anterior recusava UM literal (`conversation_end`) e deixava passar
-  // qualquer outro. Só que `trigger_config` é `jsonb` SEM CHECK, e este publish
-  // lê a linha CRUA do banco — não passa pelo Zod do PATCH. Então uma linha
-  // escrita por SQL à mão, por um clone open-source, ou por uma versão futura do
-  // produto, publicava `status='active'` e nunca enrollava ninguém: fluxo morto
-  // com cara de vivo, que é o desfecho exato que este bloco existe para impedir.
-  //
-  // Kind entra neste conjunto só DEPOIS de ter motor de enrollment vivo:
-  // `manual`/`webhook` (POST enroll + ação de regra), `silence` (silence-sweep),
-  // `stage_change` (gatilho-etapa), `case_opened` (gatilho-caso),
-  // `appointment_no_show` (followup-gatilho-presenca.v1, confirmação humana),
-  // `inbound_after_silence` (gatilho-retorno, cliente que voltou) e
-  // `lead_created` (gatilho-lead, negócio que acabou de nascer).
   const KINDS_COM_MOTOR = new Set(["manual", "webhook", "silence", "stage_change", "case_opened", "appointment_no_show", "inbound_after_silence", "lead_created"]);
   const trigger = (pointer.trigger_config ?? { kind: "manual" }) as {
     kind?: string;
@@ -115,10 +90,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // ⚠️ ETAPA QUE NÃO EXISTE MAIS É FLUXO MORTO COM CARA DE VIVO. O gatilho casa
-  // o `to_stage_id` do evento com este `stage_id`: apontando para etapa apagada,
-  // arquivada ou de outra org, o pointer fica `active` e nunca enrolla ninguém —
-  // exatamente o desfecho que o bloqueio acima existe para evitar. A recusa é
-  // aqui, no momento em que há um humano na tela para corrigir.
+  // o `to_stage_id` do evento com este `stage_id`:
   if (triggerKind === "stage_change") {
     const stageId = trigger.params?.stage_id;
     if (!stageId || !UUID_RX.test(stageId)) {
@@ -212,11 +184,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     };
   }
   // O plano B da mensagem por IA só existe para canal que EXIGE modelo aprovado
-  // fora da janela: precisa da regra da janela E de um catálogo aprovado para
-  // oferecer. Uma organização sem esse canal não tem modelo aprovado para
-  // escolher, e exigir o plano B dela travaria o publish (revisão do #1729). A
-  // régua inteira mora em `algumCanalExigeModeloForaDaJanela` — inclusive o
-  // #3109, em que o canal social fecha a janela mas não tem catálogo nenhum.
+  // fora da janela:
   const { data: conexoes, error: conexoesErr } = await admin
     .from("channel_sessions")
     .select("provider")
@@ -227,8 +195,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     (conexoes ?? []).map((c) => c.provider as string | null),
   );
   // O gatilho entra só pelos AVISOS (`avisosDoGatilho`): nenhuma recusa
-  // depende dele, e um `trigger_config` que não parseia não pode travar a
-  // publicação de um grafo válido — vira ausência, que é "nada a avisar".
+  // depende dele, e um `trigger_config` que não parseia não pode travar a …
   const gatilho = triggerConfigSchema.safeParse(pointer.trigger_config);
   const validation = validateFlowForPublish(graph, {
     etapas: citadas.etapas,

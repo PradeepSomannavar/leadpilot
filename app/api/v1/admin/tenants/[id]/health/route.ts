@@ -10,9 +10,7 @@ import {
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type HealthStatus = "ok" | "warning" | "critical";
 
@@ -43,8 +41,7 @@ export interface TenantHealthResponse {
     percent_used: number | null;
     /**
      * O teto vincula esta organização? `off` = não — o número acima é
-     * informação, não limite. Sem isto a tela do operador mostrava "100% do
-     * orçamento" para quem nunca ligou proteção nenhuma.
+     * informação, não limite.
      */
     enforcement_mode: ModoDeOrcamento;
     status: HealthStatus;
@@ -56,9 +53,7 @@ export interface TenantHealthResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Status computation
-// ---------------------------------------------------------------------------
 
 function wahaOverallStatus(sessions: WahaSession[]): HealthStatus {
   if (sessions.length === 0) return "warning";
@@ -83,22 +78,7 @@ interface NuvemshopClassificacao {
   saude: HealthStatus | null;
 }
 
-/**
- * Classificação de CADA valor de `tenant_integrations.status`.
- *
- * O vocabulário estava escrito à mão duas vezes aqui (um Set de "desligado" e
- * uma cadeia de `===` logo abaixo), sem guarda nenhuma — enquanto a tela que
- * esta rota alimenta (`components/admin/tenants/TenantOverview.tsx`) já tinha a
- * dela. Exportado para o teste conferir a COBERTURA contra o CHECK
- * `tenant_integrations_status_check` do `supabase/baseline.sql`, que é o arquivo
- * que o self-hoster aplica: status novo que uma migration acrescente ao banco
- * sem entrar aqui reprova em `route.test.ts`.
- *
- * `connecting`/`disconnected` são os únicos estados sem loja vinculada. O resto
- * significa loja vinculada — inclusive `token_expired`, que é a integração
- * existente pedindo reautorização, e é justamente quando o admin precisa ver
- * vermelho em vez de "Não conectado" (que ele leria como "nunca conectaram").
- */
+/** Classificação de CADA valor de `tenant_integrations.status`. */
 export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassificacao> = {
   connecting: { vinculada: false, saude: "warning" },
   healthy: { vinculada: true, saude: null },
@@ -110,11 +90,6 @@ export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassificacao> = {
 };
 
 // Estado que a rota não sabe classificar sai como NÃO vinculado e em `warning`.
-// Não é o ideal — o card dirá "Não conectado" sobre uma loja que talvez esteja
-// vinculada. O inverso é pior: verde com "Conectado" esconde o estado novo
-// justamente de quem teria de agir, e era assim que a rota se comportava (o
-// ramo final devolvia `ok`). Para valor que o banco aceita este ramo é
-// inalcançável, e quem garante isso é o teste de cobertura contra o CHECK.
 const NUVEMSHOP_DESCONHECIDO: NuvemshopClassificacao = {
   vinculada: false,
   saude: "warning",
@@ -136,15 +111,7 @@ function nuvemshopOverallStatus(
   return "ok";
 }
 
-/**
- * A saúde do gasto de IA depende do MODO, não só do percentual.
- *
- * `enforcement_mode = 'off'` significa que o teto desta organização não é
- * aplicado por ninguém: passar de 100% dele não para nada, não capa atendimento
- * e não é incidente — é só um número maior que outro número. Pintar isso de
- * `critical` treinaria o operador a ignorar a cor exatamente onde ela precisa
- * ser crível. Os valores continuam visíveis na tela; o que muda é o alarme.
- */
+/** A saúde do gasto de IA depende do MODO, não só do percentual. */
 function aiOverallStatus(
   percentUsed: number | null,
   modo: ModoDeOrcamento,
@@ -164,9 +131,7 @@ function auditOverallStatus(lagSeconds: number | null): HealthStatus {
   return "ok";
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/tenants/[id]/health
-// ---------------------------------------------------------------------------
 
 export async function GET(
   _req: NextRequest,
@@ -211,10 +176,7 @@ export async function GET(
       .eq("organization_id", id),
 
     // A régua ÚNICA de gasto (migration 0159) — a MESMA que o gate consulta
-    // antes de recusar uma chamada. A coluna materializada continua sendo lida
-    // logo abaixo, mas só como rede: ela soma `NEW.cost_cents` sem olhar a data
-    // e nunca zera, então numa instalação que não atualiza há meses ela mostra
-    // gasto acumulado sob o rótulo "do mês".
+    // antes de recusar uma chamada.
     admin.rpc("fn_gasto_de_ia_do_mes", { p_org: id }),
 
     admin
@@ -240,10 +202,7 @@ export async function GET(
   };
   const nuRow = (nuvemshopRes.data?.[0] as NuvemshopRow | undefined) ?? null;
   // `active` não existe no vocabulário da coluna (ver
-  // `tenant_integrations_status_check`); quem escreve a linha conectada é o
-  // callback do OAuth, com `healthy`. A comparação antiga nunca casava, então
-  // integração perfeita aparecia como "Não conectado" e o ramo crítico de token
-  // vencido era inalcançável.
+  // `tenant_integrations_status_check`);
   const nuRowStatus = nuRow?.status ?? null;
   const nuConnected = classificarNuvemshop(nuRowStatus).vinculada;
   const nuExpiresAt = nuRow?.expires_at ?? null;

@@ -1,7 +1,5 @@
 "use client";
-/**
- * Tabs do detalhe de agent. Wave 12 (S-13.12) entrega Test, Runs e History.
- */
+/** Tabs do detalhe de agent. Wave 12 (S-13.12) entrega Test, Runs e History. */
 import * as React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";

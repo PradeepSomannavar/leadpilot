@@ -12,15 +12,6 @@ export const metadata = { title: "Proposal template" };
 /**
  * Os campos do NEGÓCIO com o rótulo que a empresa deu (#4533) — a lista que o
  * editor mostra como `{{lead.<chave>}}`.
- *
- * Um modelo de proposta não pertence a um funil: ele serve a qualquer negócio
- * da organização. Por isso a lista é a UNIÃO dos funis ativos, com a primeira
- * definição de cada chave vencendo (a mesma chave em dois funis é uma chave
- * só no documento). Lida com o cliente da SESSÃO, no servidor: a RLS recorta a
- * organização, e o editor não gasta um round-trip para montar rótulo.
- *
- * Falha de leitura devolve lista vazia — o editor então mostra o nome derivado
- * da chave, que é o comportamento de antes. Rótulo é cortesia, não conteúdo.
  */
 async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<CampoDoFunilParaRotulo[]> {
   try {

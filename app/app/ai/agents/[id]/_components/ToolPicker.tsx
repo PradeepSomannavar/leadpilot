@@ -2,18 +2,6 @@
 /**
  * O que o agente pode fazer — na língua de quem contrata um agente, não na de
  * quem escreve um.
- *
- * Antes desta tela o humano via `crm_move_lead_stage` em fonte monoespaçada,
- * agrupado por "Leitura / Escrita / Especiais". Isso descreve o código, não a
- * decisão: quem configura é dono de clínica, de loja, de imobiliária, e a
- * pergunta dele é "o que essa coisa vai fazer com meus clientes?".
- *
- * O caminho padrão é o PACOTE por jornada. O checkbox por capacidade continua
- * existindo em modo avançado — para quem quer, quando quer.
- *
- * A regra de quem entra por pacote NÃO mora aqui: vive em
- * `lib/mcp/tools/selecao-por-pacote.ts`, com teste. O componente chama e
- * renderiza. Regra dentro de `onChange` é regra que nunca é exercitada.
  */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -41,8 +29,7 @@ import {
   type CapacidadeSelecionavel,
 } from "@/lib/mcp/tools/selecao-por-pacote";
 // Id de ferramenta do servidor MCP externo (`mcp_externo:*`, #3586) não é
-// capacidade deste catálogo — é escolha do cartão do servidor externo, e este
-// seletor só a carrega adiante.
+// capacidade deste catálogo — é escolha do cartão do servidor externo, e este …
 import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
 
 /** O que a rota `/api/v1/mcp/tools` serve (snake_case no wire). */
@@ -68,10 +55,7 @@ interface Props {
   disabled?: boolean;
   /**
    * Capacidades que ESTE papel não recebe no runtime, marcadas ou não (ex.:
-   * `FORA_DO_OPERADOR`). Somem do catálogo em vez de aparecerem marcáveis:
-   * uma caixa que se marca e não faz nada é promessa que a tela não cumpre.
-   * Id já salvo com um destes valores é ignorado aqui (e pelo runtime), e sai
-   * da versão na próxima vez que a lista for alterada.
+   * `FORA_DO_OPERADOR`).
    */
   ocultar?: readonly string[];
 }
@@ -163,11 +147,7 @@ function FichaCapacidade({
   );
 }
 
-/**
- * A recusa por teto. `role="alert"` faz leitor de tela anunciar na hora; o
- * `scrollIntoView` garante que quem enxerga também veja — no topo ou dentro
- * do cartão, o aviso só serve se estiver na tela no momento do clique.
- */
+/** A recusa por teto. `role="alert"` faz leitor de tela anunciar na hora; */
 function AvisoTeto({ texto }: { texto: string }) {
   const ref = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {
@@ -187,8 +167,7 @@ function AvisoTeto({ texto }: { texto: string }) {
 
 /**
  * O catálogo de capacidades. Exportado porque a lista que ele traz é a parte da
- * tela do agente que mais cresce depois de carregar: quem rola até uma seção
- * abaixo dela espera esta MESMA leitura (`RolagemDeChegada`, #3975).
+ * tela do agente que mais cresce depois de carregar:
  */
 export function useCatalogoDeFerramentas() {
   return useQuery({
@@ -213,9 +192,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
   );
   const [avancado, setAvancado] = React.useState(false);
   // `pacote` diz ONDE a recusa aconteceu. O aviso nascia só no topo do seletor,
-  // e quem clicava num pacote lá embaixo (com a tela rolada) via o interruptor
-  // não mudar e nada mais — o aviso ficava fora da tela e o clique parecia
-  // quebrado. Recusa de pacote aparece dentro do cartão do pacote clicado.
+  // e quem clicava num pacote lá embaixo (com a tela rolada) via o interruptor …
   const [recusa, setRecusa] = React.useState<{ texto: string; pacote: ToolBundle | null } | null>(
     null,
   );
@@ -242,30 +219,12 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
   const orfas = value.filter(
     (id) => !ehToolIdRemoto(id) && !porNome.has(id) && !desligadasPelaOrg.has(id),
   );
-  /**
-   * Escolhas de ferramenta do SERVIDOR MCP EXTERNO (`mcp_externo:*`, #3586).
-   *
-   * Elas moram no mesmo `tool_ids` e NÃO pertencem a este catálogo: quem as
-   * oferece é o servidor da instalação, e quem as marca é o cartão do servidor
-   * externo. Aqui elas são só carregadas adiante — tratar uma delas como "não
-   * existe mais nesta versão do sistema" inventaria um aviso falso (o nome é de
-   * um ERP, não do produto) com um botão que apagaria a escolha de verdade.
-   */
+  /** Escolhas de ferramenta do SERVIDOR MCP EXTERNO (`mcp_externo:*`, #3586). */
   const remotas = value.filter((id) => ehToolIdRemoto(id));
   /** Ids salvos de capacidade que a organização desligou — voltam a valer ao ligar. */
   const desligadasSalvas = value.filter((id) => desligadasPelaOrg.has(id));
 
-  /**
-   * `vagasExigidas` é o que DECIDE, e por padrão é o tamanho do resultado.
-   *
-   * Ele existe separado porque ligar um pacote exige mais vagas do que o
-   * resultado ocupa: as críticas do pacote não entram por ele, mas o humano
-   * precisa poder marcá-las depois (issue #162). A primeira versão desta
-   * correção contava as críticas só na MENSAGEM de recusa e deixava a decisão
-   * em `proximo.length` — o número certo aparecia no texto e não mudava nada.
-   * Medido na tela: com 3 ligadas, "Atender" (17 automáticas + 1 crítica)
-   * chegava a 20, passava, e a crítica nascia desabilitada.
-   */
+  /** `vagasExigidas` é o que DECIDE, e por padrão é o tamanho do resultado. */
   function aplicar(
     proximo: string[],
     motivoSeRecusar: string,
@@ -283,11 +242,7 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
   function alternarPacote(pacote: ToolBundle, ligar: boolean) {
     if (ligar) {
       const proximo = ligarPacote(value, catalogo, pacote);
-      // O excedente conta as CRÍTICAS do pacote junto (issue #162): ligar o
-      // pacote e deixar a crítica dele sem vaga é prometer uma escolha que o
-      // produto não permite fazer — o checkbox nasce desabilitado, sem dizer
-      // por quê. Ou cabe inteiro, com a vaga da crítica guardada, ou não liga
-      // e a tela diz quantas faltam.
+      // O excedente conta as CRÍTICAS do pacote junto (issue #162):
       const exigidas = vagasExigidasPeloPacote(value, catalogo, pacote);
       const excedente = exigidas - TETO_TOOLS_POR_AGENTE;
       aplicar(

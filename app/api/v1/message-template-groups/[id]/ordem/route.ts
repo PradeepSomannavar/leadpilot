@@ -2,22 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PUT /api/v1/message-template-groups/[id]/ordem — a REORDENAÇÃO dos grupos
  * (#3245): põe o grupo `id` logo DEPOIS do vizinho que a tela manda.
- *
- * O contrato é o MESMO da resposta rápida (`[id]/ordem` da #3244) e da etapa do
- * funil: o corpo carrega `{ depois_de: <id> | null }` — o VIZINHO, não o número.
- * `null` é a primeira posição. Quem arrasta (ou clica na seta) sabe em que grupo
- * soltou; a fração de `ordem` que isso vira é conta do servidor
- * (`lib/templates/ordem.ts`), para as duas contas não divergirem no primeiro
- * ajuste.
- *
- * A posse é simples aqui: grupo é estrutura da organização e esta rota já exige
- * `manager+`. O `depois_de` tem de estar na MESMA lista visível — um id de fora
- * daria ao grupo uma posição calculada contra vizinhas que quem pediu não
- * enxerga.
- *
- * Quando a média não existe (empate entre as vizinhas, ou precisão do `double`
- * esgotada), a lista visível inteira é renumerada com passos largos — gravar
- * `NaN` ordenaria o grupo como "sempre no fim" e o movimento não teria efeito.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -127,9 +111,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     return finalizar(data, false);
   }
 
-  // Sem posição representável: renumera a lista visível na ordem pedida. Aqui
-  // não há a conferência de posse da resposta rápida — grupo é da organização e
-  // o papel já é manager+.
+  // Sem posição representável: renumera a lista visível na ordem pedida.
   const ids = semAlvo.map((linha) => linha.id);
   ids.splice(indice, 0, id);
   let atualizado: Record<string, unknown> | null = null;

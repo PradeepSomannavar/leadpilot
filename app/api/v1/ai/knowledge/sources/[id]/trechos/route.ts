@@ -1,19 +1,4 @@
-/**
- * GET /api/v1/ai/knowledge/sources/[id]/trechos
- *
- * O que o agente REALMENTE aprendeu deste material.
- *
- * A tela mostrava só uma contagem ("4 trechos"), e contagem não responde a
- * pergunta que a pessoa faz quando o agente erra: *"o que exatamente ele leu?"*.
- * Sem isso, a única forma de auditar o acervo era consultar o banco — e o
- * produto é vendido para quem não programa.
- *
- * Devolve os trechos da versão ATIVA do material, na ordem em que foram
- * indexados. Sem o vetor: 1536 floats por trecho não têm leitor humano e só
- * engordariam a resposta.
- *
- * Auth: sessão por cookie, papel >= manager (mesmo gate do resto do acervo).
- */
+/** GET /api/v1/ai/knowledge/sources/[id]/trechos */
 
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";

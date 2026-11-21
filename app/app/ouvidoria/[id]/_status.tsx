@@ -3,28 +3,6 @@
 /**
  * MUDAR O STATUS DA MANIFESTAÇÃO (#3611, fatia 3) — o único controle de escrita
  * da tela de gestão.
- *
- * ─── O que este componente NÃO decide ─────────────────────────────────────
- *
- * Quais transições existem, e quais exigem motivo. Isso é do servidor: as
- * `opcoes` chegam prontas de `lib/ouvidoria/transicao.ts` (`proximosStatus`), e
- * a action confere de novo. Aqui só se desenha o que foi oferecido — de
- * propósito, porque um botão a mais seria uma promessa que a action recusaria, e
- * um botão a menos esconderia uma reabertura legítima.
- *
- * ─── Por que `import type` e nada mais de `lib/ouvidoria` ─────────────────
- *
- * `lib/ouvidoria/registro.ts` importa `node:crypto` para gerar o protocolo. Um
- * import de VALOR daquele módulo arrastaria `node:crypto` para o bundle do
- * navegador e a tela morreria no build. Os tipos somem na compilação; os dados
- * chegam por prop.
- *
- * ─── O motivo é obrigatório só na reabertura ─────────────────────────────
- *
- * O campo aparece quando o destino é `reabertura: true` e é exigido pelo
- * servidor (`motivo_obrigatorio`). Avançar não pede motivo: o motivo é sobre
- * DESFAZER um encerramento — é o controle que a issue pede ("`concluida` não
- * volta para `recebida` sem motivo") e o que a trilha de auditoria guarda.
  */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -43,12 +21,7 @@ const STATUS_ROTULO: Record<StatusDaOuvidoria, string> = {
 
 /**
  * A recusa da action, em frase. Cada código tem a sua: "não foi possível
- * salvar" para tudo faria quem opera tentar de novo o que nunca vai passar
- * (motivo curto, etapa pulada).
- *
- * Recebe o `t` por parâmetro, e não o captura do módulo: assim cada frase passa
- * pela tradução na origem (o guarda de i18n enxerga `t("…")` literal) e não há
- * um `t(variavel)` no JSX, que é o desenho que o mesmo guarda proíbe.
+ * salvar" para tudo faria quem opera tentar de novo o que nunca vai passar …
  */
 function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
   switch (codigo) {

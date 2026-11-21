@@ -16,24 +16,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 
 export type UpdateSignupModeResult = { ok: true } | { ok: false; error: string };
 
-/**
- * Fecha (ou reabre) o cadastro desta INSTALAÇÃO.
- *
- * ── Por que o gate é `is_platform_admin`, e não `admin` do tenant ────────────
- *
- * O objeto é a instalação inteira, não uma organização. Num revendedor que
- * hospeda várias empresas, deixar o admin de um tenant fechar o cadastro
- * impediria QUALQUER outra empresa de entrar. Mesmo argumento de
- * `updateBranding.ts` e `updateGoogleOAuth.ts`, que este arquivo espelha.
- *
- * ── Por que auditar ─────────────────────────────────────────────────────────
- *
- * "Por que ninguém mais consegue criar conta?" é uma pergunta que só tem
- * resposta aqui: não há event_log que cubra o tipo (nenhum dos handlers de
- * `register-handlers.ts` o consumiria, e evento sem consumer é o anti-pattern
- * nº 3), e a mudança não deixa rastro em nenhuma outra tabela. A trilha tem
- * consumidor real, que é `/admin/audit`.
- */
+/** Fecha (ou reabre) o cadastro desta INSTALAÇÃO. */
 const entradaSchema = z.object({
   signup_mode: z.enum(MODOS_DE_CADASTRO as unknown as [ModoDeCadastro, ...ModoDeCadastro[]]),
 });
@@ -49,8 +32,7 @@ export async function updateSignupMode(
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   // O valor ANTERIOR entra na trilha. Sem ele a linha responde "quem mexeu" mas
-  // não "o que mudou", e uma sequência de salvamentos idênticos fica
-  // indistinguível de uma troca real.
+  // não "o que mudou", e uma sequência de salvamentos idênticos fica …
   const anterior = await modoDeCadastro();
 
   if (!(await gravarModoDeCadastro(parsed.data.signup_mode, user.id))) {

@@ -1,47 +1,6 @@
 import { z } from "zod";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/[id]/close — fecha a conversa.
- *
- * Não bloqueia por assignee — qualquer membro com permissão (RLS) pode fechar.
- *
- * ## Fechar deixava a trava de humano para trás (#3313, item 1)
- *
- * A trava de humano mora no CONTATO (`contacts.force_human`), não na conversa.
- * Quem fechava para limpar a fila achava que tinha encerrado o atendimento, mas
- * a trava continuava: a próxima mensagem daquele cliente, dias depois, era
- * pulada pela IA (`skip("force_human")`) e ninguém percebia até o cliente
- * reclamar. Medido pela operação que abriu a issue.
- *
- * O corpo aceita `devolver_ao_automatico` — a escolha que a tela apresenta ao
- * fechar uma conversa de contato travado, com "devolver" MARCADO por padrão.
- * Ligado, a rota chama `devolverAtendimentoAoAgente`, a MESMA função do botão
- * "Devolver ao automático" e do cron `handoff-devolucao`: solta as três travas,
- * grava o checkpoint da retomada, emite `ai.handoff_resolved` e a atividade na
- * linha do tempo. Uma segunda regra aqui seria o defeito que `retomada.ts`
- * existe para consertar.
- *
- * `ai_opt_out` (contato "sempre atendimento humano") continua mandando: a
- * função recusa antes de escrever e a conversa fecha do mesmo jeito — o que
- * muda é só a resposta, que diz que a equipe segue com o contato.
- *
- * DESLIGADO (ausente ou `false`) é o comportamento de sempre: fecha e não toca
- * em trava nenhuma. Quem fecha uma conversa sem contato travado não vê escolha
- * nenhuma na tela e não manda a chave — fechar continua sendo só fechar.
- *
- * ## A ORDEM (CR do #3323): devolver ANTES, fechar DEPOIS
- *
- * A primeira versão fechava e devolvia em seguida. Numa conversa COM dono humano
- * isso criava um atendimento fantasma, medido no Postgres com o `baseline.sql`:
- * o release de `fn_conversation_assign` grava `status='open'`, e gravar `open`
- * numa conversa já `closed` é REABERTURA para `fn_service_stamp_status` —
- * revisão +2, `service_started_at` regravado, `current_demanda_id` anulado e um
- * `conversation.routing_requested` emitido para uma conversa encerrada.
- *
- * Devolver primeiro não reabre nada: a conversa ainda está viva, então a escrita
- * do release (`claimed → open`) não carimba atendimento nenhum, e o fechamento
- * que vem depois é a ÚNICA transição que conta.
- */
+/** POST /api/v1/conversations/[id]/close — fecha a conversa. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -68,8 +27,7 @@ interface RouteCtx {
 
 /**
  * O desfecho da devolução, como a tela precisa lê-lo. `null` = ninguém pediu
- * devolução (conversa sem contato travado, ou cliente antigo da API): o corpo
- * sai igual ao de antes deste item.
+ * devolução (conversa sem contato travado, ou cliente antigo da API):
  */
 export type DesfechoDaDevolucao = { ok: true } | { ok: false; motivo: string };
 
@@ -111,33 +69,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // (1) A CONFERÊNCIA DA REVISÃO, ANTES DE QUALQUER ESCRITA. Revisão obsoleta
-  // não pode deixar o contato destravado nem a conversa encerrada pela metade:
-  // o 409 sai daqui, sem tocar em nada.
+  // não pode deixar o contato destravado nem a conversa encerrada pela metade …
   const revisaoEsperada = parsed.data.expected_revision ?? visible.service_revision;
   if (revisaoEsperada !== visible.service_revision) {
     return fail("conflict", t("The conversation changed. Refresh and try again."), 409, { requestId });
   }
 
   // (2) A ESCOLHA VEM ANTES DO FECHAMENTO — a ordem é o conserto do CR (#3323).
-  //
-  // Fechar e devolver DEPOIS passava a conversa por `open` no meio do caminho:
-  // numa conversa com dono humano, o release da `fn_conversation_assign` grava
-  // `status='open'`, e gravar `open` numa conversa já `closed` é REABERTURA para
-  // os gatilhos do banco (revisão +2, `service_started_at` regravado,
-  // `current_demanda_id` anulado, `conversation.routing_requested` para uma
-  // conversa encerrada).
-  //
-  // Devolver antes não reabre nada: a conversa ainda está viva, então a escrita
-  // do release (`claimed → open`) não muda atendimento nenhum, e o fechamento
-  // que vem depois é a ÚNICA transição que conta. É o que a tela descreve:
-  // encerra o atendimento e, no mesmo gesto, devolve o contato ao automático.
-  //
-  // A MESMA regra de dono do botão "Devolver ao automático" (#3436, em
-  // `reactivate-bot/route.ts`): conversa com dono que NÃO é quem fecha só volta
-  // ao agente pela mão de um `manager` ou acima. Aqui a recusa não é 403 — fechar
-  // é o gesto pedido e segue —, mas a devolução não acontece e o motivo viaja no
-  // corpo. E o dono lido vai como `expectedAssignee`: se alguém assumiu a
-  // conversa entre a leitura e a devolução, ela recusa (`assignment_conflict`).
   const dono = visible.assigned_to_user_id ?? null;
   const devolucao: DesfechoDaDevolucao | null = parsed.data.devolver_ao_automatico !== true
     ? null
@@ -153,9 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         });
 
   // (3) E FECHA, com a MESMA revisão que o cliente mandou (ou a que foi lida
-  // quando ele não mandou nenhuma). O CAS da `fn_service_status` (PT409) segue
-  // sendo a última palavra: se alguém mexeu na conversa entre a leitura e este
-  // UPDATE, a resposta é 409, e não um fechamento por cima de estado alheio.
+  // quando ele não mandou nenhuma).
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("fn_service_status", {
     p_org: visible.organization_id, p_conversation: id, p_status: "closed",
@@ -177,13 +113,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     requestId,
   });
 
-  // ── #4023: A PESQUISA DE SATISFAÇÃO, DEPOIS DO FECHAMENTO ────────────────
-  //
   // O encerramento ACIMA é o gesto pedido e já aconteceu; a pesquisa vem depois e
-  // não pode desfazê-lo nem mudar a resposta desta rota (o corpo sai idêntico ao
-  // de antes, e é o que permite o lote reusar esta função). Desligada na
-  // organização, `pedirSatisfacaoAoEncerrar` devolve `desligada` sem tocar o
-  // banco além da leitura do settings — o caso de quem nunca ligou.
+  // não pode desfazê-lo nem mudar a resposta desta rota (o corpo sai idêntico ao …
   const pesquisa = await pedirSatisfacaoAoEncerrar(admin, {
     organizationId: convFechada.organization_id,
     conversationId: convFechada.id,
@@ -212,17 +143,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 /**
  * A devolução propriamente dita, pela função compartilhada — e a tradução do
  * desfecho para o corpo da resposta.
- *
- * FALHA AQUI NÃO DERRUBA O FECHAMENTO: encerrar é o gesto pedido, e a devolução
- * veio junto como escolha. Devolver erro faria a tela mostrar "não consegui
- * fechar" para uma conversa que o passo seguinte fecha — mentira que atrapalha
- * mais do que a recusa que se quer contar. O que a recusa faz é viajar no corpo
- * (`devolucao`), para a tela dizer: encerrei, mas a trava CONTINUA.
- *
- * `contato_sempre_humano` (contato marcado "sempre atendimento humano") é a
- * recusa ESPERADA, e a mesma leitura do cron: o contato pediu para ficar com
- * gente e nenhuma devolução pode desfazer isso. As demais ficam no log, porque
- * são defeito de banco: soltar a trava do contato falhou.
  */
 async function devolverAntesDeFechar(deps: {
   supabase: Awaited<ReturnType<typeof createClient>>;

@@ -1,19 +1,4 @@
-/**
- * GET /api/v1/leads/[id]/field-proposals — a FILA de revisão do card (issue #3316).
- *
- * É a tela de "valor atual × valor proposto × de onde veio", campo a campo: a
- * IA leu um documento (voucher, bilhete, apólice) e propôs valores SÓ para os
- * campos do funil; aqui a pessoa vê o que foi encontrado, com o trecho de
- * origem e o documento anexado ao negócio, e decide um a um em
- * `POST .../field-proposals/[pid]`.
- *
- * Nada é gravado por esta rota — ela só LÊ a fila. Quem grava em
- * `crm_leads.custom_fields` é a confirmação, pela porta de edição que já existe
- * (`updateLeadHandler`), com a mesma régua de tipo/lista/`padrao` (#2730).
- *
- * Tenancy: client de sessão (RLS), nunca admin — a fila é o que ESTE usuário
- * pode ver, amarrado à visibilidade do negócio pai.
- */
+/** GET /api/v1/leads/[id]/field-proposals — a FILA de revisão do card (issue #3316). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -57,10 +42,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { id: leadId } = await ctx.params;
 
   // Leitura `viewer`: ver o que a IA leu no documento é a MESMA informação que o
-  // card já mostra a quem enxerga o negócio (valor atual, trecho, anexo), e a
-  // fila só aparece dentro do dossiê. Quem DECIDE continua sendo `agent`
-  // (`requireRole` do POST) — ler não é confirmar. Fechar a leitura em `agent`
-  // faria o observador ver um erro de carregamento no lugar da fila.
+  // card já mostra a quem enxerga o negócio (valor atual, trecho, anexo), e a …
   const guard = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
   const t = (texto: string) => traduzir(texto, guard.user.idioma);

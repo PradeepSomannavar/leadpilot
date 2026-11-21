@@ -18,9 +18,7 @@ export default async function CasesPage() {
   const idioma = user.idioma;
 
   // A fila é da ORGANIZAÇÃO (a rota lista `org.orgId`, sem agente), então a
-  // pergunta "por que está vazia?" também é: existe algum agente que consiga
-  // abrir caso? `cases_enabled` vem desligada de fábrica, e sem esta leitura a
-  // tela mostrava "nenhum caso ainda" para quem nunca poderia ter um.
+  // pergunta "por que está vazia?" também é:
   const liberacao = await lerLiberacaoDeCasos(createAdminClient(), activeOrg.orgId);
   const aviso = avisoDeVazioDeCasos(liberacao, {
     // `/app/ai/agents/[id]` redireciona 403 abaixo de manager; escrever e

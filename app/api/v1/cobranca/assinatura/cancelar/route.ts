@@ -1,8 +1,6 @@
 /**
  * POST /api/v1/cobranca/assinatura/cancelar — a empresa cancela (spec §7f,
- * D-14): o acesso segue até o fim do período pago e não há reembolso
- * automático. Depois de cancelar no provedor, grava a marca e audita; relê (melhor esforço): a tela já mostra
- * "Cancelada, acesso até DD/MM" sem esperar o aviso do provedor.
+ * D-14):
  */
 import { randomUUID } from "node:crypto";
 

@@ -1,41 +1,4 @@
-/**
- * OS DOIS GATILHOS POR TEMPO (issue #1540) — a varredura.
- *
- * `lead.silent_for` (N dias sem mensagem, com direção) e `lead.stage_stale`
- * (N dias na mesma etapa) são AUSÊNCIA de acontecimento: silêncio não gera
- * linha nenhuma no `event_log`, então ninguém os emite — só o relógio. Este
- * cron existe para transformar a parada em ACONTECIMENTO, e quem decide o que
- * fazer com ele é a automação da organização (etiqueta, tarefa, mover o card).
- *
- * ═══ O MODELO É O DA `lead-date-field-due` ═══
- *
- * Regras primeiro, organização depois (só quem tem regra ATIVA paga a
- * varredura), trava no `event_log` pelo par `regra:negócio:ÂNCORA`, evento
- * DIRIGIDO a uma regra pelo `rule_id` no payload. O que muda é a âncora:
- *
- *   - silêncio: o instante da última mensagem da direção escolhida
- *     (`conversations.last_*_at`), ou o nascimento do negócio;
- *   - etapa parada: `crm_leads.stage_changed_at` (carimbada por trigger, 0071).
- *
- * A âncora é o REARME: mensagem nova muda a âncora, card arrastado muda a
- * âncora, e a trava volta a deixar a regra elegível — uma tarefa por EPISÓDIO
- * de silêncio, e não "uma tarefa para sempre" (o defeito que este par de
- * gatilhos foi desenhado para não repetir).
- *
- * ═══ POR QUE NÃO HORA LOCAL ═══
- *
- * O gatilho de data do funil só age na hora da organização porque "hoje" é uma
- * data no fuso de quem opera. Silêncio e etapa parada são DURAÇÃO medida em
- * relógio de máquina (`agora - âncora >= N*24h`), e duração não tem fuso — a
- * varredura pode rodar de hora em hora para toda organização.
- *
- * ═══ PROTEÇÃO DE AGENDA ═══
- *
- * Opt-in por regra (`proteger_pela_agenda`): negócio com compromisso futuro não
- * gera lembrete, pelo MESMO caminho das ações de mensagem
- * (`lib/agenda/protecao-followup.ts`). Opt-in porque há operação que quer o
- * lembrete mesmo com reunião marcada — e a recusa seria invisível.
- */
+/** OS DOIS GATILHOS POR TEMPO (issue #1540) — a varredura. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -138,22 +101,6 @@ async function handle(req: NextRequest): Promise<Response> {
       const candidatos: Candidato[] = [];
 
       // ═══ O TETO É O TAMANHO DA PÁGINA, NÃO O FIM DA VARREDURA (#1540) ═══
-      //
-      // `limit(TETO)` sem cursor varre os 200 mais ANTIGOS e para ali. Em 201
-      // negócios abertos em silêncio, os 200 mais antigos voltam a ocupar a
-      // janela a cada rodada como `ja_emitido`, e o mais novo nunca recebe o
-      // evento: a regra está salva, o operador espera, e nada acontece — sem
-      // erro e sem log. O cursor (`id > último`) anda página a página até o
-      // fim do conjunto, e a ordem é por `id`, que é TOTAL: `created_at` empatado
-      // (mesmo segundo, importação em lote) deixaria a página seguinte repetir
-      // ou pular linha.
-      //
-      // Por que o corte não vai para o SQL no silêncio: a âncora é a última
-      // MENSAGEM, que pode ser anterior ao próprio negócio (contato que já
-      // falava antes de o card nascer). `created_at <= agora - N dias`
-      // deixaria de fora justamente o contato que nunca respondeu. Na etapa
-      // parada o corte JÁ está no SQL (`stage_changed_at <= corte`), porque
-      // ali a âncora é a coluna filtrada.
       let falhouNaConsulta = false;
 
       if (silencio) {
@@ -188,8 +135,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
           const contatos = [...new Set(leads.map((l) => l.contact_id as string))];
           // As conversas da PÁGINA, não das páginas juntas: o `.in()` do
-          // PostgREST é uma lista na URL, e junção de páginas num só `in()`
-          // trocaria o teto por um URL que o banco recusa.
+          // PostgREST é uma lista na URL, e junção de páginas num só `in()` …
           const { data: conversas, error: erroConversas } = await admin
             .from("conversations")
             .select(`contact_id, ${coluna}`)

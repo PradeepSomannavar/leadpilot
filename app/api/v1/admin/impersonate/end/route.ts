@@ -22,8 +22,7 @@ export async function POST() {
   if (error) return fail("upstream_unavailable", "Couldn't end the support session. Try again.", 503, { requestId });
   const store = await cookies();
   // #3696: sair do acompanhamento é uma REVOGAÇÃO — o contexto de suporte em
-  // cache desta identidade/sessão cai na hora, e a próxima requisição volta a
-  // ser a do próprio admin.
+  // cache desta identidade/sessão cai na hora, e a próxima requisição volta a …
   invalidarUsuario(user.id);
   const sessaoAtual = sessaoDosCookies(store.getAll());
   if (sessaoAtual) invalidarSessao(sessaoAtual.chave);

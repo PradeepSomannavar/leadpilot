@@ -2,9 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/conversations/[id]/notes — lista notas internas da conversa (nunca vai ao WhatsApp).
  * POST /api/v1/conversations/[id]/notes — cria nota interna (autor = user.id, org de authz).
- *
- * Ambos confirmam antes que a conversa pertence à org ativa (`.select("id").maybeSingle()`)
- * pra devolver 404 honesto em vez de vazar existência cross-org.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -25,12 +22,7 @@ import { createClient } from "@/lib/supabase/server";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-// As três colunas de anexo (migration 0483) entram nos DOIS caminhos: sem elas
-// no SELECT o card da nota devolveria `undefined` em vez de `null` e o renderer
-// ligaria o anexo com um path inexistente. As duas da marca de retenção (9050,
-// #3756) pelo mesmo motivo, e com um a mais: o aviso só aparece se a tela
-// SOUBER que o anexo saiu por idade — sem elas no SELECT, a nota que perdeu o
-// anexo volta a ser indistinguível de uma nota que nunca teve.
+// As três colunas de anexo (migration 0483) entram nos DOIS caminhos:
 const COLS =
   "id, conversation_id, body, created_by_user_id, created_by_name, created_at, media_storage_path, media_mime, media_size_bytes, media_expired_at, media_retention_days";
 
@@ -94,11 +86,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     });
   }
 
-  // `anexo` é o trio que a rota de upload acabou de devolver. Ele NÃO é
-  // validado de novo aqui (mime/tamanho são da allowlist do upload, que já
-  // rodou com o arquivo na mão) — só a forma, pelo schema. `isMediaPathOwnedBy`
-  // é o corte de posse: um path fora de {org}/{conversa}/ não pode virar anexo
-  // de uma conversa que não é dele, nem que o cliente tenha agent.
+  // `anexo` é o trio que a rota de upload acabou de devolver.
   const anexo = parsed.data.anexo;
   if (anexo && !isMediaPathOwnedBy(anexo.storage_path, org.orgId, id)) {
     return fail("validation_failed", t("Invalid data."), 422, {
@@ -152,8 +140,7 @@ async function emitirMencoesDaNota(input: {
   fromUserId: string;
 }): Promise<void> {
   // DOIS caminhos, e a ordem deles importa: o ESTRUTURAL (gravado pelo
-  // autocompletar da #2372) carrega o id no corpo, então não depende de
-  // nome nenhum; o textual legado continua de pé para nota escrita à mão.
+  // autocompletar da #2372) carrega o id no corpo, então não depende de …
   const estruturais = new Set(idsDeMencaoEstrutural(input.body));
   const textuais = tokensDeMencao(input.body);
   if (estruturais.size === 0 && textuais.length === 0) return;
@@ -186,8 +173,7 @@ async function emitirMencoesDaNota(input: {
   await Promise.all(
     ids.map(async (userId) => {
       // Estrutural: `userId` já veio da membership desta org, então o id no
-      // corpo só pode ser de alguém daqui — sem ida ao auth, sem olhar nome
-      // ou e-mail. É o caminho que notifica a PESSOA ESCOLHIDA e mais ninguém.
+      // corpo só pode ser de alguém daqui — sem ida ao auth, sem olhar nome …
       if (estruturais.has(userId.toLowerCase())) {
         await emitir(userId);
         return;

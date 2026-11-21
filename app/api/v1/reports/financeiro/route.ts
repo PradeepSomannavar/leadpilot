@@ -1,18 +1,4 @@
-/**
- * O relatório do faturamento.
- *
- * ⚠️ A ROTA NÃO SOMA NADA. Quem agrega é `fn_relatorio_financeiro`, no banco, e a
- * razão está escrita no cabeçalho da migration 0244: o PostgREST corta em 1000
- * linhas sem avisar, e somar aqui devolveria um número menor que o verdadeiro,
- * com cara de certo. Nesta mesma base a primeira medição do saldo deu
- * R$ 141.436,00 em vez de R$ 641.103,60.
- *
- * Se um dia alguém quiser "só mais um total", ele entra na função — não num
- * `reduce` deste arquivo.
- *
- * A função é INVOKER, então a RLS continua decidindo o que cada pessoa vê; esta
- * rota resolve a organização do lado confiável (a sessão) e nunca do corpo.
- */
+/** O relatório do faturamento. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -54,9 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("validation_failed", "The start date is after the end date.", 422, { requestId });
   }
 
-  // O teto e a conta são compartilhados com `/reports/comercial`: a tela de
-  // Faturamento chama as duas com o mesmo período, e uma não pode recusar o que a
-  // outra aceita (`JANELA_MAXIMA_DIAS`, em lib/relatorios/janela.ts).
+  // O teto e a conta são compartilhados com `/reports/comercial`:
   if (periodoPassaDoTeto(lido.data.de, lido.data.ate)) {
     return fail("validation_failed", "The period can't be longer than 400 days.", 422, { requestId });
   }

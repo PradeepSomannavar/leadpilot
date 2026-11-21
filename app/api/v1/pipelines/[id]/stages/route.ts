@@ -1,22 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/pipelines/[id]/stages — cria uma etapa no fim do funil.
- *
- * Até a tela de etapas existir, NENHUMA superfície criava etapa: o gatilho
- * `trg_seed_default_pipeline_for_org` semeia um funil de e-commerce em toda
- * organização nova, então uma clínica abre o sistema e vê "Carrinho abandonado"
- * sem ter como corrigir.
- *
- * ⚠️ AQUI SÓ HÁ TRANSPORTE. A operação inteira vive em
- * `lib/leads/stage-operations.ts` porque o agente de IA também organiza o funil
- * (BRIEFING §3, Decisão 4): duas superfícies escrevendo na mesma tabela por
- * caminhos diferentes fariam o sistema mentir para uma das duas.
- *
- * Auth: sessão por cookie, papel manager+ (é configuração do funil, não trabalho
- * de card). `organization_id` sai do JWT — nunca do body. O client é o do
- * usuário, então a RLS vale; o filtro explícito é a convenção do repo e a rede
- * que sobra se a policy mudar.
- */
+/** POST /api/v1/pipelines/[id]/stages — cria uma etapa no fim do funil. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -37,11 +20,6 @@ interface RouteCtx {
 
 // `.max(80)`: o nome é o topo de uma coluna do quadro, não um parágrafo. O banco
 // não limita, mas a tela quebra muito antes disso.
-//
-// `expected_duration_hours` é opcional e aceita `null`: uma etapa nasce sem
-// janela configurada e o radar cai no padrão de 24 h/72 h. 1 a 8760 inteiro
-// (uma hora a um ano) — a coluna é `numeric` sem CHECK, então este Zod é a
-// primeira rede (a migration com CHECK ficou fora deste escopo, #1532).
 const bodySchema = z
   .object({
     name: z.string().min(1).max(80),
@@ -49,18 +27,7 @@ const bodySchema = z
   })
   .strict();
 
-/**
- * GET — as etapas vivas do funil, na ordem do quadro.
- *
- * Existia criação de etapa e nenhuma LEITURA: quem precisava oferecer "escolha
- * a etapa" numa tela (a campanha, agora) não tinha de onde tirar a lista, e a
- * saída seria cada tela consultar o banco por conta própria — duas réguas para
- * "quais etapas existem", que divergem no primeiro arquivamento.
- *
- * Ganho e perda entram: quem escolhe etapa para FILTRAR público quer poder
- * dizer "quem está em Perdido". Quem escolhe etapa de NASCIMENTO é recusado
- * antes, pela regra de que card não nasce fechado.
- */
+/** GET — as etapas vivas do funil, na ordem do quadro. */
 export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_stages" });
@@ -87,10 +54,6 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (error) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
   // #3603 — a lista read-only de «quais fluxos disparam ao entrar nesta etapa».
-  // Nenhuma consulta por etapa, e as MESMAS portas do motor
-  // (`lib/followup/fluxos-da-etapa.ts`). Se esta leitura falhar, a resposta sai
-  // SEM o campo — a tela então não afirma nem "tem" nem "não tem" —, em vez de
-  // derrubar uma listagem de etapas que já foi lida com sucesso.
   let fluxos: Awaited<ReturnType<typeof carregaFluxosPorEtapa>> | null = null;
   try {
     fluxos = await carregaFluxosPorEtapa(supabase, authz.org.orgId);

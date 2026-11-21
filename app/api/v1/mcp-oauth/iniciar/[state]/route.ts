@@ -1,15 +1,6 @@
 /**
  * GET /api/v1/mcp-oauth/iniciar/<state> — o LINK CURTO que o agente envia ao
- * contato para ele autorizar o acesso à conta dele num servidor MCP externo
- * (`oauth_por_contato`, migration 9095).
- *
- * Público no `proxy` (`lib/auth/public-paths.ts`): quem clica é o cliente
- * final, sem sessão nossa. A autoridade é o `state` (256 bits, uso único,
- * 10 min) — esta rota só CONFERE validade e uso, sem consumir, e responde 302
- * para o authorization server com PKCE S256. Quem consome é o callback.
- * Rate limit por IP: o `state` não é adivinhável, mas a rota não precisa
- * aceitar varredura. Módulo opcional `mcp_por_agente` desligado (doc 252) =
- * 404, a resposta de uma rota nunca instalada.
+ * contato para ele autorizar o acesso à conta dele num servidor MCP externo …
  */
 import { NextResponse, type NextRequest } from "next/server";
 

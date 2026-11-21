@@ -43,8 +43,7 @@ export interface CampoDoFunilDaCaptacao {
 
 /**
  * O funil de destino da fonte que recebeu a captação, lido de `usePipelines`
- * (rota de `manager`: quem não tem o papel fica com `pronto: false` e não vê o
- * botão; quem tem mas não administra leva a recusa da server action).
+ * (rota de `manager`: quem não tem o papel fica com `pronto:
  */
 export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): CampoDoFunilDaCaptacao {
   const t = useT();
@@ -61,8 +60,7 @@ export function useCampoDoFunilDaCaptacao(webhookSourceId: string | null): Campo
     async (chave: string, rotulo: string, tipo: TipoCadastravel): Promise<boolean> => {
       if (!pipelineId) return false;
       // `fields` é regravado INTEIRO pela server action: a base do acréscimo tem de ser a
-      // leitura de agora, não a do cache de 60 s, ou o campo que outro admin cadastrou há
-      // pouco some sem aviso.
+      // leitura de agora, não a do cache de 60 s, ou o campo que outro admin cadastrou há …
       const fresco = await refetchFunis();
       const atual = fresco.data?.data.find((p) => p.id === pipelineId);
       if (!atual) {

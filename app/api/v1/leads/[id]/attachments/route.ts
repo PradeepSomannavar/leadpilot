@@ -83,8 +83,7 @@ function serializarAnexo(row: {
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   // LER o anexo é ler o negócio (#3431): quem enxerga o lead enxerga o
-  // documento dele — o `viewer` inclusive. A escrita (POST/DELETE, abaixo)
-  // segue em `agent`: lista é leitura, upload e remoção não são.
+  // documento dele — o `viewer` inclusive.
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
@@ -260,10 +259,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
 
   // A LINHA DO TEMPO (#3316): sem ela, o documento existe no card e some da
-  // história do negócio — quem abre o card uma semana depois não vê quando o
-  // voucher chegou nem que arquivo sustenta a proposta que a IA leu dele.
-  // Fire-and-forget como todo emissor: a timeline não derruba o upload que ela
-  // descreve. O payload é NOME e TIPO do arquivo — nunca o conteúdo.
+  // história do negócio — quem abre o card uma semana depois não vê quando o …
   void emitLeadActivity(supabase, {
     organizationId: orgId,
     leadId,

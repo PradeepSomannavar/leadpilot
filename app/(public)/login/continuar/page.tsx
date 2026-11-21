@@ -9,16 +9,7 @@ import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 // A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
 export const generateMetadata = () => tituloDaTelaPublica((t) => t("Confirm access"));
 
-/**
- * Parada dos links de e-mail (recuperação, convite, confirmação de cadastro).
- *
- * `/auth/confirm` não gasta mais o `token_hash` no GET: verificadores de link
- * (Safe Links do Hotmail/Outlook, gateways de e-mail corporativos) abrem o link
- * na entrega e ficavam com o token de uso único antes da pessoa. Esta tela só
- * devolve o token num formulário; quem o gasta é o POST do botão, que nenhum
- * verificador aperta. Sem JavaScript de propósito: o botão funciona em qualquer
- * navegador, inclusive o embutido do app de e-mail.
- */
+/** Parada dos links de e-mail (recuperação, convite, confirmação de cadastro). */
 export default async function ContinuarPage({
   searchParams,
 }: {

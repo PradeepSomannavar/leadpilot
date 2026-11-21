@@ -23,31 +23,11 @@ const parametros = z.object({
   limite: z.coerce.number().int().min(1).max(2_000).optional(),
 });
 
-/**
- * GET /api/v1/tabelas-de-valores/{id}/itens — a leitura por procedimento.
- *
- * `?codigo=` devolve UM procedimento com valor de partida e valor limite (é a
- * pergunta que a negociação vai fazer); sem `codigo`, devolve a lista da tabela,
- * opcionalmente filtrada por `busca` e limitada por `limite`.
- *
- * ─── O limite aqui é dado de servidor ────────────────────────────────────
- *
- * Esta rota entrega o valor LIMITE porque quem chama é a equipe (ou o motor do
- * agente, no servidor). O texto que vai ao CLIENTE é outra camada — a fatia da
- * conversa de negociação — e é lá que o limite deixa de existir para o cliente.
- * Misturar as duas coisas aqui seria esconder do time o número que ele precisa
- * para decidir.
- *
- * Leitura para `viewer`: ver preço não é privilégio de administrador — quem
- * negocia precisa dele. A organização vem da autenticação, e a tabela é
- * conferida contra ela antes de qualquer consulta.
- */
+/** GET /api/v1/tabelas-de-valores/{id}/itens — a leitura por procedimento. */
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = req.headers.get("x-request-id") ?? randomUUID();
   // Leitura SÓ DE SESSÃO: o preço da tabela é dado de tela. A porta de token
-  // para o agente é a ferramenta da fatia seguinte, com o escopo dela — abrir
-  // `dsk_…` aqui exporia a tabela inteira por uma credencial que não foi feita
-  // para isso.
+  // para o agente é a ferramenta da fatia seguinte, com o escopo dela — abrir …
   const authz = await requireRole("viewer", { requestId, resource: "tabela_de_valores" });
   if (!authz.ok) return authz.response;
   const t = (texto: string) => traduzir(texto, authz.user.idioma);

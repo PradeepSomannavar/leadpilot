@@ -1,14 +1,4 @@
-/**
- * Shared handler: change a member's role (G2-02).
- *
- * Canonical route: PATCH /api/v1/team/[user_id]
- * Alias (EPIC-09, kept for existing callers): PATCH /api/v1/team/[user_id]/role
- *
- * Guardrails:
- *  - Caller must be admin of the active org (requireRole, spec 13 §4).
- *  - Cannot demote the last remaining admin (count check before write).
- *  - Cannot change role of a revoked member.
- */
+/** Shared handler: change a member's role (G2-02). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -79,9 +69,7 @@ export async function changeMemberRole(
   }
 
   // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no
-  // meio do UPDATE e o guarda de novo. A invalidação de baixo, depois do
-  // commit, cobre o intervalo que sobra.
+  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
   invalidarUsuario(targetUserId);
 
   const { error: updErr } = await supabase

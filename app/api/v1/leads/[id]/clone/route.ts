@@ -1,23 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/clone — levar o negócio para OUTRO funil.
- *
- * É o caminho que a P-01 manda usar quando o alvo é outro funil: `/move` recusa
- * (422 `pipeline_immutable_use_clone`) e aponta para cá. Antes desta rota o
- * apontamento não existia em lugar nenhum do produto.
- *
- * A troca são DUAS escritas, nesta ordem de propósito:
- *  1. cria o clone no funil destino (via `createLeadHandler` — a MESMA porta da
- *     criação normal: valida etapa↔funil, calcula posição, aplica a regra de dono,
- *     emite `lead.created` e grava audit);
- *  2. encerra a origem via `encerraDemanda` com motivo canônico (P-03).
- *
- * A ordem é "clone primeiro" porque o banco não tem transação entre as duas: se a
- * segunda falhar, existe um negócio a mais no funil destino (visível, corrigível)
- * e a origem continua aberta. Na ordem inversa, uma falha na criação deixaria a
- * origem PERDIDA e sem sucessor — o operador perderia o negócio sem ver para onde
- * ele foi. A rota devolve 500 nesse caso, sem esconder a meia-execução.
- */
+/** POST /api/v1/leads/[id]/clone — levar o negócio para OUTRO funil. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -62,9 +44,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * A etapa como a tela de destino precisa dela: `id`/`name` para o seletor e os
- * três campos que dizem se ela pode RECEBER o negócio. `is_archived` fica de
- * fora porque o filtro é do banco (`.eq("is_archived", false)`): etapa arquivada
- * não é escolha, nem como explicação.
+ * três campos que dizem se ela pode RECEBER o negócio.
  */
 interface EtapaDeDestino {
   id: string;
@@ -79,31 +59,7 @@ interface EtapaDeDestino {
 /** O que a tela recebe: sem `pipeline_id`, que já é a chave do funil na resposta. */
 type EtapaNaResposta = Omit<EtapaDeDestino, "pipeline_id">;
 
-/**
- * GET /api/v1/leads/[id]/clone — para ONDE este negócio pode ir.
- *
- * Exceção deliberada e MÍNIMA à matriz spec 13 §4 (pipelines read = manager+,
- * `GET /api/v1/pipelines`): quem vai clicar em "Levar para outro funil" precisa
- * escolher o destino, e `pipeline.move_card` (a MESMA permissão que já autoriza
- * o POST abaixo) já é `agent`+ — negar a leitura aqui só empurraria o mesmo dado
- * por um caminho sem gate nenhum. Payload mínimo: `id` e `name`, nunca
- * `settings`/`description` (isso é configuração, fica atrás de `manager` na rota
- * de gestão). O funil ATUAL do lead sai da lista — não é destino válido de troca
- * (a mesma regra de `recusaTrocaDeFunil`, medida aqui em vez de deixar a tela
- * descobrir só ao tentar).
- *
- * ── Por que as ETAPAS vêm junto (issue #3643) ────────────────────────────────
- *
- * O diálogo passou a pedir também a etapa de entrada, e a lista dela NÃO pode
- * vir de `GET /api/v1/pipelines/:id/stages`: aquela rota é `manager`+ (é a tela
- * de configuração do funil) e quem leva o card é `agent`. Com duas fontes, o
- * vendedor veria o seletor de funil e nenhuma etapa — exatamente o operador que
- * a issue quer atender. Aqui a leitura é a mesma de `id`/`name`: o nome da
- * coluna já aparece para qualquer papel no quadro, e `position`/`is_won`/
- * `is_lost` são o que a tela precisa para oferecer só etapa ABERTA (a mesma
- * régua de `escolheEtapaDeDestino`, que continua sendo quem decide no POST).
- * Uma chamada por abertura do diálogo, não uma por funil escolhido.
- */
+/** GET /api/v1/leads/[id]/clone — para ONDE este negócio pode ir. */
 export async function GET(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -196,9 +152,7 @@ export async function POST(
   try {
     const input = await validateRequest(cloneLeadSchema, req);
 
-    // Filtro por organização explícito como defesa em profundidade: a RLS já
-    // recorta o client do usuário, e o filtro continua valendo se esta rota um
-    // dia passar a receber um client service-role (é o que o `_handler` faz).
+    // Filtro por organização explícito como defesa em profundidade:
     const { data: origem, error: selErr } = await supabase
       .from("crm_leads")
       .select("*")
@@ -227,9 +181,7 @@ export async function POST(
       return fail("pipeline_not_found", t(FUNIL_DE_DESTINO_NAO_ENCONTRADO), 404, { requestId });
     }
 
-    // O funil de ORIGEM responde DUAS coisas antes da primeira escrita: se um
-    // encerrado pode ser clonado (issue #1538 — só num funil `novo_negocio`) e,
-    // abaixo, se o `lost_reason` do chamador está no vocabulário dele.
+    // O funil de ORIGEM responde DUAS coisas antes da primeira escrita:
     const { data: pipelineOrigem, error: origemPipeErr } = await supabase
       .from("crm_pipelines")
       .select("settings, name")
@@ -253,17 +205,8 @@ export async function POST(
       return fail(recusa.code, t(recusa.texto), recusa.status, { requestId });
     }
 
-    // ── O MOTIVO DO CHAMADOR SE CONFERE ANTES DA PRIMEIRA ESCRITA ─────────────
-    //
     // `lost_reason` chega do chamador como string livre (cloneLeadSchema só exige
-    // não-vazia), e quem o recusa é `fn_validate_lost_reason_required` — no
-    // encerramento da ORIGEM, que acontece DEPOIS de `createLeadHandler`. Nessa
-    // ordem, `{"lost_reason": "mudou de funil"}` produzia 500 com o clone já
-    // criado no destino e a origem ainda aberta: o negócio duplicado, e a
-    // resposta dizendo que algo quebrou em vez de dizer o que fazer.
-    //
-    // O vocabulário é o do funil de ORIGEM porque é a linha da origem que fecha,
-    // e o trigger lê `new.pipeline_id` (supabase/baseline.sql).
+    // não-vazia), e quem o recusa é `fn_validate_lost_reason_required` — no …
     const motivoRecusado = recusaDeMotivoForaDoVocabulario({
       motivo: input.lost_reason,
       settingsDoFunil: (pipelineOrigem as { settings?: unknown } | null)?.settings ?? null,
@@ -293,31 +236,8 @@ export async function POST(
       return fail(destino.code, t(destino.texto), destino.status, { requestId });
     }
 
-    // ── A ETAPA DE DESTINO TAMBÉM É UMA ENTRADA ────────────────────────────────
-    //
     // O clone nasce numa etapa do funil de destino, e entrar nela é o mesmo
-    // gatilho do arrasto e da retomada: o funil que exige um campo para receber
-    // o negócio o exige aqui também. Sem esta pergunta, a troca de funil
-    // aterrissava numa etapa exigente com o campo em branco e a exigência só era
-    // cobrada na PRÓXIMA escrita — o negócio já estava lá.
-    //
-    // A régua é a MESMA função de todos os outros caminhos, e o valor que ela lê
-    // é o que o negócio novo VAI ter: o clone leva os campos personalizados da
-    // origem inteiros. A pergunta vem antes da primeira escrita, como todas as
-    // outras recusas desta rota — recusar depois deixaria o clone no destino e o
-    // 500 escondendo a meia-execução.
-    //
-    // O `settings` perguntado é o do funil de DESTINO: é onde o negócio entra. O
-    // `pipelineOrigem` logo acima é o da origem, e serviria à pergunta errada.
-    //
-    // O ARQUIVO não é cobrado aqui (#2829, fatia 2): este é um caminho de
-    // CRIAÇÃO — o negócio do destino ainda não existe, e o anexo mora em
-    // `crm_lead_attachments.lead_id`, que só pode receber upload depois. Sem
-    // `semAnexosAinda` a pergunta era mais dura que a do escritor logo abaixo
-    // (`createLeadHandler` já a faz com a opção, #3433): trocar de funil para uma
-    // etapa que exige documento respondia 422 para sempre, e o clone nunca
-    // acontecia. A cobrança volta no próximo move, no lote ou no fechamento —
-    // lá `camposComAnexo` é lido do banco.
+    // gatilho do arrasto e da retomada:
     const settingsDoDestino = await settingsDoFunil(supabase, destino.etapa.pipeline_id);
     const vereditoDeCampos = validaCamposExigidos({
       lead: { custom_fields: (origem as OrigemParaClonar).custom_fields ?? {} },
@@ -337,22 +257,8 @@ export async function POST(
       });
     }
 
-    // ── A ORIGEM PRECISA TER ONDE FECHAR, E ISSO SE PERGUNTA ANTES ─────────────
-    //
     // `encerraDemanda` recusa com 422 `pipeline_no_lost_stage` quando o funil de
-    // ORIGEM não tem etapa de perda não arquivada — e ele roda DEPOIS da criação
-    // do clone. Nessa ordem o operador lia uma recusa de pedido ("nada mudou")
-    // com o negócio JÁ duplicado no funil de destino: o pior dos dois mundos,
-    // porque a meia-execução fica invisível.
-    //
-    // O estado é alcançável e o próprio repo o reconhece (lib/pipelines/
-    // pipeline-editing.ts cita o espelho deste caso no `/win`). A pergunta é
-    // barata e não tem corrida que importe: se alguém arquivar a etapa entre esta
-    // consulta e o encerramento, o 422 volta a acontecer — mas aí ele é honesto,
-    // e a ordem "clone primeiro" continua sendo a certa pelo motivo do cabeçalho.
-    // Só a origem ABERTA precisa de onde fechar (issue #1538): a encerrada que
-    // o funil `novo_negocio` deixa clonar como nova tentativa não é reencerrada,
-    // e cobrar etapa de perda dela recusaria uma troca que não escreve nada.
+    // ORIGEM não tem etapa de perda não arquivada — e ele roda DEPOIS da criação …
     const origemJaEncerrada = (origem as OrigemParaClonar).status !== "open";
     if (!origemJaEncerrada) {
       const { data: etapaDePerdaDaOrigem, error: perdaErr } = await supabase
@@ -378,20 +284,7 @@ export async function POST(
       }
     }
 
-    // O card do destino nasce COM os anexos do card de origem (#4544): o
-    // voucher/apólice anexado no funil de Vendas é justamente o que o pós-venda
-    // precisa ler. A cópia é do passo único dos três caminhos de troca de funil,
-    // depois do INSERT do clone — o anexo mora em `crm_lead_attachments.lead_id`,
-    // e o id do card novo só existe aí.
-    //
-    // O VÍNCULO É DO SERVIDOR (migration 9389): o banco recusa `clonado_de` e
-    // `movido_para` vindos da sessão, porque `create_or_move_lead` reconhece a
-    // continuação de um negócio por eles. O INSERT do clone continua pela
-    // SESSÃO — é a policy `crm_leads_insert` que decide se quem pede pode criar
-    // aquele card (no modo "só os meus", o clone cujo dono herdado foi
-    // descartado é recusado ali) — e nasce SEM as duas chaves. O vínculo entra
-    // logo depois, pelo cliente de serviço, num UPDATE filtrado por `id` +
-    // `organization_id`; o `movido_para` da origem, mais abaixo, idem.
+    // O card do destino nasce COM os anexos do card de origem (#4544):
     const servidor = createAdminClient();
     const sourceMetadataDoClone = montaPayloadDoClone(origem as OrigemParaClonar, destino.etapa).source_metadata;
     const semVinculo = { ...sourceMetadataDoClone };
@@ -408,8 +301,7 @@ export async function POST(
     );
 
     // Falha parcial segue a regra do cabeçalho: o clone já existe (visível e
-    // corrigível), a origem fica ABERTA — o encerramento vem depois daqui — e a
-    // rota devolve 500 com o id do clone, sem esconder a meia-execução.
+    // corrigível), a origem fica ABERTA — o encerramento vem depois daqui — e a …
     const { data: vinculado, error: vinculoErr } = await servidor
       .from("crm_leads")
       .update({ source_metadata: sourceMetadataDoClone })
@@ -436,14 +328,8 @@ export async function POST(
     const nomeDoFunilDeOrigem = (pipelineOrigem as { name?: string | null } | null)?.name ?? null;
     const nomeDoFunilDeDestino = (pipelineDestino as { name?: string | null }).name ?? null;
 
-    // ── A TROCA NA LINHA DO TEMPO, DOS DOIS LADOS ──────────────────────────────
-    //
     // `source_metadata` guarda os ponteiros, mas nenhuma tela o lê — a linha do
-    // tempo do dossiê vem de `crm_lead_activities` (hooks/leads/useLeadTimeline.ts).
-    // Sem estas linhas o negócio novo aparecia no destino sem história nenhuma, e
-    // a origem dizia "Perdido — other" para um negócio que não se perdeu.
-    // Os nomes dos funis entram na frase como entram os das etapas em
-    // `stageChangeReason`: é o que quem lê reconhece.
+    // tempo do dossiê vem de `crm_lead_activities` (hooks/leads/useLeadTimeline.ts). …
     const atividadeDoClone = await emitLeadActivity(supabase, {
       organizationId: handlerCtx.organization_id,
       leadId: String(destination.lead_id),
@@ -460,8 +346,7 @@ export async function POST(
     });
     if (!atividadeDoClone.ok) {
       // Falha BAIXO, como em `encerraDemanda`: o clone já existe, e prender a
-      // troca à timeline deixaria a operação refém do registro. Contada, nunca
-      // engolida.
+      // troca à timeline deixaria a operação refém do registro.
       await registraFalhaDeAtividade(supabase, {
         organizationId: handlerCtx.organization_id,
         leadId: String(destination.lead_id),
@@ -472,13 +357,8 @@ export async function POST(
       });
     }
 
-    // ── A ORIGEM ENCRERRADA NÃO É REENCERRADA (issue #1538) ───────────────────
-    //
     // Escrever `lost` por cima de `won` — ou por cima de `lost` com OUTRO motivo
-    // — apagaria o desfecho anterior, que é justamente metade do valor desta
-    // operação num funil `novo_negocio`: a primeira perda fica intocada, com o
-    // motivo dela, e o que a origem ganha é o ponteiro `movido_para` (logo
-    // abaixo) mais a linha do tempo do clone, já gravada acima.
+    // — apagaria o desfecho anterior, que é justamente metade do valor desta …
     const motivo = origemJaEncerrada
       ? ((origem as { lost_reason?: string | null }).lost_reason ?? null)
       : motivoDaPerdaDaOrigem(input.lost_reason);
@@ -500,9 +380,7 @@ export async function POST(
     }
 
     // Onde a origem foi parar. Fica na ORIGEM porque o clone já carrega
-    // `clonado_de`: cada lado guarda o ponteiro para o outro. É o dado para quem
-    // integra pela API; para o operador na tela, a história são as duas linhas
-    // de timeline gravadas acima.
+    // `clonado_de`: cada lado guarda o ponteiro para o outro.
     const sourceMetadata = {
       ...(((origem as OrigemParaClonar).source_metadata ?? {}) as Record<string, unknown>),
       movido_para: destination,
@@ -538,8 +416,7 @@ export async function POST(
     });
 
     // 201 e não 200: a rota CRIA um recurso, como `POST /api/v1/leads`
-    // (app/api/v1/leads/route.ts). Duas criações irmãs com códigos diferentes
-    // fazem quem integra tratar cada uma de um jeito sem que nada justifique.
+    // (app/api/v1/leads/route.ts).
     return ok(
       {
         lead: clone,

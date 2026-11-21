@@ -14,8 +14,7 @@ export const dynamic = "force-dynamic";
 const ROUTER_DETAIL_COLUMNS =
   "id, name, channel_session_id, is_active, config, fallback_agent_id, passagem_ao_cliente";
 // #2415 — SEM pipeline_id/stage_id aqui, o initialState do SSR nascia sem
-// destino: o draft montado a partir dele mostrava "Sem destino" a cada recarga,
-// mesmo com os campos gravados no banco (a API de detalhe já trazia os dois).
+// destino:
 const MEMBER_COLUMNS =
   "id, agent_id, intent_name, intent_description, examples, position, flow_pointer_id, pipeline_id, stage_id";
 
@@ -56,18 +55,11 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
 
   if (!routerRow) notFound();
 
-  // #4340 — o número deste roteador pode ter sido remoto/arquivado: ele some da
-  // lista de canais oferecíveis (`listSelectableChannels` filtra
-  // `archived_at`). A tela já escrevia "Número removido", mas o roteador
-  // seguia "ativo" e o operador não sabia que aquele número não roteia mais
-  // nada — nem que as conversas do número NOVO caem no agente principal.
+  // #4340 — o número deste roteador pode ter sido remoto/arquivado:
   const numeroRemovido = !channelSessions.some((c) => c.id === routerRow.channel_session_id);
 
   // #4340 — para onde este roteador pode ir: números oferecíveis (vivos e
-  // desta empresa) que NÃO têm roteador nenhum. É a mesma régua da lista
-  // (`lerEstadoDosRoteadores`): oferecer um número já roteado seria oferecer
-  // um 409. Com o número atual vivo a lista vem cheia, mas a ação só aparece
-  // quando ele foi removido — quem decide é a tela, por `numeroRemovido`.
+  // desta empresa) que NÃO têm roteador nenhum.
   const { data: routersDaOrg } = await supabase
     .from("ai_routers")
     .select("channel_session_id")
@@ -88,9 +80,7 @@ export default async function RouterEditorPage({ params }: { params: Promise<{ i
 
   const initialState: RouterDetailState = {
     // O formulário recebe o `is_active` GRAVADO. Entregar `false` aqui por
-    // causa do número removido faria o próximo "Salvar" gravar a desativação
-    // sem o operador ter escolhido. Quem mostra o estado efetivo (não roteia)
-    // é a tela, pela flag `numeroRemovido`.
+    // causa do número removido faria o próximo "Salvar" gravar a desativação …
     router: routerRow as RouterDetailState["router"],
     members: (memberRows ?? []) as RouterDetailState["members"],
   };

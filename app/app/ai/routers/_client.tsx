@@ -38,9 +38,7 @@ interface Props {
   channelSessions: ChannelSessionLite[];
   /**
    * #4340 — números que recebem conversas e NÃO têm roteador nenhum. A leitura
-   * do servidor os calcula (`estado-dos-numeros.ts`); aqui eles ganham o
-   * aviso. Antes desta fatia o número novo, depois da troca, não aparecia em
-   * lugar nenhum e as conversas dele caíam no agente principal em silêncio.
+   * do servidor os calcula (`estado-dos-numeros.ts`);
    */
   numerosSemRoteador?: NumeroSemRoteador[];
 }

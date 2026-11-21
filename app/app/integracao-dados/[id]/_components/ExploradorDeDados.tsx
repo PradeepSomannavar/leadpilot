@@ -25,9 +25,7 @@ const LIMITE_PADRAO = 50;
 
 /**
  * Tamanhos PADRÃO da grade. A visão inicial é compacta e uniforme — todas as
- * colunas com a mesma largura e todas as linhas com uma só linha de texto
- * (truncada). O conteúdo grande se lê ALARGANDO a coluna ou AUMENTANDO a altura
- * da linha, arrastando a borda correspondente.
+ * colunas com a mesma largura e todas as linhas com uma só linha de texto …
  */
 const LARGURA_MINIMA = 80;
 const LARGURA_MAXIMA = 1200;
@@ -130,8 +128,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
     setOffset(0);
     setOrdem(null);
     // Retoma os ajustes salvos da tabela escolhida, se houver; sem ajuste, a
-    // grade nasce nos tamanhos padrão. Feito aqui (e não num efeito) para não
-    // renderizar duas vezes ao trocar de tabela.
+    // grade nasce nos tamanhos padrão.
     const base = chaveDaTabela(tabela);
     const largurasSalvas = lerMedidas(`${base}:larguras`);
     const alturasSalvas = lerMedidas(`${base}:alturas`);
@@ -176,9 +173,7 @@ export function ExploradorDeDados({ connectionId, soLiberadas = false }: Props) 
 
   /**
    * PK como lista, sempre. A introspecção já garante `string[]`, mas o cliente
-   * não pode confiar no contrato de um dado externo — uma resposta antiga em
-   * cache ou um servidor em rollout pode trazer o literal `"{id}"`, e `.map`
-   * nele derrubava a tela inteira.
+   * não pode confiar no contrato de um dado externo — uma resposta antiga em …
    */
   function colunasPk(): string[] {
     const pk = selecionada?.chavePrimaria;

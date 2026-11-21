@@ -18,16 +18,6 @@ import {
 /**
  * GET/PATCH /api/v1/settings/atendimento — o interruptor da pesquisa de
  * satisfação (#4023).
- *
- * Nasce DESLIGADA (`satisfacao.ligado` ausente ⇒ não pergunta). A pergunta sai
- * uma vez, ao encerrar, e a resposta de 1 a 5 volta pela entrada normal do
- * WhatsApp (ver `lib/atendimento/satisfacao.ts`).
- *
- * Ler é `manager`+ (é quem vê o resultado, em Configurações › Atendimento);
- * LIGAR é de quem administra a empresa (`admin`, o mesmo piso das outras
- * opções daquela tela, `podeAdministrarEmpresa`): a pergunta sai em nome da
- * empresa para todo cliente que tiver o atendimento encerrado.
- * `/api/v1/metrics/satisfacao` lê o resultado com piso `manager`.
  */
 
 export const dynamic = "force-dynamic";

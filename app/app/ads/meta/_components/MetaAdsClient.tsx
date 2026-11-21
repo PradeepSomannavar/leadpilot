@@ -20,22 +20,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { TabelaDeCampanhas } from "./TabelaDeCampanhas";
 
-/**
- * O corpo da tela: escolher conta, escolher período, atualizar, ler.
- *
- * ─── Por que a falha aparece com FRASE, e não como "erro ao carregar" ───────
- *
- * Invariante 6 da doutrina de restrição de canal: caminho de falha visível. As
- * quatro causas reais desta tela pedem ações OPOSTAS de quem lê — colar um
- * token novo, refazer o token com outro escopo, esperar a cota voltar, ou
- * avisar quem mantém o sistema. Um texto genérico faria quem esbarrou na cota
- * ir gerar credencial nova (que não conserta e ainda gasta o tempo dele), e
- * quem está com o token expirado ficar recarregando a página.
- *
- * O `code` vem do `ApiError` do apiClient; as classes são as de
- * `lib/plataformas-de-anuncio/types.ts` e a tradução para HTTP está em
- * `app/api/v1/ads/meta/_falha.ts`.
- */
+/** O corpo da tela: escolher conta, escolher período, atualizar, ler. */
 
 const MENSAGEM_POR_CODIGO: Record<string, string> = {
   ads_token_invalido:
@@ -53,13 +38,7 @@ const MENSAGEM_POR_CODIGO: Record<string, string> = {
   forbidden_role: "Your role doesn't allow you to view ad data.",
 };
 
-/**
- * `account_status` da plataforma → português.
- *
- * Mostrado ao lado do nome no seletor porque uma conta com pendência devolve
- * tabela VAZIA, e sem esta etiqueta a tela pareceria quebrada. A conta "Astra
- * Mídia: Antigo" da instalação sondada está exatamente nesse estado.
- */
+/** `account_status` da plataforma → português. */
 const STATUS_DA_CONTA: Record<number, string> = {
   1: "",
   2: "desativada",
@@ -106,15 +85,11 @@ export function MetaAdsClient({ contaPadrao }: Props) {
   const contas = useMetaAdAccounts(true);
 
   // O `?? []` precisa de `useMemo` próprio: sem ele, cada render cria um array
-  // NOVO, a dependência do memo abaixo muda sempre e o memo deixa de memoizar —
-  // o que o `react-hooks/exhaustive-deps` aponta e que aqui teria efeito real,
-  // já que o cálculo abaixo varre a lista.
+  // NOVO, a dependência do memo abaixo muda sempre e o memo deixa de memoizar …
   const listaDeContas = useMemo(() => contas.data?.data.contas ?? [], [contas.data]);
 
   // A conta efetiva: a escolhida, a padrão gravada, ou a primeira ATIVA da
-  // lista. Cair na primeira ativa e não na primeira da lista evita abrir a tela
-  // numa conta com pendência de cobrança, que devolveria tabela vazia e passaria
-  // a impressão de integração quebrada.
+  // lista.
   const contaEfetiva = useMemo(() => {
     if (conta) return conta;
     if (contaPadrao) return contaPadrao;

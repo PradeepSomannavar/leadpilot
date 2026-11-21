@@ -1,10 +1,7 @@
 "use client";
 /**
  * Multi-select de fluxos de follow-up PUBLICADOS (status='active') pra
- * vincular ao agente (Task 7.2). Mesmo padrão de `ToolPicker.tsx` (fieldset +
- * checkboxes), trocando o catálogo MCP pela lista de `useFollowupFlows`
- * filtrada client-side — a rota `GET /api/v1/ai/followup-flows` não expõe
- * `?status=` ainda (checado; escopo mínimo não pediu mudança de rota).
+ * vincular ao agente (Task 7.2).
  */
 import * as React from "react";
 import Link from "next/link";

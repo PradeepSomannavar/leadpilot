@@ -1,14 +1,6 @@
 /**
  * GET  /api/v1/cadencias/:id/inscricoes — quem está (ou passou) por esta
- *      cadência, para a aba "Atividade".
- * POST /api/v1/cadencias/:id/inscricoes — põe UM lead na cadência. Inscrever
- *      é `agent`+ (é o vendedor quem decide "este lead entra"), diferente de
- *      montar a cadência (`manager`+) — mesma separação que a doutrina do
- *      construtor descreve.
- *
- * Esta rota NÃO envia e-mail: só cria a linha em `email_cadence_enrollments`
- * com `proximo_em = now()`. Quem lê essa fila e dispara o primeiro passo é o
- * worker do cron, agendado no scheduler da instalação.
+ * cadência, para a aba "Atividade". …
  */
 import { randomUUID } from "node:crypto";
 import { codificarPagina, lerPagina, paginaSchema } from "@/lib/cadencias/paginacao";

@@ -12,9 +12,7 @@ import { CaretLeft } from "@/lib/ui/icons";
 import { useAdminAuditEntry } from "@/hooks/useAdminAuditEntry";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function maskEmail(email: string | null | undefined): string {
   if (!email) return "—";
@@ -57,17 +55,13 @@ function resourceDeepLink(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface AuditDetailClientProps {
   entryId: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
   const localeDaData = useLocaleDeData();
@@ -209,9 +203,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Row helper
-// ---------------------------------------------------------------------------
 
 function Row({
   label,

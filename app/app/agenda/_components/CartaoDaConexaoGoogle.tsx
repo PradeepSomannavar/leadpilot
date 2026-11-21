@@ -8,23 +8,7 @@ import { useRouter } from "next/navigation";
 
 import { GoogleLogo } from "@/lib/ui/icons";
 
-/**
- * O cartão da agenda conectada — e o caso que importa é o de quem NÃO tem.
- *
- * `GOOGLE_CALENDAR_CLIENT_ID` e `_SECRET` são opcionais (decisão 3.1), então
- * **100% das instalações novas** chegam aqui sem elas. Isso não é borda: é a
- * primeira tela que todo self-hoster vê.
- *
- * Nesse estado o botão NÃO aparece. E não é o mesmo que aparecer desabilitado:
- *
- *   indisponível  (falta o meio, vai ter)      -> existe, disabled, diz o motivo
- *   sem sentido   (não se aplica aqui)         -> não existe
- *   NÃO INSTALADO (a instalação não tem isso)  -> não existe, E a tela explica
- *
- * A terceira é esta, e ela é diferente das outras duas porque quem lê PODE
- * agir — falta uma chave, e há um lugar onde se põe. Botão desabilitado aqui
- * diria "você não pode", quando o certo é "esta instalação ainda não tem".
- */
+/** O cartão da agenda conectada — e o caso que importa é o de quem NÃO tem. */
 export function CartaoDaConexaoGoogle({
   configurado,
   falta,
@@ -35,8 +19,7 @@ export function CartaoDaConexaoGoogle({
   configurado: boolean;
   /**
    * Para onde mandar quem PODE resolver — a tela do app OAuth no admin da
-   * plataforma. Só vem preenchido para quem administra a INSTALAÇÃO: para o
-   * resto, nomear a tela seria oferecer uma porta que dá em `notFound()`.
+   * plataforma. Só vem preenchido para quem administra a INSTALAÇÃO:
    */
   linkDeConfiguracao?: string;
   /** O que falta, PELO NOME — para a tela dizer em vez de só esconder o botão. */
@@ -141,8 +124,7 @@ export function CartaoDaConexaoGoogle({
               .then(async (r) => {
                 if (!r.ok) throw new Error(await r.text());
                 // `refresh` e não estado local: quem sabe se a conexão saiu é o
-                // servidor. Trocar o cartão no cliente repetiria o "Marcado ✓"
-                // que esta mesma entrega acabou de pagar.
+                // servidor.
                 router.refresh();
               })
               .catch(() => setDesconectando(false));

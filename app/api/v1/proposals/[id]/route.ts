@@ -61,8 +61,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (itensError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
 
   // N4 — preço ATUAL do catálogo junto do item, para o editor detectar drift.
-  // Uma consulta em lote (não N): item manual (product_id nulo) nunca participa;
-  // produto apagado desde então contribui com null, sem quebrar.
+  // Uma consulta em lote (não N):
   const idsDeProduto = [...new Set((itens ?? []).map((it) => it.product_id).filter((pid): pid is string => pid !== null))];
   const precoAtualPorProduto = new Map<string, number>();
   if (idsDeProduto.length > 0) {
@@ -105,10 +104,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const input = parsed.data;
   const supabase = await createClient();
   // D11 — a edição não muda a moeda da proposta (fora de escopo); os itens
-  // são resolvidos contra a moeda JÁ GRAVADA. A leitura que falta devolve o
-  // MESMO 409 ambíguo do UPDATE abaixo (convenção desta rota: nunca vazar a
-  // existência para outra organização — ver teste "não altera proposta de
-  // outra organização"), não o 404 do plano, de propósito.
+  // são resolvidos contra a moeda JÁ GRAVADA.
   const { data: propostaAtual } = await supabase
     .from("crm_proposals")
     .select("moeda")
@@ -195,12 +191,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
 
 /**
  * D4, item 3 da spec ("descartar a v2 em rascunho não toca na v1") — achado
- * Importante da revisão C4: não existia rota nenhuma para desistir de um
- * rascunho. Sem ela, "Revisar" por engano (ou desistência do gerente) criava
- * a v2 e ela ficava como "o" rascunho aberto do negócio para sempre (§5.3),
- * bloqueando qualquer proposta nova até alguém enviá-la — mesmo sem querer.
- * Nunca apaga: vira `cancelada` (a v1, se houver, não é tocada — ela só sai
- * de `enviada` quando uma v2 é EFETIVAMENTE enviada, send/route.ts).
+ * Importante da revisão C4:
  */
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();

@@ -1,23 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/contacts/import — importa contatos de planilha CSV.
- *
- * Formato aceito: CSV RFC 4180 com linha de cabeçalho (delimitador detectado
- * automaticamente entre vírgula, ponto-e-vírgula e tabulação — Excel pt-BR
- * exporta ";"). Colunas reconhecidas e apelidos em `lib/contacts/csv.ts`.
- * XLSX é recusado na borda com instrução de exportar como CSV.
- *
- * Desfecho POR LINHA, nunca do lote inteiro:
- *   - linha inválida é pulada com motivo nominal (vem no response);
- *   - contato que já existe (telefone/e-mail/CPF da org) é contado como
- *     duplicado, não como erro;
- *   - as demais linhas seguem mesmo se uma falhar — uma planilha de 400 nomes
- *     não pode morrer inteira pelo telefone malformado da linha 7.
- *
- * Insert é linha a linha de propósito: `contacts` tem índices únicos parciais
- * (org+phone/org+email/org+cpf) e um insert em lote viraria tudo-ou-nada —
- * o 23505 de UM conflito descartaria as outras centenas criadas.
- */
+/** POST /api/v1/contacts/import — importa contatos de planilha CSV. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -72,8 +54,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const t = (texto: string) => traduzir(texto, user.idioma);
 
   // O documento do titular, na régua do PAÍS da organização (issue #1033): o
-  // cabeçalho aceito, a normalização do valor e a validação saem daqui. O país
-  // vem da coluna da organização — nunca do arquivo enviado.
+  // cabeçalho aceito, a normalização do valor e a validação saem daqui.
   const perfil = await perfilDaOrganizacao(supabase, orgId);
   const doc = perfil.documento;
   const schemaDoPais = contactCreateSchemaDoPais(perfil);
@@ -166,9 +147,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     if (contato.cpf && !doc.valida(contato.cpf)) {
       // O texto sai do PERFIL: no Brasil continua "CPF inválido: …" (a mesma
-      // chave do dicionário), e país sem checksum público diz na mensagem que a
-      // conferência é de FORMA — prometer dígito verificado que não existe é o
-      // que a issue #1033 proíbe.
+      // chave do dicionário), e país sem checksum público diz na mensagem que a …
       errors.push({ linha, motivo: t(doc.mensagemInvalido + ": ") + `"${contato.cpf}"` });
       continue;
     }
@@ -191,11 +170,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(resumo, { requestId });
   }
 
-  // ─── Pré-filtro de duplicados contra o banco (uma query por identificador) ──
-  //
   // Os índices únicos são parciais (excluem mesclados), então a
-  // busca espelha o WHERE do índice — filtrar pelo que o índice não cobre
-  // produziria "duplicado" imaginário.
+  // busca espelha o WHERE do índice — filtrar pelo que o índice não cobre …
   const phones = candidatos
     .map((c) => c.contato.phone_number as string | undefined)
     .filter((p): p is string => typeof p === "string");
@@ -243,8 +219,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     const phone = contato.phone_number as string | undefined;
     const email = contato.email as string | undefined;
     // Só contatos existentes ou gravados com sucesso reservam identificadores.
-    // Cada repetição chega aqui para ter desfecho; uma linha inválida ou que
-    // falhou no insert não pode descartar outra válida do mesmo arquivo.
+    // Cada repetição chega aqui para ter desfecho;
     if (
       (phone && phoneLookupVariants(phone).some((v) => existentes.has(`tel:${v}`))) ||
       (email && existentes.has(`email:${email.toLowerCase()}`))
@@ -268,9 +243,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     };
     if (contato.cpf) {
       // LGPD: hash (dedupe) e versão cifrada nascem JUNTOS — o CHECK
-      // `contacts_cpf_consistency` recusa a linha se só um dos dois existir
-      // (#2522). Sem cifra disponível a linha segue SEM CPF, em vez de voltar
-      // em `errors` e parar a reimportação inteira.
+      // `contacts_cpf_consistency` recusa a linha se só um dos dois existir …
       Object.assign(insertRow, await camposCpfParaGravar(supabase, contato.cpf as string));
     }
 
@@ -294,25 +267,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (phone) existentes.add(`tel:${phone}`);
     if (email) existentes.add(`email:${email.toLowerCase()}`);
 
-    // ── CRIAR CONTATO ABRE CONVERSA? AQUI, NÃO (#3718) ─────────────────────
-    //
     // A criação unitária abre a conversa do contato novo; esta porta não abre, e
-    // isso é REGRA, não esquecimento. A decisão é uma só e mora em
-    // `lib/contacts/conversa-ao-criar.ts` — as duas portas chamam a MESMA
-    // função e só declaram qual porta são; aqui o desfecho é `porta_nao_abre`.
-    //
-    // O preço, medido: o arquivo aceita até `CSV_MAX_DATA_ROWS` (500) contatos.
-    // Abrir conversa para todos seria, por linha, `sessaoProntaParaEnvio` (1–2
-    // SELECT em `channel_sessions`) + RPC `fn_service_begin` (advisory lock +
-    // SELECT em `contacts` + SELECT … FOR NO KEY UPDATE em `conversations` +
-    // SELECT em `channel_sessions` + INSERT em `conversations`) — ~2.500
-    // statements neste request, que já faz 500 INSERTs e 500 `emit_event`. E o
-    // que sobra não é o custo: é a caixa de entrada com 500 conversas `open`
-    // que ninguém pediu e ninguém vai atender.
-    //
-    // A chamada é por linha de propósito (uma porta, um lugar para a regra), mas
-    // ela responde ANTES de qualquer leitura: zero consulta ao banco por este
-    // caminho, medido em `./route.test.ts`.
+    // isso é REGRA, não esquecimento.
     await abrirConversaDoContatoNovo(supabase, {
       porta: "importacao_csv",
       organizationId: orgId,

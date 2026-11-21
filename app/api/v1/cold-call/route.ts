@@ -1,11 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET   /api/v1/cold-call — o funil de cold call da organização, o roteiro e a fila.
- * POST  /api/v1/cold-call — cria esse funil, uma vez só.
- * PATCH /api/v1/cold-call — troca o roteiro.
- *
- * A régua está em `lib/cold-call/regras.ts`. O funil é um funil comum, marcado em `settings`.
- */
+/** GET /api/v1/cold-call — o funil de cold call da organização, o roteiro e a fila. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -98,8 +92,7 @@ export async function GET(): Promise<Response> {
     const ids = (leads ?? []).map((l) => l.id);
     const idsDeContato = [...new Set((leads ?? []).map((l) => l.contact_id).filter((c): c is string => !!c))];
     // A lista de ids viaja na URL do PostgREST, e o Kong recusa a partir de ~187 ids (414, ver
-    // app/api/v1/conversations/_handler.ts). Em lotes, e erro de qualquer lote derruba a fila:
-    // fila sem nome e sem telefone, sem aviso, é pior que a tela de erro.
+    // app/api/v1/conversations/_handler.ts).
     const [contatos, tentativas, conversas] = await Promise.all([
       emLotes(idsDeContato, (lote) =>
         supabase

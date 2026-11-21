@@ -33,25 +33,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   }
   if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
 
-/**
- * A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça.
- *
- * A única policy de escrita da tabela é `orgs_write_platform_admin`, com
- * `USING (fn_is_platform_admin())`. Pelo client de sessão, o UPDATE de quem não
- * é super-admin de plataforma casa ZERO linhas — e o PostgREST devolve sucesso,
- * porque "nenhuma linha casou o filtro" não é erro. Resultado: a tela dizia
- * "salvo", nada era gravado, e recarregar mostrava o estado antigo.
- *
- * Medido em Postgres com o baseline aplicado (issue #144): sob `authenticated`
- * com o JWT de um manager, `update organizations` devolve 0 linhas; sob
- * postgres, 1. Ninguém tinha notado porque o dono do repo e o owner criado pelo
- * `bootstrap-owner.ts` SÃO platform_admin — quem tropeça é o segundo admin
- * convidado e qualquer manager.
- *
- * O gate continua sendo o de cima (papel resolvido de fonte confiável), e o
- * filtro por `organization_id` é explícito, como a doutrina exige de todo
- * handler que usa service role.
- */
+/** A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça. */
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
@@ -59,12 +41,7 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // País revisado, CNPJ único e a lista de colunas: a gravação mora em
-  // `lib/tenants/dados-cadastrais.ts`, compartilhada com a gestão de tenants do
-  // admin da plataforma.
-  // #3696: nome, idioma, fuso, moeda e país da empresa viajam no snapshot de
-  // permissões de cada membro — e o idioma decide a tela inteira. A escrita aqui
-  // derruba o snapshot de todos os membros da organização (antes e depois: uma
-  // requisição concorrente pode regravar o valor velho no meio do UPDATE).
+  // `lib/tenants/dados-cadastrais.ts`, compartilhada com a gestão de tenants do …
   invalidarOrg(activeOrg.orgId);
   const gravado = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
   if (!gravado.ok) {

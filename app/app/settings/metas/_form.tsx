@@ -1,16 +1,6 @@
 "use client";
 
-/**
- * O cadastro da meta mensal (issue #3025, fatia 1).
- *
- * Um mês e um número. O formulário não escolhe o indicador nem o funil: nesta
- * fatia o indicador é um só (vendas ganhas) e o escopo é a empresa — oferecer um
- * seletor com uma opção seria prometer o que a fatia seguinte traz.
- *
- * Cada recusa vira uma frase que diz O QUE FAZER, como as vizinhas de
- * Configurações: "forbidden_role" mandaria um atendente tentar de novo para
- * falhar igual, então ela diz quem pode.
- */
+/** O cadastro da meta mensal (issue #3025, fatia 1). */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

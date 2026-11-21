@@ -34,11 +34,7 @@ export interface PreviaDaAbordagem {
   score: Pontuacao;
 }
 
-/**
- * Célula de auditoria da fila de prospecção: resumo de uma linha + modal.
- * A apresentação completa é `AuditoriaDoSite` (compartilhada com o inbox);
- * aqui moram só o resumo, o modal e os botões que falam com a rota.
- */
+/** Célula de auditoria da fila de prospecção: resumo de uma linha + modal. */
 export function AuditoriaDoCandidato({
   candidateId,
   data,
@@ -70,9 +66,7 @@ export function AuditoriaDoCandidato({
   const [erroDaPrevia, setErroDaPrevia] = useState<string | null>(null);
   const previaRef = useRef<HTMLDivElement | null>(null);
   // O veredito da LEITURA (morada única em `site-efetivo.ts`): o gravado ou o
-  // `sem-site` derivado do `website` vazio. Só depende de rede quem tem site
-  // na web e ainda não foi auditado — por isso a linha sem site nunca fica
-  // presa em "A verificar".
+  // `sem-site` derivado do `website` vazio.
   const site = siteEfetivo(data, new Date().toISOString());
   // A1: quando a prévia chega, ela rola para a área visível da janela — o texto
   // caía fora do que o modal mostrava (medido: posição 777 numa janela de 726).
@@ -97,9 +91,7 @@ export function AuditoriaDoCandidato({
   const auditoria = (
     <AuditoriaDoSite
       // Só tem data o veredito que veio da REDE. O derivado (sem site) leva o
-      // instante da leitura, e o gravado de sem-site/agregador é `vereditoPuro`
-      // (site-classify.ts), que nunca abre conexão — "Verificado em <data>"
-      // afirmaria uma verificação que não houve.
+      // instante da leitura, e o gravado de sem-site/agregador é `vereditoPuro` …
       site={data.site && !SEM_REDE.has(site.classe) ? site : { ...site, verificado_em: undefined }}
       nota={data.rating}
       numAvaliacoes={data.reviews}
@@ -166,9 +158,7 @@ export function AuditoriaDoCandidato({
                   .then(setPrevia)
                   .catch((erro: unknown) =>
                     // A2: o erro da prévia mora AQUI, na própria janela — subir
-                    // para o aviso geral da página tirava do operador o contexto
-                    // (de qual empresa falhou) e deixava o aviso preso ao trocar
-                    // de campanha.
+                    // para o aviso geral da página tirava do operador o contexto …
                     setErroDaPrevia(
                       erro instanceof Error ? erro.message : t("We couldn't generate the preview."),
                     ),

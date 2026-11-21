@@ -2,14 +2,7 @@
 
 /**
  * O que os avisos do celular mostram com a tela bloqueada, para a EMPRESA
- * inteira (`settings.notificacoes.conteudo_na_tela_bloqueada`; schema e padrão
- * em `lib/schemas/settings.ts`).
- *
- * Mesmo desenho de `definirExigenciaDeMfa` (`app/actions/auth/politicaDeMfa.ts`):
- * só admin, prova do segundo fator quando existe, admin client com o
- * `organization_id` de `resolveActiveOrg` (pela sessão, o UPDATE de um admin de
- * tenant em `organizations` casa zero linhas e devolve sucesso), ler-mesclar-
- * gravar para preservar o resto do jsonb, e auditoria só quando muda.
+ * inteira (`settings.notificacoes.conteudo_na_tela_bloqueada`;
  */
 import { revalidatePath } from "next/cache";
 

@@ -16,12 +16,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * A tela de dinheiro entregava o nosso contato ao cliente do revendedor, e ela
- * tem porta de 1ª classe no menu. Mesmo tratamento da tela de conta suspensa:
- * o endereço é o de quem opera a instalação (`SUPPORT_EMAIL`) e, sem ele
- * configurado, nenhum endereço aparece.
- *
- * Com a cobrança do revendedor ligada (spec §9), o cartão de "em breve" dá
- * lugar ao painel da assinatura, só leitura na PR 2. Desligada, nada muda.
+ * tem porta de 1ª classe no menu.
  */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ voltou?: string }> }) {
   // spec 13 §4: billing é admin-only (viewer/agent/manager = none).

@@ -1,22 +1,4 @@
-/**
- * POST /api/v1/webhooks/waha — global webhook receiver (no path token).
- *
- * Usado quando o WAHA tem um único WHATSAPP_HOOK_URL global (docker-compose
- * atual). Resolve a channel_session por `body.session` (= waha_session_name).
- * A variante /waha/[token] é a rota per-tenant canônica de produção.
- *
- * Só atende a REDE INTERNA. O WAHA da stack chama `http://app:3000` pela rede
- * do Docker; quem está do outro lado da borda pública usa a rota por token.
- * Requisição que traz a marca de um proxy de borda recebe 404
- * (`chegouPelaBorda`, lib/http/ip-do-cliente.ts — régua de cabeçalho, válida
- * nos proxies que o kit sobe). A regra mora na aplicação para valer igual em
- * qualquer modo de instalação, sem depender da configuração do proxy.
- *
- * Pipeline: lookup session -> verifica HMAC SHA512 -> loga em
- * webhook_events_log -> processarEventoWaha (ingestão compartilhada, ver
- * lib/waha/ingest.ts). Idempotência e resolução atômica de contato/conversa
- * vivem no módulo compartilhado.
- */
+/** POST /api/v1/webhooks/waha — global webhook receiver (no path token). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 
@@ -49,40 +31,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const rawBody = await req.text();
-  // ─── O contrato do fio, em DOIS momentos ─────────────────────────────────
-  //
   // Isto era `JSON.parse(rawBody) as WahaEnvelope`: um cast, que não checa nada
-  // em tempo de execução. Um `payload.from` não-string fazia `parseChatId`
-  // lançar lá dentro, o `catch` do dispatch engolia, e a rota devolvia **200** —
-  // o provider riscava o evento da fila achando que entregou.
-  //
-  // O estágio 1 confere só o que é preciso para RESOLVER O TENANT e ARQUIVAR o
-  // corpo: aqui a `session` do corpo resolve a organização, e o id da mensagem
-  // vai numa coluna do arquivo. O contrato completo não pode barrar o arquivo,
-  // porque o AC do `docs/prd/03-prd-whatsapp-waha.md` §3.3 manda gravar o raw
-  // "mesmo se o parse falhar depois" — e o corpo cru de um payload cujo
-  // formato mudou é justamente o artefato que responde o que mudou.
-  //
-  // Desfecho da recusa: 400 com os CAMPOS (nunca os valores: são dado de
-  // cliente e podem ter megabytes) e uma linha no log estruturado. O 400 é
-  // escolhido por ser BARULHENTO: payload fora do contrato não é "evento que
-  // não interessa" — é o fio ter mudado, e um 200 diria que deu tudo certo. Não
-  // 500, porque o defeito está no corpo recebido, não numa falha nossa.
-  //
-  // Esta escolha NÃO se apoia em como o provider reage ao 400 (se reentrega,
-  // quantas vezes, se desiste): isso nunca foi medido contra o WAHA.
-  //
-  // O schema é LOOSE: campo desconhecido passa intacto. Ver lib/waha/envelope.ts.
+  // em tempo de execução.
   const roteamento = lerRoteamentoWaha(rawBody);
   if (!roteamento.ok) {
     if (roteamento.motivo === "json_invalido") {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
     // `error`, e aqui isto está certo: requisição vinda da borda pública já
-    // saiu com 404 no topo desta função, então quem chega aqui é o WAHA pela
-    // rede interna.
-    // Recusa de contrato nesta rota é o fio ter mudado.
-    // Na rota por token, que é pública de propósito, o mesmo log é `warn`.
+    // saiu com 404 no topo desta função, então quem chega aqui é o WAHA pela …
     logger.error("[waha.webhook] payload fora do contrato do canal", {
       request_id: requestId,
       estagio: "roteamento",
@@ -94,8 +51,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   }
   // Nome deliberado: isto ainda NÃO é o envelope conferido. É o que o estágio
-  // 1 garante — sessão e id —, e só. Chamá-lo de `envelope` convidaria a ler
-  // `payload.from` daqui, que é justamente o campo ainda não conferido.
+  // 1 garante — sessão e id —, e só.
   const roteado = roteamento.envelope;
 
   const sessionName = roteado.session;
@@ -106,8 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
 
   // Canal ARQUIVADO não ingere — mesmo motivo da rota per-tenant: a sessão já foi
-  // removida do transporte, e o que ainda chega é evento em voo. Cai no ramo
-  // `session_not_registered` abaixo, que responde 200.
+  // removida do transporte, e o que ainda chega é evento em voo.
   const base = () =>
     admin
       .from("channel_sessions")
@@ -139,10 +94,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const session = lida.valor?.session ?? null;
   if (!session) {
     // Sessão ainda não registrada no nosso DB — aceita e ignora. Comum quando a
-    // sessão foi iniciada pelo dashboard antes da nossa linha existir, e por isso
-    // 200: aqui NÃO houve defeito nenhum no corpo, ao contrário da recusa de
-    // contrato acima. O que o WAHA faz com um 4xx aqui nunca foi medido, e esta
-    // escolha não se apoia nisso.
+    // sessão foi iniciada pelo dashboard antes da nossa linha existir, e por isso …
     return ok(
       { accepted: false, reason: "session_not_registered", session: sessionName },
       { requestId },
@@ -154,10 +106,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const sessionSecret = lida.valor?.segredo ?? null;
 
   // O portão lê a exigência de assinatura da MEMÓRIA do processo, de forma
-  // síncrona. Sem carregar a linha da instalação aqui, um processo recém-subido
-  // responde com o piso do `.env` até alguém abrir outra tela que a carregue —
-  // e a escolha feita em /admin/sistema não vale para a entrada de mensagens.
-  // O memo de 30 s faz disto no máximo uma leitura por janela; nunca lança.
+  // síncrona.
   await carregarComportamentoDaInstalacao();
   const auth = authenticateWahaWebhook({ rawBody, signatureHeader: sigHeader, sessionSecret });
   if (!auth.ok) {
@@ -188,9 +137,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     headersJson[key] = value;
   });
   // Estágio 2: o resto do contrato. Conferido ANTES do INSERT para a linha já
-  // nascer com o desfecho — o corpo cru é arquivado nos dois casos. Gravar
-  // `received` e corrigir depois abriria uma janela (e um segundo write que pode
-  // falhar) em que a recusa fica com a mesma palavra de um evento que deu certo.
+  // nascer com o desfecho — o corpo cru é arquivado nos dois casos.
   const contrato = conferirContratoWaha(roteado);
 
   const { data: arquivo } = await admin.from("webhook_events_log").insert({
@@ -225,11 +172,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // Falha TRANSITÓRIA do banco não pode virar 200: o WAHA riscaria o evento
-  // achando que entregou, e a mensagem do cliente sumiria (medido: 14/09 e
-  // 24/09/2026). 503 + Retry-After pede a reentrega; a reentrega é segura porque
-  // `unique (organization_id, external_id)` faz o `23505` virar dedup. Se as
-  // reentregas do WAHA também não bastarem, o cron `webhook-replay` reprocessa o
-  // arquivo. Ver `lib/waha/desfecho-do-webhook.ts`.
+  // achando que entregou, e a mensagem do cliente sumiria (medido:
   const desfecho = await processarEventoWaha(
     admin,
     session,

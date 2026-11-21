@@ -33,8 +33,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       { requestId },
     );
   // A página da agência acabou de guardar a ausência de acompanhamento no
-  // cache curto. Derrube-a antes da navegação para o cliente: a próxima
-  // requisição precisa enxergar a sessão que a RPC acabou de criar.
+  // cache curto. Derrube-a antes da navegação para o cliente:
   invalidarUsuario(auth.user.id);
   await audit({
     action: "agency.session_started",

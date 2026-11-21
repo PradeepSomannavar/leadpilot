@@ -1,14 +1,5 @@
 "use client";
-/**
- * VersionHistory — timeline de versions com diff e revert (S-13.12).
- *
- * Cada linha: badge status + número + timestamps + ações:
- *   - "Diff": abre dialog comparando essa version contra a "outra ponta"
- *     (se essa for published → compara com latest draft; senão compara com
- *      published vigente. Fallback: a anterior na lista).
- *   - "Reverter": admin only, exclui draft da própria linha. Cria nova
- *     version-published clonada.
- */
+/** VersionHistory — timeline de versions com diff e revert (S-13.12). */
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

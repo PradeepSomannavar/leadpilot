@@ -22,11 +22,7 @@ function comOGravado(opcoes: number[], gravado: number): number[] {
 
 /**
  * O lembrete de caso parado da organização (migration 0766), na própria
- * Central — é nela que o lembrete aparece. Só quem administra vê o cartão; a
- * página decide isso com o mesmo `podeAdministrarEmpresa` da action.
- *
- * O padrão (ligado, a cada 24 horas, três avisos por espera) é o comportamento
- * de antes desta tela existir.
+ * Central — é nela que o lembrete aparece. Só quem administra vê o
  */
 export function LembreteDeCasoParado({ inicial }: { inicial: Lembrete }) {
   const t = useT();

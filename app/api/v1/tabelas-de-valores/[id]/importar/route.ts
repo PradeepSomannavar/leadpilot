@@ -32,28 +32,7 @@ const MAX_RECUSADAS_NA_RESPOSTA = 100;
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/**
- * POST /api/v1/tabelas-de-valores/{id}/importar — a planilha da tabela de valores.
- *
- * Multipart: o arquivo no campo `file` e `somente_previa=true` para a PRÉVIA.
- *
- * ─── A prévia é obrigatória de verdade, não uma sugestão ─────────────────
- *
- * Sem `somente_previa`, a rota grava. Com ele, NADA é escrito: nem item, nem o
- * registro da importação. É a mesma chamada com o mesmo leitor — o que o
- * operador vê na prévia é exatamente o que entra na confirmação, porque as duas
- * passadas usam o mesmo `lerPlanilhaDaTabelaDeValores` e o mesmo `montarPrevia`.
- *
- * ─── A mesma planilha duas vezes ─────────────────────────────────────────
- *
- * A chave é o SHA-256 dos bytes do arquivo. Na confirmação, a importação devolve
- * `repetida: true`, não grava nada e responde com as contagens da primeira —
- * em vez de duplicar procedimento. O `unique (tabela_id, codigo)` no banco é a
- * segunda cerca, para quando o mesmo conteúdo chega com outro nome de arquivo.
- *
- * Só sessão (como a importação de prospecção): um token Bearer leva 403, porque
- * importar planilha é operação de tela.
- */
+/** POST /api/v1/tabelas-de-valores/{id}/importar — a planilha da tabela de valores. */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const support = await requireSupportWrite();
   if (support) return support;
@@ -120,9 +99,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const chave = chaveDoArquivo(bytes);
   // A CLASSIFICAÇÃO ACONTECE ANTES DE QUALQUER ESCRITA, e a prévia e a
-  // confirmação usam a mesma. Entre a prévia e o clique os códigos da tabela
-  // podem ter mudado: a gravação não reclassifica, e quem segura o código que
-  // entrou nesse meio-tempo é o `on conflict do nothing` (conta em `ja_existe`).
+  // confirmação usam a mesma.
   const previa = await previaDaPlanilha(pool, org, tabelaId, leitura, chave);
   const recusadas = previa.fora.slice(0, MAX_RECUSADAS_NA_RESPOSTA);
   const somentePrevia = form.get("somente_previa") === "true";
@@ -153,8 +130,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     );
 
   // A mesma planilha de novo: nenhuma linha "entra" (todas já existem), mas o
-  // desfecho certo é `repetida: true`, que `importarTabelaDeValores` devolve sem
-  // gravar. Só recusa com 422 a planilha NOVA em que nada pode entrar.
+  // desfecho certo é `repetida:
   if (previa.entram.length === 0 && !(await arquivoJaImportado(pool, org, tabelaId, chave)))
     return fail(
       "validation_failed",

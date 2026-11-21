@@ -55,36 +55,7 @@ interface Props {
   currentUserId: string;
 }
 
-/**
- * A TELA DAS RESPOSTAS RÁPIDAS (#3244 + #3245).
- *
- * ─── O que o arrasto manda no fio ───────────────────────────────────────────
- *
- * O VIZINHO da esquerda (`depois_de`), nunca o índice: é o que a rota
- * (`PUT /api/v1/message-templates/[id]/ordem`) espera, e é o que faz a posição
- * gravada sobreviver a uma lista que mudou entre o arrasto e a resposta.
- *
- * Soltar numa OUTRA seção é o gesto de mudar de grupo: o mesmo `DropResult`
- * traz seções diferentes, e aí a tela manda o `grupo_id` no PATCH e, logo
- * depois, a posição na rota de ordem. Duas chamadas e não uma rota nova: o
- * vínculo e a posição são campos da MESMA linha, mas cada um tem a sua régua
- * (o PATCH é `partial`, a ordem tem conta própria).
- *
- * ─── A ordem otimista, e por que ela é LOCAL ────────────────────────────────
- *
- * `@hello-pangea/dnd` repinta a lista pelo que o pai renderiza: sem uma ordem
- * nova no MESMO render do `onDragEnd`, a linha solta voltaria para o lugar de
- * origem e só depois saltaria, quando o refetch da invalidação chegasse. A
- * ordem fica num estado local — POR SEÇÃO (`chave`) — e é DESCARTADA quando a
- * resposta chega (sucesso ou erro): quem manda na tela continua sendo o
- * servidor.
- *
- * ─── Grupo é OPCIONAL ──────────────────────────────────────────────────────
- *
- * Sem grupo nenhum, `ListaDeRespostas` devolve a lista plana de hoje, e esta
- * tela não desenha cabeçalho, botão de grupo nem nada que tenha mudado. Quem
- * nunca usou o recurso tem a mesma tela de antes, byte a byte.
- */
+/** A TELA DAS RESPOSTAS RÁPIDAS (#3244 + #3245). */
 export function TemplatesClient({ canShare, currentUserId }: Props) {
   const t = useT();
   const { data: templates, isLoading } = useMessageTemplates();
@@ -100,8 +71,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MessageTemplate | null>(null);
   // A ordem que o dedo do operador acabou de desenhar, enquanto o servidor não
-  // respondeu. `null` = a tela segue a lista do servidor (o caso normal). A
-  // chave é a SEÇÃO: uma ordem vale para a lista onde o arrasto aconteceu.
+  // respondeu. `null` = a tela segue a lista do servidor (o caso normal).
   const [ordemOtimista, setOrdemOtimista] = React.useState<{
     chave: string;
     ids: string[];
@@ -111,15 +81,11 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     null,
   );
   // Deep link: `/app/templates?modelo=<id>` abre aquele modelo. É o link que a
-  // integração devolve ("use o modelo X") e que a tela não tinha — sem ele, quem
-  // recebe a mensagem cai na lista e tem de caçar de qual texto se falava.
-  // `?.` porque o hook devolve null fora de um contexto de navegação (o que
-  // acontece em teste e em render estático), como no resto do repo.
+  // integração devolve ("use o modelo X") e que a tela não tinha — sem ele, quem …
   const idDoModelo = useSearchParams()?.get("modelo") ?? null;
   const [abertoPelaUrl, setAbertoPelaUrl] = React.useState(false);
   // Só quem pode editar/apagar pela RLS vê as ações: o dono do pessoal, ou
-  // manager+ no compartilhado (owner null). Sem isto, um agent veria botões
-  // que o backend rejeita (404/nada apagado).
+  // manager+ no compartilhado (owner null).
   const canModify = React.useCallback(
     (template: MessageTemplate) =>
       template.owner_user_id === currentUserId || (template.owner_user_id === null && canShare),
@@ -128,8 +94,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
 
   /**
    * A lista RENDERIZADA: a do servidor, com a ordem otimista por cima enquanto
-   * ela existe. Ids que sumiram da lista (outra aba excluiu) são descartados e o
-   * resto entra no fim — nunca some linha da tela por causa de uma ordem velha.
+   * ela existe.
    */
   const lista = React.useMemo(() => {
     const base = templates ?? [];
@@ -166,8 +131,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     if (!alvo) return;
     setAbertoPelaUrl(true);
     // O link só abre a EDIÇÃO para quem pode editar — a mesma régua da lista.
-    // Um agent que recebe o link de um compartilhado fica na lista, onde o
-    // modelo está visível: abrir o form ali seria um Salvar que a RLS recusa.
     if (!canModify(alvo)) return;
     setEditing(alvo);
     setFormOpen(true);
@@ -214,10 +177,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   /**
    * O fim do arrasto: reordena LOCAL, manda o vizinho e limpa o otimista quando
    * o servidor responde — é ele quem decide a ordem final.
-   *
-   * `destination.index` é a posição NOVA, contada na lista já sem a linha
-   * arrastada (é assim que o dnd entrega o `DropResult`): o vizinho da esquerda
-   * é `nova[d - 1]`, e `null` quando a linha solta na primeira posição.
    */
   const aoSoltar = (resultado: DropResult) => {
     const { source, destination, draggableId } = resultado;
@@ -276,8 +235,7 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     }
 
     // Mudança de grupo: o vínculo primeiro, a posição depois. Em série de
-    // propósito — a posição é calculada DENTRO da lista de destino, e mandá-la
-    // antes do vínculo a calcularia na lista de origem.
+    // propósito — a posição é calculada DENTRO da lista de destino, e mandá-la …
     void (async () => {
       try {
         await apiClient.patch(`/api/v1/message-templates/${draggableId}`, {

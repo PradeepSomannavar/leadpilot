@@ -1,27 +1,6 @@
 "use server";
 
-/**
- * GRAVAR A ESCOLHA DA CAMADA "DATAS DOS NEGÓCIOS" (#4436, item 1).
- *
- * A camada nasceu com a escolha só no estado do componente — ligada/desligada,
- * funil, campo e campo-fim voltavam ao padrão a cada visita. Aqui é a metade
- * que a faz sobreviver: a pessoa grava a DELA, no `raw_user_meta_data`, sem
- * tabela nova e sem permissão de administrador (`lembretes_de_tarefa` e o
- * perfil usam o mesmo sítio, pelo mesmo motivo).
- *
- * ─── Por que a pessoa grava a própria, e por que isso basta ────────────────
- *
- * O objeto é sempre o metadata de quem chama (`auth.updateUser`), então não há
- * caminho para escrever em outra pessoa — e quem é só leitura também não
- * escreve, pelo mesmo portão de suporte das outras actions.
- *
- * O metadata é DADO ALHEIO na leitura: quem lê é `lerEscolhaDaCamada`, que
- * devolve o padrão para funil arquivado e campo que sumiu. Isso é o que impede
- * uma escolha gravada ontem de abrir a Agenda quebrada hoje.
- *
- * `updateUser` faz merge por chave de TOPO: nome, idioma, avatar e as outras
- * preferências não são tocados.
- */
+/** GRAVAR A ESCOLHA DA CAMADA "DATAS DOS NEGÓCIOS" (#4436, item 1). */
 import { invalidarUsuario } from "@/lib/auth/cache-curto";
 import { loadAuthUser } from "@/lib/auth/server";
 import { CHAVE_DA_CAMADA, type EscolhaDaCamada } from "@/lib/agenda/preferencia-da-camada";
@@ -67,10 +46,5 @@ export async function definirCamadaDatasDosNegocios(
 
   // Sem `revalidatePath`: a Agenda é `force-dynamic` e o próximo carregamento lê
   // o metadata invalidado acima. Não há página cacheada com esta escolha dentro.
-  //
-  // Sem `audit` também, de propósito: é preferência de TELA, sem efeito sobre
-  // dado de ninguém, e mudar de campo gera um evento por clique — encheria o
-  // histórico legível por quem administra a instalação com ruído que não audita
-  // nada.
   return { ok: true, escolha: parsed.data };
 }

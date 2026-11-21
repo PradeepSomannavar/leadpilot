@@ -18,8 +18,6 @@ export default async function AgentInboxPage() {
   const idioma = user.idioma;
 
   // O cartão do lembrete de caso parado (migration 0766) é de quem administra:
-  // é a mesma régua da action que o grava, e mostrá-lo a quem ela recusa seria
-  // oferecer um formulário que nunca salva.
   let lembrete: { ligado: boolean; intervaloHoras: number; teto: number } | null = null;
   if (podeAdministrarEmpresa(user, activeOrg)) {
     const supabase = await createClient();

@@ -30,25 +30,7 @@ export interface ResumoDaImportacao {
   colunas_ignoradas: string[];
 }
 
-/**
- * IMPORTAR LEADS — a lista que a empresa já tem, para dentro do funil.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). Duas diferenças, e as
- * duas são consequência de a leitura ter ido para o SERVIDOR:
- *
- *  1. Não há passo de MAPEAR COLUNAS. O servidor reconhece os cabeçalhos usuais
- *     (`lib/leads/planilha.ts`) e o resumo diz, nominalmente, quais colunas ele
- *     ignorou — então quem precisa mapear renomeia o cabeçalho no Excel, que é
- *     um gesto que ele já sabe fazer. É o mesmo caminho por onde o catálogo da
- *     loja já entra, e ter dois jeitos de importar planilha neste produto seria
- *     duas verdades sobre o mesmo gesto.
- *  2. Não há escolha de ETAPA. Planilha traz gente NOVA, e gente nova entra na
- *     primeira etapa ABERTA do funil — etapa de ganho ou de perda fica de fora,
- *     porque um lead não nasce fechado (a regra e o porquê estão em
- *     `funilDeEntrada`, `lib/leads/nascimento-do-lead.ts`). Perguntar seria uma
- *     pergunta a mais para uma resposta que já é a certa — e quem quiser outra
- *     etapa arrasta os cards, que é o gesto do quadro.
- */
+/** IMPORTAR LEADS — a lista que a empresa já tem, para dentro do funil. */
 export function ImportarLeads({
   funis,
   onImportado,

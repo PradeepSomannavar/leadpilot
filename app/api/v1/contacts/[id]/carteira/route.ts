@@ -1,34 +1,6 @@
 /**
  * PATCH /api/v1/contacts/[id]/carteira — põe/tira o cliente na carteira de um
  * vendedor (issue #2591, regra 1/5).
- *
- * ─── Por que existe uma rota em vez de um PATCH em `/contacts/[id]` ─────────
- *
- * Gravar `contacts.carteira_user_id` direto é o defeito, não o fix: a policy de
- * UPDATE de `contacts` não olha papel (medido pelo autor da issue), então
- * qualquer autenticado se põe como dono pela REST e leva o negócio seguinte.
- * O gatilho `trg_contacts_carteira_so_pelo_servidor` recusa a SESSÃO (42501),
- * e esta porta é a única que passa — chamando a
- * `fn_definir_carteira_do_cliente` (só do service_role, com o ator passado
- * depois do gate de papel), que revalida o ator, valida o dono
- * candidato (membro ativo da MESMA org, papel que conta) e adota os negócios
- * abertos sem dono na mesma transação.
- *
- * ─── Quem passa: `agent`+ COM ESCOPO DE POSSE (#3746) ──────────────────────
- *
- * Até a v1.94 só `manager`+ mudava a carteira, e o efeito era o Atendente
- * pedindo a um gerente para assumir o cliente que ele já atende. Hoje o piso é
- * `agent`, e o escopo é a POSSE, conferida no servidor por
- * `lib/carteira/posse.ts` (a mesma régua do POST de enrollment): o Atendente
- * muda a carteira do cliente que já está na carteira dele (e pode passá-lo
- * adiante) ou põe na carteira o cliente SEM dono cuja conversa está atribuída a
- * ele. Fora disso, 403 `fora_da_posse` com o motivo escrito. Tirar o cliente da
- * carteira de OUTRO vendedor segue sendo de `manager`+ (403
- * `carteira_permissao_negada`, doc 250, escolha 1-B). `manager`+ segue podendo tudo.
- *
- * `viewer` não entra: enxerga sem poder. Os dois `.eq` com o `organization_id`
- * da sessão são obrigatórios — o usuário não lê contato de outra org nem por
- * acidente.
  */
 import { randomUUID } from "node:crypto";
 
@@ -70,8 +42,7 @@ function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recus
   const bruto = erro?.message ?? "";
   if (bruto.includes("carteira_permissao_negada")) {
     // O papel não opera carteira (o `viewer`; a rota já cobra `agent`+, então
-    // isto é a segunda rede). O Atendente NÃO cai aqui: ele cai na régua de
-    // posse, abaixo e na rota — o banco repete a checagem (#3746).
+    // isto é a segunda rede). O Atendente NÃO cai aqui:
     return {
       status: 403,
       code: "carteira_permissao_negada",
@@ -80,8 +51,7 @@ function recusaDaFuncao(erro: { code?: string; message?: string } | null): Recus
   }
   if (bruto.includes("carteira_fora_da_posse")) {
     // A função do banco conferiu a posse e recusou — mesma frase da recusa da
-    // rota, para o Atendente não receber duas explicações diferentes para a
-    // mesma coisa conforme quem respondeu primeiro.
+    // rota, para o Atendente não receber duas explicações diferentes para a …
     return {
       status: 403,
       code: "fora_da_posse",
@@ -124,8 +94,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   // Piso de papel: `agent`+. Quem de fato pode mudar ESTE cliente é a régua de
-  // posse abaixo — o papel sozinho não distingue "meu cliente" de "cliente do
-  // colega", e era essa a diferença que travava o atendimento (#3746).
+  // posse abaixo — o papel sozinho não distingue "meu cliente" de "cliente do …
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const orgId = authz.org.orgId;
@@ -156,10 +125,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const antes = (contato as { carteira_user_id?: string | null } | null)?.carteira_user_id ?? null;
 
   // #3746 — A POSSE, aqui e não na tela. `agent` muda a carteira do cliente que
-  // já está na carteira dele, ou a do cliente SEM dono cuja conversa está com
-  // ele (doc 250, 1-B: a carteira de um colega é do gerente); `manager`+
-  // passa direto. A recusa (403/404/500) vem da régua, com o motivo escrito —
-  // nada é lido para a foto nem gravado antes desta decisão.
+  // já está na carteira dele, ou a do cliente SEM dono cuja conversa está com …
   const admin = createAdminClient();
   const posse = await conferirPosse({
     acao: "carteira",
@@ -172,11 +138,6 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!posse.pode) return respostaDaPosse(posse, { traduzir: t, requestId });
 
   // #3732: quais conversas deste contato estavam em qual número ANTES da troca.
-  // A carteira passa as conversas abertas pela `fn_conversation_assign`, que
-  // pode trocar o número de cada uma; a auditoria do contato não é a linha do
-  // tempo da conversa, então o "continua pelo número de {nome}" tem de ser
-  // escrito por conversa, depois, comparando com esta foto. Falha de leitura
-  // não impede a troca de carteira — só deixa a linha do tempo sem o registro.
   const numerosAntes = await conversasDoContato(admin, orgId, contactId);
 
   const { error } = await admin.rpc("fn_definir_carteira_do_cliente", {
@@ -218,36 +179,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   return ok({ contact_id: contactId, carteira_user_id: dono ?? null }, { requestId });
 }
 
-/**
- * GET /api/v1/contacts/[id]/carteira — quem é o dono HOJE, para a TELA (#2591).
- *
- * ─── Por que isto vive na mesma porta do PATCH, e não numa rota nova ────────
- *
- * A tela da carteira é uma feature, um recurso, um caminho: quem grava e quem lê
- * o mesmo dado moram no mesmo arquivo. Uma rota `.../carteira/leitura` só
- * duplicaria o `requireRole` e o filtro de organização para dizer a mesma coisa.
- *
- * ─── O que ela devolve, e o que ela NÃO devolve ─────────────────────────────
- *
- * Devolve `dono_user_id` e `qualificado` — a MESMA régua do motor
- * (`lib/carteira/dono.ts`), aplicada aqui sobre o vínculo de hoje: dono que saiu
- * da equipe ou que só lê NÃO conta (regra 5), e a tela precisa saber disso para
- * não prometer o que o motor não honra.
- *
- * NÃO devolve o NOME do dono: quem tem os nomes é a lista de membros
- * (`/team/assignable`), que a tela já carrega para trocar o dono. Resolver o nome
- * aqui criaria uma segunda fonte de nomes para o mesmo id.
- *
- * Devolve também `pode_alterar` (#3746): a MESMA régua de posse do PATCH,
- * aplicada a este contato e a este usuário. A tela não escolhe por papel — ela
- * lê esta resposta e desenha o seletor só quando o servidor aceitaria a
- * gravação. Duas réguas (uma na tela, outra na rota) divergiriam na primeira
- * mudança, e a tela prometeria o que a rota recusa.
- *
- * `agent`+ lê (a regra 2 é para quem atende). O recorte de `viewer` — "vê só se
- * for da própria carteira, sem o nome dos outros" — fica FORA deste PR, como o
- * #2667 já declarou: exigiria visão por coluna, que o Postgres/RLS não faz.
- */
+/** GET /api/v1/contacts/[id]/carteira — quem é o dono HOJE, para a TELA (#2591). */
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
 
@@ -258,9 +190,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const t = (texto: string) => traduzir(texto, authz.user.idioma);
 
   const supabase = await createClient();
-  // Os dois `.eq` (id + organization_id da sessão) são obrigatórios: a RLS de
-  // contacts deixa passar as orgs do usuário, e um membro de duas leria a
-  // carteira do contato da org que não está selecionada.
+  // Os dois `.eq` (id + organization_id da sessão) são obrigatórios:
   const { data: contato, error } = await supabase
     .from("contacts")
     .select("carteira_user_id")
@@ -284,9 +214,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     }
   }
 
-  // #3746 — a capacidade, respondida pelo SERVIDOR com a régua do PATCH. Falha
-  // de leitura devolve `false` (a tela esconde o seletor) em vez de estourar a
-  // ficha: o botão a menos é um incômodo, a ficha em branco é um defeito.
+  // #3746 — a capacidade, respondida pelo SERVIDOR com a régua do PATCH.
   const posse = await conferirPosse({
     acao: "carteira",
     db: admin,
@@ -309,12 +237,7 @@ interface NumeroDaConversa {
   assigned_to_user_name: string | null;
 }
 
-/**
- * Leitura pelo cliente ADMIN, filtrada pela organização do cookie: a foto é do
- * contato inteiro, e conversa com outra pessoa não é visível pela RLS de quem
- * troca a carteira. Falha de leitura devolve lista vazia — a troca de carteira
- * não depende dela.
- */
+/** Leitura pelo cliente ADMIN, filtrada pela organização do cookie: */
 async function conversasDoContato(
   admin: SupabaseClient,
   orgId: string,
@@ -329,19 +252,7 @@ async function conversasDoContato(
   return data as NumeroDaConversa[];
 }
 
-/**
- * #3732 — o número que mudou na troca de carteira vira linha na linha do tempo.
- *
- * A `fn_definir_carteira_do_cliente` passa as conversas abertas pela
- * `fn_conversation_assign`, que já troca o número junto com o dono; o que faltava
- * era o registro na conversa — a auditoria do CONTATO (`contact.carteira_changed`)
- * conta a troca de dono, não que o cliente passou a ser atendido por outro
- * WhatsApp. A frase é a mesma da transferência ("Continua pelo número de
- * {nome}"), porque é a mesma coisa que aconteceu: a conversa mudou de número.
- *
- * Fire-and-forget por dentro de `registrarTrocaDeComando`: a carteira já foi
- * gravada, e a linha do tempo não pode derrubar a operação que ela descreve.
- */
+/** #3732 — o número que mudou na troca de carteira vira linha na linha do tempo. */
 async function registrarNumerosQueMudaram(p: {
   supabase: SupabaseClient;
   admin: SupabaseClient;

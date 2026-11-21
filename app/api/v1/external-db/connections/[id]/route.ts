@@ -1,16 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET    /api/v1/external-db/connections/:id — detalhe (qualquer autenticado)
- * PATCH  /api/v1/external-db/connections/:id — atualiza (admin)
- * DELETE /api/v1/external-db/connections/:id — remove (admin)
- *
- * A senha nunca sai daqui: a leitura vem da `_safe` view e a escrita só aceita
- * `password` em claro para cifrar NA HORA. O `PATCH` sem `password` preserva a
- * senha guardada — separar "editar o rótulo" de "rotacionar a credencial" evita
- * que trocar o nome apague a senha sem ninguém pedir.
- *
- * O DELETE fecha o pool em memória (`fecharPool`): sem isso, uma conexão
- * removida continuaria com socket aberto no processo até o idle timeout.
+ * PATCH  /api/v1/external-db/connections/:id — atualiza (admin) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -36,10 +27,7 @@ const COLUNAS_SEGURAS =
 
 /**
  * As escritas (insert/update) voltam da TABELA BASE, que não tem as colunas calculadas da view
- * (`sources_count` só existe em `external_db_connections_safe`). É um texto LITERAL de propósito:
- * o cliente do Supabase tipa o resultado lendo o texto do `select` em compilação, e uma string
- * calculada (`split/filter/join`) vira `GenericStringError`. Mantenha igual a `COLUNAS_SEGURAS`,
- * menos as colunas calculadas.
+ * (`sources_count` só existe em `external_db_connections_safe`).
  */
 const COLUNAS_DA_TABELA =
   "id, organization_id, label, host, port, database_name, username, ssl_mode, enabled, max_rows, max_filters, max_response_bytes, customer_key_column, customer_key_kind, last_tested_at, last_test_ok, last_test_error, created_by, created_at, updated_at, source_mode, db_type, last_test_aviso";

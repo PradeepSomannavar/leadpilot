@@ -5,8 +5,7 @@ import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
 // Manutenção é justamente o cenário em que o Supabase pode estar fora do ar —
-// esta página não pode depender dele para saber em que idioma falar. Sem
-// sessão para consultar, fica no idioma padrão da instalação.
+// esta página não pode depender dele para saber em que idioma falar.
 const idioma = IDIOMA_PADRAO;
 
 export default function ServiceUnavailablePage() {

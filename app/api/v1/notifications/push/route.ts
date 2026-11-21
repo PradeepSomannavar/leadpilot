@@ -1,9 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  — chave VAPID pública (ou enabled=false se o operador não configurou) e a
- *        opção da empresa para a tela bloqueada, que a bandeja do app aberto aplica.
- * PUT  — grava a inscrição deste navegador e os tipos de aviso que ele calou.
- * DELETE — remove a inscrição pelo endpoint.
+ * opção da empresa para a tela bloqueada, que a bandeja do app aberto aplica. …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

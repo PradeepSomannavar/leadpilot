@@ -2,17 +2,7 @@ import { resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/automation-rules/runs/[runId]/resend — reexecuta SÓ as ações
- * `call_webhook` da regra do run, contra o evento original (`event_log` do
- * run.event_id). Se o evento foi apagado (FK on delete set null zera
- * event_id) → 409 `event_gone`. Grava um run NOVO com o resultado.
- *
- * Mesma ENTREGA, não uma nova (#1529): o id da entrega é recalculado com a
- * posição da ação na lista inteira da regra e com a própria lista — igual ao do
- * disparo original enquanto as ações não mudarem; mudaram, sai um id novo, e
- * nunca o de outra ação que o receptor já processou —, o
- * número da tentativa continua de onde os runs anteriores do mesmo par
- * (regra, evento) pararam, e cada resultado do run novo aponta para o run
- * clicado em `detail.resent_from_run_id` (jsonb que já existe; sem migration).
+ * `call_webhook` da regra do run, contra o evento original (`event_log` do …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -99,20 +89,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .map((action, indice) => ({ action, indice }))
     .filter(({ action }) => action.type === "call_webhook");
 
-  // ─── REENVIAR NADA NÃO É SUCESSO ──────────────────────────────────────────
-  //
   // `failed === 0` é VERDADEIRO para lista vazia, e sem esta guarda uma regra
-  // que perdeu as ações de webhook (o operador removeu a ação no editor, e o
-  // botão "Reenviar" segue renderizado no run antigo) gravava uma linha
-  // `status: "success"` com `actions_result: []`. A tela então mostra o toast
-  // verde e o badge "Sucesso" com corpo vazio: o operador é informado de um
-  // reenvio que não aconteceu.
-  //
-  // É exatamente a classe de defeito que este PR existe para fechar — a
-  // automação dizer que deu certo quando não deu —, e ela reapareceria pela
-  // porta nova. 409 e não 200 porque o estado do MUNDO mudou desde o run
-  // original: a regra não tem mais o que reenviar, e isso é informação, não
-  // erro do chamador.
+  // que perdeu as ações de webhook (o operador removeu a ação no editor, e o …
   if (callWebhookActions.length === 0) {
     return fail(
       "no_actions_to_resend",
@@ -123,9 +101,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Todos os runs do par (regra, evento), não só o clicado: dois Reenviar
-  // seguidos a partir do mesmo run original não podem repetir o Attempt.
-  // Dois cliques SIMULTÂNEOS ainda podem — leitura e escrita sem trava —, e
-  // isso é aceitável: Attempt é informativo, a chave do receptor é o Delivery.
+  // seguidos a partir do mesmo run original não podem repetir o Attempt. …
   const { data: runsDoPar, error: runsErr } = await supabase
     .from("automation_rule_runs")
     .select("actions_result")
@@ -135,8 +111,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (runsErr) return fail("internal_error", runsErr.message, 500, { requestId });
 
   // Admin real no ctx: o executor decifra config.secret_enc via RPC
-  // fn_decrypt_oauth (grant só service_role) — client de sessão falharia e o
-  // outbound sairia sem assinatura silenciosamente.
+  // fn_decrypt_oauth (grant só service_role) — client de sessão falharia e o …
   const adminForActions = createAdminClient();
   const results: ActionResultDetail[] = [];
   for (const { action, indice } of callWebhookActions) {

@@ -1,22 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/contacts/merge — junta dois cadastros da MESMA pessoa em um.
- *
- * A regra inteira mora em `fn_mesclar_contatos` (migration 0215), e de propósito:
- * a fusão trava as duas pontas, reponta TODA FK que aponta para o perdedor —
- * lista derivada de `pg_constraint`, não escrita à mão — e escreve a lápide na
- * MESMA transação. Fazer isso em TypeScript, com um `update` por tabela, daria
- * fusão pela metade a cada timeout, e fusão não tem desfazer.
- *
- * Esta rota é a porta: autoriza, valida, chama, audita. `manager` é o piso — o
- * mesmo das policies de `merge_queue` —, e o gate é `requireRole`, nunca uma
- * comparação de rank na mão.
- *
- * O cliente é o do USUÁRIO (cookie), não o admin: assim `auth.uid()` chega à
- * função, ela reconfere o papel na org e a atividade da timeline sai com
- * `performed_by_user_id` preenchido. Trocar por service role apagaria as três
- * coisas de uma vez.
- */
+/** POST /api/v1/contacts/merge — junta dois cadastros da MESMA pessoa em um. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -29,15 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O que a função levanta ↔ o que o operador precisa ler.
- *
- * `message` do `raise` chega em `error.message`; o código SQLSTATE chega em
- * `error.code`. Casar pela MENSAGEM (e não pelo código) é de propósito: três
- * desfechos distintos compartilham o `22023`/`P0002`, e é a mensagem que os
- * separa. Sem este mapa, todo desfecho previsto viraria 500 — e um 500 diz ao
- * operador "o sistema quebrou" quando o que houve foi "esse contato não serve".
- */
+/** O que a função levanta ↔ o que o operador precisa ler. */
 const DESFECHOS: Record<string, { code: string; status: number; message: string }> = {
   insufficient_role: {
     code: "forbidden_role",
@@ -108,12 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (error) {
     // Casamento por CONTINÊNCIA, não por igualdade. O `message` que o PostgREST
-    // devolve é o do `raise`, mas isso é contrato de uma camada que não é nossa:
-    // basta ele passar a decorar a linha ("...: insufficient_role") para a
-    // igualdade parar de casar — e o modo de falha seria 500 em TODO desfecho
-    // previsto, ou seja, o operador lendo "o sistema quebrou" quando o que houve
-    // foi "esse contato não serve". A continência sobrevive à decoração; os seis
-    // rótulos não são prefixo um do outro, então não há ambiguidade.
+    // devolve é o do `raise`, mas isso é contrato de uma camada que não é nossa …
     const bruto = error.message ?? "";
     const chave = Object.keys(DESFECHOS).find((k) => bruto.includes(k));
     const previsto = chave ? DESFECHOS[chave] : undefined;
@@ -126,9 +96,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const resultado = data as unknown as ResultadoDaFusao;
 
   // A auditoria é o rastro que EXISTE SEMPRE. A timeline do passo 7 da função
-  // só tem onde escrever quando o vencedor tem negócio no funil
-  // (`crm_lead_activities.lead_id` é NOT NULL); um contato sem negócio nenhum
-  // sairia da fusão sem registro em lugar algum se esta linha não existisse.
+  // só tem onde escrever quando o vencedor tem negócio no funil …
   await audit({
     action: "contact.merged",
     actorUserId: user.id,
@@ -139,9 +107,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     metadata: {
       merged_contact_ids: input.secondary_contact_ids,
       repointed: resultado.repontado,
-      // O que NÃO foi repontado vai junto, e não só o que deu certo: são linhas
-      // que continuam apontando para a lápide (colisão com um índice único de
-      // runtime). Auditar só o sucesso descreveria uma fusão completa que não foi.
+      // O que NÃO foi repontado vai junto, e não só o que deu certo:
       not_repointed: resultado.nao_repontado,
       timeline_activities: resultado.atividades_emitidas,
     },

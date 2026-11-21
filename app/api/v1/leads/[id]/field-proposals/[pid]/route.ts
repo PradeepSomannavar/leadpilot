@@ -1,41 +1,6 @@
 /**
  * POST /api/v1/leads/[id]/field-proposals/[pid] — o HUMANO decide sobre o que a
  * IA leu num documento (issue #3316): `accept` grava no card, `dismiss` recusa.
- *
- * ═══ ESTA ROTA É A ÚNICA PORTA DE GRAVAÇÃO, E ELA EXISTE DE PROPÓSITO ═══
- *
- * A régua de nascimento (`lib/leads/proposta-de-campos-por-documento.ts`)
- * NUNCA toca em `crm_leads.custom_fields`. O caminho do dado é este: proposta na
- * fila → pessoa confirma campo a campo (com valor atual, proposto e trecho à
- * vista, em `GET .../field-proposals`) → AQUI grava. Sem esta etapa, um voucher
- * com o hotel errado viraria card errado sem ninguém ver — e a revisão campo a
- * campo é a única coisa que transforma leitura de máquina em dado da operação.
- *
- * ⚠️ A GRAVAÇÃO PASSA PELA PORTA DE EDIÇÃO (`updateLeadHandler`), não por um
- * UPDATE direto.
- *
- * É a mesma decisão da rota de decisão de contatos
- * (`app/api/v1/contacts/[id]/proposals/[proposal_id]`): `updateLeadHandler`
- * já barre contato pessoal, já valida o `padrao` (#2730) com o DIFF contra o
- * que está gravado, já mescla `custom_fields` pela RPC que preserva o resto, já
- * emite a atividade da linha do tempo (`lead_edited`) e o audit. Escrever
- * direto duplicaria as cinco regras — e a cópia é que fica para trás.
- *
- * ⚠️ A TRAVA É O `eq("status","pending")` DENTRO DO UPDATE.
- *
- * Entre a tela renderizar e alguém clicar, a proposta pode ter vencido, sido
- * decidida por um colega, ou sumido porque o negócio foi apagado. Ler e depois
- * escrever deixaria a janela aberta; o UPDATE condicional fecha a corrida no
- * banco, e quem perde recebe 409 com a razão — em vez de aplicar, em nome de
- * quem clicou, uma decisão que o sistema já tinha encerrado.
- *
- * ⚠️ O VALOR É RE-CONFERIDO AQUI, contra o funil DE HOJE.
- *
- * Entre a proposta nascer e a confirmação, o dono pode ter trocado a lista ou o
- * `padrao` do funil. Confirmar sem re-conferir gravaria um valor que a régua de
- * hoje recusaria pela porta do formulário — duas portas, dois vereditos. A
- * re-conferência é a MESMA função do nascimento (`confereCampoLido`); a
- * correção da pessoa (o campo corrigido na tela) passa pela mesma régua.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -73,21 +38,12 @@ const Body = z.object({
   motivo: z.string().max(300).optional(),
   /**
    * O valor CORRIGIDO pela pessoa, quando ela corrige em vez de aceitar como
- * está. String, porque é o que um input de formulário devolve — e a conversão
-   * para o tipo do funil é da MESMA régua do nascimento (número, booleano,
-   * lista), nunca do formulário.
+   * está.
    */
   valor: z.string().max(2000).optional(),
 });
 
-/**
- * O valor que vai ser gravado, já na forma do TIPO do funil.
- *
- * Com correção, é a correção passada pela régua. Sem correção, é o valor da
- * proposta passado pela mesma régua. Número do jsonb permanece número: reler
- * 1.234 como texto regional o multiplicava por mil. O padrão do funil de hoje
- * continua sendo cobrado, tanto do valor persistido quanto da correção.
- */
+/** O valor que vai ser gravado, já na forma do TIPO do funil. */
 function valorConfirmado(
   def: CustomFieldDef,
   proposto: unknown,
@@ -106,8 +62,7 @@ function valorConfirmado(
       campo: def.key,
       rotulo: def.label ?? def.key,
       // `RecusaDePadrao` só aceita o par do `padrao`; recusas de forma/lista
-      // sobem como "fora_do_padrao" — a frase que `mensagemDaRecusa` já devolve
-      // ("fora do formato esperado") é honesta para as duas.
+      // sobem como "fora_do_padrao" — a frase que `mensagemDaRecusa` já devolve …
       motivo: veredito.motivo === "padrao_invalido" ? "padrao_invalido" : "fora_do_padrao",
       ...(def.mensagem_padrao ? { mensagemPadrao: def.mensagem_padrao } : {}),
     },
@@ -162,15 +117,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!proposta) return fail("not_found", t("Suggestion not found."), 404, { requestId });
   const p = proposta as PropostaLida;
 
-  // ── O PRAZO, ANTES DE TUDO ────────────────────────────────────────────────
-  //
   // `expires_at` VALE NA DECISÃO (defeito medido no #3415: nada cobrava a
-  // coluna, então proposta vencida continuava decidível — e confirmar uma
-  // leitura de oito dias atrás grava no card um dado que o documento já não
-  // garante). Vencida não se aceita nem se descarta: encerra-se, e é isto que a
-  // pessoa lê. A varredura (`vencePropostasDeCampo`) faz o mesmo em lote; este
-  // ramo é o caso em que a pessoa clica ANTES de a varredura passar, e sem ele
-  // a fila teria um estado que a tela já não mostra e o servidor ainda aceita.
+  // coluna, então proposta vencida continuava decidível — e confirmar uma …
   if (p.status === "pending" && propostaVencida(p, agora)) {
     const { data: encerrada } = await supabase
       .from("lead_field_proposals")
@@ -180,8 +128,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       .select("id")
       .maybeSingle();
     // Se `encerrada` é null, alguém decidiu no mesmo instante: a resposta abaixo
-    // continua valendo neste tique (o prazo já tinha passado), e o registro
-    // fica com a decisão de quem chegou primeiro.
+    // continua valendo neste tique (o prazo já tinha passado), e o registro …
     void encerrada;
     await audit({
       action: "lead.field_rejected",
@@ -232,14 +179,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       resourceId: leadId,
       requestId,
       // ⚠️ SÓ METADADO. O `valor_recusado` que existia aqui era o defeito
-      // medido no #3415: o documento é lido pelo modelo e o valor é o dado do
-      // passageiro (localizador, hotel, apólice) — copiá-lo para o audit criava
-      // uma SEGUNDA fonte permanente de conteúdo pessoal, que a cascata de
-      // anonimização não alcança (audit é append-only e não tem `lead_id`).
-      // O valor continua na linha da proposta (que a cascata redige) e o padrão
-      // de erro da IA se lê por `campo` + `motivo`, que é o que muda o prompt.
-      // `motivo` é texto livre escrito por uma PESSOA e pode citar o dado:
-      // fica em `motivo_recusa` (coluna redigida pela cascata), nunca aqui.
+      // medido no #3415:
       metadata: {
         proposal_id: p.id,
         campo: p.campo,
@@ -251,11 +191,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return ok({ decision: "dismissed", campo: p.campo }, { requestId });
   }
 
-  // ── CONFIRMA ──────────────────────────────────────────────────────────────
-  //
-  // ANTES de decidir a proposta: o valor tem de caber no funil DE HOJE. Se não
-  // caber, ninguém decide nada — a pessoa corrige na tela e confirma de novo, e
-  // a proposta continua viva para ela poder fazer isso.
+  // ANTES de decidir a proposta: o valor tem de caber no funil DE HOJE.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id, pipeline_id")
@@ -277,9 +213,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const def = defs.find((d) => d.key === p.campo);
   if (!def) {
     // O funil MUDOU depois da proposta: o campo saiu do card (ou virou campo do
-    // contato). Gravar seria escrever em chave que a régua de hoje não declara —
-    // e a issue manda propor/gravar SÓ campos do funil. A proposta fica pendente
-    // de propósito: quem decide descartá-la é a pessoa, na mesma tela.
+    // contato).
     return fail(
       "campo_fora_do_funil",
       t("This field is no longer declared in the deal's pipeline — discard the suggestion."),
@@ -338,9 +272,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A GRAVAÇÃO: pela porta que já existe, com o `padrao` (#2730) e a mesclagem
-  // que ela faz. Se a régua de HOJE recusar (o funil mudou entre validar e
-  // gravar), a proposta VOLTA para pending — a pessoa vê o 422 com a razão e
-  // decide corrigir ou descartar; a fila não perde o item por um erro de gravação.
+  // que ela faz.
   try {
     await updateLeadHandler(
       supabase,
@@ -368,13 +300,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceId: leadId,
     requestId,
     // ⚠️ SÓ METADADO — o `valor_gravado` que existia aqui era o defeito do
-    // #3415. O dado pessoal que a IA leu do documento vive na linha da
-    // proposta (redigida pela cascata) e, depois de confirmado, no
-    // `custom_fields` do card (limpo pelo passo 5) — os DOIS lugares que a
-    // cascata alcança. O audit não é um deles: ele é append-only, sem
-    // `lead_id` e sem caminho de limpeza, então uma cópia aqui seria a segunda
-    // fonte PERMANENTE de conteúdo pessoal. Quem confirma já vê o valor na
-    // tela e na atividade `lead_edited` que a porta de edição emite.
+    // #3415.
     metadata: {
       proposal_id: p.id,
       campo: p.campo,

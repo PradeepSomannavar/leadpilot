@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/win
- *
- * Closes a lead as won by moving it to the pipeline's `is_won=true` stage.
- * The DB trigger `fn_crm_lead_close_on_stage` sets status='won' + closed_at (P-02).
- * Idempotent: already-won leads return 200 with the current row.
- *
- * A regra vive em `lib/leads/encerramento.ts`, compartilhada com a capacidade de
- * encerramento da IA (IA 360 · wave 2). Duas implementações fariam a IA e o
- * humano fecharem negócio por critérios diferentes.
- */
+/** POST /api/v1/leads/[id]/win */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -37,8 +27,7 @@ export async function POST(
   if (!authz.ok) return authz.response;
 
   // O MOTIVO DE GANHO (issue #1536): corpo opcional. Body vazio/ausente é o
-  // contrato antigo — ganhar sem motivo continua valendo, salvo quando o funil
-  // liga `settings.won_reason_required` (aí a recusa vem de `encerraDemanda`).
+  // contrato antigo — ganhar sem motivo continua valendo, salvo quando o funil …
   const corpo = await req.json().catch(() => ({}));
   const wonReason =
     typeof (corpo as { won_reason?: unknown }).won_reason === "string"

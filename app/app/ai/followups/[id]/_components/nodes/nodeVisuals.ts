@@ -7,11 +7,7 @@ import { NOS_DA_SUPERFICIE } from "@/lib/followup/validate-publish";
 
 /**
  * Visual identity per node type — shared by the palette (Task 6.2 increment 2)
- * and the custom node cards (increment 3). Each type gets a DISTINCT icon +
- * Sage token pairing (never a bare default React Flow box): trigger=accent
- * (start), wait=info (calm/waiting), condition=warning (branch), ai_classify=
- * solid accent (the "smart" step), action=success (send/go), end=error
- * (terminal — reads as "stop", not literally an error).
+ * and the custom node cards (increment 3).
  */
 export interface NodeVisual {
   type: NodeType;
@@ -27,27 +23,14 @@ export interface NodeVisual {
 
 type RegraDeCondicao = Extract<FlowNode, { type: "condition" }>["config"]["checks"][number];
 
-/**
- * A regra com que o nó de condição nasce, e a que o "+ Condição" acrescenta.
- *
- * Era `passos ≥ 0` — válida no schema e VERDADEIRA PARA TODO LEAD (o contador
- * nasce em zero e só soma). No modo uma-saída-por-regra ela desviava todo mundo
- * e tornava "Nenhuma delas" inalcançável; num OU, fixava o nó em "Sim". E o card
- * a mostrava com cara de regra pronta.
- *
- * Agora nasce INCOMPLETA de propósito: o schema aceita (o rascunho salva), o
- * motor nunca a satisfaz e o publish a recusa até alguém escolher a etapa. Etapa
- * porque é a pergunta mais comum de um funil — e a que o seletor responde sem
- * digitar nada.
- */
+/** A regra com que o nó de condição nasce, e a que o "+ Condição" acrescenta. */
 export function regraEmBranco(): RegraDeCondicao {
   return { field: "lead_stage", op: "eq", value: "" };
 }
 
 /**
  * Nó de mensagem novo: IA, salvo o gatilho de retorno — ali o padrão é texto
- * fixo, porque a saudação de quem voltou não pede o LLM (e duas vozes
- * nasceriam se o default fosse `ai_message` + o turno inbound).
+ * fixo, porque a saudação de quem voltou não pede o LLM (e duas vozes …
  */
 export function configPadraoDaAcao(triggerKind?: string): FlowNode["config"] {
   if (triggerKind === "inbound_after_silence") {
@@ -93,11 +76,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     defaultLabel: "Classify reply",
     defaultConfig: () => ({
       // Em português, e dizendo o CRITÉRIO: estes nomes são a definição inteira
-      // que o modelo recebe para classificar a resposta (`followup-flow-classify`),
-      // e aparecem crus na saída do card, na aresta e no dossiê. "hot"/"cold"
-      // pedia ao dono da loja que adivinhasse o critério — e ao modelo também.
-      // Fora do dicionário de propósito: são DADO do usuário, e uma chave faria
-      // o card traduzir o que o motor compara ao pé da letra.
+      // que o modelo recebe para classificar a resposta (`followup-flow-classify`) …
       classes: ["Interested", "Not interested"],
       grace_timeout_ms: 900_000,
       target: "last_reply",
@@ -166,9 +145,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
     }),
   },
   // #2065 — os dois tipos de ação que a issue pede e que NÃO falam com o
-  // cliente: mover o card no funil e gravar tag. O `defaultConfig` nasce vazio
-  // de propósito (rascunho salva trabalho pela metade); o publish é quem exige
-  // a escolha (`etapa_destino_ausente`, `tag_ausente`).
+  // cliente: mover o card no funil e gravar tag.
   move_lead: {
     type: "move_lead",
     paletteLabel: "Move lead in the pipeline",
@@ -198,12 +175,7 @@ export const NODE_VISUALS: Record<NodeType, NodeVisual> = {
   },
 };
 
-/**
- * A paleta do editor de follow-up: só o que o motor do RELÓGIO executa. Pergunta
- * e Skill são do roteiro de atendimento (#1130) e ficam fora — a mesma lista
- * que o publish cobra (`NOS_DA_SUPERFICIE`), para a tela não oferecer caixa que
- * o publish recusa.
- */
+/** A paleta do editor de follow-up: só o que o motor do RELÓGIO executa. */
 export const NODE_VISUAL_LIST = NOS_DA_SUPERFICIE.followup.map((tipo) => NODE_VISUALS[tipo]);
 
 type ConfigOf<T extends NodeType> = Extract<FlowNode, { type: T }>["config"];
@@ -213,18 +185,12 @@ function minutos(ms: number): string {
   return `${Math.round(ms / 60_000)} min`;
 }
 
-/**
- * One-line summary of a node's config — shown as the card subtitle. Takes the
- * RF node's own `type`/`data.config` pair (not a reconstructed `FlowNode`)
- * because the node components only ever see React Flow's generic shape.
- */
+/** One-line summary of a node's config — shown as the card subtitle. */
 export function describeNodeConfig(
   type: NodeType,
   config: FlowNode["config"],
   // `t` OBRIGATÓRIO. Era opcional com padrão identidade, e foi assim que dois
-  // cards que chegaram por outra branch (repetir e casar resposta) ficaram sem
-  // tradução nenhuma sem o typecheck notar: em português o padrão devolve o
-  // mesmo texto, então o esquecimento só aparecia para quem usa espanhol.
+  // cards que chegaram por outra branch (repetir e casar resposta) ficaram sem …
   t: (texto: string) => string,
 ): string {
   switch (type) {
@@ -243,15 +209,13 @@ export function describeNodeConfig(
     case "condition": {
       const c = config as ConfigOf<"condition">;
       // No modo uma-saída-por-regra o combinador NÃO é consultado (a regra não
-      // vota, ela roteia). Continuar anunciando "E"/"OU" ali seria o card
-      // afirmando uma coisa que o motor ignora — e o usuário acredita no card.
+      // vota, ela roteia).
       if (c.branching === "per_check")
         return `${c.checks.length} ${c.checks.length === 1 ? t("rule · one output per rule") : t("rules · one output per rule")}`;
       return `${c.checks.length} ${c.checks.length === 1 ? t("condition") : t("conditions")} · ${c.combinator === "and" ? t("AND") : t("OR")}`;
     }
     // "grace" é o nome do CAMPO, não palavra nenhuma para quem tem uma loja — e o
-    // formulário do mesmo nó já perguntava "Esperar a resposta por (minutos)".
-    // O card dizia o número com dois nomes na mesma tela.
+    // formulário do mesmo nó já perguntava "Esperar a resposta por (minutos)". …
     case "ai_classify": {
       const c = config as ConfigOf<"ai_classify">;
       return `${c.classes.length} ${c.classes.length === 1 ? t("class · wait") : t("classes · wait")} ${minutos(c.grace_timeout_ms)}`;

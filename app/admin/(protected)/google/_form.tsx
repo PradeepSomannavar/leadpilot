@@ -18,9 +18,7 @@ interface Props {
   readonly clientIdSalvo: string | null;
   /**
    * SE existe segredo gravado — nunca QUAL. Devolver o valor para preencher o
-   * campo o vazaria a cada render, para qualquer XSS, para o payload do RSC e
-   * para o cache do navegador. Mesma disciplina de `hasToken` em
-   * `app/api/v1/channels/official/route.ts`.
+   * campo o vazaria a cada render, para qualquer XSS, para o payload do RSC e …
    */
   readonly temSegredoSalvo: boolean;
   readonly atualizadoEm: string | null;
@@ -43,17 +41,14 @@ export function FormularioDoGoogle({
   const [salvando, iniciar] = useTransition();
 
   // O secret digitado tem caractere que não existe numa chave do Google (aspa,
-  // vírgula, espaço — a marca da colagem errada do JSON de credenciais). Só vale
-  // quando há algo digitado: vazio significa "mantenha o que está gravado". A
-  // cerca é a MESMA do servidor (`clientSecretTemFormato`), para não divergir.
+  // vírgula, espaço — a marca da colagem errada do JSON de credenciais).
   const secretComFormatoRuim = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
 
   const podeSalvar =
     clientId.trim().length >= 10 &&
     !secretComFormatoRuim &&
     // Sem segredo gravado, ele é OBRIGATÓRIO — salvar só o client id deixaria a
-    // instalação com meia credencial, que é indistinguível de nenhuma para o
-    // resolvedor e não diz isso a ninguém.
+    // instalação com meia credencial, que é indistinguível de nenhuma para o …
     (temSegredoSalvo || clientSecret.trim().length >= 10);
 
   return (
@@ -153,8 +148,7 @@ export function FormularioDoGoogle({
                 const r = await updateGoogleOAuth({
                   client_id: clientId.trim(),
                   // Campo vazio = "mantenha o que está gravado". Mandar string
-                  // vazia faria o Zod recusar e a tela culpar quem só queria
-                  // corrigir o id.
+                  // vazia faria o Zod recusar e a tela culpar quem só queria …
                   ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
                 });
                 if (!r.ok) {

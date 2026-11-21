@@ -1,32 +1,4 @@
-/**
- * GET /api/v1/ai/operator-metrics — o papel que organiza o sistema, medido.
- *
- * ═══ AS TRÊS MEDIDAS QUE A SPEC 16 §7 PROMETEU ═══
- *
- * A spec escreveu: *"Métricas que passam a existir: taxa de ação por turno,
- * promessas declaradas vs quitadas, turnos em que o Operador quis agir e não
- * pôde. Se ele parar de agir, alguém vê."* Nenhuma das três existia — o desfecho
- * do papel morria num `log.info` de contêiner, e sem uma linha por execução não
- * havia denominador para calcular nada.
- *
- * Agora existe: `event_log` recebe `agent.operator_turn` a cada execução, e o
- * payload foi escolhido para que cada medida seja uma CONTAGEM, não uma varredura
- * de linhas — por isso `promessa_assumida_por` e `promessa_sem_dono_porque` são
- * escalares no payload em vez de derivados de um array.
- *
- * ═══ "QUITADAS" VIROU "ASSUMIDAS", E A TROCA É DELIBERADA ═══
- *
- * O sistema não sabe se a promessa foi CUMPRIDA — agendar um retorno não é
- * cumprir, e mandar mensagem depois também não. Ele sabe se alguém ficou
- * responsável. Medir "quitadas" seria publicar um número que nenhuma linha apura,
- * que é o mesmo defeito do aviso que dizia "ninguém cumpriu ainda".
- *
- * ═══ CLIENT DE SESSÃO ═══
- *
- * `event_log` tem isolamento por organização, e a RLS faz a tenancy. O filtro
- * explícito por `organization_id` continua no SQL porque um usuário pode
- * pertencer a mais de uma organização — a RLS deixaria passar as duas.
- */
+/** GET /api/v1/ai/operator-metrics — o papel que organiza o sistema, medido. */
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -41,10 +13,7 @@ const DIAS = 30;
 
 /**
  * QUAL agente. O painel que consome isto vive em `/app/ai/agents/[id]` e as
- * frases dele mandam agir sobre AQUELE agente ("marcar abaixo"). Agregar a
- * organização inteira ali aponta ação concreta e errada quando há mais de um
- * agente — que é o desenho normal (lista, roteadores, mapa por funil). Sem o
- * parâmetro a rota segue devolvendo o agregado da organização.
+ * frases dele mandam agir sobre AQUELE agente ("marcar abaixo").
  */
 const querySchema = z.object({ agent_id: z.string().uuid().optional() });
 
@@ -67,9 +36,7 @@ export async function GET(req: Request): Promise<Response> {
   const db = await createClient();
 
   // O agente pedido tem de ser da organização da sessão. O filtro por
-  // `organization_id` abaixo já impede ler turno alheio, mas sem esta conferência
-  // um id de outra organização responderia "zero turnos" — uma afirmação sobre
-  // um agente que esta organização não tem.
+  // `organization_id` abaixo já impede ler turno alheio, mas sem esta conferência …
   if (agenteDaTela !== null) {
     const { data: agente, error } = await db
       .from("ai_agents")
@@ -121,8 +88,7 @@ export async function GET(req: Request): Promise<Response> {
       agiu,
       promessas: { declaradas: comPromessa, assumidas, semDono },
       // "Quis agir e não pôde": o papel rodou, havia promessa, e ele não tinha
-      // nenhuma capacidade marcada. A ação que cabe ao dono é na tela, não no
-      // cliente — por isso este número é separado do "não agiu".
+      // nenhuma capacidade marcada.
       quisAgirENaoPode: semFerramenta,
     });
   } catch (err) {

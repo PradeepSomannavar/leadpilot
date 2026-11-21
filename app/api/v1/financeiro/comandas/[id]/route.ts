@@ -1,16 +1,4 @@
-/**
- * Uma comanda: ler, dar desconto, cancelar.
- *
- * ⚠️ CANCELAR É STATUS, NUNCA DELETE. Uma comanda cancelada continua contando o
- * que aconteceu — quem abriu, quando, e o que chegou a ser lançado nela. É o
- * invariante 1 do módulo, e o schema o sustenta: `sale_items` cascateia por
- * `sale_id`, o que só é seguro porque a comanda não é apagada.
- *
- * ⚠️ COMANDA FINALIZADA NÃO ACEITA DESCONTO. Depois de finalizada ela já virou
- * lançamento no financeiro e, se houver, comissão e ponto de fidelidade. Mudar
- * o desconto ali deixaria os quatro números discordando em silêncio. O caminho
- * de desfazer é o ESTORNO, que faz contra-lançamento.
- */
+/** Uma comanda: ler, dar desconto, cancelar. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -31,8 +19,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
@@ -70,8 +57,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // linha ativa as cinco tabelas não existem e a rota não existe.
   const admin = createAdminClient();
   if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
@@ -120,16 +106,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   // ⚠️ NUNCA espalhe o corpo lido aqui. `lib/audit` grava `metadata` CRU em
-  // `api_audit_log`, sem sanitizador, com retenção de anos — e a cascata de
-  // anonimização da LGPD NÃO alcança essa tabela: nenhum papel tem GRANT de
-  // UPDATE/DELETE nela, nem `service_role`. O que entra fica para sempre, e o
-  // spread carregava `notes`, que é texto livre que a equipe escreve SOBRE A
-  // PESSOA ("cliente reclamou do resultado"). Um titular que peça anonimização
-  // teria a comanda redigida e a frase intacta no audit, fora de alcance.
-  //
-  // O que o audit precisa saber é O QUE MUDOU, não o que foi escrito: campos
-  // derivados respondem "quem alterou a observação da comanda 42?" sem gravar
-  // a observação. Este é o padrão que o POST de abertura já segue.
+  // `api_audit_log`, sem sanitizador, com retenção de anos — e a cascata de …
   await audit({
     action: lido.data.cancel ? "comanda.cancelada" : "comanda.alterada",
     resourceType: "sale",

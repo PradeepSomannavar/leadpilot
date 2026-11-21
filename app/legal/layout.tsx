@@ -6,18 +6,10 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * Container de leitura longa.
- *
- * Não usa o grupo `app/(public)/`: aquele layout é um cartão centrado de 384px,
- * desenhado para o formulário de login, e espremeria um documento inteiro numa
- * coluna de cartão. Aqui a medida é de texto corrido.
- */
+/** Container de leitura longa. */
 export default async function LegalLayout({ children }: { children: React.ReactNode }) {
   // O nome da marca vem do resolvedor de SAÍDA (`marcaDaSaida`: banco acima do
-  // `.env`, e nunca lança) — nunca de `branding()`, que só lê o `.env`. Quem
-  // gravou a marca pela tela (Administração › Marca) tem de ver o nome dele na
-  // política de privacidade e nos termos, não a semente da instalação (#2511).
+  // `.env`, e nunca lança) — nunca de `branding()`, que só lê o `.env`.
   const marca = await marcaDaSaida(null);
   // Fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
   // resolve o idioma direto, como as páginas filhas (`privacy`/`terms`).

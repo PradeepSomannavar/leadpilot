@@ -9,15 +9,7 @@ import { editLeadTagConfigSchema } from "@/lib/followup/graph-schema";
 
 import type { ConfigOf } from "./shared";
 
-/**
- * O nó `edit_lead_tag` (#2065) — as tags que a caixa grava no lead.
- *
- * O texto digitado fica NO CAMPO (vírgula no fim não some enquanto a pessoa
- * escreve) e o config só recebe o que passou no `editLeadTagConfigSchema` — os
- * MESMOS limites da ação `add_tag` (até 10 tags de até 60 caracteres). O merge
- * é idempotente e vem de lá: tag que o lead já tem não duplica, e nada é
- * apagado.
- */
+/** O nó `edit_lead_tag` (#2065) — as tags que a caixa grava no lead. */
 export function EditLeadTagForm({
   config,
   onChange,

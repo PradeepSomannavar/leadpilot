@@ -16,23 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 
-/**
- * TABELAS DE VALORES DE NEGOCIAÇÃO — listar e criar (issue #4612, fatia 1).
- *
- * A tabela é o cabeçalho: um nome e a organização. Os procedimentos (código,
- * descrição, valor de partida e valor limite) vivem em `tabela_de_valores_itens`
- * e entram pela importação de planilha, em `[id]/importar`.
- *
- * ─── Por que a criação é rota separada da importação ─────────────────────
- *
- * Importar exige um destino: um `tabela_id` que já existe e é da organização.
- * Criar a tabela junto com o primeiro upload faria "confirmei a prévia" e "criei
- * uma tabela" serem o mesmo clique — e uma prévia recusada deixaria tabela
- * vazia para trás. Aqui a ordem é explícita: cria a tabela, importa, confere.
- *
- * Escrita só para `admin` da organização; leitura para `viewer`. A organização
- * vem SEMPRE da autenticação — nada do corpo vira `organization_id`.
- */
+/** TABELAS DE VALORES DE NEGOCIAÇÃO — listar e criar (issue #4612, fatia 1). */
 const criarSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   descricao: z.string().trim().max(500).nullish(),
@@ -67,9 +51,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (teto) return teto;
   const t = (texto: string) => traduzir(texto, authz.idioma ?? "en");
   // Como na importação de prospecção: criar tabela de valores é operação de
-  // tela. O `proxy.ts` já recusa o Bearer antes daqui (a rota não está em
-  // `PUBLIC_PATHS`); esta linha deixa a intenção escrita no handler e cobre o
-  // dia em que alguém abrir a porta sem lembrar do resto.
+  // tela.
   if (authz.via === "token")
     return fail("forbidden", t("Creating a price table requires the screen."), 403, {
       requestId,

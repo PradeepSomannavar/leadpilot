@@ -11,30 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { EntradaDaOuvidoria } from "./_entrada";
 import { TabelaDeManifestacoes } from "./_tabela";
 
-/**
- * A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações.
- *
- * ─── Quem entra ────────────────────────────────────────────────────────────
- *
- * `acessoDaOuvidoria()` — a mesma barreira da leitura da fatia 1. Abaixo de
- * `admin`, em sessão de acompanhamento ou sem organização, a página REDIRECIONA
- * em vez de renderizar uma lista vazia: lista vazia diria "a empresa não tem
- * manifestação", que é uma frase diferente de "você não pode ver". É a diferença
- * entre um zero honesto e um zero que mente.
- *
- * ─── Por que a página chama a ACTION, e não o banco ────────────────────────
- *
- * Porque a régua de papel precisa ser uma só. A action
- * (`app/actions/ouvidoria/listar-manifestacoes.ts`) barra e lê; a página só
- * traduz o resultado em tela. Assim o teste que fixa "papel sem permissão não vê
- * a lista" mede a regra, e não uma segunda cópia dela escrita aqui.
- *
- * ─── O filtro vem da URL ───────────────────────────────────────────────────
- *
- * `?status=` e `?pagina=`. Os dois são normalizados antes de virar consulta
- * (`lib/ouvidoria/tela.ts`): status desconhecido cai em "todas", página inválida
- * cai em 1, e o tamanho da página não é parâmetro.
- */
+/** A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 

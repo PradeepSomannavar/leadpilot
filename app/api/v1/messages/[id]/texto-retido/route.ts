@@ -1,40 +1,6 @@
 /**
  * POST /api/v1/messages/[id]/texto-retido — revelar o texto de uma mensagem
  * que o CONTATO apagou (#4500).
- *
- * ═══ Por que esta porta existe, separada da conversa ═══════════════════════
- *
- * O corpo de uma apagada pelo contato NÃO sai mais no carregamento da thread
- * (`mascararTextoRetido`, `lib/messaging/texto-retido.ts`). Revelar é uma
- * decisão de ACESSO, com perfil autorizado por organização e trilha de cada
- * clique — então tem rota própria, e o clique do botão é o que a aciona.
- *
- * ═══ A ordem das cercas, e por que ela importa ═════════════════════════════
- *
- *   1. `requireRole("viewer")` — o piso é o MENOR papel humano, porque quem
- *      decide quais perfis revelam é a lista da organização (passo 2), e
- *      "Somente leitura" é um perfil que a tela deixa marcar. Um piso maior
- *      tornaria essa marca letra morta e calaria a trilha do clique negado.
- *      Quem não vê a conversa não chega ao texto pela RLS do client de sessão
- *      (a linha não vem e a resposta é o 409 mudo).
- *   2. Ler `organizations.settings` e conferir o PERFIL autorizado. Nega antes
- *      de qualquer leitura de conteúdo. O 403 não carrega texto — nem no corpo,
- *      nem em mensagem de erro.
- *   3. Ler a linha por id **e** `organization_id` da org ativa. Mensagem de
- *      outro tenant simplesmente não existe para esta rota (o mesmo 409 mudo
- *      de "indisponível" — não se revela existência alheia).
- *   4. Só então buscar o CORPO, numa segunda consulta. Antes da permissão, o
- *      conteúdo não é lido do banco: o que não é lido não vaza por log, por
- *      mensagem de erro nem por stack trace.
- *
- * ═══ Auditoria ════════════════════════════════════════════════════════════
- *
- * TODO clique vira linha — revelado, NEGADO e indisponível. O metadata leva
- * usuário (actor), organização, conversa, mensagem, perfil e resultado; e
- * **nunca** o conteúdo: `api_audit_log` é append-only com retenção de 5 anos e
- * não alcança a cascata de anonimização da LGPD. Copiar o texto para lá seria
- * criar dado pessoal fora do alcance do titular — a mesma doutrina de
- * `message.edited` / `message.revoked`.
  */
 import { randomUUID } from "node:crypto";
 
@@ -74,9 +40,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id: messageId } = await ctx.params;
 
   // Cerca de EFEITO do acompanhamento administrativo: revelar é escrita de
-  // trilha (e entrega conteúdo), então `support_readonly` não passa daqui — a
-  // guarda é chamada antes de qualquer leitura de conteúdo. Ela não substitui o
-  // `requireRole` abaixo nem o perfil autorizado por organização.
+  // trilha (e entrega conteúdo), então `support_readonly` não passa daqui — a …
   const support = await requireSupportWrite();
   if (support) return support;
 
@@ -88,9 +52,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const supabase = await createClient();
 
   // A linha SEM o corpo: id, conversa e estado bastam para decidir e para
-  // auditar. Filtrar por `organization_id` aqui é a porta do isolamento — o
-  // client de sessão já tem RLS, mas esta rota também é chamada por quem lê com
-  // service role em outros caminhos, e a cerca não pode depender do chamador.
+  // auditar.
   const { data: linha, error: erroDaLinha } = await supabase
     .from("messages")
     .select("id, conversation_id, direction, revoked_at")
@@ -142,9 +104,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  // 2º cercado: a mensagem precisa ser uma apagada PELO CONTATO. Apagada pelo
-  // atendente continua visível pela régua do balão (não é conteúdo retido), e
-  // mensagem viva não tem o que revelar por aqui.
+  // 2º cercado: a mensagem precisa ser uma apagada PELO CONTATO.
   if (!linha || linha.direction !== "inbound" || !linha.revoked_at) {
     await auditar("indisponivel");
     return fail("texto_indisponivel", t("Text not available."), 409, { requestId });

@@ -1,29 +1,4 @@
-/**
- * POST /api/v1/contacts/import/agenda — o "Sincronizar agenda do celular" (#2736).
- *
- * Body: `{ channel_session_id: uuid, offset?: number }` — o número pareado cuja
- * agenda será lida, e de QUAL LINHA da agenda este clique começa. O `offset` é
- * o `proximo_offset` que o clique anterior devolveu: a rota não inventa nem
- * guarda cursor, ela só repassa (a agenda é lida em passadas de 1.000 linhas, e
- * até 500 contatos criados por passada — sem o cursor o segundo clique relia as
- * mesmas mil linhas e o milésimo virava o fim da agenda). A organização vem da
- * sessão autenticada, nunca do body (mesma régua de toda a família `/api/v1`).
- *
- * A escrita de contato é a do webhook (`fn_upsert_wa_contact`, em
- * `lib/contacts/agenda-do-celular.ts`); o que esta rota decide é só quem PODE
- * pedir (agent+, igual ao import de planilha) e o que é recusado ANTES de falar
- * com o aparelho — sessão de outro tenant, canal sem método de agenda ou número
- * desconectado não custam uma chamada ao transporte para virarem 500.
- *
- * ─── Falar com o canal sem nomear provider nenhum ───────────────────────────
- *
- * As duas peças do seam, uma por fronteira: a COLUNA do identificador da
- * sessão vem de `CHANNEL_SESSION_REF_COLUMNS` e é lida por `resolveSessionRef`
- * (a string do `select` não é escrita aqui), e quem TEM agenda é quem
- * implementa `listPhonebook` no adapter — testar a presença do método é a
- * pergunta certa; um `provider === ...` seria exatamente o que o
- * `scripts/lint-channels.ts` reprovou.
- */
+/** POST /api/v1/contacts/import/agenda — o "Sincronizar agenda do celular" (#2736). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -53,25 +28,12 @@ const corpoSchema = z.object({
   channel_session_id: z.string().uuid(),
   /**
    * O `proximo_offset` do clique anterior. Ausente = primeiro clique (zero).
-   * Teto alto de propósito: o offset é uma linha de uma agenda de celular, não
-   * uma página de listagem — quem pedir 10^9 recebe a página vazia e o resumo
-   * fecha em `truncado: false`, sem varredura nenhuma.
+   * Teto alto de propósito:
    */
   offset: z.number().int().min(0).max(100_000_000).default(0),
 });
 
-/**
- * O QUE CADA MOTIVO DE FALHA DIZ AO OPERADOR (#4102).
- *
- * A frase é a parte visível do diagnóstico, e é por isso que ela muda por
- * motivo: um 400 em `contacts/all` significa store desligado e só destrava
- * ligando a opção (dizer "não respondeu" mandava a pessoa conferir uma conexão
- * que estava boa — o dano do relato); um timeout de verdade pede olhar a
- * conexão; um 5xx é do servidor do canal e pede esperar; 401/403 é sessão
- * inválida e pede reconectar.
- *
- * O status do provedor NUNCA aparece na frase — ele fica no log, com `causa`.
- */
+/** O QUE CADA MOTIVO DE FALHA DIZ AO OPERADOR (#4102). */
 const RESPOSTA_POR_MOTIVO: Record<MotivoDaFalhaDaAgenda, { status: number; code: string; mensagem: string }> = {
   acervo_desligado: {
     status: 409,
@@ -136,10 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Só quem implementa `listPhonebook` tem uma agenda do aparelho para ler —
-  // e o adapter LANÇA para provider que esta imagem ainda não conhece (falhar
-  // fechado é o certo aqui): os dois desfechos são o MESMO 409, porque a
-  // pergunta é a mesma ("este número tem agenda?") e a resposta não é da conta
-  // de quem pediu.
+  // e o adapter LANÇA para provider que esta imagem ainda não conhece (falhar …
   const adapter = (() => {
     try {
       return getAdapter((canal.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
@@ -187,15 +146,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
     return ok(resumo, { requestId });
   } catch (err) {
-    // A leitura pode falhar por motivos que NÃO são a mesma coisa: store da
-    // sessão desligado (400 — pede ligar uma opção), sessão inválida (401/403),
-    // servidor do canal (5xx), relógio/rede (timeout) ou o que não se sabe.
-    // Cada um tem a sua frase; antes, todos viravam "o WhatsApp não respondeu",
-    // e quem estava conectado ia conferir uma conexão que estava boa (#4102).
+    // A leitura pode falhar por motivos que NÃO são a mesma coisa:
     const falha = classificarFalhaDaAgenda(err);
     // A causa técnica — o status que o transporte devolveu (`contacts_all_400`)
-    // — fica AQUI, para diagnóstico: a tela mostra o motivo em português, o log
-    // guarda o que o transporte respondeu.
+    // — fica AQUI, para diagnóstico:
     logger.warn("sync-agenda: a leitura da agenda falhou", {
       requestId,
       motivo: falha.motivo,

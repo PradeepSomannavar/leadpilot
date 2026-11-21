@@ -1,10 +1,6 @@
 /**
  * POST /api/v1/admin/tenants/[id]/assinatura/prazo — "Dar prazo até DD/MM"
  * (spec da cobrança do revendedor §7g, D-6).
- *
- * Grava `prazo_extra_ate` (a régua não suspende antes dele) e, se a empresa está
- * suspensa por cobrança, reativa na hora. O máximo é 60 dias; data passada ou
- * além disso → 422. Empresa sem assinatura é isenta: não há o que prorrogar → 404.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";

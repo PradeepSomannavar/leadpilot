@@ -1,13 +1,4 @@
-/**
- * GET    /api/v1/cadencias/:id — a cadência, com passos e configuração.
- * PATCH  /api/v1/cadencias/:id — edita nome/configuração/passos, OU muda o
- *        status (rascunho → ativa → pausada → ativa...). As duas coisas nunca
- *        vêm juntas: mudar passos enquanto ativa faria o worker (quando
- *        existir) ler uma árvore diferente da que a inscrição em andamento
- *        viu — por isso conteúdo só edita fora de `ativa` (a tela já avisa:
- *        "pause primeiro").
- * DELETE /api/v1/cadencias/:id — só fora de `ativa`, mesmo motivo.
- */
+/** GET /api/v1/cadencias/:id — a cadência, com passos e configuração. */
 import { problemasParaAtivar } from "@/lib/cadencias/ativacao";
 import type { Cadencia } from "@/lib/cadencias/tipos";
 import { randomUUID } from "node:crypto";

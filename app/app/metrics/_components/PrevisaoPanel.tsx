@@ -5,23 +5,7 @@ import { usePrevisaoFunil } from "@/hooks/metrics/usePrevisaoFunil";
 import { formatValorDoNegocio } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-/**
- * Painel "Previsão" de `/app/metrics` (issue #1535) — mês × moeda.
- *
- * Três regras de honestidade que a apresentação não pode quebrar:
- *
- * 1. **Moeda diferente não soma.** Cada moeda tem a sua coluna de saldo; não
- *    existe total único na tela, porque não existe na regra
- *    (`lib/leads/previsao.ts`).
- * 2. **"Sem data" e "sem probabilidade" aparecem.** São o que falta calibrar,
- *    não zero: somá-los em silêncio faria a promessa sumir com o valor que não
- *    foi contado.
- * 3. **As duas parcelas nunca são somadas (#3602).** O valor ÚNICO (setup,
- *    implantação, matrícula) e a RECORRÊNCIA NOVA (a mensalidade) têm colunas
- *    próprias, com o mesmo par ponderado/bruto, e nenhuma célula mostra a soma
- *    das duas: elas entram em meses diferentes do caixa. Recorrência que não é
- *    mensal não vira número mensal — aparece à parte, com o valor real.
- */
+/** Painel "Previsão" de `/app/metrics` (issue #1535) — mês × moeda. */
 export function PrevisaoPanel() {
   const t = useT();
   const { data, isLoading, isError } = usePrevisaoFunil();

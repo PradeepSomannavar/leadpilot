@@ -2,37 +2,6 @@
 /**
  * O painel do papel SEGURANÇA (spec 16 §3.3 e §6) — o terceiro papel, que existia
  * no motor e não existia na tela.
- *
- * ═══ O DEFEITO QUE ISTO FECHA ═══
- *
- * A cadeia de dez conferências roda desde sempre e é boa: veto instrutivo, trace
- * por linha, custo zero nas determinísticas. Mas o dono do negócio **não sabia
- * que ela existia**. A própria spec 16 §3.3 escreveu que o que faltava ao
- * terceiro papel era *superfície* — e o épico foi entregue com dois papéis na
- * tela e o terceiro como um `<details>` que só aparece depois de rodar um teste.
- *
- * Mecanismo invisível que funciona é pior do que não existir: quando barra, a
- * pessoa não sabe o que barrou; quando falha, falha sem culpado. É o anti-exemplo
- * literal do invariante 6 da doutrina.
- *
- * ═══ POR QUE NÃO HÁ NENHUM INTERRUPTOR AQUI ═══
- *
- * Nove das dez não se desligam, e isso é decisão de produto, não rigidez: um
- * botão que queima o número do cliente, ou que escreve para quem pediu para
- * parar, não é preferência — é sabotagem do negócio dele, e **oferecer** o
- * controle já ensina que é opcional. Onde não há escolha, a tela diz por quê em
- * uma linha; onde há (as duas que custam uma consulta ao modelo), ela diz o custo
- * e de onde a decisão vem hoje.
- *
- * As duas configuráveis TÊM interruptor, e ele só existe porque o motor passou a
- * ler a escolha por organização (`org_guardrail_layers`, migration 0142) nos três
- * pontos onde as camadas são consumidas. A ordem importou: enquanto o motor lia
- * só o `.env`, um interruptor aqui seria a tela gravando o que o código ignora —
- * o defeito de "controle decorativo", que é pior que controle ausente.
- *
- * E há TRÊS estados, não dois. Sem escolha da organização vale o padrão do
- * servidor, e a tela diz isso em vez de mostrar um interruptor desligado para
- * quem tem a camada ligada por fora.
  */
 import * as React from "react";
 
@@ -71,9 +40,7 @@ function Conferencia({
 }) {
   const t = useT();
   // Prefixo próprio para o ITEM: os controles dentro dele têm testid começando em
-  // `conferencia-`, e contar por esse prefixo misturava os dois — a contagem
-  // mudava a cada elemento novo. O teste de tela pegou isso quando o interruptor
-  // entrou.
+  // `conferencia-`, e contar por esse prefixo misturava os dois — a contagem …
   return (
     <li data-testid={`item-conferencia-${c.nome}`} className="flex gap-3 py-3">
       <span
@@ -144,10 +111,7 @@ export function PainelDeSeguranca() {
   const porNome = new Map((camadas.data?.camadas ?? []).map((c) => [c.layer as string, c]));
   const podeEditar = camadas.data?.podeEditar ?? false;
   // `camada` — a chave de `org_guardrail_layers` — e NÃO `nome`, que é o
-  // identificador de tela. O interruptor mandava `c.nome` ("jailbreak_detect"),
-  // a rota valida contra o enum de camadas ("jailbreak"), e ligar qualquer uma
-  // das duas devolvia 422 em toda instalação. O `as` de antes escondia isso do
-  // typecheck; sem ele, trocar de campo vira erro de compilação.
+  // identificador de tela.
   const props = (camada: ConferenciaDeSaida["camada"]) => ({
     estado: camada === null ? undefined : porNome.get(camada),
     podeEditar,

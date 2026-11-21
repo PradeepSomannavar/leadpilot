@@ -30,8 +30,7 @@ interface ModeloDisponivel {
 
 /**
  * O seletor mostra só os modelos não ocultos — MAS sempre inclui o modelo
- * atual do documento, marcado " (desligado)" quando estiver oculto. Sem
- * isto, o `<select>` controlado exibiria outra opção sem aviso.
+ * atual do documento, marcado " (desligado)" quando estiver oculto.
  */
 function opcoesVisiveis(
   modelos: ModeloDisponivel[] | null,
@@ -77,12 +76,7 @@ export interface DocumentoCanvasProps {
   emRascunho?: boolean;
   /** O editor incrementa quando salva algo que muda o documento (prazo, itens). */
   versao?: number;
-  /**
-   * Chamado depois que o PATCH de `/modelo` volta bem — com o slug confirmado.
-   * É o que o editor usa para liberar "Enviar ao cliente" sem recarregar a
-   * página: a rota de envio recusa proposta sem modelo, e a tela não pode
-   * continuar mostrando a proposta como se não tivesse.
-   */
+  /** Chamado depois que o PATCH de `/modelo` volta bem — com o slug confirmado. */
   onModeloConfirmado?: (slug: string) => void;
 }
 

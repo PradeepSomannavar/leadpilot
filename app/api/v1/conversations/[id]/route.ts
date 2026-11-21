@@ -27,27 +27,6 @@ interface RouteCtx {
 /**
  * O `[id]` da rota é INPUT EXTERNO — tanto quanto um body — e por isso passa por
  * Zod antes de virar consulta (doutrina: "Zod valida todo input externo").
- *
- * Sem isto, `/api/v1/conversations/undefined` chegava ao `.eq("id", …)` de uma
- * coluna `uuid`, o Postgres devolvia `22P02` (*invalid input syntax*), e o
- * handler traduzia QUALQUER erro de banco para **500**. Dois estragos:
- *
- *  - um 500 evitável no log do servidor, de um id que nunca teve chance;
- *  - a tela ficava MUDA. `InboxLayout` só acende "Conversa não encontrada ou
- *    fora do seu acesso" quando o erro é 404 (`isNotFound` é `status === 404`),
- *    então o usuário via uma conversa vazia — indistinguível de uma conversa
- *    sem mensagens. Issue #1367.
- *
- * **DEPOIS da autorização, nunca antes.** `rbac-matrix.test.ts` pegou a versão
- * anterior deste conserto: com a guarda no topo, um `viewer` mandando `PATCH`
- * com id malformado recebia 404 em vez de 403. Quem não pode escrever não pode
- * nem chegar à pergunta sobre o id — e o mesmo `agenda/agendamentos/[id]` que
- * serve de precedente aqui valida o uuid DEPOIS do `requireRole`.
- *
- * **404 e não 422**, e o precedente é da casa: `agenda/agendamentos/[id]`
- * responde `fail("not_found", …, 404)` para id malformado. Num GET por id, "não
- * é um uuid" e "não existe" são a mesma resposta para quem pergunta — e devolver
- * 422 aqui só trocaria o 500 por outro código que a tela também não trata.
  */
 function idInvalido(id: string): boolean {
   return !z.uuid().safeParse(id).success;

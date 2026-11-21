@@ -89,19 +89,6 @@ export interface PipelineRow {
 /**
  * Os tipos de campo que esta tela oferece — DERIVADOS do schema, nunca
  * reescritos à mão.
- *
- * Quando a lista era digitada aqui, ela encolheu sem ninguém ver: `multiselect`
- * existia em `customFieldSchema`, era gravado pela API e aparecia no dossiê
- * (`components/contacts/CustomFieldsEditor.tsx`), mas faltava nesta lista. O
- * efeito para quem abria a tela era um campo que parecia corrompido — o
- * `<Select>` recebia `value="multiselect"`, nenhum `SelectItem` casava, e o
- * seletor ficava EM BRANCO. Pior: as opções do campo só apareciam para
- * `select`, então um multiselect ficava sem como ser editado, e a saída óbvia
- * (escolher um tipo para "consertar" o branco) transformava a escolha múltipla
- * em escolha única.
- *
- * Derivar do schema faz a divergência deixar de ser possível: tipo novo lá
- * nasce oferecido aqui.
  */
 export const TIPOS_DE_CAMPO = customFieldSchema.shape.type.options;
 
@@ -110,20 +97,7 @@ export function tipoTemOpcoes(tipo: CustomFieldDef["type"]): boolean {
   return tipo === "select" || tipo === "multiselect" || tipo === "searchable_select";
 }
 
-/**
- * MOVE UM CAMPO DE LUGAR (#4043) — a única conta que o arrasto e as setas fazem.
- *
- * A ordem dos campos É a ordem do array `settings.fields`: o card, o dossiê e o
- * formulário de novo negócio desenham nessa sequência, e `handleSave` regrava a
- * lista inteira. Por isso reordenar não encosta em chave, rótulo nem em valor
- * gravado — `crm_leads.custom_fields` é lido POR CHAVE (issue #4043, item 3).
- *
- * Índice fora da lista devolve a MESMA lista, não uma cópia nem um recorte: o
- * `slice`/`splice` de uma posição inválida apagaria justamente o campo que a
- * pessoa está tentando mover, e o save seguiria adiante com o array truncado.
- * Uma função pura com essa guarda é o que os dois caminhos (arrastar e os
- * botões de teclado) compartilham — régua escrita duas vezes divergiria.
- */
+/** MOVE UM CAMPO DE LUGAR (#4043) — a única conta que o arrasto e as setas fazem. */
 export function moverCampo(
   campos: CustomFieldDef[],
   de: number,
@@ -139,25 +113,14 @@ export function moverCampo(
   return next;
 }
 
-/**
- * Uma etapa do funil, do jeito que o editor de `obrigatorio_em` precisa ler.
- *
- * `is_archived` entra porque a lista É COMPLETA de propósito: descartar a etapa
- * arquivada na leitura apagaria silenciosamente a marca que alguém já fez — o
- * save regrava `fields` inteiro, então o que não aparece na tela some do
- * settings. Arquivada fica visível e marcada; ela não recebe card novo, mas
- * também não é apagada por baixo de quem a marcou.
- */
+/** Uma etapa do funil, do jeito que o editor de `obrigatorio_em` precisa ler. */
 export interface EtapaDoFunil {
   id: string;
   name: string;
   is_archived: boolean;
   /**
    * Etapa de fechamento. Opcional porque o editor de `obrigatorio_em` (#1536)
-   * não distingue fechamento de abertura — ele mostra TODAS as etapas, e a
-   * marca que alguém já fez não pode sumir por causa de um filtro. Quem
-   * ESCOLHE a etapa de entrada do Inbox (#3011) filtra por eles: card não
-   * nasce em "Ganho". A página sempre manda os dois.
+   * não distingue fechamento de abertura — ele mostra TODAS as etapas, e a …
    */
   is_won?: boolean;
   is_lost?: boolean;
@@ -166,35 +129,18 @@ export interface EtapaDoFunil {
 /**
  * O item do seletor da entrada do Inbox que significa "a primeira etapa do
  * funil" — o comportamento de sempre, e o valor que DESLIGA o ajuste (#3011).
- *
- * Radix recusa `value=""` em `<SelectItem>`, e "não quero escolher etapa" precisa
- * ser um item como os outros — não um placeholder que some quando a pessoa
- * escolhe algo.
  */
 export const ENTRADA_DO_INBOX_PADRAO = "__primeira_etapa__";
 
 /**
  * As etapas que PODEM receber a conversa nova (#3011): abertas, e nem ganho nem
  * perdido.
- *
- * É a mesma lista que `etapaDeEntrada` consulta no banco antes de aceitar a
- * etapa declarada. Oferecer uma etapa que a gravação recusaria faria a tela
- * prometer uma escolha que o fallback desfaz em silêncio — o defeito que este
- * controle existe para acabar.
  */
 export function etapasQueRecebemConversa(etapas: EtapaDoFunil[]): EtapaDoFunil[] {
   return etapas.filter((e) => !e.is_archived && e.is_won !== true && e.is_lost !== true);
 }
 
-/**
- * A regra `obrigatorio_em` normalizada — NADA MARCADO É AUSÊNCIA, não `{}`.
- *
- * `undefined` e `{}` significam a mesma coisa para `validaCamposExigidos`, mas
- * só o primeiro deixa o settings do funil idêntico ao de antes do #1536: gravar
- * `{ etapas: [], ao_ganhar: false, ao_perder: false }` encheria todo campo de
- * uma chave morta e faria o critério de aceite nº 3 ("sem `obrigatorio_em` o
- * comportamento é o de antes") depender de olhar para dentro do objeto.
- */
+/** A regra `obrigatorio_em` normalizada — NADA MARCADO É AUSÊNCIA, não `{}`. */
 export function normalizaObrigatorioEm(
   regra: CustomFieldDef["obrigatorio_em"],
 ): CustomFieldDef["obrigatorio_em"] {
@@ -230,12 +176,7 @@ export function comGatilho(
   return normalizaObrigatorioEm({ ...regra, [gatilho]: marcado });
 }
 
-/**
- * Valor do `<Select>` que significa "sem condição" (issue #2728).
- *
- * Radix recusa `value=""` em `<SelectItem>`, e "mostrar sempre" precisa ser um
- * item da lista — não um placeholder que some assim que a pessoa escolhe.
- */
+/** Valor do `<Select>` que significa "sem condição" (issue #2728). */
 export const SEM_CONDICAO = "__sem_condicao__";
 
 /** O `<Select>` de valor também precisa de item para "ainda não escolhi". */
@@ -243,9 +184,7 @@ export const SEM_VALOR_DA_CONDICAO = "__sem_valor_da_condicao__";
 
 /**
  * O operador de UMA condição, resolvendo as DUAS formas em que ela pode estar
- * gravada: a da issue (`{campo, contem: "Outro"}`) e a par que o editor escreve
- * (`{campo, operador, valor}`). Sem condição, o padrão é `igual` — é o que o
- * seletor mostra antes de a pessoa montar a regra.
+ * gravada: a da issue (`{campo, contem:
  */
 export function operadorDaCondicao(condicao: CondicaoDeMostra | undefined): OperadorDeMostra {
   if (condicao?.operador) return condicao.operador;
@@ -254,8 +193,7 @@ export function operadorDaCondicao(condicao: CondicaoDeMostra | undefined): Oper
 
 /**
  * O valor de UMA condição como TEXTO: é o que o input devolve, é o que a pessoa
- * digita, e é o que `campoVisivel` compara (`"2"` e `2` casam na régua de
- * número lá).
+ * digita, e é o que `campoVisivel` compara (`"2"` e `2` casam na régua de …
  */
 export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string {
   const valor =
@@ -266,12 +204,6 @@ export function valorDaCondicao(condicao: CondicaoDeMostra | undefined): string 
 /**
  * Monta UMA condição de volta na forma GRAVÁVEL — a que `mostrarQuandoSchema`
  * valida.
- *
- * Sem campo não há condição (a pessoa limpou o seletor, ou escolheu "Sempre
- * mostrar", que na lista de condições REMOVE a linha). Com campo mas sem valor,
- * a condição fica MEIO montada na tela — é o estado de quem está digitando — e
- * `normalizaMostrarQuando` a descarta no save, do mesmo jeito que
- * `obrigatorio_em` sem nenhuma marca é ausência.
  */
 export function escreveMostrarQuando(
   condicao: CondicaoDeMostra | undefined,
@@ -296,8 +228,7 @@ export function escreveMostrarQuando(
 
 /**
  * Monta o que se GRAVA a partir das linhas da tela (#4041): nenhuma condição é
- * ausência, UMA volta a ser a condição única de sempre (o formato do JSON
- * antigo, e o que esconde o seletor de modo) e duas ou mais viram a lista.
+ * ausência, UMA volta a ser a condição única de sempre (o formato do JSON …
  */
 export function montaMostrarQuando(
   condicoes: CondicaoDeMostra[],
@@ -317,8 +248,7 @@ export function escreveCondicaoNoIndice(
   const condicoes = condicoesDeclaradas(bruta);
   const atual: CondicaoDeMostra = condicoes[indice] ?? { campo: "" };
   // `escreveMostrarQuando` devolve `undefined` para campo em branco (é a
-  // regra da condição única); numa LISTA a linha em branco continua na tela,
-  // porque é o estado de quem acabou de clicar em "+ condição".
+  // regra da condição única);
   condicoes[indice] =
     escreveMostrarQuando(atual, mudanca) ?? {
       campo: (mudanca.campo ?? atual.campo ?? "").trim(),
@@ -359,15 +289,7 @@ export function escreveModoMostrarQuando(
 
 /**
  * A condição só grava quando está COMPLETA — o espelho exato de
- * `normalizaObrigatorioEm`: meio montada é ausência, e não um save que recusa a
- * tela inteira com a mensagem de um campo que a pessoa nem terminou de
- * configurar.
- *
- * Com MAIS de uma condição (#4041) a peneira é por LINHA: a linha meio
- * preenchida sai, as completas ficam. Derrubar a lista inteira por causa de uma
- * linha deixaria duas condições prontas sem efeito, sem a pessoa entender por
- * quê. Condição já válida volta INTACTA — é o que mantém o JSON antigo byte a
- * byte no save de um funil que ninguém mexeu.
+ * `normalizaObrigatorioEm`:
  */
 export function normalizaMostrarQuando(
   condicao: MostrarQuando | undefined,
@@ -382,8 +304,7 @@ export function normalizaMostrarQuando(
 
 /**
  * Os RÓTULOS cadastrados (issue #1537): `lost_reasons` aceita texto puro E
- * `{ label, categoria }`, e esta caixa é sempre rótulo — o objeto é guardado
- * aqui embaixo, na hora de salvar.
+ * `{ label, categoria }`, e esta caixa é sempre rótulo — o objeto é guardado …
  */
 function readLostReasons(settings: Record<string, unknown> | null): string[] {
   if (!settings) return [];
@@ -424,51 +345,24 @@ export function PipelinesClient({
   pipelines: PipelineRow[];
   /**
    * As etapas de cada funil por id de funil — o que o editor de `obrigatorio_em`
-   * oferece como "exigir ao entrar aqui". Opcional só para os testes que não
-   * exercitam esta regra; a página sempre manda.
+   * oferece como "exigir ao entrar aqui".
    */
   etapas?: Record<string, EtapaDoFunil[]>;
   /** Vocabulário/custom fields são admin (a server action recusa o resto). */
   podeEditarConfig: boolean;
   /**
    * O módulo `financeiro` está instalado (#1907)? Sem ele não existe comanda, e o
-   * interruptor "abrir comanda ao ganhar" some. Ausente = desligado (falha
-   * fechada); a página sempre manda.
+   * interruptor "abrir comanda ao ganhar" some.
    */
   comandaDisponivel?: boolean;
 }) {
   const t = useT();
-  /**
-   * ⚠️ UM FUNIL ABERTO POR VEZ (#4083) — o estado mora na LISTA, não no card.
-   *
-   * Com ~10 funis a tela virava um rolo: cada card traz todas as etapas editáveis
-   * e o mapeamento do assistente abertos ao mesmo tempo. O pedido veio da
-   * comunidade, e o modelo citado é o próprio botão desta tela («Editar
-   * vocabulário e campos deste funil»), que já abre e fecha.
-   *
-   * Aberto-por-vez é um invariante da LISTA, e é por isso que `abertoId` não
-   * pode viver dentro do card: dois `useState` independentes não se recolhem.
-   *
-   * COM UM SÓ FUNIL ele nasce aberto: não há com o que competir, e a tela fica
-   * exatamente como era antes desta mudança. Quem quiser recolher, recolhe — o
-   * clique no cabeçalho continua fechando.
-   */
+  /** ⚠️ UM FUNIL ABERTO POR VEZ (#4083) — o estado mora na LISTA, não no card. */
   const [funilAberto, setFunilAberto] = useState<string | null>(() =>
     pipelines.length === 1 ? (pipelines[0]?.id ?? null) : null,
   );
   const [chegada, setChegada] = useState<ChegadaAoFunil | null>(null);
-  /**
-   * A ÂNCORA ABRE O FUNIL QUE ELA APONTA.
-   *
-   * `#etapas-<id>` e `#mapeamento-<id>` são os destinos do «Mudar isso» da etapa
-   * e do mapeamento, e o hash sobrevive a recarregar a página. Recolhido, o alvo
-   * existe no DOM mas está `hidden` — o navegador não rola até ele e a pessoa cai
-   * no topo, sem entender por que o link não levou a lugar nenhum.
-   *
-   * ⚠️ SÓ NA MONTAGEM. O hash fica na URL depois do clique, e salvar o funil
-   * revalida a rota e entrega `pipelines` novo: com a lista nas dependências, o
-   * funil que a pessoa abriu depois recolhia sozinho e o do hash velho voltava.
-   */
+  /** A ÂNCORA ABRE O FUNIL QUE ELA APONTA. */
   useEffect(() => {
     const alvo = pipelines.find(
       (p) =>
@@ -481,14 +375,7 @@ export function PipelinesClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ver ⚠️ acima: é leitura de chegada.
   }, []);
   if (pipelines.length === 0) {
-    // ⚠️ NÃO PROMETA UM CAMINHO QUE NÃO EXISTE — nem NEGUE um que existe. Este
-    // texto dizia que criar funil "é feito por quem instalou o sistema, direto
-    // no banco", e isso ficou falso quando a lista de Funis (`/app/kanban`)
-    // ganhou o botão "Novo funil" (POST /api/v1/pipelines, que já cria as
-    // etapas iniciais). Mandar o dono procurar quem instalou, quando o botão
-    // está a um clique, é o mesmo beco sem saída de antes, no sentido inverso.
-    // O link NÃO cita o rótulo do botão: com zero funil vivo a lista mostra
-    // "Criar meu primeiro funil", não "Novo funil".
+    // ⚠️ NÃO PROMETA UM CAMINHO QUE NÃO EXISTE — nem NEGUE um que existe.
     return (
       <Card className="p-6 text-sm leading-relaxed text-muted-foreground" data-testid="sem-funil-configuracao">
         {t("You don't have any pipelines yet. Until you do, the agent answers normally, but it has nowhere to move anyone's card — there are no stages to move to.")}{" "}
@@ -524,15 +411,7 @@ export function PipelinesClient({
 
 type ChegadaAoFunil = Chegada & { pipelineId: string };
 
-/**
- * A CHEGADA PELA ÂNCORA DE UM FUNIL (#4083) — o mecanismo é `RolagemDeChegada`.
- *
- * As duas seções só põem o `id` no DOM depois da leitura do funil, e o mapeamento
- * ainda um render depois dela (o rascunho nasce num efeito). A taxa de cada etapa
- * vem em outra leitura e empurra o mapeamento para baixo: medido, 309 px em 1440
- * com cinco etapas. Rolar antes dela deixa a seção longe do topo, em parte das
- * rodadas — por isso a espera é a leitura das taxas DESTE funil.
- */
+/** A CHEGADA PELA ÂNCORA DE UM FUNIL (#4083) — o mecanismo é `RolagemDeChegada`. */
 function RolagemDoFunil({
   pipelineId,
   ...chegada
@@ -541,23 +420,7 @@ function RolagemDoFunil({
   return <RolagemDeChegada {...chegada} esperando={taxasChegando} />;
 }
 
-/**
- * O CARD DE UM FUNIL — e o editor dele SÓ MONTA QUANDO EXPANDIDO (issue #3176).
- *
- * ─── O defeito, medido ────────────────────────────────────────────────────
- *
- * A tela montava o editor de TODOS os funis na abertura: vocabulário, motivos,
- * e o editor de campos com as opções de cada campo de lista — num caso real
- * (agência de viagens) 3 funis × listas de 13 a 756 opções, tudo de uma vez. O
- * autor da issue mediu o `Runtime.evaluate` da página passando de 45 s sem
- * resposta, logo depois de carregar.
- *
- * O que muda aqui: o corpo do card (etapas e mapeamento, que o gestor abre a
- * tela para ver) continua visível, e o EDITOR do funil — que é onde as listas
- * longas moram — passa a montar sob demanda, um funil por vez. A contagem de
- * nós do DOM da tela inteira, com o caso de controle da issue, está na
- * evidência do PR: recolhido × expandido.
- */
+/** O CARD DE UM FUNIL — e o editor dele SÓ MONTA QUANDO EXPANDIDO (issue #3176). */
 function CardDoFunil({
   pipeline,
   etapas,
@@ -676,13 +539,7 @@ function CardDoFunil({
 /** Quantas opções a lista aberta monta de cada vez (issue #3176). */
 export const OPCOES_POR_PAGINA = 20;
 
-/**
- * Baixa um texto como arquivo `.csv`.
- *
- * `URL.createObjectURL` não existe em todo ambiente (o jsdom dos testes, por
- * exemplo) — e um botão de download não pode derrubar a tela por causa disso.
- * Sem ele o arquivo sai por uma URL `data:`, que carrega o mesmo texto.
- */
+/** Baixa um texto como arquivo `.csv`. */
 function baixarCsv(nome: string, texto: string): void {
   const href =
     typeof URL.createObjectURL === "function"
@@ -695,34 +552,7 @@ function baixarCsv(nome: string, texto: string): void {
   if (href.startsWith("blob:")) URL.revokeObjectURL(href);
 }
 
-/**
- * AS OPÇÕES DE UM CAMPO DE LISTA — RECOLHIDAS ATÉ ALGUÉM PEDIR (issue #3176).
- *
- * ─── O defeito que este componente fecha ──────────────────────────────────
- *
- * O editor de Configurações › Funis montava, para CADA campo de lista de CADA
- * funil, o input de opções com a lista INTEIRA no `value` (`"Destino 0, Destino
- * 1, …"` — 756 destinos, apelidos inclusos), a caixa de importação CSV e o
- * botão de importar, tudo de uma vez e para todos os funis na abertura da tela.
- * Numa agência de viagens isso são milhares de linhas de formulário, e o
- * navegador travava (§ o número medido está na evidência do PR).
- *
- * Aqui isso vira: um RESUMO com a contagem (`756 opções · Importar CSV ·
- * Exportar CSV`) e um botão. A busca, a lista paginada, a edição e a importação
- * existem SÓ enquanto a pessoa está olhando aquele campo — e nunca para os
- * outros campos ao mesmo tempo.
- *
- * ─── O que NÃO muda ───────────────────────────────────────────────────────
- *
- * - o input de opções continua o MESMO (rótulos separados por vírgula) e
- *   continua preservando o `value` canônico e os apelidos de todo rótulo que já
- *   existia — é o que impede uma tecla de trocar `maceio-al` por `Maceió (AL)`
- *   e apagar os apelidos de negócios já gravados;
- * - a importação CSV é a MESMA função (`importarOpcoesCsv`) e o MESMO formato
- *   `value,label,apelidos`, sem duplicar o que já existe;
- * - a lista ABERTA mostra as opções por página (`OPCOES_POR_PAGINA`) e só as
- *   que a busca alcança: abrir não é montar as 756 de uma vez.
- */
+/** AS OPÇÕES DE UM CAMPO DE LISTA — RECOLHIDAS ATÉ ALGUÉM PEDIR (issue #3176). */
 export function OpcoesDaLista({
   campo,
   indice,
@@ -746,9 +576,7 @@ export function OpcoesDaLista({
   const apelidos = opcoes.reduce((soma, o) => soma + (o.aliases?.length ?? 0), 0);
   const pesquisavel = campo.type === "searchable_select";
   // A MESMA busca do autocompletar da ficha (`buscarOpcoes`): prefixo primeiro,
-  // depois trecho, sem caixa, acento nem espaço a mais. Termo vazio devolve a
-  // lista inteira — é o que a pessoa quer ver quando abre — e quem corta o que
-  // é MONTADO é a página logo abaixo.
+  // depois trecho, sem caixa, acento nem espaço a mais.
   const encontradas = aberta ? buscarOpcoes(opcoes, termo, opcoes.length) : [];
   const visiveis = encontradas.slice(0, pagina * OPCOES_POR_PAGINA);
 
@@ -844,28 +672,7 @@ export function OpcoesDaLista({
             value={opcoes.map((o) => o.label).join(", ")}
             onChange={(e) => {
               // SEM `.filter(Boolean)` aqui, de propósito. O item vazio do
-              // fim é o que a vírgula acabou de criar, e ele precisa
-              // sobreviver até a pessoa digitar a palavra seguinte.
-              // Descartá-lo no mesmo instante apaga o separador da tela —
-              // digitar "Dor," some com a vírgula — e a tecla seguinte cola
-              // na palavra anterior ("Dor" + "O" vira "DorO"). Com o item
-              // vazio preservado, o `join(", ")` reescreve "Dor, " e o
-              // cursor continua onde a pessoa parou. O vazio só é descartado
-              // no `handleSave`, quando deixa de ser útil. Pelo mesmo
-              // motivo só o INÍCIO é aparado (o espaço que o `join(", ")`
-              // põe): aparar o fim apagaria o espaço recém-digitado, e
-              // "Clareamento" + " " + "D" viraria "ClareamentoD".
-              //
-              // O input só mostra RÓTULOS, mas a opção é mais que isso: o
-              // `value` canônico e os apelidos que a importação CSV trouxe
-              // (#2521). Reconstruir tudo como `{ value: label }` faria uma
-              // tecla qualquer trocar `maceio-al` por `Maceió (AL)` e apagar
-              // os apelidos — e os negócios já gravados com `maceio-al`
-              // deixariam de casar com a lista. Por isso o rótulo que JÁ
-              // existia (comparado aparado) mantém a opção dele; só o rótulo
-              // sem par vira opção nova. O limite: renomear um rótulo
-              // importado gera opção nova, porque o texto do meio da edição
-              // não casa com nada.
+              // fim é o que a vírgula acabou de criar, e ele precisa …
               const options = e.target.value
                 .split(",")
                 .map((s) => s.trimStart())
@@ -879,12 +686,10 @@ export function OpcoesDaLista({
             }}
           />
           {pesquisavel && (
-            /* A IMPORTAÇÃO (#2521) — o CSV que a agência já tem (municípios do
-               IBGE, destinos, IATA): `value,label,apelidos` por linha, apelidos
-               separados por `;`. O que já existe não duplica, e o que foi
-               importado fica junto das opções digitadas à mão. O EXPORTAR ao
-               lado (#3176) escreve o MESMO dialeto, para a lista poder ser
-               editada fora do CRM e reimportada. */
+            /*
+             * A IMPORTAÇÃO (#2521) — o CSV que a agência já tem (municípios do
+             * IBGE, destinos, IATA):
+             */
             <div className="flex items-start gap-2">
               <textarea
                 aria-label={`${t("Import options (CSV)")} ${indice + 1}`}
@@ -930,9 +735,7 @@ function PipelineEditor({
   comandaDisponivel: boolean;
   /**
    * A ficha do contato lê as definições SÓ do funil padrão — a mesma régua de
-   * `/api/v1/pipelines/default`: `is_default`, senão o primeiro não arquivado por
-   * `position` (a página entrega a lista nessa ordem). Num funil secundário,
-   * marcar "Contato" tiraria o campo do card sem pô-lo na ficha: some de toda tela.
+   * `/api/v1/pipelines/default`:
    */
   ehFunilPadrao: boolean;
 }) {
@@ -949,14 +752,7 @@ function PipelineEditor({
   const [categorias, setCategorias] = useState<Record<string, string>>(() =>
     readCategorias(pipeline.settings),
   );
-  /**
-   * AS CATEGORIAS DO FUNIL (#4437) — a lista que esta tela edita.
-   *
-   * Nasce do que o funil declarou; se ele NUNCA declarou, nasce do catálogo
-   * efetivo (fábrica + categorias que os motivos já usam), que é o que faz o
-   * "Risco" gravado à mão no "Possível fraude" aparecer aqui — e o primeiro save
-   * o grava na lista, sem migration e sem tocar no motivo.
-   */
+  /** AS CATEGORIAS DO FUNIL (#4437) — a lista que esta tela edita. */
   const [categoriasDoFunil, setCategoriasDoFunil] = useState<string[]>(() =>
     categoriasEditaveisDoFunil(pipeline.settings),
   );
@@ -964,8 +760,7 @@ function PipelineEditor({
     (pipeline.settings as { won_reason_required?: unknown } | null)?.won_reason_required === true,
   );
   // A comanda do ganho (#1477): opt-in, e o PADRÃO é a chave ausente — só o
-  // `true` explícito liga. Ausência aqui renderiza desmarcado, que é o mesmo
-  // que o consumidor de `lead.won` lê no banco.
+  // `true` explícito liga.
   const [comandaNoGanho, setComandaNoGanho] = useState(
     (pipeline.settings as { comanda_no_ganho?: unknown } | null)?.comanda_no_ganho === true,
   );
@@ -974,12 +769,7 @@ function PipelineEditor({
   );
   /**
    * REABRIR O NEGÓCIO PERDIDO RECENTE (#4076) — opção POR FUNIL, desligada por
-   * padrão. O número relido é o que está gravado (`null` = desligado) e é ele
-   * que preenche o campo de dias, para ligar/desligar não exigir digitação; o
-   * campo nasce com a sugestão, que NÃO é gravada enquanto ninguém ligar a
-   * opção. A régua do schema e a do leitor são a MESMA função
-   * (`diasParaReabrirPerdido`), para a tela não mostrar um número que o motor
-   * ignora.
+   * padrão.
    */
   const diasParaReabrirRelidos = diasParaReabrirPerdido(pipeline.settings);
   const [reabrePerdido, setReabrePerdido] = useState(diasParaReabrirRelidos !== null);
@@ -989,10 +779,7 @@ function PipelineEditor({
       : String(DIAS_PADRAO_PARA_REABRIR),
   );
   // O recorte de encerrados antigos do quadro (#2995): opção POR FUNIL em
-  // `settings.ocultar_encerrados_dias`, desligada por padrão. O número relido é
-  // o que está gravado (`null` = desligado) e é ele que preenche o campo de
-  // dias, para ligar/desligar não exigir digitação; o campo já nasce com a
-  // sugestão de 30 dias, que NÃO é gravada enquanto ninguém ligar a opção.
+  // `settings.ocultar_encerrados_dias`, desligada por padrão.
   const diasRelidos = diasDeRecorte(pipeline.settings);
   const [ocultarEncerrados, setOcultarEncerrados] = useState(diasRelidos !== null);
   const [diasDosEncerrados, setDiasDosEncerrados] = useState(
@@ -1001,14 +788,6 @@ function PipelineEditor({
   /**
    * A ENTRADA DAS CONVERSAS DO INBOX (#3011) — quantas fatias da tela o ajuste
    * tem.
-   *
-   * O ajuste nasceu no banco, com leitura e fallback provados, e sem lugar
-   * nenhum para ser ligado: a doutrina (`docs/doctrine/sistema-vivo.md`,
-   * invariante 6) pede tela para ver, tela para mudar e aviso visível quando
-   * falha. São DOIS estados porque o ajuste tem duas decisões: se ele vale
-   * (`ativa`) e QUAL etapa foi escolhida (`stage_id`). Desligar NÃO apaga a
-   * etapa — quem desliga e depois religa não escolhe de novo, e é por isso que
-   * o valor lembrado é guardado mesmo com o seletor na primeira etapa.
    */
   const entradaInicial = entradaDoInboxDeclarada(pipeline.settings);
   const [entradaAtiva, setEntradaAtiva] = useState(entradaInicial.ativa);
@@ -1019,11 +798,7 @@ function PipelineEditor({
   const [fields, setFields] = useState<CustomFieldDef[]>(camposDoFunil(pipeline.settings));
   /**
    * OS ATALHOS DO CARD (#3487) — os botões que abrem outro sistema com o dado
-   * do cliente. O estado nasce do que está GRAVADO (não de uma lista vazia):
-   * quem abre a tela para trocar um rótulo não pode apagar os outros cinco sem
-   * perceber. Item cujo modelo é inválido volta para cá de propósito
-   * (`atalhosDoFunil` não julga o esquema) — é assim que ele aparece em vermelho
-   * e pode ser consertado.
+   * do cliente.
    */
   const atalhosIniciais = atalhosDoFunil(pipeline.settings);
   const [atalhos, setAtalhos] = useState<AtalhoDoCard[]>(atalhosIniciais);
@@ -1031,10 +806,7 @@ function PipelineEditor({
 
   /**
    * O SOLTAR DO ARRASTO (#4043) — traduz o `DropResult` para a MESMA conta das
-   * setas (`moverCampo`). `destination` nulo é soltar fora da lista; cair na
-   * mesma posição é gesto cancelado. Nada além disso: a lista nova vira estado e
-   * o save regrava `fields` inteiro pela `updatePipelineConfig`, que é a única
-   * porta de escrita do `settings`.
+   * setas (`moverCampo`). `destination` nulo é soltar fora da lista;
    */
   function aoSoltarCampo(resultado: DropResult) {
     const { source, destination } = resultado;
@@ -1046,12 +818,7 @@ function PipelineEditor({
     const ok: CustomFieldDef[] = [];
     for (const f of fields) {
       // O item vazio que a vírgula deixou no input segue vivo até aqui — é o
-      // preço de NÃO descartá-lo durante a digitação (ver o `onChange` das
-      // opções). Ele nunca foi uma opção: `customFieldSchema` exige
-      // `label.min(1)`, então filtrá-lo ANTES de validar é o que separa "acabei
-      // de digitar uma vírgula" de "quero gravar uma opção em branco". É aqui
-      // também que o espaço do FIM de cada opção é aparado: o `onChange` só
-      // apara o início, para não apagar o espaço que a pessoa está digitando.
+      // preço de NÃO descartá-lo durante a digitação (ver o `onChange` das …
       const limpo = tipoTemOpcoes(f.type)
         ? {
             ...f,
@@ -1059,25 +826,19 @@ function PipelineEditor({
               .map((o) => ({
                 value: o.value.trim(),
                 label: o.label.trim(),
-                // Os APELIDOS da opção (#2521) sobrevivem ao salvar: o input de
-                // opções preserva `value` e apelidos de todo rótulo que já
-                // existia (ver o `onChange` dele), e esquecer a chave aqui
-                // apagaria o que a importação CSV cadastrou.
+                // Os APELIDOS da opção (#2521) sobrevivem ao salvar:
                 ...(o.aliases && o.aliases.length > 0 ? { aliases: o.aliases } : {}),
               }))
               .filter((o) => o.label !== ""),
           }
         : f;
       // A regra de `obrigatorio_em` é normalizada AQUI, e não só durante a
-      // digitação: um campo que chegou do settings com `{}` ou com marca
-      // desligada sai sem a chave — é o que mantém o funil idêntico ao de antes
-      // do #1536 enquanto ninguém marca nada.
+      // digitação:
       const { obrigatorio_em: regraBruta, ...semRegra } = limpo;
       const regra = normalizaObrigatorioEm(regraBruta);
       const base = regra ? { ...semRegra, obrigatorio_em: regra } : semRegra;
       // A condição de exibição passa pela MESMA régua (#2728): meio montada é
-      // ausência, e não um save recusado com a mensagem de um campo que a
-      // pessoa nem terminou de configurar.
+      // ausência, e não um save recusado com a mensagem de um campo que a …
       const { mostrar_quando: condicaoBruta, ...semCondicao } = base;
       const condicao = normalizaMostrarQuando(condicaoBruta);
       const comCondicao = condicao ? { ...semCondicao, mostrar_quando: condicao } : semCondicao;
@@ -1089,10 +850,7 @@ function PipelineEditor({
       ok.push(parsed.data);
     }
     // A ORDEM É O PRÓPRIO ARRAY (#4043): a lista inteira vai no `fields` do
-    // patch, na ordem da tela. A régua da LISTA (e não só a de cada campo) roda
-    // aqui para a recusa ter nome: chave repetida faz dois campos disputarem a
-    // mesma posição e a mesma gaveta do `custom_fields`, e a action responderia
-    // só `validation_failed` — que não diz a ninguém o que consertar.
+    // patch, na ordem da tela.
     const lista = camposDoFunilPatchSchema.safeParse(ok);
     if (!lista.success) {
       toast.error(lista.error.issues[0]?.message ?? t("Invalid field."));
@@ -1103,24 +861,14 @@ function PipelineEditor({
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
     // #1537: motivo com categoria vira `{ label, categoria }`; sem categoria
-    // continua string pura — formato que todo funil já tem e que o trigger
-    // aceita igual.
-    //
-    // #4437: o mapa é lido pelo rótulo ATUAL porque quem edita a caixa já
-    // carregou a categoria de um motivo renomeado para o nome novo
-    // (`categoriasQueSobrevivemAoTexto`, no onChange da caixa). Ler por texto
-    // sem essa passada era exatamente o defeito que a issue descreve: mudou o
-    // rótulo, a chave não bate, e a categoria se perde no save.
+    // continua string pura — formato que todo funil já tem e que o trigger …
     const motivosComCategoria = reasons.map((rotulo) => {
       const categoria = categorias[rotulo];
       return categoria ? { label: rotulo, categoria } : rotulo;
     });
 
     // #4437 — a lista de categorias só vai no patch quando MUDOU. Um funil que
-    // ninguém tocou aqui continua sem a chave, e sem a chave vale a fábrica mais
-    // o que os motivos usam; salvar o vocabulário não reescreve o vocabulário de
-    // ninguém à toa. Quem escondeu/escondeu-todas manda a lista (inclusive `[]`),
-    // que é o único jeito de a decisão sobreviver ao F5.
+    // ninguém tocou aqui continua sem a chave, e sem a chave vale a fábrica mais …
     const categoriasIniciais = categoriasEditaveisDoFunil(pipeline.settings);
     const categoriasMudaram =
       categoriasIniciais.length !== categoriasDoFunil.length ||
@@ -1132,14 +880,7 @@ function PipelineEditor({
       .filter((s2) => s2.length > 0);
 
     // #2995 — o recorte de encerrados antigos do quadro: os dias vêm de um
-    // campo de texto, e um número fora da faixa faria o schema recusar o save
-    // inteiro com a mensagem genérica de validação. Barrar aqui diz o que está
-    // errado — a mesma técnica dos campos logo acima. O `0` é o DESLIGADO, e
-    // vai explícito no patch: a action faz merge com o settings do banco, então
-    // omitir a chave deixaria o número antigo e a pessoa desligaria a opção
-    // para continuar vendo os cards sumirem. (O texto repete a faixa de
-    // `DIAS_MINIMO_DO_RECORTE`/`DIAS_MAXIMO_DO_RECORTE`, como o resto da tela
-    // repete os limites dos campos: a chave de tradução é o texto renderizado.)
+    // campo de texto, e um número fora da faixa faria o schema recusar o save …
     const diasDigitados = Number(diasDosEncerrados.trim());
     if (
       ocultarEncerrados &&
@@ -1152,11 +893,7 @@ function PipelineEditor({
     }
 
     // #4076 — a JANELA do negócio perdido que volta a ser o mesmo card. A
-    // mesma técnica do recorte acima: número fora da faixa faria o schema
-    // recusar o save inteiro com a mensagem genérica de validação, e barrar
-    // aqui diz o que está errado. O `0` é o DESLIGADO e vai explícito no
-    // patch: omitir a chave deixaria a janela antiga gravada e desligar a
-    // opção não desligaria nada.
+    // mesma técnica do recorte acima:
     const diasDaReabertura = Number(diasParaReabrir.trim());
     if (
       reabrePerdido &&
@@ -1173,10 +910,7 @@ function PipelineEditor({
     }
 
     // OS ATALHOS DO CARD (#3487). A régua é a MESMA da gravação
-    // (`modeloAceito`, via `motivoDaRecusaDoModelo`) e é aplicada aqui por dois
-    // motivos: a linha já mostra o motivo enquanto se digita (no editor), e o
-    // `javascript:` não pode nem sair do formulário — o schema recusaria depois,
-    // mas com uma mensagem que não nomeia o campo.
+    // (`modeloAceito`, via `motivoDaRecusaDoModelo`) e é aplicada aqui por dois …
     const semNome = atalhos.filter((a) => a.rotulo.trim() === "");
     if (semNome.length > 0) {
       toast.error(t("Give each card shortcut a name before saving."));
@@ -1200,15 +934,7 @@ function PipelineEditor({
       comanda_no_ganho: comandaNoGanho,
       reabertura: retomaComoNovo ? "novo_negocio" : "mesmo_registro",
       // A ENTRADA DAS CONVERSAS DO INBOX (#3011) vai no MESMO patch, pela
-      // MESMA porta de escrita do settings — a gravação no banco já existe
-      // (`updatePipelineConfig`), e a tela só passa a mandar a chave.
-      //
-      // A chave SÓ entra quando há o que dizer: um funil que nunca declarou
-      // etapa nenhuma continua idêntico ao de antes deste ajuste, em vez de
-      // ganhar `{ ativa: false }` morto em toda gravação. Quem JÁ declarou e
-      // desliga manda a escolha junto (`stage_id` preservado), porque o
-      // desligado é uma decisão com memória: religar não obriga a escolher de
-      // novo.
+      // MESMA porta de escrita do settings — a gravação no banco já existe …
       ...(entradaLigada || entradaInicial.ativa || entradaInicial.stage_id
         ? {
             entrada_do_inbox: {
@@ -1222,10 +948,7 @@ function PipelineEditor({
       // settings. `0` é o desligado, e é o padrão de quem nunca configurou.
       reabrir_perdido_dias: reabrePerdido ? diasDaReabertura : 0,
       // OS ATALHOS DO CARD (#3487) vão no MESMO patch, pela MESMA porta de
-      // escrita do settings. A chave só entra quando há o que dizer — um funil
-      // que nunca declarou atalho continua idêntico ao de antes —, mas quem JÁ
-      // tinha e apagou todos manda `[]`: é o único jeito de o botão sumir do
-      // card depois de removido.
+      // escrita do settings.
       ...(atalhos.length > 0 || atalhosIniciais.length > 0 ? { atalhos } : {}),
     };
     startTransition(async () => {
@@ -1242,17 +965,7 @@ function PipelineEditor({
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 
-  /**
-   * EDITAR A CAIXA CARREGA A CATEGORIA JUNTO (#4437).
-   *
-   * O mapa de categorias é indexado pelo TEXTO do motivo, porque é assim que o
-   * banco guarda o vínculo (`lost_reasons: [{ label, categoria }]`, e o trigger
-   * compara o rótulo por igualdade exata). Sem esta passada, renomear "Possível
-   * fraude" na caixa deixava a categoria "Risco" apontando para um rótulo que
-   * não existia mais, e o save devolvia o motivo sem categoria — o defeito que a
-   * issue relata. A régua do rename mora em `categoriasQueSobrevivemAoTexto`
-   * (função pura, testada): aqui só se liga a caixa a ela.
-   */
+  /** EDITAR A CAIXA CARREGA A CATEGORIA JUNTO (#4437). */
   const aoEditarMotivosDePerda = (novo: string) => {
     setCategorias((atual) =>
       categoriasQueSobrevivemAoTexto(
@@ -1271,16 +984,11 @@ function PipelineEditor({
     usoDasCategorias[categoria] = (usoDasCategorias[categoria] ?? 0) + 1;
   }
 
-  // ─── A ENTRADA DAS CONVERSAS DO INBOX (#3011) ──────────────────────────
   // Quem pode ser escolhido, o que está escolhido hoje, e o que fazer quando a
-  // escolha deixou de valer. A escolha inválida CONTINUA à mostra no seletor
-  // (marcada como indisponível) e o aviso diz para onde as conversas estão indo
-  // — é o "aviso visível quando falha" que a doutrina pede, e é o que impede a
-  // queda para a primeira etapa de virar silêncio.
+  // escolha deixou de valer.
   const etapasDeEntrada = etapasQueRecebemConversa(etapas);
   // "Ligado" é terceiro estado: sem etapa escolhida não há o que declarar —
-  // um ajuste ligado apontando para lugar nenhum cairia na primeira etapa de
-  // qualquer forma, e o seletor diz isso mostrando o item padrão.
+  // um ajuste ligado apontando para lugar nenhum cairia na primeira etapa de …
   const entradaLigada = entradaAtiva && entradaEtapaId !== null;
   const etapaDeclarada = entradaInicial.stage_id;
   const declaradaVale = etapaDeclarada !== null && etapasDeEntrada.some((e) => e.id === etapaDeclarada);
@@ -1322,8 +1030,7 @@ function PipelineEditor({
         aoMudar={setCategoriasDoFunil}
         aoRenomear={(de, para) =>
           // Renomear a categoria carrega os motivos: sem isto o `categoria`
-          // gravado apontaria para um nome que não existe mais na lista, e o
-          // relatório agruparia num rótulo que ninguém consegue mais escolher.
+          // gravado apontaria para um nome que não existe mais na lista, e o …
           setCategorias((atual) =>
             Object.fromEntries(
               Object.entries(atual).map(([motivo, categoria]) => [
@@ -1672,8 +1379,7 @@ function PipelineEditor({
         <div ref={lista.innerRef} {...lista.droppableProps} className="space-y-2">
         {fields.map((f, i) => {
           // As condições DESTE campo como linhas de tela (#4041): o JSON antigo
-          // (uma condição) vira uma linha só, e o campo sem condição ganha a
-          // linha vazia que o seletor "Sempre mostrar" preenche.
+          // (uma condição) vira uma linha só, e o campo sem condição ganha a …
           const condicoesDoCampo = condicoesDeclaradas(f.mostrar_quando);
           const linhas: CondicaoDeMostra[] =
             condicoesDoCampo.length > 0 ? condicoesDoCampo : [{ campo: "" }];
@@ -1823,8 +1529,7 @@ function PipelineEditor({
                     onChange={(ev) => {
                       const next = [...fields];
                       // `false` some da definição: desmarcar não deixa uma
-                      // chave morta no settings — vale para o valor único
-                      // gravado por TODO funil que existe hoje.
+                      // chave morta no settings — vale para o valor único …
                       const { multiple: _apagado, ...semMultiplo } = f;
                       next[i] = ev.target.checked
                         ? { ...f, multiple: true }

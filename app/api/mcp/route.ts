@@ -1,13 +1,4 @@
-/**
- * MCP server endpoint (Spec 11 §2 + §5.4).
- *
- * Streamable HTTP transport via `WebStandardStreamableHTTPServerTransport`
- * (Next.js App Router recebe Web `Request`). Stateless: cada request abre
- * um transport+server fresh. Auth via Bearer (`api_tokens`).
- *
- * NUNCA logamos plaintext do bearer. Em erro retornamos JSON-RPC 2.0
- * envelope com `error.code` MCP (-32001/-32002/etc).
- */
+/** MCP server endpoint (Spec 11 §2 + §5.4). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

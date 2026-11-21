@@ -2,15 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/attendants/sectors/[id] — renomeia / redescreve (manager+).
  * DELETE /api/v1/attendants/sectors/[id] — apaga o setor (manager+).
- *
- * Apagar o setor solta os atendentes dele (FK `on delete cascade` no VÍNCULO,
- * migration 0801): eles ficam "sem setor", com jornada, carga e conversas
- * intactas. O audit guarda quantos estavam no setor, porque a linha do vínculo
- * deixa de existir e a trilha é o único lugar onde a resposta "quem estava lá"
- * sobrevive.
- *
- * Admin client com org filtrada à mão (activeOrg do cookie): a tabela não
- * concede escrita a `authenticated`.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -65,9 +56,7 @@ export async function PATCH(
   const admin = createAdminClient();
 
   // A trilha guarda o DE/PARA da cor. "Pintou a fila" sem o tom anterior não
-  // responde a pergunta que a auditoria existe para responder ("quem mudou, de
-  // que para quê") nem permite desfazer. É UMA leitura a mais, e só quando a cor
-  // está no corpo — PATCH de nome/horário não paga por ela.
+  // responde a pergunta que a auditoria existe para responder ("quem mudou, de …
   let corAnterior: string | null = null;
   if ("color" in input) {
     const { data: atual, error: atualError } = await admin

@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * O que cada etapa do funil informa ao Google Ads (migration 0436).
- *
- * Uma linha por etapa ABERTA de cada funil: ligada, ela manda a ação de
- * conversão escolhida quando um negócio entra ali. Ganho é a compra (cartão da
- * conexão, logo acima) e perda não é conversão — por isso nenhuma das duas
- * aparece aqui.
- */
+/** O que cada etapa do funil informa ao Google Ads (migration 0436). */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

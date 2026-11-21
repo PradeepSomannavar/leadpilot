@@ -1,38 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/team/[user_id]/reactivate — devolve o acesso de um membro revogado.
- *
- * ─── Por que esta rota precisou existir ─────────────────────────────────────
- *
- * Revogar era uma porta que só abria por fora. Medido numa instalação real em
- * 2026-09-10, com uma pessoa de verdade do outro lado: quem administra revoga,
- * o membro some da lista, e a ÚNICA forma de devolvê-lo era emitir um convite
- * novo — que o RPC aceita (ele limpa `revoked_at` quando o convite é posterior
- * à revogação), mas cujo caminho é longo e cheio de beco: quem já tem conta é
- * empurrado para "Criar conta", que falha com *"Tente novamente"* e nunca vai
- * funcionar; e quem entra pelo login cai na tela de acesso revogado, que só
- * oferece Sair.
- *
- * Reativar é o inverso exato de revogar, e este arquivo é o espelho de
- * `../revoke/route.ts` — mesmos guardrails, mesma forma de resposta, mesma
- * trilha.
- *
- * ─── Por que NÃO reaproveita `fn_accept_team_invite` ────────────────────────
- *
- * Aquela função existe para o ACEITE, e o aceite é ato de quem foi convidado:
- * ela exige um convite assinado, compara com `revoked_at` e grava
- * `accepted_at = now()`. Aqui quem age é quem ADMINISTRA, sobre um vínculo que
- * já foi aceito um dia. Passar por lá exigiria emitir um convite que ninguém
- * vai receber, e reescreveria a data de aceite — apagando quando a pessoa de
- * fato entrou na equipe.
- *
- * ─── O que esta rota NÃO faz ────────────────────────────────────────────────
- *
- * Não devolve papel diferente do que a pessoa tinha. Reativar é desfazer a
- * revogação, não promover: trocar papel já tem rota própria
- * (`../role/route.ts`), e juntar as duas faria uma reativação distraída virar
- * promoção silenciosa.
- */
+/** POST /api/v1/team/[user_id]/reactivate — devolve o acesso de um membro revogado. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -79,9 +46,7 @@ export async function POST(
   }
 
   // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no
-  // meio do UPDATE e o guarda de novo. A invalidação de baixo, depois do
-  // commit, cobre o intervalo que sobra.
+  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no …
   invalidarUsuario(targetUserId);
 
   const nowIso = new Date().toISOString();

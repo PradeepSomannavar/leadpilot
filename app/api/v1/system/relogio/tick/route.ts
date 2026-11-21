@@ -1,9 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/system/relogio/tick — uma batida do relógio.
- *
- * Auth: sessão admin OU Bearer INTERNAL_SECRET (GitHub Actions / cron externo).
- */
+/** POST /api/v1/system/relogio/tick — uma batida do relógio. */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -17,19 +13,7 @@ import { executarTickDoRelogio } from "@/lib/relogio/executar";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/**
- * Comparação em TEMPO CONSTANTE, e não `includes()`.
- *
- * `===`/`includes` de string sai no primeiro byte diferente: medindo o tempo
- * da resposta dá para descobrir o segredo byte a byte. Numa rota que está em
- * `PUBLIC_PATHS` — ou seja, que responde a quem chegar, sem cookie — isso é
- * um oráculo aberto.
- *
- * A forma é a mesma do irmão `app/api/v1/system/agent/route.ts`, que usa o
- * MESMO segredo: `timingSafeEqual` LANÇA quando os tamanhos diferem, então o
- * curto-circuito de tamanho evita que um segredo do tamanho errado vire 500
- * em vez de 403.
- */
+/** Comparação em TEMPO CONSTANTE, e não `includes()`. */
 function bearerValido(req: NextRequest): boolean {
   const auth = req.headers.get("authorization") ?? "";
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
@@ -45,9 +29,7 @@ function bearerValido(req: NextRequest): boolean {
 
 /**
  * Via `requireRole`, e não a comparação manual de antes: ganha o gate de MFA
- * de graça — uma sessão admin `aal1` não deve conseguir disparar manualmente
- * um tick de produção só porque tem o rank. `allowPlatformAdmin` replica o
- * bypass que já existia aqui.
+ * de graça — uma sessão admin `aal1` não deve conseguir disparar manualmente …
  */
 async function sessaoAdmin(requestId: string): Promise<boolean> {
   const authz = await requireRole("admin", {

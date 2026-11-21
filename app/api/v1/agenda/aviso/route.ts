@@ -1,22 +1,6 @@
 /**
  * GET/PUT /api/v1/agenda/aviso — a configuração do aviso de agendamento no
  * WhatsApp do dono (migration 0753).
- *
- * O desenho é o da rota do aviso de caso (`app/api/v1/ai/cases/alerta`), e
- * pelas mesmas razões, escritas lá por extenso:
- *
- * - **A escrita é do RPC.** `fn_definir_aviso_de_agendamento` faz papel,
- *   suporte, MFA, E.164, conexão da organização, recusa do número da própria
- *   organização e confirmação de número de cliente na MESMA transação.
- * - **…e mesmo assim a guarda de suporte é chamada na primeira linha do PUT**,
- *   porque o gate `tests/unit/suporte-cobertura-de-efeitos.test.ts` casa o
- *   texto desta rota e a próxima versão dela pode deixar de passar pelo RPC.
- * - **`numero_de_cliente` é uma pergunta.** A tela mostra a consequência e
- *   reenvia com `confirma_contato: true`.
- *
- * O PUT limpa o memo do corte de número interno
- * (`lib/escalacao/numero-interno-de-aviso.ts`): o número novo passa a ser
- * interno nesta mesma instância na hora, não depois de 30 s.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -41,8 +25,7 @@ const RECURSO = "config_aviso_de_agendamento";
 
 /**
  * Com `usa_numero_do_aviso_de_caso`, conexão e número não são enviados (e são
- * ignorados pelo RPC); sem ele, os dois são obrigatórios — a mesma forma do
- * CHECK da tabela.
+ * ignorados pelo RPC);
  */
 const corpo = z
   .object({
@@ -220,8 +203,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const resultado = (data ?? {}) as { trocou_numero?: boolean; antes_ligado?: boolean };
 
   // O lembrete antes do horário é uma segunda porta (9326), depois da primeira:
-  // a linha de configuração já existe aqui. Se ela recusar, o resto já foi
-  // salvo — a resposta diz o que faltou, e a tela relê o estado.
+  // a linha de configuração já existe aqui.
   let antesLembrava: boolean | null = null;
   if (dados.lembrar_antes !== undefined) {
     const lembrete = await db.rpc(

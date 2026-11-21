@@ -10,9 +10,7 @@ export const metadata = { title: "Access denied — Platform Admin" };
 
 export default async function AdminForbiddenPage() {
   // Página sem `requirePlatformAdmin()` (é o próprio destino do redirect dele)
-  // — por isso resolve o idioma direto, sem passar pelo `IdiomaProvider` do
-  // layout protegido. Quem chega aqui está autenticado (o guard já mandou
-  // quem não está para `/login`), então `getUser()` sempre tem alguém.
+  // — por isso resolve o idioma direto, sem passar pelo `IdiomaProvider` do …
   const supabase = await createClient();
   const {
     data: { user },
@@ -22,10 +20,7 @@ export default async function AdminForbiddenPage() {
   );
 
   // Traduzir o texto não basta: o `<html lang="pt-BR">` do layout raiz só é
-  // corrigido por um `IdiomaProvider`, e esta tela não está sob nenhum. Sem
-  // ele, o texto sai em espanhol com `lang="pt-BR"` — leitor de tela na voz
-  // errada, e o navegador oferecendo traduzir "do português". As telas que
-  // resolvem o idioma "como `admin/forbidden`" fazem o mesmo.
+  // corrigido por um `IdiomaProvider`, e esta tela não está sob nenhum.
   return (
     <IdiomaProvider locale={idioma}>
       <main className="flex min-h-screen items-center justify-center p-8">

@@ -3,17 +3,6 @@
 /**
  * O CONTROLE DA #3644: quem já comprou volta pelo funil de clientes — e, dentro
  * da janela de pós-venda, a conversa não abre negócio nenhum.
- *
- * ⚠️ O TEXTO DIZ O QUE ACONTECE E O QUE NÃO ACONTECE, e não é enfeite: quem liga
- * isto precisa saber, ANTES, que (a) o destino só muda se existir um funil
- * marcado como de clientes — sem ele, o card cai no padrão como sempre; (b) só
- * conta negócio GANHO, e só enquanto não houver outro aberto; (c) a janela de
- * pós-venda NÃO apaga nem fecha nada: ela só deixa de abrir um card novo.
- *
- * Salva no clique (o interruptor) e no botão (a janela), sem formulário em volta:
- * são duas chaves que a leitura do nascimento do lead consulta no ato — nada é
- * reescrito no histórico, ao contrário de `ClientePelaAgenda`, cuja ligação
- * etiqueta a base inteira de uma vez.
  */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

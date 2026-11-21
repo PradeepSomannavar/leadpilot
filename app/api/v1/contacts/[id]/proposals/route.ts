@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/contacts/[id]/proposals — o que a IA ouviu e ainda espera decisão.
- *
- * Só `pending`. Proposta decidida ou vencida é histórico, e oferecer botão para
- * algo que acabou é simulação de atenção — o mesmo raciocínio da rota de
- * reativação, que este arquivo segue de perto.
- *
- * Devolve o `trecho` junto: sem ele, confirmar é um ato de fé. Quem decide
- * precisa ver o que a pessoa escreveu, não só o valor que a IA extraiu.
- */
+/** GET /api/v1/contacts/[id]/proposals — o que a IA ouviu e ainda espera decisão. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

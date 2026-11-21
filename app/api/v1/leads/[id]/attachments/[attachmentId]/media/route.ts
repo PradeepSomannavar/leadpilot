@@ -1,13 +1,6 @@
 /**
  * GET /api/v1/leads/[id]/attachments/[attachmentId]/media — acesso autenticado à
  * mídia anexada ao negócio / lead.
- *
- * Mesmo desenho canônico da rota `/api/v1/conversations/[id]/notes/[noteId]/media`:
- * 302 para signed URL do Supabase Storage no bucket `internal-media`, com TTL
- * curto (60 s) e `Cache-Control: private, no-store`.
- *
- * Isso garante que o link nunca expira no banco de dados e nenhum token de 30
- * dias fique salvo permanentemente.
  */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";

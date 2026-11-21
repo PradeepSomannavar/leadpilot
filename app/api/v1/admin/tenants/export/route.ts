@@ -1,38 +1,6 @@
 /**
  * GET /api/v1/admin/tenants/export — o inventário das instalações em CSV
  * (issue #2777).
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * A plataforma já exportava contato (LGPD art. 18, V; #2759) e auditoria
- * (`app/api/v1/audit/export`), mas não a própria lista de instalações: quem
- * opera não tinha como tirar o inventário das instalações que administra
- * (faturamento, atendimento, revenda, e o pedido do titular que pergunta
- * "quais instâncias minhas existem e desde quando").
- *
- * ─── Nenhuma porta nova ────────────────────────────────────────────────────
- *
- * Mesmo guard (`requirePlatformAdmin`), mesmo `querySchema`, mesmo leitor
- * (`_lista.ts`) da rota de listagem: exportar é exportar o que a tela mostra,
- * e duas respostas para a mesma pergunta seriam a divergência que ninguém veria.
- * O `cursor` e o `limit` da listagem não viajam — o arquivo é o CONJUNTO
- * filtrado inteiro, e o teto é o do export, não o da página.
- *
- * ─── O que este arquivo NÃO deixa sair ─────────────────────────────────────
- *
- * Um tenant `status=redacted`: o worker de LGPD só vira o `status` da
- * organização, então `display_name`, `legal_name` e `cnpj` seguem na tabela
- * como estavam antes. O corte acontece em `_csv.ts`, pela regra de
- * `lib/lgpd/cascata.ts`, antes de qualquer célula ser escrita — ver o
- * cabeçalho de lá, que é quem decide o que significa "redigido".
- *
- * ─── Corte e trilha ────────────────────────────────────────────────────────
- *
- * Teto de 10.000 linhas (o do export de auditoria) com `X-Export-Truncado:
- * true` quando corta — uma rota que drena a plataforma inteira numa resposta só
- * não é inventário, é exfiltração com atalho. `audit("platform.tenants_exported")`
- * grava quem, quando, QUANTO saiu, se cortou e QUE filtros valiam — nunca o
- * texto da busca, que é dado de quem foi buscado.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -66,8 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // O idioma de quem exporta: preferência salva no perfil, e o `Accept-Language`
-  // como sinal — a mesma cadeia de `idiomaDoVisitante`, sem o `next/headers`
-  // (que só existe dentro do runtime de requisição do App Router).
+  // como sinal — a mesma cadeia de `idiomaDoVisitante`, sem o `next/headers` …
   const preferido = adminCtx.user.user_metadata?.locale;
   const idioma = normalizarIdioma(
     typeof preferido === "string" ? preferido : parseAcceptLanguage(req.headers.get("accept-language")),
@@ -84,8 +51,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   // Mesma validação da listagem: `q`, `status`, `cursor` e `limit` com os
-  // MESMOS limites. `cursor`/`limit` são paginação, não filtro, e daqui em
-  // diante não viajam — o arquivo é o conjunto filtrado inteiro.
+  // MESMOS limites.
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!parsed.success) {
     return fail("validation_error", "Invalid query params", 400, {
@@ -119,8 +85,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     linhas.push(...pagina.page);
     if (linhas.length >= TETO_DO_EXPORT) {
       // `> TETO` porque a última página pode passar do teto (a lista tem 10.003
-      // e a página devolve as 103 finais até o corte): aí o corte acontece e o
-      // header tem de dizer.
+      // e a página devolve as 103 finais até o corte):
       truncado = linhas.length > TETO_DO_EXPORT || pagina.has_more;
       break;
     }

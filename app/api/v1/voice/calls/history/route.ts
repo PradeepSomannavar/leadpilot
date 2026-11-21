@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/voice/calls/history — histórico de chamadas da organização.
- *
- * Lê de `voice_calls` (a NOSSA cópia, sincronizada pela ponte de eventos do
- * worker — §4.2 da spec), não faz proxy pro `/history` do WaCalls: nossa
- * tabela já tem `contact_id`/`end_reason` que o upstream não devolve.
- */
+/** GET /api/v1/voice/calls/history — histórico de chamadas da organização. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
@@ -40,8 +34,7 @@ export async function GET(req: Request): Promise<Response> {
     )
     .eq("organization_id", activeOrg.orgId);
   // Chamada de pessoal some do histórico e só volta ao desmarcar (spec 21,
-  // etapa 14) — a mesma primitiva de ids da lista do inbox. Bloqueado continua
-  // aparecendo (recusada); por isso o filtro é só de pessoal.
+  // etapa 14) — a mesma primitiva de ids da lista do inbox.
   const pessoais = await idsDeContatosPessoais(supabase, activeOrg.orgId);
   if (pessoais.length > 0) {
     consulta = consulta.not("contact_id", "in", `(${pessoais.join(",")})`);
@@ -50,11 +43,6 @@ export async function GET(req: Request): Promise<Response> {
   const { data, error } = await consulta.order("started_at", { ascending: false }).limit(limit);
 
   // ERRO NÃO É LISTA VAZIA.
-  //
-  // `ok([])` fazia "a consulta falhou" ficar indistinguível de "esta
-  // organização nunca ligou para ninguém" — e a segunda frase é a que a tela
-  // conta. Além de esconder a falha, é o desfecho que convida alguém a concluir
-  // que o histórico se perdeu. Falhar ABERTO na informação, sempre.
   if (error) {
     logger.error("voice: histórico de chamadas falhou", {
       request_id: requestId,

@@ -1,35 +1,4 @@
-/**
- * GET/POST /api/v1/cron/recover-stuck-calls — a ligação que ficou "tocando".
- *
- * Toda ligação nasce em `voice_calls` como `starting` (saída) ou `ringing`
- * (entrada) e só sai desse estado quando quem a acompanha registra o fim: a
- * ponte de eventos do WaCalls (`lib/wacalls/events-bridge.ts`) ou o worker de
- * voz SIP (`workers/voice-agent/index.ts`, `handleChannelDestroyed`). Quando esse
- * fim se perde — evento que não chegou, worker reiniciado no meio, ou o canal
- * SIP que caiu antes de o AudioSocket conectar (medido numa VPS em 2026-11-04,
- * cinco linhas presas) — a linha fica aberta PARA SEMPRE. O painel de voz
- * (`hooks/voice/useVoiceCallSession.ts`) adota no boot a mais recente que não
- * está `ended`, e quem abre o CRM vê o banner de "ligação chegando" sem ninguém
- * ligar.
- *
- * O que ele faz, e o que deliberadamente NÃO faz:
- *
- *   - encerra (`ended`, `end_reason = 'timeout'`) toda ligação `starting` ou
- *     `ringing` criada há mais de 5 min. Nenhum toque real dura isso: provedor
- *     SIP e WhatsApp desistem em cerca de um minuto. `timeout` é o mesmo motivo
- *     que o worker SIP grava quando o canal cai tocando, e o que
- *     `lib/cold-call/regras.ts` lê como "sem resposta";
- *   - **não toca em `connected`.** Ligação em andamento pode durar uma hora, e
- *     não há prazo que separe a longa da presa sem olhar o canal;
- *   - não abre aviso na Central. O aviso de ligação perdida
- *     (`voice_call_missed`) é aberto por quem encerra a ligação no caminho
- *     normal; abri-lo só aqui faria a mesma ligação perdida avisar ou não
- *     conforme o caminho que a fechou.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed). Agendado no serviço `scheduler`
- * (`docker/scheduler/entrypoint.sh`).
- */
+/** GET/POST /api/v1/cron/recover-stuck-calls — a ligação que ficou "tocando". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -69,8 +38,7 @@ export async function recoverStuckCalls(
   const cutoff = new Date(now.getTime() - STUCK_CALL_AFTER_MS).toISOString();
 
   // Corte por `created_at`, que ninguém reescreve. `started_at` da ponte do
-  // WaCalls vem do relógio do upstream; medir pela coluna que outro código
-  // escreve deixaria a idade da linha depender dele.
+  // WaCalls vem do relógio do upstream;
   const { data, error } = await admin
     .from("voice_calls")
     .select("id, organization_id")
@@ -91,8 +59,7 @@ export async function recoverStuckCalls(
 
   for (const [orgId, ids] of porOrg) {
     // O filtro de status no UPDATE é o claim atômico: se a ligação foi
-    // atendida (ou encerrada pelo caminho normal) entre o SELECT e o UPDATE,
-    // ela já não está em toque e não é tocada.
+    // atendida (ou encerrada pelo caminho normal) entre o SELECT e o UPDATE …
     const { data: updated, error: updErr } = await admin
       .from("voice_calls")
       .update({ status: "ended", end_reason: "timeout", ended_at: now.toISOString() })

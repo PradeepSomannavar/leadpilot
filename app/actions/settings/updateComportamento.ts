@@ -17,22 +17,6 @@ export type UpdateComportamentoResult = { ok: true } | { ok: false; error: strin
 /**
  * Muda COMO esta instalação se comporta: orçamento de IA, assinatura do webhook
  * do canal, divulgação de pagamento e conferência de promessa (issue #1034).
- *
- * ── Por que o gate é `is_platform_admin`, e não `admin` do tenant ────────────
- *
- * O objeto é a instalação inteira, não uma organização. Num revendedor que
- * hospeda várias empresas, deixar o admin de um tenant desligar o bloqueio de
- * gasto de IA mudaria a conta de TODOS os clientes daquele servidor. Mesmo
- * argumento de `updateSignupMode.ts`, `updateBranding.ts` e
- * `updateGoogleOAuth.ts`, que este arquivo espelha.
- *
- * ── Por que auditar ─────────────────────────────────────────────────────────
- *
- * "Por que a IA continuou respondendo depois do teto?" e "por que a entrega do
- * webhook passou a ser recusada?" são perguntas que só têm resposta aqui: não
- * há event_log que cubra o tipo (nenhum handler de `register-handlers.ts` o
- * consumiria — evento sem consumer é o anti-pattern nº 3) e a mudança não deixa
- * rastro em nenhuma outra tabela. A trilha tem consumidor real: `/admin/audit`.
  */
 const entradaSchema = z.object({
   orcamento_de_ia: z.enum(["on", "avisar", "off"]),
@@ -52,8 +36,7 @@ export async function updateComportamento(
   if (!parsed.success) return { ok: false, error: "invalid_input" };
 
   // O valor ANTERIOR entra na trilha. Sem ele a linha responde "quem mexeu" mas
-  // não "o que mudou", e uma sequência de salvamentos idênticos fica
-  // indistinguível de uma troca real.
+  // não "o que mudou", e uma sequência de salvamentos idênticos fica …
   const anterior = await carregarComportamentoDaInstalacao();
 
   if (!(await gravarComportamentoDaInstalacao(parsed.data, user.id))) {

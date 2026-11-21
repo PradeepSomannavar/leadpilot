@@ -25,16 +25,7 @@ export type SignInResult = {
   challengeId?: string;
 };
 
-/**
- * Sign in with password.
- *
- * On success: redirects server-side to `next` (or /app/inbox / /onboarding/mfa).
- * The redirect ensures Set-Cookie headers from supabase.auth propagate before
- * middleware re-evaluates the session — fixes Next 15 Server Action cookie
- * propagation race.
- *
- * On failure: returns an error discriminator. Caller renders inline message.
- */
+/** Sign in with password. */
 export async function signInWithPassword(input: LoginInput, next?: string): Promise<SignInResult> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
@@ -52,8 +43,7 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   const userAgent = hdrs.get("user-agent") ?? null;
 
   // Antes de falar com o GoTrue: sem isto, tentar senha era de graça e
-  // ilimitado (issue #64). Conta por IP e por conta — o ataque distribuído
-  // contra um e-mail só não aparece na contagem por IP.
+  // ilimitado (issue #64).
   if (
     (await authRateLimited("login", null, AUTH_LIMITS.login)) ||
     (await contaBloqueadaPorFalhas(parsed.data.email, AUTH_LIMITS.login))
@@ -90,8 +80,7 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   }
 
   // Entrar de novo é o jeito que a pessoa tem de "atualizar" o que vê. O cache
-  // curto de autorização só é derrubado por quem escreve PELO APP; vínculo
-  // gravado por fora (seed, worker, SQL) esperaria o TTL. Um MISS por login.
+  // curto de autorização só é derrubado por quem escreve PELO APP;
   invalidarUsuario(data.user.id);
 
   // MFA gating — if the user has any verified TOTP factor enrolled, they must

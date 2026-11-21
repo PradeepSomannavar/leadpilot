@@ -20,8 +20,7 @@ export default async function ContactDetailPage({
   const { id } = await params;
   const supabase = await createClient();
   // Filtra a org ATIVA, não só a RLS: para quem é membro de duas organizações a
-  // policy deixa passar as duas, e a tela abriria o contato da org que não está
-  // selecionada — com o dossiê do cliente carregando vazio por baixo.
+  // policy deixa passar as duas, e a tela abriria o contato da org que não está …
   const { data: contact } = await supabase
     .from("contacts")
     .select("id, organization_id")
@@ -30,9 +29,7 @@ export default async function ContactDetailPage({
     .maybeSingle();
   if (!contact) notFound();
   // Resolvido no servidor: a lista de painéis de módulo não precisa de rota pública própria, e a
-  // função nunca lança — ficha de contato é jornada do NÚCLEO, e não depende de extensão (nn.1).
-  // A organização vem da SESSÃO (`resolveActiveOrg`, acima), nunca da URL: é ela que decide se
-  // esta empresa chega a saber que o módulo existe. Ver o cabeçalho de `paineisDaEntidade`.
+  // função nunca lança — ficha de contato é jornada do NÚCLEO, e não depende de extensão (nn.1). …
   const paineisDeModulo = await paineisDaEntidade("contato", activeOrg.orgId);
   // Módulo opcional `mcp_por_agente` (doc 252): desligado, a lista de acessos do
   // contato a servidores MCP externos não aparece na aba LGPD.

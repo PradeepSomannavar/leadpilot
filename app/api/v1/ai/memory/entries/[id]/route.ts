@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * Épico Operação Visível (F1) — PATCH: arquiva/reativa uma entrada de memória
- * da org (migration 0067). Filtro `organization_id` sempre (admin client
- * bypassa RLS).
+ * da org (migration 0067).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -19,8 +18,7 @@ export const dynamic = "force-dynamic";
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * #2369 — a validade também se ajusta por aqui (renovar a programação da
- * semana, tirar o prazo de um aprendizado que virou regra permanente). Um
- * campo só continua valendo: `status`, `valid_until` ou os dois.
+ * semana, tirar o prazo de um aprendizado que virou regra permanente).
  */
 const patchSchema = z
   .object({
@@ -58,8 +56,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
 
   // Só o que veio no corpo é gravado: `valid_until: undefined` no UPDATE do
-  // PostgREST não apaga a data, mas confiar nisso deixaria a intenção refém de
-  // detalhe da biblioteca — e "apagar o prazo" precisa ser `null` explícito.
+  // PostgREST não apaga a data, mas confiar nisso deixaria a intenção refém de …
   const alteracoes: { status?: string; valid_until?: string | null; updated_at: string } = {
     updated_at: new Date().toISOString(),
   };

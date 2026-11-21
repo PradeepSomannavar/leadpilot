@@ -19,14 +19,6 @@ type Ctx = { params: Promise<{ id: string }> };
 /**
  * POST /api/v1/conversations/[id]/drafts/consume — "usei o texto sugerido"
  * (issue #1611).
- *
- * Chamada pelo navegador DEPOIS do envio humano dar certo (`Composer`, no
- * `onSuccess` do envio). Não é uma porta de envio: ela só grava `consumed_at` e
- * `consumed_by_user_id`, com os guardas no próprio UPDATE (org, conversa, não
- * usado, não vencido) — idempotente por construção.
- *
- * `consumido: false` é resposta, não erro: a mensagem já saiu, e a falhar o
- * envio por causa do rascunho seria trocar o problema pelo pior.
  */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -41,8 +33,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
   // Está em PUBLIC_PATHS: o Bearer chega ao handler, e o teto de escrita do
-  // token é o único que conta as chamadas dele (sem o teto daqui não há
-  // contagem a montante). Mesmo teto das irmãs que já usam resolveAuthDual.
+  // token é o único que conta as chamadas dele (sem o teto daqui não há …
   const teto = await tetoDeEscritaDoToken(authz, "drafts.consume", requestId);
   if (teto) return teto;
   const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);

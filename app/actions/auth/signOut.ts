@@ -22,8 +22,7 @@ export async function signOut(): Promise<void> {
   const requestId = hdrs.get("x-request-id");
 
   // `signOut()` sem `scope` é `global` no auth-js: desconecta TODOS os
-  // aparelhos da pessoa. Os avisos acompanham a sessão — senão um aparelho já
-  // deslogado segue recebendo push da empresa.
+  // aparelhos da pessoa.
   if (user) await encerrarPushDeTodosOsAparelhos(user.id, requestId);
 
   let sessao: SessaoDosCookies | null = null;

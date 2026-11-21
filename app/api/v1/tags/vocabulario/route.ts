@@ -1,35 +1,6 @@
 /**
  * GET/POST /api/v1/tags/vocabulario — o vocabulário de etiquetas da organização
  * ativa, e as operações que faltavam nele (issue #852, fatia S4; cor: #1271, S6).
- *
- * ── Por que manager, e não agent ─────────────────────────────────────────────
- *
- * A leitura é inofensiva, mas a escrita REESCREVE o vocabulário de todo mundo da
- * organização, inclusive as regras `add_tag` e `remove_tag` — é decisão de
- * configuração, não de atendimento. Mesmo gate do roteamento de filas
- * (`settings_routing`), que também é configuração de organização.
- *
- * `definir_cor` é configuração pelo mesmo motivo, ainda que não toque em linha
- * nenhuma: quem escolhe a cor de "reclamação" está dizendo como a organização
- * inteira lê a lista. A leitura leve das cores para o CHIP tem portão próprio
- * (`GET /api/v1/tags/cores`, `viewer`) — o que muda ali é a pergunta, não o
- * dado: "de que cor é esta etiqueta" não é "posso mexer nesta etiqueta".
- *
- * ── Por que a rota existe, se o Inbox já lê `GET /conversation-tags` ─────────
- *
- * São perguntas diferentes. `conversation-tags` responde "que etiqueta eu posso
- * oferecer neste atendimento" (vocabulário + o que está em uso). Esta responde
- * "onde esta etiqueta está, com que peso, e o que acontece se eu mexer nela" —
- * com uso por tabela e o número de regras de agente que ainda escrevem o nome.
- * A tela de Tags precisa das duas informações antes de deixar renomear: sem
- * elas, renomear é aposta.
- *
- * ── Contrato de leitura (combinado no fio da #852) ───────────────────────────
- *
- * `data` é uma lista, uma linha por etiqueta:
- * `{ tag, uso_em_contatos, uso_em_leads, uso_em_conversas, em_regras, cor,
- *    descricao, no_vocabulario }` — os mesmos nomes de campo que a leitura "em
- * uso" já usa, para a troca de fonte custar uma linha por campo.
  */
 import { randomUUID } from "node:crypto";
 import { tagsPageQuerySchema, tagsPageResultSchema } from "@/lib/schemas/tags";
@@ -70,8 +41,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const db = await createClient();
   // Client da SESSÃO: a função é `security invoker`, então quem recorta a
-  // organização é a RLS e o `p_org` da sessão — pedir a de outro tenant não
-  // devolve nada.
+  // organização é a RLS e o `p_org` da sessão — pedir a de outro tenant não …
   const { data, error } = await db.rpc("fn_vocabulario_de_tags", {
     p_org: auth.org.orgId,
   });
@@ -94,9 +64,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (denied) return denied;
   const requestId = randomUUID();
   // ⚠️ SEM `allowPlatformAdmin`. O portão de escrita é o da FUNÇÃO
-  // (`fn_role_at_least(p_org, 'manager')`, que não conhece platform admin), e
-  // deixar passar aqui só adiava o 42501 → 403 para depois do clique. A leitura
-  // acima segue a mesma régua, para a tela não oferecer o que a escrita recusa.
+  // (`fn_role_at_least(p_org, 'manager')`, que não conhece platform admin), e …
   const auth = await requireRole("manager", { requestId, resource: "settings_tags" });
   if (!auth.ok) return auth.response;
   if (await mfaEmDivida())
@@ -113,11 +81,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const db = await createClient();
   // #2855 — com a tela paginada, o destino da junção é digitado, não escolhido
-  // numa lista. A função só recusa destino vazio: um nome que não existe faria
-  // "juntar" virar um renomear sem aviso. A conferência é no vocabulário INTEIRO
-  // (curado + em uso + regras), pela mesma leitura paginada da tela.
-  // ponytail: lê só os 200 primeiros nomes que CONTÊM o destino; acima disso uma
-  // etiqueta existente pode ser recusada (falha fechada, sem perda de dado).
+  // numa lista. A função só recusa destino vazio:
   if (acao === "juntar" && destino) {
     const { data: achadas, error: erroDaBusca } = await db.rpc("fn_vocabulario_de_tags_pagina", {
       p_org: auth.org.orgId,
@@ -134,11 +98,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // Uma chamada só. Renomear a etiqueta e trocar o nome nas regras `add_tag` e
-  // `remove_tag` acontece na MESMA transação — é isto que impede o estado que a issue
-  // descreve: contato renomeado com o agente ainda escrevendo o nome antigo.
-  // `p_cor` vai sempre (nulo fora do `definir_cor`): a assinatura da função tem
-  // o parâmetro com `default null`, e mandar o campo explícito evita depender de
-  // como o PostgREST resolve chamadas com argumento faltando.
+  // `remove_tag` acontece na MESMA transação — é isto que impede o estado que a issue …
   const { data, error } = await db.rpc("fn_vocabulario_de_tags_operar", {
     p_org: auth.org.orgId,
     p_acao: acao,

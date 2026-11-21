@@ -1,12 +1,4 @@
-/**
- * POST /api/v1/team/invites/[id]/revoke — cancela um convite pendente.
- *
- * admin-only. O token continua com assinatura e validade boas, mas o aceite
- * (`app/actions/team/acceptInvite.ts`) checa esta linha e recusa. É o único
- * jeito de cancelar um convite stateless.
- *
- * Idempotente: revogar de novo devolve 200 com `already_revoked: true`.
- */
+/** POST /api/v1/team/invites/[id]/revoke — cancela um convite pendente. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";

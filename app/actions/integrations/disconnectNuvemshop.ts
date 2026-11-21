@@ -1,12 +1,6 @@
 "use server";
 
-/**
- * Server Action: mark the active org's Nuvemshop integration as disconnected.
- *
- * MVP scope: flips `status='disconnected'`, clears tokens, and audits. Webhook
- * cleanup on Nuvemshop's side is best-effort (deferred to a worker because we
- * may not have a valid token if the disconnect was triggered by token expiry).
- */
+/** Server Action: mark the active org's Nuvemshop integration as disconnected. */
 
 import { supportWriteError } from "@/lib/impersonate/support";
 import { revalidatePath } from "next/cache";

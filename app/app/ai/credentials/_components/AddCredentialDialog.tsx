@@ -43,9 +43,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * A frase da casa para o provedor da assinatura — a MESMA que a rota devolve
- * quando alguém tenta cadastrar a conta colando uma chave
- * (`MENSAGEM_ASSINATURA_SO_PELO_LOGIN`, em `lib/ai/credenciais/guardar.ts`).
- * Aqui ela vem antes do POST: a tela já sabe disso sem gastar a volta (#2952).
+ * quando alguém tenta cadastrar a conta colando uma chave …
  */
 const MENSAGEM_DA_ASSINATURA =
   "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
@@ -57,8 +55,7 @@ const formSchema = z.object({
   // (ver `onSubmit`) — o banco exige um, e a pessoa não precisa inventá-lo.
   label: z.string().trim().max(80),
   // O mínimo de 8 caracteres é cobrado no `onSubmit`: a assinatura do ChatGPT
-  // é a única em que NÃO há chave a colar (#2952), então o schema não pode
-  // recusá-la antes de o formulário saber de quem se trata.
+  // é a única em que NÃO há chave a colar (#2952), então o schema não pode …
   api_key: z.string().trim().max(2048),
   /** Só o provedor personalizado (#1642) tem — vira campo quando ele é escolhido. */
   base_url: z.string().trim().max(500),
@@ -146,20 +143,14 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
     }
 
     // A assinatura do ChatGPT não tem chave: a credencial nasce do login
-    // (PKCE) e a rota recusa a chave colada por desenho
-    // (`assinatura_so_pelo_login`). O formulário aceita o campo vazio aqui,
-    // mas não inventa um POST para receber a recusa que já está na tela: o
-    // caminho é o painel de login, e é ele que a frase diz (#2952).
+    // (PKCE) e a rota recusa a chave colada por desenho …
     if (ehAssinatura) {
       toast.error(t(MENSAGEM_DA_ASSINATURA));
       return;
     }
 
     // O provedor personalizado é o único em que o ENDEREÇO é escolha do
-    // operador, então há algo a provar antes de gravar: sem a rede falando,
-    // salvar seria prometer uma integração que ninguém viu funcionar. Os
-    // nativos passam por aqui sem nada — o deles é intrínseco e já é provado
-    // pela validação em segundo plano.
+    // operador, então há algo a provar antes de gravar:
     if (provider === "custom") {
       setConexao(null);
       const testando = toast.loading(t("Testing the connection with the provider…"));

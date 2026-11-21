@@ -22,13 +22,7 @@ interface PlanoConferido {
 
 /**
  * CATÁLOGO POR FEED — a seção que o módulo `catalogo_por_feed` acende na tela de
- * Produtos (#3587, PR #4179 de @webtecnica; doc 322, A). Só existe com o módulo
- * ligado: `page.tsx` nem lê a fonte quando ele está desligado.
- *
- * Duas coisas, nesta ordem: o ESTADO da sincronização (a última leitura, o que
- * ela fez e, quando falha seguido, o motivo) e, para quem pode mudar preço, o
- * endereço do feed com "Conferir" antes de "Sincronizar" — a rodada mexe no
- * preço que o atendente de IA responde, então olhar antes é o caminho do botão.
+ * Produtos (#3587, PR #4179 de @webtecnica; doc 322, A).
  */
 export function FonteDoFeed({ fonte, podeEditar }: { fonte: FonteDoFeedNaTela | null; podeEditar: boolean }) {
   const t = useT();

@@ -1,18 +1,4 @@
-/**
- * Gera os lançamentos dos moldes recorrentes.
- *
- * Roda uma vez por dia. Para cada molde ativo, calcula a competência do mês
- * corrente e insere a linha PENDENTE se ela ainda não existir.
- *
- * ⚠️ A IDEMPOTÊNCIA NÃO É DESTA ROTINA. Ela é do índice único
- * `(recurring_entry_id, entry_date)`. Aqui o erro `23505` é tratado como
- * "já existia", que é o desfecho correto: duas execuções simultâneas passam
- * pela mesma checagem e só uma grava.
- *
- * ⚠️ NASCE PENDENTE, NUNCA PAGA. O sistema sabe que a conta vence; ele não sabe
- * se alguém pagou. Marcar como paga automaticamente encheria o caixa de dinheiro
- * que não saiu, e o saldo do relatório passaria a mentir todo dia 5.
- */
+/** Gera os lançamentos dos moldes recorrentes. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -25,20 +11,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/**
- * A data da competência deste mês para um molde.
- *
- * ⚠️ ONZE MESES DO ANO NÃO TÊM TODOS OS DIAS. Um molde de dia 31 em fevereiro
- * não pode ser pulado (deixaria de cobrar o aluguel) nem empurrado para março
- * (mudaria a competência): ele cai no último dia do mês.
- *
- * Pura e exportada porque é a regra inteira, e esperar fevereiro para testá-la
- * seria absurdo.
- */
+/** A data da competência deste mês para um molde. */
 export function competenciaDoMes(ano: number, mes: number, diaDoMes: number): string {
   // Dia 0 do mês seguinte é o último dia deste. `Date.UTC` porque a competência
-  // é uma data civil, não um instante: usar o fuso local do servidor faria a
-  // mesma instalação gerar dias diferentes conforme onde ela roda.
+  // é uma data civil, não um instante:
   const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   const dia = Math.min(diaDoMes, ultimoDia);
   return `${ano}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
@@ -46,8 +22,7 @@ export function competenciaDoMes(ano: number, mes: number, diaDoMes: number): st
 
 /**
  * A competência ainda cabe no contrato? `ends_on` nulo = sem prazo (todo molde
- * digitado à mão); com data, a competência posterior a ela não nasce. Datas
- * ISO `YYYY-MM-DD` comparam como texto.
+ * digitado à mão); com data, a competência posterior a ela não nasce.
  */
 export function dentroDoPrazo(competencia: string, endsOn: string | null | undefined): boolean {
   return !endsOn || competencia <= endsOn;
@@ -85,8 +60,7 @@ async function handle(req: NextRequest): Promise<Response> {
     const competencia = competenciaDoMes(ano, mes, molde.day_of_month as number);
 
     // Só gera quando a data já chegou. Sem isto, no dia 1 nasceriam as doze
-    // contas do mês inteiro e a tela de pendências viraria uma lista de coisas
-    // que ainda não venceram.
+    // contas do mês inteiro e a tela de pendências viraria uma lista de coisas …
     if (competencia > agora.toISOString().slice(0, 10)) continue;
     // O contrato acabou (`ends_on`, gravado pelo ganho do negócio a partir de
     // `recurring_months`): a competência depois do último mês não nasce.
@@ -126,8 +100,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // Rodada que não gerou nada NÃO é mutação, e não audita — a lei está no
-  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts`
-  // varre o AST de toda rota deste diretório atrás de `audit` incondicional.
+  // CLAUDE.md §Audit log, e `tests/unit/cron-audita-so-quando-ha-efeito.test.ts` …
   if (gerados > 0) {
     await audit({
       action: "financeiro.recorrencia_gerada",

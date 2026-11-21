@@ -1,43 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * /api/v1/conversations/[id]/participants — o ATENDIMENTO CONJUNTO (issue #2542).
- *
- * O dono único (`assigned_to_user_id`) continua sendo quem FECHA e TRANSFERE.
- * Esta rota NÃO é dono: quem entra como participante LÊ e RESPONDE sem roubar
- * a conversa — entrar não é assumir. É o cenário que a transferência não cobre:
- * o N1 continua respondendo enquanto o N2 entra, e o comercial não sai do meio
- * da negociação quando o técnico chega.
- *
- *   GET    → quem participa (a tela do dono lê a lista)
- *   POST   → convida um colega (corpo: `{ user_id }`)
- *   DELETE → remove participante, ou a PRÓPRIA saída (corpo: `{ user_id }`)
- *
- * Quem pode convidar/remover: o DONO da conversa ou um GESTOR (ou acima). A
- * checagem de "gestor ou acima" é o `requireRole` canônico — nenhuma rota deste
- * repo compara rank na mão (anti-padrão "matriz advisória"), e a segunda
- * chamada só acontece quando o chamador NÃO é o dono.
- *
- * ─── Quem pode LER a lista: a RLS, não uma porta auditada ──────────────────
- *
- * No GET NÃO há `requireRole`. Ele audita a negação (`authz.denied` em
- * `lib/auth/require-role.ts`) e a leitura da lista não é decisão de papel: quem
- * decide quem vê a conversa é a RLS de `conversations` — `fn_can_view_conversation`
- * MAIS o ramo do participante (migration 0661). Ler a conversa pelo cliente de
- * SESSÃO (o mesmo `getConversationHandler` do `GET /conversations/[id]`) faz a
- * régua da lista ser exatamente a régua da conversa: "quem vê a conversa vê quem
- * participa". Sem isto, quem LEGITIMAMENTE enxerga a conversa mas não é dono,
- * participante nem gestor — o `agent` da fila sem dono (visibility_mode default
- * `own_and_unassigned`) e o `viewer` (leitura org-wide) — gravava um
- * `authz.denied` FALSO a cada abertura. É a mesma classe de ruído que foi tirada
- * do GET em 15/10; aqui sai a porta inteira. Convite/remoção (POST/DELETE)
- * continuam no `requireRole("manager")`: lá a negação É de verdade e merece
- * auditoria.
- *
- * O convite é INTERNO do começo ao fim: nada sai para o canal do cliente —
- * a mesma régua das notas internas. A escrita vai pelo service role porque a
- * tabela é SERVER-ONLY (RLS sem policy de INSERT): um vínculo forjado pela
- * sessão diria que alguém participa de uma conversa que nunca foi convidado.
- */
+/** /api/v1/conversations/[id]/participants — o ATENDIMENTO CONJUNTO (issue #2542). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -64,9 +26,7 @@ interface RouteCtx {
 
 /**
  * As colunas de conversa que a autorização usa, e SÓ elas. `assigned_to_user_id`
- * é o dono — a régua de "dono da conversa"; `organization_id` é o filtro de
- * tenant da leitura (a RLS isola, mas o filtro explícito é defesa em
- * profundidade, o mesmo da rota de transferência).
+ * é o dono — a régua de "dono da conversa";
  */
 const COLUNAS_DA_CONVERSA = "id, organization_id, contact_id, assigned_to_user_id, contacts:contact_id(is_personal)";
 
@@ -99,9 +59,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const admin = createAdminClient();
 
   // "Quem vê a conversa vê quem participa": a conversa é lida pelo cliente de
-  // SESSÃO — a MESMA RLS do `GET /conversations/[id]` (`fn_can_view_conversation`
-  // + o ramo do participante da migration 0661). Sem visibilidade a RLS devolve
-  // nada e a resposta é o mesmo 404 do inexistente: não revela que ela existe.
+  // SESSÃO — a MESMA RLS do `GET /conversations/[id]` (`fn_can_view_conversation` …
   const supabase = await createClient();
   const { data: conv, error: convErr } = await supabase
     .from("conversations")
@@ -179,9 +137,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     }
   }
 
-  // O convidado tem de ser membro ativo `agent`+ da MESMA organização. A RLS de
-  // `user_organizations` só mostra o próprio vínculo a um agent — por isso o
-  // admin client, filtrado pela org resolvida e pelo `revoked_at`.
+  // O convidado tem de ser membro ativo `agent`+ da MESMA organização.
   const { data: membro, error: membroErr } = await admin
     .from("user_organizations")
     .select("role")

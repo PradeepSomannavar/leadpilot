@@ -1,20 +1,5 @@
 "use client";
-/**
- * Criar campanha (PRD §8).
- *
- * ═══ Por que SEÇÕES e não um wizard de cinco passos ═══
- *
- * O PRD recomenda o wizard; a ordem das perguntas aqui é a mesma dele
- * (Informações → Público → Mensagem → Entrega), mas numa página só. O wizard
- * acrescentaria estado de passo, navegação entre passos e rascunho parcial
- * gravado a cada etapa — máquina para um formulário que cabe numa tela. O que
- * ele daria de útil, que é não deixar apertar "enviar" antes de conferir, já
- * existe: criar uma campanha cria um RASCUNHO, e preparar/testar/iniciar são
- * ações da tela de detalhe, cada uma com sua confirmação.
- *
- * A prévia do público fica ao lado do filtro, e não depois: o número que o
- * operador precisa ver antes de apertar é "quantas pessoas isto pega".
- */
+/** Criar campanha (PRD §8). */
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -77,15 +62,13 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
   const [velocidade, setVelocidade] = useState<Velocidade>("gradual");
   /**
    * Canal de e-mail (#3441). Ligado, a campanha não tem número: o remetente é a
-   * conta Resend da organização e o endereço é o de cada contato. Quem recusa a
-   * organização sem conta é o servidor — a tela não sabe (nem deve) se ela existe.
+   * conta Resend da organização e o endereço é o de cada contato.
    */
   const [canalDeEmail, setCanalDeEmail] = useState(false);
   const [assunto, setAssunto] = useState("");
 
   // O que o número escolhido aceita: texto livre (QR) ou modelo aprovado
-  // (oficial). Quem decide é o servidor, pela capability do canal.
-  // E-mail não tem modelo: o hook nem consulta, porque não há número escolhido.
+  // (oficial).
   const doCanal = useModelosDaCampanha(canalDeEmail ? "" : canal);
   const ehOficial = !canalDeEmail && doCanal.data?.modo === "template";
   // Rápida e broadcast só no número oficial: trocar para um número por QR volta
@@ -147,8 +130,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
     const criada = await criar.mutateAsync({
       name: nome.trim(),
       // Sem número, o canal é e-mail: `channel_session_id` fica de fora (o
-      // esquema recusa número junto com `canal: "email"`), e o conteúdo é
-      // assunto + corpo — a mesma conferência que a prévia usa.
+      // esquema recusa número junto com `canal:
       ...(canalDeEmail
         ? {
             canal: "email" as const,
@@ -173,8 +155,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
       lia_ref: liaRef.trim() || null,
       audience_filter: filtro,
       // Na rápida o intervalo não vale (a rajada tem o próprio espaçamento); no
-      // broadcast a tela não oferece os máximos da campanha: a lista sai inteira,
-      // e quem freia é o teto diário do número (`tetoDaTransmissao`).
+      // broadcast a tela não oferece os máximos da campanha:
       intervalo_segundos: intervalo && velocidadeEfetiva === "gradual" ? Number(intervalo) : null,
       velocidade: velocidadeEfetiva,
       janela_inicio_hora: janelaInicio ? Number(janelaInicio) : null,

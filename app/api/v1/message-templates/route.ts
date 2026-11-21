@@ -1,10 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/message-templates — lista os templates visíveis (pessoais + compartilhados
- *      da org ativa; a RLS `message_templates_select` já filtra).
- * POST /api/v1/message-templates — cria um template. `shared=true` grava owner_user_id
- *      null (compartilhado) e exige role manager+; `shared=false` (default) grava
- *      owner_user_id = user.id (pessoal, role agent+ já garantido pelo requireRole).
+ * GET /api/v1/message-templates — lista os templates visíveis (pessoais + compartilhados
+ * da org ativa;
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -35,12 +32,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
   // RLS já limita a compartilhados + próprios da org ativa.
-  //
-  // A ordem é a que o OPERADOR escolheu (`ordem`, #3244), não a de edição: era
-  // `updated_at desc`, então editar o corpo de uma resposta a empurrava para o
-  // topo desta lista e do slash-menu do Inbox. Virou `ordem asc` + dois
-  // desempates (a resposta nova nasce ACIMA da primeira, ver o POST; duas que
-  // empatem — criadas ao mesmo tempo — saem mais recente primeiro).
   const { data, error } = await supabase
     .from("message_templates")
     .select(COLS)
@@ -72,14 +63,12 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const { title, body, shortcut, shared, mostrar_na_barra, grupo_id } = parsed.data;
   // Compartilhado exige manager+. requireRole já resolveu o role efetivo do
-  // banco em org.role — reusar em vez de uma 2ª chamada/RPC. A RLS with_check
-  // barra de qualquer forma; isto só dá um erro claro antes do insert.
+  // banco em org.role — reusar em vez de uma 2ª chamada/RPC.
   if (shared && !roleAtLeast(org.role, "manager")) {
     return fail("forbidden", t("Only manager+ can create a shared template."), 403, { requestId });
   }
   // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
-  // `admin/tenants` e do contrato (spec 01 §7.3). Chave malformada não vira
-  // recibo: recusar cedo é mais honesto que gravar lixo e devolver 201.
+  // `admin/tenants` e do contrato (spec 01 §7.3).
   const chave = chaveDaRequisicao(req);
   if (chave !== null && !z.string().uuid().safeParse(chave).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
@@ -88,8 +77,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   // O GRUPO (#3245) tem de ser da organização ativa. `null` é sempre válido —
-  // é "sem grupo". A FK composta do banco é a segunda barreira; esta é a que
-  // devolve 422 dizendo QUAL campo está errado.
+  // é "sem grupo". A FK composta do banco é a segunda barreira;
   try {
     if (!(await grupoDaOrganizacao(supabase, org.orgId, grupo_id))) {
       return fail("validation_failed", t("Invalid data."), 422, {
@@ -103,14 +91,11 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   /**
    * O efeito. Lança em falha de propósito: assim o helper propaga sem gravar
-   * recibo. Recibo de operação que falhou seria pior que não ter idempotência
-   * — o cliente retentaria e receberia o replay de uma criação inexistente.
+   * recibo.
    */
   async function criar() {
     // A resposta nova nasce no TOPO e sem empate: um passo acima da primeira da
-    // lista visível. Com todas nascendo na mesma posição, o desempate passava a
-    // ser `updated_at` — e editar uma resposta nova voltava a reordenar a lista
-    // (o defeito da #3244 pela porta da criação).
+    // lista visível.
     const { data: primeira, error: erroPrimeira } = await supabase
       .from("message_templates")
       .select("ordem")
@@ -135,13 +120,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         // estado de toda resposta anterior à 0808.
         grupo_id: grupo_id ?? null,
         // "Mostrar na barra do Inbox" (#3282): só vai quando a tela escolheu.
-        // Ausente, a coluna assume o default dela (`true`) — a resposta nasce
-        // aparecendo na barra, que é o comportamento de sempre.
         ...(mostrar_na_barra === undefined ? {} : { mostrar_na_barra }),
         // `midias` nasce vazia: a mídia nova (a imagem da #2526 ou o áudio do
-        // recurso, #2833) é gravada pela rota de upload, que gera o caminho
-        // sabendo o id do template. Aceitar caminho aqui seria aceitar um
-        // arquivo que ninguém conferiu.
+        // recurso, #2833) é gravada pela rota de upload, que gera o caminho …
         midias: [],
         created_by_user_id: user.id,
         ordem,
@@ -190,11 +171,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
 
-    // Mesma chave, MESMO corpo, e a primeira execução ainda está em curso: a
-    // chave está reservada (migration 0321) e a resposta ainda não existe —
-    // não há o que devolver, e reexecutar duplicaria a criação. Código próprio
-    // e não `idempotency_conflict`: aqui a chave está CERTA, o pedido é o
-    // mesmo, e retentar depois resolve.
+    // Mesma chave, MESMO corpo, e a primeira execução ainda está em curso:
     if (desfecho.tipo === "em_curso")
       return fail(
         "idempotency_in_progress",
@@ -204,10 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
 
     // 201, e não `desfecho.status`: o efeito desta rota termina sempre em 201
-    // (a criação do template) e é esse o número que o recibo guarda, então o
-    // replay responde 201 também. `ok()` só aceita os códigos de sucesso que
-    // declara — repassar o `number` do desfecho afrouxaria o tipo de TODAS as
-    // rotas por causa de uma.
+    // (a criação do template) e é esse o número que o recibo guarda, então o …
     return ok(desfecho.resposta, { requestId, status: 201 });
   } catch {
     return fail("internal_error", "Error creating template.", 500, { requestId });

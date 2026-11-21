@@ -9,11 +9,7 @@ export const metadata: Metadata = { title: "Activities" };
 
 /**
  * As duas abas são endereçáveis, como em `/app/team`: quem mandar o link da
- * aba Por etiqueta (`?aba=etiquetas`) abre nela. Valor desconhecido cai na aba
- * de sempre em vez de deixar as duas fechadas.
- *
- * `aba` em português porque é o que aparece na barra de endereço de quem usa
- * o produto — a mesma convenção do time e das telas de settings.
+ * aba Por etiqueta (`?aba=etiquetas`) abre nela.
  */
 const ABAS: Record<string, string> = { atividades: "atividades", etiquetas: "etiquetas" };
 

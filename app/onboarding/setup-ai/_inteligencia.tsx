@@ -11,28 +11,7 @@ import { salvarChaveDaIa } from "@/app/actions/onboarding/chaveDaIa";
 import { PROVEDOR_POR_ASSINATURA, PROVEDORES } from "@/lib/ai/pontos/provedores";
 import { explicacaoParaQuemInstala } from "@/lib/instalacao/explicacao-da-falha";
 
-/**
- * "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar.
- *
- * Duas coisas que o wizard não fazia e que custam caro no primeiro dia:
- *
- * 1. **Sem chave, era um beco.** O passo 1 mede e escreve "Falta a chave da
- *    inteligência artificial" — diagnóstico certo, saída nenhuma. Aqui a pessoa
- *    cola a chave no lugar onde ela é usada, um clique antes de o funcionário
- *    nascer com ela.
- *
- * 2. **"Validada" nunca significou "funciona".** O validador de chave bate num
- *    endpoint de LISTAGEM, que responde 200 com a conta zerada — então o selo
- *    verde prova que a chave existe, nunca que ela vai gerar uma resposta. Quem
- *    instalava, via "Validada" e recebia erro na primeira conversa não tinha
- *    onde olhar. A única coisa que prova saldo é uma geração, e é isso que
- *    `?provar=1` faz.
- *
- * ⚠️ A PROVA RODA NO CLIENTE, DEPOIS DE MONTAR — não no render do servidor. Ela
- * é uma ida ao provedor com timeout de 8 segundos: no render, o passo inteiro
- * ficaria em branco esperando por ela, e uma tela lenta é o que se lê como
- * produto quebrado.
- */
+/** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
 export interface EstadoDaChave {
   origem: "org" | "instalacao" | "nenhuma";
   provedor: string;
@@ -73,11 +52,7 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
           | undefined;
 
         // A chave recém-colada ainda está sendo validada em segundo plano, e
-        // `loadCredential` recusa credencial não validada. Medido percorrendo o
-        // wizard: quem colava a chave e recebia a resposta no mesmo segundo lia
-        // "não consegui testar o crédito" sobre uma chave que funcionava.
-        // Esperar e perguntar de novo é a resposta certa — desistir na primeira
-        // manda a pessoa desconfiar do que está correto.
+        // `loadCredential` recusa credencial não validada.
         if (p?.aindaVerificando && tentativas < 4) {
           tentativas += 1;
           setTimeout(() => void (vivo && conferir()), 2000);
@@ -175,10 +150,7 @@ export function InteligenciaDele({ inicial }: { inicial: EstadoDaChave }) {
                 final: r.final,
               });
               // A escolha acima passa a valer para a empresa inteira; quando ela
-              // NÃO passou a valer, a tela diz por quê. Dar "Chave guardada" e
-              // ficar calado sobre o padrão faria a pessoa acreditar que a IA da
-              // empresa mudou quando não mudou — e o sintoma só apareceria na
-              // hora de publicar.
+              // NÃO passou a valer, a tela diz por quê.
               if (r.aviso === "sem_modelo_no_catalogo") {
                 toast.warning(
                   t(

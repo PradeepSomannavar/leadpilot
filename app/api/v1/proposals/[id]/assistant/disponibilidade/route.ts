@@ -16,15 +16,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * GET .../assistant/disponibilidade — N5. Diz, ANTES do clique, se o
- * assistente tem orçamento de IA para responder (o campo nasce desabilitado
- * com o motivo quando não há).
- *
- * ADMIN CLIENT de propósito (não `createClient()` como o plano escrevia): a
- * `fn_gasto_de_ia_do_mes` só tem EXECUTE para service_role (revogado de
- * public/anon/authenticated no baseline) — com client de sessão o rpc
- * negaria, o helper degradaria para "disponível" e a N5 nunca desabilitaria
- * nada. O filtro explícito de `organization_id` cumpre a regra do admin
- * client; o gate de papel (agent+) é o mesmo da rota do assistente.
+ * assistente tem orçamento de IA para responder (o campo nasce desabilitado …
  */
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();

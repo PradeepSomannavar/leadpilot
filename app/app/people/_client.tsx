@@ -32,8 +32,7 @@ interface EmpresaEscolhida {
 
 /**
  * Campo Empresa da "Nova pessoa" (issue #3198): busca curta, sem diálogo por
- * cima do diálogo. Opcional — a pessoa pode nascer sem empresa e ser ligada
- * depois pela ficha.
+ * cima do diálogo.
  */
 function CampoEmpresa({
   valor,

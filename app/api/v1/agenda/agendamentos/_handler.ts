@@ -5,29 +5,7 @@ import { execucaoDoServico, reciboDoServico, rpcDoServico } from "@/lib/agenda/s
 import { createAdminClient } from "@/lib/supabase/admin";
 import { randomUUID } from "node:crypto";
 import type { Json } from "@/lib/database.types";
-/**
- * A REGRA de marcar, remarcar e cancelar — fora da rota, de propósito.
- *
- * ⚠️ UMA FERRAMENTA MCP NÃO CHAMA ROTA NEXT. Não há `request`, não há cookie, e
- * a rota devolve `Response` em vez de dado. Por isso este repo tem o padrão do
- * `_handler` — messages, conversations, contacts, leads e pipelines já o usam: a
- * regra mora aqui, e a ROTA e a TOOL chamam a mesma função. A agenda era a
- * exceção, com a regra inline na rota, e por isso as três ferramentas de escrita
- * do agente não tinham o que embrulhar.
- *
- * ⚠️ A ORGANIZAÇÃO ENTRA POR PARÂMETRO (`ctx.organization_id`), nunca resolvida
- * aqui. Quem chama é que sabe de onde ela vem: a rota tira do cookie validado, a
- * tool tira do contexto do agente. Se este arquivo lesse cookie, deixaria de
- * servir à tool — que é o motivo de ele existir.
- *
- * ⚠️ E O `organization_id` VAI EM TODA QUERY. Pelo MCP o client é service-role e
- * a RLS não vale: sem o filtro explícito, a leitura entregaria ao modelo
- * compromisso de outra organização — e ler não devolve erro, então nada
- * quebraria; o agente só passaria a "saber" coisas que não são da casa dele.
- *
- * A recusa sai como `ApiError`: a rota a traduz em `fail()`, a tool a traduz
- * para o modelo, e nenhum dos dois reimplementa a decisão.
- */
+/** A REGRA de marcar, remarcar e cancelar — fora da rota, de propósito. */
 import {
   payloadDoAviso,
   type RecorteDoCompromisso,
@@ -69,23 +47,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type SB = SupabaseClient;
 
-/**
- * OS CONVIDADOS DA EQUIPE, CONFERIDOS ANTES DE GRAVAR (#4006).
- *
- * A coluna é `uuid[]` e array não aceita FK: sem esta função, um id de outra
- * organização (ou de quem saiu da empresa mês passado) gravaria sem erro e o
- * worker de publicação o resolveria em silêncio — nenhum convite, nenhuma
- * mensagem, o compromisso salvo e a pessoa sem ver nada. É exatamente o defeito
- * que a issue descreve.
- *
- * Devolve os ids já normalizados (sem repetidos, com teto) e RECUSA o resto com
- * 422 nomeando quem ficou de fora: a tela precisa poder dizer o que aconteceu, e
- * "400 sem explicação" faria a pessoa tentar de novo com a mesma lista.
- *
- * `revoked_at is null` é a mesma régua de `usePessoasDaAgenda` — quem saiu da
- * equipe não aparece no seletor e não vira convidado por um id antigo que
- * estivesse salvo na tela de alguém.
- */
+/** OS CONVIDADOS DA EQUIPE, CONFERIDOS ANTES DE GRAVAR (#4006). */
 async function convidadosDaEquipeConferidos(
   supabase: SB,
   ctx: { organization_id: string; requestId: string },
@@ -134,63 +96,24 @@ export interface MarcarInput {
   conversation_id?: string;
   title?: string;
   notes?: string;
-  /**
-   * Observação do compromisso — o campo `description` do calendário externo.
-   *
-   * Distinto de `notes`: `notes` é anotação INTERNA (numa clínica, queixa) e
-   * não entra na revisão publicável (`fn_google_projection_stamp`). Sem este
-   * campo a observação gravava em `notes` e o calendário nascia mudo.
-   */
+  /** Observação do compromisso — o campo `description` do calendário externo. */
   description?: string;
   /**
    * Endereço/local DESTE compromisso. Ausente herda o do tipo; `""` grava
    * vazio — quem apagou o que o tipo sugeria quis apagar, não herdar de novo.
    */
   location_details?: string;
-  /**
-   * Convidado externo, digitado na tela. `""` limpa; ausente não mexe.
-   *
-   * NÃO é o e-mail da ficha do contato. O contato (quem é atendido) entra no
-   * convite do Google pelo e-mail da ficha, quando existe. Este campo é a outra
-   * pessoa — acompanhante, responsável. Quem transforma os dois em `attendees`
-   * é o worker de push.
-   */
+  /** Convidado externo, digitado na tela. `""` limpa; ausente não mexe. */
   guest_email?: string;
-  /**
-   * Convidados da EQUIPE (#4006) — ids de membros ATIVOS desta organização.
-   *
-   * Vai além do responsável (`owner_user_id`, dono do evento no Google) e do
-   * e-mail digitado: quem entra aqui passa a ver o compromisso na PRÓPRIA agenda,
-   * no Google e no CRM. O convidado NÃO vira responsável — carteira, distribuição
-   * e métricas continuam no dono (ver `calendar_appointments.team_guest_user_ids`).
-   *
-   * `[]` limpa a lista (desconvida a equipe); ausente não mexe. Id que não é
-   * membro ativo desta organização é RECUSA com 422, não descarte silencioso:
-   * a tela diria "salvo" e o convite nunca existiria.
-   */
+  /** Convidados da EQUIPE (#4006) — ids de membros ATIVOS desta organização. */
   team_guest_user_ids?: string[];
   participant_name?: string;
   participants?: string[];
-  /**
-   * A duração deste atendimento, em minutos — ausente, a do tipo (issue #3709).
-   *
-   * ⚠️ ELA É O COMPRIMENTO DO COMPROMISSO (`ends_at`), não uma coluna: em
-   * `calendar_appointments` a duração É o intervalo. Um valor fora de 5…1440 é
-   * recusado aqui com 422, e não silenciosamente trocado pelo do tipo — quem
-   * pediu 3 minutos precisa saber que não marcou 30.
-   *
-   * É o que muda o TAMANHO DO BLOCO e, com ele, tudo o que depende dele: a
-   * checagem de horário livre passa a exigir este tanto de tempo vago
-   * (`exigeHorarioLivre`), o Google publica o evento com este fim, e o lembrete
-   * continua sendo o do tipo.
-   */
+  /** A duração deste atendimento, em minutos — ausente, a do tipo (issue #3709). */
   duration_minutes?: number;
   /**
    * O lugar reservado e quantas pessoas vêm (issue #4029). O serviço com
-   * lugares recusa sem `space_id` (`space_required`) em vez de escolher a mesa
-   * pelo cliente; o serviço sem lugar recusa um `space_id` (`space_not_eligible`).
-   * `party_size` conta em PESSOAS também na capacidade do serviço, com ou sem
-   * lugar: ausente, a reserva vale uma pessoa, como antes.
+   * lugares recusa sem `space_id` (`space_required`) em vez de escolher a mesa …
    */
   space_id?: string;
   party_size?: number;
@@ -217,16 +140,6 @@ export interface AlterarInput {
   /**
    * A duração NOVA deste compromisso, em minutos — a SEGUNDA porta do mesmo
    * campo da #3709 (#4450).
-   *
-   * ⚠️ A DURAÇÃO É O COMPRIMENTO DO BLOCO (`ends_at`), não uma coluna: mudá-la
-   * é reescrever o fim a partir do início que o compromisso já tem. Ausente NÃO
-   * MEXE — é o que mantém byte a byte o PATCH do cliente antigo, que não conhece
-   * o campo, e o de quem só está remarcando: o comprimento que o bloco já tem
-   * viaja com ele.
-   *
-   * A faixa é a MESMA da criação (`lib/agenda/duracao-escolhida.ts`), e num
-   * serviço a recusa é a mesma (`agenda_duracao_do_servico`): ali o comprimento
-   * é o da agenda publicada, com capacidade e ocorrência.
    */
   duration_minutes?: number;
 }
@@ -237,51 +150,7 @@ export interface CancelarInput {
   reason: string;
 }
 
-/**
- * A AGENDA DO COLEGA SÓ É DO COLEGA QUANDO A ORGANIZAÇÃO DESLIGA A OPÇÃO.
- *
- * ─── O que era, e por que virou opção ─────────────────────────────────────
- *
- * Qualquer Atendente cancelava e remarcava o compromisso de qualquer colega: a
- * rota nunca perguntou de quem era o compromisso. É o pedido original da issue
- * #978 ("minha agenda seja só minha"), e a decisão do mantenedor no fio
- * (16/09) NÃO foi uma guarda fixa — é uma OPÇÃO POR ORGANIZAÇÃO, LIGADA POR
- * PADRÃO, com rótulo em Configurações › Tipos de agendamento.
- *
- *   LIGADA    (o padrão, e o que já existia): este bloco não faz nada.
- *   DESLIGADA: o Atendente só mexe no compromisso de que é DONO. Gerente e
- *              Administrador seguem mexendo em tudo.
- *
- * ─── A MESMA REGRA ESTÁ NO BANCO, E DE PROPÓSITO ──────────────────────────
- *
- * `fn_appointment_change_core` recusa com `appointment_do_colega` (42501) a
- * mudança de compromisso alheio (migration 0343). Aqui a recusa vem ANTES, com
- * a frase em português e o código de wire próprio, porque a rota é o que uma
- * pessoa vê — e porque o handler também atende MCP e webhook. Duas cópias da
- * mesma regra só valem se a régua for UMA: quem lê a opção é
- * `fn_colegas_podem_mexer_na_agenda`, a mesma função que o núcleo consulta.
- *
- * ─── PARA QUEM VALE, E ISSO É DECLARADO ───────────────────────────────────
- *
- *   * `"user"` — sessão de gente — com papel abaixo de `manager`: recortado por
- *     dono quando a opção está desligada. É o caso que a decisão descreve.
- *   * `ai_agent`, `api_token`, `webhook_source`: NÃO são "um atendente" e não
- *     têm agenda própria. O que os governa continua sendo o papel do token, que
- *     a rota já cobra em `requireRole`, e as permissões de cada ferramenta.
- *     Esta opção não acrescenta recorte por dono para eles — mudar isso seria
- *     inventar escopo que o mantenedor não decidiu.
- *   * Compromisso SEM dono (`owner_user_id` nulo): com a opção desligada o
- *     Atendente não mexe, porque não é a agenda dele. É o lado conservador da
- *     mesma frase, e é o que o banco também faz (`is distinct from auth.uid()`).
- *
- * ─── O QUE ESTA OPÇÃO NÃO MUDA ────────────────────────────────────────────
- *
- * A LEITURA. Quem é Atendente continua recebendo a grade da organização inteira
- * — `useAgendamentos()` não manda `owner_user_id` e o recorte da grade só tem
- * `{de, ate}` (`hooks/agenda/useAgendamentos.ts` e `lib/agenda/consulta.ts`).
- * Isso é decisão do mantenedor, em aberto, e está declarado no PR da issue —
- * não é efeito colateral desta migration.
- */
+/** A AGENDA DO COLEGA SÓ É DO COLEGA QUANDO A ORGANIZAÇÃO DESLIGA A OPÇÃO. */
 async function colegasPodemMexerNaAgenda(supabase: SB, ctx: HandlerCtx): Promise<boolean> {
   const { data, error } = await supabase.rpc("fn_colegas_podem_mexer_na_agenda", {
     p_org: ctx.organization_id,
@@ -296,28 +165,7 @@ async function colegasPodemMexerNaAgenda(supabase: SB, ctx: HandlerCtx): Promise
 const RECUSA_DO_COLEGA =
   "This company has “Agents can change their colleagues' calendars” turned off: you can only change the appointments you're responsible for. Ask a manager or administrator.";
 
-/**
- * A PERGUNTA QUE VEM ANTES DA LEITURA — e ela é o que evita ler a opção à toa.
- *
- * As duas peças juntas são a régua, exportadas porque o teste as fixa
- * (`tests/unit/agenda-dos-colegas-e-opcao-da-org.test.ts` prova a matriz
- * inteira: as duas posições da opção, os quatro papéis humanos e o compromisso
- * sem dono) e porque as duas chamadas do handler — a mudança e a criação —
- * precisam responder IGUAL. Duas cópias da mesma pergunta divergem no primeiro
- * ajuste.
- *
- * Duas das respostas são conhecidas sem banco nenhum: IA, token de servidor e
- * webhook não são "um atendente" (o que os governa é o papel do token, cobrado
- * na rota), e Gerente ou Administrador mexe em tudo. Só o Atendente de gente,
- * mexendo no compromisso de OUTRA pessoa, depende do que está gravado na
- * organização.
- *
- * Ler a opção quando a resposta já é conhecida custaria uma ida ao banco em TODO
- * cancelamento, remarcação e marcação — inclusive nas da própria agenda — e
- * faria a rota depender de uma função que pode não existir numa instalação
- * antiga para deixar alguém escrever na agenda DELE. A régua continua UMA:
- * `recusaMudancaNaAgendaAlheia` é esta função E a opção.
- */
+/** A PERGUNTA QUE VEM ANTES DA LEITURA — e ela é o que evita ler a opção à toa. */
 export function aOpcaoPodeRecortar(actor: Actor, ehDono: boolean): boolean {
   // IA e integração não são "um atendente" e não têm agenda própria: o que as
   // governa é o papel do token, cobrado na rota.
@@ -334,19 +182,11 @@ export function recusaMudancaNaAgendaAlheia(
   opcaoLigada: boolean,
   ehDono: boolean,
 ): boolean {
-  // LIGADA é o padrão e o comportamento de sempre: nada muda. É a última
-  // pergunta, e é por isso que a leitura da opção só acontece quando
-  // `aOpcaoPodeRecortar` já disse que ela pode mudar alguma coisa.
+  // LIGADA é o padrão e o comportamento de sempre: nada muda.
   return aOpcaoPodeRecortar(actor, ehDono) && !opcaoLigada;
 }
 
-/**
- * A opção está desligada e o compromisso NÃO é de quem está pedindo?
- *
- * Chamada por `alterarAgendamentoHandler` e `cancelarAgendamentoHandler` logo
- * depois de `exigeAgendamento` — antes de qualquer escrita, e é o mesmo ponto
- * em que o banco recusa (`appointment_do_colega`, migration 0343).
- */
+/** A opção está desligada e o compromisso NÃO é de quem está pedindo? */
 async function exigeDonoDoCompromisso(
   supabase: SB,
   ctx: HandlerCtx,
@@ -365,10 +205,7 @@ const ENDPOINT_IDEMPOTENCIA_AGENDA = "/api/v1/agenda/agendamentos";
 
 /**
  * Cria o recibo no handler compartilhado, onde REST e MCP chegam ao mesmo
- * efeito persistente. Requests externos fornecem a chave pelo header; o
- * runtime interno deriva uma chave estável do job e do input validado. Claim
- * muda a cada reclaim e boundary delimita autorização, por isso nenhum dos dois
- * identifica a operação.
+ * efeito persistente. Requests externos fornecem a chave pelo header;
  */
 export async function marcarAgendamentoHandler(
   supabase: SB,
@@ -429,10 +266,7 @@ async function executarCriacaoDeAgendamento(
   const inicio = new Date(input.starts_at);
 
   // A DURAÇÃO ESCOLHIDA NA MARCAÇÃO (issue #3709). Fora da faixa dos moldes é
-  // recusa NOMEADA, não troca silenciosa pelo padrão: quem digitou 3 ou 5000
-  // minutos precisa saber que não marcou o que pediu. A faixa é a mesma dos
-  // `check` de `calendar_event_types` e de `calendar_service_schedule`
-  // (`lib/agenda/duracao-escolhida.ts`).
+  // recusa NOMEADA, não troca silenciosa pelo padrão:
   if (input.duration_minutes !== undefined && !duracaoEscolhidaValida(input.duration_minutes)) {
     throw new ApiError(
       422,
@@ -461,10 +295,7 @@ async function executarCriacaoDeAgendamento(
 
   if (tipo.service_enabled) {
     // ⚠️ NUM SERVIÇO A DURAÇÃO NÃO É DA MARCAÇÃO. Ela vem da agenda publicada
-    // (`calendar_service_schedule.duration_minutes`, por faixa ou por horário) e
-    // é ela que a reserva confere contra a capacidade. Deixar passar em silêncio
-    // gravaria um bloco com um comprimento que a vaga anunciada não conhece —
-    // recusar com o motivo é a única resposta honesta (issue #3709).
+    // (`calendar_service_schedule.duration_minutes`, por faixa ou por horário) e …
     if (input.duration_minutes !== undefined) {
       throw new ApiError(
         422,
@@ -475,8 +306,7 @@ async function executarCriacaoDeAgendamento(
       );
     }
     // A reserva de serviço não grava `team_guest_user_ids` (`fn_calendar_service_book`
-    // lista as colunas uma a uma): sem esta recusa a equipe marcada sumiria com um
-    // 201, e um id de fora da organização nem chegaria a ser conferido (#4006).
+    // lista as colunas uma a uma):
     if (input.team_guest_user_ids?.length) {
       throw new ApiError(
         422,
@@ -524,24 +354,8 @@ async function executarCriacaoDeAgendamento(
     );
   }
 
-  // ─── A CRIAÇÃO: O RESPONSÁVEL RESOLVIDO, E O ACHADO DO MANTENEDOR ─────────
-  //
   // A recusa existe só quando as TRÊS coisas valem juntas: (a) quem pede é
-  // pessoa e está abaixo de `manager` — a régua é `aOpcaoPodeRecortar` —, (b) o
-  // responsável resolvido NÃO é quem pede, e (c) a opção está DESLIGADA.
-  //
-  // ⚠️ A régua aqui é o `donoId` JÁ RESOLVIDO, e não só o que veio no corpo — é
-  // pedido textual do mantenedor no fio da issue #978 (16/09): "escolher o tipo
-  // de outra pessoa não pode virar atalho". `donoId` sai de `input.owner_user_id`
-  // quando o campo vem e do responsável PADRÃO DO TIPO
-  // (`calendar_event_types.default_owner_user_id`) quando não vem; com a opção
-  // desligada os DOIS caminhos escrevem na agenda de um colega, então os dois
-  // recusam. Sem esta simetria, bastaria escolher o tipo cujo responsável padrão
-  // é a outra pessoa para contornar a opção.
-  //
-  // ⚠️ Só a ROTA cobra isto na criação: o INSERT abaixo é direto na tabela (com
-  // service role), então não passa por `fn_appointment_change_core`, que é onde
-  // o banco cobra a mesma regra na alteração e no cancelamento.
+  // pessoa e está abaixo de `manager` — a régua é `aOpcaoPodeRecortar` —, (b) o …
   const ehDonoDoQueVaiNascer = ctx.actor.type === "user" && donoId === ctx.actor.id;
   if (aOpcaoPodeRecortar(ctx.actor, ehDonoDoQueVaiNascer)) {
     const agendaDosColegasLigada = await colegasPodemMexerNaAgenda(supabase, ctx);
@@ -551,23 +365,6 @@ async function executarCriacaoDeAgendamento(
   }
 
   // O `contact_id` É INPUT EXTERNO E PRECISA SER RESOLVIDO, não repassado.
-  //
-  // ⚠️ Ele atravessava a borda cru: `lib/mcp/tools/agendamento.ts:259` aceita
-  // `z.string().uuid()` livre do modelo, e o INSERT abaixo o gravava sem
-  // perguntar de quem é. Este handler roda com service role e filtra
-  // `organization_id` em toda query — `contact_id` era o ÚNICO campo de entrada
-  // que não era resolvido. Pela rota HTTP bastava um `agent` da org A.
-  //
-  // Hoje não vaza PII (a tela lê contatos com a sessão do usuário, sob RLS, e
-  // volta nulo) e não permite enumerar (o par 201/404 só confirma um uuid que
-  // quem chamou já tem). O que preocupa é o DEPOIS: o cabeçalho da migration
-  // 0177 diz que `contact_id` é "quem recebe o LEMBRETE". No dia em que o worker
-  // de lembrete nascer, esta linha vira a organização A mandando WhatsApp para o
-  // cliente da B — e `on delete restrict` faz a linha ficar presa numa org que
-  // não a enxerga nem consegue soltá-la.
-  //
-  // O molde é o de `app/api/v1/messages/_handler.ts:333` — resolver contra a org
-  // e recusar com 404, sem dizer se o id existe noutro lugar.
   if (input.contact_id) {
     const { data: contato, error: erroContato } = await supabase
       .from("contacts")
@@ -584,9 +381,7 @@ async function executarCriacaoDeAgendamento(
   }
 
   // O FIM nasce da duração ESCOLHIDA quando ela veio, e do molde quando não.
-  // Tudo o que depende do tamanho do bloco sai daqui: a checagem de horário
-  // livre (que precisa exigir ESTE tanto de tempo vago), o `ends_at` gravado, o
-  // evento do Google e a altura do bloco na grade.
+  // Tudo o que depende do tamanho do bloco sai daqui:
   const duracaoMin = input.duration_minutes ?? Number(tipo.duration_minutes);
   const fim = new Date(inicio.getTime() + duracaoMin * 60_000);
   const consulta = await exigeHorarioLivre(supabase, ctx, {
@@ -634,8 +429,7 @@ async function executarCriacaoDeAgendamento(
       description: input.description !== undefined ? input.description.trim() || null : null,
       notes: input.notes ?? null,
       // `|| null` e não `?? null`: a rota deixa passar `""` (o campo limpo na
-      // tela), e string vazia gravada seria um convidado sem e-mail — que faz o
-      // Google recusar o EVENTO INTEIRO, não só o convidado.
+      // tela), e string vazia gravada seria um convidado sem e-mail — que faz o …
       guest_email: input.guest_email || null,
       // Sempre um array: a coluna é `not null default '{}'`, e mandar `null`
       // seria trocar o default por ausência em toda marcação sem equipe.
@@ -674,21 +468,7 @@ async function executarCriacaoDeAgendamento(
   return criado as Record<string, unknown>;
 }
 
-/**
- * ⚠️ REMARCAR NÃO É CANCELAR MAIS CRIAR — é a MESMA linha mudando de horário.
- *
- * 1. A TIMELINE conta a história certa. Cancelar+criar emitiria
- *    `appointment_cancelled` seguido de `appointment_scheduled`: duas linhas
- *    dizendo que o cliente desistiu e voltou, quando ele só mudou de horário.
- * 2. O ESPELHO NO GOOGLE é atualizado, não destruído e refeito — recriar exigiria
- *    casar o evento antigo lá fora, e casar por janela de horário erra nos dois
- *    sentidos (barrado até haver identificador próprio no espelho).
- * 3. O `id` que o cliente já recebeu continua valendo.
- *
- * `rescheduled_from_id` fica VAZIO: ele é do fluxo em que a remarcação gera
- * compromisso NOVO (auto-agendamento), que não existe. Usá-lo aqui seria
- * inventar encadeamento onde há uma linha só.
- */
+/** ⚠️ REMARCAR NÃO É CANCELAR MAIS CRIAR — é a MESMA linha mudando de horário. */
 export async function alterarAgendamentoHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -702,9 +482,6 @@ export async function alterarAgendamentoHandler(
     "contact_id",
     "starts_at",
     // `ends_at` entrou com a #3709: remarcar PRESERVA o comprimento do bloco.
-    // Sem ele o novo fim saía do molde do tipo, e um atendimento de 90 minutos
-    // voltava a ter 30 no primeiro arrasto — em silêncio, e com a grade
-    // desenhando um bloco que já não é o combinado.
     "ends_at",
     "status",
     "time_zone",
@@ -731,15 +508,7 @@ export async function alterarAgendamentoHandler(
   }
   if(input.confirmation_next_at) mudanca.confirmation_next_at=input.confirmation_next_at;
   if (input.notes !== undefined) mudanca.notes = input.notes;
-  /**
-   * O TÍTULO ENTRA PELO MESMO `mudanca` — e o vazio morre aqui TAMBÉM.
-   *
-   * A rota já recusa `""` no schema, mas o handler é a mesma porta da
-   * ferramenta MCP (`lib/mcp/tools/agendamento.ts`) e de qualquer chamador
-   * interno. Deixar a recusa só na rota faria o título em branco chegar à RPC
-   * por um caminho que não foi medido — e lá o resultado seria um erro de
-   * constraint (`not null`), em inglês, sem apontar o campo.
-   */
+  /** O TÍTULO ENTRA PELO MESMO `mudanca` — e o vazio morre aqui TAMBÉM. */
   if (input.title !== undefined) {
     const titulo = input.title.trim();
     if (!titulo) {
@@ -754,10 +523,7 @@ export async function alterarAgendamentoHandler(
     mudanca.title = titulo;
   }
   // Trocar SÓ o convidado não é remarcação nem mudança de situação, então não
-  // produz `transicao` — e não deveria: a timeline do lead não ganha notícia
-  // por causa de um e-mail digitado. Quem leva a mudança ao Google é a coluna
-  // gerada `needs_google_push` (migration 0225), que compara a revisão
-  // publicável com o último aceite; notes e metadata não criam intenção.
+  // produz `transicao` — e não deveria:
   if (input.guest_email !== undefined) mudanca.guest_email = input.guest_email || null;
   // Mesma régua da criação: id fora da organização é RECUSA, e `[]` desconvidava
   // a equipe (o "tirar todo mundo" é uma edição legítima, não um campo vazio).
@@ -770,13 +536,7 @@ export async function alterarAgendamentoHandler(
   }
   let transicao: Transicao | null = null;
 
-  /**
-   * A DURAÇÃO NOVA (#4450) — a MESMA régua da criação.
-   *
-   * Fora de 5…1440 é recusa NOMEADA, não troca silenciosa pelo molde: quem
-   * digitou 3 ou 5000 minutos precisa saber que não mudou o que pediu. A
-   * conferência vem antes de qualquer leitura ou escrita.
-   */
+  /** A DURAÇÃO NOVA (#4450) — a MESMA régua da criação. */
   if (input.duration_minutes !== undefined && !duracaoEscolhidaValida(input.duration_minutes)) {
     throw new ApiError(
       422,
@@ -790,11 +550,6 @@ export async function alterarAgendamentoHandler(
   /**
    * REMARCAR (início novo) E MUDAR O TEMPO (duração nova) SÃO A MESMA PERGUNTA:
    * quanto do horário este compromisso ocupa, a partir de quando.
-   *
-   * `duration_minutes` AUSENTE não é zero nem o molde — é o comprimento que o
-   * bloco JÁ TEM (`duracaoDoBloco`). É o que mantém idêntico o PATCH do cliente
-   * antigo, que não conhece o campo, e o de quem só remarcou: o comprimento
-   * viaja com o horário.
    */
   if (input.starts_at || input.duration_minutes !== undefined) {
     const novoInicio = input.starts_at ? new Date(input.starts_at) : new Date(atual.starts_at as string);
@@ -809,9 +564,7 @@ export async function alterarAgendamentoHandler(
     }
 
     // Num SERVIÇO o comprimento é o da agenda publicada — a MESMA recusa da
-    // criação. Não é zelo: `fn_appointment_change_core` recalcula `ends_at` pelo
-    // `service_fact` quando há ocorrência, então aceitar aqui seria devolver
-    // "mudou" para um valor que o banco descartou em silêncio.
+    // criação. Não é zelo:
     if (input.duration_minutes !== undefined && (tipo.service_enabled || atual.service_occurrence_id)) {
       throw new ApiError(
         422,
@@ -822,15 +575,7 @@ export async function alterarAgendamentoHandler(
       );
     }
 
-    /**
-     * O COMPRIMENTO DO BLOCO QUE JÁ EXISTE — ele viaja com a remarcação.
-     *
-     * ⚠️ A duração é do COMPROMISSO, não do molde: quem marcou 90 minutos porque
-     * o atendimento é longo não pode ver o bloco virar 30 ao arrastá-lo de
-     * terça para quinta. O molde do tipo é só o PADRÃO de quem está marcando do
-     * zero (issue #3709). Um intervalo ilegível (linha antiga, fim antes do
-     * começo) cai no molde, que é o comportamento anterior.
-     */
+    /** O COMPRIMENTO DO BLOCO QUE JÁ EXISTE — ele viaja com a remarcação. */
     const duracaoAtualMin = duracaoDoBloco(
       atual.starts_at as string,
       atual.ends_at as string | null,
@@ -841,14 +586,11 @@ export async function alterarAgendamentoHandler(
     const novoFim = new Date(novoInicio.getTime() + duracaoDoBlocoMin * 60_000);
 
     // ⚠️ O PRÓPRIO COMPROMISSO OCUPA O HORÁRIO DELE. Remarcar para o mesmo
-    // instante, com o mesmo comprimento, é no-op — sem esta guarda ele se veria
-    // como conflito e recusaria a si mesmo.
+    // instante, com o mesmo comprimento, é no-op — sem esta guarda ele se veria …
     const mesmoHorario = new Date(atual.starts_at as string).getTime() === novoInicio.getTime();
     const mesmaDuracao = duracaoDoBlocoMin === duracaoAtualMin;
     if (!mesmoHorario || !mesmaDuracao) {
-      // REMARCAR segue a mesma assimetria de marcar (`exigeHorarioLivre`): a
-      // pessoa que combinou o encaixe por fora da grade precisa poder movê-lo
-      // também, senão o compromisso nasce possível e fica preso.
+      // REMARCAR segue a mesma assimetria de marcar (`exigeHorarioLivre`):
       if (atual.service_occurrence_id) {
         await atualizarFontesDoServico(ctx.actor.type === "user" ? createAdminClient() : supabase, ctx.organization_id, tipo.id, atual.owner_user_id as string | null);
         if (input.starts_at) mudanca.starts_at = novoInicio.toISOString();
@@ -859,10 +601,7 @@ export async function alterarAgendamentoHandler(
         inicio: novoInicio,
         fim: novoFim,
         // A grade confere o tamanho do bloco que ESTE compromisso passa a ter —
-        // a duração nova, quando veio; senão, a que ele já tinha. Conferir o
-        // molde deixaria remarcar um atendimento de 90 minutos por cima de outro
-        // de 30 (issue #3709), e mudar o tempo sem conferir marcaria 90 em cima
-        // de um bloco de 30 (#4450).
+        // a duração nova, quando veio; senão, a que ele já tinha.
         duracaoMin: duracaoDoBlocoMin,
         ignorarAgendamentoId: atual.id as string,
       });
@@ -881,24 +620,6 @@ export async function alterarAgendamentoHandler(
   if (input.status && input.status !== atual.status) {
     // ⚠️ DESFECHO É SOBRE O PASSADO. `completed` e `no_show` respondem "o que
     // aconteceu?", e num compromisso que ainda não começou não aconteceu nada.
-    //
-    // Isto não era guardado, e o buraco ficou barato enquanto só gente marcava
-    // pela tela — os botões Realizado/Faltou vivem no histórico. Deixa de ser
-    // barato agora que `crm_set_appointment_outcome` põe a mesma escrita na mão
-    // de um modelo, que decide por texto e não por onde clicou.
-    //
-    // O dano do `no_show` prematuro é concreto e não é só um registro errado:
-    // `no_show` está em `LIBERAM_O_HORARIO` (`lib/agenda/ocupados.ts`), então
-    // ele DEVOLVE ao pool um horário que o cliente ainda espera. Outro cliente
-    // pega, e os dois aparecem na mesma hora.
-    //
-    // O `completed` prematuro tem outro dano: grava `appointment_completed` na
-    // timeline e some com os botões da tela, tirando de quem atendeu a chance de
-    // registrar o que de fato aconteceu.
-    //
-    // A guarda é AQUI, no handler, e não na ferramenta: a regra não é sobre quem
-    // chama. Recusa de negócio com o código do repo — a tool a traduz em resposta
-    // ao modelo, sem derrubar o turno.
     if (
       (input.status === "completed" || input.status === "no_show") &&
       new Date(atual.starts_at as string).getTime() > Date.now()
@@ -953,12 +674,7 @@ export async function alterarAgendamentoHandler(
 
 /**
  * Cancela de verdade (status), não apaga a linha: o histórico do que foi marcado
- * e desmarcado é o que deixa o Radar distinguir lead que desistiu de lead que
- * nunca marcou, e o agente não reoferecer o horário que a pessoa recusou.
- *
- * ⚠️ O MOTIVO É OBRIGATÓRIO — é o que a equipe lê ao ver o horário vago. Sem ele,
- * alguém liga para o cliente perguntando o que houve, ou não liga e o lead esfria
- * sem ninguém saber por quê.
+ * e desmarcado é o que deixa o Radar distinguir lead que desistiu de lead que …
  */
 export async function cancelarAgendamentoHandler(
   supabase: SB,
@@ -969,9 +685,7 @@ export async function cancelarAgendamentoHandler(
     "id",
     "revision",
     // `owner_user_id` entrou com a opção "agenda dos colegas" (migration 0343,
-    // issue #978): é a coluna que a recusa lê. Sem ela, o cancelamento era a
-    // ÚNICA das duas mudanças que não sabia de quem era o compromisso — e o
-    // caminho mais fácil de apagar a agenda de um colega.
+    // issue #978): é a coluna que a recusa lê.
     "owner_user_id",
     "contact_id",
     "event_type_id",
@@ -1024,25 +738,7 @@ export async function cancelarAgendamentoHandler(
 }
 
 /** O compromisso, ou 404 — sempre com o filtro de organização. */
-/**
- * O NOME DO TIPO DE ATENDIMENTO — lido da linha, nunca digitado aqui.
- *
- * Ele viaja no payload do gatilho de automação (`event.event_type_name`) e é o
- * ÚNICO campo por onde uma regra distingue "Limpeza" de "Avaliação": a linha do
- * compromisso guarda `event_type_id`, um uuid que ninguém digita numa condição.
- * O editor de regras oferece exatamente essa condição ("Tipo de atendimento
- * contém …").
- *
- * ⚠️ ISTO JÁ FOI UM LITERAL, e o literal é o defeito. `alterar` e `cancelar`
- * passavam `"Agendamento"` cravado, então três dos quatro gatilhos
- * (`confirmed`, `rescheduled`, `cancelled`) emitiam sempre a mesma palavra —
- * a condição aparecia na tela, o operador a salvava, e ela não casava nunca.
- * Controle decorativo é pior que controle ausente: a pessoa acredita que
- * configurou.
- *
- * Uma consulta a mais por transição, e só quando há transição. `marcar` não
- * chama esta função porque já tem a linha do tipo em mãos.
- */
+/** O NOME DO TIPO DE ATENDIMENTO — lido da linha, nunca digitado aqui. */
 async function nomeDoTipoDoCompromisso(
   supabase: SB,
   ctx: HandlerCtx,
@@ -1082,24 +778,7 @@ async function exigeAgendamento(
   return row;
 }
 
-/**
- * Quem pode marcar FORA da grade de horários.
- *
- * A grade (início da jornada + múltiplos da duração) é o que o sistema OFERECE.
- * Uma pessoa da equipe precisa poder marcar o que combinou por fora dela — o
- * cliente que só pode 10:30, o encaixe, o atendimento que começa mais cedo. Era
- * o que o sistema anterior deste negócio permitia, e a falta disso obrigaria a
- * equipe a mudar o horário do cliente para caber numa régua interna.
- *
- * ⚠️ A IA NÃO PODE, e essa é a assimetria inteira. Ela oferece o que a agenda
- * publicou; escolher um horário que ninguém publicou é decisão de quem responde
- * pelo negócio. É a mesma separação que o envio já faz — pessoa passa por cima
- * do modo de teste do canal, agente não.
- *
- * Integração por token também não: `deriveActor` (`lib/mcp/auth.ts`) devolve
- * `api_token` para token sem escopo de agente, e `webhook_source` não é gente.
- * Só `"user"` — a sessão de alguém da equipe — escolhe o encaixe.
- */
+/** Quem pode marcar FORA da grade de horários. */
 export function podeMarcarForaDaGrade(actor: Actor): boolean {
   return actor.type === "user";
 }
@@ -1107,13 +786,6 @@ export function podeMarcarForaDaGrade(actor: Actor): boolean {
 /**
  * QUANTO DURA O BLOCO QUE JÁ EXISTE, em minutos — o comprimento que a
  * remarcação carrega junto (issue #3709).
- *
- * A duração de um compromisso não é coluna: é `ends_at - starts_at`. Aqui ela é
- * lida do par, com três guardas: datas ilegíveis, `ends_at` ausente e um
- * intervalo fora da faixa dos moldes caem no PADRÃO do tipo — que é exatamente
- * o comportamento anterior a esta entrega. Preferir o padrão a um número
- * absurdo é a escolha segura: um fim inventado pode encavalar com o próximo
- * paciente.
  */
 function duracaoDoBloco(inicioISO: string, fimISO: string | null, padraoMin: number): number {
   if (!fimISO) return padraoMin;
@@ -1121,59 +793,7 @@ function duracaoDoBloco(inicioISO: string, fimISO: string | null, padraoMin: num
   return duracaoEscolhidaValida(minutos) ? minutos : padraoMin;
 }
 
-/**
- * O horário pedido pode ser marcado por QUEM está pedindo?
- *
- * ⚠️ Pela MESMA coleta que responde o GET e as ferramentas de leitura
- * (`horariosLivresDaOrg`), nunca por uma segunda. Duas coletas divergem no
- * primeiro ajuste: se a regra do que OCUPA mudar, uma muda e a outra não — e aí
- * a tela oferece horário que a escrita recusa, ou a escrita aceita um que a tela
- * não ofereceu e alguém chega numa hora que já tinha dono.
- *
- * Duas perguntas, conforme o ator (`podeMarcarForaDaGrade`):
- *
- * - **A grade** (IA, token, webhook): o horário é um dos slots que
- *   `horariosLivres` calcula para a janela `[inicio, fim]` DO PRÓPRIO PEDIDO —
- *   não para o dia. Essa conta segura o alinhamento ao expediente, o aviso
- *   mínimo, a janela de reserva e a ocupação que CRUZA o pedido.
- *
- *   Alguns furos em que esta conta deixava passar o que o GET do dia esconde,
- *   anteriores ao encaixe, foram medidos em 2026-09-15 chamando este handler
- *   com a coleta de verdade sobre o banco em memória de
- *   `tests/unit/pessoa-marca-fora-da-grade.test.ts`. Os três estão fechados:
- *   · **buffer contra vizinho** (issue #876, PR #1027) — `coletaOQueOcupa` só
- *     trazia o que cruza `[inicio, fim]`, e com `buffer_before_minutes = 30` o
- *     pedido de 13:00Z não via o vizinho que termina 12:45Z. `horariosLivresDaOrg`
- *     agora alarga a coleta por `buffer_before`/`buffer_after`. Vigiado pelos
- *     casos de intervalo antes do atendimento no mesmo arquivo de teste.
- *
- *   · **remarcar contando a si mesmo** (issue #1084) — o efeito colateral do
- *     alargamento acima: a coleta passou a ver também o PRÓPRIO compromisso de
- *     saída. Com 30 min de intervalo antes, a IA remarcando 13:00Z → 14:00Z
- *     levava 422 `agenda_horario_indisponivel`; sem intervalo, o mesmo movimento
- *     era aceito. A grade agora repassa `ignorarAgendamentoId` a
- *     `horariosLivresDaOrg`. Vigiado pelos casos de remarcação com intervalo no
- *     mesmo arquivo de teste — inclusive um CONTROLE de que o intervalo segue
- *     valendo contra OUTRO compromisso.
- *
- *   · **exceção de data à noite** foi fechada (issue #878, PR #882): era colhida
- *   pela data UTC de `inicio`/`fim`, e em São Paulo 21:00 do dia 07 é 00:00Z do
- *   dia 08 — o pedido era ACEITO num dia inteiro bloqueado. `horariosLivresDaOrg`
- *   agora a busca no dia LOCAL do fuso da jornada, com um dia de margem de cada
- *   lado. Vigiado por "a exceção de data é do dia LOCAL" em
- *   `tests/unit/pessoa-marca-fora-da-grade.test.ts`.
- * - **O encaixe** (pessoa): as regras da grade são dispensadas — é a escolha
- *   explícita de quem atende —, mas a OCUPAÇÃO REAL não
- *   (`exigeSemSobreposicao`).
- *
- * ⚠️ A decisão mora AQUI DENTRO, e não em quem chama, de propósito: quando cada
- * chamador relaxava a grade e lembrava de chamar a sobreposição ao lado, nada
- * impedia um terceiro caminho de relaxar e esquecer. Um chamador novo desta
- * função não tem como dispensar a grade sem levar a conferência junto.
- *
- * A leitura de `horariosLivresDaOrg` acontece nos dois ramos porque é dela que
- * sai `fusoDaRegra`, que vira `time_zone` do compromisso e viaja até o lembrete.
- */
+/** O horário pedido pode ser marcado por QUEM está pedindo? */
 async function exigeHorarioLivre(
   supabase: SB,
   ctx: HandlerCtx,
@@ -1185,25 +805,9 @@ async function exigeHorarioLivre(
     /**
      * O comprimento que este pedido exige livre, em minutos — o mesmo de
      * `fim - inicio`, quando quem chama quer a grade calculada para ele.
-     *
-     * ⚠️ SEM ISTO A GRADE MENTE. Ela confere o horário pedido contra os slots
-     * que `horariosLivres` calcula para a janela do pedido, e o slot tem o
-     * comprimento do MOLDE: um atendimento de 90 minutos sobre um de 30 às 09:30
-     * passava, porque a colisão checada era de 30 (issue #3709). Ausente, o
-     * motor usa a duração do tipo, como sempre.
      */
     duracaoMin?: number;
-    /**
-     * O compromisso sendo remarcado: ocupa o horário de ONDE SAI, não o de DESTINO.
-     *
-     * Vale para os DOIS ramos. A pergunta é a mesma nos dois — "o que já está
-     * tomado?" — e a resposta tem de excluir este compromisso. No encaixe quem
-     * exclui é `exigeSemSobreposicao`; na grade o id vai a `horariosLivresDaOrg`,
-     * que o repassa à coleta. Sem isso, com intervalo configurado, o próprio
-     * compromisso cruzava a janela alargada e a IA remarcando para logo depois do
-     * próprio fim levava 422 `agenda_horario_indisponivel` por causa de si mesma
-     * (issue #1084).
-     */
+    /** O compromisso sendo remarcado: ocupa o horário de ONDE SAI, não o de DESTINO. */
     ignorarAgendamentoId?: string;
   },
 ): Promise<{ fusoDaRegra: string }> {
@@ -1249,28 +853,6 @@ async function exigeHorarioLivre(
 /**
  * O encaixe não cruza a OCUPAÇÃO REAL do dono — a metade da grade que vale para
  * todo mundo.
- *
- * Ocupação real é o que `coletaOQueOcupa` devolve, a mesma coleta da grade:
- * outro agendamento que não liberou o horário (`LIBERAM_O_HORARIO`, em
- * `lib/agenda/ocupados.ts`) e evento do Google Agenda selecionado que ocupa. SEM
- * buffer, sem exceção de data e sem expediente — essas são regras de oferta, e o
- * encaixe existe para passar por cima delas. Ignorar a ocupação, ao contrário,
- * produz duas pessoas na mesma cadeira.
- *
- * Existe porque não há nada no schema que impeça a sobreposição: sem `exclude`
- * com `tstzrange` nem índice, a única guarda do produto é esta leitura.
- *
- * O GOOGLE QUE ELA VÊ NÃO DEPENDE DE QUEM PERGUNTA (issue #879, PR #883). Até
- * aqui dependia: a coleta chegava aos eventos pelo embed
- * `calendar_connections!inner`, tabela cuja RLS só mostra a conexão ao próprio
- * dono e a `manager`+, e para um `agent` marcando na agenda de OUTRA pessoa o
- * Google dela ficava fora da conta — medido num Postgres descartável com o
- * `baseline.sql`: dono 1 evento, gerente 1, atendente 0. `coletaOQueOcupa` lê
- * agora por `fn_agenda_ocupacao_google_do_dono` (migration 0260), `security
- * definer` que confere o pertencimento e devolve só ocupação — e a rota continua
- * passando o client de SESSÃO. Vigiado no banco por
- * `tests/invariants/agenda-ocupacao-google-do-dono.test.ts` e aqui por "o
- * ENCAIXE do atendente em cima do Google do dono é RECUSADO".
  */
 async function exigeSemSobreposicao(
   supabase: SB,
@@ -1299,43 +881,14 @@ async function exigeSemSobreposicao(
   }
 }
 
-/**
- * `Actor` → o vocabulário de `calendar_appointments.created_by_kind`.
- *
- * ⚠️ O TOKEN DE SERVIDOR NÃO É A IA. Este ternário dizia `ai` para TUDO que não
- * fosse pessoa, e a MESMA ação saía com duas autorias no MESMO request: a
- * timeline, logo abaixo, grava `autorParaTimeline(ctx.actor.type)` — que manda
- * `api_token` para `system` —, e a coluna do compromisso dizia `ai`. A tela
- * (`ROTULO_DO_AUTOR`) anunciava "Marcado pelo atendente de IA" para compromisso
- * que algoritmo nenhum escreveu (issue #866). Fora daqui, `actorParaAtividade`
- * (lib/leads/activity-emitter.ts) e `especieDe` (lib/operacao/autoria.ts) já
- * diziam o mesmo: quem age por token é o PRODUTO, não a IA.
- *
- * `webhook_source` continua `ai` — e isso é divergência CONHECIDA, não
- * esquecimento: a automação do motor se apresenta como IA no balão da conversa
- * (`components/inbox/MessageBubble.tsx`), e mover as duas colunas juntas é
- * decisão de produto com efeito de leitura (as telas que contam "o que a IA
- * marcou/falou" passam a excluir automação). Fica para issue própria, com o
- * mesmo argumento escrito no mapeamento de `messages.sent_via`.
- */
+/** `Actor` → o vocabulário de `calendar_appointments.created_by_kind`. */
 function autorParaCriacao(actor: Actor): string {
   if (actor.type === "user") return "user";
   if (actor.type === "api_token") return "system";
   return "ai";
 }
 
-/**
- * Vínculo e atividade no mesmo fluxo da mutação.
- *
- * `crm_lead_links` faz o compromisso PERTENCER ao negócio (é por ele que o
- * dossiê o lista); `crm_lead_activities` aparece na timeline. A pendência Google
- * vem da revisão publicável persistida. Só o vínculo e nada aparece na tela; só
- * a atividade e o dossiê não acha o compromisso.
- *
- * ⚠️ `crm_lead_activities.lead_id` é NOT NULL: agendamento de contato que ainda
- * não virou lead não tem onde ancorar, e o rastro vira `event_log` por
- * `registraFalhaDeAtividade` em vez de sumir. Não se inventa um terceiro caminho.
- */
+/** Vínculo e atividade no mesmo fluxo da mutação. */
 async function fecharOLaco(
   supabase: SB,
   ctx: HandlerCtx,
@@ -1354,38 +907,12 @@ async function fecharOLaco(
   // Pendência Google é derivada da revisão publicável; não emite evento sem consumer.
 
   // O gatilho de automação, ANTES de qualquer early-return. Ele não depende de
-  // haver negócio aberto: uma regra de "avise a cliente que confirmou" vale
-  // igual para quem não tem lead nenhum — e todo o resto desta função é sobre a
-  // timeline do lead, que é outra pergunta.
-  //
-  // Fire-and-forget, como a atividade: falhar em emitir NÃO pode desfazer um
-  // compromisso que já está gravado. O consumidor é o motor de regras
-  // (`lib/automation/engine.ts`), que casa por `trigger_event`.
-  //
-  // POR `emit_event`, E NUNCA POR INSERT EM `event_log` (issue #877). O
-  // `event_log` não tem policy PERMISSIVA de INSERT para `authenticated` — a
-  // `support_write_insert` é RESTRITIVA, só estreita. Pela tela o `supabase`
-  // daqui é o cliente da SESSÃO, então o INSERT direto voltava `new row
-  // violates row-level security policy` em TODA marcação e confirmação, o
-  // compromisso era gravado e nenhuma automação da Agenda rodava. A tool MCP
-  // não via o defeito porque chega com service role.
-  //
-  // `emit_event` é o caminho de evento de domínio do produto: security definer,
-  // executável por `authenticated`, e confere que quem chama é membro da
-  // organização (`fn_role_at_least`, que também cobre a sessão de suporte).
-  // Serve igual aos dois chamadores — o mesmo `registraFalhaDeAtividade` logo
-  // abaixo já emite assim. A organização vem do contexto autenticado.
-  // O NEGÓCIO do contato LIDO ANTES do emit — é o mesmo que a timeline vai
-  // ancorar logo abaixo, e `lead_ids` no corpo do aviso quer exatamente ele.
-  // Ler a mesma pergunta duas vezes seria uma pergunta a mais por evento.
+  // haver negócio aberto:
   const leadId = args.contactId ? await leadAtivoDoContato(supabase, ctx, args.contactId) : null;
 
   if (args.gatilho) {
     // As linhas que o corpo do aviso carrega (#1612): o horário, a situação, o
-    // local e o tipo. A linha é LIDA AQUI, depois de gravada, e não repassada
-    // pelo chamador — `marcarAgendamento` devolve um recorte de colunas para a
-    // resposta HTTP, e confiar nele daria um payload que muda de forma conforme
-    // quem chamou. O banco é a fonte, depois da escrita.
+    // local e o tipo.
     const compromisso = await compromissoParaOAviso(supabase, ctx, args.appointmentId);
     const tipo = compromisso?.event_type_id
       ? await tipoDoCompromisso(supabase, ctx, compromisso.event_type_id)
@@ -1410,8 +937,7 @@ async function fecharOLaco(
         autor: autorParaCriacao(ctx.actor),
       }),
       // `request_id` sem o prefixo `rule:` de propósito: ele correlaciona com o
-      // audit log e NÃO aciona o anti-loop do motor, que só barra o que uma
-      // regra causou.
+      // audit log e NÃO aciona o anti-loop do motor, que só barra o que uma …
       p_metadata: { request_id: ctx.requestId },
     });
     if (error) {
@@ -1425,10 +951,7 @@ async function fecharOLaco(
   }
 
   // ⚠️ ANTES do early-return de `!args.atividade`. Confirmar um agendamento
-  // pendente é `atividade: null` (nada novo pra timeline — `atividadeDaTransicao`
-  // já contou "foi marcado" quando ele nasceu), mas é EXATAMENTE a transição que
-  // move o card de "Agendamento solicitado" pra "Agendado". Um early-return
-  // antes disto pularia o mirror no caso que mais importa para ele.
+  // pendente é `atividade:
   if (leadId) {
     await moverLeadParaEtapaDeAgendamento(supabase, {
       organizationId: ctx.organization_id,
@@ -1487,13 +1010,8 @@ async function fecharOLaco(
 
 /**
  * O recorte da linha que o corpo do aviso carrega (#1612) — lido DEPOIS da
-  * gravação, com o filtro de organização do resto do handler.
-  *
-  * Falha não é erro: devolver `null` deixa os campos novos do payload em `null`
-  * e o evento SAI MESMO ASSIM. O aviso já existia antes destes campos; perder a
-  * emissão inteira por causa de uma coluna seria trocar um payload pobre por
-  * nenhum payload.
-  */
+ * gravação, com o filtro de organização do resto do handler.
+ */
  async function compromissoParaOAviso(
    supabase: SB,
    ctx: HandlerCtx,
@@ -1508,15 +1026,7 @@ async function fecharOLaco(
    return (data as RecorteDoCompromisso | null) ?? null;
  }
 
- /**
-  * O TIPO de atendimento — `slug` e `name` de `calendar_event_types`.
-  *
-  * O `slug` entra agora no payload (#1612): é o identificador estável que
-  * renomear não muda (migration do `calendar_event_types`), e é o que um
-  * sistema do lado de fora usa para casar "Manutenção" sem depender do nome
-  * que alguém digitou. O `event_type_name` continua saindo — é o que as
-  * condições de regra existentes leem.
-  */
+ /** O TIPO de atendimento — `slug` e `name` de `calendar_event_types`. */
  async function tipoDoCompromisso(
    supabase: SB,
    ctx: HandlerCtx,
@@ -1532,16 +1042,7 @@ async function fecharOLaco(
    return (data as TipoDoAtendimento | null) ?? null;
  }
 
- /**
-  * Os negócios do compromisso, em `lead_ids` (#1612).
-  *
-  * Duas fontes, e as duas existem de verdade: os VÍNCULOS já gravados (um
-  * compromisso pode estar ligado a mais de um negócio) e o negócio ATIVO do
-  * contato, que no nascer do compromisso ainda não tem vínculo — o `crm_lead_links`
-  * é escrito logo abaixo, DEPOIS do emit. Sem a segunda fonte,
-  * `appointment.created` sairia sempre com a lista vazia, que é o campo mais
-  * útil de todos justamente no gatilho mais usado.
-  */
+ /** Os negócios do compromisso, em `lead_ids` (#1612). */
  async function leadIdsDoCompromisso(
    supabase: SB,
    ctx: HandlerCtx,
@@ -1564,13 +1065,7 @@ async function fecharOLaco(
    return todos.filter((id, i) => todos.indexOf(id) === i);
  }
 
- /** O negócio ativo do contato — pela MESMA régua do resto do produto.
- *
- * `resolveActiveLeadForContact` distingue três desfechos que um `limit(2)` não
- * distingue: roteou, `no_open_lead` e `ambiguous_open_leads`. Os dois últimos
- * NÃO são erro: o agendamento existe e a atividade não nasce, porque não há
- * negócio a que ancorar.
- */
+ /** O negócio ativo do contato — pela MESMA régua do resto do produto. */
 async function leadAtivoDoContato(
   supabase: SB,
   ctx: HandlerCtx,

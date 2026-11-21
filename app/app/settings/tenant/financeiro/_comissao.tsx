@@ -1,16 +1,5 @@
 "use client";
-/**
- * AS REGRAS DE COMISSÃO.
- *
- * Sem esta lista, `commission_rules` não tinha porta nenhuma: a rota que lança
- * item resolve o percentual a partir dela, então toda comissão nascia 0% em
- * toda instalação, e a precedência escrita na migration 0240 nunca era exercida.
- *
- * ⚠️ A TELA EXPLICA A PRECEDÊNCIA, porque ela não é adivinhável e decide
- * dinheiro: a regra mais ESPECÍFICA vence, nunca a de maior percentual. Sem esse
- * texto, quem cadastrasse "Ana 40%" e depois "Ana em manicure 10%" concluiria
- * que a segunda foi ignorada.
- */
+/** AS REGRAS DE COMISSÃO. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";

@@ -2,22 +2,7 @@
 
 /**
  * Grava a identidade da Meta que a recusa do #2098 pedia: o ID da Página e o
- * ID da conta do WhatsApp Business, os dois em `organizations.settings.conversions`
- * (mesmo bolso de `report_via_channel`, mesma razão — ver
- * `lib/plataformas-de-anuncio/meta/identidade.ts`). Sem migration: `settings`
- * é jsonb e a linha já existe para toda organização.
- *
- * O que esses ids decidem está no cabeçalho de `meta/conversions.ts` (regra 4).
- * Esta action só GRAVA; quem lê é `lerIdentidadeDaMeta`, no caminho do envio.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirVendaPeloCanal`: pelo client de sessão, o UPDATE de um admin de
- * tenant em `organizations` casa ZERO linhas e devolve sucesso. O id vem de
- * `resolveActiveOrg`, nunca de argumento.
- *
- * VAZIO APAGA, e é o contrato do formulário: apagar os dois ids devolve o
- * envio ao comportamento anterior (a Meta recusa e o motivo fica no livro-razão)
- * — que é preferível a manter um id que alguém já sabe que está errado.
+ * ID da conta do WhatsApp Business, os dois em `organizations.settings.conversions` …
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -42,12 +27,7 @@ export type ResultadoIdentidadeDaConversao =
         | "erro_ao_gravar";
     };
 
-/**
- * Id da Meta: `FORMA_DO_ID_META` (de 5 a 64 dígitos), ou vazio para apagar.
- * É a MESMA constante que `identidadeDaMeta` usa na leitura — as duas pontas
- * conferem a mesma forma por construção, e nenhuma delas deixa valor estranho
- * chegar ao fio nem aceita aqui o que a leitura descartaria.
- */
+/** Id da Meta: `FORMA_DO_ID_META` (de 5 a 64 dígitos), ou vazio para apagar. */
 const idMeta = z
   .string()
   .trim()

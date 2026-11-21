@@ -3,27 +3,6 @@
 /**
  * LIGAR E DESLIGAR "SUGERIR DUPLICADOS PELO NOME" — a opção por organização da
  * issue #4138.
- *
- * DESLIGADA (o padrão de toda organização, e de quem atualizar o produto): a tela
- * Contatos › Duplicados mostra só os motivos fortes — telefone, e-mail, CPF e o
- * telefone que a ingestão parkou em conflito. LIGADA: a seção "Parecidos —
- * confira" volta, com a mesma régua da Spec 31 (palavra rara e nome contido) e o
- * mesmo "Não são a mesma empresa".
- *
- * ⚠️ Nada aqui junta contato. A opção decide se a SUGESTÃO aparece; juntar
- * continua sendo um clique de gestor na conferência, com os dados lado a lado.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirTelefoneDeFichaVazia`: pela sessão de um admin de tenant o UPDATE em
- * `organizations` casa ZERO linhas e devolve sucesso — o defeito clássico que a
- * action da 0262 documenta. O id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ⚠️ SEM MIGRATION: `settings` é jsonb e a chave é um booleano, como as vizinhas
- * de `settings.crm` (#2593, #3644). A gravação é ler-mesclar-gravar, então as
- * outras chaves de CRM da organização ficam intactas.
- *
- * O gate é `admin`, o mesmo de `definirTelefoneDeFichaVazia`: a opção muda o que
- * TODO mundo vê na tela de limpeza de contatos.
  */
 
 import { revalidatePath } from "next/cache";

@@ -1,61 +1,6 @@
 /**
  * GET /api/v1/leads/[id]/conversas-e-ligacoes — as conversas e as ligações de
  * TODOS os números do cliente (#3669, fatia 1 de LEITURA).
- *
- * ─── O defeito, como ele aparece na tela ────────────────────────────────────
- *
- * Na venda B2B o cliente não tem um telefone, tem vários: o dono, o comprador, o
- * gerente, o fixo da loja. Cada um escreve de um WhatsApp diferente e cada um é
- * um contato próprio (`uniq_contacts_org_phone`). O negócio guarda UM deles em
- * `crm_leads.contact_id`, e era só esse que o dossiê enxergava: o bloco de
- * conversa mostrava a conversa do principal, e a lista de ligações simplesmente
- * não existia. Quem falou pelo segundo número ficava fora do negócio.
- *
- * ─── O que esta rota faz, e o que ela NÃO faz ───────────────────────────────
- *
- * LÊ. Reaproveita as "Pessoas relacionadas" que já existem — `crm_lead_links`
- * com `target_kind='contact'`, `link_kind='related'` (#1506/#3083), a mesma
- * fonte da rota `contatos-relacionados` — e devolve, numa resposta só, as
- * conversas e as ligações do contato principal MAIS as dos relacionados. Sem
- * tabela nova, sem migration, e sem tocar a ingestão do WhatsApp nem o envio:
- * cada número continua sendo um contato com a própria conversa, e a resposta
- * continua saindo pelo número certo.
- *
- * ─── SEM N+1, e por que isso é requisito e não elegância ────────────────────
- *
- * O negócio de uma distribuidora tem quatro, cinco números. Consultar por
- * pessoa transformaria o dossiê em 2N+3 idas ao banco a cada abertura, num
- * painel que já busca timeline, campos e tarefas. Aqui são **cinco consultas
- * fixas**, independentes do número de pessoas: o negócio, os vínculos, as
- * pessoas, as conversas e as ligações. O `.in(contact_id, [...])` carrega todos
- * os números de uma vez, e o limite é do TOTAL da lista — não por contato.
- *
- * ─── TRÊS DEFESAS QUE O TESTE PRENDE ────────────────────────────────────────
- *
- *  1. O NEGÓCIO VEM PELA RLS. É a leitura do `crm_leads` que prova de quem é o
- *     negócio (nunca o corpo nem a query). Sem ele, 404 — e nenhuma consulta a
- *     conversa ou ligação é feita: quem não vê o negócio não vê os números dele.
- *  2. ORG EXPLÍCITA EM TODA CONSULTA (doutrina multi-tenancy da CLAUDE.md), não
- *     só RLS: o vínculo, as pessoas, as conversas e as ligações levam
- *     `organization_id`.
- *  3. DEFESA ALÉM DA RLS NO VÍNCULO. `crm_lead_links.target_id` não é FK — é o
- *     preço do `target_kind` polimórfico —, então um link forjado pode apontar
- *     para contato de outra organização. A linha do contato é conferida contra a
- *     org do negócio antes de entrar na lista: contato de outra org não entra, e
- *     sem entrar não vira id na consulta de conversas nem na de ligações.
- *
- * ─── O QUE FICA DE FORA, E POR QUÊ ──────────────────────────────────────────
- *
- *  - **Lápide de fusão** (`contacts.is_merged_into`): as conversas pertencem ao
- *    id em que nasceram, e a fusão de contatos não as reponta (medido: nenhum
- *    UPDATE de `conversations.contact_id` no caminho de merge). Resolver a lápide
- *    aqui ESCONDERIA o histórico do número fundido, que é o oposto do que esta
- *    rota promete. Juntar cartões duplicados é a fatia 2 da issue.
- *  - **Contato pessoal** (`is_personal`): o filtro existe nas listas globais
- *    (inbox e histórico de chamadas) para não misturar vida pessoal com
- *    atendimento. Aqui a pessoa foi ligada ao negócio por AÇÃO EXPLÍCITA do
- *    operador — a lista de pessoas relacionadas é do negócio —, e filtrar por
- *    baixo deixaria a tela mentindo sobre um vínculo que a própria tela mostra.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

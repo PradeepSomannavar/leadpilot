@@ -1,21 +1,4 @@
-/**
- * GET /api/v1/contacts/compare?ids=<uuid>,<uuid> — duas fichas lado a lado (Spec 31, PR A).
- *
- * A tela "Parecidos — confira" precisa das PROVAS antes de juntar ou dispensar: nome,
- * telefones, categoria, endereço, site, redes, Maps, origem, conversas e negócios.
- * Esta rota devolve só isso, e só dessas duas fichas.
- *
- * ─── De quem é cada leitura ─────────────────────────────────────────────────────
- * - A ficha, conversas e negócios: cliente da SESSÃO (cookie). A RLS decide o que a
- *   pessoa enxerga, e o `organization_id` da sessão entra no filtro mesmo assim.
- * - A prospecção: cliente ADMINISTRADOR, porque `prospecting_candidates` só tem grant
- *   para `service_role` (C17 da Spec 31). Não se dá grant novo à tabela. O filtro é
- *   a organização da sessão e só os ids que a leitura da sessão devolveu — nunca um
- *   id que a pessoa não enxerga.
- *
- * Qualquer papel que enxerga contatos pode comparar: é leitura, como a lista de
- * duplicados. Juntar e dispensar têm o gate de gestor nas rotas próprias.
- */
+/** GET /api/v1/contacts/compare?ids=<uuid>,<uuid> — duas fichas lado a lado (Spec 31, PR A). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

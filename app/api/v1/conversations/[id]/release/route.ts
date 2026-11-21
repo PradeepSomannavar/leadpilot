@@ -2,13 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/conversations/[id]/release — atendente solta a conversa que
  * havia assumido. Volta status='open' e limpa assignee.
- *
- * Só funciona se o caller for o atual `assigned_to_user_id` (filtro no
- * UPDATE). RLS adiciona isolamento de tenant.
- *
- * G3-01: a mudança de dono acontece via rpc `fn_conversation_assign`
- * (migration 0031) — UPDATE condicional + evento `reason='release'` em
- * `conversation_assignment_events` na MESMA transação.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -71,8 +64,7 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   });
 
   // Liberar devolve o comando ao automático desde a 0173 (a RPC limpa
-  // `bot_silenced_until`), então a linha na timeline não é decoração: ela é o
-  // registro de que o cliente voltou a ser atendido por máquina.
+  // `bot_silenced_until`), então a linha na timeline não é decoração:
   await registrarTrocaDeComando({
     supabase,
     organizationId: conv.organization_id,

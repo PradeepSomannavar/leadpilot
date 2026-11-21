@@ -44,13 +44,7 @@ export interface FunilDaLista {
   is_client_pipeline?: boolean;
 }
 
-/**
- * O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista).
- *
- * É o que o PATCH espera: quem clica na seta sabe onde o funil vai parar, não
- * qual fração de `position` isso vira. Subir uma casa é "passar a ficar depois de
- * quem estava DUAS casas acima" — daí o `i - 2`.
- */
+/** O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista). */
 export function vizinhoAoMover(
   funis: FunilDaLista[],
   i: number,
@@ -60,25 +54,10 @@ export function vizinhoAoMover(
   return funis[i + 1]?.id ?? null;
 }
 
-/**
- * O `id` do `<ul>` da gaveta de arquivados — o que o botão da gaveta controla.
- *
- * O `aria-expanded` já dizia QUE a gaveta abre; não dizia QUAL lista abriu. Com
- * `aria-controls`, quem usa leitor de tela vai direto para a lista em vez de
- * procurá-la depois do clique. O atributo aponta para um id, então o id precisa
- * existir no `<ul>` — é este par que o teste de tela cobra.
- */
+/** O `id` do `<ul>` da gaveta de arquivados — o que o botão da gaveta controla. */
 const ID_DA_LISTA_DE_ARQUIVADOS = "funis-arquivados";
 
-/**
- * A mensagem que a rota escreveu, ou uma frase honesta quando não há nenhuma.
- *
- * ⚠️ NUNCA INVENTAR TEXTO NO LUGAR DA RECUSA. As mensagens de
- * `lib/pipelines/pipeline-editing.ts` são a única coisa que explica ao dono da
- * operação POR QUE o funil não pode ser arquivado (formulário apontando para ele,
- * automação ativa, funil padrão). Trocá-las por "erro ao arquivar" transformaria
- * uma instrução acionável em um beco sem saída.
- */
+/** A mensagem que a rota escreveu, ou uma frase honesta quando não há nenhuma. */
 function textoDoErro(e: unknown, t: (texto: string) => string): string {
   if (e instanceof ApiError) return t(e.message);
   if (e instanceof Error && e.message) return e.message;
@@ -92,11 +71,7 @@ export function FunisClient({
   podeImportar,
 }: {
   funis: FunilDaLista[];
-  /**
-   * O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. É
-   * `funis` que alimenta a lista de trabalho e o seletor de destino da
-   * importação; funil arquivado ali seria destino que não existe mais.
-   */
+  /** O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. */
   arquivados: FunilDaLista[];
   /** Espelha o `requireRole("manager")` das rotas — ver o comentário da page. */
   podeGerenciar: boolean;
@@ -106,37 +81,19 @@ export function FunisClient({
   const t = useT();
   /**
    * O funil de clientes só tem efeito com a regra "Clientes pela agenda" ligada
-   * (migration 0262): desligada, o roteamento ignora a marca. Botão e selo
-   * somem, e a marca gravada fica — volta a valer quando alguém religar.
-   * Mostrar o controle com a regra desligada seria oferecer o que o motor
-   * ignora.
+   * (migration 0262): desligada, o roteamento ignora a marca.
    */
   // As DUAS regras de "é cliente" mantêm o funil de clientes em uso: a da agenda
-  // (migration 0262) e a da venda (#3644). Com qualquer uma ligada, marcar um
-  // funil como de clientes deixa de ser um controle decorativo.
+  // (migration 0262) e a da venda (#3644).
   const orgAtiva = useActiveOrg();
   const clientesLigado =
     orgAtiva?.cliente_pela_agenda === true || orgAtiva?.cliente_pela_venda === true;
-  /**
-   * ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA.
-   *
-   * As rotas releem os funis do banco antes de responder, então aplicar o corpo
-   * é mostrar o que o banco tem — sem depender de o `router.refresh()` vencer a
-   * corrida contra os prefetches RSC da barra lateral (medido: numa rodada o
-   * rename apareceu em 0,6s, noutra não apareceu em 7s, mesmo build). O ajuste
-   * abaixo mantém as props no comando quando é o SERVIDOR que traz novidade —
-   * navegação, refresh, outra aba.
-   */
+  /** ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA. */
   const [funis, setFunis] = useState<FunilDaLista[]>(funisDoServidor);
   const [arquivados, setArquivados] = useState<FunilDaLista[]>(arquivadosDoServidor);
   const [ultimoDoServidor, setUltimoDoServidor] = useState<FunilDaLista[]>(funisDoServidor);
   // Ajuste DURANTE o render, não em efeito: é o padrão do React para "a prop
-  // mudou, reponha o estado" e não dispara render em cascata (o efeito
-  // equivalente dispara — o compilador avisa, e com razão).
-  //
-  // Uma comparação só para as DUAS listas: elas saem da mesma consulta do
-  // servidor, então mudam juntas. Guardar um "último" para cada uma daria duas
-  // fontes de verdade sobre o mesmo render.
+  // mudou, reponha o estado" e não dispara render em cascata (o efeito …
   if (funisDoServidor !== ultimoDoServidor) {
     setUltimoDoServidor(funisDoServidor);
     setFunis(funisDoServidor);
@@ -156,14 +113,7 @@ export function FunisClient({
 
   const ocupado = criar.isPending || editar.isPending || arquivar.isPending;
 
-  /**
-   * As DUAS listas vêm de toda resposta, e as duas se aplicam juntas.
-   *
-   * Aplicar só `pipelines` deixaria a gaveta do arquivo mostrando o estado
-   * anterior — o funil que acabou de sair do arquivo continuaria lá, e clicar de
-   * novo levaria um 404. É o mesmo motivo de a tela aplicar o corpo em vez de
-   * esperar o `router.refresh()`: o corpo JÁ é o que o banco tem.
-   */
+  /** As DUAS listas vêm de toda resposta, e as duas se aplicam juntas. */
   function aplicarResposta(r: { data: { pipelines: FunilDaLista[]; arquivados: FunilDaLista[] } }) {
     setFunis(r.data.pipelines);
     setArquivados(r.data.arquivados);
@@ -212,13 +162,7 @@ export function FunisClient({
     );
   }
 
-  /**
-   * Excluir de vez a partir da GAVETA do arquivo.
-   *
-   * Mesma rota do "Excluir de vez" da lista viva (`DELETE ?definitivo=1`), com
-   * um painel de confirmação próprio: a recusa precisa aparecer ao lado do botão
-   * que a provocou, e o painel da lista viva vive dentro de outro `<li>`.
-   */
+  /** Excluir de vez a partir da GAVETA do arquivo. */
   function excluirDoArquivo(id: string) {
     setErro(null);
     arquivar.mutate(
@@ -259,19 +203,7 @@ export function FunisClient({
     </Card>
   );
 
-  /**
-   * A GAVETA DO ARQUIVO (#979) — a porta de volta que não existia.
-   *
-   * Até aqui, arquivar era via de mão única pela tela: o funil sumia da lista e
-   * não havia onde vê-lo, trazê-lo de volta ou excluí-lo — "tenho funis
-   * arquivados que não consigo deletar", nas palavras de quem abriu a issue.
-   *
-   * ⚠️ FECHADA POR PADRÃO, E FORA DA LISTA PRINCIPAL. O arquivo é o passado da
-   * operação: quem abre esta tela quer os funis que estão em uso, e uma lista
-   * misturada faria o operador escolher por engano um funil que não recebe mais
-   * negócio. Some inteira quando não há nada arquivado — gaveta vazia é ruído
-   * permanente por um gesto que se faz uma vez por ano.
-   */
+  /** A GAVETA DO ARQUIVO (#979) — a porta de volta que não existia. */
   const gavetaDeArquivados = podeGerenciar && arquivados.length > 0 && (
     <div className="flex flex-col gap-2" data-testid="arquivados">
       <Button
@@ -397,8 +329,7 @@ export function FunisClient({
 
                       {excluindoAqui?.erro && (
                         // A recusa da rota, INTEIRA: é ela que diz quantos
-                        // negócios o funil tem, ou qual formulário aponta para
-                        // ele. Trocá-la por "erro ao excluir" seria um beco.
+                        // negócios o funil tem, ou qual formulário aponta para …
                         <p
                           className="text-sm leading-relaxed"
                           data-testid={`excluir-erro-${funil.id}`}
@@ -450,10 +381,7 @@ export function FunisClient({
         {formularioDeCriacao}
         {novo === null && (
           // ⚠️ O BOTÃO CRIA AQUI MESMO. O texto anterior mandava "Ir para
-          // Configurações", e lá a tela de funis mandava de volta para o quadro:
-          // pingue-pongue fechado, com o usuário procurando um botão que não
-          // existia em lugar nenhum. Este é o estado de toda instalação em que o
-          // gatilho de seed não rodou.
+          // Configurações", e lá a tela de funis mandava de volta para o quadro …
           <EmptyPipeline
             primary={
               podeGerenciar

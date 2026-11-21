@@ -32,36 +32,7 @@ import { COR_DA_PRIORIDADE, COR_DA_SITUACAO, ESTILO_DA_URGENCIA } from "./estilo
 
 const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
 
-/**
- * O QUADRO DE TAREFAS (#4028) — as quatro situações como colunas.
- *
- * ─── Por que ele REUSA o desenho do quadro do funil, e não inventa um ──────
- *
- * O produto já tem um quadro (`components/kanban/`): `DragDropContext` na
- * raiz, uma coluna `Droppable` por etapa com cabeçalho preso e contagem, e
- * cartões `Draggable` numa faixa horizontal que rola com `snap` no celular.
- * Repetir isso aqui com outra gramática daria duas telas que ensinam gestos
- * diferentes para a mesma pessoa. O que muda é o OBJETO (tarefa, não negócio) e
- * o destino (a situação, não a etapa) — o gesto é o mesmo.
- *
- * ─── O que este quadro NÃO faz ─────────────────────────────────────────────
- *
- *  · Não reordena dentro da coluna. A ordem é a da consulta (prazo), e uma
- *    posição gravada por tarefa exigiria coluna nova no banco — decisão de
- *    produto que esta fatia não toma. O arrasto dentro da MESMA coluna é
- *    ignorado de propósito.
- *  · Não é um caminho novo de escrita. Soltar o cartão chama o MESMO
- *    `PATCH /api/v1/tasks/:id` do formulário, com `{ status }` e mais nada.
- *    É o que faz duas abas moverem a mesma tarefa sem apagar o que a outra
- *    acabou de salvar: a escrita é parcial, e a última vence.
- *
- * ─── A carga é limitada, e a tela diz quando cortou ────────────────────────
- *
- * `?limite=200` (ver `LIMITE_DO_QUADRO`). Sem isso, um quadro com a base
- * inteira derruba a aba de quem tem anos de tarefa concluída. Quando a resposta
- * vem no teto, a faixa de aviso aparece: um quadro que esconde metade das
- * tarefas sem dizer nada é pior que uma lista paginada.
- */
+/** O QUADRO DE TAREFAS (#4028) — as quatro situações como colunas. */
 export function QuadroDeTarefas({
   podeEditar,
   filtros,
@@ -71,9 +42,7 @@ export function QuadroDeTarefas({
   podeEditar: boolean;
   /**
    * O setor de cada responsável, para o chip da tarefa. Quem monta é a tela de
-   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado
-   * (doc 213). Ausente = sem chip: a lista do painel do inbox e a do dossiê não
-   * pedem setores a ninguém.
+   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado …
    */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
   /** Os filtros da tela (responsável e funil). A situação NÃO entra: as colunas são as situações. */
@@ -91,22 +60,7 @@ export function QuadroDeTarefas({
   const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
 
 
-  /**
-   * O CARTÃO JÁ MUDOU DE COLUNA, mesmo antes de o servidor responder.
-   *
-   * `id → { de, para }` das movimentações desta sessão. Sem isto, soltar o
-   * cartão faria ele voltar para a coluna de origem até o refetch chegar — e o
-   * gesto pareceria não ter funcionado.
-   *
-   * A sobreposição VALE ENQUANTO a tarefa carregada ainda mostra a situação de
-   * onde ela saiu (`de`), e SAI quando a escrita termina — com sucesso ou
-   * falha. No sucesso, o `editarTarefa` só resolve depois do refetch, então o
-   * dado carregado já diz `para` (ou outra coisa, se outra aba escreveu no
-   * meio) quando a sobreposição sai. Se ela ficasse, a tarefa que depois
-   * VOLTASSE a `de` — pelo formulário ou por outra aba — seguiria presa em
-   * `para`, porque a regra casaria de novo. Quem manda é sempre o dado que
-   * veio do servidor.
-   */
+  /** O CARTÃO JÁ MUDOU DE COLUNA, mesmo antes de o servidor responder. */
   const [movidas, setMovidas] = useState<
     Record<string, { de: SituacaoDaTarefa; para: SituacaoDaTarefa }>
   >({});
@@ -118,8 +72,7 @@ export function QuadroDeTarefas({
 
   function aoSoltar(resultado: DropResult): void {
     // A tela não convida quem só lê ao gesto que a rota vai recusar — mas o
-    // guarda fica aqui também, porque `isDragDisabled` é cortesia, não
-    // autorização (a mesma régua do botão "Nova tarefa").
+    // guarda fica aqui também, porque `isDragDisabled` é cortesia, não …
     if (!podeEditar) return;
 
     const destino = resultado.destination;

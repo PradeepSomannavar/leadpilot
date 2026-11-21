@@ -21,37 +21,6 @@ export type UpdateMoldeDeIaResult =
 /**
  * Escolhe a empresa cuja IA as empresas NOVAS copiam ao nascer
  * (`platform_settings.molde_de_ia_org_id`, migration 9096) — ou nenhuma.
- *
- * ── Por que uma action própria, e não um campo a mais de `updateComportamento`
- *
- * `updateComportamento` grava as quatro chaves que o MOTOR lê a cada turno, com
- * memo, piso no `.env` e leitura pegajosa (`lib/instalacao/comportamento.ts`).
- * O molde não tem nada disso: quem o lê é o gatilho do banco, no instante em
- * que uma empresa nasce, e não há `.env` que o declare. Pôr o campo naquele
- * schema obrigaria o formulário do comportamento a mandá-lo em toda gravação e
- * o worker a carregar uma coluna que ele nunca usa. A irmã exata é
- * `updateDestinosInternos`: uma coluna de `platform_settings`, mesmo gate,
- * mesma auditoria.
- *
- * ── Por que `is_platform_admin` ─────────────────────────────────────────────
- *
- * O objeto é a INSTALAÇÃO: a escolha decide com que IA nasce toda empresa
- * deste servidor, de qualquer cliente. E ela lê a configuração de OUTRA
- * organização — só quem administra o servidor enxerga todas.
- *
- * ── Por que só empresa ATIVA ────────────────────────────────────────────────
- *
- * A tela só oferece as ativas; recusar aqui as outras é o que impede um POST
- * direto de escolher como molde uma empresa suspensa ou em exclusão. Se o molde
- * for suspenso DEPOIS, o gatilho continua copiando: a configuração de modelos
- * dele segue válida, e quem decide trocar é quem administra.
- *
- * ── Por que auditar ─────────────────────────────────────────────────────────
- *
- * A coluna guarda o estado, não o histórico: "desde quando as empresas novas
- * nascem com a IA da empresa X?" só tem resposta na trilha, que tem consumidor
- * real (`/admin/audit`). A linha leva o molde anterior e o novo, e quantas
- * funções ele copiava no momento da escolha.
  */
 const entradaSchema = z.object({
   molde_de_ia_org_id: z.string().uuid().nullable(),

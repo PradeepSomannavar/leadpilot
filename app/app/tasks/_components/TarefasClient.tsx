@@ -56,8 +56,7 @@ export function TarefasClient({
   // Setor de atendimento (Fiscal, Contábil, DP, TI, etc.). "todos" = sem filtro.
   const [setor, setSetor] = useState<string>("todos");
   // Setores é módulo opcional (doc 213): desligado, as rotas respondem 404 e o
-  // pedido nem sai — sem setores, o seletor não aparece. O roster é agent+,
-  // pela mesma razão de `useAssignableMembers` logo abaixo.
+  // pedido nem sai — sem setores, o seletor não aparece.
   const { data: setoresResp } = useSectors(setoresLigados);
   const setores = useMemo(() => setoresResp?.data ?? [], [setoresResp]);
   const { data: atendentesResp } = useAttendants(setoresLigados && podeEditar);
@@ -95,9 +94,7 @@ export function TarefasClient({
   const [formAberto, setFormAberto] = useState(false);
   const [prazoSugerido, setPrazoSugerido] = useState<string | undefined>();
   // A CHAVE DE REMONTAGEM do formulário. Ele lê o estado inicial das props
-  // (nada de `useEffect` sincronizando), então abrir duas vezes seguidas o
-  // "Nova tarefa" precisa de uma chave NOVA — senão a segunda abertura traz o
-  // que ficou digitado na primeira.
+  // (nada de `useEffect` sincronizando), então abrir duas vezes seguidas o …
   const [aberturas, setAberturas] = useState(0);
 
   const {
@@ -118,10 +115,7 @@ export function TarefasClient({
     },
     /*
      * No QUADRO esta busca fica parada. A visão em quadro faz a SUA própria
-     * consulta, com teto menor (`LIMITE_DO_QUADRO`), e as colunas são as
-     * situações — trazer também a lista de 500 linhas seria somar duas cargas
-     * para desenhar uma tela só. Voltar para Lista ou Calendário reativa e
-     * busca de novo; o cache continua lá, então a volta é instantânea.
+     * consulta, com teto menor (`LIMITE_DO_QUADRO`), e as colunas são as …
      */
     { enabled: modo !== "quadro" },
   );
@@ -391,8 +385,7 @@ export function TarefasClient({
         tarefa={emEdicao}
         prazoSugerido={prazoSugerido}
         // Filtrando por alguém, a tarefa nova nasce DESSA pessoa: a lista que
-        // está na tela filtra por ela, e uma tarefa sem responsável sumiria logo
-        // depois de salva. Com "Todos" ou "Sem responsável", nasce sem dono.
+        // está na tela filtra por ela, e uma tarefa sem responsável sumiria logo …
         responsavelPadrao={
           responsavel === "eu"
             ? usuario.id

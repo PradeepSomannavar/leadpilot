@@ -21,13 +21,7 @@ interface Modelo { nome: string; descricao: string | null; sections: Secao[]; se
 
 const VARIAVEL = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 
-/**
- * O nome legível de uma variável na tela.
- *
- * Rótulo de campo do funil é TEXTO QUE A EMPRESA DIGITOU: passa direto, sem
- * `t()` — traduzir dado do operador mudaria o dado na tela. Só o rótulo que o
- * produto define (`ROTULO_DA_VARIAVEL`) é traduzido.
- */
+/** O nome legível de uma variável na tela. */
 function RotuloDaVariavel({ caminho, rotulos }: { caminho: string; rotulos: Record<string, string> }) {
   const t = useT();
   const doFunil = rotulos[caminho];
@@ -103,8 +97,7 @@ export function EditorDeModelo({
 
   /**
    * C4 — o que o sistema calcula sozinho não é pergunta ao cliente: sai do
-   * quadro "Este modelo vai pedir ao cliente:". O resto (briefing, prazo,
-   * itens, contato) é o que a IA vai precisar perguntar.
+   * quadro "Este modelo vai pedir ao cliente:".
    */
   const pedidasAoCliente = useMemo(
     () => variaveisUsadas.filter((v) => !ehCalculadaPeloSistema(v)),

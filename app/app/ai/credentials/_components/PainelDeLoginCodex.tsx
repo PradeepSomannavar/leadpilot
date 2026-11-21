@@ -20,22 +20,6 @@ import {
 /**
  * O PAINEL SIWC — o link, o campo de colagem, o aviso e o estado
  * da conta DESTE empresa.
- *
- * ─── Por que ele mora em Credenciais e não mais em /admin/sistema ──────────
- *
- * A decisão do mantenedor (PR #1672) foi "uma conta ChatGPT por empresa": o
- * interruptor continua sendo o da instalação, em `/admin/sistema`, mas quem
- * CONECTA é o admin da empresa, no mesmo lugar onde ela já guarda as outras
- * credenciais de IA. Quem revende escolhe se conecta a conta dele em cada
- * empresa ou deixa o cliente conectar a dele — e o caminho do revendedor é o
- * modo suporte `full`, que já resolve como admin da empresa.
- *
- * ─── O aviso é longo de propósito ──────────────────────────────────────────
- *
- * As três frases são as que alguém só descobre depois de quebrar: o
- * SIWC usa o fluxo público documentado pela OpenAI para apps auto-hospedados;
- * o recurso nasce DESLIGADO (o interruptor é da instalação), e eventual
- * reserva continua sendo a chave de API da própria organização.
  */
 export function PainelDeLoginCodex({
   url,

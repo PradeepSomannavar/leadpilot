@@ -1,36 +1,6 @@
 /**
  * GET/POST /api/v1/ai/cases/:id/chat — a consulta interna da equipe à IA que
  * ABRIU o caso (migration 0281).
- *
- * ## A guarda de visibilidade, que é a razão de esta rota existir com cuidado
- *
- * As rotas de caso usam cliente privilegiado filtrando só `organization_id`,
- * enquanto conversas e mensagens têm RLS por atendente. Este chat AMPLIA o que
- * um `agent` enxerga de "resumo + nome + telefone" para "a conversa inteira,
- * em prosa". Então, ANTES de qualquer leitura privilegiada, o conjunto de
- * conversas visíveis é resolvido pelo cliente de SESSÃO — quem responde é a
- * RLS, não uma regra reescrita em TypeScript. Conjunto vazio ⇒ **404**, nunca
- * 403: um 403 confirmaria que o caso existe.
- *
- * O recorte é `conversasVisiveisDosCasos` (a função da onda anterior), e não uma
- * consulta nova: UM dono para a regra. Duas implementações do mesmo recorte
- * divergiriam no dia em que `visibility_mode` mudasse.
- *
- * ## A idempotência do POST é o `turn_id`, e NÃO `comIdempotencia`
- *
- * `lib/api/idempotency.ts` grava `response_body` — uma cópia da resposta sobre
- * uma pessoa identificável, numa tabela FORA da cascata de LGPD e sem expurgo
- * nenhum (`grep -rn "idempotency_keys" app/api/v1/cron lib/retencao lib/lgpd` →
- * vazio). A unique `(organization_id, case_id, turn_id, author_kind)` resolve o
- * clique duplo E a corrida que o próprio helper declara não cobrir, sem criar
- * uma segunda cópia do texto num lugar que ninguém apaga.
- *
- * ## i18n
- *
- * `PASTAS_IGNORADAS` do gate de espanhol inclui `api`, então as frases desta
- * rota NÃO são cobradas por catraca nenhuma. Elas entram no dicionário por
- * DISCIPLINA, e esta frase existe para que a próxima pessoa saiba que a
- * ausência aqui não é aprovação — é ausência de gate.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -98,15 +68,13 @@ type Ctx = {
 const TETO_POR_USUARIO = 12;
 /**
  * Teto por ORGANIZAÇÃO, e ele não é zelo: "12 por pessoa" com 20 pessoas é 240
- * chamadas por minuto na chave do self-hoster. É a única coisa entre o chat e o
- * teto de orçamento que CALA o agente que fala com o cliente.
+ * chamadas por minuto na chave do self-hoster.
  */
 const TETO_POR_ORGANIZACAO = 60;
 const JANELA_SEGUNDOS = 60;
 /**
  * Teto por CASO, contado no BANCO — o único que sobrevive a múltiplos processos
- * e à ausência de Redis. Sem Redis, `checkRateLimit` conta em memória, POR
- * PROCESSO: com duas réplicas do contêiner, o teto real dobra.
+ * e à ausência de Redis.
  */
 const TETO_POR_CASO_EM_24H = 120;
 
@@ -137,16 +105,7 @@ interface ContextoDaRota {
 
 /**
  * A tela oferece o clique quando o POST CONSEGUIRIA falar com o modelo — e quem
- * responde isso é o MESMO resolvedor que `runModelCall` chama antes de sair
- * (`resolveOrgLlmConfig`), com o MESMO override que `responderSobreOCaso` passa
- * (o do agente do caso quando a persona é dele; nenhum quando é a padrão).
- * Régua paralela divergia: agente pausado com credencial (a tela dizia sim, o
- * POST caía no padrão da organização) e caso sem agente com credencial da
- * organização (a tela dizia não, o POST respondia).
- *
- * Só `LlmNotConfiguredError` vira `false`. Qualquer outra falha (banco, chave
- * que não decifra) vira `null` AQUI, com log: só `ia_configurada` fica
- * desconhecida, e o resto do estado (contato bloqueado, caso obsoleto) segue.
+ * responde isso é o MESMO resolvedor que `runModelCall` chama antes de sair …
  */
 async function iaConfiguradaParaACasa(
   pool: ReturnType<typeof getRequestPool>,
@@ -176,12 +135,7 @@ async function iaConfiguradaParaACasa(
   }
 }
 
-/**
- * Autenticação + guarda de visibilidade, comum ao GET e ao POST.
- *
- * Devolve `{ response }` quando algo barrou — o chamador repassa, e não inventa
- * uma segunda frase para a mesma recusa.
- */
+/** Autenticação + guarda de visibilidade, comum ao GET e ao POST. */
 async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Response } | ContextoDaRota> {
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return { response: authz.response };
@@ -206,10 +160,7 @@ async function contexto(ctx: Ctx, requestId: string): Promise<{ response: Respon
       }),
     };
   }
-  // Conjunto vazio cobre os TRÊS casos de uma vez, e de propósito: o caso não
-  // existe, é de outra organização, ou a conversa dele é invisível para quem
-  // pediu. Distinguir seria confirmar a existência de um caso que a pessoa não
-  // pode ver.
+  // Conjunto vazio cobre os TRÊS casos de uma vez, e de propósito:
   if (visiveis.length === 0) {
     return { response: fail("not_found", t("Case not found."), 404, { requestId }) };
   }
@@ -265,15 +216,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  // ─── Degradação HONESTA do pool ────────────────────────────────────────
-  //
   // `caso_obsoleto` e a persona precisam de `pg.Pool`. Se ele falhar — banco
-  // reiniciando, limite de conexões, rede —, o GET NÃO vira 503: devolve as
-  // mensagens e `caso_obsoleto: null` (desconhecido), e a tela diz que não deu
-  // para conferir se o atendimento mudou. Falhar FECHADO na ação, ABERTO na
-  // informação. (A causa citada aqui não é "sem SUPABASE_DB_URL": essa variável
-  // é obrigatória, e um comentário que descreve um cenário impossível ensina o
-  // próximo a procurar no lugar errado.)
+  // reiniciando, limite de conexões, rede —, o GET NÃO vira 503:
   let estado: Record<string, unknown> = {
     caso_obsoleto: null,
     contato_bloqueado: null,
@@ -293,8 +237,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
         [c.orgId, caso.contact_id],
       );
       // Sem IA utilizável a tela não oferece o clique: numa instalação fresca,
-      // um botão que sempre falha é pior que um botão ausente com a frase que
-      // diz onde configurar. "Utilizável" é o que o POST usaria — ver o helper.
+      // um botão que sempre falha é pior que um botão ausente com a frase que …
       const iaConfigurada = await iaConfiguradaParaACasa(
         pool,
         requestTurnDeps().llmCfg,
@@ -347,19 +290,7 @@ const QUANTIDADE_DE_CITACOES = 6;
 
 /**
  * Parte da F3 da #1869: consulta o acervo e devolve os trechos ligados à
- * PERGUNTA. Eles NÃO entram no prompt — a busca roda depois de
- * `responderSobreOCaso` —, então não sustentam a resposta e a tela não pode
- * dizer que sustentam. Ancorar a resposta neles é o passo seguinte da #1869.
- *
- * Espelha o padrão que a F1 já fixou (`app/api/v1/ai/knowledge/busca`): o MESMO
- * `resolverAcervoDoAgente` + `buscarConhecimento` + `LIMIAR_PADRAO_BUSCA`. Não
- * existe segunda régua — o operador perguntando ao caso lê o mesmo material que
- * a IA usaria.
- *
- * É um AUMENTO, nunca uma trava do POST: qualquer falha (acervo, embedding,
- * banco) devolve `[]`, e a resposta de IA sai sem citação — nunca 500. "Sem
- * acervo" (fonte nenhuma) E "nada acima do limiar" (`melhorSimilaridade`) caem
- * no mesmo `[]`: o chat não alucina uma fonte que a busca não achou.
+ * PERGUNTA.
  */
 async function buscarCitacoes(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -397,14 +328,7 @@ function trechoParaCitacao(t: TrechoEncontrado): Citation {
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   // PRIMEIRO passo do handler, e a ordem é o ponto: sem a guarda de suporte, um
-  // admin de plataforma em acompanhamento somente-leitura gastaria o orçamento
-  // do cliente e leria dado pessoal com rastro só de acompanhamento.
-  //
-  // ⚠️ O gate que cobra esta linha (`tests/unit/suporte-cobertura-de-efeitos`)
-  // casa o TEXTO do handler INCLUINDO COMENTÁRIOS — medido na sabotagem desta
-  // onda. Por isso esta prosa NÃO escreve o nome da função seguido de parêntese:
-  // escrevê-lo satisfaria o gate sozinho, e apagar a chamada de verdade ficaria
-  // verde. Comentário que desarma o próprio gate é pior que comentário nenhum.
+  // admin de plataforma em acompanhamento somente-leitura gastaria o orçamento …
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -492,12 +416,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  // ─── A pergunta é gravada ANTES da chamada ──────────────────────────────
-  //
   // Uma falha do modelo deixa RASTRO em vez de silêncio. E a unique é a
-  // idempotência: `23505` significa que este `turn_id` já entrou, então o
-  // pedido é um replay (clique duplo, retentativa do cliente) e a resposta sai
-  // do banco — SEM uma segunda chamada paga ao modelo.
+  // idempotência:
   let replay = false;
   try {
     await pool.query(
@@ -519,8 +439,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       [c.orgId, c.caseId, turnId],
     );
     // Sem `citacoes`: quem consome este POST trata o campo como opcional
-    // (`useAskCase`), porque o `apiClient` refaz o POST em 429/503 com o
-    // mesmo `turn_id` e pode receber ESTE formato.
+    // (`useAskCase`), porque o `apiClient` refaz o POST em 429/503 com o …
     return ok({ turno: rows, replay: true }, { requestId });
   }
 
@@ -557,18 +476,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     [c.orgId, contactId],
   );
   // SÓ o primeiro nome — o bloco de dados não leva telefone nem e-mail.
-  //
-  // A cadeia sai de `nomeDoContato` e NÃO é remontada aqui. Escrita à mão, ela
-  // saiu com a ordem TROCADA — o nome do perfil do WhatsApp antes do que o
-  // operador digitou —, que é o defeito da issue #906: o nome escolhido por uma
-  // pessoa nunca aparecia. Pior, ela não filtrava identificador técnico, e um
-  // rótulo como `Contato 543134@lid` entraria no prompt como se fosse o primeiro
-  // nome de alguém — a IA chamaria o cliente assim na frente de quem atende.
-  //
-  // Quem reprova a cópia à mão é `tests/unit/rotulo-do-contato.test.ts`, e esta
-  // prosa evita escrever a cadeia literal de propósito: aquela régua casa o
-  // TEXTO do arquivo, comentários inclusive, e citá-la aqui reprovaria
-  // justamente o arquivo que faz a coisa certa.
   const primeiroNome =
     (nomeDoContato(nome[0] ?? null) ?? "o cliente").trim().split(/\s+/)[0] ?? "o cliente";
 
@@ -622,8 +529,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     motivo = motivoDaConversaDoCaso(erro);
     erroCodigo = motivo.codigo;
     // O `catch` daqui NÃO é sem nome: os três erros de configuração acontecem
-    // ANTES do `try` de `runModelCall` e não geram linha em `llm_calls` — sem
-    // este log, a única pista viveria na bolha de erro da tela.
+    // ANTES do `try` de `runModelCall` e não geram linha em `llm_calls` — sem …
     logger.error("[conversa-do-caso] o modelo não respondeu", {
       requestId,
       organizationId: c.orgId,
@@ -654,8 +560,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   );
 
   // SEM a pergunta e SEM a resposta no metadata: `api_audit_log` é append-only,
-  // sem UPDATE nem DELETE para papel nenhum — o que entra ali não sai pela
-  // cascata de LGPD.
+  // sem UPDATE nem DELETE para papel nenhum — o que entra ali não sai pela …
   void audit({
     action: "ai.case_chat_asked",
     actorUserId: c.userId,
@@ -674,11 +579,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     },
   });
 
-  // ─── F3 (#1869): os trechos do acervo ligados à pergunta ─────────────────
   // A busca vem DEPOIS do modelo: o que ela acha vai à tela, não ao prompt.
-  // A busca acontece SÓ se a resposta saiu (resposta != null). Não mede o que
-  // não aconteceu. E nunca derruba o POST: falha vira `[]`, e a resposta segue
-  // sem citação — sem erro, sem alucinar uma fonte.
+  // A busca acontece SÓ se a resposta saiu (resposta != null).
   let citacoes: Citation[] = [];
   if (resposta !== null) {
     try {
@@ -706,8 +608,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       service_stale: obsoleto === true,
       contato_bloqueado: bloqueado,
       // F3 (#1869): os trechos do acervo ligados à pergunta — não ao que o
-      // modelo leu, que não os recebeu. `[]`
-      // quando não há acervo, nada passou no limiar, ou a busca falhou.
+      // modelo leu, que não os recebeu.
       citacoes,
     },
     { requestId },

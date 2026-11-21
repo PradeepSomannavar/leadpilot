@@ -9,16 +9,7 @@ import { CriarUsuarioForm } from "./_components/CriarUsuarioForm";
 
 export const dynamic = "force-dynamic";
 
-/**
- * `/app/team/novo` — criar a pessoa SEM convite (#3876).
- *
- * Espelha `/app/team/invite` (mesmo guard de admin, mesma casca) porque são as
- * duas portas de entrada de gente na equipe: uma manda um e-mail, a outra cria
- * a conta aqui com uma senha provisória gerada pelo servidor.
- *
- * Fora do alcance (instalação com várias empresas e quem pede não é o dono da
- * instalação) a porta leva ao convite — a rota recusaria do mesmo jeito.
- */
+/** `/app/team/novo` — criar a pessoa SEM convite (#3876). */
 export default async function TeamNovoUsuarioPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

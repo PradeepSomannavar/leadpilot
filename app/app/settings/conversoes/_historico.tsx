@@ -1,11 +1,4 @@
-/**
- * Aba "Histórico de envios" de Configurações › Conversões (0436).
- *
- * Server Component: os filtros são um formulário GET — a URL é o estado, dá
- * para voltar, recarregar e mandar o link para quem vai conferir. Cada linha
- * abre (`<details>`) com o que se procura no gerenciador da plataforma: o ID
- * do evento (o mesmo em todas as tentativas), o protocolo e a ação.
- */
+/** Aba "Histórico de envios" de Configurações › Conversões (0436). */
 import { formatCentsBRL } from "@/lib/money";
 import {
   PERIODOS,

@@ -1,13 +1,6 @@
 "use server";
 
-/**
- * O PASSO "ONDE ELE ORGANIZA": pedir o quadro à IA e gravá-lo.
- *
- * Duas metades, e a separação é deliberada: `dadosDoPasso` só LÊ (chama a IA no
- * render e devolve a proposta para a tela mostrar) e `aplicarQuadro` só ESCREVE
- * (grava o que a pessoa aprovou). Fazer as duas num clique economizaria uma tela
- * e trocaria o quadro do dono por um texto que ele nunca viu.
- */
+/** O PASSO "ONDE ELE ORGANIZA": pedir o quadro à IA e gravá-lo. */
 import { redirect } from "next/navigation";
 import { generateText } from "ai";
 
@@ -32,13 +25,7 @@ export interface QuadroAtual {
   colunas: string[];
 }
 
-/**
- * A versão publicada do funcionário criado no passo anterior.
- *
- * A sugestão sai DAQUI e não de uma configuração própria: é a chave que a pessoa
- * acabou de confirmar, e uma sugestão que funcionasse com outro modelo esconderia
- * justamente o defeito que ela precisa descobrir agora.
- */
+/** A versão publicada do funcionário criado no passo anterior. */
 async function cerebroDoFuncionario(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
@@ -119,13 +106,7 @@ export interface DadosDoPasso {
   sugestao: Sugestao;
 }
 
-/**
- * O que a tela precisa para se desenhar: o quadro que existe hoje e a proposta.
- *
- * Roda no SERVIDOR, no render da página — não num clique. A pessoa chega no
- * passo com a proposta pronta na tela; pedir que ela clique em "gerar sugestão"
- * primeiro seria cobrar um passo a mais para chegar ao mesmo lugar.
- */
+/** O que a tela precisa para se desenhar: o quadro que existe hoje e a proposta. */
 export async function dadosDoPasso(orgId: string, negocio: string): Promise<DadosDoPasso> {
   const admin = createAdminClient();
   const atual = await carregarQuadroAtual(admin, orgId);
@@ -158,8 +139,7 @@ export async function dadosDoPasso(orgId: string, negocio: string): Promise<Dado
       system,
       prompt,
       // Teto baixo de propósito: são sete linhas de JSON. Um modelo que resolva
-      // discursar bate no teto em vez de queimar o crédito de quem acabou de
-      // colar a chave.
+      // discursar bate no teto em vez de queimar o crédito de quem acabou de …
       maxOutputTokens: 900,
     });
     return r.text;
@@ -174,20 +154,12 @@ export type ResultadoDoQuadro =
       ok: false;
       /**
        * Em português e já explicado — as recusas da função do banco são estados
-       * NORMAIS do produto (funil com negócio, etapa usada por webhook), não
-       * erros, e a pessoa precisa entender o que fazer.
+       * NORMAIS do produto (funil com negócio, etapa usada por webhook), não …
        */
       erro: string;
     };
 
-/**
- * Grava o quadro que a pessoa aprovou na tela.
- *
- * A proposta viaja da tela de volta para cá porque ela é EDITÁVEL: o que se
- * grava é o que a pessoa está vendo, não o que a IA propôs. Regerar aqui
- * entregaria um quadro diferente do aprovado — e num modelo com temperatura,
- * diferente a cada clique.
- */
+/** Grava o quadro que a pessoa aprovou na tela. */
 export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuadro> {
   let ctx;
   try {
@@ -217,8 +189,7 @@ export async function aplicarQuadro(formData: FormData): Promise<ResultadoDoQuad
   if (!atual) return { ok: false, erro: "Couldn't find this company's board." };
 
   // O slug do funil não pode colidir com o de outro funil da organização
-  // (`uniq_crm_pipelines_org_slug`). O do próprio funil sai da lista: renomear
-  // "Pedidos" para "Pedidos" não pode virar "pedidos_2".
+  // (`uniq_crm_pipelines_org_slug`). O do próprio funil sai da lista:
   const { data: outros } = await admin
     .from("crm_pipelines")
     .select("slug")
@@ -296,8 +267,7 @@ export async function pularQuadro(): Promise<void> {
   const ctx = await requireOnboardingCtx();
   await patchOnboardingState(ctx.orgId, { funil: { skipped: true } });
   // Pular também é decisão, e é a que deixa o quadro de e-commerce de pé numa
-  // clínica: sem registro, ninguém consegue explicar depois por que aquele
-  // tenant tem "Carrinho abandonado" no quadro.
+  // clínica:
   await audit({
     action: "onboarding.quadro_pulado",
     actorUserId: ctx.userId,

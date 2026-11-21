@@ -1,11 +1,4 @@
-/**
- * GET/POST /api/v1/phone-numbers — números/DID de voz da org ativa.
- *
- * Espelha app/api/v1/calls/route.ts: `manager`+, RLS-scoped (createClient,
- * não admin), audit no create. `trunk_endpoint` nunca vem do body — é infra
- * compartilhada (mesmo Asterisk pra toda a plataforma hoje), não escolha da
- * organização; grava o valor de VOIP_TRUNK_ENDPOINT.
- */
+/** GET/POST /api/v1/phone-numbers — números/DID de voz da org ativa. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -21,10 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 // COLUMNS carrega o embed (join) pra LISTAGEM. Numa insert().select() o
-// supabase-js não infere bem o tipo do embed junto da mutação -- MUTATION_COLUMNS
-// devolve só as colunas próprias; o front reconsulta a lista via
-// invalidateQueries de qualquer forma, então o `agent` populado chega no
-// próximo GET, não precisa vir na resposta da mutação.
+// supabase-js não infere bem o tipo do embed junto da mutação -- MUTATION_COLUMNS …
 const COLUMNS =
   "id, number, label, routing_mode, default_ai_agent_id, is_active, created_at, " +
   "agent:ai_agents(id, name)";
@@ -50,10 +40,7 @@ export async function GET(): Promise<Response> {
 
 export async function POST(req: NextRequest): Promise<Response> {
   // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
+  // client de service role:
   const acompanhamentoNegado = await requireSupportWrite();
   if (acompanhamentoNegado) return acompanhamentoNegado;
 

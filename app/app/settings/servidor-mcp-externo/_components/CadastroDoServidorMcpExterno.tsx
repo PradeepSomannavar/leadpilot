@@ -1,34 +1,6 @@
 "use client";
 
-/**
- * ── O que esta tela é ───────────────────────────────────────────────────────
- *
- * A porta que faltava para o cadastro do servidor MCP externo (#2948). O
- * endereço e a chave que a action `definirServidorMcpExterno` já sabia gravar
- * não tinham NENHUMA tela: quem instalava só conseguia registrar o servidor por
- * fora da interface, e a chave ficava na mão de quem soubesse chamar a action.
- *
- * ── Quem faz o trabalho pesado ──────────────────────────────────────────────
- *
- * Esta tela NÃO reimplementa regra nenhuma: ela chama as duas actions que já
- * existiam e traduz o resultado em frase.
- *
- *   1. Cadastrar e REMOVER são a MESMA action (`definirServidorMcpExterno`):
- *      endereço vazio É o contrato de apagar. O anti-SSRF
- *      (`conferirEndpointSeguro`) e a cifragem da chave moram lá — aqui só se
- *      mostra a recusa com todas as letras.
- *   2. Testar é `listarFerramentasMcpExternas`, que carrega o servidor SALVO
- *      (`carregarServidorMcpExterno`) e devolve o host e o que ele anuncia.
- *
- * ── Por que a chave aparece UMA vez ────────────────────────────────────────
- *
- * A action nunca devolve a chave: ela sai cifrada para as colunas
- * `mcp_externo_chave_*`, e o que volta é `chaveUltimos4`. Isso é decisão do
- * SERVIDOR, não desta tela — e a frase daqui diz o que o operador consegue
- * conferir (o fim da chave), em vez de prometer um texto claro que não existe.
- * O bloco nasce do resultado do SALVAR (não do campo ao vivo), então digitar
- * depois de salvar não o reacende.
- */
+/** A porta que faltava para o cadastro do servidor MCP externo (#2948). */
 import { useState, useTransition } from "react";
 
 import {
@@ -55,12 +27,6 @@ type CodigoDeRecusa =
 /**
  * A frase de CADA recusa, em português — a chave de tradução é o próprio texto
  * (`lib/i18n/dicionario.ts`).
- *
- * Uma frase por código, e não "Não deu para salvar" para todos, porque os
- * motivos levam a consertos diferentes: `endpoint_inseguro` é o operador
- * trocando o endereço, `forbidden_role` é ele chamando quem é o dono, e
- * `mfa_required` é ele informando o código (a tela leva ao desafio). Um texto genérico mandaria os três
- * tentarem de novo — o único que não conserta nenhum dos três.
  */
 export const MENSAGEM_DA_RECUSA: Record<CodigoDeRecusa, string> = {
   unauthenticated: "Your session expired. Sign in again to continue.",
@@ -89,8 +55,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
   const [chave, setChave] = useState("");
   /**
    * As ESCRITAS liberadas (#4445) para a conexão do servidor compartilhado, uma
-   * por linha. Abre com a lista JÁ GRAVADA: o salvar sempre manda este campo, e
-   * começar em branco apagaria as liberações de quem só trocou o endereço.
+   * por linha. Abre com a lista JÁ GRAVADA:
    */
   const [liberadasConexao, setLiberadasConexao] = useState(liberadasIniciais);
   const [erro, setErro] = useState<string | null>(null);
@@ -120,8 +85,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
   function salvar() {
     limparRetrato();
     // Endereço OU chave vazios são o contrato de APAGAR da action — "Salvar"
-    // com um dos dois em branco removeria o registro e anunciaria "salva".
-    // Apagar tem botão próprio; aqui o vazio é recusa de formulário.
+    // com um dos dois em branco removeria o registro e anunciaria "salva". …
     if (endpoint.trim() === "" || chave.trim() === "") {
       setErro(t("Fill in the address and key to save. To delete the record, use Remove."));
       return;
@@ -137,8 +101,7 @@ export function CadastroDoServidorMcpExterno({ liberadasIniciais = "" }: { liber
         return;
       }
       // A ÚNICA janela em que a chave é mostrada — e só o fim dela (ver o
-      // cabeçalho). O campo é limpo no mesmo passo: deixar o texto ali faria a
-      // chave sobreviver na tela sem que ninguém tenha pedido.
+      // cabeçalho). O campo é limpo no mesmo passo:
       setChaveCriada(r.chaveUltimos4);
       setChave("");
       setAviso(t("Configuration saved. Test the connection to see what the server offers."));

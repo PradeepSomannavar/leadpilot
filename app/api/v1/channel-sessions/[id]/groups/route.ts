@@ -18,10 +18,7 @@ export const dynamic = "force-dynamic";
 const idSchema = z.string().uuid();
 /**
  * UM PUT troca UMA das duas chaves por grupo (#2729): `enabled` (entrar na
- * inbox — mexe no filtro do WhatsApp) ou `ia_responde` (a IA passar a
- * responder — preferência local). As duas juntas no mesmo body são recusadas:
- * são dois gestos na tela, e aceitar os dois em uma chamada deixaria o
- * resultado dependente da ordem interna aqui dentro.
+ * inbox — mexe no filtro do WhatsApp) ou `ia_responde` (a IA passar a …
  */
 const corpoSchema = z
   .object({
@@ -42,17 +39,14 @@ const STATUS: Record<GrupoError["code"], number> = {
   canal_sem_grupos: 409,
   filtro_nao_confirmado: 502,
   // #2729 — a chave da IA só existe para grupo já LIGADO: sem linha na fila não
-  // há mensagem nossa na inbox, logo não há nada para a IA responder. A recusa
-  // é do DOMÍNIO (o grupo está fora da fila), não do transporte — por isso 409
-  // e não 502.
+  // há mensagem nossa na inbox, logo não há nada para a IA responder.
   grupo_desligado: 409,
 };
 
 function falhaDeGrupo(err: unknown, requestId: string): Response {
   if (err instanceof GrupoError) return fail(err.code, err.code, STATUS[err.code], { requestId });
   // O resto é o transporte: sessão fora de WORKING, provedor fora do ar ou sem
-  // configuração. Antes subia como 500 cru do Next, sem o envelope `{ error }`
-  // nem o request id.
+  // configuração.
   logger.warn("grupos: o transporte do canal não respondeu", {
     requestId,
     causa: err instanceof Error ? err.message : String(err),
@@ -94,9 +88,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   try {
     const deps = criarDepsDeGrupos(createAdminClient());
     // #2729 — a chave da IA vem PRIMEIRA porque é a exceção: o body traz UMA
-    // das duas (o schema recusa as duas juntas), e a organização vem SEMPRE da
-    // sessão autenticada — um `organization_id` forjado no body é ignorado,
-    // como na chave de cima.
+    // das duas (o schema recusa as duas juntas), e a organização vem SEMPRE da …
     if (corpo.data.ia_responde !== undefined) {
       const r = await definirIaDoGrupo(deps, {
         organizationId: authz.org.orgId,

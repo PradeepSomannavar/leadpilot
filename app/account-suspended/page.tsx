@@ -29,22 +29,7 @@ export const metadata = {
 
 const PEDIDO = z.uuid();
 
-/**
- * O HUB de quem está numa empresa suspensa (spec da cobrança do revendedor, §9).
- *
- * Fica fora de `app/app/` de propósito: quem manda a empresa suspensa para cá é
- * o layout de `/app`, então nada aqui pode depender dele. Não lê `x-pathname`:
- * a tela não precisa do caminho.
- *
- * Esta tela entregava o NOSSO endereço de suporte ao cliente de um revendedor,
- * e aqui isso é ativamente errado: quem suspendeu a conta foi o revendedor, e
- * escrever para nós não desbloqueia nada. O endereço sai de `SUPPORT_EMAIL`
- * (o do operador) e, quando ninguém configurou, o parágrafo do contato NÃO
- * renderiza.
- *
- * Suspensão de kind `cobranca` com a chave ligada: o painel de pagamento
- * (`lib/cobranca/hub.ts` decide), e quem paga volta sozinho.
- */
+/** O HUB de quem está numa empresa suspensa (spec da cobrança do revendedor, §9). */
 export default async function AccountSuspendedPage({
   searchParams,
 }: {
@@ -55,8 +40,7 @@ export default async function AccountSuspendedPage({
   if (!ativa) redirect("/app");
 
   // Service role com ids que vieram da SESSÃO (a org ativa e os vínculos do
-  // próprio usuário), nunca da URL. Uma leitura responde as duas perguntas:
-  // a ativa opera? e quais das outras operam?
+  // próprio usuário), nunca da URL.
   const ids = [...new Set([ativa.orgId, ...user.organizations.map((o) => o.organization_id)])];
   const admin = createAdminClient();
   const { data: orgs, error } = await admin
@@ -72,13 +56,7 @@ export default async function AccountSuspendedPage({
     (orgs ?? []).find((o) => o.id === ativa.orgId)?.suspended_kind ?? null,
   );
   // Volta para `/app` só quando AS DUAS réguas que o layout de `/app` usa dizem
-  // que a org opera: a da sessão (`org_status`, a do `resolveActiveOrg`) e a do
-  // banco (a leitura por service role, a do `orgRow.status` do layout). O layout
-  // manda para cá quando QUALQUER uma diz parada; olhar só uma aqui faria da
-  // divergência um laço de 307.
-  // Com `?pedido=` (o e-mail de prazo da LGPD chega aqui por
-  // `app/lgpd/pedido/[id]/route.ts`), volta ao PEDIDO: é aqui que o link decide
-  // no clique se a empresa opera.
+  // que a org opera:
   const { pedido, voltou, ajuda } = await searchParams;
   const pedidoValido = PEDIDO.safeParse(pedido).success ? pedido : undefined;
   if (ehOperante(ativa.org_status) && ehOperante(statusDe.get(ativa.orgId))) {

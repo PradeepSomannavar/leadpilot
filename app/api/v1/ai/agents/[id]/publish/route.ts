@@ -1,16 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/agents/:id/publish  body: { version_id }
- *
- * Atomic flip via fn_publish_ai_agent_version (Spec 10 §4.5):
- *   - prev published version → 'superseded'
- *   - target version → 'published'
- *   - ai_agents.published_version_id → target
- * Validates credential, channel_session, model and tool_ids before commit.
- *
- * Maps validation errors to 422 with stable codes (PublishErrorCode).
- * Emits event_log 'ai_agent.published' fire-and-forget after commit.
- */
+/** POST /api/v1/ai/agents/:id/publish  body: { version_id } */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

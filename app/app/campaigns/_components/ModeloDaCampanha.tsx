@@ -2,15 +2,6 @@
 /**
  * O conteúdo da campanha num número OFICIAL: o modelo aprovado, de onde sai
  * cada variável, e a prévia de como chega ao cliente (#1330, fatia 4).
- *
- * Número oficial só aceita texto livre para quem escreveu nas últimas 24 horas,
- * e a campanha fala com quem não escreveu — por isso, nele, o campo de texto dá
- * lugar a este seletor. O modelo não se cria aqui: a plataforma leva de minutos
- * a horas para aprovar, e o link leva para a tela onde ele se cria e se edita.
- *
- * A lista vem de `GET /api/v1/campaigns/modelos`, que já devolve as variáveis
- * de cada modelo com o tipo e as origens que servem — esta tela não reimplementa
- * o contrato, só o mostra.
  */
 import { useMemo } from "react";
 
@@ -40,9 +31,7 @@ export const ROTULO_DA_ORIGEM: Record<FonteDaCampanha["kind"], string> = {
   lead_custom: "Deal field",
   fixed: "Fixed text",
   // #3687 — a origem nova existe no schema do fluxo (e este tipo a herda), mas
-  // NÃO é oferecida aqui: `origensPermitidas` não a lista. O rótulo existe para
-  // o `Record` ser exaustivo; no modelo da Meta a variável é sempre uma das
-  // quatro origens posicionais.
+  // NÃO é oferecida aqui: `origensPermitidas` não a lista.
   variavel: "System variable",
 };
 
@@ -69,8 +58,7 @@ function amostraDaOrigem(
 
 /**
  * A prévia do modelo com o que se sabe ANTES de cada contato: o texto fixo como
- * ele é, e o nome da origem no lugar do resto ("[Primeiro nome do contato]").
- * Variável sem origem continua aparecendo como `{{n}}` destacado.
+ * ele é, e o nome da origem no lugar do resto ("[Primeiro nome do contato]"). …
  */
 export function previaDaEscolha(
   modelo: ModeloParaCampanha,

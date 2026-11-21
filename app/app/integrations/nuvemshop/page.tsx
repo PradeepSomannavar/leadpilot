@@ -1,14 +1,4 @@
-/**
- * Nuvemshop integration status page.
- *
- * Three states:
- *   1. not_configured — env vars empty: shows "configure env" card.
- *   2. not_connected  — env ok, no tenant_integrations row: shows Connect button.
- *   3. connected      — row exists with status=healthy: shows store info + Disconnect.
- *
- * The Connect Server Action redirects to Nuvemshop's authorize URL. Callback
- * lives at /api/v1/integrations/nuvemshop/callback.
- */
+/** Nuvemshop integration status page. */
 
 import { Storefront } from "@/lib/ui/icons";
 import Link from "next/link";

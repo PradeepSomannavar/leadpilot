@@ -24,8 +24,7 @@ interface Props {
 
 /**
  * Editor do menu lateral da EMPRESA (issue #1341), em Configurações → Empresa.
- * Reusa o mesmo editor da escolha por vínculo de propósito: é a mesma pergunta
- * num nível acima, e duas telas com a mesma semântica divergem com o tempo.
+ * Reusa o mesmo editor da escolha por vínculo de propósito:
  */
 export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: Props) {
   const t = useT();
@@ -74,8 +73,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
         onChange={(next) =>
           setValue((current) => {
             // O editor de menu reconstrói `{preset, destinos}`: sem devolver o
-            // `compras_campos` por cima, trocar uma área apagaria a escolha dos
-            // campos de compra — que vive no MESMO jsonb.
+            // `compras_campos` por cima, trocar uma área apagaria a escolha dos …
             const { compras_campos } = current;
             return compras_campos ? { ...next, compras_campos } : next;
           })

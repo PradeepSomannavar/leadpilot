@@ -1,31 +1,6 @@
 /**
  * #4340 — a leitura da lista de roteadores precisa contar a verdade sobre o
  * NÚMERO, não só sobre a linha de `ai_routers`.
- *
- * ─── O defeito medido ────────────────────────────────────────────────────────
- *
- * Quando o agente de IA troca de número de WhatsApp, o roteador continua
- * apontando para o `channel_session_id` antigo. A tela já sabia mostrar
- * "Número removido" (o canal não está na lista de canais oferecíveis, porque
- * `listSelectableChannels` filtra `archived_at is null`), mas o selo continuava
- * "ativo": o operador via um roteador verde apontando para um número que não
- * existe mais, e o número NOVO — o que recebe as conversas — não aparecia em
- * lugar nenhum da tela. Quem olhasse a lista concluía que estava tudo roteado.
- *
- * ─── A regra, e por que ela mora aqui ────────────────────────────────────────
- *
- * 1. Roteador cujo número sumiu da lista oferecível (arquivado/removido) NÃO é
- *    um roteador ativo: nada chega nele. A leitura o devolve como inativo.
- *    `is_active` é config gravada; esta função é o estado EFETIVO — e a tela
- *    mostra o efetivo.
- * 2. Número oferecível SEM nenhum roteador apontando para ele é o outro lado do
- *    mesmo defeito: as conversas dele caem no agente principal do número, e o
- *    turno desse caminho não grava decisão de roteamento. A lista precisa
- *    mostrar esse número com o aviso, senão ele segue invisível.
- *
- * É função pura (sem Supabase, sem React) porque é a REGRA que precisa de
- * cerca: o teste de página (`page.test.tsx`) prova que a leitura a usa, e o
- * teste desta função prova os casos de borda sem montar DOM.
  */
 import type { SelectableChannel } from "@/lib/channels/selectable";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
@@ -67,8 +42,7 @@ export function lerEstadoDosRoteadores(
     if (canalDoRoteador(canais, r.channel_session_id) !== undefined) return r;
     numerosRemovidos.push(r.id);
     // Um roteador já inativo continua inativo; um ativo apontando para número
-    // que não existe deixa de estar ativo. `is_active` é config, o estado
-    // efetivo é este.
+    // que não existe deixa de estar ativo.
     return r.is_active ? { ...r, is_active: false } : r;
   });
 

@@ -44,12 +44,7 @@ interface Props {
 
 const ZOOMS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
 
-/**
- * O fluxo da cadência de cima para baixo, no formato do construtor da HubSpot:
- * gatilho no topo, um card por passo, um "+" entre cada par, e o ramo abrindo
- * duas colunas. É HTML e CSS puros — não precisa de canvas livre com setas,
- * porque numa árvore a posição de cada card já é decidida pela ordem.
- */
+/** O fluxo da cadência de cima para baixo, no formato do construtor da HubSpot: */
 export function CanvasDoFluxo({ passos, ...props }: Props & { passos: Passo[] }) {
   const t = useT();
   const [zoomIdx, setZoomIdx] = useState(3);

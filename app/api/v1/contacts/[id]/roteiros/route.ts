@@ -1,10 +1,6 @@
 /**
  * GET /api/v1/contacts/[id]/roteiros — o que os roteiros de atendimento
  * coletaram deste contato, para a ficha e o painel da conversa (qualquer membro).
- *
- * Módulo opcional da instalação: desligado, 404 (a porta não existe). A leitura
- * é pelo cliente de SESSÃO — a RLS decide o que o usuário enxerga; o contato e
- * os roteiros de outra empresa simplesmente não voltam.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -57,8 +53,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   if (contatoErr) return fail("internal_error", contatoErr.message, 500, { requestId });
   if (!contato) return fail("not_found", t("Contact not found."), 404, { requestId });
   // Anonimizado: as respostas foram apagadas e o que sobra (nome do roteiro,
-  // datas) é histórico de uma pessoa que pediu para sair. Nenhuma tela mostra —
-  // a ficha e o painel da conversa passam os dois por aqui.
+  // datas) é histórico de uma pessoa que pediu para sair.
   if (contato.is_anonymized) return ok([], { requestId });
 
   const { data, error } = await supabase
@@ -89,15 +84,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     ];
   });
 
-  // ─── o NEGÓCIO de cada execução (#3363) ────────────────────────────────────
-  //
   // Duas leituras e só: o VÍNCULO já fixado de cada roteiro (a mesma trilha que
-  // guarda o passo a passo) e os cards ABERTOS do contato. Quem monta decide se
-  // o grafo pergunta ao card — roteiro que só grava no contato não ganha o
-  // bloco, e a tela de quem não usa o recurso fica exatamente como era.
-  //
-  // O vínculo é lido por `enrollment_id` (nunca pelo contato): cada execução tem
-  // o seu, e uma não herda o card da outra.
+  // guarda o passo a passo) e os cards ABERTOS do contato.
   const ids = linhas.map((l) => l.id);
   const vinculos = new Map<string, string>();
   let cartoes: CandidatoAoNegocio[] = [];

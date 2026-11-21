@@ -2,8 +2,7 @@
 
 /**
  * Server Action: finalize onboarding — stamps `onboarded_at`, audits, and
- * emits the `tenant.onboarded` domain event. Idempotent: only fires the
- * event the first time `onboarded_at` flips from NULL.
+ * emits the `tenant.onboarded` domain event. Idempotent:
  */
 import { redirect } from "next/navigation";
 

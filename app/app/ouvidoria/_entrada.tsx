@@ -1,15 +1,6 @@
 "use client";
 
-/**
- * A CHAVE DA EMPRESA: receber manifestações ou não (#3611).
- *
- * Instalar o módulo cria a tabela; quem decide se ESTA empresa recebe relatos é
- * `settings.ouvidoria.ativa`, gravada por `definirOuvidoriaDaEmpresa`. Sem esta
- * chave na tela, a ação não tinha porta e a ouvidoria instalada nunca recebia
- * nada. Mesmo lugar da chave da lista de espera: a tela do próprio módulo.
- *
- * Desligar fecha só a entrada — a lista abaixo continua legível.
- */
+/** A CHAVE DA EMPRESA: receber manifestações ou não (#3611). */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 

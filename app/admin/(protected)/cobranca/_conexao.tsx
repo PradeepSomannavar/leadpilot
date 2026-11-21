@@ -45,12 +45,7 @@ function CampoCopiavel({ rotulo, valor, botao }: { rotulo: string; valor: string
 
 /**
  * A Conexão (spec §7a): o dono escolhe o provedor (uma frase diz para que serve
- * cada um), cola a chave, o servidor a testa, registra o aviso de pagamento e
- * guarda cifrado. A tela só vê os 4 últimos. Trocar a chave de teste pela de
- * produção é a PUBLICAÇÃO: pede confirmação dizendo quantas empresas voltam ao
- * teste grátis. Quando o Asaas não registra o aviso pela API, o passo manual
- * (URL, token e eventos) aparece UMA vez: o token não volta a ser mostrado, e
- * quem o perder conecta de novo.
+ * cada um), cola a chave, o servidor a testa, registra o aviso de pagamento e …
  */
 export function ConexaoDaCobranca({
   provedor,

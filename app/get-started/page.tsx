@@ -13,14 +13,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * A saída do beco: quem confirmou o e-mail e ficou sem organização termina o
- * primeiro acesso aqui. Ver `app/actions/auth/recoverOrganization.ts` para o
- * defeito inteiro.
- *
- * FORA de `app/app/**`, como `/login` e `/team/accept-invite` — por isso não
- * entra em `lib/navigation/registry.ts` nem na allowlist de
- * `tests/unit/navegacao-completude.test.ts`, cujo escopo é a navegação do
- * tenant. As portas são os três desvios que levam até aqui: os dois de
- * `app/onboarding/` e o estado vazio do Inbox.
+ * primeiro acesso aqui.
  */
 export const dynamic = "force-dynamic";
 
@@ -32,10 +25,7 @@ export default async function GetStartedPage() {
   if (activeOrg) redirect("/app/inbox");
 
   // O nome da empresa que a pessoa digitou no cadastro mora no `user_metadata`,
-  // que `AuthUser` não carrega — e alargar `AuthUser` por causa de uma tela de
-  // exceção sairia mais caro que esta leitura, que só acontece aqui. Vale para
-  // quem chega pelo cadastro com confirmação de e-mail desligada: o campo já
-  // vem preenchido em vez de pedir de novo o que ela acabou de informar.
+  // que `AuthUser` não carrega — e alargar `AuthUser` por causa de uma tela de …
   const supabase = await createClient();
   const {
     data: { user: authUser },
@@ -47,8 +37,7 @@ export default async function GetStartedPage() {
   const t = (texto: string) => traduzir(texto, user.idioma);
 
   // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
-  // lida nesse modo — com a chave desligada, esta tela faz exatamente o que
-  // fazia antes.
+  // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …
   const comAprovacao = (await modoDeCadastro()) === "com_aprovacao";
   const pedido = comAprovacao ? await estadoDoPedido(user.id) : null;
   const aguardando = pedido === "pending" || pedido === "rejected";
@@ -58,8 +47,7 @@ export default async function GetStartedPage() {
   const marca = await marcaDaSaida(null);
 
   // Os planos do cadastro (#2846): quem chega aqui sem plano escolhido (conta
-  // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora. Vem
-  // marcado o que a pessoa escolheu no cadastro, se ainda é oferecido; senão o padrão.
+  // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora.
   const cadastro = aguardando ? null : await lerCadastroNaTela(createAdminClient());
   const planos = cadastro?.oferecidos ?? [];
   const escolhido = authUser?.user_metadata?.cobranca_plan_id;

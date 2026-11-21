@@ -1,47 +1,4 @@
-/**
- * GET /api/v1/ai/agents/:id/runs (manager+) — as execuções DESTE agente.
- *
- * ## Por que esta rota mudou de tabela
- *
- * Ela lia `ai_agent_runs`, e a aba "Execuções" da tela do agente dizia
- * **"Nenhuma execução ainda"** enquanto o agente respondia no WhatsApp. Medido
- * na VPS de produção em 2026-08-30: `ai_agent_runs` com **0 linhas**, e
- * `llm_calls` com **130** de `purpose='agent_turn'` na mesma organização, a
- * última do próprio dia.
- *
- * `ai_agent_runs` só tem dois escritores no repo, e nenhum é o motor de
- * produção: a prévia `versions/[vid]/test` (o único vivo, só com
- * `is_dry_run=true`) e o runner legado (`runAgent`, em
- * `lib/ai/runtime/agent.ts`), sem chamador desde que perdeu a rota interna e o
- * dispatcher — o cron `app/api/v1/cron/agent-dispatcher` devolve
- * `{ skipped: true, deprecated: true }`. O motor que responde de verdade é o
- * `lib/agent-engine`, e ele registra em `llm_calls`.
- *
- * Uma tela que promete um registro que motor nenhum escreve é pior que uma tela
- * ausente: ela responde "não aconteceu nada" a quem está investigando
- * justamente por que nada aconteceu.
- *
- * ## O que muda para quem lê
- *
- * O SHAPE de saída é o mesmo (`AgentRunRow`) — a tabela, o drawer e o hook não
- * mudam. O que muda é a fonte, e com ela três campos que `llm_calls` não tem:
- * `agent_version_id`, `steps_count` e `tool_calls` saem `null`. Preferi `null`
- * a inventar: `null` a tela já sabe desenhar ("—"), e um zero fabricado em
- * "Steps" afirmaria que o turno não usou ferramenta nenhuma.
- *
- * ## O corte histórico, dito por escrito
- *
- * `llm_calls.agent_id` existia com FK e **nunca era escrita** (0 de 130 linhas
- * medidas). O conserto está em `lib/agent-engine/edge/llm/run-model-call.ts`,
- * e ele só vale dali para a frente: execuções anteriores ao deploy ficam com
- * `agent_id` nulo e **não aparecem aqui**. Não há como backfillar com
- * honestidade — o agente do turno não é derivável do que ficou gravado. Quem
- * precisa do histórico completo da organização usa `/app/ai/runs`, que lista
- * `llm_calls` sem filtrar por agente.
- *
- * Cursor pagination opaco base64 (created_at + id), como as demais rotas.
- * Filtro opcional ?status=.
- */
+/** GET /api/v1/ai/agents/:id/runs (manager+) — as execuções DESTE agente. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -62,9 +19,7 @@ const CALL_COLUMNS =
 
 /**
  * O vocabulário de `llm_calls.status` ('ok' | 'erro') traduzido para o que a
- * tela desenha (`STATUS_VARIANT` em RunsTable: pending/running/completed/failed).
- * Sem esta tradução o badge cairia no `?? "outline"` e mostraria a palavra crua
- * do banco para o usuário.
+ * tela desenha (`STATUS_VARIANT` em RunsTable:
  */
 const STATUS_DO_BANCO_PARA_A_TELA: Record<string, string> = {
   ok: "completed",
@@ -103,8 +58,7 @@ export interface ConteudoDoTeste {
   output_text: string | null;
   /**
    * As AÇÕES que o teste propôs (`ai_agent_runs.tool_calls`, escrito pelo POST
-   * `/test`). Sem elas o trace da linha de teste cai em "Sem trace disponível.":
-   * as propostas existiam no banco e nenhuma tela as lia.
+   * `/test`).
    */
   tool_calls: unknown;
 }
@@ -114,23 +68,6 @@ type ClienteDeSessao = Awaited<ReturnType<typeof createClient>>;
 /**
  * Busca, para as linhas de TESTE desta página, o que o run de prévia guardou:
  * a pergunta, a resposta e as ações propostas.
- *
- * ─── Por que uma segunda consulta, e por que por `id` ──────────────────────
- *
- * A aba lê `llm_calls` — é o motor que responde de verdade —, e o texto mora em
- * `ai_agent_runs` (o único escritor vivo dela é a prévia). O elo é
- * `llm_calls.preview_run_id`, então a busca é `in (ids)` sobre a PK: UMA
- * consulta por página, indexada, e não um `select` por linha.
- *
- * Filtrar por organização aqui seria o reflexo errado: `id` já é único, o valor
- * veio de uma linha que a RLS do chamador liberou, e a policy de
- * `ai_agent_runs` decide o resto. Um filtro por organização A MAIS não protegeria
- * nada e daria a impressão de que a proteção mora nesta consulta.
- *
- * Falhar aqui NÃO derruba a lista: a aba continua com custo, tokens e status, e
- * a linha do teste volta sem texto — o estado de antes do conserto. O aviso vai
- * para o log, porque um texto que some em silêncio é o defeito que esta issue
- * descreve.
  */
 async function textosDoTeste(
   supabase: ClienteDeSessao,
@@ -204,15 +141,10 @@ export function paraLinhaDeExecucao(
     // zero seria uma afirmação falsa sobre o turno.
     steps_count: null,
     // #4426: a linha de TESTE recebe as ações que a prévia propôs — elas já
-    // estão gravadas em `ai_agent_runs.tool_calls` (é o que o drawer desenha no
-    // trace). Nada é copiado para `llm_calls`: a leitura é do mesmo run.
+    // estão gravadas em `ai_agent_runs.tool_calls` (é o que o drawer desenha no …
     tool_calls: texto?.tool_calls ?? null,
     // `agent_preview` NÃO quer dizer teste: o rascunho do modo assistido
-    // (`reply-drafts.ts`, `kind: "assisted"`) grava o mesmo purpose sobre conversa
-    // real com contato real. O que separa o ensaio é o contato: o sandbox roda com
-    // `contactId: null` (`TurnPreview.contactId` — "null means a scenario"), e é
-    // isso que chega a `llm_calls.contact_id`. Versão e run do teste não estão em
-    // `llm_calls`.
+    // (`reply-drafts.ts`, `kind:
     is_dry_run: c.purpose === "agent_preview" && c.contact_id === null,
     // #4426: o conteúdo do teste, quando a linha é de teste. `null` em toda
     // execução real — e não `""`, que a tela desenharia como caixa vazia.

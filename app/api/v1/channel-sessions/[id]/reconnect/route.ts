@@ -1,36 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/channel-sessions/[id]/reconnect — reconecta um canal caído.
- *
- * Dois modos, porque "caiu" tem duas causas com custos bem diferentes:
- *
- *  - PADRÃO (stop + start): soluço de rede, container reiniciado, sessão que
- *    parou sozinha. As credenciais em `/app/.sessions` continuam válidas e o
- *    engine volta sozinho para WORKING — sem QR, sem incomodar o usuário.
- *  - `{ force: true }` (stop + LOGOUT + start): o aparelho foi desvinculado
- *    pelo celular e o WhatsApp revogou a credencial. Aí o start comum
- *    reaproveita uma credencial morta e a sessão vai direto para FAILED, sem
- *    NUNCA passar por SCAN_QR_CODE — era exatamente esse o buraco em que a tela
- *    ficava presa esperando um QR que nunca vinha. O logout descarta a
- *    credencial e o pareamento recomeça do zero.
- *
- * O padrão é o modo suave de propósito: forçar logout sempre custaria um
- * reescaneamento a cada queda passageira. A UI só oferece o `force` depois que
- * o modo suave falhou.
- *
- * Canal EXCLUÍDO (arquivado) é recusado, não reconectado: subir a sessão de novo
- * no transporte devolveria um canal que recebe e não entrega nada — o webhook, o
- * ingest e o envio filtram `archived_at` e descartariam tudo. Vivo e surdo é pior
- * que desligado. E não há o que "reconectar": a exclusão deslogou o aparelho e
- * apagou a sessão no transporte, então o caminho de volta é conectar um número
- * (que também é o que a mensagem de erro diz).
- *
- * Canal OFICIAL é recusado por outro motivo, e com outro desfecho (422): ele não
- * tem sessão no transporte para parar e subir — `waha_session_name` é NULL nele
- * por CHECK. Reiniciar não é a operação dele; trocar a credencial é.
- *
- * Admin only. organization_id vem da sessão — nunca do path/body.
- */
+/** POST /api/v1/channel-sessions/[id]/reconnect — reconecta um canal caído. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -92,8 +61,7 @@ export async function POST(
       .eq("id", id)
       .maybeSingle();
   // Tolerante à coluna ausente: num clone sem a migration 0106 nada está
-  // arquivado, e exigir a coluna aqui derrubaria a reconexão inteira — que é o
-  // socorro de quem está com o número fora do ar.
+  // arquivado, e exigir a coluna aqui derrubaria a reconexão inteira — que é o …
   const { data: sessionRaw } = await queryTolerantToMissingArchived(
     () => buscar(`id, waha_session_name, status, phone_number, metadata, ${ARCHIVED_AT}`),
     () => buscar("id, waha_session_name, status, phone_number, metadata"),
@@ -116,10 +84,7 @@ export async function POST(
     );
   }
   // O nome da sessão é NULL no canal oficial, e o CHECK
-  // `channel_sessions_provider_ref_check` garante que só nele. Afirmar `string`
-  // aqui (era um cast) não fazia o valor existir: mandava `null` para o
-  // transporte, que pedia `/api/sessions/null/stop` e devolvia erro de serviço —
-  // culpando o WhatsApp por uma pergunta que nunca fez sentido.
+  // `channel_sessions_provider_ref_check` garante que só nele.
   const nomeSessao = session.waha_session_name;
   if (!nomeSessao) {
     return fail(
@@ -141,9 +106,7 @@ export async function POST(
   }
 
   // Reconectar com um nome fora do teto do WAHA é pedir 400 três vezes seguidas
-  // (stop, logout, start). Mesma fronteira do caminho de conectar: cura quem a
-  // 0232 curaria, recusa o resto. Aqui o `status` vale de verdade — esta linha
-  // veio da tabela, não da reserva, que sobrescreve o status com `STARTING`.
+  // (stop, logout, start). Mesma fronteira do caminho de conectar:
   let nomeParaOTransporte = nomeSessao;
   if (!nomeDaSessaoCabeNoWaha(nomeSessao)) {
     if (!podeRenomearSessaoDoWaha(session)) {
@@ -171,8 +134,7 @@ export async function POST(
   try {
     await assertWahaConnectionIdle(createAdminClient(), activeOrg.orgId, id);
     // A linha morta e sem número não ocupa vaga do plano (0809); revivê-la volta
-    // a ocupar. A vaga é conferida e tomada no banco (9036) ANTES de tocar o
-    // transporte — número já pareado passa direto, mesmo acima do teto.
+    // a ocupar.
     const vaga = await createAdminClient().rpc("fn_vaga_ao_reviver_canal", { p_org: activeOrg.orgId, p_canal: id });
     if (vaga.error) {
       const limite = traduzirLimiteDoPlano(vaga.error, authz.user.idioma);
@@ -184,9 +146,7 @@ export async function POST(
     // reescanear o QR mesmo que ela ainda estivesse boa.
     if (force) await waha.logoutSession(nomeParaOTransporte);
     // Com a opção de acervo ligada nesta conexão, o start também converge o
-    // store (num número já pareado, guarda daqui em diante). Desligada, a
-    // chamada é a de sempre, sem segundo argumento — e o store fica como o
-    // canal o tem: só o PATCH /acervo desliga.
+    // store (num número já pareado, guarda daqui em diante).
     const opcoesAcervo = lerGuardarHistorico(session.metadata) ? { guardarHistorico: true } : undefined;
     const remote = (await (opcoesAcervo
       ? waha.startSession(nomeParaOTransporte, opcoesAcervo)
@@ -198,8 +158,7 @@ export async function POST(
     if (syncError) throw new Error("connection_sync_failed");
 
     // A sessão recriada (volume do WAHA perdido, logout forçado) nasce ignorando
-    // grupos, mas o banco pode ter grupos LIGADOS neste número. Ressincroniza o
-    // filtro — sem PUT quando já está certo, e nunca lança.
+    // grupos, mas o banco pode ter grupos LIGADOS neste número.
     await sincronizarRecebimentoDeGrupos(
       createAdminClient(),
       (ref, receber) => waha.definirRecebimentoDeGrupos(ref, receber),

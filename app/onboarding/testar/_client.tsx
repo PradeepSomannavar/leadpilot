@@ -31,9 +31,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
 
   const funcionario = nome ?? t("your employee");
 
-  // Três estados possíveis, e nenhum deles pode virar uma tela vazia: sem
-  // agente (a pessoa pulou o treinamento), agente em rascunho (não tem versão
-  // publicada, então não há o que executar), e o caso normal.
+  // Três estados possíveis, e nenhum deles pode virar uma tela vazia:
   const semAgente = !agenteId;
   const rascunho = Boolean(agenteId) && !versaoId;
 
@@ -61,17 +59,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
         return;
       }
       // O ensaio responde 200 mesmo quando o turno FALHA — o resultado traz o
-      // status. Ler só o texto e concluir "executou e não devolveu nada" foi o
-      // que a tela fez no primeiro percurso real, enquanto a causa verdadeira
-      // era outra: a versão não tinha credencial. Mentir sobre a causa manda a
-      // pessoa procurar no lugar errado.
-      //
-      // #2686 — a rota devolve `ok` no payload quando há candidato e nenhuma
-      // mídia pendente (vocabulário de `llm_calls`), e grava `completed` só na
-      // linha de `ai_agent_runs`. Comparar com `completed` sozinho fazia a tela
-      // chamar de erro um turno que respondeu: "Ele não conseguiu responder —
-      // motivo: o ensaio terminou como 'ok'". Os dois vocabulários são legítimos
-      // no lugar deles; quem lê aqui tem de aceitar os dois como sucesso.
+      // status.
       const d = json.data;
       if (d?.status && !["completed", "ok"].includes(d.status)) {
         setDesfecho({
@@ -194,11 +182,7 @@ export function TestarClient({ nome, agenteId, versaoId }: Props) {
           onClick={() =>
             startTransition(async () => {
               // `respondeu` guarda a diferença entre "vi funcionando" e "passei
-              // por aqui" — é o que o resumo final usa para não dizer que está
-              // tudo certo quando ninguém viu nada.
-              //
-              // A action redireciona no servidor (o `redirect` do Next lança),
-              // então só chega aqui quem falhou antes disso.
+              // por aqui" — é o que o resumo final usa para não dizer que está …
               try {
                 await marcarTesteFeito(desfecho?.tipo === "resposta");
               } catch (err) {

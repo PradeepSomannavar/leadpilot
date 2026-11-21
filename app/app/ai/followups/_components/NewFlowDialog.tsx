@@ -44,9 +44,7 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
         onOpenChange(false);
       },
       // Sem isto o POST podia falhar e o diálogo ficava lá, parado, sem dizer
-      // nada: o usuário clica "Criar fluxo" de novo achando que não pegou. O
-      // erro fica DENTRO do diálogo (não num toast que some) porque é ali que
-      // ele está olhando, e o diálogo NÃO fecha — fechar apagaria o nome digitado.
+      // nada: o usuário clica "Criar fluxo" de novo achando que não pegou.
       onError: (err: unknown) => {
         setErro(
           err instanceof Error && err.message

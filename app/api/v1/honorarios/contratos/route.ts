@@ -1,13 +1,4 @@
-/**
- * CONTRATOS DE HONORÁRIOS — o modelo de cobrança do caso (fixo, êxito ou misto).
- *
- * Módulo opcional (ADR-0002): as tabelas só existem depois que o administrador da instalação
- * instala `honorarios` em `/admin/modulos`. Enquanto não instalado, o Postgres devolve 42P01
- * (tabela inexistente) — traduzido aqui para uma mensagem clara, nunca um 500 cru.
- *
- * ⚠️ CLIENT DE SESSÃO. A RLS da migration 0480 já exige `manager`+ para escrever; a rota cobra
- * o mesmo degrau por clareza de mensagem, não como segunda régua de autoridade.
- */
+/** CONTRATOS DE HONORÁRIOS — o modelo de cobrança do caso (fixo, êxito ou misto). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -90,9 +81,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // A FK de `lead_id` é conferida pelo dono da tabela, por cima da RLS: sem esta
-  // leitura (com a sessão, recortada pela RLS) o contrato aceitaria o lead de
-  // outra organização.
+  // A FK de `lead_id` é conferida pelo dono da tabela, por cima da RLS:
   if (lido.data.lead_id) {
     const { data: lead } = await supabase
       .from("crm_leads")

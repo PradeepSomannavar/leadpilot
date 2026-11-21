@@ -21,19 +21,12 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * As ações do humano sobre um caso aberto (spec 15 §9): as 3 do `.../reply` e,
- * desde o #3810, a que ENCERRA SEM AVISAR o cliente (`.../close`). Só habilitado
- * em `awaiting_human` — nos outros estados a bola não está com o atendente, e o
- * motivo aparece em texto (nunca um botão desabilitado sem explicação).
- *
- * A 4ª opção mora na MESMA lista de rádio porque é a mesma pergunta ("o que você
- * quer fazer com este caso?"), mas o envio vai para outra rota e o corpo é outro
- * (`{note}` em vez de `{action, body}`) — daí o desvio no `handleSubmit`.
+ * desde o #3810, a que ENCERRA SEM AVISAR o cliente (`.../close`).
  */
 export function CaseReplyPanel({ caseId, status }: { caseId: string; status: CaseStatus }) {
   const t = useT();
   // Sem pré-seleção de propósito: as ações têm efeitos muito diferentes (duas
-  // delas FECHAM o caso) e não há desfazer. Um default marcado faria quem digitou
-  // pensando em "pedir info ao cliente" encerrar o caso sem perceber.
+  // delas FECHAM o caso) e não há desfazer.
   const [action, setAction] = useState<CasePanelAction | null>(null);
   const [body, setBody] = useState("");
   const reply = useReplyCase();

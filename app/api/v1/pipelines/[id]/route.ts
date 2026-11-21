@@ -2,19 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH/DELETE /api/v1/pipelines/[id] — renomear, descrever, reordenar, eleger
  * padrão, arquivar e (só no caso limpo) excluir um funil.
- *
- * ⚠️ DELETE ARQUIVA POR PADRÃO. Três dependências cobram isso, e só uma delas o
- * banco defende sozinho: `crm_leads_pipeline_id_fkey` é `ON DELETE RESTRICT` (o
- * Postgres recusa funil com negócio), mas `webhook_sources.default_pipeline_id` é
- * `ON DELETE CASCADE` — apagar o funil apagaria a fonte de webhook do cliente EM
- * SILÊNCIO — e `automation_rules.actions` cita `pipeline_id` dentro de jsonb, sem
- * FK nenhuma. `?definitivo=1` só passa pelo caso honesto do "criei sem querer":
- * funil sem negócio, sem formulário e sem automação apontando para ele.
- *
- * Auth: sessão por cookie, papel manager+. `organization_id` sai do JWT — nunca
- * do body nem da URL. As regras vivem em `lib/pipelines/pipeline-editing.ts`
- * (puras, testadas); aqui só há transporte e a ORDEM das escritas, que é o que o
- * índice único de padrão cobra.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -46,9 +33,7 @@ interface RouteCtx {
 
 /**
  * `depois_de` é o vizinho DE CIMA (`null` = primeiro da lista), não um número de
- * posição: quem clica na seta sabe onde o funil vai parar, não qual fração de
- * `position` isso vira. Mandar o número da tela duplicaria a conta que
- * `posicaoEntre` já faz — e as duas divergiriam no primeiro ajuste.
+ * posição:
  */
 const bodySchema = z
   .object({
@@ -57,21 +42,12 @@ const bodySchema = z
     is_default: z.boolean().optional(),
     /**
      * ⚠️ `false` É ACEITO AQUI, ao contrário de `is_default: false` — e a
-     * assimetria é deliberada, não descuido. Toda organização PRECISA de um
-     * funil padrão (sem ele, lead criado sem funil escolhido fica sem destino);
-     * nenhuma precisa de um funil de clientes, e não ter é o estado de fábrica.
-     * Recusar o desligamento prenderia o operador numa escolha que ele fez para
-     * experimentar. Quem "consertar" esta assimetria quebra o desfazer.
+     * assimetria é deliberada, não descuido.
      */
     is_client_pipeline: z.boolean().optional(),
     /**
      * TIRAR DO ARQUIVO (#979). `true` é aceito pelo schema e recusado pelo
-     * handler, de propósito: quem manda `is_archived: true` quer arquivar, e
-     * arquivar tem porta própria (`DELETE`) porque conta as dependências antes
-     * — formulário apontando para o funil, automação ativa, ser o padrão ou o
-     * último vivo. Deixar o PATCH arquivar daria a volta em todas elas. Recusar
-     * no handler, e não com `z.literal(false)`, é o que permite responder
-     * "use o DELETE" em vez de "não entendi o que mudar neste funil".
+     * handler, de propósito: quem manda `is_archived:
      */
     is_archived: z.boolean().optional(),
     depois_de: z.string().min(1).nullable().optional(),
@@ -126,9 +102,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Funil de outra org morre AQUI, antes de qualquer escrita: `lerFunis` filtra
-  // por `organization_id`, então ele simplesmente não está nesta lista — e a
-  // resposta é a mesma de um funil inexistente (dizer "existe, mas não é seu" já
-  // vaza a existência).
+  // por `organization_id`, então ele simplesmente não está nesta lista — e a …
   const alvo = funis.find((f) => f.id === pipelineId);
   if (!alvo) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
@@ -144,22 +118,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // ⚠️ ARQUIVADO NÃO SE EDITA — e a guarda fica, mas o MOTIVO escrito aqui era
-  // falso. Dizia que `uniq_crm_pipelines_org_default` é parcial em
-  // `is_archived`, e que por isso marcar um arquivado como padrão "passa pelo
-  // índice". Medido em `supabase/baseline.sql`: ele é `where (is_default = true)`
-  // e mais nada, então essa marcação bate em 23505, não passa.
-  //
-  // O que a guarda evita de verdade é pior de explicar ao usuário: editar nome,
-  // posição ou marca de um funil que sumiu da lista dele. Alcançável sem má-fé —
-  // uma aba aberta antes de o funil ser arquivado — e o erro do banco, quando
-  // vem, fala de índice, não do que a pessoa fez.
-  //
-  // ⚠️ A ÚNICA EXCEÇÃO É TIRÁ-LO DO ARQUIVO, E SÓ SE FOR ISSO SOZINHO (#979).
-  // Pedido MISTO (desarquivar + renomear, por exemplo) continua 409: quem o
-  // montou está com uma tela antiga na frente, e as validações de nome e de
-  // posição são medidas contra a lista de ATIVOS — lista de onde o alvo ainda
-  // não saiu no instante em que elas rodariam. Aceitar metade do pedido seria
-  // pior: o funil voltaria com o nome velho e ninguém saberia por quê.
+  // falso.
   const soTiraDoArquivo = pedido.is_archived === false && Object.keys(pedido).length === 1;
   if (alvo.is_archived && !soTiraDoArquivo) {
     return fail(
@@ -176,8 +135,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // ⚠️ O PADRÃO SE MUDA, NÃO SE APAGA — mesma regra da marcação de ganho nas
-  // etapas. Sem funil padrão, todo lead criado sem funil escolhido fica sem
-  // destino; e o índice único não impede a organização de ficar com ZERO.
+  // etapas.
   if (pedido.is_default === false) {
     return fail(
       "unprocessable_entity",
@@ -194,21 +152,13 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Tirar do arquivo é update SIMPLES: nenhum índice a disputar (nem o de slug
-  // nem o de padrão são parciais em `is_archived`, então o funil já ocupava o
-  // lugar dele enquanto estava arquivado). Só entra no patch se ele ESTIVER
-  // arquivado — pedir de novo em quem já está fora é pedido já atendido, e uma
-  // escrita vazia viraria linha de auditoria sem fato nenhum por trás.
+  // nem o de padrão são parciais em `is_archived`, então o funil já ocupava o …
   const tiraDoArquivo = pedido.is_archived === false && alvo.is_archived;
   if (tiraDoArquivo) {
     patchDoAlvo.is_archived = false;
 
     // #2559 — TIRAR DO ARQUIVO TAMBÉM CONFERE O NOME. O pedido misto
-    // (desarquivar + renomear) é recusado lá em cima de propósito, então este é
-    // o ÚNICO ponto onde a volta do funil poderia colidir: se alguém criou outro
-    // funil ATIVO com o mesmo nome enquanto ele estava arquivado, o update
-    // simples devolveria dois funis iguais na lista, sem aviso e sem como
-    // renomear no mesmo passo. Recusa com 409 e o conselho — mesma família do
-    // 409 do pedido misto; a renomeação automática sairia de baixo de quem.
+    // (desarquivar + renomear) é recusado lá em cima de propósito, então este é …
     const ocupado = nomeOcupadoPorAtivo(funis, pipelineId);
     if (ocupado) {
       return fail(
@@ -237,9 +187,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
     const posicao = posicaoEntre(ativos[i]?.position ?? null, ativos[i + 1]?.position ?? null);
     // `posicaoEntre` devolve NaN com vizinhos de MESMA posição (lista que precisa
-    // de rebalanceamento). NaN vira `null` no JSON e a coluna é NOT NULL: seria um
-    // 23502 cru. Recusar aqui é a diferença entre "tente de novo" e "null value in
-    // column position violates not-null constraint".
+    // de rebalanceamento). NaN vira `null` no JSON e a coluna é NOT NULL:
     if (!Number.isFinite(posicao)) {
       return fail(
         "state_conflict",
@@ -252,10 +200,6 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Eleger padrão pode exigir DOIS updates (liberar o antigo, ocupar o lugar);
-  // nome, descrição e posição viajam junto com o update do alvo, nunca num terceiro.
-  // O tipo é o mais LARGO dos dois de propósito: `UpdateDePadrao` (só `is_default`)
-  // cabe aqui dentro, e declarar assim evita o cast que esconderia um erro real
-  // se o formato do patch de padrão mudasse.
   const updates: Array<{ pipelineId: string; patch: PatchDoFunil }> =
     pedido.is_default === true
       ? updatesDePadrao(funis, pipelineId)
@@ -273,9 +217,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // ⚠️ EM SEQUÊNCIA, NA ORDEM QUE `updatesDePadrao` DEVOLVE.
-  // `uniq_crm_pipelines_org_default` é imediato (não deferível): marcar o novo
-  // antes de liberar o antigo é 23505 na cara do usuário. Disparar em paralelo
-  // desfaz exatamente essa proteção.
+  // `uniq_crm_pipelines_org_default` é imediato (não deferível):
   for (const u of updates) {
     const { error } = await supabase
       .from("crm_pipelines")
@@ -293,8 +235,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (updates.length > 0) {
     void audit({
       // Tirar do arquivo tem código PRÓPRIO, espelhando o `pipeline.archived`
-      // que o DELETE emite: quem audita quer saber quem trouxe o funil de volta,
-      // e `pipeline.updated` esconderia isso entre os renames.
+      // que o DELETE emite:
       action: tiraDoArquivo ? "pipeline.unarchived" : "pipeline.updated",
       actorUserId: authz.user.id,
       organizationId: orgId,
@@ -348,14 +289,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     : validarArquivamento(funis, pipelineId, deps);
   if (!veredito.ok) {
     // A CONTAGEM VAI EM `details`, não só dentro da frase: a tela mostra "este
-    // funil tem N negócios" sem precisar extrair o número da mensagem com regex —
-    // segunda régua que quebraria na primeira vez que alguém melhorasse o texto.
-    //
-    // `t()` + `replace("{nome}")` É O QUE DÁ IDIOMA À RECUSA NOVA DA #2559:
-    // `validarArquivamento` devolve o `{nome}` por preencher justamente para a
-    // frase casar a chave do dicionário. As outras recusas já vêm com o nome
-    // colado, não são chave de nada e caem no fallback do `traduzir` — que
-    // devolve o texto como está, sem mudar uma letra.
+    // funil tem N negócios" sem precisar extrair o número da mensagem com regex …
     return fail("unprocessable_entity", t(veredito.erro).replace("{nome}", alvo.name), 422, {
       requestId,
       details: {

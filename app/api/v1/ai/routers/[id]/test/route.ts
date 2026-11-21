@@ -1,29 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * POST /api/v1/ai/routers/:id/test — classifica uma mensagem de TESTE contra o
- * router (manager+). Reusa loadActiveRouter/classifyIntent (Tasks 2-3, mesmo
- * seam de runtime) — NUNCA grava em ai_router_decisions (telemetria de
- * decisões reais de produção, não de teste) nem em conversations.
- *
- * leadId/jobId vão null pro classificador: não existe contact/job real por
- * trás de um clique de teste na UI, e llm_calls.contact_id/job_id são FKs —
- * um uuid inventado quebraria o insert do registro de custo (ver
- * lib/agent-engine/agent/intent-classifier.ts).
- *
- * O match só conta se confidence >= min_confidence do router (a MESMA régua do
- * runtime, `destinoDoVeredito` em resolve-turn-agent.ts, sem sticky: o teste não
- * tem conversa) — devolve min_confidence no payload pra a tela explicar quando
- * o resultado cairia no fallback/genérico em produção.
- *
- * Com a tarefa do roteador do Jev rodando, o Jev responde a mesma frase ao mesmo
- * tempo no modo comparação. Sob demanda, só consulta a IA de sempre se o
- * Jev não tiver intenção confiável. A tela distingue reserva não consultada
- * de falha de resposta. Nada disso vira
- * observação (R5): uma frase digitada por quem configura não é concordância de
- * atendimento. O custo dele entra em `llm_calls`, como o do classificador de
- * sempre quando consultado neste clique (R8). A prévia segue o modo salvo, e
- * o sob demanda só vale onde a empresa tem a IA de sempre; sem ela, vale a
- * regra de hoje (R2).
+ * router (manager+).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -177,8 +155,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   };
 
   // A saída ilegível segue "nenhuma" para o agente (a régua do turno), mas não
-  // é resposta da IA: a tela a mostra como "não respondeu", e o Jev decidindo
-  // não vale no lugar dela (R2).
+  // é resposta da IA:
   const iaRespondeu = verdict !== null && verdict.falhou !== true;
   const agentId = agenteDo(verdict);
   const agentName = await nomeDoAgente(agentId);
@@ -190,10 +167,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       modo_roteador: modo,
       intent_name: iaRespondeu ? verdict.intentName : null,
       // `?? null`, nunca `?? 0`: sem veredito não houve medição, e zero é uma
-      // AFIRMAÇÃO ("o classificador tem certeza de que não é nada"). A tela local
-      // escapa por checar `intent_name` antes de exibir, mas isto é contrato de
-      // API pública — todo outro consumidor leria a invenção. Doutrina em
-      // `lib/kanban/card-state.ts`: null é "sinal insuficiente", 0 é "calculei e deu zero".
+      // AFIRMAÇÃO ("o classificador tem certeza de que não é nada").
       confidence: iaRespondeu ? verdict.confidence : null,
       min_confidence: loaded.minConfidence,
       agent_id: agentId,

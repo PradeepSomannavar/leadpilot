@@ -1,28 +1,6 @@
 "use server";
 
-/**
- * GRAVA A LISTA DE ETIQUETAS DE CONTATO DA EQUIPE (#3534).
- *
- * Contato com uma dessas etiquetas CONTINUA sendo atendido pela IA e segue
- * normal na Inbox; o que ele não tem é repasse automático por clima (o sócio
- * que testa o agente não é "cliente irritado" e não pode ser silenciado). Também
- * não vira card no funil. O que a lista decide está no cabeçalho de
- * `lib/contacts/tags-da-equipe.ts`.
- *
- * ── Por que `manager`, e por que SERVICE ROLE ───────────────────────────────
- *
- * As mesmas do irmão `definirTagsDeContatoInterno` (#2353): a tela é
- * Configurações → Tags, cujo piso é `manager`; e pelo client de sessão um
- * Gerente de tenant casa ZERO linhas em `organizations` (a única policy de
- * escrita é `orgs_write_platform_admin`), devolvendo sucesso sem gravar. O id
- * vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ── Por que não há migration ────────────────────────────────────────────────
- *
- * `settings` é jsonb e a linha já existe: a lista mora em
- * `organizations.settings.crm.team_contact_tags`, ao lado da interna, e o
- * UPDATE mescla o resto do jsonb intacto.
- */
+/** GRAVA A LISTA DE ETIQUETAS DE CONTATO DA EQUIPE (#3534). */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 

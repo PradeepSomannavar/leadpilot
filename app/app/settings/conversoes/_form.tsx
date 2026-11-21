@@ -1,30 +1,6 @@
 "use client";
 
-/**
- * O formulário da conexão com a conta de anúncios.
- *
- * ── Por que o campo do token nasce VAZIO e isso não é um bug ─────────────────
- *
- * A tela nunca recebe o token — `lerEstadoDaConexao` devolve só um booleano.
- * Então o input vazio significa "mantenha o que está gravado", e o placeholder
- * diz isso com todas as letras. Pré-preencher com o valor real o colocaria no
- * HTML de uma página que o browser cacheia, e o segredo passaria a viver em
- * disco de cliente. Mesmo contrato da tela do Google (`/admin/google`).
- *
- * ── O switch pausa; NÃO existe remover ──────────────────────────────────────
- *
- * Desligar interrompe o envio e mantém a credencial gravada — é o que o texto
- * ao lado do switch diz, e é tudo o que esta tela faz. Pausar sem apagar é
- * deliberado: quem só queria parar por uma semana não deveria ter de conseguir
- * um token novo na plataforma, porque o caminho de volta é o passo caro.
- *
- * ⚠️ LACUNA CONHECIDA: remover a conexão não tem superfície. Não há botão de
- * desconectar, e a única saída hoje é DELETE na tabela — o que contraria o
- * invariante 6 da doutrina de restrição de canal, que cobra tela para ver e
- * tela para MUDAR todo estado configurável. Fica registrado aqui em vez de
- * virar comentário que descreve um botão inexistente: até existir, este texto
- * é a única coisa que impede alguém de procurar o botão na tela.
- */
+/** O formulário da conexão com a conta de anúncios. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -42,8 +18,7 @@ import type { EstadoDaConexao } from "@/lib/conversoes/estado-da-conexao";
 
 /**
  * Cada recusa vira uma frase que diz O QUE FAZER. `cifra_indisponivel` é a que
- * mais importa acertar: é problema de INSTALAÇÃO, e um texto genérico mandaria o
- * admin do tenant refazer um cadastro que já está certo, para falhar igual.
+ * mais importa acertar:
  */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",

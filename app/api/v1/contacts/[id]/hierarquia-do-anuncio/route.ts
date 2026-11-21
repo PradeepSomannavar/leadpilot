@@ -1,16 +1,6 @@
 /**
  * GET /api/v1/contacts/[id]/hierarquia-do-anuncio — o nome da campanha, do
  * conjunto e do anúncio de onde este contato veio.
- *
- * Rota separada, e não mais um campo no GET do contato, porque a latência é
- * outra: a ficha abre com o que já está no banco, e ESTE pedido pode esperar uma
- * chamada à plataforma. Pendurá-lo no contato faria a ficha inteira aguardar a
- * Meta responder — e ficar em branco quando ela não responde.
- *
- * Autoriza pelo client de SESSÃO (é a RLS de `contacts` que diz se esta pessoa
- * pode ver este contato) e só então usa o admin client, porque
- * `ad_hierarchy_cache` e `ad_insights_connections` têm RLS ligada com zero
- * policies. O mesmo desenho de `crm-summary`.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";

@@ -23,12 +23,7 @@ const MAX_ATTEMPTS = 3;
 
 /**
  * Verifies a TOTP code against the user's verified factor and (on success)
- * elevates the session to AAL2. On failure, increments an attempt counter
- * stored in a short-lived cookie. After 3 failures within 60s, the user is
- * locked out and must wait.
- *
- * Note: per-cookie counter is MVP. Hardening = Upstash Redis sliding window
- * keyed on user_id + IP.
+ * elevates the session to AAL2.
  */
 export async function verifyMfa(code: string, next?: string, confiar = false): Promise<VerifyMfaResult> {
   const supabase = await createClient();

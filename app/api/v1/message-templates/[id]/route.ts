@@ -1,36 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/message-templates/[id] — atualiza título/corpo/atalho, a mídia
- *        do recurso e a LISTA de imagens (`midias`, #2526).
- * DELETE /api/v1/message-templates/[id] — remove o template e as imagens dele.
- *
- * ─── A rota GET (URL assinada do áudio) saiu em #2833 ───────────────────────
- *
- * Ela existia para o caminho próprio da barra de recursos: o clique assinava a
- * URL do áudio e armava um anexo pendente só dele. Com a barra passando pelo
- * MESMO `applyTemplate` do `/` (que baixa os bytes por
- * `GET /message-templates/:id/midias/:indice`, a rota que já existia), ninguém
- * mais a chamava: o grep de chamadores — `useMessageTemplates`, hooks e telas —
- * ficou vazio, e o compositor era o último consumidor.
- *
- * O `.eq("organization_id", org.orgId)` é defesa extra, não substitui a RLS
- * `message_templates_write` — quem já não é dono (agent) nem manager (compartilhado)
- * é barrado pela policy antes de chegar aqui.
- *
- * ─── Por que `midias` só entra por aqui, e não pelo upload ──────────────────
- *
- * O upload ADICIONA (ele gera o caminho e confere os bytes); o PATCH é quem
- * REMOVE, mandando a lista completa das que permanecem — o mesmo desenho do
- * `PUT /products/:id/fotos`. Daí as duas conferências, e as duas importam:
- *
- *   1. `conferirMidias` — toda imagem da lista nova já existe na linha. Sem
- *      ela, um corpo forjado cadastraria um caminho que ninguém subiu.
- *   2. `midiaPertenceAoTemplate` — e que é DESTE template e desta organização.
- *      `storage.remove` roda por service role, sem RLS: sem a conferência, o
- *      PATCH apagaria arquivo de outra org pelo preço de um JSON.
- *
- * O apagado sai do bucket SÓ DEPOIS do update dar certo — arquivo órfão se
- * recupera, linha apontando para arquivo sumido é tela quebrada.
+ * do recurso e a LISTA de imagens (`midias`, #2526). …
  */
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -59,9 +30,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-/**
- * PATCH — atualiza título/corpo/atalho, a mídia do recurso e a LISTA de imagens.
- */
+/** PATCH — atualiza título/corpo/atalho, a mídia do recurso e a LISTA de imagens. */
 export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -188,11 +157,6 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
 
   const supabase = await createClient();
   // .select() confirma que a linha existia E era visível/apagável pela RLS.
-  // Sem isso, um DELETE barrado pela RLS afeta 0 linhas mas ainda retornaria
-  // 204 + audit falso (mutação que não ocorreu). Espelha a semântica do PATCH.
-  // `midias` vem junto porque é a ÚLTIMA chance de ler os caminhos: depois do
-  // delete a linha não existe mais, e a imagem dela ficaria órfã para sempre
-  // (critério de aceite da #2526).
   const { data: deleted, error } = await supabase
     .from("message_templates")
     .delete()

@@ -14,8 +14,7 @@ export default async function TermsPage() {
   const operador = nomeDoOperador(op);
 
   // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Página legal
-  // pública: pode ser lida sem sessão, por isso `user` é opcional.
+  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },

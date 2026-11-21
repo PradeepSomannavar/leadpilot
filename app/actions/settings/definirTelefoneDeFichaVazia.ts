@@ -3,28 +3,6 @@
 /**
  * LIGAR E DESLIGAR "TELEFONE INFORMADO PELO CLIENTE ENTRA SOZINHO NA FICHA
  * VAZIA" — a opção por organização da issue #2593.
- *
- * DESLIGADA (o padrão de toda organização, e de quem atualizar o produto):
- * o número que o cliente diz na conversa vira PROPOSTA e espera uma pessoa,
- * exatamente como a spec 17 §4b manda para o resto do dado ouvido. LIGADA: um
- * telefone que vira E.164 e uma ficha SEM número são gravados NA HORA — só
- * nesse caso, só nesse campo, com a trava `phone_number is null` dentro do
- * UNIQUE UPDATE e com rastro na timeline e na auditoria.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirVendaPeloCanal`: pela sessão de um admin de tenant, o UPDATE em
- * `organizations` casa ZERO linhas e devolve sucesso — o defeito clássico que a
- * action da 0262 documenta. O id vem de `resolveActiveOrg`, nunca de argumento.
- *
- * ⚠️ NÃO EXISTE RPC para esta chave, e é por isso que a gravação é
- * ler-mesclar-gravar no jsonb: nenhuma migration acompanha a entrega (o próprio
- * mantenedor apontou que `settings` é jsonb e não precisa de uma). A
- * consequência está tratada: `settings` é COMPARTILHADO, então a mescla
- * preserva as outras chaves — `crm.cliente_pela_agenda`, `routing`,
- * `visibility_mode`, `art15` e o que mais estiver lá.
- *
- * O gate é `admin`, o mesmo de `settings/marca` e de Conversões: a decisão
- * muda o que o SISTEMA grava na ficha de um cliente sem ninguém conferir.
  */
 
 import { revalidatePath } from "next/cache";
@@ -94,8 +72,7 @@ export async function definirTelefoneDeFichaVazia(
     resourceType: "organization",
     resourceId: org.orgId,
     // O `crm` anterior NÃO vai para o metadata: ele carrega as outras chaves de
-    // CRM da organização, e audit é lido por quem audita, não por quem opera a
-    // tela. O que importa aqui é o booleano que mudou.
+    // CRM da organização, e audit é lido por quem audita, não por quem opera a …
     metadata: { ligado: entrada.data },
   });
 

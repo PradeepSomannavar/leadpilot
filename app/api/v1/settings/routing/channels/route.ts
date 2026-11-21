@@ -29,8 +29,7 @@ export async function PATCH(req: Request): Promise<Response> {
   if (!parsed.success) return fail("validation_failed", "Check the channel and the selected owners.", 422, { requestId });
   const db = await createClient();
   // Regra POR NÚMERO (#2331): o modo e o destino padrão viajam na MESMA gravação
-  // dos responsáveis — é uma tela, um botão. Omitir = gravar sem regra própria
-  // (herda a organização), que é o que a tela antiga fazia.
+  // dos responsáveis — é uma tela, um botão.
   const distribution_mode = parsed.data.distribution_mode ?? null;
   const default_assignee_user_id = parsed.data.default_assignee_user_id ?? null;
   const { data, error } = await db.rpc("fn_set_channel_routing", {
@@ -45,10 +44,7 @@ export async function PATCH(req: Request): Promise<Response> {
     return fail("internal_error", "Couldn't save. Try again.", 500, { requestId });
   }
   // "Esperar a IA qualificar antes de distribuir" (#3966, doc 311): opção do
-  // NÚMERO, desligada de fábrica. Gravada por RPC própria, DEPOIS da regra do
-  // número (ela precisa existir), e só quando o corpo traz o campo — omitir
-  // preserva o que valia, para a tela antiga não desligar ninguém por omissão.
-  // O reset já apagou a regra inteira, e a espera foi junto.
+  // NÚMERO, desligada de fábrica.
   const ai_wait_minutes = parsed.data.reset ? null : parsed.data.ai_wait_minutes;
   if (!parsed.data.reset && ai_wait_minutes !== undefined) {
     const { error: esperaErr } = await db.rpc("fn_set_channel_ai_wait", {

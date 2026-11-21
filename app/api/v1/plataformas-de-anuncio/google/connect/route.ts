@@ -1,22 +1,6 @@
 /**
  * GET /api/v1/plataformas-de-anuncio/google/connect — começa a conexão da
  * organização com o Google Ads.
- *
- * Manda o admin ao consentimento do Google com um `state` assinado que carrega
- * de qual ORGANIZAÇÃO é a conexão. Irmã de `app/api/v1/agenda/google/connect/route.ts`,
- * mais simples: a conexão é da organização, não da pessoa (a linha em
- * `ad_platform_connections` é `unique (organization_id, platform)`). Grava o
- * mesmo cookie de vínculo da Agenda (`lib/agenda/google/vinculo.ts`), restrito
- * ao caminho do callback daqui: na volta, ele prova que o navegador que
- * retorna é o que saiu.
- *
- * Piso de papel: `admin`, mesmo piso de `updateAdPlatformConnection.ts` (a
- * conexão da Meta) — é a conta de anúncios do negócio, não uma preferência de
- * atendente individual.
- *
- * Todo desfecho volta pra tela de Configurações › Conversões com
- * `?erro=<código>`, nunca JSON — este endereço é aberto pelo navegador, num
- * clique de botão.
  */
 import { randomBytes } from "node:crypto";
 
@@ -81,8 +65,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const incluirGoogleAds = Boolean(env.GOOGLE_ADS_DEVELOPER_TOKEN?.trim());
   const resposta = comIdDaRequisicao(NextResponse.redirect(montarUrlDeConsentimento(app, { state, api, incluirGoogleAds })), requestId);
   // `lax` e `cookieSecure()` pelos mesmos motivos do connect da Agenda: strict
-  // não viaja na volta do Google, e `secure: true` literal perderia o cookie em
-  // instalação servida por http.
+  // não viaja na volta do Google, e `secure:
   resposta.cookies.set(NOME_DO_VINCULO, assinarVinculo(nonce, env.INTERNAL_SECRET), {
     httpOnly: true,
     sameSite: "lax",

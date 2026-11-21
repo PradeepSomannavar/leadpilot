@@ -22,27 +22,7 @@ import type { MessageTemplate, GrupoDeRespostas } from "@/hooks/inbox/useMessage
 import { lerRespostaRapidaGravada } from "@/lib/inbox/resposta-rapida";
 import { secoesDeRespostas } from "@/lib/templates/grupos";
 
-/**
- * A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245).
- *
- * ─── O "opcional" é um caminho de render, não uma condição espalhada ────────
- *
- * `ListaDeRespostas` pergunta a `secoesDeRespostas` (lib/templates/grupos.ts) se
- * há grupo. Sem grupo nenhum ela devolve `null`, e aí esta função devolve
- * `ListaPlana` — o MESMO componente que a tela renderizava antes dos grupos,
- * com o mesmo `DragDropContext`, o mesmo `Droppable` ("respostas-rapidas") e o
- * mesmo `ItemDeResposta`. Não há um segundo caminho "plano" escrito de novo:
- * quem nunca criar grupo vê hoje, byte a byte.
- *
- * ─── Uma lista por seção, e o arrasto é DENTRO dela ────────────────────────
- *
- * Cada seção é um `Droppable` próprio (`grupo:<id>`, ou `sem-grupo`), então
- * `destination.index` do dnd é a posição DENTRO da seção — que é a conta que o
- * servidor espera (`depois_de`, o vizinho da esquerda). Arrastar para outra
- * seção é o gesto de MUDAR DE GRUPO: quem trata é o pai
- * (`TemplatesClient`), que manda o `grupo_id` no PATCH e a posição na rota de
- * ordem.
- */
+/** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
 export interface PropsDeLista {
   templates: MessageTemplate[];
   podeMover: (template: MessageTemplate) => boolean;
@@ -53,8 +33,7 @@ export interface PropsDeLista {
 
 /**
  * O item — o `<li>` de sempre, extraído para as duas listas usarem o MESMO
- * markup. Duplicá-lo seria o jeito mais fácil de a lista agrupada divergir da
- * plana em um selo, um espaçamento ou um `aria-label`.
+ * markup.
  */
 function ItemDeResposta({
   template,
@@ -76,11 +55,7 @@ function ItemDeResposta({
   draggableProps: Record<string, unknown>;
 }) {
   const t = useT();
-  /**
-   * A MESMA régua da barra e do envio (#3009). Aqui ela vira ETIQUETA: quantas
-   * mídias de cada tipo a resposta leva — e o texto do lugar do corpo quando a
-   * resposta é só mídia.
-   */
+  /** A MESMA régua da barra e do envio (#3009). Aqui ela vira ETIQUETA: */
   const leitura = lerRespostaRapidaGravada(template);
   const descricao = !leitura.ok
     ? t("Quick reply without content")
@@ -172,8 +147,7 @@ function ItemDeResposta({
 
 /**
  * A LISTA PLANA — o que a tela renderiza quando não há grupo nenhum. É o
- * componente de antes dos grupos, inteiro: mesmo `DragDropContext`, mesmo
- * `Droppable` e mesma ordem de itens.
+ * componente de antes dos grupos, inteiro:
  */
 export function ListaPlana({ templates, podeMover, onEditar, onExcluir, aoSoltar }: PropsDeLista) {
   return (
@@ -183,8 +157,7 @@ export function ListaPlana({ templates, podeMover, onEditar, onExcluir, aoSoltar
           <ul ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
             {templates.map((template, indice) => {
               // Só o que a RLS deixa escrever pode ser arrastado: mover uma
-              // resposta COMPARTILHADA exige manager+, e o `agent` que arrastasse
-              // uma veria o soltar ser recusado pela policy.
+              // resposta COMPARTILHADA exige manager+, e o `agent` que arrastasse …
               const movel = podeMover(template);
               return (
                 <Draggable
@@ -232,12 +205,7 @@ interface PropsAgrupada extends PropsDeLista {
 
 /**
  * A LISTA EM SEÇÕES (#3245). Os cabeçalhos são os grupos, na ordem deles, com a
- * seção "Sem grupo" no fim — e ela só aparece quando existe resposta sem grupo,
- * porque um cabeçalho vazio não diz nada a ninguém.
- *
- * O grupo VAZIO aparece de propósito: é o grupo que a pessoa acabou de criar, e
- * é nele que ela vai soltar a primeira resposta. Escondê-lo faria o "criei o
- * grupo" parecer que não funcionou.
+ * seção "Sem grupo" no fim — e ela só aparece quando existe resposta sem grupo …
  */
 export function ListaAgrupada({
   templates,
@@ -352,13 +320,7 @@ export function ListaAgrupada({
   );
 }
 
-/**
- * A PORTA DA TELA: com grupo, seções; sem grupo, a lista plana de hoje.
- *
- * A decisão é de `secoesDeRespostas` (uma função pura, com teste próprio) e não
- * daqui — quem escreve a próxima tela herda a régua, em vez de reinventar a
- * condição `grupos.length > 0`.
- */
+/** A PORTA DA TELA: com grupo, seções; sem grupo, a lista plana de hoje. */
 export function ListaDeRespostas({
   grupos,
   ...props

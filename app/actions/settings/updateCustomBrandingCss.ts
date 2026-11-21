@@ -17,14 +17,7 @@ import { gravarPelaTela } from "@/lib/instalacao/config";
 
 export type UpdateCustomBrandingCssResult = { ok: true } | { ok: false; error: string };
 
-/**
- * O CSS personalizado tem DUAS folhas (#4463): a do tema claro e a do escuro.
- *
- * As duas são validadas ANTES de qualquer escrita — se o escuro estiver
- * inválido, o claro também não é gravado. Gravar metade deixaria a marca pela
- * metade e a pessoa sem saber qual campo corrigir. A entrada é objeto, e não
- * string, justamente para que os dois campos não possam ser confundidos.
- */
+/** O CSS personalizado tem DUAS folhas (#4463): a do tema claro e a do escuro. */
 const EntradaCss = z.object({
   claro: z.string().max(16_384),
   escuro: z.string().max(16_384),

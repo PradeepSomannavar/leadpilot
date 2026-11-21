@@ -2,26 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/tasks — as tarefas da organização, em ordem de prazo.
  * POST /api/v1/tasks — cria uma tarefa.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). Duas coisas do original
- * NÃO vieram, e as duas por motivo escrito:
- *
- *  1. **A lista de "agendamentos" derivada de `custom_fields`.** O GET original
- *     varria `crm_leads` procurando `agendamento_data`, `agendamento_hora`,
- *     `procedimento` e `agendamento_status` e sintetizava itens com título
- *     `🗓️ Fulano (Limpeza)`. Para a clínica dele isso era a agenda inteira; num
- *     produto que já tem `calendar_appointments` (migration 0177) seria uma
- *     SEGUNDA verdade sobre o mesmo compromisso, alimentada por um jsonb sem
- *     schema — e escrita em vocabulário de um nicho só.
- *
- *  2. **O fallback para `custom_fields.tasks` quando a tabela não existe.** O
- *     original capturava `42P01`/`PGRST205` e passava a gravar as tarefas dentro
- *     do lead. Isso existia porque lá a tabela vivia só no `baseline.sql`, sem
- *     migration — quem aplicasse `migrations/` não a teria. Aqui a 0210 fecha
- *     essa lacuna, e o fallback vira o pior tipo de rede: ele transforma "o
- *     banco desta instalação está desatualizado" em sucesso silencioso, com o
- *     dado indo para um lugar que nenhuma lista, índice ou policy alcança.
- *     Falhar aberto na INFORMAÇÃO é o certo aqui: 500 com a mensagem do banco.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -50,8 +30,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * O teto da lista — e o máximo que `?limite=` aceita. Está nomeado porque agora
- * tem dois leitores (o default do `.limit()` e a validação do parâmetro): o dia
- * em que um deles mudar sozinho, a rota passaria a aceitar mais do que serve.
+ * tem dois leitores (o default do `.limit()` e a validação do parâmetro):
  */
 const LIMITE_MAXIMO = 500;
 
@@ -61,9 +40,7 @@ const COLUNAS =
 
 /**
  * Com o filtro de funil o `lead` vira INNER JOIN: o PostgREST só filtra pela coluna de um
- * recurso embutido se o embutido for obrigatório; com o join comum a tarefa de outro funil
- * continuaria na lista, só que com `lead: null`. Sem o filtro a consulta é a de sempre — o
- * join obrigatório esconderia as tarefas soltas (sem negócio), que são caso real.
+ * recurso embutido se o embutido for obrigatório;
  */
 const COLUNAS_NO_FUNIL = COLUNAS.replace("lead:crm_leads(", "lead:crm_leads!inner(");
 
@@ -76,8 +53,7 @@ const criacaoSchema = z.object({
   lead_id: z.string().uuid().nullable().optional(),
   contact_id: z.string().uuid().nullable().optional(),
   // O vínculo com o ASSUNTO do atendimento (#2818): é o que faz a tarefa
-  // criada de dentro da conversa voltar para a tela de quem precisa cumpri-la.
-  // Opcional como os outros dois — a tarefa avulsa é caso real.
+  // criada de dentro da conversa voltar para a tela de quem precisa cumpri-la. …
   demanda_id: z.string().uuid().nullable().optional(),
   assigned_to: z.string().uuid().nullable().optional(),
   /**
@@ -100,18 +76,12 @@ const listaSchema = z.object({
   aberto: z.enum(["true", "false"]).optional(),
   /**
    * De QUEM é a tarefa: `me` (o usuário da sessão, resolvido aqui), `ninguem`
-   * (sem responsável) ou o id de um membro. Sem isto a tela de Tarefas misturava
-   * a equipe inteira numa lista só (a lista corta em 500 — filtrar na tela
-   * esconderia as que ficaram fora do corte). Um id de terceiro vindo do
-   * navegador só ESTREITA uma lista que viewer+ já vê inteira; a organização sai
-   * da sessão e a RLS segura o resto.
+   * (sem responsável) ou o id de um membro.
    */
   assigned_to: z.union([z.literal("me"), z.literal("ninguem"), z.string().uuid()]).optional(),
   /**
    * Só as tarefas de negócios DESTE funil (`crm_leads.pipeline_id`). A tarefa não tem funil
-   * próprio: ela herda o do negócio a que está presa, então tarefa solta fica de fora quando
-   * o filtro está ligado. Um id de outra organização não devolve nada — o `organization_id`
-   * da consulta e a RLS continuam valendo.
+   * próprio:
    */
   pipeline_id: z.string().uuid().optional(),
   /**
@@ -121,10 +91,7 @@ const listaSchema = z.object({
   sector_id: z.string().uuid().optional(),
   /**
    * Teto de linhas desta busca (#4028). Existe porque a visão em QUADRO desenha
-   * todas as colunas de uma vez e pediria a base inteira: ela manda um número
-   * menor que o teto da lista. O máximo é DAQUI, não do navegador — um cliente
-   * que peça mais que `LIMITE_MAXIMO` recebe 422 em vez de uma consulta do
-   * tamanho que ele quiser.
+   * todas as colunas de uma vez e pediria a base inteira:
    */
   limite: z.coerce.number().int().min(1).max(LIMITE_MAXIMO).optional(),
 });
@@ -147,8 +114,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
   // ⚠️ `organization_id` à mão mesmo com RLS ligada: é a regra do CLAUDE.md, e
-  // ela não é redundante — o dia em que esta rota trocar para o admin client
-  // (que bypassa RLS) o filtro já está aqui.
+  // ela não é redundante — o dia em que esta rota trocar para o admin client …
   let query = supabase
     .from("crm_tasks")
     .select(filtros.pipeline_id ? COLUNAS_NO_FUNIL : COLUNAS)
@@ -172,8 +138,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (filtros.sector_id) {
     // Setores é módulo opcional (doc 213): desligado, o filtro não existe —
-    // a mesma resposta das rotas de setor, em vez de filtrar por um dado que a
-    // instalação não mostra.
+    // a mesma resposta das rotas de setor, em vez de filtrar por um dado que a …
     const desligado = await seSetoresDesligado(requestId);
     if (desligado) return desligado;
     const { data: membrosDoSetor, error: erroDoSetor } = await supabase
@@ -219,9 +184,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (parsed.data.assigned_to) {
     // A chave estrangeira de `assigned_to` é só para `auth.users`: sem esta conferência, um id de
-    // outra organização (ou de quem saiu da equipe) gravaria sem erro. A régua
-    // e o porquê do filtro de organização estão em `lib/tarefas/responsavel.ts`
-    // (SQL direto na porta de `lib/db` — o pool NÃO passa por RLS).
+    // outra organização (ou de quem saiu da equipe) gravaria sem erro.
     const veredito = await conferirResponsavel(
       portaDaAplicacao(),
       authz.org.orgId,
@@ -263,16 +226,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // ═══ A SÉRIE QUE SE REPETE (#4595) ═══
-  //
-  // A regra vira o JSON normalizado que a varredura lê (`dias` filtrados e
-  // ordenados, `hora` inteira, `ativa` explícita). E, quando a pessoa não
-  // escolheu data, a PRIMEIRA ocorrência já nasce calculada no fuso da
-  // organização: deixar para o primeiro cron faria a tarefa aparecer sem prazo
-  // por até dez minutos — tempo de sobra para a pessoa concluir que não salvou.
-  //
-  // O fuso é o da ORGANIZAÇÃO, e `instanteDe` (dentro de `proximaOcorrencia`) é
-  // quem converte hora de parede em instante. Calcular em UTC colocaria a
-  // ligação das 9h às 6h de Brasília.
   let recurrence: ReturnType<typeof regraParaGravar> | null = null;
   let dueDate = parsed.data.due_date ?? null;
   if (parsed.data.recurrence) {

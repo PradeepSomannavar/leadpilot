@@ -10,28 +10,7 @@ import { Faturamento } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O FATURAMENTO — a terceira ponta do módulo financeiro.
- *
- * Configurações › Financeiro descreve para onde o dinheiro vai. CRM › Comandas é
- * onde o dia acontece. Esta tela responde "quanto entrou, de que forma, e quanto
- * cada pessoa tem a receber" — a pergunta que se faz no fim do mês, e a razão de
- * ela ficar em Análise.
- *
- * `viewer` porque conferir o faturamento não é privilégio de quem lança. O que a
- * RLS impede é ele ver o de outra organização.
- *
- * Os LANÇAMENTOS moram aqui e não numa tela própria, pelo mesmo motivo que o
- * catálogo financeiro tem três listas numa página: registrar o aluguel e ver o
- * saldo do mês são o mesmo ato mental. Separá-los obrigaria a pular entre telas
- * para responder "já paguei isso?".
- *
- * A MOEDA DA ORGANIZAÇÃO vem daqui, do servidor, e não do relatório: ela não é
- * uma conta, é a ordem dos blocos (a da casa primeiro) e a moeda do período sem
- * movimento — sem ela, um mês vazio não teria em que moeda escrever "0,00".
- * Enquanto a escrita não herdar a moeda da organização, as linhas nascem em
- * BRL: o limite está descrito em `blocosPorMoeda` (_client.tsx).
- */
+/** O FATURAMENTO — a terceira ponta do módulo financeiro. */
 export default async function Page() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);

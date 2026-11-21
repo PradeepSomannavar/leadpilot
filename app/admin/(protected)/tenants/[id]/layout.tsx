@@ -9,9 +9,7 @@ import { TabNav } from "./_tab-nav";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-// ---------------------------------------------------------------------------
 // Status badge helpers (same palette as TenantsTable)
-// ---------------------------------------------------------------------------
 
 const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "error" | "neutral"> = {
   active: "success",
@@ -27,9 +25,7 @@ const STATUS_LABELS: Record<string, string> = {
   redacted: "Anonymized",
 };
 
-// ---------------------------------------------------------------------------
 // Sub-nav tabs definition
-// ---------------------------------------------------------------------------
 
 interface TabItem {
   label: string;
@@ -45,10 +41,8 @@ const TABS: TabItem[] = [
   { label: "Uso", href: "/usage", disabled: true },
 ];
 
-// ---------------------------------------------------------------------------
 // Layout (Server Component — requirePlatformAdmin already handled by outer
 // (protected) layout, but we call it here for the org load context)
-// ---------------------------------------------------------------------------
 
 interface TenantLayoutProps {
   children: ReactNode;

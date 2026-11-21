@@ -1,7 +1,6 @@
 /**
  * Fecha o sinal que originou a spec inteira: uma promessa de proposta
- * (Tarefa 1) vence sem que NENHUMA proposta tenha sido criada para aquele
- * negócio depois da promessa.
+ * (Tarefa 1) vence sem que NENHUMA proposta tenha sido criada para aquele …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

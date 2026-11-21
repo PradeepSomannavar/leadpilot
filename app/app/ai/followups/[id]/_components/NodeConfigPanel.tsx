@@ -45,12 +45,7 @@ interface Props {
 
 /**
  * Casca do formulário de configuração: cabeçalho, rótulo do nó e o formulário
- * do tipo. Cada tipo mora em `forms/` — um arquivo por formulário, para que
- * duas pessoas mexendo em nós diferentes não disputem o mesmo arquivo.
- *
- * A regra que os formulários seguem: o campo só grava no nó vivo (`onChange`)
- * quando o candidato passa no schema — senão mostra erro inline e o canvas
- * mantém a última config válida (nunca um valor pela metade rio acima).
+ * do tipo.
  */
 export function NodeConfigPanel({
   node,
@@ -201,17 +196,6 @@ export function NodeConfigPanel({
 /**
  * SOMENTE INTERNO (#1540) — a marca que diz ao `validate-publish` que este fluxo
  * não fala com o cliente.
- *
- * A guarda já existia (`validarSomenteInterno` recusa nó de envio num fluxo com
- * a marca) e a mensagem de recusa mandava o operador "tirar a marca" — mas não
- * havia lugar nenhum na tela onde pôr ou tirar: o campo só vivia no jsonb, à
- * mão, via API. Sem o controle, a única via de quem queria um fluxo interno era
- * editar o rascunho por fora; e quem nunca o marcou nunca foi recusado — a
- * garantia valia para quem não usava a tela.
- *
- * Vai no INÍCIO do fluxo (o nó `trigger`), junto com as outras configurações de
- * grafo, e não no nó `internal_task`: o fluxo é que é interno, uma caixa só
- * não decide isso.
  */
 function MarcadorDeSomenteInterno({
   settings,
@@ -222,9 +206,7 @@ function MarcadorDeSomenteInterno({
 }) {
   const t = useT();
   const marcado = settings?.somente_interno === true;
-  // `max_tentativas_pergunta` é OBRIGATÓRIO no schema do grafo: um rascunho
-  // gravado sem ele não pode virar `{}` aqui — o fluxo perderia a trava de
-  // tentativas do roteiro no ato de marcar uma caixa.
+  // `max_tentativas_pergunta` é OBRIGATÓRIO no schema do grafo:
   const base: NonNullable<FlowGraph["settings"]> = {
     max_tentativas_pergunta: settings?.max_tentativas_pergunta ?? 3,
     ...settings,
@@ -255,11 +237,7 @@ function MarcadorDeSomenteInterno({
   );
 }
 
-/**
- * O Início do ROTEIRO de atendimento: como ele começa e quanto ele insiste.
- * Porte do painel do autor (#1130) com o prazo do PR 2 (`expira_em_horas`).
- * Grava no nível do grafo (`settings`), não num nó.
- */
+/** O Início do ROTEIRO de atendimento: como ele começa e quanto ele insiste. */
 function ConfiguracoesDoRoteiro({
   settings,
   onSettingsChange,
@@ -272,9 +250,7 @@ function ConfiguracoesDoRoteiro({
   const [gatilhos, setGatilhos] = useState((settings?.gatilhos ?? []).join(", "));
   const gravar = (patch: Partial<NonNullable<FlowGraph["settings"]>>) => onSettingsChange?.({ ...atual, ...patch });
   // #2630 — AS ETAPAS DO FUNIL. O seletor mostra «Etapa · Funil» (o funil viaja
-  // no texto do item, como no gatilho de etapa: dois funis já bastam para quatro
-  // etapas homônimas) e o `settings` guarda o id da etapa, que é o que
-  // `crm_leads.stage_id` traz no turno.
+  // no texto do item, como no gatilho de etapa:
   const { etapas, carregando: etapasCarregando, falhou: etapasFalhou } = useEtapasDeGatilho();
   const funis = etapasPorFunil(etapas);
   const etapasDoFunil = settings?.etapas_do_funil ?? [];

@@ -1,8 +1,6 @@
 /**
  * Cron diário: propostas ENVIADAS cujo valid_until passou sem decisão viram
- * VENCIDAS e abrem aviso na Central. Mesmo padrão de
- * recover-stuck-messages/route.ts (lógica pura separada do handler HTTP,
- * ok()/fail() como wrapper, audit() só quando houve efeito).
+ * VENCIDAS e abrem aviso na Central.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";

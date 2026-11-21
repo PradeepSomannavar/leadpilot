@@ -1,15 +1,6 @@
 "use client";
 
-/**
- * A PORTA DA PESQUISA DE SATISFAÇÃO (#4023): ligar e ver o resultado.
- *
- * Salva no clique, como as outras opções desta tela. Ligar é de quem administra
- * (o PATCH de `/api/v1/settings/atendimento` cobra `admin`); ver o resultado é
- * de quem gerencia, que é o piso da própria tela.
- *
- * O resultado chega pronto do servidor (`page.tsx`), lido pela mesma função da
- * rota de métricas: a tela não pode mostrar uma conta que a API não faz.
- */
+/** A PORTA DA PESQUISA DE SATISFAÇÃO (#4023): ligar e ver o resultado. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

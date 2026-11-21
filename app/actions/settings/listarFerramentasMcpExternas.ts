@@ -3,29 +3,6 @@
 /**
  * Lista, para o EDITOR do agente, as ferramentas que o servidor MCP externo da
  * organização anuncia — no formato pronto para virar `tool_ids` (#2147, item 6).
- *
- * ── Por que esta função existe ──────────────────────────────────────────────
- *
- * Um `tool_ids` remoto só é escolhível se alguém conseguir listar o que existe
- * lá fora: sem isto, o editor só teria um campo de texto e o administrador
- * teria de decorar nomes de tool de um sistema alheio.
- *
- * ── Por quem passa ──────────────────────────────────────────────────────────
- *
- * Pela MESMA regra de quem cadastra (`regraPlatformAdmin`), por duas razões: a
- * lista entrega o host do endpoint e os nomes de tool do ERP — dado do dono da
- * instalação, não da empresa —, e cada organização enxerga só o registro da
- * própria linha. O `endpoint` volta SÓ como host, a mesma régua da trilha de
- * auditoria (item 5): endereço inteiro não sai daqui.
- *
- * ── Por que um tool_id carrega a MARCA ──────────────────────────────────────
- *
- * O `id` de cada opção traz `leitura`/`escrita` porque é o ID que vai para o
- * `tool_ids` — a marca é metade do que decide a categoria da ferramenta no
- * turno (item 8). A outra metade é `annotations.readOnlyHint`, e só quando as
- * duas batem a remota é lida durante conversa; por isso a opção `leitura` só
- * aparece para ferramenta que o servidor DECLAROU, e a marca final é sempre do
- * administrador, nunca do servidor remoto.
  */
 import { loadAuthUser, resolveActiveOrg } from "@/lib/auth/server";
 import { regraPlatformAdmin } from "@/lib/extensions/http";
@@ -63,9 +40,7 @@ export async function listarFerramentasMcpExternas(): Promise<ResultadoDaListage
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
 
-  // Mesma barreira de suporte das actions de escrita desta pasta: a lista
-  // devolve o host do endpoint e nomes de tool do ERP, que são dado do dono da
-  // instalação — dado que uma sessão emprestada não existe para enxergar.
+  // Mesma barreira de suporte das actions de escrita desta pasta:
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 
   const regra = await regraPlatformAdmin(user);
@@ -92,9 +67,7 @@ export async function listarFerramentasMcpExternas(): Promise<ResultadoDaListage
   const ferramentas = montado.ferramentas.map((ferramenta) => {
     const declarada = ferramenta.somenteLeitura === true;
     // Só a ferramenta DECLARADA pode nascer marcada como leitura; a que não
-    // declarou só admite a marca `escrita`. O inverso (recusar a marca `escrita`
-    // de quem declarou leitura) seria tirar do administrador o direito de não
-    // confiar na declaração de um sistema alheio.
+    // declarou só admite a marca `escrita`.
     const marcas: MarcaRemota[] = declarada ? ["leitura", "escrita"] : ["escrita"];
     return {
       nome: ferramenta.name,

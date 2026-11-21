@@ -1,11 +1,4 @@
-/**
- * Core handlers para /api/v1/contacts (lista + get + create + patch + delete).
- *
- * Reusados pelo Route Handler REST e por MCP tools (S-13.03/04).
- * - Recebem actor polimórfico (`user` | `ai_agent`).
- * - Lançam `ApiError` em caso de erro estruturado; sucesso retorna data.
- * - Audit + emit_event são responsabilidade do handler (DRY entre REST e MCP).
- */
+/** Core handlers para /api/v1/contacts (lista + get + create + patch + delete). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -64,9 +57,7 @@ const SELECT_COLS =
 
 /**
  * A linha como o banco devolve. `cpf_encrypted` é interno a este módulo e só diz
- * se há CPF: `contacts_cpf_consistency` obriga as duas colunas de CPF a serem
- * nulas juntas, e a cifra só se abre em `decrypt_cpf`. Comparar por CPF é do
- * servidor (`idsDeContatosPorCpf`, `erroDeConflitoUnico`).
+ * se há CPF:
  */
 type LinhaDeContato = Omit<Contact, "cpf_available"> & { cpf_encrypted: unknown };
 
@@ -78,11 +69,7 @@ function fichaDaResposta({ cpf_encrypted, ...ficha }: LinhaDeContato): Contact {
   return { ...ficha, cpf_available: !!cpf_encrypted };
 }
 
-/**
- * As fichas vivas desta organização com o CPF de `digits`. Sem `limit`: o índice
- * único de CPF nasce com `if not exists`, e a ficha repetida num clone sem ele
- * também tem de aparecer na busca.
- */
+/** As fichas vivas desta organização com o CPF de `digits`. Sem `limit`: */
 async function idsDeContatosPorCpf(ctx: HandlerCtx, digits: string): Promise<string[]> {
   const { data, error } = await createAdminClient()
     .from("contacts")
@@ -140,9 +127,7 @@ function actorAuditPayload(actor: Actor): {
   };
 }
 
-// ---------------------------------------------------------------------------
 // list
-// ---------------------------------------------------------------------------
 
 export interface ListContactsResult {
   contacts: Contact[];
@@ -156,31 +141,14 @@ export async function listContactsHandler(
   raw: ContactListQueryParams,
   /**
    * Só este contato — o escopo do turno do agente (`crm_search_contacts`).
-   * Fora do `raw` de propósito: não é parâmetro da rota HTTP, e vai no WHERE,
-   * antes do limite.
+   * Fora do `raw` de propósito:
    */
   soContato?: string,
 ): Promise<ListContactsResult> {
   const q: ContactListQuery = contactListQuerySchema.parse(raw);
 
-  // ─── O PISO DA BUSCA (#1835) ───────────────────────────────────────────────
-  //
   // `?search=a` montava `name.ilike.%a%` e devolvia a LISTA INTEIRA — e lista
-  // inteira sob busca não é resposta, é ruído que PARECE resposta. É a MESMA
-  // medição que criou `PISO_DA_BUSCA` no inbox, aqui pela porta que hoje não a
-  // tinha (a de conversas recusa no schema Zod; a de contatos deixava passar).
-  //
-  // A régua é consultada DENTRO do handler, e não no schema, de propósito: a
-  // tela de contatos manda o termo como foi digitado (`useContactList` não tem
-  // guarda de piso), então um `422` acenderia `showApiError` a cada letra
-  // digitada; e o MCP (`crm_search_contacts`) chama este handler direto e
-  // receberia um `ZodError` no meio da ferramenta. O efeito pedido é o mesmo
-  // dos dois lados: abaixo do piso a busca NÃO VAI AO BANCO, e quem digita vê
-  // a lista vazia até completar os dois caracteres.
-  //
-  // O piso mede o MESMO termo que vai ao filtro: sem os parênteses (ver o
-  // bloco do `.or()` abaixo). Medir o cru deixava `"()"` consultar `%%` e
-  // `"(a"` consultar `%a%` — a lista inteira de volta pela porta do parêntese.
+  // inteira sob busca não é resposta, é ruído que PARECE resposta.
   const termoDeTexto = q.search ? q.search.replace(/[()]/g, " ") : undefined;
   if (termoDeTexto !== undefined && !buscaValeConsulta(termoDeTexto)) {
     return { contacts: [], cursor: null, has_more: false };
@@ -222,56 +190,19 @@ export async function listContactsHandler(
     .limit(q.limit + 1);
 
   if (q.search && termoDeTexto !== undefined) {
-    // ─── A MESMA RÉGUA DA BUSCA DO INBOX (#3918, fatia 2) ──────────────────
-    //
     // Aqui havia `name.imatch.*…*`, `display_name.imatch.*…*` e
-    // `address_book_name.imatch.*…*`. O `ILIKE` (e o regex que o imitava) dobra
-    // a CAIXA, não o ACENTO — `lower('Á') = 'á'`, que não é `'a'` —, então
-    // "Joao" não achava "João" e quem digita rápido, sem acento, concluía que o
-    // cliente não existia. Desde o #3924 o banco tem a coluna GERADA
-    // `contacts.busca_sem_acento` — `lower(public.f_unaccent(display_name,
-    // name, address_book_name))`, com índice `pg_trgm` (migration 9098) — e o
-    // inbox já busca nela. A partir daqui as TRÊS portas da busca de contato
-    // (a tela de Contatos, o seletor e a ferramenta do agente) usam a MESMA
-    // coluna, e `lib/contacts/busca-regex.ts` (a régua própria da #1835) foi
-    // aposentada: duas réguas de acento divergem no primeiro ajuste.
-    //
-    // Composição, nesta ordem — cada passo tem um dono:
-    //   normalizarTermoDeBusca → como a PESSOA digitou (espaço duplo, vírgula
-    //                            e ponto e vírgula viram UM curinga)
-    //   termoSeguroParaOr      → a GRAMÁTICA do `or=` do PostgREST (`,` `(` `)`
-    //                            viram curinga; `%`/`_` digitados, literais)
-    //   termoSemAcento         → o lado do TERMO da coluna: NFD sem marca,
-    //                            minúsculo, com a mesma tabela de letras que o
-    //                            `unaccent` do banco cobre (ß→ss, ø→o…)
-    //
-    // `like` e não `ilike`: a coluna já é minúscula, e o índice GIN de trigrama
-    // serve os dois operadores. O `%`/`_` escapado pelo `termoSeguroParaOr` é
-    // literal no LIKE do Postgres — o `%` digitado não vira "casa tudo".
-    //
-    // Os PARÊNTESES saem ANTES da régua, como antes: são delimitador do DSL do
-    // `.or()` (um `(` sem fechar derrubaria o filtro inteiro com HTTP 400) e a
-    // régua não os conhece — tirá-los depois deixaria espaço solto, que não
-    // casa nada.
+    // `address_book_name.imatch.*…*`.
     const s = termoSemAcento(termoSeguroParaOr(normalizarTermoDeBusca(termoDeTexto)));
 
     // A coluna do NOME muda com `soContato`: `busca_sem_acento` carrega também
-    // o nome da agenda do celular (#2439), e ele é SÓ DA EQUIPE. Na busca do
-    // agente durante a conversa (`crm_search_contacts`), casar nele faria a
-    // ferramenta responder ao modelo se o rótulo interno contém o termo — o
-    // rótulo chegaria ao cliente aos pedaços. `busca_sem_acento_sem_agenda`
-    // (migration 9325) é `display_name` + `name` e nada mais, e é a coluna que
-    // aquela busca usa; ela não tem índice porque o `id` do turno já a reduz a
-    // UMA linha.
+    // o nome da agenda do celular (#2439), e ele é SÓ DA EQUIPE.
     const colunaDoNome = soContato ? "busca_sem_acento_sem_agenda" : "busca_sem_acento";
 
     const digits = q.search.replace(/\D/g, "");
     const orParts = [
       `${colunaDoNome}.like.*${s}*`,
       // Email e telefone NÃO têm acento: seguem no `ilike` com o termo
-      // saneado, e não na coluna gerada — ela guarda só os NOMES. Continuam no
-      // OR porque a pessoa busca o cadastro pelo que tem à mão: o e-mail que o
-      // cliente mandou ou o número do identificador de chamadas.
+      // saneado, e não na coluna gerada — ela guarda só os NOMES.
       `email.ilike.*${s}*`,
       `phone_number.ilike.*${s}*`,
     ];
@@ -292,14 +223,7 @@ export async function listContactsHandler(
         }
       }
       // Ficha cujo TELEFONE EXTRA casa o termo também entra na busca: sem isto, o
-      // número que não é o principal não acharia a pessoa que o tem. A consulta
-      // aos extras é do mesmo jeito filtrada por organização; a ficha continua
-      // passando pelo filtro de lápide e de pessoal da listagem.
-      //
-      // Só quando o termo TEM CARA DE TELEFONE (dígitos e a pontuação de número):
-      // texto com letras e dígitos ("a,organization_id.eq.000…") não é busca de
-      // número, e uma consulta a mais por termo hostil é o que a cerca da busca
-      // (`busca-de-contatos-normaliza-termo`) conta.
+      // número que não é o principal não acharia a pessoa que o tem.
       if (/^[\d\s()+.-]+$/.test(q.search.trim())) {
         const { data: extras } = await supabase
           .from("contact_phones")
@@ -319,14 +243,7 @@ export async function listContactsHandler(
     query = query.or(orParts.join(","));
   }
   // ⚠️ E/OU (#1274). E e OU viraram DOIS textos, e o que os separa e o
-  // operador — a mesma régua do Inbox (`lib/inbox/marcador-da-conversa.ts`), com
-  // a diferença de que aqui existe UMA caixa só (`contacts.tags`).
-  //
-  // - E: `tags=cs.{a,b}` — `contains` com a LISTA, que o builder já sabe escrever.
-  //   Uma etiqueta só continua `tags=cs.{a}`, byte a byte o que era antes.
-  // - OU: um `or=` com um `ov` por etiqueta. ⚠️ NÃO é `overlaps` repetido: o
-  //   builder escreve `tags=ov.…` no MESMO parametro cada vez, e parâmetro
-  //   repetido no PostgREST é E — que é o modo oposto com o nome de OU.
+  // operador — a mesma régua do Inbox (`lib/inbox/marcador-da-conversa.ts`), com …
   if (q.tag && q.tag.length > 1 && q.modo === "ou") {
     query = query.or(
       q.tag.map((marcador) => `tags.ov.${arrayDeUmValorParaOr(marcador)}`).join(","),
@@ -340,9 +257,7 @@ export async function listContactsHandler(
   if (q.blocked) query = query.eq("is_blocked", q.blocked === "yes");
   if (soContato) query = query.eq("id", soContato);
   // Pessoal fora da lista por padrão; `?pessoais=true` lista SÓ pessoais
-  // (spec 21, etapa 13 — a tela do filtro e o desmarcar). Sem esta linha a
-  // lista de Contatos furava pelo outro lado o esconderijo que o inbox
-  // construiu — e o MCP search herdaria o furo junto.
+  // (spec 21, etapa 13 — a tela do filtro e o desmarcar).
   if (q.pessoais) query = query.eq("is_personal", true);
   else query = query.eq("is_personal", false);
 
@@ -443,9 +358,7 @@ async function withConversas(
   };
 }
 
-// ---------------------------------------------------------------------------
 // get
-// ---------------------------------------------------------------------------
 
 export interface GetContactInput {
   contactId: string;
@@ -541,32 +454,11 @@ export async function getContactHandler(
   };
 }
 
-// ---------------------------------------------------------------------------
 // conflito de dado único (#3084)
-// ---------------------------------------------------------------------------
 
 /**
  * Traduz um 23505 do INSERT/UPDATE de `contacts` no 409 `contact_exists` certo —
  * ou devolve `null` para deixá-lo seguir no 500 de sempre.
- *
- * ─── O telefone continua decidindo pela RELEITURA, não pelo texto ──────────
- *
- * O 23505 sozinho nomeia UM índice; o estado (contato vivo com o mesmo telefone
- * na mesma organização) já implica a trava de telefone de qualquer jeito. Por
- * isso o caminho do telefone é o de antes — a releitura por `organization_id`
- * decide, sem olhar o nome do índice. Mudar isso seria trocar um desenho que já
- * estava certo.
- *
- * ─── CPF e e-mail precisam do NOME do índice ───────────────────────────────
- *
- * Aqui não há como inferir pelo estado: o erro diz qual índice bateu (o driver
- * escreve o nome na `message`). Só o índice conhecido vira 409, e só depois de a
- * releitura — sempre repetindo `organization_id` e `is_merged_into IS NULL` —
- * achar o contato vivo que já tem o dado. Sem o contato, ou com o índice
- * trocado, o 23505 continua no 500: não se inventa 409 sobre um conflito que
- * não se sabe qual é.
- *
- * O `contact_id` devolvido vem SEMPRE da releitura, nunca do corpo.
  */
 async function erroDeConflitoUnico(
   supabase: SB,
@@ -579,8 +471,7 @@ async function erroDeConflitoUnico(
   const idioma = ctx.idioma ?? "en";
 
   // 1) CPF e e-mail — só quando o erro NOMEIA o índice (#3084). Vem ANTES do
-  //    telefone: o PATCH da tela reenvia o telefone do PRÓPRIO contato, e a
-  //    releitura por telefone o acharia — 409 de telefone apontando para si mesmo.
+  // telefone:
   const indice = nomeDoIndiceUnico(erro);
   if (indice === INDICE_CPF) {
     const hash = typeof campos.cpf_hash === "string" ? campos.cpf_hash : null;
@@ -614,9 +505,7 @@ async function erroDeConflitoUnico(
   }
 
   // 2) Telefone — o desenho de sempre (fatia S1 da #852): a releitura decide,
-  //    salvo quando o erro já nomeou CPF ou e-mail. No PATCH, `excluirId` é o
-  //    contato editado: achar a si mesmo pelo telefone não explica conflito
-  //    nenhum, e o 23505 segue no 500.
+  // salvo quando o erro já nomeou CPF ou e-mail.
   if (indice === INDICE_CPF || indice === INDICE_EMAIL) return null;
   const telefone = typeof campos.phone_number === "string" ? campos.phone_number : null;
   if (telefone) {
@@ -635,9 +524,7 @@ async function erroDeConflitoUnico(
   return null;
 }
 
-// ---------------------------------------------------------------------------
 // create
-// ---------------------------------------------------------------------------
 
 export interface CreateContactResult {
   contact: Contact;
@@ -647,9 +534,7 @@ export interface CreateContactResult {
 export interface CreateContactOptions {
   /**
    * Quem está criando, para a regra de "criar contato abre conversa"
-   * (`lib/contacts/conversa-ao-criar.ts`). Padrão `manual`: a rota e o cartão
-   * do negócio. A prospecção declara `prospeccao`, porque abre a conversa no
-   * canal da campanha por conta própria.
+   * (`lib/contacts/conversa-ao-criar.ts`). Padrão `manual`:
    */
   porta?: Extract<PortaDaCriacao, "manual" | "prospeccao">;
 }
@@ -661,21 +546,10 @@ export async function createContactHandler(
   linkedLeadId?: string,
   opcoes: CreateContactOptions = {},
 ): Promise<CreateContactResult> {
-  // ── O PADRÃO (#2730) — a MESMA régua do formulário, aqui no SERVIDOR ──────
-  //
   // O form é a primeira porta, não a garantia: dá para POSTar direto na API.
-  // As definições vêm de TODOS os funis da organização, porque o CONTATO não
-  // tem funil próprio — a tela lê o padrão (`useDefaultPipeline`) e o servidor,
-  // que não sabe qual é, pergunta a todos.
-  //
-  // Falha de leitura devolve lista vazia e a escrita segue: fail-open da casa
-  // (`settingsDoFunil` faz igual). Cair a rota por um `settings` torto seria
-  // trocar "grava torto" por "não grava nada" — e a régua só tem poder sobre
-  // o que ela consegue LER.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
     // Escopo `contato` (#2852): a ficha do contato só recebe os campos do
-    // CONTATO, e são só esses que ela pode gravar. Sem o filtro, o padrão de um
-    // campo do NEGÓCIO — que o diálogo nem conhece — recusava a criação.
+    // CONTATO, e são só esses que ela pode gravar.
     const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
     const recusas = recusasDePadrao(defs, input.custom_fields, testaComPrazo);
     if (recusas.length > 0) throw erroDePadrao(recusas, ctx.requestId, ctx.idioma);
@@ -698,8 +572,7 @@ export async function createContactHandler(
     phone_number: input.phone_number ? canonicalPhoneBR(input.phone_number) : null,
     birthdate: input.birthdate ?? null,
     // Só quando INFORMADO: sem a chave, quem grava o default é o banco
-    // ('cliente', migration 0763) — e é isso que o invariante de coluna prova
-    // ("contato novo nasce cliente sem ninguém informar").
+    // ('cliente', migration 0763) — e é isso que o invariante de coluna prova …
     ...(input.contact_type !== undefined ? { contact_type: input.contact_type } : {}),
     tags: input.tags ?? [],
     source: input.source,
@@ -710,8 +583,7 @@ export async function createContactHandler(
 
   if (input.cpf) {
     // #2522: os DOIS campos ou NENHUM — o CHECK `contacts_cpf_consistency`
-    // recusa a linha inteira se só o hash for gravado. Sem cifra disponível
-    // (RPC ausente ou chave não semeada) o contato nasce SEM CPF.
+    // recusa a linha inteira se só o hash for gravado.
     Object.assign(insertRow, await camposCpfParaGravar(supabase, input.cpf));
   }
 
@@ -735,14 +607,6 @@ export async function createContactHandler(
       );
     if (insErr.code === "42501") throw new ApiError(403, "forbidden", undefined, ctx.requestId);
     // 409 quando o dado já pertence a um contato vivo desta organização (#3084).
-    //
-    // O índice parcial `uniq_contacts_org_phone` (organization_id, phone_number)
-    // barra o telefone repetido com 23505; o CPF (`uniq_contacts_org_cpf`) e o
-    // e-mail (`uniq_contacts_org_email`) têm a mesma trava. O telefone decide
-    // pela RELEITURA (não pelo texto do erro); CPF e e-mail usam o nome do
-    // índice que o driver nomeia. A releitura repete o filtro por
-    // `organization_id` — o id devolvido no `details` nunca vem do corpo da
-    // requisição — e qualquer outro conflito continua no 500 de sempre.
     const conflito = await erroDeConflitoUnico(supabase, ctx, insertRow, insErr);
     if (conflito) throw conflito;
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, insErr.message);
@@ -750,22 +614,8 @@ export async function createContactHandler(
 
   // A função do negócio já devolve a ficha, com `cpf_available` e sem coluna de CPF.
   const contact = linkedLeadId ? (created as Contact) : fichaDaResposta(created as LinhaDeContato);
-  // ── A CONVERSA DO CONTATO NOVO (#3718) ────────────────────────────────────
-  //
   // A regra — esta porta abre, a importação por CSV não — mora num lugar só:
-  // `lib/contacts/conversa-ao-criar.ts`. Aqui só se diz QUAL porta está
-  // criando. A chamada é best-effort e não lança: o contato já está gravado, e
-  // uma sessão torta não pode derrubar o cadastro. O que ela NÃO faz mais é
-  // falhar calada — o erro sai em `logger.warn` lá dentro, com org, contato e
-  // porta.
-  // Criar pelo negócio é a MESMA ficha manual, uma por vez: a regra de abrir
-  // conversa é a da porta `manual` (`lib/contacts/conversa-ao-criar.ts`), e o
-  // `contact.created` sai igual ao das outras portas que criam contato.
-  //
-  // Cliente de SERVIÇO, não o recebido: `fn_service_begin` só é concedido a
-  // `service_role`, e com o cliente do cookie a RPC voltava 42501 — o contato
-  // gravava e a conversa nunca abria. A organização já veio de fonte confiável
-  // (sessão ou token) em `ctx`, e a escolha da sessão e a RPC filtram por ela.
+  // `lib/contacts/conversa-ao-criar.ts`.
   const conversa = await abrirConversaDoContatoNovo(createAdminClient(), {
     porta: opcoes.porta ?? "manual",
     organizationId: ctx.organization_id,
@@ -774,13 +624,8 @@ export async function createContactHandler(
     requestId: ctx.requestId,
   });
 
-  // ── QUEM CRIOU O CONTATO ATENDE O CONTATO (#3479) ─────────────────────────
-  //
   // No "Só os seus" a conversa sem dono é invisível ao Atendente (0035), e a
-  // que o cadastro acabou de abrir nascia de ninguém. Aqui ela nasce dele —
-  // pelo MESMO claim do botão Assumir, com CAS de "só se estiver livre". A
-  // decisão e o efeito moram em `lib/contacts/conversa-do-criador.ts`; esta
-  // chamada é best-effort e não lança (o contato já está gravado).
+  // que o cadastro acabou de abrir nascia de ninguém.
   if (conversa.aberta) {
     await atribuirConversaDoCadastroAoCriador(supabase, {
       organizationId: ctx.organization_id,
@@ -855,9 +700,7 @@ export async function createContactHandler(
   return { contact, action: "created" };
 }
 
-// ---------------------------------------------------------------------------
 // patch
-// ---------------------------------------------------------------------------
 
 export async function patchContactHandler(
   supabase: SB,
@@ -905,19 +748,8 @@ export async function patchContactHandler(
     );
   }
 
-  // ── O PADRÃO (#2730) — DEPOIS do select, e só sobre o que MUDOU ──────────
-  //
   // A MESMA régua da criação, com a MESMA leitura (todos os funis, escopo
   // `contato`: o contato não tem funil próprio), mas agora JULGANDO O DIFF.
-  //
-  // Antes isto rodava no começo e julgava o `custom_fields` INTEIRO, na
-  // suposição de que "PATCH manda só o que mudou" — suposição falsa para este
-  // mapa: o `EditContactDialog` grava o objeto completo (o PATCH SUBSTITUI),
-  // e a edição pela lista de contatos manda o mapa que nem renderizou. Efeito
-  // medido no #2814: a pessoa troca só o nome e recebe 422 por um campo
-  // escondido (`mostrar_quando`) — ou por um campo de outro funil — que ela
-  // nem tocou. O estado anterior está aqui do lado (`existing.custom_fields`),
-  // então o que se julga é o valor que vai ser DIFERENTE do gravado.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
     const alterados = camposQueMudaram(
       input.custom_fields,
@@ -941,12 +773,7 @@ export async function patchContactHandler(
   if (input.city !== undefined) patch.city = input.city;
   if (input.state !== undefined) patch.state = input.state;
   // `email_normalized` NÃO entra no patch — é `GENERATED ALWAYS AS
-  // (lower(trim(email))) STORED` (baseline.sql:1349), e o Postgres RECUSA
-  // qualquer atribuição a coluna gerada (SQLSTATE 428C9), abortando o UPDATE
-  // inteiro. Efeito medido: salvar o email de um contato pela tela devolvia 500,
-  // e junto morriam todos os outros campos do mesmo PATCH.
-  //
-  // O banco deriva a coluna sozinho — era só não escrever nela.
+  // (lower(trim(email))) STORED` (baseline.sql:1349), e o Postgres RECUSA …
   if (input.email !== undefined) patch.email = input.email;
   if (input.phone_number !== undefined) {
     patch.phone_number = input.phone_number
@@ -958,38 +785,21 @@ export async function patchContactHandler(
   if (input.phone_type !== undefined) patch.phone_type = input.phone_type;
   if (input.phone_whatsapp !== undefined) patch.phone_whatsapp = input.phone_whatsapp;
   if (input.birthdate !== undefined) patch.birthdate = input.birthdate;
-  // O TIPO DO CONTATO (issue 3005): o PATCH troca cliente ↔ fornecedor. Ausente
-  // NÃO entra no patch — quem não fala de tipo não reescreve a coluna, e é por
-  // isso que o schema não tem default aqui (o default 'cliente' é do BANCO).
+  // O TIPO DO CONTATO (issue 3005): o PATCH troca cliente ↔ fornecedor.
   if (input.contact_type !== undefined) patch.contact_type = input.contact_type;
   if (input.tags !== undefined) patch.tags = input.tags;
   if (input.source !== undefined) patch.source = input.source;
   if (input.source_metadata !== undefined) patch.source_metadata = input.source_metadata;
   // SUBSTITUIÇÃO, não merge — ao contrário de `consent`. O editor da tela manda
-  // o objeto inteiro que ele renderizou a partir do schema do funil; um merge
-  // aqui tornaria IMPOSSÍVEL apagar um campo pela tela, porque a chave removida
-  // voltaria do estado anterior a cada gravação.
+  // o objeto inteiro que ele renderizou a partir do schema do funil;
   if (input.custom_fields !== undefined) patch.custom_fields = input.custom_fields;
   if (input.consent !== undefined) {
     // MERGE por finalidade, nunca substituição.
-    //
-    // `contacts.consent` é um mapa de finalidades — a regra L-05 nomeia
-    // `marketing`, `transactional` e `profiling`. Atribuir o objeto inteiro
-    // (o que esta linha fazia) significa que gravar UMA finalidade APAGA as
-    // outras duas: registrar o consentimento transacional de alguém apagaria em
-    // silêncio o consentimento de marketing que essa pessoa tinha dado.
-    //
-    // Perda de consentimento não é bug barulhento — é a base legal de um envio
-    // futuro sumindo sem ninguém ver.
     const anterior = ((existing as { consent?: Record<string, unknown> }).consent ?? {}) as Record<
       string,
       unknown
     >;
-    // A recusa "sem interesse" (decisão D3) só se desfaz pela porta dela: o DELETE de
-    // `/api/v1/contacts/[id]/sem-interesse`, que exige administrador e audita
-    // `recusa_desfeita`. Sem esta trava, o PATCH (papel `agent`) trocava `marketing` por
-    // cima e devolvia o contato à prospecção e às Campanhas sem rastro. Reenviar a
-    // MESMA recusa (o editor que manda o objeto que leu) passa.
+    // A recusa "sem interesse" (decisão D3) só se desfaz pela porta dela:
     if (
       "marketing" in input.consent &&
       ehRecusaSemInteresse(anterior) &&
@@ -1010,9 +820,7 @@ export async function patchContactHandler(
   }
   if (input.cpf !== undefined) {
     // Mesma regra do create (#2522): os DOIS campos ou NENHUM. Quando a cifra
-    // falha aqui, o par ANTIGO permanece intacto (hash e texto continuam do
-    // mesmo CPF) — apagar só um dos dois seria a corrupção silenciosa que o
-    // CHECK existe para impedir.
+    // falha aqui, o par ANTIGO permanece intacto (hash e texto continuam do …
     Object.assign(patch, await camposCpfParaGravar(supabase, input.cpf));
   }
 
@@ -1027,8 +835,7 @@ export async function patchContactHandler(
   }
 
   // Apagar o principal com telefone extra deixaria os extras sem número de
-  // resposta ("Tornar principal" é o caminho). Recusa ANTES do UPDATE: nada é
-  // gravado (Spec 31, B2, item 6). Leitura pela sessão, com o filtro de organização.
+  // resposta ("Tornar principal" é o caminho). Recusa ANTES do UPDATE:
   if (input.phone_number === null && (existing as { phone_number?: string | null }).phone_number) {
     const { data: extras, error: errExtras } = await supabase
       .from("contact_phones")
@@ -1065,9 +872,7 @@ export async function patchContactHandler(
 
   if (updErr) {
     // #3084: o PATCH grava pela MESMA tabela e cai nas MESMAS travas únicas —
-    // `uniq_contacts_org_email` é o caso medido na issue (trocar o e-mail por um
-    // que já é de outro contato). O 409 sai com o `contact_id` de quem já tem o
-    // dado; qualquer outro conflito segue no 500 de sempre.
+    // `uniq_contacts_org_email` é o caso medido na issue (trocar o e-mail por um …
     const conflito = await erroDeConflitoUnico(supabase, ctx, patch, updErr, contactId);
     if (conflito) throw conflito;
     throw new ApiError(500, "internal_error", undefined, ctx.requestId, updErr.message);
@@ -1086,19 +891,7 @@ export async function patchContactHandler(
   const a = actorAuditPayload(ctx.actor);
   const fields = Object.keys(patch).filter((k) => k !== "updated_at");
 
-  /**
-   * O par ANTES/DEPOIS dos campos que a L-06 nomeia.
-   *
-   * Grafia `old_`/`new_` seguindo o precedente de `team.role_changed`
-   * (app/api/v1/team/[user_id]/_shared.ts:93-94), que tem teste-guarda. O repo
-   * tem mais de uma grafia para este conceito; escolher a que já é vigiada evita
-   * criar a quinta.
-   *
-   * Só os campos SENSÍVEIS e só quando mudaram: o audit é lido por humano e
-   * despejar o objeto inteiro afogaria o que importa. `consent` entra como
-   * lista de finalidades tocadas, não como jsonb cru — o valor é um mapa e o
-   * que se audita é qual finalidade mudou.
-   */
+  /** O par ANTES/DEPOIS dos campos que a L-06 nomeia. */
   const antes = existing as Record<string, unknown>;
   const sensiveis: Record<string, unknown> = {};
   for (const campo of ["email", "phone_number", "name", "display_name"]) {
@@ -1143,25 +936,7 @@ export async function patchContactHandler(
     }
   }
 
-  /**
-   * #2812 (segunda metade) — O CONTATO GANHOU TELEFONE.
-   *
-   * O gatilho `contact.phone_added` é a transição que faltava no vocabulário de
-   * automação: a ficha que estava SEM número passa a ter um. Emitido AQUI, e só
-   * aqui, por dois motivos que são a metade do trabalho:
-   *
-   *  - DEPOIS do UPDATE acima — a regra que este evento dispara lê a ficha para
-   *    decidir, e a guarda `checarGuardasDeContato` (lib/automation/guarda-do-contato.ts)
-   *    mata com `no_phone` (sem nova tentativa) quem chega sem número. Emitir
-   *    antes da gravação entregaria à regra um contato ainda vazio, e o defeito
-   *    é MUDO: a regra some sem erro, sem log e sem run.
-   *  - SÓ na TRANSIÇÃO (antes vazio/nulo, depois preenchido) — quem já tinha
-   *    número não "ganhou" nenhum, e tirar o número não é ganhá-lo. Um evento a
-   *    cada edição de ficha encheria a fila de automação com o que não aconteceu.
-   *
-   * A grafia do par é a MESMA de `contact.tag_added`, logo acima — e o `contact.phone_added`
-   * está irmão dele no mapa de gatilhos (lib/schemas/webhooks.ts).
-   */
+  /** #2812 (segunda metade) — O CONTATO GANHOU TELEFONE. */
   const telefoneAntes = ((antes as { phone_number?: string | null }).phone_number ?? "").trim();
   const telefoneDepois = ((contact as { phone_number?: string | null }).phone_number ?? "").trim();
   if (!telefoneAntes && telefoneDepois) {
@@ -1192,9 +967,7 @@ export async function patchContactHandler(
   return contact;
 }
 
-// ---------------------------------------------------------------------------
 // delete
-// ---------------------------------------------------------------------------
 
 function throwOnDbError(
   err: { code?: string; message: string } | null,
@@ -1218,23 +991,6 @@ function throwOnDbError(
 /**
  * Os vínculos `on delete restrict` que apontam para `contacts` e que este
  * handler NÃO apaga de propósito.
- *
- * Medido em `supabase/baseline.sql` (não inferido): além de
- * `conversations.contact_id` (linha 3531) e `messages.contact_id` (3781) — o
- * histórico, que sai logo abaixo porque é o pedido da exclusão —, a única FK
- * RESTRICT que sobra é `calendar_appointments.contact_id` (linha 15226, da
- * migração 0177). Ela é da agenda, e a decisão da 0177 foi explícita: o
- * compromisso aconteceu, tem dono e tem texto livre, então ele não cai por
- * cascata junto com a ficha.
- *
- * Conferir esta lista ANTES do primeiro DELETE é o arranjo que a issue #752
- * pede: sem ele, apagar `messages`/`conversations` e só então esbarrar no
- * RESTRICT é destruir o histórico do lead para devolver 409 — o pior dos dois
- * desfechos, porque a ficha continua lá e as mensagens não.
- *
- * Tabela nova com RESTRICT para `contacts` entra aqui como uma linha, e o
- * teste que acompanha este handler (`tests/unit/contato-delete.test.ts`)
- * exercita a contagem com filtro de organização.
  */
 const VINCULOS_RESTRICT_NAO_APAGADOS: ReadonlyArray<{ tabela: string; rotulo: string }> = [
   { tabela: "calendar_appointments", rotulo: "appointment(s) on the calendar" },
@@ -1242,9 +998,7 @@ const VINCULOS_RESTRICT_NAO_APAGADOS: ReadonlyArray<{ tabela: string; rotulo: st
 
 /**
  * A ficha precisa existir DENTRO da organização de quem chama — o mesmo 404 da
- * exclusão. É a porta também da pré-checagem de vínculos (#1925): sem o filtro
- * por organização, um id alheio responderia "sem vínculos" e a tela diria que é
- * seguro excluir algo que quem chamou nem enxerga.
+ * exclusão. É a porta também da pré-checagem de vínculos (#1925):
  */
 async function contatoExistente(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
   const { data: existing, error: selErr } = await supabase
@@ -1271,10 +1025,6 @@ async function contatoExistente(supabase: SB, ctx: HandlerCtx, contactId: string
 /**
  * Pré-checagem dos vínculos que barram o DELETE da ficha (issue #752), que a
  * pré-checagem da tela e a exclusão compartilham (#1925).
- *
- * Só CONTA: quem recusa continua sendo o banco, com o 23503 do RESTRICT. A
- * contagem existe para saber disso antes de apagar o histórico, e é por isso
- * que ela vem antes da chamada que apaga — depois não há mais como desfazer.
  */
 async function contarVinculosRestrict(
   supabase: SB,
@@ -1293,9 +1043,7 @@ async function contarVinculosRestrict(
       .eq("organization_id", ctx.organization_id);
     if (error) {
       // Falha da CONTAGEM não autoriza seguir apagando: seguir aqui é cair no
-      // defeito que esta pré-checagem existe para impedir (histórico
-      // destruído antes de saber se a ficha sai). Um 500 agora é reversível;
-      // mensagem apagada não volta.
+      // defeito que esta pré-checagem existe para impedir (histórico …
       throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);
     }
     if ((count ?? 0) > 0) {
@@ -1309,11 +1057,6 @@ async function contarVinculosRestrict(
 /**
  * O que a exclusão VAI encontrar, apurado sem apagar nada: a pré-checagem que o
  * diálogo "Excluir contato?" consulta antes do clique (issue #1925).
- *
- * Reusa as duas funções acima de propósito: uma lista própria de vínculos para a
- * tela viraria uma segunda verdade — dia em que uma FK RESTRICT nova entrar em
- * `VINCULOS_RESTRICT_NAO_APAGADOS`, o diálogo avisaria de um bloqueio que não
- * existe e ficaria quieto sobre outro.
  */
 export async function vinculosDoContatoHandler(
   supabase: SB,
@@ -1337,9 +1080,7 @@ export async function deleteContactHandler(
 
   if (vinculos.length > 0) {
     // O 409 é o MESMO do caminho de FK (mesma causa, mesmo tratamento no
-    // cliente), mas aqui ele chega com `messages`/`conversations` intactos.
-    // O detalhe que o cliente não vê está na auditoria: `vinculos` diz o que
-    // barrou, `apagados` vazio diz que nada foi tocado.
+    // cliente), mas aqui ele chega com `messages`/`conversations` intactos. …
     await audit({
       action: "contact.delete_blocked",
       actorUserId: a.actorUserId,
@@ -1362,24 +1103,6 @@ export async function deleteContactHandler(
   }
 
   // UMA função, UMA transação (issue #1862).
-  //
-  // Antes eram três DELETE separados: `messages`, depois `conversations`, depois
-  // `contacts`. Quando a última chamada era recusada (o gatilho de follow-up
-  // devolvia 42501 em quem tem `auth.uid()`), as duas primeiras já estavam
-  // gravadas — a ficha ficava na base SEM histórico, e a auditoria do erro saía
-  // com `apagados: ["messages","conversations"]` como rastro do estrago.
-  //
-  // Agora a rota chama `fn_apagar_contato_com_historico` (migration 0488), que
-  // apaga as três na ordem certa do RESTRICT dentro de uma transação só: ou sai
-  // tudo, ou não sai nada. É `security invoker` — a RLS de quem chama continua
-  // valendo, e o filtro de `organization_id` é do banco (argumento + where), não
-  // do chamador. Nenhum service role entra aqui.
-  //
-  // A exceção, antes da transação: os acessos OAuth do contato a servidores
-  // MCP externos (9095). A cascata apaga o token, e sem ele não há revogação no
-  // terceiro (RFC 7009) — então revoga primeiro. A tabela é server-side only
-  // (service role), filtrada pela organização do ctx. Melhor esforço: falha
-  // do terceiro não barra a exclusão.
   await revogarAcessosDoContato(createAdminClient(), ctx.organization_id, contactId).catch(
     (err: unknown) => {
       logger.warn("revogacao dos acessos MCP do contato falhou antes da exclusao", {
@@ -1399,10 +1122,6 @@ export async function deleteContactHandler(
   } catch (err) {
     // `audit()` é best-effort por doutrina (engole a própria falha e reporta),
     // então registrar aqui não pode trocar o desfecho do erro real.
-    //
-    // `apagados` fica VAZIO de propósito: numa transação só não existe "chegou
-    // até a metade". Ou a ficha saiu com o histórico (aqui seria outro desfecho),
-    // ou a transação desfez tudo — e é isso que a linha de auditoria diz.
     await audit({
       action: "contact.delete_blocked",
       actorUserId: a.actorUserId,

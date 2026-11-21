@@ -1,21 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/leads/[id]/reactivation
- *
- * O humano decide sobre a proposta de reativação: `accept` ou `dismiss`. Os
- * DOIS geram atividade — recusa é sinal, não ausência de sinal. "Vi e decidi
- * não retomar" é o que distingue um negócio encerrado com critério de um
- * negócio esquecido, e sem registro os dois ficam idênticos na timeline.
- *
- * ⚠️ A TRAVA COMPARA A IDENTIDADE DA PROPOSTA (`proposal_id`), não o estado do
- * lead. Entre o render e o clique a proposta pode ter VENCIDO — e aceitar uma
- * proposta vencida executaria, em nome de quem clicou, uma decisão que o
- * sistema já registrou como não tomada. O `eq("status", "pending")` no UPDATE é
- * o que fecha a corrida no banco: quem perder recebe 409 e vê a tela atualizada.
- *
- * Mesmo raciocínio da wave 4, um degrau adiante: lá a trava era contra o agente
- * reescrever a proposta; aqui é contra o RELÓGIO tê-la encerrado.
- */
+/** POST /api/v1/leads/[id]/reactivation */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -79,8 +63,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!decidida) {
     // Não distinguimos "não existe" de "já não está pendente" na MENSAGEM por
-    // vazamento? Não: aqui distinguir ajuda e não expõe nada — a pessoa precisa
-    // saber que a proposta venceu, senão ela clica de novo achando que falhou.
+    // vazamento? Não:
     const { data: existe } = await supabase
       .from("crm_lead_reactivations")
       .select("status")
@@ -107,19 +90,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
   const contactId = (lead as { contact_id: string | null } | null)?.contact_id ?? null;
 
-  // ── O ENVIO, pelo caminho que JÁ EXISTE ─────────────────────────────────
-  //
   // `cron_jobs` + `followup_turn` é como toda mensagem agendada sai deste
-  // produto. Criar um segundo caminho seria o mesmo erro de ter duas definições
-  // de "esfriando": funcionaria hoje e divergiria no primeiro ajuste de
-  // anti-banimento, janela de envio ou throttle — e a divergência apareceria
-  // como "algumas mensagens ignoram o horário permitido".
-  //
-  // ⚠️ NÃO agenda se o contato JÁ tem um follow-up pendente. A guarda existe no
-  // agendador do agente com a razão escrita lá — "evita bombardear o lead com
-  // confirmações repetidas" — e vale igual aqui. Na prática é raro (lead com
-  // follow-up agendado está `em_voo`, não `em_risco`, e não recebe proposta),
-  // mas o raro acontece quando o agente agenda ENTRE a proposta e o clique.
+  // produto.
   let envioAgendado = false;
   if (decision === "accept" && contactId) {
     const { data: pendente } = await supabase
@@ -162,8 +134,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceId: leadId,
     actor: { type: "user", id: userId },
     // Nomeia a decisão, nunca o conteúdo da proposta nem dado do negócio.
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
-    // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
+    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`).
     reason:
       decision === "accept"
         ? "Re-engagement approved"
@@ -172,8 +143,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
   if (!atividade.ok) {
     // ALTO: esta atividade É O REGISTRO DA DECISÃO, não rastro de algo já
-    // visível. Sem ela, o negócio volta ao normal e ninguém sabe quem mandou —
-    // e a próxima proposta nasce sem saber que esta foi recusada.
+    // visível.
     await registraFalhaDeAtividade(supabase, {
       organizationId: orgId,
       leadId,
@@ -195,13 +165,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       id: (decidida as { id: string }).id,
       status: decision === "accept" ? "accepted" : "dismissed",
       // O campo VOLTOU, e agora diz a verdade: ele reflete se um
-      // `followup_turn` foi de fato enfileirado. Ele saiu por um tempo porque a
-      // versão anterior respondia `true` sem agendar nada — comentário protege
-      // quem edita, contrato protege quem consome, e são pessoas diferentes.
-      //
-      // `false` numa aceitação é estado REAL, não erro: o contato já tinha
-      // follow-up pendente, ou o negócio não tem contato. Quem consome precisa
-      // distinguir "autorizado e a caminho" de "autorizado e parado".
+      // `followup_turn` foi de fato enfileirado.
       envio_agendado: envioAgendado,
     },
     { requestId },

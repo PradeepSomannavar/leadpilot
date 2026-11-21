@@ -28,34 +28,7 @@ import { ipDoCliente } from "@/lib/http/ip-do-cliente";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * Validar a autorização SIWC colada e guardar a conta ChatGPT da empresa.
- *
- * ─── O portão é o da EMPRESA, não o da instalação (#1672, item 6) ──────────
- *
- * A decisão do mantenedor foi "uma conta ChatGPT por empresa": quem conecta é
- * o `admin` da empresa, em Credenciais, e a empresa vem da SESSÃO
- * (`resolveActiveOrg`), nunca do corpo do pedido. O portão antigo,
- * `escritaDeAdminOuRecusa()` (admin da PLATAFORMA), saiu.
- *
- * Não há atalho para admin da plataforma: o revendedor que quer conectar a
- * conta dele numa empresa entra pelo modo suporte `full`, que já resolve como
- * `role: "admin"` da empresa em `orgAtivaSemPortao` — e é por ali que
- * `resolveActiveOrg` passa. O mesmo portão de qualquer outra escrita da empresa.
- *
- * Com o interruptor da instalação (`login_codex`) desligado, a gravação
- * recusa: `guardarLoginCodex` consulta `moduloLigado` e falha fechado.
- *
- * ─── O `state` é conferido ANTES da troca ─────────────────────────────────
- *
- * `codigo` é o endereço inteiro que o navegador mostrou, com `code`, `state` e
- * o client_id emitido quando esta é a primeira autorização SIWC.
- * O `state` foi emitido pela tela (`emitirEstado`, HMAC com `INTERNAL_SECRET`,
- * prazo de 10 min) e carrega a empresa e a pessoa: só o retorno do link que
- * ESTA pessoa abriu, NESTA empresa, chega à OpenAI. Sem isso, um admin induzido
- * a colar o retorno de login de outra conta ligaria à empresa uma conta ChatGPT
- * alheia. A comparação da assinatura é em tempo constante (`verificarEstado`).
- */
+/** Validar a autorização SIWC colada e guardar a conta ChatGPT da empresa. */
 const entradaSchema = z.object({
   codigo: z.string().min(1).max(4096),
   codeVerifier: z.string().min(43).max(128),
@@ -104,11 +77,7 @@ export async function conectarLoginCodex(
   if (!extAgentHostId) return { ok: false, error: "host_siwc" };
 
   // O retorno vale UMA vez: o nonce do `state` é queimado ANTES da troca, na
-  // mesma tabela e pela mesma razão do callback do Google Agenda
-  // (`app/api/v1/agenda/google/callback/route.ts`). O nonce tem 128 bits
-  // sorteados, então dividir a tabela com o Google não colide, e a poda do
-  // `data-retention` já a alcança. Unicidade (`23505`) = repetido; qualquer
-  // outro erro também recusa, porque sem gravar não há uso único a garantir.
+  // mesma tabela e pela mesma razão do callback do Google Agenda …
   const { error: erroDoNonce } = await admin.from("calendar_oauth_nonces").insert({
     nonce: estado.nonce,
     organization_id: activeOrg.orgId,
@@ -179,16 +148,8 @@ export async function conectarLoginCodex(
   });
   if (!gravado.ok) return { ok: false, error: gravado.motivo };
 
-  // ─── A CONTA VOLTOU: O AVISO FECHA E O PUBLISH NÃO QUEBRA (#3371, 2 e 6) ──
-  //
   // Este é o caminho do botão "Reconectar" — o mesmo da Central de avisos. Duas
-  // coisas acontecem aqui, e as duas são best-effort: o login JÁ está gravado, e
-  // falhar depois dele não pode transformar um sucesso em erro na tela.
-  //
-  //   * o aviso `assinatura_desconectada` fecha sozinho, sem clique de ninguém;
-  //   * `models_available` é preenchido JÁ, com a listagem que o seletor usa —
-  //     sem isso o primeiro "Publicar" respondia `422 model_not_found`, que foi
-  //     o que o cliente Obralivre viu logo depois de religar a conta.
+  // coisas acontecem aqui, e as duas são best-effort:
   await fecharAvisoDaAssinatura(admin, activeOrg.orgId).catch(() => "falhou");
   await listarModelosDaAssinatura(activeOrg.orgId).catch((erro) => {
     logger.warn("[ai.credentials] a conta voltou, mas a listagem de modelos falhou", {

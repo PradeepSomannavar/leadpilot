@@ -1,38 +1,4 @@
-/**
- * POST /api/v1/ai/cases/alerta/teste — "enviar aviso de teste".
- *
- * ## Ele manda de VERDADE, e é por isso que ele existe
- *
- * O que quebra o aviso de caso não é o envio: é a fila de condições antes dele
- * (canal arquivado, canal que só manda modelo aprovado, canal parado, endereço
- * público ausente, transporte fora do ar, teto do aquecimento, destino que o
- * canal não sabe endereçar). Um botão que simulasse ficaria verde exatamente
- * nas instalações em que o aviso nunca vai sair. A regra do caminho está em
- * `lib/escalacao/aviso-de-teste.ts`, e ela é a do motor a partir do canal.
- *
- * ## Balde de rate limit PRÓPRIO, e ele não é zelo
- *
- * Um número recém-pareado tem cap de **20 mensagens por dia** no aquecimento.
- * Sem um teto próprio, cinco conferências seguidas consomem um quarto do dia do
- * número — e o aviso real que chegasse depois seria represado por uma conta que
- * a pessoa não sabia estar fazendo. Três por hora, por organização (não por
- * usuário: o número é da organização, e dois admins conferindo gastam o mesmo
- * teto).
- *
- * ## Recusa devolve 200, e isso é decisão
- *
- * "O teste rodou e o aviso não saiu, porque o número está no limite de hoje" é
- * a RESPOSTA que o botão pediu — não uma falha da requisição. Num 4xx o motivo
- * cairia no envelope de erro e o tratamento genérico da tela o trocaria por
- * "erro inesperado", apagando a única informação que o clique existia para
- * produzir. Falha de requisição de verdade (sem configuração salva, sem papel)
- * continua sendo 4xx.
- *
- * ## i18n
- *
- * `PASTAS_IGNORADAS` do gate de espanhol inclui `api`: as frases daqui entram
- * no dicionário por DISCIPLINA, não por catraca.
- */
+/** POST /api/v1/ai/cases/alerta/teste — "enviar aviso de teste". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -86,8 +52,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
 
   // A configuração SALVA, lida pelo client de sessão (a RLS desta tabela é
-  // `admin`). O teste prova o que está EM VIGOR — testar os campos ainda não
-  // salvos provaria um caminho que não é o que vai rodar.
+  // `admin`).
   const db = await createClient();
   const { data, error } = await db
     .from("config_aviso_de_caso")
@@ -137,9 +102,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
   );
 
   // Auditado nos DOIS desfechos: a tentativa é o fato, e a razão da recusa é o
-  // que responde depois "por que o aviso não sai daqui". Sem o texto e com o
-  // número MASCARADO — `api_audit_log` é append-only e a cascata de LGPD não o
-  // alcança.
+  // que responde depois "por que o aviso não sai daqui".
   void audit({
     action: "ai.case_alert_test_sent",
     organizationId: orgId,

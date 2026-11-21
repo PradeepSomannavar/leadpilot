@@ -2,11 +2,7 @@
 
 /**
  * Liga e desliga "Deduzir a origem do site pelo horário do clique" (doc de
- * decisão 259, PR #3906). O que a chave decide e por que vem desligada está em
- * `lib/leads/origem-por-horario.ts`.
- *
- * ⚠️ SERVICE ROLE COM `organization_id` DE FONTE CONFIÁVEL, como
- * `definirVendaPeloCanal`: o id vem de `resolveActiveOrg`, nunca de argumento.
+ * decisão 259, PR #3906).
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";

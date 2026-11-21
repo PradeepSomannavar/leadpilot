@@ -6,22 +6,10 @@ import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
 import { normalizarIdioma } from "@/lib/i18n/idiomas";
 import { traduzir } from "@/lib/i18n/dicionario";
 
-/**
- * `/500` — irmã de `/403` e `/503`, e faltava.
- *
- * `lib/auth/public-paths.ts` já isenta esta rota de auth desde sempre: o
- * sistema contava com a página. Sem ela, quem caísse aqui (proxy, link de
- * runbook, redirect de borda) via "página não encontrada" — a mensagem errada
- * sobre o que aconteceu.
- *
- * Distinta de `app/error.tsx`, que trata exceção em runtime dentro do React.
- * Esta é a página estática, alcançável por URL.
- */
+/** `/500` — irmã de `/403` e `/503`, e faltava. */
 export default async function InternalErrorPage() {
   // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Quem cai aqui
-  // pode até ser o próprio Supabase falhando, por isso `user` é opcional e a
-  // ausência de sessão não impede a página de renderizar.
+  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },

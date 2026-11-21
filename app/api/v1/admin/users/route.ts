@@ -6,9 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   tenant_id: z.string().uuid().optional(),
@@ -18,9 +16,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   last_sign_in_at: string | null;
@@ -42,9 +38,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/users
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -71,10 +65,7 @@ export async function GET(req: NextRequest) {
   const cursorPayload = cursor ? decodeCursor(cursor) : null;
 
   // O join com `auth.users` acontece em memória, não no Postgres: `auth` não é
-  // um dos schemas expostos ao PostgREST (`supabase/config.toml` expõe `public`,
-  // `storage` e `graphql_public`), então qualquer `.schema("auth")` responde
-  // PGRST106 "Invalid schema: auth" mesmo com service role. O vínculo vem do
-  // PostgREST; email, nome e último login vêm do GoTrue (Auth Admin API).
+  // um dos schemas expostos ao PostgREST (`supabase/config.toml` expõe `public` …
 
   // Step 1: query user_organizations + organizations
   type UoRow = {
@@ -135,20 +126,6 @@ export async function GET(req: NextRequest) {
   const userIds = [...new Set((uoRows as unknown as UoRow[]).map((r) => r.user_id))];
 
   // Step 3: fetch auth users via the Auth Admin API.
-  //
-  // Varredura paginada do diretório, NÃO um `getUserById` por vínculo. O
-  // fan-out custava um request HTTP por vínculo, todos concorrentes, e o número
-  // deles não é o tamanho da página — o `limit` só corta no Step 8. Medido na
-  // revisão do PR, em localhost com 300 vínculos: 214 respostas 504 em 12,2s.
-  //
-  // O trade-off é banda por número de requests: `listUsers` baixa o diretório
-  // inteiro (inclusive quem não tem vínculo nesta busca), mas num punhado de
-  // requests SEQUENCIAIS em vez de N concorrentes — e esse punhado depende do
-  // tamanho do diretório, não do número de vínculos. É a troca certa para o
-  // perfil do produto (self-host de PME, diretório na casa das dezenas a
-  // centenas). O servidor pode reduzir o `perPage` pedido; a varredura não
-  // depende disso: ela para na primeira página vazia, ou antes, assim que todos
-  // os ids necessários apareceram.
   type AuthUser = {
     id: string;
     email: string | null;
@@ -161,23 +138,7 @@ export async function GET(req: NextRequest) {
   const authMap = new Map<string, AuthUser>();
   const PER_PAGE = 1000;
   // Teto defensivo: as paradas naturais da varredura são a página vazia e o
-  // mapa completo, e este é o terceiro fim (o erro do GoTrue, logo abaixo, é o
-  // quarto).
-  //
-  // A condição exata é "a página MAX_PAGES veio NÃO-VAZIA e ainda falta id", que
-  // NÃO é o mesmo que "o diretório é maior que MAX_PAGES × PER_PAGE". Um
-  // diretório com exatamente MAX_PAGES páginas não-vazias e um vínculo órfão
-  // (usuário removido do Auth) cai aqui igual: a varredura nunca chega a ver a
-  // página vazia que provaria o fim, e não há como saber qual dos dois mundos é
-  // o de fora — `listUsers` só preenche `total` quando a resposta traz header
-  // Link, e lê `lastPage` com `.substring(0, 1)` (@supabase/auth-js 2.111.0).
-  //
-  // Sem como distinguir, a rota falha alto: entregar a lista como se estivesse
-  // completa é o erro caro (some um usuário que existe, e ninguém fica sabendo).
-  // O que ela não pode é afirmar a causa que não mediu — daí a mensagem falar da
-  // varredura, e não do tamanho do diretório, e o `details` levar quantos
-  // vínculos ficaram sem resolver: 1 num diretório grande cheira a órfão,
-  // centenas cheiram a truncamento.
+  // mapa completo, e este é o terceiro fim (o erro do GoTrue, logo abaixo, é o …
   const MAX_PAGES = 50;
   let authPage = 1;
   let directoryExhausted = false;
@@ -190,10 +151,7 @@ export async function GET(req: NextRequest) {
 
     if (res.error) {
       // O GoTrue devolve AuthRetryableFetchError SEM lançar em 504/500/socket
-      // fechado. Tratar isso como "usuário não existe" transformava
-      // indisponibilidade em "Nenhum usuário encontrado" — indistinguível de
-      // banco vazio, e uma regressão silenciosa em cima do 500 explícito que a
-      // rota dava antes.
+      // fechado.
       return fail("upstream_unavailable", "Auth unavailable", 503, {
         requestId,
         details: res.error.message,
@@ -214,16 +172,12 @@ export async function GET(req: NextRequest) {
 
     // Página vazia = fim do diretório. Não usamos `nextPage`: o auth-js o
     // deriva do header Link com `.substring(0, 1)` (`GoTrueAdminApi.listUsers`,
-    // @supabase/auth-js 2.111.0), então da página 10 em diante ele lê "1" e a
-    // varredura andaria para trás.
     if (res.data.users.length === 0) {
       directoryExhausted = true;
       break;
     }
     // O teto só é falha se ainda falta id para resolver. Um diretório com
-    // exatamente MAX_PAGES páginas não-vazias cujo último id necessário está na
-    // última delas deixa o mapa COMPLETO: nada foi truncado, e derrubar a
-    // listagem aqui seria reprovar quem terminou em cima da fronteira.
+    // exatamente MAX_PAGES páginas não-vazias cujo último id necessário está na …
     if (authMap.size < needed.size && authPage >= MAX_PAGES) {
       const pendentes = needed.size - authMap.size;
       return fail(
@@ -257,8 +211,7 @@ export async function GET(req: NextRequest) {
   let joined: JoinedRow[] = (uoRows as unknown as UoRow[]).flatMap((uo) => {
     const u = authMap.get(uo.user_id);
     // Chegar aqui sem usuário só é possível depois de o diretório inteiro ter
-    // sido varrido com sucesso (erro do GoTrue já abortou lá em cima): é um
-    // vínculo apontando para usuário removido do Auth, e some da lista.
+    // sido varrido com sucesso (erro do GoTrue já abortou lá em cima):
     if (!u) return [];
     const org = uo.organizations;
     if (!org) return [];
