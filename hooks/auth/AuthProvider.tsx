@@ -43,10 +43,7 @@ export function AuthProvider({
   }, [user.id, activeOrg?.orgId, user.support?.id, user.support?.access_mode]);
 
   // A organização que ESTA aba acha que é — a mesma das props, fixas durante a
-  // vida do documento. Registrada para o `apiClient` carimbá-la em toda
-  // mutação (#2335, metade 2): o servidor compara com o cookie e recusa a
-  // divergência. É estado POR DOCUMENTO, e por isso não pode morar no cookie —
-  // duas abas do mesmo navegador discordam justamente nele.
+  // vida do documento.
   useEffect(() => {
     definirOrgDaAba(
       activeOrg ? { orgId: activeOrg.orgId, nome: activeOrg.name, idioma: user.idioma } : null,
@@ -123,8 +120,7 @@ export function useActiveOrg(): ActiveOrg | null {
 
 /**
  * Os módulos opcionais ligados, para a tela decidir o que OFERECER. Não lança
- * fora do provider: devolve vazio, e o que depende de módulo fica escondido —
- * oferecer a menos é o lado seguro (#3881).
+ * fora do provider:
  */
 export function useModulosLigados(): readonly string[] {
   return useContext(Ctx)?.activeOrg?.modulos_ligados ?? [];
@@ -161,16 +157,10 @@ const ACTION_MIN_ROLE: Record<string, Role> = {
   "ai.inbox.view": "agent",
   "inbox.notes.view": "agent",
   // O cartão da passagem, dentro da conversa. `agent` e não `viewer` porque é o
-  // piso que a policy de `passagens_de_atendimento` exige (migration 0291): o
-  // briefing diz MAIS que a conversa — diz o que a IA concluiu sobre a pessoa.
-  // Um `viewer` que sondasse esta rota levaria 403 em toda abertura de conversa.
+  // piso que a policy de `passagens_de_atendimento` exige (migration 0291):
   "inbox.passagens.view": "agent",
   // Quem participa da conversa (o cabeçalho do atendimento conjunto). `agent` e
-  // não `viewer` pelo mesmo motivo das notas e das passagens: é o piso de quem
-  // ATENDE. Reusar uma das duas permissões irmãs amarraria a lista a um recurso
-  // que não é dela; uma permissão própria deixa o gate correto no dia em que a
-  // lista mudar de piso. Sem ele, um `viewer` que abre QUALQUER conversa pede a
-  // lista e a rota respondia com `authz.denied` a cada abertura.
+  // não `viewer` pelo mesmo motivo das notas e das passagens:
   "inbox.participantes.view": "agent",
   "message-templates.view": "agent",
   "ai.agents.view": "manager",
@@ -186,17 +176,10 @@ const ACTION_MIN_ROLE: Record<string, Role> = {
   "ai.credentials.write": "admin",
   "webhooks.manage": "manager",
   // Mesmo mínimo de lib/navigation/catalogo.ts (destino /app/calls) e de
-  // requireRole("manager") em app/api/v1/calls/route.ts — a RLS de crm_calls
-  // é só por organização, então sem este gate o aviso ao vivo de ligação
-  // chegaria pra viewer/agent, papéis que a tela nunca mostra pra eles.
+  // requireRole("manager") em app/api/v1/calls/route.ts — a RLS de crm_calls …
   "calls.view": "manager",
   // Chamada de voz (spec 18). `agent` porque ligar e atender é ato de
-  // atendimento, não de configuração — e porque é o piso que as rotas de
-  // `app/api/v1/voice/calls/*` exigem. Quem não alcança este piso (viewer, e
-  // acompanhamento administrativo somente-leitura, que é rebaixado a viewer em
-  // `resolveActiveOrg`) não sonda, não assina e não vê telefone tocar: um
-  // banner de chamada para quem não pode atendê-la é uma promessa falsa, e a
-  // sondagem por trás dele levava 403 em toda navegação.
+  // atendimento, não de configuração — e porque é o piso que as rotas de …
   "voice.call": "agent",
 };
 
@@ -211,9 +194,7 @@ export function usePermission(action: string): boolean {
 
 /**
  * O país da organização ativa, SEM exigir o provider: telas que também
- * renderizam isoladas (testes, prévias) leem `null` — o Brasil, o padrão de
- * todo leitor de país (`perfilDoPais(null)`) — em vez de lançar como
- * `useActiveOrg`.
+ * renderizam isoladas (testes, prévias) leem `null` — o Brasil, o padrão de …
  */
 export function usePaisDaOrgAtiva(): string | null {
   return useContext(Ctx)?.activeOrg?.country ?? null;
@@ -221,8 +202,7 @@ export function usePaisDaOrgAtiva(): string | null {
 
 /**
  * O idioma padrão da organização ativa (`organizations.locale`, o que o
- * instalador grava), tolerante como o leitor de país: fora do provider, `null`.
- * NÃO é o idioma da interface (`useIdioma`), que segue a preferência de quem opera.
+ * instalador grava), tolerante como o leitor de país:
  */
 export function useLocaleDaOrgAtiva(): string | null {
   const ctx = useContext(Ctx);
@@ -232,8 +212,7 @@ export function useLocaleDaOrgAtiva(): string | null {
 
 /**
  * A moeda da organização ativa (`organizations.currency`) — a do campo
- * personalizado de moeda. Tolerante como o leitor de país: fora do provider,
- * `null`, e quem lê cai no `MOEDA_PADRAO`.
+ * personalizado de moeda. Tolerante como o leitor de país:
  */
 export function useMoedaDaOrgAtiva(): string | null {
   return useContext(Ctx)?.activeOrg?.currency ?? null;

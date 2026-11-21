@@ -163,8 +163,7 @@ export function useUninstallSkill() {
 
 /**
  * Upload multipart — `apiClient` sempre serializa o body como JSON, então este
- * mutation faz o fetch direto (mesmo tratamento de erro do apiClient: parseia
- * `{error}` e lança ApiError, pra `showApiError` funcionar igual nos outros hooks).
+ * mutation faz o fetch direto (mesmo tratamento de erro do apiClient:
  */
 export function useImportSkill() {
   const qc = useQueryClient();

@@ -10,9 +10,7 @@ interface AnonymizeResponse {
     anonymized_at: string | null;
     /**
      * `resumed` é o desfecho que faltava: o contato já constava anonimizado e a
-     * cascata completou o que tinha ficado para trás. Sem ele, esse caso caía em
-     * `already_anonymized` e a tela dizia que nada acontecera bem na hora em que
-     * a redação pendente acontecia.
+     * cascata completou o que tinha ficado para trás.
      */
     action: "anonymized" | "resumed" | "already_anonymized";
     redacted_lead_ids: string[];

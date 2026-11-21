@@ -26,9 +26,7 @@ import type {
 import { contagemDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function shortId(id: string): string {
   return id.slice(0, 8);
@@ -43,9 +41,7 @@ function relativeDate(iso: string, locale: Locale): string {
 }
 
 // A frase da coluna "Vence em" é `contagemDoPrazo`, de `lib/lgpd/`: ela decide um
-// número de compliance e mora com a aritmética de `due_at`. Aqui ficava, e
-// ancorava no INSTANTE — o que fazia a coluna dizer "12h em atraso" às nove da
-// manhã do dia em que o prazo vencia. Causa e medição no cabeçalho de lá.
+// número de compliance e mora com a aritmética de `due_at`.
 
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
   redact: "Client anonymization",
@@ -89,9 +85,7 @@ const RISK_LABELS: Record<AdminLgpdRiskLevel, string> = {
   ok: "OK",
 };
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function LgpdRequestsTableSkeleton() {
   const t = useT();
@@ -123,9 +117,7 @@ export function LgpdRequestsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Empty state
-// ---------------------------------------------------------------------------
 
 function EmptyState() {
   const t = useT();
@@ -139,9 +131,7 @@ function EmptyState() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface LgpdRequestsTableProps {
   data: AdminLgpdRequest[];

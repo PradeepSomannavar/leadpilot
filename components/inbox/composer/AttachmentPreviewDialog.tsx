@@ -10,31 +10,16 @@ import { formatBytes } from "@/components/inbox/media/media-utils";
 import { anexoLevaLegenda } from "@/components/inbox/media/legenda-do-anexo";
 
 interface Props {
-  /**
-   * Uma FILA, não um arquivo (#2526).
-   *
-   * O "+" do composer escolhe uma e a lista tem um; a resposta rápida traz as
-   * várias que o operador carregou no template. As duas continuam no MESMO
-   * diálogo porque é o mesmo contrato: preview, legenda, remover e só então
-   * enviar — o operador aprova antes de qualquer byte sair.
-   *
-   * A LEGENDA só aparece quando ALGUM anexo da fila a leva (#3151): áudio não
-   * leva legenda em nenhum adaptador de canal de `lib/channels/` (ver
-   * `anexoLevaLegenda`), então pedir o texto
-   * é escrever algo que nunca chega. Fila mista mantém o campo — a legenda vai
-   * com a imagem.
-   */
+  /** Uma FILA, não um arquivo (#2526). */
   files: File[];
   /**
    * O texto da resposta rápida, que entra como legenda da PRIMEIRA imagem —
-   * o mesmo contrato do envio de mídia que já existe. `null` no caminho do
-   * "+", onde a legenda nasce vazia.
+   * o mesmo contrato do envio de mídia que já existe.
    */
   legendaInicial?: string | null;
   /**
    * A fila vai para uma NOTA INTERNA, não para o canal. Ali o texto é o corpo
-   * da nota e aparece ao lado do anexo — inclusive de um áudio —, então o campo
-   * fica sempre: a régua de #3151 vale só para o que sai ao cliente.
+   * da nota e aparece ao lado do anexo — inclusive de um áudio —, então o campo …
    */
   notaInterna?: boolean;
   sending: boolean;
@@ -42,8 +27,7 @@ interface Props {
   onSend: (caption: string) => void;
   /**
    * Tira UM item da fila antes do envio (#2526: "o operador pode remover
-   * imagem antes de enviar"). Leva a legenda do momento para que tirar uma
-   * imagem não apague o que o operador já editou.
+   * imagem antes de enviar").
    */
   onRemove?: (indice: number, caption: string) => void;
 }
@@ -61,8 +45,7 @@ export function AttachmentPreviewDialog({
   const t = useT();
   const [caption, setCaption] = useState(legendaInicial ?? "");
   // A legenda é reposta NA MESMA renderização em que a fila muda, e não num
-  // efeito depois dela: com o efeito, um Enviar entre a troca da fila e o
-  // efeito mandava a legenda velha junto da imagem do retry (#2526).
+  // efeito depois dela:
   const [base, setBase] = useState({ files, legendaInicial });
   if (base.files !== files || base.legendaInicial !== legendaInicial) {
     setBase({ files, legendaInicial });
@@ -70,8 +53,7 @@ export function AttachmentPreviewDialog({
   }
 
   // PAR resolvido de uma vez: arquivo + URL do preview. É o que mantém
-  // `noUncheckedIndexedAccess` feliz (nenhum índice cru vira `src`) e mantém a
-  // ordem da fila casada com a ordem de envio.
+  // `noUncheckedIndexedAccess` feliz (nenhum índice cru vira `src`) e mantém a …
   const itens = useMemo(
     () =>
       files.map((file) => ({
@@ -94,14 +76,12 @@ export function AttachmentPreviewDialog({
   const isVideo = capa.file.type.startsWith("video/");
   /**
    * A fila leva legenda se ALGUM anexo dela leva (#3151). Com fila só de
-   * áudio não há campo: o texto que o atendente escrevesse não teria por onde
-   * sair — os adaptadores de canal mandam o áudio sem `caption`.
+   * áudio não há campo:
    */
   const levaLegenda = notaInterna || files.some(anexoLevaLegenda);
   /**
    * A saída do diálogo é UMA: sem anexo que leve legenda, o envio não leva
-   * texto nenhum — o `caption` do momento só vale onde algum anexo o leva, e
-   * mandá-lo junto do áudio é entregá-lo a quem o descarta.
+   * texto nenhum — o `caption` do momento só vale onde algum anexo o leva, e …
    */
   const enviar = () => onSend(levaLegenda ? caption.trim() : "");
 

@@ -10,9 +10,7 @@ import type {
 } from "@/hooks/useTenantDetail";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "—";
@@ -26,14 +24,7 @@ function formatDate(iso: string | null, idioma: string): string {
 }
 
 // Vocabulário real de `tenant_integrations.status` (CHECK no schema). A tela
-// comparava com "active", que não existe nele: a integração saudável escrita
-// pelo callback do OAuth ('healthy') caía no ramo final e a tela imprimia a
-// string crua do banco.
-//
-// Exportados para o teste conferir a COBERTURA contra o CHECK do
-// `supabase/baseline.sql` (TenantOverview.test.tsx): status novo que uma
-// migration acrescente ao banco sem entrar nestes mapas volta a vazar cru para
-// a tela, e é isso que o teste reprova.
+// comparava com "active", que não existe nele:
 export const NUVEMSHOP_LABEL: Record<string, string> = {
   connecting: "Connecting",
   healthy: "Connected",
@@ -79,9 +70,7 @@ function StatCard({ label, value, warning }: { label: string; value: number; war
   );
 }
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantOverviewProps {
   organization: TenantOrganization;
@@ -91,9 +80,7 @@ interface TenantOverviewProps {
   cobrancaLigada?: boolean;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function TenantOverview({ organization, counts, integrations, cobrancaLigada = false }: TenantOverviewProps) {
   const tagDoIdioma = useTagDeIdioma();

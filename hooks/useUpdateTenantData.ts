@@ -8,8 +8,7 @@ import type { TenantInput } from "@/lib/schemas/settings";
 
 /**
  * Grava os dados cadastrais de um tenant pela rota do admin da plataforma
- * (`PATCH /api/v1/admin/tenants/[id]`). Devolve o MESMO contrato da server
- * action de Configurações › Empresa, para o `TenantForm` servir às duas portas.
+ * (`PATCH /api/v1/admin/tenants/[id]`).
  */
 export function useUpdateTenantData(id: string) {
   const queryClient = useQueryClient();

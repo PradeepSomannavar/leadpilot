@@ -19,14 +19,7 @@ import { ROTULO_DA_SITUACAO } from "@/lib/agenda/tipos";
 import type { Agendamento, Pessoa, SituacaoDoAgendamento } from "./tipos";
 import { dataDeParede } from "@/lib/agenda/fuso";
 
-/**
- * As quatro divisões do histórico.
- *
- * São as do cal.com em pt-br, e a ordem não é alfabética nem cronológica: é a
- * ordem em que quem atende PRECISA delas. "Próximos" primeiro porque é o que se
- * abre de manhã; "Aguardando confirmação" segundo porque é o que exige ação
- * hoje; passados e cancelados são consulta.
- */
+/** As quatro divisões do histórico. */
 const ABAS = [
   { id: "proximos", rotulo: "Upcoming" },
   { id: "aguardando", rotulo: "Awaiting confirmation" },
@@ -36,17 +29,7 @@ const ABAS = [
 
 export type AbaDoHistorico = (typeof ABAS)[number]["id"];
 
-/**
- * A VARIANTE do selo por situação. O RÓTULO não mora aqui.
- *
- * `ROTULO_DA_SITUACAO` (`lib/agenda/tipos.ts`) já traduz os cinco valores do
- * banco para pt-br, espelhado no CHECK da migration por invariante. Manter uma
- * segunda tradução aqui seria um segundo lugar para a mesma verdade — e foi
- * exatamente esse duplo vocabulário que o Arquiteto pegou antes de a tela ligar
- * ao banco.
- *
- * O que é da TELA e fica: qual cor de selo cada situação recebe.
- */
+/** A VARIANTE do selo por situação. O RÓTULO não mora aqui. */
 const VARIANTE_DA_SITUACAO: Record<
   SituacaoDoAgendamento,
   "default" | "neutral" | "success" | "warning" | "error"
@@ -67,8 +50,7 @@ function separar(agendamentos: Agendamento[], agora: Date): Record<AbaDoHistoric
   };
   for (const a of agendamentos) {
     // Cancelado sai das outras abas SEMPRE, mesmo sendo futuro: quem abre
-    // "Próximos" está perguntando o que vai acontecer, e um cancelado ali seria
-    // uma resposta errada com cara de certa.
+    // "Próximos" está perguntando o que vai acontecer, e um cancelado ali seria …
     if (a.situacao === "cancelled") {
       vazio.cancelados.push(a);
       continue;
@@ -82,16 +64,7 @@ function separar(agendamentos: Agendamento[], agora: Date): Record<AbaDoHistoric
   return vazio;
 }
 
-/**
- * Histórico — LISTA, não grade.
- *
- * A grade responde "como está meu dia"; a lista responde "o que aconteceu com
- * esta pessoa". São perguntas diferentes, e espremer a segunda numa grade é o
- * que faz produto de agenda virar planilha.
- *
- * ⚠️ Alimentado pelo CHAMADOR. Este componente não busca nada: quando a frente 1
- * expuser a rota, o que muda é quem passa a prop.
- */
+/** Histórico — LISTA, não grade. */
 export function HistoricoDaAgenda({
   agendamentos,
   pessoas,
@@ -109,31 +82,17 @@ export function HistoricoDaAgenda({
   agora: Date;
   /**
    * O fuso RESOLVIDO da organização. Sem ele a lista imprime o relógio do
-   * navegador e diverge da grade ao lado — a mesma tela dizendo duas horas
-   * para o mesmo compromisso (issue #1362, e2e `:171`).
+   * navegador e diverge da grade ao lado — a mesma tela dizendo duas horas …
    */
   fuso: string;
   onRemarcar?: (id: string) => void;
   onCancelar?: (id: string) => void;
-  /**
-   * Decisão 17: sem estes dois, `realizado` e `faltou` ficam SEM ESCRITOR.
-   * O vocabulário existe no tipo, o banco aceita, e nenhuma tela produz o
-   * valor — e o aviso da Central que pede "este atendimento aconteceu?" não
-   * tem para onde mandar o clique. Campo sem escritor é o mesmo defeito de
-   * evento sem consumidor, visto do outro lado.
-   */
+  /** Decisão 17: sem estes dois, `realizado` e `faltou` ficam SEM ESCRITOR. */
   onRealizado?: (id: string) => void;
   onFaltou?: (id: string) => void;
   /**
    * O MESMO defeito da Decisão 17, na transição de cima: `pending → confirmed`
-   * tem rota (`PATCH` aceita `status: "confirmed"`), tem regra (`lib/agenda/laco.ts`)
-   * e tem escritor pela IA (`crm_confirm_appointment`) — e NENHUM pela tela.
-   *
-   * Consequência: num negócio que escolheu "uma pessoa aprova cada horário"
-   * (`requires_confirmation`), o pedido chega na aba certa e a equipe não tem
-   * como dizer sim. Ou o cliente responde no WhatsApp e a IA confirma, ou o
-   * prazo vence e `agenda-expira-pendentes` cancela. Quem aprova é todo mundo
-   * menos quem deveria.
+   * tem rota (`PATCH` aceita `status:
    */
   onConfirmar?: (id: string) => void;
   className?: string;
@@ -257,8 +216,7 @@ export function HistoricoDaAgenda({
                     */}
                     {aba === "aguardando" && (
                       // PRIMEIRO na ordem, e é deliberado: confirmar é o que se
-                      // faz com a maioria dos pedidos, e o que a pessoa procura
-                      // ao abrir esta aba. Remarcar e cancelar são a exceção.
+                      // faz com a maioria dos pedidos, e o que a pessoa procura …
                       <Button
                         variant="default"
                         size="sm"
@@ -305,8 +263,6 @@ export function HistoricoDaAgenda({
                       a.situacao !== "completed" &&
                       a.situacao !== "no_show" && (
                         // Decisão 17. Só enquanto o desfecho NÃO foi registrado:
-                        // oferecer "Realizado" num que já está realizado seria
-                        // pedir de novo o que a pessoa já respondeu.
                         <>
                           {/*
                           SEM `title` DE DESCULPA. Os dois diziam "Disponível

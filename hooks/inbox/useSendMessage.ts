@@ -22,8 +22,7 @@ interface SendArgs {
   type?: string;
   /**
    * Definição aprovada — o caminho de volta quando a janela de 24h fechou. A
-   * rota já aceitava estes campos; só o front nunca os mandava, então não havia
-   * como disparar um modelo pelo inbox.
+   * rota já aceitava estes campos;
    */
   template_name?: string;
   template_language?: string;
@@ -41,40 +40,15 @@ interface MessagesPage {
 /** O mesmo envio (mesma conversa, mesmo conteúdo) tem a mesma identidade. */
 const identidadeDoEnvio = (input: SendArgs) => JSON.stringify(input);
 
-/**
- * Por quanto tempo o mesmo texto depois de um erro ainda é "tentar de novo".
- * Mais tarde que isto, "ok" ou "Bom dia!" é uma mensagem nova — e o recibo do
- * servidor vale 24h, então reaproveitar a chave calaria a mensagem nova.
- */
+/** Por quanto tempo o mesmo texto depois de um erro ainda é "tentar de novo". */
 const REAPROVEITA_CHAVE_MS = 2 * 60 * 1000;
 
-/**
- * Quanto o navegador espera um envio COM MÍDIA — acima do teto do servidor.
- *
- * O servidor espera o WAHA até `TETO_DE_MIDIA_MS` (vídeo de dezenas de MB, com
- * `convert`). Com o prazo padrão de escrita do `apiClient` (30s), a tela
- * desistia antes: um vídeo de ~40 MB saía, a bolha mostrava ✓, e o diálogo
- * "Enviar anexo" voltava com "Enviar" ativo. Clicar de novo subia o arquivo
- * outra vez (caminho novo no Storage, logo chave de idempotência nova) e o
- * cliente recebia o vídeo DUAS vezes — medido na prova de tela do #4422.
- *
- * Esperando mais que o servidor, a resposta (enviada ou falhou) sempre chega,
- * e o diálogo fica em "enviando" até lá. Os 30s de folga cobrem o que a rota faz
- * antes do envio ao WAHA (resolver o chat, até `TETO_PADRAO_MS`, e o banco).
- */
+/** Quanto o navegador espera um envio COM MÍDIA — acima do teto do servidor. */
 export const PRAZO_DO_ENVIO_DE_MIDIA_MS = TETO_DE_MIDIA_MS + 30_000;
 
 export function useSendMessage() {
   const qc = useQueryClient();
-  /**
-   * A chave de idempotência de cada envio que FALHOU há pouco.
-   *
-   * Depois de um erro de rede o texto volta ao campo; se a pessoa toca Enviar
-   * de novo com o mesmo texto, a chave é a mesma e o servidor devolve o recibo
-   * do primeiro envio em vez de mandar duas vezes (o primeiro pode ter saído).
-   * Texto editado é outra mensagem e ganha outra chave. Só em memória: nada do
-   * atendimento fica guardado no aparelho.
-   */
+  /** A chave de idempotência de cada envio que FALHOU há pouco. */
   const chaves = useRef(new Map<string, { chave: string; falhouEm: number }>());
 
   return useMutation({
@@ -82,8 +56,7 @@ export function useSendMessage() {
       const identidade = identidadeDoEnvio(input);
       const anterior = chaves.current.get(identidade);
       // Só a chave de um envio que FALHOU há pouco. A de um envio ainda em voo
-      // não: o campo foi limpo no envio, então o mesmo texto de novo é a pessoa
-      // escrevendo outra vez, e não o mesmo toque repetido.
+      // não:
       const idempotencyKey = anterior && Date.now() - anterior.falhouEm < REAPROVEITA_CHAVE_MS
         ? anterior.chave
         : randomId();
@@ -132,8 +105,7 @@ export function useSendMessage() {
         read_at: null,
         metadata: { _optimistic: true },
         // Mensagem que acaba de sair não foi editada nem apagada — mas os
-        // campos precisam existir: sem eles o otimista não é do mesmo tipo do
-        // que volta do servidor, e a bolha passaria a renderizar dois formatos.
+        // campos precisam existir:
         edited_at: null,
         revoked_at: null,
         created_at: new Date().toISOString(),

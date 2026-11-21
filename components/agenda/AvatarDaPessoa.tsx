@@ -8,17 +8,7 @@ const TAMANHOS = {
   md: "h-8 w-8 text-xs",
 } as const;
 
-/**
- * A pessoa, em cor E em letra.
- *
- * O par é o ponto: cerca de 8% dos homens não distingue as trilhas 2 e 3 uma da
- * outra, e uma agenda que só usasse a bolinha entregaria a eles uma tela de
- * pontos iguais. A inicial não é enfeite — é o canal redundante que faz a cor
- * ser um atalho em vez de um requisito.
- *
- * O `title` carrega o nome inteiro porque duas iniciais também colidem numa
- * equipe grande, e aí quem decide é o ponteiro parado em cima.
- */
+/** A pessoa, em cor E em letra. */
 export function AvatarDaPessoa({
   pessoa,
   tamanho = "md",

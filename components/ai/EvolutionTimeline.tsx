@@ -7,10 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * A linha do tempo do aprendizado. Cada linha responde "o que entrou na cabeça do
- * agente, e quando" — por isso o rótulo do TIPO vem antes do título: sem ele, uma
- * lista de frases soltas não diz se aquilo foi uma regra que o dono escreveu, uma
- * melhoria que ele aprovou ou uma habilidade que instalou. Três origens diferentes,
- * três coisas diferentes a fazer se ele quiser mais.
+ * agente, e quando" — por isso o rótulo do TIPO vem antes do título:
  */
 const TIPOS: Record<TimelineItem["kind"], { rotulo: string; Icone: typeof Brain; cor: string }> = {
   memory: { rotulo: "Rule you taught", Icone: Brain, cor: "text-accent" },
@@ -20,10 +17,7 @@ const TIPOS: Record<TimelineItem["kind"], { rotulo: string; Icone: typeof Brain;
 
 /**
  * O agregador corta o texto da proposta em 120 caracteres (`content.slice(0, 120)`),
- * e sem reticências a frase termina no meio de uma palavra — o dono do negócio lê
- * isso como texto corrompido, não como resumo. O acoplamento ao número 120 é
- * deliberado e está declarado aqui: é o único lugar onde dá para saber que houve
- * corte, porque o payload não carrega o comprimento original.
+ * e sem reticências a frase termina no meio de uma palavra — o dono do negócio lê …
  */
 const CORTE_DO_AGREGADOR = 120;
 

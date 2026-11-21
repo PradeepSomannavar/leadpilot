@@ -14,12 +14,6 @@ export function ownerInitials(name: string): string {
 /**
  * Exibe o responsável (owner) de um lead — humano ou agente de IA (0070).
  * Presentacional e sem dnd, testável em isolamento.
- *
- * O agente é PAR do humano, não um enfeite: mesmo diâmetro, mesmo peso, mesma
- * posição. A única diferença é a forma — humano = disco preenchido; agente =
- * círculo vazado com anel e inicial em mono. Nada de emoji, badge "AI"
- * colorido ou gradiente: a distinção é geométrica, não decorativa, e por isso
- * sobrevive ao daltonismo e ao teste do metro.
  */
 export function OwnerBadge({
   ownerKind,
@@ -35,10 +29,6 @@ export function OwnerBadge({
   /**
    * Variante de 16px, para a linha do inbox — onde os selos vizinhos têm 16px e
    * um disco de 24px empurraria a altura da linha inteira.
-   *
-   * É uma PROP e não um componente novo de propósito: a geometria (disco cheio =
-   * pessoa, anel vazado = automático) é a mesma afirmação, e duplicá-la num
-   * segundo arquivo é como duas telas passam a dizer a mesma coisa de dois jeitos.
    */
   compacto?: boolean;
   /** O responsável humano saiu da equipe: o nome fica, e o rótulo avisa. */
@@ -79,8 +69,7 @@ export function OwnerBadge({
             ? // Vazado com anel: o fundo do card atravessa o disco.
               `flex ${compacto ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full border border-accent bg-surface font-mono font-semibold text-accent ring-1 ring-inset ring-accent/40`
             : // Preenchido SÓLIDO: a um metro, o humano é uma mancha escura e o
-              // agente é um anel claro. Contraste que não depende da borda —
-              // fundo suave fazia os dois lerem como "círculo claro".
+            // agente é um anel claro.
               `flex ${compacto ? "h-4 w-4 text-[8px]" : "h-6 w-6 text-[10px]"} shrink-0 items-center justify-center rounded-full bg-accent font-semibold text-accent-foreground`
         }
         aria-hidden

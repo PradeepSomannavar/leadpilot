@@ -42,13 +42,7 @@ interface ListResponse {
 export const sourcesQueryKey = () => ["ai", "knowledge", "sources"] as const;
 export const chaveQueryKey = () => ["ai", "knowledge", "chave"] as const;
 
-/**
- * Os materiais da ORGANIZAÇÃO.
- *
- * Era por agente e filtrava a lista em memória (`.filter(s => s.agent_id ===
- * agentId)`) — o que, somado à tela resolver o agente por `is_default`, fazia
- * todo material de assistente não-padrão ser invisível.
- */
+/** Os materiais da ORGANIZAÇÃO. */
 export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   return useQuery({
     queryKey: sourcesQueryKey(),
@@ -65,21 +59,7 @@ export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   });
 }
 
-/**
- * Dá para indexar? Com qual chave? É o que a tela precisa dizer ANTES do cadastro.
- *
- * ## Por que isto tem `refetchInterval`
- *
- * A validação da chave com o provedor acontece EM SEGUNDO PLANO — `guardarCredencial`
- * responde assim que cifra e grava, e só depois confirma com o provedor. Entre os
- * dois momentos a chave existe e ainda não é utilizável, então a tela continua
- * dizendo "falta uma chave" para quem acabou de colá-la. Medido na prova de
- * tela: a credencial estava no banco e validada, e a tela seguia mostrando o
- * aviso — só um F5 mudava.
- *
- * O intervalo é ligado APENAS nesse estado transitório: existe credencial de embedding
- * e ela ainda não serve. Fora dele o polling seria custo sem informação.
- */
+/** Dá para indexar? Com qual chave? É o que a tela precisa dizer ANTES do cadastro. */
 export function useEstadoDaChave(initial?: EstadoDaChave) {
   return useQuery({
     queryKey: chaveQueryKey(),

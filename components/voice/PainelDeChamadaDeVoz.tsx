@@ -1,36 +1,5 @@
 "use client";
-/**
- * O INTERRUPTOR DA CHAMADA DE VOZ — e o aviso que vem ANTES dele.
- *
- * ═══ POR QUE ESTE PAINEL VIVE EM CONFIGURAÇÕES › SEGURANÇA ═══
- *
- * O que se liga aqui não é um recurso: é uma ACEITAÇÃO DE RISCO. A chamada de
- * voz vincula um segundo aparelho ao mesmo número de WhatsApp que a empresa usa
- * para vender, por um caminho que não é o oficial — e o que o WhatsApp pode
- * bloquear é a CONTA, não o aparelho.
- *
- * Esta tela já é onde mora a outra decisão de risco da organização ("exigir
- * verificação em duas etapas de quem administra"), e é a única do produto onde
- * um admin espera encontrar esse tipo de escolha. A aba "Chamada de voz" em
- * Conexões é onde se PAREIA — ela lê este estado, não o define.
- *
- * ═══ O AVISO É TEXTO, NÃO ÍCONE ═══
- *
- * Escrito para quem não é técnico, e dito ANTES do controle, não num tooltip
- * depois: quem só olha o interruptor precisa ter lido o risco para chegar até
- * ele. E o botão de ligar só faz efeito com a caixa de aceite marcada — a
- * mesma condição que o PUT cobra do outro lado, para que a tela e a rota não
- * discordem.
- *
- * ═══ A ORDEM QUE ESTE ARQUIVO RESPEITA ═══
- *
- * Motor primeiro, tela depois. `org_voice_calls` (migration 0234), a regra de
- * precedência (`lib/voice/opt-in.ts`), a recusa das rotas (`lib/voice/guarda.ts`)
- * e o desparear de verdade (`lib/voice/desparear.ts`) existem ANTES deste
- * componente. Um interruptor que grava o que o resto ignora é controle
- * decorativo — pior que controle ausente, porque ensina que a decisão foi
- * tomada.
- */
+/** O INTERRUPTOR DA CHAMADA DE VOZ — e o aviso que vem ANTES dele. */
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -67,10 +36,7 @@ export function PainelDeChamadaDeVoz() {
       }
       if (!res.ok) {
         // ⚠️ FALHAR ABERTO NA INFORMAÇÃO. Sumir com o painel diria, em silêncio,
-        // que esta organização não tem a feature — e "não sei" tem exatamente a
-        // mesma cara de "está desligada" para quem só olha a tela. Quem precisa
-        // conferir se o segundo aparelho está ou não vinculado ao número não
-        // pode receber essa ambiguidade de graça.
+        // que esta organização não tem a feature — e "não sei" tem exatamente a …
         setEstado(null);
         setIlegivel(true);
         return;
@@ -106,9 +72,7 @@ export function PainelDeChamadaDeVoz() {
         return;
       }
       // A frase diz o que ACONTECEU, não o que foi gravado — e por isso vem do
-      // que a rota RESPONDEU. Afirmar "aparelho desconectado" quando não havia
-      // nada pareado (ou nenhum serviço a quem pedir o logout) seria uma frase
-      // tranquilizadora sobre algo que não aconteceu, num assunto que é risco.
+      // que a rota RESPONDEU.
       toast.success(
         ligar
           ? t("Voice calling turned on.")
@@ -142,8 +106,7 @@ export function PainelDeChamadaDeVoz() {
 
   return (
     // `data-testid` para o e2e conseguir ISOLAR este painel e medir o texto
-    // dele — a tela de Segurança tem outros cartões, e uma varredura de
-    // qualidade que pegasse a página inteira acusaria o vizinho.
+    // dele — a tela de Segurança tem outros cartões, e uma varredura de …
     <Card className="space-y-4 p-6" data-testid="painel-voz">
       <div className="space-y-1">
         <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>
@@ -221,8 +184,7 @@ export function PainelDeChamadaDeVoz() {
           <Button
             size="sm"
             // Cinza por FALTA DE ACEITE, que é uma condição visível na tela e
-            // explicada logo acima — nunca por falta de fiação. O gate de
-            // controle decorativo existe para a segunda hipótese.
+            // explicada logo acima — nunca por falta de fiação.
             disabled={salvando || !aceitou}
             onClick={() => void mudar(true)}
           >

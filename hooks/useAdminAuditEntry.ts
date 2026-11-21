@@ -2,9 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface AdminAuditEntry {
   id: string;
@@ -44,9 +42,7 @@ interface EntryResponse {
   data: AdminAuditEntryDetail;
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminAuditEntry(entryId: string) {
   return useQuery({

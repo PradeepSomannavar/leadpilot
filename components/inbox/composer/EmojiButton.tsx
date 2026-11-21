@@ -21,10 +21,7 @@ export function EmojiButton({ disabled, onPick }: Props) {
   const [open, setOpen] = useState(false);
   return (
     // Provider LOCAL, como em MessageBubble.tsx: o painel do inbox não tem
-    // TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a
-    // árvore inteira, não só a dica. Provider/Tooltip/Trigger não criam nó
-    // nenhum: quem entra na linha de ações continua sendo o mesmo botão
-    // size="icon", então a altura dela não muda.
+    // TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a …
     <TooltipProvider delayDuration={200}>
       <Popover open={open} onOpenChange={setOpen}>
         <Tooltip>

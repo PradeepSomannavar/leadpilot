@@ -13,11 +13,7 @@ export interface AtritoMetrics {
   componentes: { cliente: AtritoRaw["cliente"]; empresa: AtritoRaw["empresa"] };
 }
 
-/**
- * Muda a régua do abandono (manager+). Invalida o índice inteiro: a régua muda
- * o número, então manter o painel antigo na tela seria exibir um valor que já
- * não corresponde à definição salva.
- */
+/** Muda a régua do abandono (manager+). Invalida o índice inteiro: */
 export function useSalvarReguaAbandono() {
   const qc = useQueryClient();
   return useMutation({

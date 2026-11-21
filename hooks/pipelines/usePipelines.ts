@@ -4,27 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { apiClient } from "@/lib/api/client";
 
-/**
- * Criar, editar e arquivar FUNIL — a escrita da tela do Kanban.
- *
- * ⚠️ A TELA USA O CORPO DA RESPOSTA, NÃO O `router.refresh()`, E ISSO FOI MEDIDO.
- * As três rotas releem os funis do banco antes de responder, então o corpo JÁ é
- * "o que o banco tem". Depender do refresh para exibir o resultado da própria
- * ação é uma corrida: com os prefetches RSC da barra lateral em voo, o refresh
- * é atropelado e a tela fica no estado anterior. Observado em duas rodadas do
- * mesmo build — numa o rename apareceu em 0,6s, na outra não apareceu em 7s, com
- * `GET /app/kanban?_rsc=…` respondendo 200 e `no-store` nas duas. Aplicar o corpo
- * é determinístico por construção; não há janela em que a tela minta.
- *
- * ⚠️ O `router.refresh()` CONTINUA, e não é cinto e suspensório: ele mantém o
- * servidor coerente para a PRÓXIMA navegação (voltar ao Kanban depois de sair
- * dele). O que mudou é que a tela não depende mais dele para mostrar o que
- * acabou de acontecer.
- *
- * ⚠️ NÃO HÁ QUERY AQUI. A leitura inicial é do Server Component, porque
- * `GET /api/v1/pipelines` exige `manager` e a tela do Kanban é aberta a QUALQUER
- * papel: um `agent` relendo por ali levaria 403 e ficaria sem quadro.
- */
+/** Criar, editar e arquivar FUNIL — a escrita da tela do Kanban. */
 
 const ROTA = "/api/v1/pipelines";
 const doFunil = (id: string) => `${ROTA}/${encodeURIComponent(id)}`;
@@ -36,11 +16,7 @@ export interface PatchDeFunil {
   is_default?: boolean;
   /** Onde nasce o lead de quem já é cliente. `false` desliga, e é aceito. */
   is_client_pipeline?: boolean;
-  /**
-   * SÓ `false` — tirar o funil do arquivo (#979), e só sozinho no pedido. A rota
-   * recusa `true` (arquivar é do DELETE, que confere as dependências antes) e
-   * recusa com 409 o pedido que mistura desarquivar com outra mudança.
-   */
+  /** SÓ `false` — tirar o funil do arquivo (#979), e só sozinho no pedido. */
   is_archived?: false;
   depois_de?: string | null;
 }
@@ -56,11 +32,7 @@ export interface FunilDaResposta {
   is_client_pipeline: boolean;
 }
 
-/**
- * `arquivados` vem SEPARADO dos vivos, e quem consome precisa manter assim: é
- * `pipelines` que alimenta os seletores de funil do produto, e funil arquivado
- * ali seria destino que não existe mais.
- */
+/** `arquivados` vem SEPARADO dos vivos, e quem consome precisa manter assim: */
 type Resposta = { data: { pipelines: FunilDaResposta[]; arquivados: FunilDaResposta[] } };
 
 function useReler() {
@@ -89,8 +61,7 @@ export function useArquivarFunil() {
   const reler = useReler();
   return useMutation({
     // `definitivo` só é aceito pelo caso limpo (funil que nunca recebeu negócio,
-    // sem formulário e sem automação apontando para ele); no resto a rota recusa
-    // com a explicação, e a tela a mostra.
+    // sem formulário e sem automação apontando para ele);
     mutationFn: ({ id, definitivo }: { id: string; definitivo?: boolean }) =>
       apiClient.delete<Resposta>(definitivo ? `${doFunil(id)}?definitivo=1` : doFunil(id)),
     onSettled: reler,

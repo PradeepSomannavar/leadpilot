@@ -74,8 +74,7 @@ type Leitura = { estado: EstadoDaAssinatura | null; assinaturas_vivas: number; o
 
 /**
  * As ações de Plano e cobrança (spec §7b–§7f, §9). Pagar em UM clique é o que
- * recupera a receita: o link da fatura aparece sempre que existe. "Já paguei"
- * relê o provedor na hora — quem pagou volta sozinho, sem esperar ninguém.
+ * recupera a receita: o link da fatura aparece sempre que existe.
  */
 export function AcoesDaAssinatura(p: PropsDasAcoes) {
   const t = useT();
@@ -121,8 +120,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
   const emDivida = p.estado === "em_atraso" || p.estado === "cancelada";
   const podeAssinar = p.assinaturasVivas === 0 && p.estado !== "ativa";
   // Em atraso com assinatura viva e sem fatura pagável agora (pausada; incobrável
-  // sem página): o único caminho é trocar o cartão no portal — e a tela diz isso.
-  // O Asaas não tem portal: "gerenciar" seria o link da cobrança, que já é o Pagar agora.
+  // sem página):
   const temPortal = p.provedor !== "asaas";
   const soPeloPortal = temPortal && emDivida && p.temProvedor && p.assinaturasVivas > 0 && !link;
   // O Asaas só cria o cliente com CPF/CNPJ; quem já é cliente lá (reassinar) não digita de novo.
@@ -176,8 +174,7 @@ export function AcoesDaAssinatura(p: PropsDasAcoes) {
 
   /**
    * A volta do checkout. No hub, quem acabou de pagar não pode ver "suspensa" sem
-   * retorno: relê até 3 vezes mais, a cada 30 s, dizendo que está confirmando
-   * (o aviso do provedor costuma chegar em segundos; a reconciliação cura o resto).
+   * retorno:
    */
   async function confirmarNaVolta(): Promise<boolean> {
     for (let tentativa = 0; tentativa < (p.noHub ? 4 : 1); tentativa += 1) {

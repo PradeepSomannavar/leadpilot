@@ -20,9 +20,7 @@ import { Warning } from "@/lib/ui/icons";
 import type { AdminIncidentRow, IncidentSeverity, IncidentStatus } from "@/hooks/useAdminIncidents";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Badge helpers
-// ---------------------------------------------------------------------------
 
 const SEVERITY_VARIANTS: Record<IncidentSeverity, "error" | "warning" | "info"> = {
   critical: "error",
@@ -68,16 +66,13 @@ function StatusBadge({ status }: { status: IncidentStatus }) {
 
 function relativeDate(iso: string, locale: Locale): string {
   // date-fns lança RangeError em data inválida, e isso derrubava a página
-  // inteira no error boundary — o usuário via só um digest no lugar da tabela.
-  // Uma célula com "—" é melhor do que perder a tela por um timestamp ausente.
+  // inteira no error boundary — o usuário via só um digest no lugar da tabela. …
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return formatDistanceToNow(d, { addSuffix: true, locale: locale });
 }
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function IncidentsTableSkeleton() {
   const t = useT();
@@ -110,9 +105,7 @@ export function IncidentsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface IncidentsTableProps {
   data: AdminIncidentRow[];

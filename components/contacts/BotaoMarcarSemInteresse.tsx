@@ -18,12 +18,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * "MARCAR SEM INTERESSE" (decisão D3) — o mesmo gesto na ficha do contato e no painel
- * da conversa, num componente só, para o texto da confirmação nunca divergir entre os
- * dois lugares.
- *
- * Quem chama decide SE o botão aparece (papel, suporte somente leitura, contato
- * anonimizado, recusa já registrada): este componente só desenha e confirma. A
- * confirmação existe porque só um administrador desfaz (aba LGPD).
+ * da conversa, num componente só, para o texto da confirmação nunca divergir entre os …
  */
 export function BotaoMarcarSemInteresse({
   contactId,

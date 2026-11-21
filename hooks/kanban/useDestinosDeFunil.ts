@@ -19,17 +19,7 @@ export interface DestinoDeFunil {
   stages: EtapaDeDestino[];
 }
 
-/**
- * As etapas que podem RECEBER o negócio — nem ganho, nem perda.
- *
- * É a MESMA régua de `escolheEtapaDeDestino` (`lib/leads/clonar-para-funil`), que
- * continua sendo quem decide no POST: aqui ela existe para o seletor não
- * oferecer uma escolha que o servidor vai recusar com 422
- * (`stage_destino_terminal`). Arquivo e ordem vêm resolvidos do servidor (o
- * `GET` já filtra `is_archived` e ordena por `position`); a ordenação numérica
- * fica porque a primeira aberta é o PADRÃO — o que o servidor escolhe quando
- * ninguém mexe no campo — e `position` pode chegar como string.
- */
+/** As etapas que podem RECEBER o negócio — nem ganho, nem perda. */
 export function etapasAbertasDoDestino(
   destino: DestinoDeFunil | null | undefined,
 ): EtapaDeDestino[] {
@@ -41,13 +31,7 @@ export function etapasAbertasDoDestino(
 
 /**
  * Para onde este lead pode ir — `GET /api/v1/leads/[id]/clone`
- * (`pipeline.move_card`, agent+). Só busca quando o diálogo está aberto
- * (`enabled`): não há razão para carregar a lista de funis a cada render do
- * menu do card.
- *
- * O corpo traz funil e ETAPAS na mesma resposta porque a rota de etapas
- * (`/api/v1/pipelines/:id/stages`) é `manager`+ e quem leva o card é `agent` —
- * buscar por lá daria seletor de etapa vazio para o vendedor.
+ * (`pipeline.move_card`, agent+).
  */
 export function useDestinosDeFunil(leadId: string, enabled: boolean) {
   return useQuery({

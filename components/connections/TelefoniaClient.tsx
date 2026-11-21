@@ -63,11 +63,7 @@ const ROUTING_LABELS: Record<RoutingMode, string> = {
 
 /**
  * Cadastro de números de voz (DID) da organização — a contraparte de
- * ConnectionsClient (QR) e CanalOficialClient (Meta), mesmo padrão: uma lista
- * do que já existe + um diálogo pra adicionar. O troncal SIP (host/usuário/
- * senha do provedor) NÃO aparece aqui — é infraestrutura compartilhada da
- * plataforma, configurada uma vez só; a organização escolhe apenas o número,
- * o modo de atendimento e qual agente de voz atende.
+ * ConnectionsClient (QR) e CanalOficialClient (Meta), mesmo padrão:
  */
 export function TelefoniaClient() {
   const t = useT();

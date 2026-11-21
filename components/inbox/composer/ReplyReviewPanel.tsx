@@ -21,9 +21,7 @@ export function ReplyReviewPanel({
     qc = useQueryClient(),
     key = chaveDosRascunhos(conversationId);
   // A MESMA consulta que o `Composer` usa para decidir se este bloco existe
-  // (issue #3027): uma chave, um cache, dois leitores. Antes dele montar o bloco
-  // só quando há sugestão, `drafts[0]` era escolhido aqui — o critério não mudou,
-  // mudou só quem pergunta.
+  // (issue #3027): uma chave, um cache, dois leitores.
   const { sugestao: draft } = useRascunhoAssistido(conversationId);
   const [edits, setEdits] = useState<Record<string, string>>({}),
     [feedback, setFeedback] = useState(""),
@@ -36,10 +34,7 @@ export function ReplyReviewPanel({
   // conhecido, a frase genérica de sempre continua sendo a verdade.
   const motivo = draft ? motivoDoVeto(draft.error_code) : null;
   // Pendente COM texto e COM código de veto de envio (doc de decisão 234): a
-  // prévia barrou uma versão anterior e a sugestão oferecida veio depois. Só os
-  // vetos de envio têm `causa`; paradas e `unknown_preview_tool` não barram
-  // versão nenhuma. O aviso não diz que ESTE texto é a reescrita: o rascunho
-  // grava só `impediments[0]`, e a barrada pode ter sido outra mensagem.
+  // prévia barrou uma versão anterior e a sugestão oferecida veio depois.
   const barrada = draft?.status === "pending" && draft.original_body?.trim() ? motivo : null;
   async function generate() {
     setNotice(null);
@@ -65,12 +60,6 @@ export function ReplyReviewPanel({
         feedback,
       });
       // A CONFIRMAÇÃO VAI PARA O TOAST (issue #3027).
-      //
-      // Ela nasceu inline, dentro deste bloco, porque quem rejeita costuma pedir
-      // outra sugestão em seguida e a tela esvaziava em silêncio. Só que agora o
-      // bloco INTEIRO sai quando a sugestão é enviada ou descartada — o aviso
-      // inline morreria junto com ele, e o silêncio voltaria. Toast sobrevive à
-      // saída do bloco, e é onde as outras confirmações da tela já moram.
       toast.success(
         action === "approve"
           ? t("Reply approved. Track the send here.")

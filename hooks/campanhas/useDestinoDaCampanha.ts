@@ -2,11 +2,6 @@
 /**
  * As listas que a campanha precisa para dizer ONDE o card nasce e QUEM atende:
  * funis, etapas do funil escolhido, e agentes publicados.
- *
- * Fica junto das campanhas e não em `hooks/pipelines/` porque lá não há leitura:
- * o Kanban carrega funis pelo Server Component, de propósito (a tela é aberta a
- * qualquer papel e a rota exige `manager`). A campanha é manager+ por inteiro,
- * então pode ler pela API sem esse cuidado.
  */
 import { useQuery } from "@tanstack/react-query";
 

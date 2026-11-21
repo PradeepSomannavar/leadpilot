@@ -12,37 +12,7 @@ import type {
 } from "@/app/api/v1/leads/[id]/conversas-e-ligacoes/route";
 import { ChatCircle, Phone } from "@/lib/ui/icons";
 
-/**
- * AS CONVERSAS E AS LIGAÇÕES DE TODOS OS NÚMEROS DO CLIENTE (#3669, fatia 1).
- *
- * ─── O defeito que este bloco corrige ───────────────────────────────────────
- *
- * O dossiê mostrava UMA conversa (a mais recente do `crm_leads.contact_id`) e
- * nenhuma lista de ligações. Na venda B2B o cliente tem dono, comprador, gerente
- * e o fixo da loja — cada um num WhatsApp, cada um um contato —, e a vendedora
- * via só o número do card. A conversa do comprador existia, o histórico da
- * ligação para ele existia, e o negócio não os mostrava.
- *
- * ─── Por que aqui, e não dentro do bloco de conversa ────────────────────────
- *
- * O bloco de cima (`ConversaNoDossie`) é o ATALHO: um clique para o inbox, com a
- * prévia da última mensagem. Ele fica como está. Este bloco é a LISTA — o que
- * aconteceu em cada número —, e é seção própria porque responde outra pergunta:
- * "com quem deste cliente eu já falei, e por onde?".
- *
- * ─── Só aparece quando há outra pessoa ──────────────────────────────────────
- *
- * Negócio sem pessoa relacionada não ganha bloco nenhum: quem não usa a lista vê
- * exatamente o que via antes, sem uma seção a mais para dizer "nada aqui". É por
- * isso que a montagem é decidida pelo PAI (que já tem a lista de relacionados em
- * mãos, pelo mesmo hook de `ContatoDoNegocio`), e não por um `if` aqui dentro.
- *
- * ─── Ausência é estado normal ───────────────────────────────────────────────
- *
- * Pessoa relacionada sem conversa e sem ligação existe (o número foi cadastrado
- * ontem). A seção continua de pé com a frase de vazio, em vez de sumir e deixar
- * a vendedora achando que o vínculo não foi salvo.
- */
+/** AS CONVERSAS E AS LIGAÇÕES DE TODOS OS NÚMEROS DO CLIENTE (#3669, fatia 1). */
 export function ConversasDosNumeros({ leadId }: { leadId: string | null }) {
   const t = useT();
   const tag = useTagDeIdioma();

@@ -31,20 +31,17 @@ interface KanbanCardProps {
   isSelected?: boolean;
   /**
    * Há seleção viva no quadro. Só muda a VISIBILIDADE da caixa (que fora disso
-   * aparece no hover/foco): quando o usuário já está selecionando, esconder as
-   * caixas dos outros cards transforma "clicar em mais um" numa caça ao pixel.
+   * aparece no hover/foco):
    */
   isSelecting?: boolean;
   /**
    * Contador de pulsos deste card (evento REMOTO). Muda a cada evento novo — é
-   * a MUDANÇA que remonta o overlay e reinicia a animação; um booleano deixaria
-   * o segundo evento dentro da janela passar despercebido.
+   * a MUDANÇA que remonta o overlay e reinicia a animação;
    */
   pulseCount?: number;
   /**
    * `alterna` = um card entra/sai da seleção. `intervalo` = daqui até a âncora
-   * (shift). Quem resolve o intervalo é a COLUNA, que é a única que conhece a
-   * ordem visível dos cards — o card só relata o gesto.
+   * (shift).
    */
   onSelect?: (leadId: string, gesto: GestoDeSelecao) => void;
   /** Abrir o dossiê. Separado de `onSelect`: são gestos e intenções diferentes. */
@@ -52,44 +49,23 @@ interface KanbanCardProps {
   /** Repassados ao menu de ações ("Mover para…"). */
   etapas?: Stage[];
   onMoverPara?: (lead: Lead, stageId: string) => void;
-  /**
-   * Densidade COMPACTA (issue #3461, item 2): cabe mais contato na mesma tela.
-   *
-   * O que muda é o ORÇAMENTO de altura, não o conteúdo: o título passa de duas
-   * linhas para uma (com o texto inteiro no `title` e no dossiê), os respiros
-   * encolhem e a última mensagem e o bloco de contato saem do card — os dois
-   * continuam inteiros no dossiê (`ConversaNoDossie` e `ContatoDoNegocio`, que
-   * abrem com o mesmo clique). Valor, dono, selo de tarefas, tempo na etapa e a
-   * faixa do agente continuam aqui: são o que se lê de relance para decidir.
-   */
+  /** Densidade COMPACTA (issue #3461, item 2): cabe mais contato na mesma tela. */
   denso?: boolean;
   /**
    * Quadro de funil arquivado (#1298): o card é só leitura. Sem arraste, sem
-   * menu de ações, sem caixa de seleção e sem abrir o dossiê (que tem ações
-   * de escrita próprias).
+   * menu de ações, sem caixa de seleção e sem abrir o dossiê (que tem ações …
    */
   somenteLeitura?: boolean;
 }
 
 function formatValor(cents: number | null, currency: string | null): string | null {
   // A régua do negócio (×100 em qualquer moeda) e o locale da moeda moram em
-  // `formatValorDoNegocio` — a mesma função do total da coluna, para o card e o
-  // topo da coluna nunca escreverem o mesmo dinheiro de dois jeitos.
+  // `formatValorDoNegocio` — a mesma função do total da coluna, para o card e o …
   if (cents == null) return null;
   return formatValorDoNegocio(cents, currency ?? MOEDA_PADRAO, { semCentavos: true });
 }
 
-/**
- * O card do Kanban — orçamento FIXO: 5 elementos, 3 faixas, altura constante.
- *
- * As alturas são reservadas em vez de derivadas do conteúdo: título sempre
- * ocupa 2 linhas, valor sempre ocupa a sua linha (com "—" quando não há valor),
- * e a faixa do agente existe mesmo vazia. É isso que faz o board continuar
- * legível quando score, próxima ação e alerta chegarem — o card não cresce com
- * dados, ele TROCA de estado.
- *
- * Cor só aparece na borda esquerda, e só quando o estado pede (Lei C).
- */
+/** O card do Kanban — orçamento FIXO: 5 elementos, 3 faixas, altura constante. */
 export function KanbanCard({
   card,
   lead,
@@ -109,11 +85,7 @@ export function KanbanCard({
   const value = formatValor(card.valueCents, card.currency);
   /**
    * A MENSALIDADE, ao lado do valor único (fatia 1 da #3602): o card escreve
-   * "R$ 3.000 + R$ 500/mês". Os dois números aparecem — nunca a soma, que é
-   * exatamente o que a issue pediu para não fazer — e o negócio de valor único
-   * fica com a linha de sempre (o segundo trecho só existe quando há
-   * recorrência). `semCentavos` acompanha o valor único: o card nunca mostrou
-   * centavos, e a linha tem altura fixa.
+   * "R$ 3.000 + R$ 500/mês".
    */
   const recorrente = rotuloDaRecorrencia(
     card.recurringValueCents,
@@ -125,26 +97,7 @@ export function KanbanCard({
   const age = stageAgeLabel(card.hoursInStage, t);
 
   // Clique ABRE o dossiê; ctrl/cmd+clique SELECIONA; shift+clique estende até a
-  // âncora. "Clicar abre" é a convenção mais forte, e seleção múltipla é recurso
-  // de poder, que tolera modificador. O arrasto continua funcionando porque o
-  // dnd distingue clique de arrasto por movimento, não por handler.
-  //
-  // A CAIXA abaixo existe porque modificador não se descobre: até ela, a única
-  // porta para o lote era saber que ctrl+clique fazia algo — e um recurso que
-  // só quem já sabe encontra não é recurso, é folclore.
-  //
-  // ⚠️ UMA função, dois pontos de entrada — e a duplicação que existia aqui
-  // custou o recurso inteiro no alvo mais óbvio. O TÍTULO é um `<button>` com
-  // `stopPropagation()` (ver abaixo), então o clique nele NUNCA chega a este
-  // handler; e o `onClick` do título ignorava os modificadores e abria o dossiê
-  // sempre. Medido pela tela em 2026-09-04, com 6 cards e a âncora no 2º:
-  //
-  //   shift+clique no TÍTULO do 5º  → 1 marcado, 1 diálogo aberto (o dossiê)
-  //   shift+clique no CORPO  do 5º  → 4 marcados, 0 diálogos
-  //
-  // O título é o maior e mais natural alvo do card. Quem lê "Segurando Shift,
-  // um clique seleciona tudo entre o card anterior e o que você clicou" e clica
-  // no card clica no nome dele — e recebia o dossiê.
+  // âncora.
   const decidirClique = (e: {
     shiftKey: boolean;
     metaKey: boolean;
@@ -170,9 +123,7 @@ export function KanbanCard({
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           // O dnd marca o handle como role="button"; com o menu de ações dentro,
-          // isso vira nested-interactive no axe. "group" mantém o foco e o
-          // teclado do dnd (tabIndex e handlers continuam vindo do spread) sem
-          // aninhar dois controles — nada de aria-hidden nem de suprimir regra.
+          // isso vira nested-interactive no axe.
           role="group"
           aria-label={`${t("Deal")}: ${card.title}`}
           onClick={handleClick}
@@ -198,8 +149,7 @@ export function KanbanCard({
               key={pulseCount}
               aria-hidden
               // Observável de propósito: é assim que o teste prova que o
-              // overlay REMONTOU (contador novo) em vez de ter sobrado do
-              // evento anterior — e "sobrou" era exatamente o defeito.
+              // overlay REMONTOU (contador novo) em vez de ter sobrado do …
               data-pulse={pulseCount}
               className="card-pulse pointer-events-none absolute inset-0"
             />
@@ -280,9 +230,7 @@ export function KanbanCard({
                   type="button"
                   onClick={(e) => {
                     // `stopPropagation` continua: sem ele o handler do card
-                    // rodaria de novo e o gesto seria contado duas vezes (um
-                    // ctrl+clique marcaria e desmarcaria no mesmo instante).
-                    // Por isso a DECISÃO tem de ser tomada aqui também.
+                    // rodaria de novo e o gesto seria contado duas vezes (um …
                     e.stopPropagation();
                     decidirClique(e);
                   }}
@@ -336,9 +284,7 @@ export function KanbanCard({
           >
             {state.slot.type === "awaiting" && (
               // A proposta do agente é a ÚNICA linha do card com ação: é o
-              // ponto onde a decisão do humano entra. Sem os botões aqui, o
-              // texto seria só mais um aviso — e a wave existe porque avisar
-              // sem poder decidir é o que já acontecia (o dado ficava no banco).
+              // ponto onde a decisão do humano entra.
               <NextActionSlot
                 label={state.slot.label}
                 leadId={card.id}

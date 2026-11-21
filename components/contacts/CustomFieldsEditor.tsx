@@ -2,14 +2,7 @@
 import { useEffect, useId, useState } from "react";
 /**
  * CustomFieldsEditor — lê `crm_pipelines.settings.fields[]` e renderiza o
- * input certo por tipo. Usado pelo dossiê e pelo painel do inbox, via
- * `LeadFieldsForm`, e pela ficha do contato (`EditContactDialog`) — é o
- * renderizador ÚNICO dos campos personalizados.
- *
- * Por isso o filtro de `mostrar_quando` (issue #2728) mora AQUI: um ponto só
- * cobre os quatro que renderizam, e o dia em que alguém desenhar as
- * definições por conta própria reprova
- * `tests/unit/campo-condicional-nos-pontos-de-renderizacao.test.ts`.
+ * input certo por tipo.
  */
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { exemploDoCampoDeMoeda, lerCampoDeMoeda, semAMoeda, valorDoCampoDeMoeda } from "@/lib/leads/campo-de-moeda";
@@ -55,14 +48,7 @@ export interface CustomFieldDef {
   type: CustomFieldType;
   required?: boolean;
   options?: Array<{ value: string; label: string; aliases?: string[] }>;
-  /**
-   * A condição de exibição (issue #2728) — `lib/schemas/mostrar-quando.ts`.
-   *
-   * Quem decide se o campo aparece é ESTE componente, olhando os valores que
-   * ele mesmo está renderizando. Esconder é filtrar a lista: `value` não é
-   * mexido, então o que já estava gravado continua dentro do estado do editor
-   * e viaja no save — esconder não é limpar.
-   */
+  /** A condição de exibição (issue #2728) — `lib/schemas/mostrar-quando.ts`. */
   mostrar_quando?: MostrarQuando;
   /** O FORMATO do valor (#2730) — ver `lib/leads/padrao-do-campo`. */
   padrao?: string;
@@ -72,10 +58,7 @@ export interface CustomFieldDef {
   allow_new?: boolean;
   /**
    * Só no `searchable_select`: guarda VÁRIOS valores canônicos, em vez de um
-   * (issue #3182). O registro vira uma lista e os escolhidos aparecem como
-   * chips — assim o negócio "forfait" registra o aéreo da consolidadora A junto
-   * do hotel da operadora B, sem o despejo da lista inteira de opções que
-   * tornava o `multiselect` inviável com listas longas.
+   * (issue #3182).
    */
   multiple?: boolean;
 }
@@ -94,27 +77,18 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
   const t = useT();
   const [rascunhosDeMoeda, setRascunhosDeMoeda] = useState<Record<string, string>>({});
   // O rascunho do `searchable_select`: enquanto a pessoa digita, o input mostra
-  // o TEXTO buscado; o valor gravado no lead é o `value` canônico, resolvido no
-  // blur (issue #2521). Sem o rascunho, editar apagaria a opção a cada tecla.
+  // o TEXTO buscado;
   const [rascunhosDeBusca, setRascunhosDeBusca] = useState<Record<string, string>>({});
   // Os campos cujo último blur RECUSOU o texto (fora da lista, sem `allow_new`).
   // Sem o aviso, o input só voltava ao valor anterior e a pessoa não sabia por quê.
   const [recusados, setRecusados] = useState<Record<string, true>>({});
   // A lista aberta do `searchable_select` e a opção destacada nela. Um campo
-  // por vez, porque só um tem o foco. `-1` = nada destacado: sair do campo
-  // sem ter escolhido não grava palpite. Só as SETAS mexem no destaque: o
-  // mouse sobre uma opção é realce visual (`hover:`), não escolha. Quando o
-  // `onMouseEnter` destacava, clicar no campo e sair com Tab gravava a opção
-  // que estava sob o ponteiro parado (prova pela tela, 17/10). Pela mesma
-  // razão, Enter com o mouse sobre uma opção e sem seta não grava nada.
+  // por vez, porque só um tem o foco. `-1` = nada destacado:
   const [buscaAberta, setBuscaAberta] = useState<string | null>(null);
   const [destacado, setDestacado] = useState(-1);
   const baseId = useId();
   // A lista é `absolute` e abre para baixo, dentro de containers que rolam
-  // (dossiê, diálogo Editar contato): perto do fim, ela nascia fora da área
-  // visível, e a opção destacada pelas setas também — Enter gravava o que não
-  // se via. Traz a lista à vista ao abrir e a cada tecla, e a opção destacada
-  // quando ela muda. `nearest` não mexe em nada que já está visível.
+  // (dossiê, diálogo Editar contato):
   useEffect(() => {
     if (buscaAberta === null) return;
     const lista = document.getElementById(`${baseId}-${buscaAberta}-opcoes`);
@@ -149,13 +123,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
     });
   }
 
-  /**
-   * Os campos que ESTA vez aparecem — o filtro da condição (issue #2728).
-   *
-   * O filtro é sobre a LISTA, nunca sobre `value`: o que já estava gravado
-   * continua dentro do objeto e viaja no save, e o campo volta à tela no
-   * instante em que a condição cumpre. Esconder não é limpar.
-   */
+  /** Os campos que ESTA vez aparecem — o filtro da condição (issue #2728). */
   const visiveis = camposVisiveis(fields, value);
 
   return (
@@ -164,22 +132,8 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
         const v = value[f.key];
         const id = `cf-${f.key}`;
 
-        // ── O PADRÃO DO CAMPO (#2730) ──────────────────────────────────────
-        //
         // A MESMA régua da API (`422`) e da gravação pela IA (erro de ensino),
-        // decidida em `lib/leads/padrao-do-campo`. Sem `padrao` o veredito é
-        // sempre `ok`: o campo livre continua livre e nada abaixo aparece —
-        // a régua nova só enxerga quem a configurou.
-        //
-        // A frase é a DO CAMPO (`mensagem_padrao`), não uma genérica: quem
-        // digita "dois" em "Idades das crianças" vê a instrução do dono do
-        // funil. Só quando não há instrução é que a genérica (ou a de
-        // CONFIGURAÇÃO quebrada, quando o regex nem compila) entra no lugar.
-        //
-        // Ela fica entre o rótulo e o input — o mesmo lugar do padrão GOV.UK,
-        // onde a mensagem de erro pertence ao rótulo e não ao fim do bloco: em
-        // `md:grid-cols-2` um elemento irmão DEPOIS do input cairia na célula
-        // do campo vizinho.
+        // decidida em `lib/leads/padrao-do-campo`.
         const textoDoErro = mensagemDoCampo(f, v, t);
 
         const labelEl = (
@@ -287,32 +241,20 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
               </div>
             );
           // A MÚLTIPLA ESCOLHA (`multiselect`, #2979) usa o MESMO seletor
-          // compacto da lista pesquisável múltipla: busca e chips do que foi
-          // marcado, em vez de uma caixinha por opção — com 20 opções, eram 20
-          // caixinhas empilhadas no dossiê. O registro não muda: continua a
-          // lista dos `value` das opções, e as automações com `contains` sobre
-          // ela seguem casando.
+          // compacto da lista pesquisável múltipla:
           case "multiselect":
           case "searchable_select": {
             // LISTA PESQUISÁVEL (#2521): um input com autocompletar sobre as
-            // opções. Grava o `value` CANÔNICO da opção escolhida ("maceio" →
-            // "maceio-al"), nunca a grafia digitada — é o que faz o filtro e o
-            // relatório de "Maceió" voltarem a bater. `allow_new` deixa passar
-            // um valor novo, aparado, quando o funil o permite.
+            // opções.
             const opcoes = f.options ?? [];
             // O MODO MÚLTIPLO da lista pesquisável (#3182): o registro é uma
-            // LISTA de `value` canônicos e o que já foi escolhido aparece em
-            // CHIPS, um por opção. No valor único o registro continua a string
-            // de sempre, e nada abaixo muda de comportamento. O `multiselect`
-            // é sempre múltiplo.
+            // LISTA de `value` canônicos e o que já foi escolhido aparece em …
             const multiplo = f.type === "multiselect" || f.multiple === true;
             // `allow_new` é chave da lista pesquisável: no `multiselect` só
             // entra o que está nas opções, como nas caixinhas de antes.
             const aceitaNovo = f.type === "searchable_select" && f.allow_new === true;
             // Um valor único já gravado (o campo virou múltiplo depois, ou o
-            // diálogo de campos exigidos gravou uma escolha só) é uma lista de
-            // UM — a mesma leitura de `validarValorPesquisavel`. Sem isso o
-            // valor some da ficha e a próxima escolha o sobrescreve.
+            // diálogo de campos exigidos gravou uma escolha só) é uma lista de …
             const escolhidos = !multiplo
               ? []
               : Array.isArray(v)
@@ -326,8 +268,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
             const rascunho = rascunhosDeBusca[f.key];
             const listaId = `${baseId}-${f.key}-opcoes`;
             // A lista é NOSSA, não um `<datalist>`: o navegador refiltra o
-            // datalist pelo rótulo e leva acento em conta, e "sao paulo" ou
-            // "mcz" não mostravam nada, embora `buscarOpcoes` achasse a opção.
+            // datalist pelo rótulo e leva acento em conta, e "sao paulo" ou …
             const resultados = buscarOpcoes(opcoes, rascunho ?? "");
             const aberta = buscaAberta === f.key && resultados.length > 0;
             const limparRascunho = () =>
@@ -337,8 +278,7 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
               setDestacado(-1);
             };
             // O REGISTRO de uma escolha: no valor único a string; no múltiplo a
-            // lista com o novo item no fim. Escolher de novo uma opção que já
-            // está lá é a MESMA escolha — o chip não duplica.
+            // lista com o novo item no fim.
             const gravar = (valor: string) => {
               if (!multiplo) {
                 set(f.key, valor);
@@ -436,13 +376,8 @@ export function CustomFieldsEditor({ fields, value, onChange, mode, disabled, cl
                         e.preventDefault();
                         setDestacado((i) => Math.max(i - 1, 0));
                       } else if (e.key === "Enter") {
-                        // Com a lista aberta (ou texto ainda não resolvido), o
-                        // Enter é do CAMPO, nunca do formulário: sem o
-                        // preventDefault ele caía na submissão implícita do
-                        // <form> de Editar contato e do dossiê, que salvava o
-                        // valor VELHO e jogava fora o digitado (prova pela
-                        // tela, 17/10). Lista fechada e nada pendente: o Enter
-                        // segue para o formulário, como em qualquer input.
+                        // Com a lista aberta (ou texto ainda não resolvido), o Enter é
+                        // do CAMPO, nunca do formulário:
                         if (!aberta && rascunho === undefined) return;
                         e.preventDefault();
                         const alvo = aberta ? resultados[destacado] : undefined;

@@ -59,8 +59,7 @@ export function useFollowupEnrollment(id: string) {
       return res.data;
     },
     // O dossiê é uma leitura de estado vivo: o motor pode avançar o passo entre
-    // dois olhares. 10s é o compromisso entre não martelar a API e não mostrar
-    // uma foto velha de algo que a pessoa está prestes a alterar.
+    // dois olhares.
     staleTime: 10_000,
   });
 }
@@ -80,15 +79,7 @@ const AVISO: Record<Intervencao, string> = {
   skip: "Step skipped.",
 };
 
-/**
- * As quatro intervenções, uma mutação.
- *
- * Elas diferem só na URL e no corpo; o que precisa ser igual — invalidar o
- * dossiê E a fila, avisar quem clicou, mostrar o erro do servidor em vez de um
- * genérico — é o que erra quando se escreve quatro vezes. O `showApiError` é o
- * que faz o 409 do motor ocupado chegar como frase ("tente de novo em alguns
- * instantes") em vez de sumir.
- */
+/** As quatro intervenções, uma mutação. */
 export function useIntervirNoFollowup() {
   const t = useT();
   const qc = useQueryClient();

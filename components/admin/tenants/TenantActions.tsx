@@ -9,24 +9,18 @@ import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantActionsProps {
   organization: TenantOrganization;
   counts: TenantCounts;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 /**
  * O ciclo de vida do tenant, na ordem em que ele acontece: editar → suspender
- * ⇄ reativar → excluir. Excluir só existe para o tenant JÁ SUSPENSO — a
- * suspensão é a primeira metade da decisão (reversível) e deixa o tenant parado
- * antes de sumir; o servidor recusa a exclusão de um tenant ativo do mesmo jeito.
+ * ⇄ reativar → excluir.
  */
 export function TenantActions({ organization, counts }: TenantActionsProps) {
   const t = useT();

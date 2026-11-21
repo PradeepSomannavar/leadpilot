@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * OS DOIS RANKINGS DE NEGÓCIOS GANHOS, dentro da tela de Faturamento (#4280).
- *
- * Etiquetas que mais vendem e clientes que mais compram, apresentados como a
- * rota os devolve — nada é recalculado aqui. Componentes do PR #4295 de
- * @webtecnica; o que mudou foi o lugar (decisão do dono, doc 306):
- *
- *   - NÃO há seletor de período: `de`/`ate` chegam da tela de Faturamento. Um
- *     segundo seletor seria dois meses diferentes na mesma página.
- *   - NÃO há cartão de "faturamento do período": o número que vale é o da tela.
- *     Estes rankings somam NEGÓCIOS GANHOS; os números acima somam comandas e
- *     lançamentos. A frase sob o título diz isso, para ninguém tentar bater um
- *     com o outro.
- *
- * SÓ LEITURA: nenhum botão. Período sem negócio ganho NÃO vira tabela de zeros —
- * a rota devolve `sem_dados` e o bloco diz "nenhum negócio ganho no período".
- */
+/** OS DOIS RANKINGS DE NEGÓCIOS GANHOS, dentro da tela de Faturamento (#4280). */
 import type { ReactNode } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

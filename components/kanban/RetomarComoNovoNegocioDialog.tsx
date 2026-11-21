@@ -27,17 +27,6 @@ interface RetomarComoNovoNegocioDialogProps {
 /**
  * "Retomar como novo negócio" — a TELA que o 409 `reabertura_cria_novo`
  * aponta (issue #1538).
- *
- * Num funil `settings.reabertura = "novo_negocio"` o arrasto de um card
- * encerrado não reabre o registro; este diálogo chama
- * `POST /api/v1/leads/{id}/retomar`, que cria a nova tentativa com o mesmo
- * contato (campos e tags copiados conforme `settings.reabertura_campos`), com
- * `source = "retomada"` e `retomado_de_lead_id` apontando para o original —
- * que NÃO é tocado: status, motivo e linha do tempo dele ficam intactos.
- *
- * O board é invalidado pelo próprio `useMoveCard` no `onSettled` do arrasto;
- * aqui só de novo depois do 201, porque a criação acontece DEPOIS daquela
- * rodada de invalidação.
  */
 export function RetomarComoNovoNegocioDialog({
   open,

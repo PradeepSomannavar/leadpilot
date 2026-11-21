@@ -6,8 +6,7 @@ import { apiClient } from "@/lib/api/client";
 
 /**
  * "Não tem interesse" pela ficha (decisão D3): grava a recusa de marketing e encerra o
- * negócio aberto da prospecção. Invalida o contato (o selo e a aba LGPD leem
- * `consent`) e os negócios (o card foi para Perdido).
+ * negócio aberto da prospecção.
  */
 export function useMarcarSemInteresse(id: string) {
   const qc = useQueryClient();

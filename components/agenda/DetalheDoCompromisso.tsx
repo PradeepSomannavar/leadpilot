@@ -20,9 +20,7 @@ type Detalhe = {
   description: string | null;
   /**
    * A anotação INTERNA do compromisso — o resumo que o assistente grava ao
-   * marcar. Distinta de `description`, que é a observação publicável e sobe
-   * para o calendário do cliente; esta fica no CRM, e é o que quem vai atender
-   * precisa ler. A coluna era gravada e não aparecia em tela nenhuma.
+   * marcar.
    */
   notes: string | null;
   location_kind: string | null;

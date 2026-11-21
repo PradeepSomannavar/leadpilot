@@ -20,19 +20,7 @@ interface Props {
   aberto: boolean;
 }
 
-/**
- * A seção "Tarefas" do dossiê: o que ficou combinado PARA ESTE negócio.
- *
- * A tabela, a rota e a lista já existiam (`crm_tasks`, `/api/v1/tasks`, tela de
- * Tarefas), e a tarefa já sabia ser presa a um negócio (`lead_id`) — mas a única
- * porta de criação era a tela de Tarefas, que não pergunta de qual negócio a
- * tarefa é. Na prática toda tarefa nascia avulsa, e as presas a um negócio só
- * vinham de automação. Aqui a tarefa nasce de dentro do card, já presa a ele.
- *
- * Nada de componente novo para a linha nem para o formulário: são OS MESMOS da
- * tela de Tarefas, para a régua de prazo, a confirmação de apagar e a regra de
- * reabrir (#2549) não divergirem entre os dois lugares.
- */
+/** A seção "Tarefas" do dossiê: o que ficou combinado PARA ESTE negócio. */
 export function TarefasDoNegocio({ leadId, contactId, podeEditar, aberto }: Props) {
   const t = useT();
   const usuario = useUser();

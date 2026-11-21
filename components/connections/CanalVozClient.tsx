@@ -13,19 +13,6 @@ import { useT } from "@/hooks/i18n/useT";
 /**
  * Parear a chamada de voz WhatsApp (WaCalls) — spec §5.1/§4.2 de
  * docs/specs/18-spec-voice-calls-wacalls.md.
- *
- * ─── Por que o QR chega por SSE e não por polling de imagem ─────────────────
- * O canal por QR (`ConnectionsClient`) recarrega uma tag `<img>` a cada 15s
- * porque o transporte de mensagens serve o QR do momento em uma rota própria. O WaCalls não tem
- * essa rota: ele EMPURRA o QR pela stream de eventos, uma vez, quando muda.
- * Por isso esta tela abre um `EventSource` só durante o pareamento — nunca em
- * repouso — e fecha assim que "pareado" chega ou o operador sai da tela.
- *
- * ─── Segundo dispositivo, risco aceito ───────────────────────────────────────
- * Este QR pareia um SEGUNDO aparelho vinculado ao MESMO WhatsApp Business já
- * conectado (decisão de produto §1.2 da spec — risco de banimento aceito,
- * opt-in por org). O aviso fica na tela porque quem escaneia precisa saber
- * disso antes de decidir.
  */
 interface Estado {
   configured: boolean;
@@ -42,9 +29,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
   const t = useT();
   const [estado, setEstado] = useState<Estado | null>(null);
   // A escolha da ORGANIZAÇÃO, que é outra pergunta que `paired`. Ler aqui é o
-  // que evita o pior desfecho: a tela oferecer "Conectar", a pessoa escanear o
-  // QR com o celular na mão, e só então descobrir que faltava ligar noutra
-  // tela. Fazer alguém agir para descobrir que não podia é pior que dizer antes.
+  // que evita o pior desfecho:
   const [vozLigada, setVozLigada] = useState<boolean | null>(null);
   const [pareando, setPareando] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -62,9 +47,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
       setVozLigada(o.data.ligada);
     } catch {
       // `null` = não deu para saber. O aviso abaixo só aparece com `false`
-      // EXPLÍCITO: esconder o botão porque uma leitura falhou tiraria o caminho
-      // de quem está com tudo certo. Falha ABERTA na informação; quem fecha a
-      // ação é a rota, que checa de novo no servidor.
+      // EXPLÍCITO:
       setVozLigada(null);
     }
   };
@@ -78,12 +61,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
     setPareando(true);
     setQrDataUrl(null);
     try {
-      // A stream tem que estar ABERTA antes de disparar o pareamento: o
-      // WaCalls emite o QR no INSTANTE em que a sessão é criada (whatsmeow
-      // gera na hora), não em resposta a quem está ouvindo. O relay não exige
-      // sessão para abrir — ele reconhece a nossa pelo nome quando ela nasce
-      // (`lib/wacalls/nome-da-sessao.ts`), então não há mais passo de
-      // "preparar" antes: o POST único cria a sessão e o QR chega por aqui.
+      // A stream tem que estar ABERTA antes de disparar o pareamento:
       let pareamentoDisparado = false;
       const es = new EventSource("/api/v1/voice/events");
       esRef.current = es;
@@ -98,8 +76,7 @@ export function CanalVozClient({ wacallsConfigured }: { wacallsConfigured: boole
           setQrDataUrl(null);
           toast.error(errMsg(err, "Pairing couldn't be started.", t));
           // Recarrega SEMPRE: o 409 `voice_already_paired` é justamente o caso
-          // em que a rota acabou de corrigir o banco (o WaCalls já estava
-          // pareado), e sem reler a tela seguia "Não pareado" com o botão.
+          // em que a rota acabou de corrigir o banco (o WaCalls já estava …
           void carregar();
         });
       };

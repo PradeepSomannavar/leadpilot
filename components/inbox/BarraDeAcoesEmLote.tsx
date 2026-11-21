@@ -47,22 +47,7 @@ interface Props {
   onLimpar: () => void;
 }
 
-/**
- * A barra de ações do lote da Inbox (#2484, fatia F1).
- *
- * Ela SÓ EXISTE com seleção: `quantidade === 0` devolve `null`. Uma barra
- * permanente ocuparia a única linha estreita da lista ensinando o olho a
- * ignorá-la — e é justamente a área onde moram as ações de risco.
- *
- * Fechar e Marcar como lida ficam na frente: são os dois gestos do relato da
- * issue ("fechar e abrir toda hora está complicado"). Arquivar, Pausar IA,
- * Devolver ao automático e Transferir para… moram no "Mais ações" — a coluna
- * da lista tem ~380px, e sete botões lado a lado não caberiam sem quebrar o
- * layout na largura mais apertada.
- *
- * A organização NÃO passa por aqui: a rota de lote lê a org da sessão. Esta
- * barra só escolhe a ação e os ids já marcados.
- */
+/** A barra de ações do lote da Inbox (#2484, fatia F1). */
 export function BarraDeAcoesEmLote({
   quantidade,
   pendente,

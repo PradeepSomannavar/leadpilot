@@ -17,9 +17,7 @@ import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { TenantRowActions } from "./TenantRowActions";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Status badge
-// ---------------------------------------------------------------------------
 
 const STATUS_VARIANTS: Record<
   string,
@@ -55,9 +53,7 @@ function StatusBadge({
   );
 }
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "—";
@@ -83,9 +79,7 @@ function shortCnpj(cnpj: string | null): string {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/...`;
 }
 
-// ---------------------------------------------------------------------------
 // Loading skeleton
-// ---------------------------------------------------------------------------
 
 export function TenantsTableSkeleton() {
   const t = useT();
@@ -117,9 +111,7 @@ export function TenantsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Main component
-// ---------------------------------------------------------------------------
 
 interface TenantsTableProps {
   data: AdminTenantRow[];

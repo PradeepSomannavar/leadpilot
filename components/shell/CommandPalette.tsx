@@ -6,17 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { NAV_GROUPS, searchable } from "@/lib/navigation/registry";
 import { PaletaDeDestinos } from "@/components/shell/PaletaDeDestinos";
 
-/**
- * Paleta de navegação (⌘K) do APP DO TENANT.
- *
- * A UI, o filtro e o teclado moram em `PaletaDeDestinos` desde que o painel do
- * administrador passou a precisar da mesma busca. O que sobra aqui é só a
- * FONTE deste lado: `searchable(...)`, que filtra o registro de
- * `lib/navigation/registry.ts` pelo que este usuário/empresa pode ver.
- *
- * v1 busca só NAVEGAÇÃO — os destinos do registro. Contato, conversa e lead têm
- * outra fonte de dados e são outra feature.
- */
+/** Paleta de navegação (⌘K) do APP DO TENANT. */
 export function CommandPalette({
   open,
   onOpenChange,

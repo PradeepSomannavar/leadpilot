@@ -52,19 +52,7 @@ const TITULO_DO_AVISO: Record<AvisoDeNegocio, string> = {
 export function useCrmAlerts(): void {
   const orgId = useActiveOrg()?.orgId ?? null;
   const user = useUser();
-  /**
-   * ⚠️ O HISTÓRICO VEM DAQUI, NÃO DO `old` DO REALTIME (issue #3040).
-   *
-   * Sem `REPLICA IDENTITY FULL` o UPDATE chega com `old = { id }` e só isso:
-   * comparar com ele dizia que TODO evento mudou o responsável, e cada resposta
-   * do vendedor (o `#2958` carimba `last_activity_at`) virava um "Lead atribuído
-   * a você". O último estado visto por negócio mora no cliente — a decisão
-   * inteira está em `./aviso-de-negocio.ts`, com o porquê.
-   *
-   * A memória só se alimenta do próprio canal, então o PRIMEIRO evento que a
-   * aba vê de um negócio chega sem histórico — e aí quem responde é o BANCO
-   * (`avisosDoBanco`, issue #3224), consultado uma vez por negócio.
-   */
+  /** ⚠️ O HISTÓRICO VEM DAQUI, NÃO DO `old` DO REALTIME (issue #3040). */
   const memorias = useRef(new Map<string, { estado: EstadoVisto; vigenciaDoDono: symbol }>());
   const contexto = useRef({ orgId, userId: user.id, ativo: false });
   useEffect(() => {
@@ -73,9 +61,7 @@ export function useCrmAlerts(): void {
     const geracao = { orgId, userId: user.id, ativo: orgId !== null };
     contexto.current = geracao;
     memorias.current.clear();
-    // A marca "mencionado" da lista (#2372) é do par org+pessoa: a conversa da
-    // organização anterior não existe na lista desta, e a menção de outro
-    // atendente não é minha. Mesmo escopo do canal e do histórico acima.
+    // A marca "mencionado" da lista (#2372) é do par org+pessoa:
     limparMencoesDaLista();
     return () => { geracao.ativo = false; };
   }, [orgId, user.id]);
@@ -83,11 +69,6 @@ export function useCrmAlerts(): void {
   /**
    * Entrega os avisos de um evento — o único ponto que chama `entregarAviso`
    * aqui, vindo da memória ou do banco.
-   *
-   * Um aviso por (tipo, negócio): a memória só avisa em transição de estado, e
-   * o banco só avisa o evento da MESMA transação do UPDATE — o mesmo evento
-   * nunca percorre os dois caminhos (quem tem histórico não consulta, quem não
-   * tem não tem transição na memória), então não há aviso dobrado (#3224).
    */
   const entregar = useCallback(
     (leadId: string, avisos: AvisoDeNegocio[], titulo: string, pipelineId: string | null) => {
@@ -116,10 +97,7 @@ export function useCrmAlerts(): void {
       const leadId = str(novo.id);
       if (!leadId) return;
 
-      // O que já sabíamos deste negócio: a memória do próprio cliente; na falta
-      // dela, o `old` — e só quando ele de fato carrega os campos (instalação
-      // com REPLICA IDENTITY FULL). Sem nenhum dos dois o histórico é
-      // desconhecido, e aí a decisão sai do banco (logo abaixo, #3224).
+      // O que já sabíamos deste negócio: a memória do próprio cliente;
       const memoria = memorias.current.get(leadId);
       const anterior = memoria?.estado ?? estadoDoAntigo(antigo);
       const estado = estadoDoNovo(novo);
@@ -139,13 +117,8 @@ export function useCrmAlerts(): void {
         return;
       }
 
-      // ── #3224: sem histórico conhecido, a sessão não tem como dizer que
       // mudou. Pergunta ao banco UMA vez por negócio: o gatilho gravou
-      // lead.assigned / lead.won / lead.lost comparando OLD e NEW na própria
-      // transação, e `avisosDoBanco` casa o evento com o `updated_at` deste
-      // UPDATE. Sem transação legível, sem consulta; dono que não sou eu, sem
-      // consulta; resposta do vendedor sem evento na transação, silêncio — a
-      // #3040 não volta.
+      // lead.assigned / lead.won / lead.lost comparando OLD e NEW na própria …
       if (anterior !== null || !carimbo || !orgId) return;
       if (estado.owner_user_id !== user.id) return;
       void buscaEventosDoNegocio(leadId).then((eventos) => {
@@ -186,9 +159,7 @@ export function useCrmAlerts(): void {
       }
       const conversationId = str(novo.conversation_id);
       // A lista de conversas é onde a pessoa trabalha: a linha da conversa da
-      // nota fica marcada até ela abrir (#2372). Marca ANTES de entregar, e não
-      // depende de o canal `in_app` estar ligado — quem desligou o toast ainda
-      // precisa achar a conversa.
+      // nota fica marcada até ela abrir (#2372).
       if (conversationId) marcarConversaMencionada(conversationId);
       entregarAviso({
         category: "mention",

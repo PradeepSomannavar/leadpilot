@@ -19,14 +19,7 @@ interface EnrollState {
   secret: string;
 }
 
-/**
- * Three-step MFA enrollment:
- *  1. Intro / start
- *  2. QR scan + 6-digit code verification
- *  3. Recovery codes display + acknowledgement
- *
- * On completion, reloads the page so the parent layout re-evaluates the gate.
- */
+/** Three-step MFA enrollment: 1. */
 export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigatorio" | "escolha" } = {}) {
   const t = useT();
   const [step, setStep] = useState<Step>("intro");

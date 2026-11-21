@@ -5,20 +5,7 @@ import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { apiClient } from "@/lib/api/client";
 import type { FluxoDeEtapa } from "@/lib/followup/fluxos-da-etapa";
 
-/**
- * Leitura e escrita do mapeamento passo-do-agente → etapa-do-funil.
- *
- * ⚠️ DEPOIS DE QUALQUER ERRO, RELÊ. Não há concorrência otimista nesta rota: duas
- * abas editando o mesmo funil terminam em "o último ganha", e o 409 diz
- * literalmente "recarregue a página". Se a tela deixasse o usuário reenviar sem
- * reler, ele estaria mandando um mapa construído sobre um funil que não existe
- * mais — e o segundo envio poderia até passar, gravando por cima de uma decisão
- * que outra pessoa acabou de tomar.
- *
- * O sucesso também substitui o cache pela RESPOSTA DO SERVIDOR (que é uma
- * releitura, não o eco do pedido): se um update parcial deixou o funil diferente
- * do mapa enviado, a tela mostra o que o banco tem.
- */
+/** Leitura e escrita do mapeamento passo-do-agente → etapa-do-funil. */
 
 export interface EtapaDoFunil {
   id: string;
@@ -34,8 +21,7 @@ export interface EtapaDoFunil {
   avisar_na_central?: boolean;
   /**
    * Janela de "esfriando" da etapa, em HORAS (issue #1532). `null` = sem
-   * janela configurada e o radar cai no padrão de 24 h/72 h. `undefined` em
-   * leituras antigas em cache.
+   * janela configurada e o radar cai no padrão de 24 h/72 h.
    */
   expected_duration_hours?: number | null;
   /** Quem mexeu nesta etapa por último (migration 0101). `null` antes dela. */
@@ -43,13 +29,7 @@ export interface EtapaDoFunil {
   last_change_at?: string | null;
   /**
    * #3603 — os fluxos de follow-up cujo gatilho é «entrar nesta etapa»
-   * (`trigger_config.kind='stage_change'`) que passam nas portas do motor que
-   * não dependem do negócio (`lib/followup/fluxos-da-etapa.ts`). O que pede IA
-   * sem agente que o arme vem com `sem_agente: true`.
-   *
-   * `undefined` (leitura antiga em cache, ou a consulta dos fluxos falhou) é
-   * DIFERENTE de `[]` (nenhum fluxo armado): a tela só afirma «nenhum» no
-   * segundo caso, e no primeiro omite a linha.
+   * (`trigger_config.kind='stage_change'`) que passam nas portas do motor que …
    */
   fluxos?: FluxoDeEtapa[];
 }
@@ -64,9 +44,7 @@ export interface EstadoDoMapeamento {
 
 /**
  * A chave desta leitura, exportada porque a tela de ETAPAS escreve sobre o mesmo
- * funil e precisa invalidá-la (`useStages`). Duas literais `["agent-mapping",
- * id]` em arquivos diferentes divergiriam no primeiro ajuste, e o sintoma seria
- * a lista de etapas velha depois de uma edição bem-sucedida.
+ * funil e precisa invalidá-la (`useStages`).
  */
 export const chaveDoFunil = (pipelineId: string) => ["agent-mapping", pipelineId];
 const chave = chaveDoFunil;

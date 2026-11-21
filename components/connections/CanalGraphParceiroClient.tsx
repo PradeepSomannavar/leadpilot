@@ -16,20 +16,7 @@ import { ChannelAiAccess } from "./ChannelAiAccess";
 
 /**
  * Conectar um número pelo parceiro que espelha a Cloud API — recorte do PR
- * #1130, de @vgamkt. Só aparece quando a instalação liga o canal (a aba nem é
- * montada sem isso; ver `ConexoesShell`).
- *
- * A marca vem do servidor (`label`): a tela não pode nomear provider
- * (`lint:channels`), e quem instala reconhece o nome do serviço que contratou.
- *
- * ─── Duas pontas, na ordem em que dá errado ─────────────────────────────────
- *
- * 1. O token: o servidor descobre o número e a conta sozinho e valida antes de
- *    gravar. Com ele o CRM ENVIA.
- * 2. O webhook: a URL daqui vai para o painel do provedor, e o segredo de
- *    assinatura de lá vem para cá. Sem os dois o CRM envia mas NÃO RECEBE — e a
- *    tela diz isso em voz alta, em vez de deixar o operador descobrir pela
- *    resposta do cliente que nunca chegou.
+ * #1130, de @vgamkt.
  */
 
 const ROTA = "/api/v1/channels/graph-partner";

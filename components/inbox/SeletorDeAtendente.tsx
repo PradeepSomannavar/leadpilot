@@ -15,8 +15,7 @@ import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
 /**
  * Filtro "por atendente" do Inbox (gerente para cima). Mora num componente
- * próprio de propósito: a lista de membros é uma consulta, e só quem pode usar o
- * filtro deve pagar por ela — `InboxFilters` o desenha apenas para gerente.
+ * próprio de propósito:
  */
 export function SeletorDeAtendente(props: {
   value: string | undefined;

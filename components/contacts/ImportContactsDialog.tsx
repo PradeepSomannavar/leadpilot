@@ -22,8 +22,7 @@ interface Props {
 
 /**
  * Diálogo de importação de contatos por CSV. O resumo é mostrado NO diálogo
- * (e não só em toast) porque erros por linha são a parte que interessa —
- * fechar sozinho esconderia o que o usuário veio corrigir na planilha.
+ * (e não só em toast) porque erros por linha são a parte que interessa …
  */
 export function ImportContactsDialog({ open, onOpenChange }: Props) {
   const t = useT();

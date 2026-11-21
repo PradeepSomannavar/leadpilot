@@ -19,13 +19,7 @@ export interface ContatoSemEmail {
 
 /**
  * O e-mail que está só na ficha da PESSOA não é um contato: não abre ficha e
- * não recebe mensagem. "Juntar ao contato" grava esse e-mail no contato do
- * telefone dela (PATCH contacts/:id, piso `agent`), e a pessoa fica com um
- * contato só, com os dois (issue #3198).
- *
- * - Um telefone sem e-mail: junta direto nele.
- * - Mais de um: pergunta em qual.
- * - Nenhum: oferece criar o contato com o e-mail (`onCriarContato`).
+ * não recebe mensagem.
  */
 export function JuntarEmailAoContato({
   email,

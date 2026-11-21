@@ -33,15 +33,7 @@ function VisibleAlertsBell() {
   const count = data?.open_count ?? 0;
   /**
    * O sino aparece em TODA tela de `/app`, e o `<Link>` do App Router prefetcharia
-   * `/app/ai/inbox` sozinho na montagem — um render RSC completo (`proxy.ts` +
-   * `loadAuthUser` + as consultas do layout) por tela, para devolver a casca de
-   * uma rota `force-dynamic`. O pedido passa a sair no ponteiro/foco, que chegam
-   * dezenas de milissegundos antes do clique: quem só passa o olho pela tela não
-   * paga nada (#3170, mesmo gancho do menu — `hooks/navigation/prefetchPorIntencao.ts`).
-   *
-   * O CONTADOR continua consultando na montagem de propósito: o número no sino é
-   * o que a pessoa veio ver, e adiá-lo para o ponteiro trocaria um render do
-   * servidor por um sino mudo.
+   * `/app/ai/inbox` sozinho na montagem — um render RSC completo (`proxy.ts` + …
    */
   const intencao = usePrefetchPorIntencao();
 

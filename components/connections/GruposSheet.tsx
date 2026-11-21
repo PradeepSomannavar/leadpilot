@@ -1,23 +1,5 @@
 "use client";
-/**
- * Conexões › Grupos: quais grupos deste número aparecem na inbox. A rota
- * `GET/PUT /api/v1/channel-sessions/[id]/groups` já exige gerente+
- * (`requireRole("manager", ...)`); esta tela só monta atrás desse mesmo botão,
- * que `ConnectionsClient` só mostra dentro de `/app/connections` — página que
- * já barra quem é menos que admin (`app/app/connections/page.tsx`). Não há
- * segunda leitura de papel aqui: seria uma fonte paralela do mesmo dado.
- *
- * Duas chaves por grupo, e por isso o texto do cabeçalho diz as duas: a de
- * CIMA é quem entra na inbox (e mexe no filtro do WhatsApp — por isso a
- * confirmação de volume), a de BAIXO é só a IA passar a responder (#2729), e
- * ela só existe em grupo já LIGADO — em grupo fora da fila não há mensagem
- * nenhuma para a IA responder.
- *
- * Um número pode estar em 100+ grupos: a lista SEMPRE rola dentro do próprio
- * container (`overflow-y-auto` + `min-h-0 flex-1`), nunca a folha inteira —
- * cabeçalho, busca, contador e ações continuam visíveis. Sem isso, grupo além
- * da dobra do viewport era inalcançável.
- */
+/** Conexões › Grupos: quais grupos deste número aparecem na inbox. */
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -40,9 +22,7 @@ interface Grupo {
   presente: boolean;
   /**
    * #2729 — a chave POR GRUPO "Permitir que a IA responda neste grupo".
-   * Opcional de propósito: um servidor que ainda não atualizou não manda a
-   * coluna, e "ausente" é a mesma coisa que desligada (a régua do servidor é
-   * `=== true`, falha fechada).
+   * Opcional de propósito:
    */
   iaResponde?: boolean;
 }
@@ -58,10 +38,7 @@ const AVISO_DE_FAMILIA_AO_LIGAR_TODOS =
 
 /**
  * O PUT sequencial de "Desligar todos"/"Ligar todos" — mesmo loop para os
- * dois, extraído para não duplicar a regra: NUNCA em paralelo (o servidor
- * decide o filtro de grupo do WhatsApp contando linhas `enabled`, e duas
- * escritas concorrentes brigariam por essa contagem), para no primeiro erro.
- * Quem chama decide o `enabled` de destino e observa o progresso.
+ * dois, extraído para não duplicar a regra:
  */
 async function executarPutEmLote(
   channelId: string,
@@ -165,11 +142,7 @@ export function GruposSheet({
 
   /**
    * #2729 — a segunda chave, a da IA. Mesmo PUT da rota de grupos, mas o body
-   * traz `ia_responde` e NUNCA `enabled`: esta chave é preferência local, não
-   * mexe no filtro do WhatsApp (nenhuma confirmação de volume, nenhuma ida ao
-   * transporte). Recusa da rota (409 `grupo_desligado`, o grupo saiu da fila
-   * entre o GET e o clique) mantém a chave como estava e mostra o erro — o
-   * estado novo só entra no local depois do servidor confirmar.
+   * traz `ia_responde` e NUNCA `enabled`:
    */
   async function alternarIa(g: Grupo, iaResponde: boolean) {
     setSalvando(g.chatId);
@@ -193,9 +166,7 @@ export function GruposSheet({
 
   /**
    * Desliga todos os grupos ligados. Sempre recarrega a lista do GET no fim,
-   * sucesso ou não — a mensagem de falha (se houver) é só ARMADA antes do
-   * reload e aplicada DEPOIS, senão o `carregar()` do `finally` (que limpa
-   * `erro` no início) a apagaria antes de qualquer um vê-la.
+   * sucesso ou não — a mensagem de falha (se houver) é só ARMADA antes do …
    */
   async function desligarTodos() {
     const alvos = (grupos ?? []).filter((g) => g.enabled);
@@ -220,10 +191,7 @@ export function GruposSheet({
 
   /**
    * Liga todos os grupos VISÍVEIS (respeitando a busca) que ainda estão
-   * desligados — nunca os já ligados nem os que a busca escondeu. Mesma
-   * regra de `desligarTodos`: sequencial, para no primeiro erro, sempre
-   * recarrega no fim. O aviso de volume (quando nenhum grupo estava ligado
-   * ainda) já foi mostrado na confirmação; não repete durante o loop.
+   * desligados — nunca os já ligados nem os que a busca escondeu.
    */
   async function ligarTodos(alvos: Grupo[]) {
     setConfirmarLigarTodos(null);
@@ -256,8 +224,7 @@ export function GruposSheet({
   }, [grupos, busca, t]);
 
   // "Ligar todos" age sempre sobre os VISÍVEIS (respeitando a busca) que
-  // ainda estão desligados — nunca sobre um já ligado nem sobre um que a
-  // busca escondeu.
+  // ainda estão desligados — nunca sobre um já ligado nem sobre um que a …
   const alvosParaLigar = useMemo(() => filtrados.filter((g) => !g.enabled), [filtrados]);
 
   return (

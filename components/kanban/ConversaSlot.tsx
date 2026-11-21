@@ -10,36 +10,7 @@ import type { Lead } from "@/lib/types/leads";
 import { cn } from "@/lib/utils";
 import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
 
-/**
- * A última mensagem do negócio, com atalho para o inbox.
- *
- * ─── Por que atalho e não um composer aqui dentro ───────────────────────────
- *
- * Responder de dentro do quadro exigiria trazer o composer inteiro — anexos,
- * templates, notas internas, gravação de áudio — para uma segunda tela. Duas
- * cópias do mesmo campo divergem: a correção entra numa e não na outra, e o
- * atendente aprende que "no Kanban não funciona igual". O inbox já é o lugar
- * onde se conversa; o que faltava era chegar nele sem procurar.
- *
- * ─── O que a prévia resolve ─────────────────────────────────────────────────
- *
- * Sem ela o atalho é uma aposta: clicar para descobrir se vale a pena. Com a
- * última mensagem à vista, o vendedor decide olhando o quadro — que é para o
- * que o quadro serve.
- *
- * ─── Ausência é estado normal, não erro ─────────────────────────────────────
- *
- * Negócio criado à mão ou por webhook não tem contato; contato pode não ter
- * conversa. Nesses casos o slot não aparece — e NÃO aparece um "sem mensagens"
- * cinza, que ocuparia a mesma linha em metade dos cards para não dizer nada.
- *
- * ─── Sem conversa, mas com contato: a AÇÃO no lugar da prévia ────────────────
- *
- * O lead do webhook chega com telefone e sem thread (issue #1993). Para ele a
- * linha não some: vira o botão "Abrir conversa", que usa a rota já existente e
- * leva para a Inbox. `conversa === undefined` continua mudo — é "ainda não
- * carregou", e prometer ação sobre um dado que pode existir seria mentir.
- */
+/** A última mensagem do negócio, com atalho para o inbox. */
 export function ConversaSlot({
   conversa,
   contactId,
@@ -54,8 +25,7 @@ export function ConversaSlot({
   if (conversa === undefined) return null;
   if (conversa === null) {
     // A guarda de alvo fica AQUI, antes de montar: montar o botão sem contato
-    // nem telefone desenharia (e custaria router + query client) uma linha que
-    // não tem o que dizer.
+    // nem telefone desenharia (e custaria router + query client) uma linha que …
     return temAlvoParaAbrir(contactId, phone) ? (
       <AbrirConversaDoLead contactId={contactId} phone={phone} />
     ) : null;
@@ -63,17 +33,8 @@ export function ConversaSlot({
 
   const preview = conversa.preview?.trim();
   const temNaoLidas = conversa.unread > 0;
-  // ─── A HORA DA ÚLTIMA MENSAGEM (fatia 1 do #3945) ─────────────────────────
-  //
   // O `last_message_at` já vinha no payload do quadro desde a #1993 e o card o
-  // ignorava: a prévia dizia O QUE a pessoa falou e não QUANDO. "Quero saber o
-  // preço" é a mesma frase hoje e há três semanas, e a diferença entre as duas
-  // é a decisão inteira de quem olha o funil.
-  //
-  // A régua é `horaCurta` — a MESMA da linha da Inbox, extraída para
-  // `lib/i18n/hora-curta.ts`. Duas contas do mesmo "quando" divergiriam no
-  // primeiro ajuste. `title` guarda a data completa: o curto omite de propósito,
-  // esconder não é o mesmo que ser compacto.
+  // ignorava: a prévia dizia O QUE a pessoa falou e não QUANDO.
   const hora = horaCurta(conversa.last_message_at, locale);
   const horaCompleta = dataEHoraCompletas(conversa.last_message_at, locale);
 
@@ -81,8 +42,7 @@ export function ConversaSlot({
     <Link
       href={`/app/inbox?id=${conversa.id}`}
       // O card inteiro é arrastável e clicável (abre o dossiê). Sem parar a
-      // propagação, o clique no atalho também abriria o dossiê por baixo — dois
-      // destinos para um gesto.
+      // propagação, o clique no atalho também abriria o dossiê por baixo — dois …
       onClick={(e: MouseEvent) => e.stopPropagation()}
       onPointerDown={(e: MouseEvent) => e.stopPropagation()}
       className={cn(

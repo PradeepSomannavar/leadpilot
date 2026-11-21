@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { AdminIncidentRow } from "./useAdminIncidents";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface AuditEntry {
   id: string;
@@ -30,9 +28,7 @@ interface DetailResponse {
   data: AdminIncidentDetail;
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminIncident(id: string) {
   return useQuery({

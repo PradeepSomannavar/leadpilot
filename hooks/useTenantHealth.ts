@@ -29,8 +29,7 @@ export function useTenantHealth(id: string) {
   }, [queryClient, id]);
 
   // Pelo hook compartilhado: `.channel()` cru assina como ANÔNIMO (cookie de
-  // sessão httpOnly), recebe "ok" e nunca entrega evento. A correção mora em
-  // `useRealtimeChannel`, que chama `setAuth` antes do `subscribe`.
+  // sessão httpOnly), recebe "ok" e nunca entrega evento.
   useRealtimeChannel({
     name: id ? `tenant-health-${id}` : "tenant-health-disabled",
     broadcast: { event: "*" },

@@ -16,35 +16,6 @@ import { cn } from "@/lib/utils";
 /**
  * O que a barra OCUPA no rodapé, para a casca descontar (contrato em
  * `lib/ui/rodape-ocupado.tsx`, issue #1305).
- *
- * `distancia: 0` porque ela encosta na borda de baixo — é barra de abas, não
- * painel flutuante.
- *
- * ─── `altura: 0` é deliberado, e contraria o uso normal do contrato ─────────
- *
- * O contrato pede um PISO em `altura` — a conta do próprio CSS da peça, para a
- * reserva valer antes de o navegador medir a caixa. Para esta peça, piso é
- * defeito.
- *
- * Esta barra existe em toda largura e quem a esconde acima de `md` é CSS
- * (`md:hidden`), não condição de render. Então no laptop ela está no DOM com
- * `display: none` — e `ocupacaoDaPeca` é `distancia + max(altura, medida)`: com
- * `altura: 56`, o `<main>` do desktop perderia 56px de rodapé por uma barra que
- * não está na tela. O Inbox e o quadro do funil, que leem a mesma variável para
- * calcular a própria altura, encolheriam junto.
- *
- * Com zero, quem decide é só a medição: `getBoundingClientRect()` devolve altura
- * 0 para elemento `display: none`, e o hook grava esse zero — porque a peça saiu
- * de vista (ver `saiuDeVista` em `lib/ui/rodape-ocupado.tsx`, #3061) —, então no
- * desktop a reserva fica em 0 e nada encolhe; no celular ela passa a valer o que
- * a barra mede de verdade, incluindo a área segura do iOS, que nenhuma constante
- * aqui saberia prever. E vale nas DUAS direções: quem estreita e volta a alargar
- * a mesma janela (giro do celular, painel do navegador, modo responsivo) não
- * fica com a última medida presa.
- *
- * O custo é um quadro: na primeira pintura do celular a reserva ainda é 0, e o
- * `ResizeObserver` a corrige em seguida. Trocado por reservar espaço errado em
- * toda tela grande, é barato.
  */
 export const BARRA_INFERIOR: PecaDoRodape = {
   dono: "components/shell/BarraInferior.tsx",
@@ -52,22 +23,7 @@ export const BARRA_INFERIOR: PecaDoRodape = {
   altura: 0,
 };
 
-/**
- * A ordem de preferência das abas — e por que ela é uma lista, não um filtro.
- *
- * Barra de abas de celular cabe quatro destinos mais o "Mais". Quais quatro não
- * é derivável do catálogo: `sidebar: true` marca 21 destinos como "uso diário",
- * o que é verdade no laptop e não resolve a escolha aqui. Então a preferência é
- * declarada, e o primeiro que a organização PUDER ver ganha a vaga.
- *
- * A escolha segue quem usa o produto no celular: alguém atendendo fora da mesa.
- * Inbox é a conversa; Funis é onde o negócio anda; Agenda é o compromisso de
- * hoje; Desempenho é o número que se confere no caminho. A lista tem sobra
- * depois dessas quatro porque toda uma dessas portas pode estar fechada — o
- * plano da empresa pode não incluir Análise, a organização pode não ter ligado
- * a Agenda —, e uma barra com um buraco no meio é pior que uma barra com outra
- * aba. Contatos e Casos entram nessa ordem como reserva.
- */
+/** A ordem de preferência das abas — e por que ela é uma lista, não um filtro. */
 const PREFERIDAS = [
   "/app/inbox",
   "/app/kanban",
@@ -79,28 +35,7 @@ const PREFERIDAS = [
 
 const VAGAS = 4;
 
-/**
- * Barra de abas do rodapé no celular.
- *
- * ─── Por que ela existe ─────────────────────────────────────────────────────
- *
- * Até aqui a única navegação do celular era o hambúrguer: dois toques e uma
- * gaveta por cima da tela para trocar de seção. É o padrão de site. Barra de
- * abas fixa é o padrão de app — um toque, destino sempre visível, e a pessoa
- * sabe onde está sem abrir nada. É a mudança que mais aproxima o produto de
- * parecer nativo no celular.
- *
- * ─── O que ela NÃO decide ───────────────────────────────────────────────────
- *
- * Nada sobre permissão. As abas saem de `sidebarGroups()`, a MESMA função que
- * desenha o sidebar e a gaveta, com os mesmos argumentos — papel, módulos
- * ligados, capacidades da organização e áreas do plano. Uma porta que o sidebar
- * não mostraria não aparece aqui, e não há uma segunda régua para divergir.
- *
- * `areas_disponiveis` vai CRU, sem `?? []`, pelo mesmo motivo documentado no
- * `SidebarContent`: ausente quer dizer "não filtra por área", e um `?? []`
- * esconderia Análise e Agente de IA de uma vez.
- */
+/** Barra de abas do rodapé no celular. */
 export function BarraInferior() {
   // Mesma régua da barra lateral (#3170): as cinco abas não prefetcham sozinhas,
   // só quando o dedo/ponteiro chega nelas.
@@ -126,8 +61,7 @@ export function BarraInferior() {
     .slice(0, VAGAS);
 
   // Sem nenhuma aba não há barra: um rodapé com só o "Mais" ocuparia altura da
-  // tela para repetir o hambúrguer que já está na barra de cima. Acontece com
-  // papel `viewer` numa instalação com quase tudo desligado.
+  // tela para repetir o hambúrguer que já está na barra de cima.
   if (abas.length === 0) return null;
 
   return (
@@ -135,33 +69,22 @@ export function BarraInferior() {
       ref={ancora}
       aria-label={t("Quick navigation")}
       // Âncora de medição para `tests/e2e/celular-cabe-na-tela.spec.ts`, no
-      // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil`,
-      // `data-etapa-do-quadro`). Procurar a barra pelo `aria-label` quebraria a
-      // spec no espanhol, que é idioma de produção aqui.
+      // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil` …
       data-barra-inferior
       // A distância até o fundo vem do contrato, não de um `bottom-0` escrito
       // aqui: é o mesmo número que a casca desconta (issue #1305).
       style={{ bottom: BARRA_INFERIOR.distancia }}
       /*
-        `pb-[env(safe-area-inset-bottom)]`: a barra encosta na borda de baixo, e
-        no iOS em tela cheia os últimos ~34px dali são do indicador de home. Sem
-        esta linha os rótulos ficariam por baixo dele — e é esta barra, de todas
-        as peças do produto, a que mais obviamente precisa disso, porque ela
-        mora exatamente onde o indicador mora.
-
-        `md:hidden` é o mesmo corte que a casca usa para trocar o sidebar pela
-        gaveta (`hidden md:block` no `AppShell`): acima de 768px a barra lateral
-        já está na tela e uma segunda navegação seria redundante.
-      */
+       * `pb-[env(safe-area-inset-bottom)]`: a barra encosta na borda de baixo, e
+       * no iOS em tela cheia os últimos ~34px dali são do indicador de home.
+       */
       className="ds-surge fixed inset-x-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur md:hidden"
     >
       <ul className="flex items-stretch justify-around py-1">
         {abas.map((aba) => {
           const Icone = aba.icon;
           // `startsWith` e não igualdade: em `/app/inbox/[id]` a aba Inbox
-          // continua sendo onde a pessoa está. A igualdade deixaria a barra
-          // inteira apagada justamente na tela de conversa, que é onde se passa
-          // mais tempo no celular.
+          // continua sendo onde a pessoa está.
           const aqui = pathname === aba.href || pathname.startsWith(`${aba.href}/`);
           return (
             <li key={aba.href} className="flex min-w-0 flex-1">

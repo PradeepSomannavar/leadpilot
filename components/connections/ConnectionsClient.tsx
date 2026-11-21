@@ -65,13 +65,7 @@ import { DefeitoDoNumero, numeroComDefeito } from "./DefeitoDoNumero";
 
 type Variant = "success" | "warning" | "error" | "neutral";
 
-/**
- * O vocabulário saiu daqui para `lib/channels/estado.ts`, sem mudar uma palavra:
- * esta era a tradução mais completa do produto (cobre os cinco valores do CHECK)
- * e virou a fonte única. O que MUDOU foi o fallback — ele devolvia
- * `{ label: status }`, ou seja, o enum cru na tela no dia em que aparecesse um
- * estado fora da lista.
- */
+/** O vocabulário saiu daqui para `lib/channels/estado.ts`, sem mudar uma palavra: */
 function statusInfo(
   status: string,
   t: (texto: string) => string,
@@ -86,21 +80,7 @@ function errMsg(err: unknown, fallback: string, t: (texto: string) => string): s
 
 /**
  * "Este canal VIVE no serviço de WhatsApp?" — perguntado pelo nome da sessão,
- * que é o que as rotas de sessão de fato param, deslogam e apagam; a tela não
- * precisa conhecer provider nenhum.
- *
- * Duas perguntas da tela se respondem por aqui, e as duas na mesma direção:
- * excluir precisa do serviço no ar (a rota desloga o aparelho antes) e
- * RECONECTAR só existe para quem tem sessão a reiniciar. O canal oficial não tem
- * nenhuma das duas — a rota de reconectar o recusa com 422 —, então oferecer o
- * botão seria prometer uma ação que a API já sabe que não vai fazer.
- *
- * O lado que importa é garantido pelo schema: `channel_sessions_provider_ref_check`
- * exige nome de sessão em toda linha pareada por QR, então nenhuma delas escapa
- * da guarda. O canal oficial nasce sem esse nome (nada no código o grava nele) e
- * é revogado por credencial, sem tocar no transporte. Se algum dia uma linha
- * oficial guardar nome de sessão, o efeito é o botão exigir o serviço à toa:
- * restringe demais, nunca promete de menos.
+ * que é o que as rotas de sessão de fato param, deslogam e apagam;
  */
 function dependeDoTransporte(c: ChannelSession): boolean {
   return Boolean(c.waha_session_name);
@@ -108,14 +88,7 @@ function dependeDoTransporte(c: ChannelSession): boolean {
 
 /**
  * "Este número fala pelo canal OFICIAL?" — perguntado pela FONTE das definições
- * do canal, que é o único lugar do repo que diz `oficial` para uma linha de
- * `channel_sessions` sem que a tela precise nomear provider nenhum.
- *
- * ⚠️ `!dependeDoTransporte(c)` responderia outra pergunta — "não tem sessão no
- * transporte" — e a diferença não é acadêmica: um número pareado por QR recém
- * criado, ainda sem nome de sessão, ganharia a etiqueta de oficial. Ali o erro
- * de pecar por excesso só escondia um botão (está escrito acima); aqui ele
- * AFIRMA à pessoa que opera algo falso sobre o número dela.
+ * do canal, que é o único lugar do repo que diz `oficial` para uma linha de …
  */
 function ehCanalOficial(c: ChannelSession): boolean {
   return fonteDeTemplates(c.provider) === "oficial";
@@ -139,25 +112,7 @@ function enumerar(partes: (string | null)[], t: (texto: string) => string): stri
   return uteis.length > 0 ? `${uteis.join(", ")} ${t("and")} ${ultimo}` : ultimo;
 }
 
-/**
- * A conta da ação em lote em frases que o operador lê de uma vez (issue #2387).
- *
- * Exportada para teste porque é a parte que MENTE quando erra: os critérios 1, 2
- * e 5 da issue são asserções sobre ESTA função — "um toast diz quantos mudaram
- * e quantos já estavam", "arquivado fica fora sem virar erro" e "a tela nunca
- * afirma sucesso total com falha preenchida". Um teste que só clicasse no botão
- * provaria que o clique chega ao endpoint, não que a frase é verdadeira.
- *
- * As três contagens saem juntas porque são a mesma operação vista por três
- * ângulos; `falharam` DOMINA a frase: havendo um id que não saiu, não existe
- * toast de sucesso — nem que todos os outros tenham mudado. É por isso que o
- * retorno separa `sucesso` de `erro` em vez de devolver uma string só: quem
- * chama não precisa lembrar dessa regra para não mentir.
- *
- * `arquivados` entra na frase (é canal que ficou de fora, não um erro — o
- * critério 2) e `jaEstavam` também (é a idempotência tornada visível — o
- * critério 3: repetir "Pausar todas" devolve esta linha, não um segundo audit).
- */
+/** A conta da ação em lote em frases que o operador lê de uma vez (issue #2387). */
 export function frasesDoLoteDePausa(
   resultado: ResultadoDoLoteDePausa,
   t: (texto: string) => string = (texto) => texto,
@@ -189,8 +144,7 @@ export function frasesDoLoteDePausa(
 
   if (resultado.falharam.length > 0) {
     // A falha vem com OS IDS: dizer "algo falhou" sem dizer o quê obriga o
-    // operador a conferir canal por canal — que é justamente o trabalho que a
-    // ação em lote existe para evitar.
+    // operador a conferir canal por canal — que é justamente o trabalho que a …
     const falhou =
       `${pausar ? t("We couldn't pause") : t("We couldn't resume")} ` +
       `${contar(resultado.falharam.length, "channel", "channels", t)}: ${resultado.falharam.join(", ")}.`;
@@ -199,8 +153,7 @@ export function frasesDoLoteDePausa(
 
   if (!mudou) return { sucesso: null, erro: null };
   // "Nada mudou" é o desfecho HONESTO da repetição: o lote é idempotente, e
-  // dizer "3 canais pausados" quando nenhum mudou seria o mesmo sucesso falso
-  // que a rota evita ao separar `alterados` de `jaEstavam`.
+  // dizer "3 canais pausados" quando nenhum mudou seria o mesmo sucesso falso …
   const cabeca = resultado.alterados > 0 ? t("Done:") : t("Nothing changed:");
   return { sucesso: `${cabeca} ${mudou}.`, erro: null };
 }
@@ -235,18 +188,14 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   const paraRetomar = list.filter((c) => canalDesativado(c.metadata));
 
   // Mexer nos canais (criar, excluir, reconectar, health check) muda a LISTA de
-  // conexões — e a ficha de Proteção de envio (`pacing-knobs`) é indexada por
-  // ela. Invalidando só a primeira, a ficha ficava velha: o painel abria sem os
-  // dados da conexão recém-criada (ou apontando para a excluída). As duas
-  // listas andam juntas.
+  // conexões — e a ficha de Proteção de envio (`pacing-knobs`) é indexada por …
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["channel-sessions"] });
     void qc.invalidateQueries({ queryKey: ["pacing-knobs"] });
   }, [qc]);
 
   // Health check ao vivo de todos os canais — consulta o WAHA e grava
-  // last_health_check_at. É a verificação de saúde de verdade (o status do DB
-  // pode estar velho se o WAHA caiu sem emitir evento).
+  // last_health_check_at.
   const runHealthCheck = useCallback(
     async (list: ChannelSession[]) => {
       if (!wahaConfigured || list.length === 0) return;
@@ -292,10 +241,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   }, [invalidate, t]);
 
   // Reconexão suave: a maioria das quedas é passageira (rede, container
-  // reiniciado) e a credencial pareada continua boa, então o número volta sem
-  // ninguém pegar o celular. O modo que DESCARTA a credencial custa um
-  // reescaneamento e por isso não é oferecido aqui — ele mora em `forcePair`, na
-  // tela do QR, que só aparece depois que o modo suave falhou.
+  // reiniciado) e a credencial pareada continua boa, então o número volta sem …
   const handleReconnect = useCallback(
     async (c: ChannelSession) => {
       setBusyId(c.id);
@@ -321,8 +267,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   );
 
   // Pausar = canal desativado pelo operador: a entrega é gravada mas não entra
-  // na inbox, não dispara IA e não gera follow-up. Reativar volta tudo sem
-  // reimportar nada. Diferente de excluir: o canal continua listado.
+  // na inbox, não dispara IA e não gera follow-up.
   const handleToggleDisabled = useCallback(
     async (c: ChannelSession) => {
       const desligar = !canalDesativado(c.metadata);
@@ -341,10 +286,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
   );
 
   // Ação em lote (issue #2387): UMA requisição para a lista toda, UM invalidate
-  // para a tela toda e um toast que divulga a conta que a API devolveu —
-  // `alterados`, `jaEstavam` e, quando houver, os ids que não saíram. O caminho
-  // do servidor é o mesmo da rota unitária (RPC `fn_definir_canal_desativado`,
-  // um audit por canal), então o que muda aqui é só o número de cliques.
+  // para a tela toda e um toast que divulga a conta que a API devolveu …
   const [loteOcupado, setLoteOcupado] = useState(false);
   const handleLote = useCallback(
     async (pausar: boolean) => {
@@ -356,9 +298,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
           "/api/v1/channel-sessions/disabled",
           { disabled: pausar, ids: alvo },
         );
-        // `frasesDoLoteDePausa` nunca devolve sucesso com falha preenchida; a
-        // ordem abaixo não é otimização, é a garantia de que não há caminho que
-        // avise "Feito" com um id em `falharam`.
+        // `frasesDoLoteDePausa` nunca devolve sucesso com falha preenchida;
         const frases = frasesDoLoteDePausa(res.data, t);
         if (frases.erro) toast.error(frases.erro);
         else if (frases.sucesso) toast.success(frases.sucesso);
@@ -367,8 +307,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
       } finally {
         setLoteOcupado(false);
         // Um só invalidate para a ação inteira: recarregar por canal seria os N
-        // cliques que este botão existe para substituir (critério 8). Também
-        // no caminho de erro — falha parcial mudou alguns canais de verdade.
+        // cliques que este botão existe para substituir (critério 8).
         invalidate();
       }
     },
@@ -535,9 +474,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
         <p className="text-sm text-muted-foreground">{t("Loading connections…")}</p>
       ) : isError ? (
         // Lista vazia por falha de carregamento renderizava a tela de primeira
-        // instalação ("conecte seu primeiro número") para quem já tem número no
-        // ar — o convite exato para parear de novo um aparelho que já está
-        // conectado. Erro tem que aparecer como erro.
+        // instalação ("conecte seu primeiro número") para quem já tem número no …
         <Card className="flex flex-col items-center gap-3 p-8 text-center">
           <Warning size={28} className="text-error-fg" aria-hidden />
           <p className="text-sm text-error-fg">
@@ -569,9 +506,7 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
             const pausado = canalDesativado(c.metadata);
             const policy = routing.data?.data?.channels?.find((channel) => channel.id === c.id);
             // Sem o serviço no ar a rota de exclusão falha fechado (503) para
-            // quem depende dele: oferecer o botão seria prometer uma ação que
-            // não acontece. O canal oficial não passa pelo transporte e continua
-            // podendo ser excluído.
+            // quem depende dele:
             const vivaNoTransporte = dependeDoTransporte(c);
             const podeExcluir = wahaConfigured || !vivaNoTransporte;
             return (
@@ -724,11 +659,6 @@ export function ConnectionsClient({ wahaConfigured }: { wahaConfigured: boolean 
 /**
  * O que a exclusão faz com o que está pendurado no canal, em frases que o
  * operador reconhece.
- *
- * Exportada para teste porque é a parte que MENTE quando erra: a régua real de
- * apagar-ou-arquivar mora no servidor (`loadDeletionImpact`), e o diálogo só
- * traduz o preflight dela. Contagem zero não vira frase — "0 conversas" ocupa
- * espaço e não informa nada.
  */
 export function frasesDoImpacto(
   impact: ChannelDeletionImpact,
@@ -743,9 +673,7 @@ export function frasesDoImpacto(
       contar(impact.history.conversations, "conversa", "conversas", t),
       contar(impact.history.messages, "mensagem", "mensagens", t),
       // Registro de ligação entra na MESMA frase de "continua no inbox": para
-      // quem opera, conversa e chamada são o mesmo histórico com o cliente. A
-      // contagem nem existia, e o diálogo mostrava zeros enquanto o histórico
-      // de voz sumia por cascade.
+      // quem opera, conversa e chamada são o mesmo histórico com o cliente.
       contar(impact.history.voice_calls, "voice call", "voice calls", t),
     ],
     t,
@@ -768,9 +696,7 @@ export function frasesDoImpacto(
   if (noInbox) frases.push(`${t("Stays in the inbox:")} ${noInbox}.`);
   if (semNumero)
     frases.push(`${t("Stays saved, but without a number — stops responding:")} ${semNumero}.`);
-  // Sobra o caso em que só há registro interno (auditoria de envio): nada a
-  // listar, mas o canal continua sendo arquivado, e prometer "não tem nada
-  // ligado" seria falso.
+  // Sobra o caso em que só há registro interno (auditoria de envio):
   if (frases.length === 0) {
     frases.push(
       t("This channel has internal records, so it's archived instead of deleted."),
@@ -779,17 +705,7 @@ export function frasesDoImpacto(
   return frases;
 }
 
-/**
- * Confirmação de exclusão que só promete o que o servidor vai fazer.
- *
- * O texto anterior era fixo, e texto fixo não descreve dois desfechos: ele
- * narrava o ramo que ARQUIVA ("as conversas continuam no inbox — só o canal é
- * removido") mesmo quando a linha vai ser apagada, e mandava "escanear o QR de
- * novo", que não existe no canal oficial. E calava justamente sobre o que o
- * operador teme perder — roteador de IA, versões de agente, ajuste de envio —,
- * que agora chega no preflight. O desfecho vem da MESMA função que o DELETE usa
- * para decidir, antes do clique.
- */
+/** Confirmação de exclusão que só promete o que o servidor vai fazer. */
 function ExcluirCanalDialog({
   canal,
   onCancel,
@@ -932,11 +848,7 @@ function QrDialog({
     };
     void poll();
     const iv = setInterval(() => {
-      // ABA OCULTA NÃO PERGUNTA (refs #2821, a convenção da casa): o pareamento
-      // é uma tela de espera — com a aba escondida ninguém está escaneando QR
-      // nenhum, e cada tick de 3 s custa uma consulta ao transporte. A guarda é
-      // a mesma do refetch de segurança (hooks/realtime/useRefetchDeSeguranca.ts):
-      // quem volta para a aba vê o estado no tick seguinte, em no máximo 3 s.
+      // ABA OCULTA NÃO PERGUNTA (refs #2821, a convenção da casa):
       if (document.visibilityState !== "visible") return;
       void poll();
     }, 3000);
@@ -947,13 +859,7 @@ function QrDialog({
   }, [sessionId, wahaConfigured, onConnected]);
 
   // O QR do WhatsApp EXPIRA — medido no WAHA, a imagem muda a cada ~20s. Carregar
-  // uma vez só (o que esta tela fazia) deixava um código morto na tela: quem
-  // demorasse a pegar o celular escaneava algo que o WhatsApp já tinha
-  // invalidado. Recarregamos a cada 15s enquanto estivermos em SCAN_QR_CODE,
-  // com folga sobre a expiração.
-  // A primeira imagem não precisa de tick novo: o <img> só é montado quando o
-  // status vira SCAN_QR_CODE, e essa montagem já busca o QR do momento. O
-  // intervalo cuida só das renovações seguintes.
+  // uma vez só (o que esta tela fazia) deixava um código morto na tela:
   useEffect(() => {
     if (status !== "SCAN_QR_CODE") return;
     const iv = setInterval(() => setTick((v) => v + 1), 15_000);
@@ -975,8 +881,7 @@ function QrDialog({
           {status === "SCAN_QR_CODE" ? (
             <PairingOptions key={sessionId} sessionId={sessionId} qr={
             // Sem `key={tick}`: trocar só o src reaproveita o mesmo <img>, e o
-            // browser segura o frame anterior até decodificar o novo. Remontar o
-            // elemento a cada refresh é o que causaria o flash branco.
+            // browser segura o frame anterior até decodificar o novo.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={`/api/v1/channel-sessions/${sessionId}/qr?t=${tick}`}
@@ -990,11 +895,7 @@ function QrDialog({
               {t("Connected!")}
             </div>
           ) : status === "FAILED" || status === "STOPPED" ? (
-            // Chegar aqui quase sempre significa credencial revogada: o número
-            // foi desvinculado pelo celular e o engine não tem como voltar
-            // sozinho. Antes esta tela era um beco sem saída ("tente
-            // Reconectar" levava de volta ao mesmo FAILED); agora ela oferece a
-            // única ação que de fato resolve.
+            // Chegar aqui quase sempre significa credencial revogada:
             <div className="flex flex-col items-center gap-3 text-center">
               <p className="text-sm text-error-fg">
                 {t(

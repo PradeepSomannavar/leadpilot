@@ -16,13 +16,7 @@ interface ListResponse {
 
 export interface ContactListFilters {
   search?: string;
-  /**
-   * A etiqueta, ou VÁRIAS (#1274).
-   *
-   * `string` continua aceito porque é o que a tela e qualquer chamada antiga
-   * produzem; a lista sai na URL por `append` porque é a repetição que a rota lê
-   * com `getAll`.
-   */
+  /** A etiqueta, ou VÁRIAS (#1274). */
   tag?: string | readonly string[];
   /** E ou OU entre as etiquetas escolhidas (#1274). `e` e o padrao. */
   tagMode?: ModoDeEtiqueta;

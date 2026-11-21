@@ -1,12 +1,5 @@
 "use client";
-/**
- * O AVISO DE AGENDAMENTO NO WHATSAPP — o lado do cliente.
- *
- * O desenho é o de `hooks/ai/useAvisoDeCaso.ts`, e pelas mesmas razões
- * escritas lá: sem `refetchInterval` (é tela de configuração, uma re-consulta
- * atropelaria o campo meio digitado), um GET só para a tela inteira, e o PUT
- * escreve no cache o estado que devolve.
- */
+/** O AVISO DE AGENDAMENTO NO WHATSAPP — o lado do cliente. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { EstadoDaTelaDoAvisoDeAgendamento } from "@/lib/agenda/tela-do-aviso-de-agendamento";

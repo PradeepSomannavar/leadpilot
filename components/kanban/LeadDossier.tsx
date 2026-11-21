@@ -43,31 +43,11 @@ interface Props {
   /**
    * A MOLDURA (#4151): `painel` é a gaveta lateral de sempre; `pagina` é a
    * página inteira, com cabeçalho próprio e duas colunas no desktop.
-   *
-   * ─── Por que uma VARIANTE, e não um componente de conteúdo extraído ────────
-   *
-   * O caminho preferido era extrair o conteúdo para um `ConteudoDoDossie` e
-   * montá-lo dos dois lados. A extração ameaça o drawer: cinco provas de
-   * regressão leem `LeadDossier.tsx` como FONTE — a ordem `ConversaNoDossie`
-   * antes de `LeadTimeline` (`tests/unit/dossie-atalho-conversa`), o
-   * `LeadFieldsForm` montado aqui (`campo-condicional-nos-pontos-de-renderizacao`),
-   * o `<ContatoDoNegocio contactId={lead.contact_id} pipelineId={pipelineId}>`
-   * (`funil-mostra-dados-do-cliente`), o `<EtapaNoDossie … onMudar={onMudarEtapa}>`
-   * com a régua de mover card (`etapa-pelo-dossie`) e a presença dos dois blocos
-   * que o card compacto esconde (`KanbanCard.densidade`). Mover o conteúdo é
-   * mover a composição que esses testes cobram do arquivo — e o conserto seria
-   * reescrever teste alheio para acompanhar o refactor, que é exatamente o que
-   * esta onda não faz.
-   *
-   * Com a variante, o drawer continua montando o que sempre montou, os blocos
-   * são os MESMOS objetos nos dois formatos (as variáveis abaixo), e a página não
-   * ganha uma segunda cópia de nada.
    */
   variante?: "painel" | "pagina";
   /**
    * O endereço da página inteira do negócio (`/app/leads/[id]/pagina?voltar=…`).
-   * Só o QUADRO passa: a lista e o calendário continuam abrindo o painel, e o
-   * botão não aparece onde não há página para onde ir.
+   * Só o QUADRO passa:
    */
   expandirHref?: string;
   /** O destino do "Voltar" da página inteira — ver `lib/leads/pagina-do-negocio`. */
@@ -79,17 +59,13 @@ interface Props {
   ownerNames?: Map<string, string | null>;
   /**
    * As etapas do funil e quem move. Presentes (o quadro passa), o cabeçalho
-   * troca o nome da etapa por um seletor — ver `EtapaNoDossie`. Ausentes (o
-   * calendário, por enquanto), fica o texto de antes.
+   * troca o nome da etapa por um seletor — ver `EtapaNoDossie`.
    */
   etapas?: Pick<Stage, "id" | "name">[];
   onMudarEtapa?: (stageId: string) => void;
   /**
    * OS ATALHOS DO CARD (#3487): o que está em `crm_pipelines.settings.atalhos`,
-   * já lido por `atalhosDoFunil`. Quem monta o dossiê tem o funil em mão — o
-   * quadro, a lista e o calendário recebem `pipeline`/`funil` inteiros —, então
-   * a lista vem por prop em vez de o dossiê sair buscando por conta própria.
-   * Ausente = nenhum botão, que é o comportamento de antes da entrega.
+   * já lido por `atalhosDoFunil`.
    */
   atalhos?: AtalhoDoCard[];
 }
@@ -103,47 +79,6 @@ function formatValor(cents: number | null, currency: string | null): string {
 /**
  * O dossiê do negócio: cabeçalho vivo → Contato → Dados do negócio → Linha do
  * tempo (issue #3181).
- *
- * ─── A ORDEM, e por que ela inverteu ────────────────────────────────────────
- *
- * A ordem antiga era Contato → Linha do tempo → Dados do negócio, e o argumento
- * dela era bom: quem abre um lead quer primeiro saber O QUE ACONTECEU. O que ela
- * não previu foi o crescimento da linha do tempo. Com uso real, mensagens,
- * mudanças de etapa, automações e follow-ups empurram os CAMPOS DO FUNIL para
- * baixo de uma parede de rolagem — e os campos são justamente o que se preenche
- * durante o atendimento (destino, datas, passageiros, produtos vendidos). A
- * ordem dos campos já segue a lógica do atendimento; com a linha do tempo no
- * meio, essa lógica se perdia e os campos ficavam vazios.
- *
- * A inversão não joga a linha do tempo fora: ela passa a ser a CONSULTA, depois
- * do que se PREENCHE. E as três seções viraram recolhíveis, com o estado
- * lembrado, para quem quiser o contrário de volta.
- *
- * ─── O estado lembrado é POR NAVEGADOR ──────────────────────────────────────
- *
- * A preferência que já existe (`interface_settings`) é da ORGANIZAÇÃO e exige
- * papel de admin para ser escrita — reclinar uma seção mudaria a tela de todo
- * mundo. O pedido foi "por usuário", então o estado vai para o `localStorage`
- * (ver `SecaoDoDossie.tsx`, que declara o custo). Não nasceu schema novo.
- *
- * Fora deste PR: a sugestão 3 do autor (ordem das seções configurável por
- * funil) — ela pede uma preferência por FUNIL, que hoje não existe em lugar
- * nenhum, e não caberia sem inventar schema.
- *
- * SALVAR NÃO FECHA. Quem edita precisa ver a atividade que acabou de gerar
- * entrar na timeline; fechar esconderia o registro justamente de quem o
- * produziu, e a funcionalidade que prova "sua ação fica registrada" provaria
- * isso para todo mundo menos para o autor.
- *
- * ─── A PÁGINA INTEIRA (#4151) ───────────────────────────────────────────────
- *
- * O painel de 28rem é bom para espiar e ruim para trabalhar: duas colunas de
- * campos, a descrição e a linha do tempo não cabem lado a lado, e o histórico
- * empurra o formulário para fora da vista. A `variante="pagina"` desenha o MESMO
- * conteúdo em página: cabeçalho com nome, etapa e valor; dados e descrição à
- * esquerda, tarefas e linha do tempo à direita no desktop; uma coluna na tela
- * estreita. Nada aqui é uma segunda implementação — são as mesmas variáveis de
- * bloco montadas noutra moldura.
  */
 
 /** Quantas entradas a linha do tempo mostra com a seção recolhida (#3181). */
@@ -168,10 +103,7 @@ export function LeadDossier({
   const t = useT();
   const origem = origemDoContato(lead.source_metadata, lead.source);
   // Sem prop, nenhum botão: quem abre o dossiê TEM o funil em mão (o quadro, a
-  // lista e o calendário passam `atalhos`) e é de lá que sai o `settings`. Ler
-  // o cache do react-query aqui dentro custaria um `QueryClientProvider`
-  // obrigatório em todo teste que monta o dossiê — inclusive os que existiam
-  // antes desta entrega — para economizar uma prop que o chamador já tem.
+  // lista e o calendário passam `atalhos`) e é de lá que sai o `settings`.
   const atalhosDoCard = atalhos ?? [];
   const campos = useRef<HTMLDivElement | null>(null);
   const formulario = useRef<ControleDosCamposDoNegocio | null>(null);
@@ -182,13 +114,7 @@ export function LeadDossier({
   const timeline = useLeadTimeline(emFoco ? lead.id : null, lead.contact_id);
   /**
    * As pessoas relacionadas, aqui, para decidir se a seção dos números existe
-   * (#3669). O hook é o MESMO que `ContatoDoNegocio` usa — a chave de cache é
-   * uma só, então isto não é uma consulta a mais: é a mesma resposta, lida por
-   * dois componentes. Negócio sem relação não monta a seção, e é assim que quem
-   * não usa a lista vê exatamente a tela de antes.
-   *
-   * `emFoco`, e não `open`: a página inteira não tem aberto/fechado, e sem isto
-   * a seção dos números nunca apareceria nela.
+   * (#3669).
    */
   const relacionadas = useContatosRelacionados(emFoco ? lead.id : null);
   const temPessoaRelacionada = (relacionadas.data?.data.length ?? 0) > 0;
@@ -210,8 +136,7 @@ export function LeadDossier({
   const owner = resolveLeadOwner(lead, ownerNames);
   const score = lead.score ?? null;
   // N1 — o atalho "Nova proposta" é manager+ (mesmo gate do envio, mesma
-  // régua do BulkActionBar). O dossiê não tinha nenhuma checagem de papel;
-  // esta é a primeira, no padrão já estabelecido do kanban.
+  // régua do BulkActionBar).
   const user = useUser();
   const activeOrg = useActiveOrg();
   const podeCriarProposta =
@@ -227,21 +152,12 @@ export function LeadDossier({
     (user.is_platform_admin && !user.support) ||
     (activeOrg ? ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent : false);
   // Confirmar o que o documento disse é EDITAR O CARD: `agent`+, a MESMA régua
-  // que a rota de decisão exige (`requireRole("agent")`). Abaixo disso a fila
-  // ainda aparece — ler o que a IA leu é informação —, mas sem os botões.
+  // que a rota de decisão exige (`requireRole("agent")`).
   const podeConfirmarDoDocumento = podeEditarTarefas;
 
   /**
    * As props da linha do tempo, montadas UMA vez e usadas nos dois estados da
-   * seção. Duplicar o bloco seria a maneira mais fácil de os dois divergirem —
-   * e o recolhido é justamente o estado menos olhado por quem revisa.
-   *
-   * São as props, e não o elemento da linha do tempo já montado numa variável
-   * lá em cima: `tests/unit/dossie-atalho-conversa` prova que o bloco da
-   * conversa aparece ANTES da linha do tempo lendo a posição do primeiro
-   * elemento dela no arquivo, e uma variável içada para o topo do componente
-   * inverteria essa leitura sem nada ter mudado na tela — o teste passaria a
-   * medir a posição de uma variável, e não da seção.
+   * seção.
    */
   const propsDaLinhaDoTempo = {
     itens: itensDaTimeline,
@@ -250,14 +166,7 @@ export function LeadDossier({
     isError: timeline.isError,
   };
 
-  /**
-   * ⭐ OS BLOCOS, MONTADOS UMA VEZ (#4151).
-   *
-   * Cada variável é o MESMO elemento nos dois formatos: a gaveta empilha, a
-   * página distribui em colunas. Antes desta entrega, uma página inteira só
-   * existiria como uma segunda cópia desta composição — e a cópia que ninguém
-   * revisita é a que diverge.
-   */
+  /** ⭐ OS BLOCOS, MONTADOS UMA VEZ (#4151). */
   const cabecalhoVivo = (
     /* ① cabeçalho vivo */
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border pb-3 text-xs">
@@ -282,11 +191,6 @@ export function LeadDossier({
       />
       {score && (
         // O MESMO componente do card, não uma cópia do medidor.
-        // "Superfície nova herda as decisões da antiga" só vale como
-        // mecanismo: herdar por cópia é como as duas listas do evidence —
-        // funciona hoje e diverge no mês em que alguém mudar um dos dois.
-        // De brinde, o rótulo honesto da âncora ("registro que sustenta",
-        // nunca "momento da conversa") vem junto, sem eu reescrever nada.
         <ScoreSlot
           probability={score.probability}
           band={score.band}
@@ -310,10 +214,10 @@ export function LeadDossier({
     </div>
   );
 
-  /* O score NÃO aparece na timeline: recálculo é telemetria e não emite
-     atividade (silêncio para telemetria, pulso para mudança de estado).
-     Sem esta linha, quem visse o número mudando no cabeçalho e nunca na
-     timeline concluiria que a timeline está incompleta. */
+  /*
+   * O score NÃO aparece na timeline: recálculo é telemetria e não emite
+   * atividade (silêncio para telemetria, pulso para mudança de estado). …
+   */
   const carimboDoScore = score?.at ? (
     <p className="pt-2 text-[11px] text-text-muted">
       {t("Probability recalculated automatically")} ·{" "}
@@ -321,11 +225,10 @@ export function LeadDossier({
     </p>
   ) : null;
 
-  /* OS ATALHOS DO CARD (#3487) — logo abaixo do cabeçalho, ANTES de
-     tudo que rola. A entrega inteira existe para o atendente não sair do
-     card: um botão que exige rolar até o fim é o mesmo que copiar o
-     telefone e colar no softphone. Sem atalho configurado, nada é
-     desenhado — nem separador, nem faixa vazia. */
+  /*
+   * OS ATALHOS DO CARD (#3487) — logo abaixo do cabeçalho, ANTES de
+   * tudo que rola.
+   */
   const atalhosDoNegocio = (
     <AtalhosDoNegocio atalhos={atalhosDoCard} lead={lead} contactId={lead.contact_id} />
   );
@@ -338,9 +241,10 @@ export function LeadDossier({
     />
   );
 
-  /* ① Contato — os dados do CLIENTE: telefone e e-mail numa aba, links
-     (Instagram, site, Google Meu Negócio…) na outra. Vêm do contato, não
-     do lead. Primeira porque é o contexto de quem está falando. */
+  /*
+   * ① Contato — os dados do CLIENTE: telefone e e-mail numa aba, links
+   * (Instagram, site, Google Meu Negócio…) na outra.
+   */
   const contato = (
     <SecaoDoDossie
       id="contato"
@@ -358,10 +262,10 @@ export function LeadDossier({
     </SecaoDoDossie>
   );
 
-  /* Os OUTROS NÚMEROS DO CLIENTE (#3669, fatia 1): as conversas e as
-     ligações das "Pessoas relacionadas", que até aqui só existiam como
-     anotação. Só existe quando há relacionado — negócio de um número só
-     fica idêntico ao de antes, sem seção vazia. */
+  /*
+   * Os OUTROS NÚMEROS DO CLIENTE (#3669, fatia 1): as conversas e as
+   * ligações das "Pessoas relacionadas", que até aqui só existiam como …
+   */
   const numeros = temPessoaRelacionada ? (
     <SecaoDoDossie
       id="numeros-do-negocio"
@@ -408,19 +312,17 @@ export function LeadDossier({
           fieldDefs={fieldDefs}
           controle={formulario}
           // Na página, a descrição ganha a área de texto alta: é o campo que
-          // se lê e se reescreve, não uma linha de apoio ao lado de outros
-          // cinco. No painel de 28rem, três linhas seguem sendo o certo.
+          // se lê e se reescreve, não uma linha de apoio ao lado de outros …
           descricaoAlta={naPagina}
         />
       </div>
     </SecaoDoDossie>
   );
 
-  /* As tarefas SEGUEM antes da linha do tempo: a timeline conta o que já
-     aconteceu, a tarefa é o que ainda falta fazer — e quem abre o card
-     para agir procura o próximo passo primeiro. Não entram no
-     recolhimento deste PR: o autor citou as três seções acima, e tarefa
-     é trabalho em curso, não consulta. */
+  /*
+   * As tarefas SEGUEM antes da linha do tempo: a timeline conta o que já
+   * aconteceu, a tarefa é o que ainda falta fazer — e quem abre o card …
+   */
   const tarefas = (
     <TarefasDoNegocio
       leadId={lead.id}
@@ -430,10 +332,10 @@ export function LeadDossier({
     />
   );
 
-  /* ③ Linha do tempo — a CONSULTA, por último. Recolhida, mostra as três
-     entradas mais recentes e o "ver tudo" (pedido do autor): a seção
-     fecha sem deixar a pergunta "e o que aconteceu por último?" sem
-     resposta. */
+  /*
+   * ③ Linha do tempo — a CONSULTA, por último. Recolhida, mostra as três
+   * entradas mais recentes e o "ver tudo" (pedido do autor):
+   */
   const linhaDoTempo = (
     <SecaoDoDossie
       id="linha-do-tempo"
@@ -472,18 +374,7 @@ export function LeadDossier({
     />
   );
 
-  /**
-   * ⭐ A PÁGINA INTEIRA (#4151).
-   *
-   * Duas colunas a partir de `lg`: à esquerda o que se LÊ e se PREENCHE (contato
-   * e dados do negócio, com a descrição alta); à direita o que se ACOMPANHA
-   * (tarefas, linha do tempo, propostas). Em tela estreita, `grid-cols-1` — a
-   * mesma ordem de leitura do painel, sem rolagem lateral.
-   *
-   * Os observáveis (`data-realtime-status`, `data-refetch-divergencias`) vêm
-   * junto: a pergunta "a assinatura morreu ou nada aconteceu?" não pode
-   * depender de o negócio ter sido aberto na gaveta.
-   */
+  /** ⭐ A PÁGINA INTEIRA (#4151). */
   if (variante === "pagina") {
     return (
       <div
@@ -552,8 +443,7 @@ export function LeadDossier({
         // aconteceu" têm a mesma aparência, que é silêncio.
         data-realtime-status={timeline.realtimeStatus.toLowerCase()}
         // Observável como no board: "a entrega morreu" e "nada aconteceu"
-        // têm a mesma aparência, e no dossiê a segunda é ainda mais crível —
-        // negócio sem novidade é um estado normal.
+        // têm a mesma aparência, e no dossiê a segunda é ainda mais crível …
         data-refetch-divergencias={timeline.seguranca.divergencias}
       >
         {/*

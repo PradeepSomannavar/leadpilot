@@ -44,10 +44,7 @@ export function AnonymizeDialog({ contactId, open, onOpenChange }: Props) {
         justification: justification.trim(),
       });
       // Três desfechos, e o do meio existia sem nome: uma cascata retomada —
-      // leads e atividades redigidas AGORA, num contato cujo `is_anonymized` já
-      // era verdadeiro — dizia "Contato já estava anonimizado.", que é a frase
-      // que descreve o DEFEITO. O toast afirmava que nada tinha acontecido no
-      // exato momento em que a redação pendente acabara de acontecer.
+      // leads e atividades redigidas AGORA, num contato cujo `is_anonymized` já …
       if (res.data.action === "resumed") {
         toast.success(t("Anonymization resumed: what was missing has now been redacted."));
       } else if (res.data.action === "already_anonymized") {

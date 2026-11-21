@@ -53,9 +53,7 @@ export function VinculoDaMarcacao({
   const valor = aberto || !contactId ? busca : (nomeDoSelecionado ?? busca);
 
   // Quem marca horário costuma estar com a pessoa na frente, e ela nem sempre
-  // já é contato. Sem esta saída o fluxo PARA aqui: teria que abandonar a
-  // marcação, ir até Contatos, criar, voltar e recomeçar. O termo já digitado
-  // vira o nome, e o contato volta selecionado.
+  // já é contato. Sem esta saída o fluxo PARA aqui:
   const buscou = termo.length > 0 && !contactId;
   const nadaEncontrado = buscou && !lista.isLoading && contatos.length === 0;
   const opcoes = [
@@ -198,8 +196,7 @@ export function VinculoDaMarcacao({
         permitirIniciarConversa={false}
         onCriado={(contato) => {
           // Volta JÁ SELECIONADO. A busca passa a ser o nome do contato para a
-          // lista conter quem acabou de nascer — senão o campo ficaria com um
-          // valor que ele não sabe desenhar.
+          // lista conter quem acabou de nascer — senão o campo ficaria com um …
           setBusca(contato.name ?? termo);
           setAberto(false);
           onChange(contato.id, "");

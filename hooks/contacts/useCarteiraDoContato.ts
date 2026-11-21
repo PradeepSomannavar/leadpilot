@@ -10,17 +10,7 @@ export interface CarteiraDoContatoNaTela extends CarteiraDaTela {
   contact_id: string;
 }
 
-/**
- * Lê a carteira do contato para a TELA (#2591 — cartão da ficha e faixa do chat).
- *
- * Read-only e enxuto: usa a mesma porta que já existe (`/contacts/[id]/carteira`)
- * e devolve só o id do dono e se o vínculo conta. O NOME do dono não vem daqui —
- * quem o tem é a lista de membros (`useAssignableMembers`), que a tela já carrega
- * para trocar o dono; resolver o nome na rota criaria uma segunda fonte de nomes.
- *
- * `enabled` existe para a faixa do chat não pedir nada quando não há contato
- * (conversa sem contato vinculado), e para o cartão só pedir quando é desenhado.
- */
+/** Lê a carteira do contato para a TELA (#2591 — cartão da ficha e faixa do chat). */
 export function useCarteiraDoContato(contactId: string, enabled = true) {
   return useQuery({
     queryKey: ["carteira-do-contato", contactId],
@@ -33,18 +23,7 @@ export function useCarteiraDoContato(contactId: string, enabled = true) {
   });
 }
 
-/**
- * Põe/tira o cliente na carteira de um vendedor (`PATCH /contacts/[id]/carteira`).
- *
- * `null` tira da carteira (o contato volta ao fluxo normal). A rota exige
- * `agent`+ COM posse no cliente (#3746): o cartão só oferece o seletor quando o
- * GET devolve `pode_alterar`, e quem recusa o PATCH é o servidor — aqui não se
- * duplica a régua nem se traduz recusa por conta própria.
- *
- * Invalida a própria carteira E `["contact", id]`, porque o PATCH mexe no contato
- * que a ficha já tem em cache; sem a segunda chave a tela mostraria o dono velho
- * até um refetch manual — o mesmo cuidado de `usePersonalContact`.
- */
+/** Põe/tira o cliente na carteira de um vendedor (`PATCH /contacts/[id]/carteira`). */
 export function useDefinirCarteira(contactId: string) {
   const qc = useQueryClient();
   return useMutation({

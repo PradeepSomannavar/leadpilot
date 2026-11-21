@@ -15,9 +15,7 @@ import type { UsageRange } from "@/hooks/useAdminUsage";
 import { formatCentsUSD } from "@/lib/money";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Formatters
-// ---------------------------------------------------------------------------
 
 // DÓLAR: o número é `llm_calls.cost_cents`, e `pricing.ts` cota o provedor em USD.
 const fmtUSD = formatCentsUSD;
@@ -26,9 +24,7 @@ function fmtNum(n: number): string {
   return n.toLocaleString("pt-BR");
 }
 
-// ---------------------------------------------------------------------------
 // CSV export
-// ---------------------------------------------------------------------------
 
 function exportCSV(tenants: UsageTenantRow[], range: UsageRange): void {
   const headers = [
@@ -67,9 +63,7 @@ function exportCSV(tenants: UsageTenantRow[], range: UsageRange): void {
   URL.revokeObjectURL(url);
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 interface UsageTableProps {
   tenants: UsageTenantRow[];

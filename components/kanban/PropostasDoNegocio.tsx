@@ -18,13 +18,7 @@ interface Props {
   podeCriar?: boolean;
 }
 
-/**
- * N1 — seção "Propostas" do dossiê, depois de "Dados do negócio".
- *
- * Erro de leitura (inclusive o 404 de capacidade desligada, `sePropostasDesligadas`):
- * a seção some em vez de quebrar o dossiê — a página dedicada de Propostas é
- * quem mostra erro, aqui é só um resumo agregado.
- */
+/** N1 — seção "Propostas" do dossiê, depois de "Dados do negócio". */
 export function PropostasDoNegocio({ leadId, podeCriar = false }: Props): React.ReactElement | null {
   const t = useT();
   const { data: propostas, isLoading, isError } = usePropostasDoLead(leadId);

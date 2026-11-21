@@ -5,15 +5,7 @@ import { usePermission } from "@/hooks/auth/AuthProvider";
 
 import { apiClient } from "@/lib/api/client";
 
-/**
- * A org tem atendimento automático de pé?
- *
- * Uma requisição por sessão de Inbox (o `staleTime` é longo de propósito: agente
- * novo é evento raro, e esta pergunta só decide um rótulo). Falha e carregamento
- * devolvem `undefined`, nunca `false` — dizer "não há automático" por causa de
- * uma leitura que não voltou seria a mesma mentira ao contrário, e quem consome
- * trata `undefined` como "não afirme nada".
- */
+/** A org tem atendimento automático de pé? */
 export function useAutomaticoAtivo() {
   const podeConsultar = usePermission("ai.automatico.view");
   return useQuery({

@@ -5,28 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * O botão **Ver texto retido** da mensagem que o CONTATO apagou (#4500).
- *
- * ═══ O que este componente NÃO faz ═════════════════════════════════════════
- *
- * Não recebe o texto. O corpo da apagada não vem no payload da conversa
- * (`mascararTextoRetido`) — o clique é que pede, e quem responde é o servidor,
- * que confere organização, acesso à conversa e perfil autorizado. É essa
- * separação que faz o caso "sem permissão" ser de verdade: a resposta do 403 não
- * tem o texto para o navegador esconder.
- *
- * ═══ Os quatro estados ═════════════════════════════════════════════════════
- *
- *   verificando  → "Verificando permissão…" (o botão sai de cena enquanto isso)
- *   revelado     → o texto entra no lugar do botão; o aviso de exclusão
- *                  CONTINUA acima, porque ele é do balão, não deste componente
- *   negado       → "Você não tem permissão para ver este texto"
- *   indisponivel → "Texto não disponível"
- *
- * Falha de rede cai em "indisponivel", e não em "sem permissão": dizer que
- * falta permissão quando o que faltou foi conexão seria mentira sobre a pessoa.
- */
+/** O botão **Ver texto retido** da mensagem que o CONTATO apagou (#4500). */
 type Estado = "oculto" | "verificando" | "revelado" | "negado" | "indisponivel";
 
 export function TextoRetidoDaMensagem({ mensagemId }: { mensagemId: string }) {

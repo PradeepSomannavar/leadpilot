@@ -149,9 +149,7 @@ export function ExtensionGuide({
       return;
     }
     // A tela RECONFERE o destino contra a lista fechada do host. O servidor já resolve a
-    // capacidade por mapa constante; esta segunda conferência existe para que uma resposta
-    // adulterada no meio do caminho não vire navegação. Comparar contra a lista, e não
-    // contra um prefixo, é o que impede `/app/settings/...` de passar.
+    // capacidade por mapa constante;
     if (!DESTINOS_PERMITIDOS.includes(result.data.href)) {
       setActionError(t("The server returned a destination that this extension can't open."));
       return;

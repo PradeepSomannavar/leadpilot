@@ -1,9 +1,7 @@
 "use client";
 /**
  * Proteção de envio (anti-ban) por conexão — Operação Visível F2ii. Edita os
- * knobs que o engine JÁ respeita (channel_knobs + teto diário). Modelo mental
- * honesto com o motor: campo vazio = padrão conservador do engine (placeholder
- * mostra o valor); preenchido = override desta conexão.
+ * knobs que o engine JÁ respeita (channel_knobs + teto diário).
  */
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -75,9 +73,7 @@ function fromItem(item: PacingKnobsItem): FormState {
         ? String(item.channel_session.daily_message_limit)
         : "",
     allow_sunday: o?.allow_sunday ?? item.defaults.allowSunday,
-    // Dias nascem do EFETIVO (banco normalizado ou default todos os dias): a
-    // ficha mostra o que o motor aplica, e salvar sem tocar aqui preserva o
-    // comportamento — nunca congela nem solta dia por acidente.
+    // Dias nascem do EFETIVO (banco normalizado ou default todos os dias):
     prospeccao_dias: [...item.effective.prospeccaoDias],
     timezone: o?.timezone ?? "",
     numero_em_uso_desde: item.warmup.number_activated_at
@@ -106,22 +102,12 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
 
   const label = useMemo(() => {
     if (!item) return "";
-    // Mesma cadeia que vazava `org_xxxx` no seletor do editor de agente: o
-    // identificador do transporte era o penúltimo degrau, então uma conexão sem
-    // apelido e sem número aparecia com ele no título do painel.
+    // Mesma cadeia que vazava `org_xxxx` no seletor do editor de agente:
     return nomeDoCanal(item.channel_session, t);
   }, [item, t]);
 
   // Duas saídas mudas moravam aqui, e as duas mentiam. `item` nulo NÃO é "painel
-  // fechado": o painel só é montado quando alguém o abre (ConnectionsClient), então
-  // item nulo significa que a conexão pedida sumiu da lista — excluída em outra aba
-  // ou máquina, cache velho — e o botão morria sem dizer nada, exatamente o
-  // `return` mudo que o Sistema Vivo proíbe. Virou estado visível, com caminho de
-  // volta: "Tentar de novo" invalida `pacing-knobs`; quando o item reaparecer, o
-  // efeito acima re-hidrata o formulário e o painel normal assume. Já `form` nulo é
-  // só o frame transitório entre o item chegar e a hidratação rodar (um render) —
-  // pintar o formulário nesse instante é que seria mentira. Por isso `!form`
-  // continua mudo, e só ele.
+  // fechado":
   if (!item) {
     return (
       <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -195,9 +181,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
         atraso_minimo_ms: intOrNull(form.atraso_minimo_ms),
         atraso_maximo_ms: intOrNull(form.atraso_maximo_ms),
         // `null` quando o Switch está no default: salvar esta ficha por outro
-        // motivo (aquecimento, throttle) não pode congelar o padrão do dia como
-        // escolha permanente — foi assim que uma instalação ficou muda todo
-        // domingo. Ver `valorDeOverride`.
+        // motivo (aquecimento, throttle) não pode congelar o padrão do dia como …
         allow_sunday: valorDeOverride(form.allow_sunday, item.defaults.allowSunday),
         // Dias sempre explícitos (coluna NOT NULL): o que está marcado é o que
         // grava — sem modo "herdar", sem surpresa para quem só mexeu no throttle.
@@ -207,8 +191,7 @@ export function AntiBanSheet({ item, canWrite, onClose }: Props) {
           ? { daily_message_limit: Math.round(Number(form.daily_message_limit)) }
           : {}),
         // Meio-dia UTC, não meia-noite: a data é um DIA declarado pelo operador, e
-        // meia-noite vira o dia anterior em qualquer fuso a oeste — o número
-        // envelheceria um dia a menos do que ele informou.
+        // meia-noite vira o dia anterior em qualquer fuso a oeste — o número …
         number_activated_at:
           form.numero_em_uso_desde.trim() === ""
             ? null

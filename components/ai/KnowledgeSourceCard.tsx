@@ -3,27 +3,7 @@
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
-/**
- * UM MATERIAL DO ACERVO.
- *
- * Antes isto era um "slot": quatro cartões fixos, um por categoria, presos ao
- * agente padrão da organização. Dois dos quatro botões eram decorativos —
- * "Editar conteúdo" e "Upload novo arquivo" abriam um `toast.info("em breve")`
- * sobre uma API que já existia e nunca foi ligada à tela.
- *
- * Agora cada cartão é um material de verdade, com as ações que ele aceita: ver
- * o que o agente aprendeu, editar (quando o tipo do material guarda pergunta e
- * resposta), preparar de novo, e arquivar. O que o cartão NÃO oferece é o que
- * aquele tipo de material não aceita — controle que não controla nada gasta a
- * confiança de quem clicou.
- *
- * A ação nasce do TIPO, não do que ele aceita de entrada. `documento` aceita
- * texto colado (é `arquivo_ou_texto`) mas o conteúdo dele é texto corrido: não
- * existe pergunta/resposta para editar ali, e a pergunta certa é
- * `ePerguntaEResposta(tipo)`. Com `aceitaTextoColado` o cartão oferecia
- * "Editar conteúdo" para quem cadastrou um documento e abria o editor de FAQ
- * vazio — um controle que promete conteúdo que aquele material não tem.
- */
+/** UM MATERIAL DO ACERVO. */
 import Link from "next/link";
 import { useState } from "react";
 import {
@@ -59,12 +39,7 @@ interface Props {
   source: SourceRow;
   /** Nomes dos assistentes que consultam este material. */
   usadoPor: string[];
-  /**
-   * Endereço da LEITURA do material (`/app/ai/knowledge/sources/[id]`).
-   *
-   * Opcional de propósito: o cartão é usado em telas que não são o acervo, e
-   * controle que não leva a lugar nenhum gasta a confiança de quem clicou.
-   */
+  /** Endereço da LEITURA do material (`/app/ai/knowledge/sources/[id]`). */
   href?: string;
   onReindex: () => void;
   onArquivar: () => void;

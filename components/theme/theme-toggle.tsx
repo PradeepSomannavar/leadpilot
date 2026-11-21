@@ -9,15 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * ⚠️ O ATALHO `mod+shift+l` MORA AQUI DENTRO, e por isso ele só existe onde
- * este componente está montado. Até 20/09/2026 o `ThemeToggle` só era montado
- * pelo `components/shell/UserMenu.tsx` (a casca do tenant), o que deixava TODA a
- * superfície de Admin Plataforma sem botão e sem atalho: quem entrava direto
- * lá — e o `install.sh` cria o dono como platform admin, então é onde muita
- * gente cai primeiro — ficava preso ao tema que estivesse valendo, sem
- * descobrir que a troca existia numa outra casca.
- *
- * `className` existe para a tarja do Modo Plataforma, que tem 40px de altura e
- * não comporta os 44px de alvo de toque do `size="icon"`.
+ * este componente está montado.
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const t = useT();
@@ -39,9 +31,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       onClick={cycle}
       aria-label={t(`Theme: ${theme}. Cmd+Shift+L to toggle.`)}
       // O servidor não sabe a preferência salva no navegador do usuário --
-      // renderiza um valor default e o cliente corrige pro valor real assim
-      // que hidrata. É o mismatch ESPERADO de todo seletor de tema; React
-      // "corrige" sozinho no primeiro render, só reclamava no console.
+      // renderiza um valor default e o cliente corrige pro valor real assim …
       suppressHydrationWarning
     >
       <Icon size={16} aria-hidden />

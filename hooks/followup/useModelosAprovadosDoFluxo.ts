@@ -6,8 +6,7 @@ import type { ModeloAprovadoDoFluxo } from "@/lib/followup/modelos-aprovados";
 
 /**
  * Modelos aprovados do canal que um passo de fluxo consegue enviar sozinho — o
- * único envio que passa com a janela de 24 h fechada. Ver
- * `lib/followup/modelos-aprovados.ts` para o que entra na lista e por quê.
+ * único envio que passa com a janela de 24 h fechada.
  */
 export function useModelosAprovadosDoFluxo() {
   return useQuery({

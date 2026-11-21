@@ -1,18 +1,6 @@
 "use client";
 
-/**
- * MENSAGENS AGENDADAS — botão ao lado do Enviar e popup da CONVERSA:
- *  - as agendadas pendentes (padrão), com editar e cancelar;
- *  - "Relatório": as que já tiveram desfecho, com o status real da mensagem;
- *  - "Exibir todos": os envios de TODAS as conversas que a pessoa enxerga,
- *    paginados, com o nome do cliente (segunda parte da #3118).
- *
- * Primeira parte da #3118 (contribuição de @DIOGRO83): envio único, só nas
- * conversas que o atendente já enxerga. A régua da segunda parte é a MESMA: a
- * lista cruza a empresa pela RLS da conversa — quem não enxerga a conversa não
- * vê o envio dela, e o envio agendado por um colega aparece para quem enxerga a
- * conversa. Repetição segue fora deste recorte.
- */
+/** MENSAGENS AGENDADAS — botão ao lado do Enviar e popup da CONVERSA: */
 import { useState } from "react";
 import { CalendarClock, History, Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -87,8 +75,7 @@ const chaveDaEmpresa = (pagina: number) => ["mensagens-agendadas-todos", pagina]
 
 /**
  * "Exibir todos": uma página de envios da empresa inteira, mas só das conversas
- * que a sessão enxerga — a régua é a RLS da conversa, no servidor. `limit` vai
- * explícito na query: sem ele o servidor cai no padrão dele, não no da tela.
+ * que a sessão enxerga — a régua é a RLS da conversa, no servidor.
  */
 function useAgendamentosDaEmpresa(pagina: number, ativo: boolean) {
   return useQuery({
@@ -120,18 +107,7 @@ function useAgendamentos(conversationId: string) {
 /** Botão ao lado do Enviar, com o número de mensagens agendadas pendentes da conversa. */
 /**
  * O estado de aberto mora no Composer. A porta garantida é o item do "+"
- * (AttachMenu), presente em qualquer largura; este botão só aparece quando a
- * LINHA do composer tem 28rem ou mais (container query, não breakpoint de
- * tela). Abaixo disso o ícone a mais quebra o placeholder em duas linhas — a
- * 375px no celular e também a 1280px com o painel do contato aberto, onde a
- * coluna fica estreita com a janela larga.
- *
- * O número é medido: com o botão, a largura útil do campo é a da linha menos
- * ~246px, e o placeholder pede 162px. A 1280px com o painel aberto a linha
- * mede 400px — exatamente 25rem, o limiar anterior, que deixou o botão
- * aparecer e o texto quebrar. 28rem deixa ~40px de folga.
- *
- * O diálogo continua montado aqui, então as duas portas abrem o mesmo.
+ * (AttachMenu), presente em qualquer largura;
  */
 export function MensagensAgendadasBotao({
   conversationId,

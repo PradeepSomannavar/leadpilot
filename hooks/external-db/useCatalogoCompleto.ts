@@ -15,9 +15,7 @@ export const catalogoCompletoQueryKey = (connectionId: string) =>
 
 /**
  * O catálogo COMPLETO do banco de origem (só o admin pode; a chamada vai AO VIVO
- * ao banco do cliente). Só roda quando `enabled` — o painel o liga quando está
- * aberto e a pessoa pode editar. Sem toast de erro: o painel mostra a própria
- * mensagem com "Tentar de novo", e a lista salva continua visível.
+ * ao banco do cliente).
  */
 export function useCatalogoCompleto(connectionId: string, opts: { enabled: boolean }) {
   return useQuery({

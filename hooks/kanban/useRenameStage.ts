@@ -13,12 +13,7 @@ interface RenameArgs {
 
 /**
  * Renomear a etapa direto do cabeçalho da coluna, no board — mesma rota
- * (`PATCH /api/v1/pipelines/:id/stages/:stageId`) que a tela de
- * Configurações › Funis já usa (`_stages.tsx`), aqui só com outro cliente.
- *
- * Otimista + invalidação, como `useMoveCard`: a coluna mostra o nome novo na
- * hora, e o `onSettled` reconcilia com o servidor (inclusive a recusa por
- * nome duplicado, que só o backend conhece).
+ * (`PATCH /api/v1/pipelines/:id/stages/:stageId`) que a tela de …
  */
 export function useRenameStage(pipelineId: string) {
   const qc = useQueryClient();

@@ -59,8 +59,7 @@ export interface RouterTestResult {
   intent_name: string | null;
   /**
    * `null` quando NÃO houve veredito — não é zero. O tipo importa mais que a
-   * rota: ele é o que todo consumidor novo importa, e um `number` aqui faria a
-   * mentira passar com o aval do typecheck.
+   * rota:
    */
   confidence: number | null;
   min_confidence: number;
@@ -95,8 +94,7 @@ export interface UpdateRouterInput {
   fallback_agent_id?: string | null;
   /**
    * #4340 — leva o roteador INTEIRO para o número novo. A rota só aceita quando
-   * o número atual está arquivado e o destino está vivo e sem roteador; a
-   * mudança sai auditada ("de X para Y").
+   * o número atual está arquivado e o destino está vivo e sem roteador;
    */
   channel_session_id?: string;
   /**
@@ -124,15 +122,7 @@ export function useRouter(id: string, initial?: RouterDetailState) {
   return useQuery({
     queryKey: detailKey(id),
     // #2569 — `placeholderData`, não `initialData`: o snapshot do SSR é o
-    // estado ENQUANTO a busca não volta, não o estado final. Com `initialData`
-    // o React Query grava `dataUpdatedAt = Date.now()` (query-core, `query.ts`),
-    // o `staleTime` de 30 s de `makeQueryClient()` o deixa fresco e
-    // `shouldFetchOnMount` (`queryObserver.ts`) volta falso — o
-    // `GET /api/v1/ai/routers/<id>` NUNCA acontecia ao abrir o editor, a
-    // reidratação do `draftMembers` (que só dispara quando `members` muda)
-    // ficava sem efeito e o seletor ficava em "Sem destino" para sempre, com a
-    // API devolvendo o `pipeline_id` que ninguém pedia. O placeholder não entra
-    // no cache: o que fica guardado é sempre a resposta da API.
+    // estado ENQUANTO a busca não volta, não o estado final.
     ...(initial !== undefined ? { placeholderData: initial } : {}),
     queryFn: () =>
       apiClient
@@ -150,21 +140,7 @@ export interface EstagioDoFunil {
   is_lost: boolean;
 }
 
-/**
- * #2569 — as etapas de UM funil, para o seletor "Etapa de destino" do roteador.
- *
- * Rota LEVE (`/api/v1/pipelines/<id>/stages`) de propósito. A porta vizinha,
- * `usePipelineStages` (hooks/webhooks/useWebhookSources.ts), lê o QUADRO inteiro
- * (`/board`): leads abertos, anexos, tarefas e a próxima ação de cada card. O
- * editor do roteador só precisa dos nomes das colunas — e, enquanto o quadro não
- * voltava, o seletor de etapa não existia na tela (metade do relato da issue);
- * se aquela resposta falhasse, ele não aparecia nunca. Aqui a pergunta é a
- * mesma, e a resposta é só ela.
- *
- * Etapa fechada fica de fora: o card nasce na etapa escolhida, e card não nasce
- * em Ganho/Perdido (mesma regra de `lib/followup`, que recusa destino em etapa
- * de fechamento).
- */
+/** #2569 — as etapas de UM funil, para o seletor "Etapa de destino" do roteador. */
 export function useEstagiosDoFunil(pipelineId: string | null) {
   return useQuery({
     queryKey: ["roteador-estagios-do-funil", pipelineId],

@@ -15,22 +15,7 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import type { ChaveDaInstalacao } from "@/lib/instalacao/catalogo";
 import type { EstadoParaTela } from "@/lib/instalacao/config";
 
-/**
- * UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre.
- *
- * Nasceu dentro de `/admin/configuracao`. Saiu de lá quando a chave do serviço
- * externo de e-mail se mudou para `/admin/email` (DEC-009, opção A): "como o meu
- * servidor manda e-mail" é um assunto só, e estava dividido em duas telas.
- *
- * ⚠️ O QUE ESTE ARQUIVO IMPEDE é a segunda cópia. Duas telas mostrando a mesma
- * linha do banco com dois formulários diferentes é como nasce a divergência que
- * ninguém percebe: uma delas ganha uma correção (o aviso de origem, o estado
- * depois de salvar, o botão de voltar ao padrão) e a outra fica para trás,
- * mostrando ao operador uma verdade que já mudou.
- *
- * A ação do servidor decide a autorização e resolve a chave pelo catálogo —
- * nunca pelo que a tela mandar. Ver `app/actions/admin/salvarConfiguracaoDaInstalacao.ts`.
- */
+/** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */
 export interface LinhaDaInstalacao {
   readonly definicao: ChaveDaInstalacao;
   readonly estado: EstadoParaTela;
@@ -38,8 +23,7 @@ export interface LinhaDaInstalacao {
 
 /**
  * De onde o valor em vigor veio. É a pergunta que o operador faz primeiro quando
- * algo não bate — "então de onde está saindo isso?" — e a tela responde sem que
- * ele precise abrir o servidor.
+ * algo não bate — "então de onde está saindo isso?" — e a tela responde sem que …
  */
 export function Origem({
   fonte,
@@ -80,17 +64,6 @@ export function CampoEditavel({ linha, idioma }: { linha: LinhaDaInstalacao; idi
   const { definicao } = linha;
   // O estado mostrado é LOCAL, inicializado pelo servidor e atualizado pelo
   // corpo da resposta de cada ação.
-  //
-  // ⚠️ E NÃO HÁ `router.refresh()` DENTRO DA TRANSIÇÃO — é isso que travava.
-  // A primeira versão deste conserto aplicava `setEstado(r.estado)` e DEPOIS
-  // chamava `router.refresh()` na mesma `startTransition`. O refresh é
-  // atropelado pelos prefetches RSC da barra lateral e nunca completa; como
-  // está DENTRO da transição, ela fica pendente para sempre — e o React retém o
-  // `setEstado` junto até a transição inteira terminar. O retrato da falha no
-  // CI mostrava o campo e o botão `[disabled]` (é o `isPending`), com o estado
-  // velho na tela: a ação não falhou, ela nunca terminou. `revalidatePath` na
-  // própria ação já cuida da coerência da próxima navegação; o refresh aqui não
-  // acrescentava nada além da trava.
   const [estado, setEstado] = useState(linha.estado);
 
   function salvar() {

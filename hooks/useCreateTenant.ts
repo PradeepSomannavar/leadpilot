@@ -7,9 +7,7 @@ import { randomId } from "@/lib/random-id";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface CreateTenantPayload {
   display_name: string;
@@ -38,9 +36,7 @@ export interface CreateTenantResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useCreateTenant() {
   const queryClient = useQueryClient();

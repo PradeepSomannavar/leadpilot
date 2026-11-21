@@ -2,12 +2,6 @@
 /**
  * Toca o som da organização quando um aviso NOVO entra na Central: a etapa
  * que avisa e o pedido de pessoa (ver `lib/notifications/sons-da-org.ts`).
- *
- * Roda na campainha do topo, que já lê a Central — nenhuma consulta a mais além
- * das URLs dos sons, renovadas antes de a assinatura (1 h) vencer.
- *
- * O navegador só deixa tocar áudio depois de a pessoa interagir com a página;
- * se recusar, cai no bipe do produto, e se nem isso, o aviso segue visível.
  */
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";

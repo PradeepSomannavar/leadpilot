@@ -22,15 +22,11 @@ const field = "rounded-md border border-border bg-surface-elevated p-2 text-base
 
 /**
  * O item do menu ⋯ (#3003). Só levanta a bandeira de quem o monta: a folha NÃO
- * pode ser filha do menu. Com ela lá dentro, o item precisava segurar o menu
- * aberto (fechar desmontaria a folha), e ao fechar a folha o ⋯ continuava
- * aberto — com a página inteira sob `aria-hidden`. Medido na tela da vps-teste.
+ * pode ser filha do menu.
  */
 export function ItemReservarServico({ onSelect }: { onSelect: () => void }) {
   const t = useT();
-  // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência. Reservar
-  // NÃO manda mensagem ao contato nem comprova publicação no Google — é o que
-  // a própria folha avisa depois do clique, e agora antes dele.
+  // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência.
   return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Books a time on the calendar for this contact, without sending them a message.")} onSelect={onSelect}>
     <CalendarBlank size={16} aria-hidden className="mr-2" />{t("Book service")}
   </DropdownMenuItem>;

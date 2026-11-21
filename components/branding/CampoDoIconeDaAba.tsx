@@ -1,22 +1,6 @@
 "use client";
 
-/**
- * O campo do ícone da aba (favicon) — subir, ver e remover. Só na instalação.
- *
- * Usa a MESMA rota do logo (`/api/v1/marca/logo`, `peca=icone`): gate, teto de
- * 512 KB, farejador de bytes (PNG ou JPG, SVG recusado) e a ordem sobe → grava →
- * apaga são os do logo, sem cópia. A diferença é só a coluna (`favicon_path`).
- *
- * Sem `ajustarLogo` antes de subir: aquele ajuste recorta margem e reduz LARGURA
- * pensando num logotipo horizontal. Um ícone é quadrado e pequeno; reduzi-lo pela
- * escada de larguras do logo não ajuda ninguém. O teto continua no servidor.
- *
- * A prévia usa o estado devolvido pela rota, não o `router.refresh()`, pelo mesmo
- * motivo medido em `CampoDeLogo.tsx`: o refresh pode ser abortado pela rajada de
- * prefetch da barra lateral, e a tela diria "atualizado" mostrando o anterior.
- * A identidade do objeto `iconeDaCamada` é o sinal de render NOVO do servidor —
- * passe um literal no JSX, nunca memoizado.
- */
+/** O campo do ícone da aba (favicon) — subir, ver e remover. Só na instalação. */
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";

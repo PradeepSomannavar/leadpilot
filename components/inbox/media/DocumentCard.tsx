@@ -17,22 +17,7 @@ interface Props {
   src?: string;
 }
 
-/**
- * Card de documento: nome original (ou `Documento XLSX`), tamanho e download.
- *
- * Dois links, dois destinos, de propósito (#2613):
- *
- *   · a ÁREA do cartão abre a mídia como sempre (`/media`) — o PDF abre em aba
- *     nova, o preview não vira download;
- *   · o ÍCONE de download pede `?baixar=1`, e é a rota que, tendo o nome
- *     original guardado, o devolve no `Content-Disposition`. Sem o nome ela não
- *     inventa: o arquivo sai como antes. Ver
- *     `app/api/v1/messages/[id]/media/route.ts`.
- *
- * O rótulo sem nome diz `Documento XLSX`, não `XLSX`: a extensão sozinha se lê
- * como título do arquivo, e era assim que o Inbox afirmava mais do que sabia
- * (anexo antigo, ou canal que não manda `filename`).
- */
+/** Card de documento: nome original (ou `Documento XLSX`), tamanho e download. */
 export function DocumentCard({
   messageId,
   mime,

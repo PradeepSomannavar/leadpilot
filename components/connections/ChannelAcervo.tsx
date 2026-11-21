@@ -15,14 +15,7 @@ interface Acervo {
   aplicado?: boolean;
 }
 
-/**
- * A opção por conexão da #999: guardar o acervo do histórico do número.
- *
- * Desligada por padrão: enquanto a rota não respondeu, a tela mostra `false`,
- * que é a decisão do mantenedor. A frase embaixo é a que a issue pediu — o que
- * passa a ficar guardado, e onde. O "onde" não pode citar o transporte pelo
- * nome (doutrina de restrição de canal), então diz "o servidor do canal".
- */
+/** A opção por conexão da #999: guardar o acervo do histórico do número. */
 export function ChannelAcervo({ channelId }: { channelId: string }) {
   const t = useT();
   const id = useId();

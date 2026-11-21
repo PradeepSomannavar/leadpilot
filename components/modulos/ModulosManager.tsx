@@ -30,10 +30,7 @@ interface ListagemDeModulos {
 
 /**
  * Instalar um módulo NA INSTÂNCIA (ADR-0002, D3). Sem catálogo remoto, sem versão para
- * escolher — é o botão mais simples que existe: o slug já vem fixo do catálogo declarado no
- * servidor, e o único estado possível depois de instalar é "ativo" ou, numa atualização
- * futura que falhe, "suspenso" (D6). Por isso este componente não repete a máquina de estados
- * de `ExtensionsManager` (catálogo remoto, versões, reverter) — nada disso existe para módulo.
+ * escolher — é o botão mais simples que existe:
  */
 export function ModulosManager({ inicial }: { inicial: ListagemDeModulos }) {
   const t = useT();

@@ -23,10 +23,7 @@ interface Props {
 
 /**
  * Pessoa nova com o contato dela (telefone/e-mail), já ligada à empresa. Uma
- * chamada só (`POST /api/v1/companies/:id/contatos`): o servidor cria pessoa,
- * contato e vínculos, e desfaz tudo se algo falhar. Serve ao diálogo da página
- * da empresa e ao 2º passo do "Nova empresa". O estado nasce e morre com o
- * formulário (quem usa o monta de novo a cada abertura).
+ * chamada só (`POST /api/v1/companies/:id/contatos`):
  */
 export function FormPessoaComContato({
   empresaId,
@@ -71,8 +68,7 @@ export function FormPessoaComContato({
         // A frase útil ("Telefone deve ter DDD + número…") vem em `issues`; `message` é o genérico.
         const campo = json?.error?.details?.issues?.[0]?.message as string | undefined;
         // O servidor responde em português. As duas frases que este formulário
-        // provoca de verdade (e-mail inválido, telefone repetido) saem traduzidas,
-        // cada uma com o seu literal — t() não recebe chave montada em runtime.
+        // provoca de verdade (e-mail inválido, telefone repetido) saem traduzidas …
         const doServidor = campo || json?.error?.message;
         const traduzidas: Record<string, string> = {
           "E-mail inválido.": t("Invalid email."),

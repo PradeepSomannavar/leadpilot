@@ -1,32 +1,5 @@
 "use client";
-/**
- * Caixa de diálogo da sugestão de etiqueta (#2789).
- *
- * ─── Por que existe ─────────────────────────────────────────────────────────
- * Nos editores, o nome DIGITADO já nasce colorido (#2718): o operador escolhe o
- * tom no gatilho 🎨 e só então clica "+". A sugestão do vocabulário escapava
- * desse caminho — o chip chamava `add(tag)` direto, com `cor` ainda `null`, e a
- * etiqueta nascia sem cor sem que a paleta aparecesse. A queixa é exatamente
- * essa: "clico e vai direto, sem cor".
- *
- * Aqui o clique abre ISTO: a etiqueta em prévia, a mesma paleta de oito tons do
- * painel de Settings (PALETA_DE_ETIQUETAS, cada um com nome em NOME_DO_TOM —
- * escolher por "Âmbar" chega ao mesmo lugar que escolher pelo círculo, e o
- * leitor de tela anuncia o tom) e as ações confirmar/cancelar. Cancelar não
- * cria nada.
- *
- * ─── Por que pré-marca o tom que já existe ──────────────────────────────────
- * A sugestão pode já ter cor no vocabulário da organização (é dela que vem o
- * ponto no chip). Abrir a paleta como se ela não tivesse cor faria "Confirmar"
- * apagar o que estava lá — a mesma pegadinha que a #2771 corrigiu ao lado de
- * quem já está no contato.
- *
- * ─── Quem não vê isto ───────────────────────────────────────────────────────
- * O editor só monta o diálogo para quem a rota não vai recusar: `POST
- * /api/v1/tags/vocabulario` exige `requireRole("manager")` + MFA. Para `agent`
- * o clique continua direto, como antes — sem erro e sem ruído. É a mesma régua
- * do `SeletorDeCorDaEtiqueta`: a tela não oferece o que a escrita recusa.
- */
+/** Caixa de diálogo da sugestão de etiqueta (#2789). */
 import { useState } from "react";
 
 import {

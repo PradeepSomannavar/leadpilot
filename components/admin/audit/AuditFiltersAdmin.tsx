@@ -11,17 +11,12 @@ import {
 import { CaretDown, X } from "@/lib/ui/icons";
 import type { AdminAuditFilters } from "@/hooks/useAdminAuditLog";
 // A lista vem do vocabulário canônico, não de uma cópia local. Havia uma
-// (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do
-// que o produto emite — filtro que não oferece a opção lê-se como "isso não
-// acontece". `lib/audit/actions.ts` não importa nada, de propósito: é o que
-// mantém este import de cliente barato. Ver o cabeçalho de lá.
+// (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do …
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
 import { filtrarOpcoes } from "@/lib/audit/filtrar-opcoes";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface TenantOption {
   id: string;
@@ -35,9 +30,7 @@ interface AuditFiltersAdminProps {
   tenants: TenantOption[];
 }
 
-// ---------------------------------------------------------------------------
 // Multi-select helpers
-// ---------------------------------------------------------------------------
 
 function MultiSelectPopover({
   label,
@@ -118,9 +111,7 @@ function MultiSelectPopover({
   );
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function AuditFiltersAdmin({
   filters,
@@ -137,11 +128,7 @@ export function AuditFiltersAdmin({
   }));
 
   // Rótulo = o próprio código, e é decisão, não preguiça: a busca do popover
-  // filtra por `label`, então digitar `lgpd.` recorta a família inteira — que é
-  // como um auditor procura. Inventar 209 rótulos em PT-BR recriaria, com outra
-  // roupa, a segunda lista à mão que este componente acabou de matar.
-  // `useMemo` porque a lista é constante e tem 209 itens: sem ele, cada tecla
-  // digitada no campo "Actor" remonta o array inteiro.
+  // filtra por `label`, então digitar `lgpd.` recorta a família inteira — que é …
   const actionOptions = useMemo(
     () => AUDIT_ACTIONS.map((a) => ({ value: a, label: a })),
     [],

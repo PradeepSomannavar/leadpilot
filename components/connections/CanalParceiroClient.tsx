@@ -16,36 +16,7 @@ import { DefeitoDoNumero } from "./DefeitoDoNumero";
 import { ParaIntegrar } from "./ParaIntegrar";
 import { RenomearConexao } from "./RenomearConexao";
 
-/**
- * Conectar um número por um PROVEDOR PARCEIRO.
- *
- * ─── Por que a tela não escreve o nome do provedor ──────────────────────────
- *
- * O rótulo vem do servidor (`label`), e não de uma string aqui, porque o
- * `lint:channels` proíbe nomear provider fora de `lib/channels/` — e a razão é
- * anterior ao lint: no dia em que houver um segundo parceiro, esta tela não
- * muda. O que o usuário lê continua sendo a marca que ele contratou.
- *
- * ─── A ordem dos passos é a ordem em que dá errado ──────────────────────────
- *
- * Conectar são DUAS pontas: a chave, que deixa a gente FALAR com o provedor, e
- * o webhook, que deixa o provedor falar com a gente. Quem faz só a primeira
- * consegue enviar e nunca recebe — e o defeito aparece como "o cliente
- * respondeu e não chegou", horas depois, sem nada na tela dizendo por quê.
- *
- * Por isso o segundo passo só aparece DEPOIS de conectar, com a URL e o segredo
- * prontos para copiar, e um aviso explícito de que sem colá-los não entra
- * mensagem — quando a instalação não conseguiu registrar o webhook sozinha.
- *
- * ─── Um clique, quando a instalação tem conta no provedor ───────────────────
- *
- * Com `um_clique`, o cliente da instalação não precisa de conta no provedor: o
- * botão abre a página de cadastro da Meta do próprio provedor, e a volta
- * (`/auth/partner-return/…`) traz a conta para cá pela URL. Quem conclui é o
- * SERVIDOR (`acao: "concluir"`), que confere a conta no perfil da organização
- * antes de gravar — a URL sozinha não prova nada. A chave própria continua
- * disponível, um passo abaixo.
- */
+/** Conectar um número por um PROVEDOR PARCEIRO. */
 
 interface Estado {
   channel_session_id?: string | null;

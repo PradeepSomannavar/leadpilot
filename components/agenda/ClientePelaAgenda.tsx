@@ -20,24 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * CLIENTES PELA AGENDA — o interruptor da regra da migration 0262.
- *
- * Mora em Configurações › Tipos de agendamento, logo abaixo de "Confirmação de
- * presença": é a única tela com regra de comportamento da agenda por
- * organização, e a regra nasce de `calendar_appointments`.
- *
- * ⚠️ LIGAR PEDE CONFIRMAÇÃO, DESLIGAR NÃO. Ligar etiqueta de uma vez todo
- * contato que já teve horário; RELIGAR também tira a etiqueta que o sistema
- * tinha posto em quem ficou sem horário que conte; e desligar depois não tira a
- * etiqueta de ninguém. O diálogo diz as três coisas ANTES, que é o único
- * momento em que a frase serve. Desligar não mexe em contato nenhum, então não
- * há o que confirmar.
- *
- * ⚠️ O ESTADO E O RESULTADO VÊM DO CORPO DA ACTION, nunca de um
- * `router.refresh` que perca a corrida para os prefetches da barra lateral. O
- * número de contatos etiquetados é o que o banco contou na mesma transação.
- */
+/** CLIENTES PELA AGENDA — o interruptor da regra da migration 0262. */
 
 /** A frase de cada recusa. Textos que o produto já usa em outras telas. */
 const TEXTO_DO_ERRO: Record<ErroClientePelaAgenda, string> = {
@@ -50,21 +33,7 @@ const TEXTO_DO_ERRO: Record<ErroClientePelaAgenda, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-/**
- * A frase do resultado, escolhida pelos QUATRO números que o banco devolve.
- *
- * A versão anterior escolhia só por `ganharam_etiqueta`, e medido num banco
- * real: religar sem nada novo devolve `{ganharam: 0, clientes: 2}`, e a tela
- * afirmava "Nenhum contato tinha horário marcado ainda" sobre dois clientes.
- *
- * O conserto daquela vez cobriu `clientes > 0` e deixou o RAMO IRMÃO de pé —
- * medido depois, no mesmo banco: uma organização cujo único contato TEM horário
- * marcado, todos cancelados, devolve `{ganharam: 0, clientes: 0, perderam: 0}`
- * e caía na última frase, dizendo que ninguém tinha horário. Numa clínica com
- * cancelamentos é a primeira frase que se lê depois de ligar. Por isso o banco
- * passou a contar `com_agendamento_que_nao_conta`: zero etiquetas novas tem
- * QUATRO causas, e cada uma tem a sua frase.
- */
+/** A frase do resultado, escolhida pelos QUATRO números que o banco devolve. */
 function frasesDoResultado(
   r: ResultadoClientePelaAgenda,
   t: (texto: string) => string,

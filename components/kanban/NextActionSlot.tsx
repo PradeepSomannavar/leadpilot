@@ -17,11 +17,6 @@ interface NextActionSlotProps {
 /**
  * A faixa ③ quando o agente propôs alguma coisa: o que ele quer fazer, e a
  * decisão do humano ao lado.
- *
- * Cabe na altura já reservada do slot (`h-6`) — nenhum elemento novo entra no
- * orçamento do card (§5). O texto encolhe (`truncate`) e os botões não: numa
- * coluna estreita é a decisão que precisa continuar clicável, e a proposta
- * inteira já está no `title`.
  */
 export function NextActionSlot({
   label,

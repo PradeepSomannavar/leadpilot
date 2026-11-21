@@ -4,44 +4,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/**
- * A seção RECOLHÍVEL do dossiê e o estado lembrado dela (issue #3181).
- *
- * ─── Por que aqui, e não numa preferência que já existe ─────────────────────
- *
- * O produto tem uma preferência de interface pronta — `interface_settings`, por
- * ORGANIZAÇÃO (`atualizarInterfaceDaEmpresa`, `lerInterface`, o
- * `interface_settings` que chega ao cliente em `lib/auth/server.ts`). Ela NÃO
- * serve para este estado, por duas razões medidas no próprio caminho:
- *
- *  1. ela é da EMPRESA — quem reclina uma seção mudaria a tela de todo mundo; e
- *  2. escrevê-la exige `podeAdministrarEmpresa` (admin/owner). Quem abre o
- *     dossiê no dia a dia é atendente: ele não conseguiria nem guardar a própria
- *     escolha, nem deixar de mexer na de todos.
- *
- * O autor pediu o estado "por usuário" numa issue sobre ROLAGEM individual — e
- * é isso que `localStorage` dá: POR NAVEGADOR, sem schema novo, sem rota nova e
- * sem permissão nova. O custo declarado: a escolha não atravessa máquinas nem
- * navegadores da mesma pessoa (mesma régua do recolhimento dos grupos da barra
- * lateral, `Sidebar.tsx`).
- *
- * ─── Guarda-se o CONJUNTO DOS FECHADOS ──────────────────────────────────────
- *
- * Como na barra lateral: sem nada salvo, tudo abre. Guardar os ABERTOS faria
- * "sem preferência" significar "tudo fechado" — e a primeira impressão do
- * dossiê passaria a ser um formulário sumido.
- *
- * Começa vazio em toda renderização (servidor, primeira pintura do cliente e
- * nos testes, que nunca clicam) e só muda depois do mount, se houver algo
- * salvo. Ler o storage no inicializador do `useState` daria HTML diferente no
- * servidor e no cliente — divergência de hidratação, que aqui não compra nada.
- */
+/** A seção RECOLHÍVEL do dossiê e o estado lembrado dela (issue #3181). */
 export const CHAVE_DAS_SECOES_RECOLHIDAS = "dossie:secoes-recolhidas";
 
 /**
  * As seções recolhíveis do dossiê. As três do autor (#3181) e, depois delas, a
- * seção dos números do cliente (#3669), que só existe quando há relacionado.
- * `Tarefas` e `Propostas` ficam de fora.
+ * seção dos números do cliente (#3669), que só existe quando há relacionado. …
  */
 export type IdDeSecao = "contato" | "numeros-do-negocio" | "dados-do-negocio" | "linha-do-tempo";
 
@@ -85,8 +53,7 @@ export function useSecoesRecolhidas(): SecoesRecolhiveis {
 
   /**
    * O atalho "Editar campos" rola até a seção dos campos. Se ela estiver
-   * fechada, rolar até um título mostra um destino vazio: quem clicou pediu os
-   * campos, então o clique também ABRE a seção.
+   * fechada, rolar até um título mostra um destino vazio:
    */
   const abrir = useCallback((id: IdDeSecao) => {
     setFechadas((prev) => {
@@ -105,22 +72,13 @@ interface Props {
   id: IdDeSecao;
   /**
    * O título JÁ traduzido — quem chama é que escreve `t("Contato")`, com o
-   * literal na mão: `t()` de chave dinâmica é o que o guarda de i18n recusa, e
-   * com razão (ele não consegue saber quais chaves existem).
+   * literal na mão:
    */
   titulo: string;
   recolhida: boolean;
   aoAlternar: (id: IdDeSecao) => void;
   children: ReactNode;
-  /**
-   * O que mostrar RECOLHIDA, quando mostrar nada não serve.
-   *
-   * A linha do tempo é o caso: recolhida, ela continua dizendo o que aconteceu
-   * por último — as três entradas mais recentes e o "ver tudo" que o autor
-   * pediu. Sem esta prop, o corpo fica MONTADO e escondido (`hidden`), nunca
-   * desmontado: fechar "Dados do negócio" no meio de uma edição não pode
-   * descartar em silêncio o que já tinha sido digitado.
-   */
+  /** O que mostrar RECOLHIDA, quando mostrar nada não serve. */
   conteudoRecolhido?: ReactNode;
   className?: string;
 }

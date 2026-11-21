@@ -40,31 +40,14 @@ interface Props {
   onRemoverEtiqueta: (tag: string) => void;
   /**
    * Ausente = o item "Mudar responsável" não aparece. A rota de carteira é
-   * ≥manager (`requireRole("manager")`), mais alta que o piso da barra
-   * (`contact.update`, agent): oferecê-lo a um agent era um controle que
-   * devolve 403 em todo item.
+   * ≥manager (`requireRole("manager")`), mais alta que o piso da barra …
    */
   onMudarResponsavel?: (donoUserId: string) => void;
   onPreencherCampo: (chave: string, valor: string) => void;
   onLimpar: () => void;
 }
 
-/**
- * A barra de ações do lote da tela de Contatos (#2484, fatia F3).
- *
- * Ela SÓ EXISTE com seleção: `quantidade === 0` devolve `null`. Uma barra
- * permanente ocuparia a linha estreita acima da tabela ensinando o olho a
- * ignorá-la — e é justamente a área onde moram as ações de risco.
- *
- * As ações são as três que têm caminho por CONTATO único: etiqueta (adicionar
- * / remover), responsável (carteira) e campo personalizado. "Mover card" e
- * "marcar sempre humano" ficaram fora por medição — a primeira é endereçada
- * por NEGÓCIO, a segunda só é gravada pelo motor de atendimento — e a barra
- * não promete o que a API não entrega.
- *
- * A organização NÃO passa por aqui: a rota de lote lê a org da sessão. Esta
- * barra só escolhe a ação e os ids já marcados.
- */
+/** A barra de ações do lote da tela de Contatos (#2484, fatia F3). */
 export function BarraDeContatosEmLote({
   quantidade,
   pendente,

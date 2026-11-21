@@ -9,20 +9,7 @@ import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/actions/auth/signInWithGoogle";
 import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
 
-/**
- * O botão "Entrar com Google" — o mesmo no login e no cadastro.
- *
- * O cadastro passa `convite` porque a volta não tem como saber que a pessoa
- * veio de um convite: o Google não devolve nada nosso além do que pusermos na
- * URL de retorno (ver `lib/auth/entrada-com-google.ts`).
- *
- * No sucesso a action devolve a URL do `/authorize` e quem sai para o Google
- * é esta tela, com `window.location.assign` — carga completa. O `redirect()`
- * da action virava navegação interna do Next quando o Supabase responde no
- * mesmo domínio do app, e a tela ficava parada (ver `signInWithGoogle.ts`).
- * O que pode voltar é a recusa, e ela é mostrada aqui mesmo, embaixo do botão,
- * para não perder o que a pessoa já tinha digitado no formulário.
- */
+/** O botão "Entrar com Google" — o mesmo no login e no cadastro. */
 export function EntrarComGoogle({ next, convite }: { next?: string; convite?: string }) {
   const t = useT();
   const idioma = useIdioma();

@@ -8,11 +8,6 @@ import type { Contact } from "@/lib/types/contacts";
 /**
  * Marca/desmarca o contato como pessoal (spec 21 — botão no cabeçalho da
  * conversa e na ficha do contato).
- *
- * Espelha `useUnblockContact` e invalida as MESMAS chaves, pelo mesmo motivo:
- * o Inbox lê o contato por `conversation.contacts`, não por `["contact", id]`.
- * Sem `["conversations"]`, marcar pareceria não fazer nada até trocar de
- * conversa — e a conversa seguiria na lista que deveria tê-la escondido.
  */
 export function useMarkPersonalContact(id: string) {
   const qc = useQueryClient();

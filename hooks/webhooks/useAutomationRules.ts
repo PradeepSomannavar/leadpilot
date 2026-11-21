@@ -17,8 +17,7 @@ export interface AutomationRuleRow {
   actions: Array<{ type: string; config: Record<string, unknown> }>;
   /**
    * O que o gatilho precisa saber além do nome (#989, migration 0268). Só o
-   * gatilho de data do funil usa (`{ pipeline_id, campo, dias }`); nas regras
-   * anteriores à coluna, e nas dos outros gatilhos, é o objeto vazio.
+   * gatilho de data do funil usa (`{ pipeline_id, campo, dias }`);
    */
   trigger_config: Record<string, unknown> | null;
   is_active: boolean;
@@ -87,8 +86,7 @@ export interface AutomationRuleRunRow {
   event_id: string | null;
   /**
    * Espelha o CHECK de `automation_rule_runs.status` — `adiado` entrou na
-   * migration 0175 (a espera é um estado; sem ele a tela não mostrava NADA
-   * enquanto a regra aguardava a janela de envio).
+   * migration 0175 (a espera é um estado;
    */
   status: AutomationRunStatus;
   actions_result: AutomationRuleRunActionResult[];

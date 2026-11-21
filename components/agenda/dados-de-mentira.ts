@@ -2,18 +2,7 @@ import { addDays, format, startOfWeek } from "date-fns";
 
 import type { Agendamento, HorarioLivre, Pessoa } from "./tipos";
 
-/**
- * Dados de mentira da vitrine.
- *
- * O ANCORA é fixo e não é `new Date()`. Uma vitrine ancorada no relógio faria a
- * spec medir um alvo diferente a cada execução — e pior, passaria de manhã e
- * falharia de madrugada, que é um modo de falha que esta base já pagou mais de
- * uma vez (invariantes que só passavam dentro da janela de atendimento).
- *
- * Escolhido uma quarta-feira às 14h37: dia útil no meio da semana, com a régua
- * do agora caindo num ponto quebrado — se ela estivesse em hora cheia, um erro
- * de arredondamento de meia hora passaria despercebido.
- */
+/** Dados de mentira da vitrine. */
 export const ANCORA = new Date(2026, 7, 26, 14, 37, 0); // 2026-08-26, quarta
 
 export const PESSOAS: Pessoa[] = [
@@ -33,8 +22,7 @@ const SEG = startOfWeek(ANCORA, { weekStartsOn: 0 });
 
 /**
  * Uma semana com densidade realista de clínica pequena: cheia em alguns dias,
- * vazia no domingo, com uma ocupação vinda do Google e um cancelado — os três
- * estados que a grade precisa desenhar diferente.
+ * vazia no domingo, com uma ocupação vinda do Google e um cancelado — os três …
  */
 export const AGENDAMENTOS: Agendamento[] = [
   { id: "c1", titulo: "Initial assessment", quemSeraAtendido: "Marina Alves", responsavelId: "ana", comeca: em(addDays(SEG, 1), 9, 0), termina: em(addDays(SEG, 1), 9, 45), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
@@ -48,19 +36,12 @@ export const AGENDAMENTOS: Agendamento[] = [
   { id: "c9", titulo: "Bloqueado (particular)", responsavelId: "clara", comeca: em(addDays(SEG, 5), 9, 0), termina: em(addDays(SEG, 5), 11, 0), origem: "google_sync", situacao: "confirmed" },
   { id: "c10", titulo: "Consultation", quemSeraAtendido: "Sofia Braga", responsavelId: "davi", comeca: em(addDays(SEG, 5), 13, 30), termina: em(addDays(SEG, 5), 14, 15), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
   // Um passado JÁ RESOLVIDO, de propósito: sem ele o teste da decisão 17 só
-  // poderia provar que os botões APARECEM, e não que eles somem depois de a
-  // pessoa já ter respondido "aconteceu?".
+  // poderia provar que os botões APARECEM, e não que eles somem depois de a …
   { id: "c12", titulo: "Consultation", quemSeraAtendido: "Vera Lins", responsavelId: "bruno", comeca: em(addDays(SEG, 1), 15, 0), termina: em(addDays(SEG, 1), 15, 30), tipo: "Consultation", origem: "ui", situacao: "completed" },
   { id: "c11", titulo: "Encaixe", quemSeraAtendido: "Léo Martins", responsavelId: "ana", comeca: em(ANCORA, 16, 0), termina: em(ANCORA, 16, 30), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
 ];
 
-/**
- * Horários livres por dia, para o painel de marcação.
- *
- * De propósito NEM TODO dia tem: a quinta fica vazia para provar que dia sem
- * horário nasce apagado e não clicável — se todos tivessem, a spec não teria
- * como distinguir "apagou o dia certo" de "não apaga nunca".
- */
+/** Horários livres por dia, para o painel de marcação. */
 export const HORARIOS_POR_DIA: Record<string, HorarioLivre[]> = (() => {
   const mapa: Record<string, HorarioLivre[]> = {};
   const grade: Array<[number, number]> = [

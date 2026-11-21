@@ -16,34 +16,17 @@ interface Props {
   alt: string;
   /**
    * Fonte alternativa: a mídia da NOTA interna (#1863, F3) é servida pela rota
-   * da nota, não pela de mensagem — `messageId` não existe lá. Quando ausente,
-   * o caminho é o de sempre (`/api/v1/messages/{id}/media`).
+   * da nota, não pela de mensagem — `messageId` não existe lá.
    */
   src?: string;
 }
 
-/**
- * Miniatura na bolha + lightbox (Dialog) no clique. Padrão WhatsApp Web.
- *
- * "Baixar" aparece nos dois lugares (miniatura e foto ampliada): até 09/11/2026
- * a foto não tinha download em ponto nenhum do CRM, só o documento. O link é o
- * `?baixar=1` da rota, que dá nome ao arquivo mesmo quando o canal não mandou
- * (`nomeParaBaixar`). A mídia da NOTA interna (`src`) é servida por outra rota,
- * sem esse parâmetro — ali o botão não aparece.
- */
+/** Miniatura na bolha + lightbox (Dialog) no clique. Padrão WhatsApp Web. */
 export function ImageMedia({ messageId, alt, src: fonte }: Props) {
   const t = useT();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [open, setOpen] = useState(false);
-  /**
-   * Segundo estágio do zoom (#4149): 1× na abertura, 2× no clique.
-   *
-   * Duas escalas FIXAS, alternando — não escala livre nem pinça. A imagem tem
-   * um enquadramento (`max-h-[85vh]`, `object-contain`) e um passo de 2× já
-   * dobra o texto pequeno; escala livre exigiria gesto/arrasto e um estado
-   * contínuo que o jsdom não mede e o teclado não alcança. Alternância é o que
-   * o usuário descreveu: "um clique a mais".
-   */
+  /** Segundo estágio do zoom (#4149): 1× na abertura, 2× no clique. */
   const [ampliada, setAmpliada] = useState(false);
   const src = fonte ?? mediaSrc(messageId);
   const baixar = fonte ? null : mediaDownloadSrc(messageId);

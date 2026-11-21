@@ -35,12 +35,6 @@ interface Props {
 /**
  * "Sincronizar agenda do celular" (#2736): importa para o CRM os contatos
  * salvos na agenda do aparelho pareado.
- *
- * O resumo fica NO diálogo (e não só em toast), como no import de planilha:
- * "312 lidos, 40 importados, 270 já existentes, 2 ignorados" é a resposta de
- * 'o que aconteceu com a minha base?', e um toast some antes de dar tempo de
- * ler. Números que já estão no CRM não viram duplicata — a criação é a mesma
- * RPC do webhook, e o diálogo só diz quantos já existiam.
  */
 export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
   const t = useT();
@@ -50,28 +44,14 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
   const [resumo, setResumo] = useState<ResumoDaAgenda | null>(null);
   /**
    * O cursor deste clique: começa em zero e passa a ser o `proximo_offset` que
-   * o resumo devolveu. É o que faz o segundo clique continuar no contato 501 em
-   * vez de reler as mil primeiras linhas e parar no milésimo (ponto 2 do CR).
+   * o resumo devolveu.
    */
   const [retomada, setRetomada] = useState(0);
-  /**
-   * A ÚLTIMA FALHA, na tela e não só no toast (#4102).
-   *
-   * O motivo muda a ação: store desligado pede ligar uma opção em Conexões;
-   * timeout pede olhar a conexão. Um toast de 4 segundos não dá tempo de ler
-   * uma frase dessas, e o texto que a rota manda já é o certo — a tela só o
-   * mantém visível e, no caso da opção, aponta o caminho.
-   */
+  /** A ÚLTIMA FALHA, na tela e não só no toast (#4102). */
   const [falha, setFalha] = useState<{ mensagem: string; acervo: boolean } | null>(null);
 
   // A pergunta é de CAPABILITY, não de provider — a tela não tem adapter em
-  // mãos, então pergunta o que o canal PERMITE ("tem agenda do aparelho para
-  // ler?") em vez de perguntar qual ele é, que é o que o invariante 1 da
-  // doutrina proíbe. Só então o gesto é oferecido: um canal sem agenda viraria
-  // um 409 na tela de quem clicou, ou seja, um botão que só sabe falhar.
-  // `transportaMensagem` vem primeiro porque `capabilitiesOf` LANÇA para canal
-  // que não conversa (a linha de voz), e lançar dentro do render derrubaria o
-  // diálogo inteiro.
+  // mãos, então pergunta o que o canal PERMITE ("tem agenda do aparelho para …
   const conectados = (canais.data ?? []).filter(
     (c) =>
       transportaMensagem(c.provider) &&
@@ -87,11 +67,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
     setFalha(null);
   }
 
-  /**
-   * Um clique = UMA passada da agenda, a partir de `retomada`. O
-   * `proximo_offset` que a rota devolve vira o offset do clique seguinte — a
-   * tela não guarda nada além dele, e nunca recomeça do zero escondido.
-   */
+  /** Um clique = UMA passada da agenda, a partir de `retomada`. */
   async function sincronizarAgora() {
     if (!numero || sincronizar.isPending) return;
     try {
@@ -120,8 +96,7 @@ export function SyncPhoneContactsDialog({ open, onOpenChange }: Props) {
   }
 
   // Há próximo clique quando a passada cortou E disse de onde retomar. Quem
-  // escolhe o número de novo (ou "Sincronizar de novo") recomeça do zero: o
-  // cursor pertence à agenda daquele número.
+  // escolhe o número de novo (ou "Sincronizar de novo") recomeça do zero:
   const continuar = resumo?.truncado === true && resumo.proximo_offset !== null;
 
   return (

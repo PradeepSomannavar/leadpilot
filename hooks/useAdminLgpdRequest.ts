@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { AdminLgpdRequest } from "./useAdminLGPDRequests";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface AdminLgpdAuditEntry {
   id: string;
@@ -40,9 +38,7 @@ interface DetailResponse {
   data: AdminLgpdRequestDetail;
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminLgpdRequest(id: string) {
   return useQuery({

@@ -38,9 +38,7 @@ export function InboxKeyboardShortcuts({
   const t = useT();
   const [confirmFecharOpen, setConfirmFecharOpen] = useState(false);
   // Com a confirmação aberta, os atalhos param: o `window.confirm()` travava a
-  // página e ninguém trocava de conversa por trás dele. Sem isto, "e" e depois
-  // "j" deixariam o "Fechar" de dentro encerrar a conversa SEGUINTE, não a que
-  // estava na tela quando a pergunta foi feita.
+  // página e ninguém trocava de conversa por trás dele.
   const ativo = enabled && !confirmFecharOpen;
   function step(delta: number) {
     if (visibleIds.length === 0) return;

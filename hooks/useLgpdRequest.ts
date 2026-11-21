@@ -26,8 +26,7 @@ export interface LgpdRequestDetailResponse {
     signed_pdf_url: string | null;
     /**
      * A ligação do `data.json` — a cópia que o PDF resume (issue #2341). Sai
-     * junto da do PDF, no mesmo prazo; `null` quando o pedido é anterior ao
-     * `json_path` ou a assinatura falhou.
+     * junto da do PDF, no mesmo prazo;
      */
     signed_json_url: string | null;
     /** Quem recebe o envio — mostrado na confirmação da aprovação (doc 134). */

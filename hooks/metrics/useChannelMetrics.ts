@@ -12,8 +12,7 @@ export interface ChannelMetrics {
 
 /**
  * Quadro "Por canal". Mesma janela da tabela por atendente: sem `from`/`to` a
- * rota corta 30 dias, e o filtro de atendente da página entra como
- * `owner_user_id` (manager+; a RLS continua escopando quem olha).
+ * rota corta 30 dias, e o filtro de atendente da página entra como …
  */
 export function useChannelMetrics(owner: string | null) {
   const qs = owner ? `?owner_user_id=${encodeURIComponent(owner)}` : "";

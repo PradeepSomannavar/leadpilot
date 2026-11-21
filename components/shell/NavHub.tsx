@@ -18,8 +18,7 @@ interface NavHubProps {
   interfaceSettings?: InterfaceSettings;
   /**
    * Módulos opcionais ligados na instalação. OBRIGATÓRIO: quando era opcional,
-   * ausente queria dizer "não filtra", e o hub de IA mostrava a porta de um
-   * módulo desligado — o clique dava 404 (revisão do #1573, B1).
+   * ausente queria dizer "não filtra", e o hub de IA mostrava a porta de um …
    */
   modulosLigados: readonly ModuloOpcional[];
   /** Capacidades que a organização ligou. Ausente = o hub não filtra por capacidade. */
@@ -33,9 +32,7 @@ interface NavHubProps {
   extensionsUnavailable?: boolean;
   /**
    * Idioma da interface. `traduzir` é pura — roda em Server Component sem
-   * provider. O default mantém os demais hubs (ex.: /app/ai) como estão até
-   * que a página deles passe o locale; o que não tem entrada no dicionário
-   * degrada para pt-BR, que é o comportamento de antes.
+   * provider. O default mantém os demais hubs (ex.:
    */
   locale?: Idioma;
 }
@@ -46,22 +43,10 @@ const EXTENSION_ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListC
   Lightbulb,
 };
 
-/**
- * Vitrine de um grupo do registro de navegação.
- *
- * O sidebar carrega o uso diário; o hub carrega o inventário — todas as telas
- * do grupo, cada uma com a frase que explica para que serve. Era isso que
- * faltava: telas como Conhecimento e Credenciais existiam só como aba dentro de
- * `/app/ai`, invisíveis para quem ainda não estava lá.
- *
- * As seções vêm do campo `section` do registro e são a JORNADA de quem usa o
- * grupo (montar → ensinar → acompanhar), não uma taxonomia técnica. Reordenar a
- * jornada é reordenar o array do registro.
- */
+/** Vitrine de um grupo do registro de navegação. */
 /**
  * `aria-labelledby` separa múltiplos ids por ESPAÇO — então um id com espaço
- * ("hub-ia-Ensinar o agente") vira três referências quebradas e a seção fica sem
- * rótulo acessível. O slug é o que mantém a região anunciável.
+ * ("hub-ia-Ensinar o agente") vira três referências quebradas e a seção fica sem …
  */
 function slug(texto: string): string {
   return texto

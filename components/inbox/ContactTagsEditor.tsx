@@ -22,12 +22,7 @@ import {
   TAMANHO_MAXIMO_DA_TAG,
 } from "@/lib/contacts/tag-normalizada";
 
-/**
- * O alvo do editor — e ele é a ÚNICA coisa que decide para onde a etiqueta vai.
- * A etiqueta do NEGÓCIO (`crm_leads.tags`) e a do CONTATO (`contacts.tags`) são
- * colunas diferentes, em rotas diferentes, em contextos diferentes: ver o
- * cabeçalho deste arquivo.
- */
+/** O alvo do editor — e ele é a ÚNICA coisa que decide para onde a etiqueta vai. */
 type AlvoDoEditor =
   | {
       /** Padrão: a PESSOA (Inbox, ficha, campanha). Grava em `contacts.tags`. */
@@ -38,8 +33,7 @@ type AlvoDoEditor =
       entityType: "lead";
       /**
        * O funil do negócio. `useEditLead` o exige para acertar o cache do quadro
-       * (`["board", pipelineId]`) — sem ele a etiqueta gravaria no servidor e o
-       * card continuaria mostrando a lista antiga.
+       * (`["board", pipelineId]`) — sem ele a etiqueta gravaria no servidor e o …
        */
       pipelineId: string;
     };
@@ -53,29 +47,7 @@ type Props = {
   tags: string[];
 } & AlvoDoEditor;
 
-/**
- * O editor de etiquetas do Inbox, agora também do FUNIL (issue #2979).
- *
- * ─── Duas caixas, um editor ─────────────────────────────────────────────────
- *
- * `crm_leads.tags` (a etiqueta do NEGÓCIO) e `contacts.tags` (a da PESSOA) são
- * colunas distintas, gravadas por rotas distintas — `PATCH /api/v1/leads/{id}`
- * e `PATCH /api/v1/contacts/{id}`. O Inbox e a ficha marcam pessoas; o funil
- * marca negócios (`lib/types/leads.ts` documenta as duas, e
- * `tests/unit/funil-filtro-de-tag-le-as-duas-caixas.test.ts` é o que lê as
- * duas lado a lado no filtro do quadro).
- *
- * O funil usava um campo de texto livre ("vip, recompra") e cada pessoa digitava
- * a sua variação; a etiqueta que não casa com a regra de automação faz a
- * automação disparar para quem não devia. Trazer o editor para cá sem trazer o
- * DESTINO junto seria pior: a etiqueta do negócio iria para o perfil do contato
- * — silenciosamente, porque o PATCH responderia 200 do mesmo jeito. Por isso
- * `entityType` decide a mutação, e não o que estiver disponível na tela.
- *
- * O nome do arquivo continua `ContactTagsEditor` (e não `TagsEditor`): renomear
- * custaria o mesmo diff em cinco chamadores e três suítes, sem mudar um byte de
- * comportamento. Quem lê o `entityType` sabe de quem são as etiquetas.
- */
+/** O editor de etiquetas do Inbox, agora também do FUNIL (issue #2979). */
 export function ContactTagsEditor(props: Props) {
   const { entityId, orgId, tags } = props;
   const t = useT();
@@ -84,9 +56,7 @@ export function ContactTagsEditor(props: Props) {
   const [cor, setCor] = useState<string | null>(null);
   const noNegocio = props.entityType === "lead";
   // Os DOIS hooks são chamados em toda renderização (regra dos hooks) e nenhum
-  // deles dispara nada enquanto `mutate` não for chamado — o id vazio do hook
-  // não escolhido é só o que impede um disparo acidental. Quem separa os
-  // caminhos é `apply()`, e só ele.
+  // deles dispara nada enquanto `mutate` não for chamado — o id vazio do hook …
   const daPessoa = useUpdateContact(noNegocio ? "" : entityId);
   const doNegocio = useEditLead(noNegocio ? props.pipelineId : "");
   const pendente = daPessoa.isPending || doNegocio.isPending;
@@ -97,23 +67,17 @@ export function ContactTagsEditor(props: Props) {
   const { definirCor } = useDefinirCorDaEtiqueta();
   const { data: vocabulary, isError: erroNoVocabulario } = useContactTagVocabulary(orgId);
   // #2855 — com texto, pergunta também ao vocabulário inteiro (curado + em uso,
-  // sem o teto de contatos lidos). Sem texto é a MESMA chave da linha acima:
-  // uma requisição só.
+  // sem o teto de contatos lidos).
   const { data: encontradas, isError: erroNaBusca } = useContactTagVocabulary(orgId, draft.trim());
   const vocabularyError = erroNoVocabulario || erroNaBusca;
   // A cor de quem JÁ está no contato vem do MESMO mapa que o chip usa (#2771):
-  // uma leitura só, sem pergunta por tag, e o gatilho abre já com o tom atual
-  // marcado — abrir a paleta de uma etiqueta colorida como se ela não tivesse
-  // cor faria "Confirmar" apagar o que estava lá.
   const cores = useCoresDasEtiquetas();
   // #2789 — a sugestão escolhida, enquanto o diálogo está aberto. `null` = fechado.
-  // `corInicial` é o tom que o diálogo MOSTROU ao abrir: confirmar compara com
-  // ele, não com o mapa ao vivo, que pode chegar depois e não foi visto.
+  // `corInicial` é o tom que o diálogo MOSTROU ao abrir:
   const [sugestao, setSugestao] = useState<{ tag: string; corInicial: string | null } | null>(null);
   const { activeOrg } = useAuth();
   // A mesma régua do SeletorDeCorDaEtiqueta: POST /api/v1/tags/vocabulario exige
-  // manager + MFA, então para quem a rota recusaria o clique continua DIRETO —
-  // a tela não oferece o que a escrita recusa (#2718).
+  // manager + MFA, então para quem a rota recusaria o clique continua DIRETO …
   const podeDefinirCor =
     !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
 
@@ -128,19 +92,7 @@ export function ContactTagsEditor(props: Props) {
   }
 
   // Sem sugestão cada operador digitava a sua variação da mesma tag (#852).
-  // A comparação é entre formas NORMALIZADAS: um contato que já tem "VIP"
-  // (gravado antes, pelo diálogo de contato, que não normaliza) recebia o chip
-  // "+ vip" e ficava com as duas — a duplicação que a sugestão veio impedir.
-  // E o chip MOSTRA a forma normalizada, não a que a fonte mandou: o rótulo
-  // precisa ser o que o clique grava mesmo que a lista chegue crua (a rota a
-  // normaliza hoje, mas a fonte está marcada para trocar).
-  //
-  // #3180 — e o texto digitado ENTRA no filtro, com a MESMA chave larga da
-  // busca (sem caixa, sem acento, casando no meio da palavra) que a ficha do
-  // contato já usa (#2732): `sugestoesDeEtiqueta`. Sem texto, a lista sai na
-  // ordem da FONTE — as mais usadas primeiro —, nunca reordenada no alfabeto.
-  // #2855 — o que a busca no vocabulário inteiro achou entra DEPOIS das em uso:
-  // a ordem por uso do #3180 continua valendo para o que já estava na lista.
+  // A comparação é entre formas NORMALIZADAS:
   const conhecidas = normalizarTags([
     ...(vocabulary ?? []),
     ...(draft.trim() ? (encontradas ?? []) : []),
@@ -158,9 +110,6 @@ export function ContactTagsEditor(props: Props) {
   /** Grava a etiqueta com o tom escolhido. Devolve a tag gravada, ou `null` se recusada (duplicada/cheia). */
   function criar(raw: string, escolhida: string | null): string | null {
     // #3180 — o que se digita NÃO vira variante de uma etiqueta que já existe:
-    // quando o texto casa pela chave larga (sem caixa, sem acento), é a grafia
-    // EXISTENTE que se grava. É o que faz o Enter APLICAR a etiqueta em vez de
-    // criar "carteira-andréia" ao lado de "carteira-andreia".
     const tag = etiquetaParaGravar({ conhecidas, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);

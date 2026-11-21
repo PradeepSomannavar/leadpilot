@@ -38,13 +38,6 @@ function dayHeader(d: Date, t: (texto: string) => string = (texto) => texto, loc
 /**
  * A data do cabeçalho a partir da chave do grupo, que JÁ é o dia local do item
  * (`format(…, "yyyy-MM-dd")` no agrupamento acima).
- *
- * Lida com `new Date(chave)` — o que este arquivo fazia —, uma string
- * `aaaa-mm-dd` sem hora vira **meia-noite UTC**: em Brasília isso é 21h do dia
- * ANTERIOR, e `dayHeader` passava a rotular o que aconteceu hoje como "Ontem"
- * (issue #2934 — todo fuso a oeste de UTC). Montar a data pelos pedaços do
- * próprio texto devolve meia-noite LOCAL, o mesmo dia que a chave nomeia em
- * qualquer fuso.
  */
 function diaLocalDaChave(chave: string): Date {
   const [ano = 0, mes = 1, dia = 1] = chave.split("-").map(Number);
@@ -53,10 +46,7 @@ function diaLocalDaChave(chave: string): Date {
 
 /**
  * Fallback de corpo quando a linha não tem `reason` (histórico anterior ao
- * barramento). Só devolve texto que uma PESSOA escreveu ou leria — nunca
- * `JSON.stringify` do payload: era isso que colocava três uuids na tela onde
- * devia estar "Movido de Avaliação para Proposta enviada". Sem texto legível,
- * a linha fica só com o rótulo.
+ * barramento).
  */
 function summarizePayload(p: Record<string, unknown>): string {
   if (!p) return "";
@@ -153,9 +143,7 @@ export function TimelineView({ contactId, types }: Props) {
                         forma === "filled" && "rounded-full bg-accent-soft",
                         forma === "ring" && "rounded-full border border-accent bg-surface ring-1 ring-inset ring-accent/40",
                         // Sistema, automação ou autor não registrado: o mesmo
-                        // tracejado do "Sem responsável" no card. Três formas nas
-                        // duas telas — quem distingue "automação" de "não sei
-                        // quem" é o texto ao lado, não um quarto desenho.
+                        // tracejado do "Sem responsável" no card.
                         forma === "dashed" && "rounded-full border border-dashed border-border-strong",
                       )}
                       aria-hidden
@@ -176,9 +164,7 @@ export function TimelineView({ contactId, types }: Props) {
                       </div>
                       {corpo && (
                         // `title` dá o texto completo em hover/foco — sem ele o
-                        // truncamento de uma linha só cortava nota sem nenhum
-                        // jeito de ler o resto (o valor já vem limitado a 200
-                        // caracteres em `summarizePayload`, então nem é raro).
+                        // truncamento de uma linha só cortava nota sem nenhum …
                         <p className="mt-1 truncate text-sm text-muted-foreground" title={corpo}>
                           {corpo}
                         </p>

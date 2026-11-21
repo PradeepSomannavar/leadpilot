@@ -2,9 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface AdminUserFactor {
   id: string;
@@ -50,9 +48,7 @@ export interface AdminUserDetailResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminUser(id: string) {
   return useQuery({

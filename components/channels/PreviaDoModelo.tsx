@@ -1,19 +1,5 @@
 "use client";
-/**
- * A prévia de um modelo aprovado — cabeçalho, corpo, rodapé, botões e carrossel.
- *
- * Nasceu dentro do aviso de janela fechada do inbox (`JanelaFechadaAviso`) e
- * saiu daqui quando a campanha com modelo (#1330, fatia 4) precisou da MESMA
- * prévia: duas cópias do desenho divergiriam na primeira mudança, e o operador
- * aprende a ler a prévia uma vez só.
- *
- * Os textos vêm de `renderTemplatePreview`, o MESMO núcleo de
- * `renderTemplateBody` — a função que monta o texto do envio. Prévia e mensagem
- * enviada não têm como divergir: não há duas rotinas de substituição.
- *
- * `tom`: `aviso` é o âmbar do inbox, dentro de um aviso; `neutro` é a bolha
- * que a campanha mostra ao lado do formulário, fora de qualquer alerta.
- */
+/** A prévia de um modelo aprovado — cabeçalho, corpo, rodapé, botões e carrossel. */
 import { useT } from "@/hooks/i18n/useT";
 import type { BlocoDaPrevia, PreviaDaMensagem } from "@/lib/channels/meta/render-template";
 
@@ -39,18 +25,7 @@ const CORES: Record<
   },
 };
 
-/**
- * Um trecho do texto da prévia — com cada `{{n}}` SEM valor destacado.
- *
- * O placeholder não some quando o campo está vazio: ele é a metade visual do
- * contrato "campo vazio continua aparecendo como `{{n}}` destacado" (#2446).
- * Sumir com ele deixaria a prévia parecer pronta enquanto o envio seria recusado
- * por `missingSlots` — a mesma mentira que este painel já pagou em 21/09/2026.
- *
- * O chip é o MESMO desenho que a tela Conexões → Templates usa para marcar os
- * `{{n}}` do texto aprovado: o operador aprende a marca uma vez e a reconhece
- * nas duas telas.
- */
+/** Um trecho do texto da prévia — com cada `{{n}}` SEM valor destacado. */
 function Trecho({ texto }: { texto: string }) {
   const partes = texto.split(/(\{\{\w+\}\})/g);
   return (

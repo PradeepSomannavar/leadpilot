@@ -41,9 +41,7 @@ interface Props {
   abaInicial?: AbaDeTransferencia;
   /**
    * O que a aba Número precisa. Sem `numero`, a aba não aparece — é o caso de
-   * quem chama o diálogo fora do Inbox. Com `numero`, ela aparece sempre que há
-   * outro número com telefone, inclusive numa conversa de rede social cujo
-   * contato tem telefone salvo: continuar pelo WhatsApp é justamente a saída.
+   * quem chama o diálogo fora do Inbox.
    */
   numero?: {
     contactId: string;
@@ -62,9 +60,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 /**
  * O rótulo de uma conversa na lista do diálogo (#4312): o NÚMERO por onde ela
- * acontece é o que distingue uma conversa da outra — é justamente o que a equipe
- * não vê hoje. Sem número (canal sem telefone), o nome do canal; e o cadastro do
- * número quando nem isso houver.
+ * acontece é o que distingue uma conversa da outra — é justamente o que a equipe …
  */
 function rotuloDaConversa(c: ConversaDoContato, t: (texto: string) => string): string {
   const telefone = c.channel_sessions?.phone_number?.trim();
@@ -76,12 +72,7 @@ function rotuloDaConversa(c: ConversaDoContato, t: (texto: string) => string): s
 
 /**
  * G3-01 — transferência imediata (decisão G1-06d): reatribui a conversa a
- * outro atendente da org, com motivo opcional. Cada transferência vira evento
- * auditável em conversation_assignment_events.
- *
- * A aba Número responde à outra metade de "transferir": continuar o atendimento
- * do mesmo contato por outro número da organização — o caso de quando o
- * telefone desta conversa cai e não havia por onde responder.
+ * outro atendente da org, com motivo opcional.
  */
 export function ReassignDialog({
   conversationId,
@@ -104,18 +95,6 @@ export function ReassignDialog({
   const options = (members.data ?? []).filter((m) => m.user_id !== user.id);
   // #3642 (doc 237, 2-A): avisar ANTES de confirmar quando a conversa vai trocar
   // de número — o vendedor novo fala de um número que o cliente ainda não conhece.
-  //
-  // #3732: e avisar também quando o número NÃO vai mudar. Antes, `numero: null`
-  // não dizia nada: quem transferia ficava sem saber que o destino não tem
-  // número conectado (ou que o contato já tem conversa no número dele) e que a
-  // conversa continua onde está. Só quando a prévia respondeu — enquanto carrega,
-  // nenhum dos dois avisos aparece (o `null` do "ainda não sei" não é resposta).
-  //
-  // #4312: a MESMA prévia responde o que acontece com o negócio aberto do
-  // contato. Quando quem transfere não é o dono do card, a transferência o deixa
-  // com a outra pessoa — e o diálogo diz isso, com o nome de quem fica. O
-  // contrário (o dono entregando o próprio negócio) também aparece: a equipe
-  // sabe que o card foi junto.
   const previa = usePreviaDaTransferencia(conversationId, toUserId, open);
   const numeroNovo = previa.data?.numero ?? null;
   const negocio = previa.data?.negocio ?? null;
@@ -135,8 +114,7 @@ export function ReassignDialog({
   const temAbaNumero = numero != null && numeros.length > 0;
   const abaAtual = temAbaNumero ? aba : "atendente";
   // #4312 (defeito 3): as outras conversas do contato. Só na aba do atendente —
-  // a aba Número tem o próprio seletor, e duas listas de número na mesma tela
-  // seriam dois caminhos para a mesma decisão.
+  // a aba Número tem o próprio seletor, e duas listas de número na mesma tela …
   const outrasConversas = useConversasDoContato(numero?.contactId, open && abaAtual === "atendente");
 
   function close(v: boolean) {

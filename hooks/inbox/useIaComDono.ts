@@ -13,17 +13,7 @@ interface ModoResponse {
   data: { ai_com_dono: boolean; dono_preservado: string | null };
 }
 
-/**
- * Liga/desliga o modo "IA com o dono" nesta conversa (#3967).
- *
- * O estado mora em `conversations.metadata.ai_com_dono` e chega junto com a
- * conversa no payload do Inbox — a tela não precisa de leitura nova, então aqui
- * só existe a ESCRITA.
- *
- * Não invalida `conversation-counts`: o modo não muda dono, fila nem status, e
- * por isso não move a conversa entre abas. É justamente esse o ponto da issue, e
- * um refetch de contagem aqui sugeriria o contrário.
- */
+/** Liga/desliga o modo "IA com o dono" nesta conversa (#3967). */
 export function useIaComDono() {
   const qc = useQueryClient();
 

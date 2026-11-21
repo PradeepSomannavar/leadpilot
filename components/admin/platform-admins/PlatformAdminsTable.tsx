@@ -23,9 +23,7 @@ import {
 import type { PlatformAdminEntry } from "@/hooks/useAdminPlatformAdmins";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function relativeDate(iso: string, locale: Locale): string {
   try {
@@ -43,9 +41,7 @@ function shortEmail(email: string | null): string {
   return `${local}@${shortDomain}`;
 }
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function PlatformAdminsTableSkeleton() {
   const t = useT();
@@ -77,9 +73,7 @@ export function PlatformAdminsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Empty state
-// ---------------------------------------------------------------------------
 
 function EmptyState() {
   const t = useT();
@@ -95,9 +89,7 @@ function EmptyState() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Reason cell with tooltip for long text
-// ---------------------------------------------------------------------------
 
 function ReasonCell({ reason }: { reason: string | null }) {
   if (!reason) return <span className="text-muted-foreground">—</span>;
@@ -119,9 +111,7 @@ function ReasonCell({ reason }: { reason: string | null }) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface PlatformAdminsTableProps {
   data: PlatformAdminEntry[];

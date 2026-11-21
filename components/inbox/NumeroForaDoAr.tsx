@@ -15,14 +15,7 @@ interface Props {
   onAbrirConversa: (id: string) => void;
 }
 
-/**
- * O telefone desta conversa caiu — e aqui está a saída.
- *
- * Sem esta faixa o atendente escrevia, a mensagem não saía, e nada na tela
- * dizia que havia outro número da empresa conectado. Ela só aparece quando há
- * para onde ir (`numeroForaDoArComSaida`); avisar a queda sem oferecer saída é
- * trabalho da Central de Conexões, não do Inbox.
- */
+/** O telefone desta conversa caiu — e aqui está a saída. */
 export function NumeroForaDoAr({
   conversationId,
   channelSessionId,

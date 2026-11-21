@@ -7,14 +7,7 @@ import {
   type FollowupFlowPointerRow,
 } from "@/hooks/followup/useFollowupFlows";
 
-/**
- * Instala um modelo pronto do catálogo como fluxo rascunho da organização.
- *
- * ⚠️ SEM `showApiError` AQUI, ao contrário dos irmãos deste arquivo. O erro
- * desta chamada tem endereço: «escolha a etapa», «você já tem um fluxo com esse
- * nome». Um toast que some em 4 s manda a pessoa clicar de novo; quem chama
- * mostra a mensagem DENTRO do diálogo, ao lado do botão que falhou.
- */
+/** Instala um modelo pronto do catálogo como fluxo rascunho da organização. */
 export interface InstalacaoDeModelo {
   model_id: string;
   stage_id?: string;

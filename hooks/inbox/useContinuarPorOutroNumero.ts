@@ -14,28 +14,7 @@ interface Args {
   channel_session_id: string;
 }
 
-/**
- * Continua o atendimento do MESMO contato por outro número da organização.
- *
- * A conversa é o fio com aquele contato naquele número (índice único por
- * org, contato e sessão), então trocar de número não é mover a conversa: é abrir
- * — ou reabrir — a do outro número. `open-with-contact` já faz exatamente isso;
- * esta tela só dá a porta que faltava quando o telefone da conversa cai.
- *
- * Depois de abrir, quem pediu assume: `claim` grava o dono e o silêncio do bot
- * numa transação só. Abrir e assumir são DOIS pedidos, então há três desfechos:
- *
- *  - assumiu: a conversa é sua;
- *  - 409: a conversa já tinha dono. O caso comum é a conversa FECHADA daquele
- *    número, que reabre com o dono antigo (fechar não solta o dono) — e o dono
- *    antigo pode ser você mesmo. Relê a conversa para dizer a verdade: se é
- *    sua, silêncio; se é de outra pessoa, nomeia quem;
- *  - outro erro: a conversa JÁ foi aberta, sem dono. Ela é selecionada mesmo
- *    assim, e o erro aparece — esconder a conversa aberta seria pior que mostrar
- *    que não deu para assumi-la.
- *
- * Ninguém rouba atendimento: com dono alheio, trocar de dono é o Transferir.
- */
+/** Continua o atendimento do MESMO contato por outro número da organização. */
 export function useContinuarPorOutroNumero() {
   const qc = useQueryClient();
   const t = useT();

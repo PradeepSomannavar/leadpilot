@@ -10,27 +10,9 @@ import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
 /**
  * Cada lacuna vira UMA frase que diz o problema e o conserto — número sem ação é
  * o "dado que não muda decisão" que a doutrina do sistema vivo proíbe.
- *
- * Duas honestidades que o texto tem que carregar, porque o dado tem:
- *  1. "não encontrou nada" CONTÉM "quase encontrou" — o agregador conta o quase-
- *     acerto dentro do mesmo laço das buscas sem resultado. Somar os dois como se
- *     fossem problemas separados infla a lacuna; por isso o segundo item começa
- *     com "Destas".
- *  2. lista vazia NÃO é boa notícia por si. Cada frase de elogio é uma afirmação
- *     sobre uma fonte diferente e só sai com a evidência daquela fonte — ver o
- *     docblock de `boaNoticia`, que é onde a regra vive.
  */
 
-/**
- * Os passos do atendimento em português de dono de negócio.
- *
- * ⚠️ VÊM DE `ROTULO_DO_PASSO`, e este arquivo NÃO tem a sua própria tradução.
- * A tela que conserta a lacuna (Funis) lista os passos por esses mesmos nomes; se
- * cada lado traduzisse o enum à sua maneira, o dono da clínica leria "entendendo
- * o que ele precisa" aqui, clicaria no botão e procuraria essa linha numa tela
- * que a chama "Em qualificação". Um nome por coisa é o que faz o botão levar a
- * algum lugar reconhecível.
- */
+/** Os passos do atendimento em português de dono de negócio. */
 function nomeiaPassos(steps: string[]): string {
   return steps.map((s) => ROTULO_DO_PASSO[s as LeadStage] ?? s).join(", ");
 }
@@ -46,16 +28,7 @@ interface Lacuna {
   cta?: string;
 }
 
-/**
- * ⚠️ A PROMESSA "VOCÊ MESMO ESCOLHE" NÃO VALE PARA GANHO E PERDA.
- *
- * A tela de destino só oferece etapa de fechamento para «Ganho» e de perda para
- * «Perdido» (é o CHECK da 0084), e `is_won`/`is_lost` não são escritos por tela
- * nenhuma do produto. Num funil sem essas etapas, o usuário clica num botão que
- * promete que ele resolve e recebe "quem montou o funil precisa marcar". A
- * ressalva sai apenas quando um desses dois passos está na lacuna — anexá-la
- * sempre seria ruído no caso comum.
- */
+/** ⚠️ A PROMESSA "VOCÊ MESMO ESCOLHE" NÃO VALE PARA GANHO E PERDA. */
 function ressalvaDeFechamento(steps: string[]): string {
   const fechamento = steps.filter((s) => s === "won" || s === "lost");
   if (fechamento.length === 0) return "";
@@ -72,17 +45,11 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: `unmapped-${p.pipeline_name}`,
       // ⚠️ Este item NÃO afirma defeito, e isso é deliberado. A migration 0084 diz
-      // com todas as letras que um passo sem etapa é estado LEGÍTIMO ("Em separação"
-      // e "Pós-venda" não correspondem a passo nenhum do agente, e forçar mapeamento
-      // seria inventar semântica que o tenant não declarou). Escrever "conserte isto"
-      // mandaria o dono da clínica arrumar um funil que já está certo. O texto conta
-      // a CONSEQUÊNCIA e devolve a decisão para quem conhece o próprio negócio.
+      // com todas as letras que um passo sem etapa é estado LEGÍTIMO ("Em separação" …
       texto:
         `In the "${p.pipeline_name}" pipeline, ${p.steps.length} ${plural(p.steps.length, "conversation step has no", "conversation steps have no")} matching stage: ${nomeiaPassos(p.steps)}. When the agent reaches one of these steps, the customer's card doesn't move — it stays where it is. Sometimes that's intentional: not every pipeline needs a stage for every step. But if you expected to see these customers move on their own on the board, this is where the link is missing — and you choose, step by step, which stage the card goes to.${ressalvaDeFechamento(p.steps)}`,
       // ⚠️ ESTE LINK É O QUE FECHA O CICLO. Antes ele apontava para o quadro com o
-      // verbo "Ver", porque não existia lugar nenhum no produto para escrever
-      // `agent_stage_hint` — o painel relatava uma lacuna e parava aí. Agora leva
-      // à tela que a conserta, e o verbo diz o que se faz lá.
+      // verbo "Ver", porque não existia lugar nenhum no produto para escrever …
       href: "/app/settings/tenant/pipelines",
       cta: "Choose the stage for each step",
     });
@@ -133,18 +100,7 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
 
 /**
  * A boa notícia é feita de TRÊS afirmações independentes, e cada uma precisa da
- * sua própria evidência:
- *   • "toda pergunta encontrou resposta"  ← só vale se houve busca na base;
- *   • "toda conversa achou para onde ir"  ← só vale se houve decisão de rota;
- *   • "todo passo tem etapa que o recebe" ← só vale se EXISTE funil. A lacuna
- *     deriva das linhas de `crm_stages`: zero funis ⇒ zero lacunas, e o elogio
- *     seria sobre funis que não existem. E como o instalador não provisiona
- *     funil nenhum, esse é justamente o estado de instalação fresca.
- *
- * Um guarda único autorizaria as três com a evidência de uma: um tenant com
- * roteador configurado e base VAZIA tem decisões > 0 e a tela afirmaria "toda
- * pergunta encontrou resposta nos seus materiais" tendo havido ZERO perguntas.
- * O guarda tem que ter o tamanho da afirmação.
+ * sua própria evidência …
  */
 export function boaNoticia(buscas: number, decisoes: number, funis: number): string {
   const partes: string[] = [];

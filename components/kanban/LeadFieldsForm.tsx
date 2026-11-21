@@ -23,10 +23,7 @@ import type { CampoConfirmadoDoDocumento } from "./RevisaoDoDocumento";
 
 /**
  * As etiquetas do negócio SAÍRAM deste formulário (#2979): quem as edita é o
- * `ContactTagsEditor`, que grava na hora em `crm_leads.tags`. Manter um
- * `tagsRaw` aqui seria pior do que redundância — "Salvar" reenviaria a lista
- * carregada na abertura do dossiê e DESFARIA em silêncio a etiqueta que a
- * pessoa acabou de criar no editor.
+ * `ContactTagsEditor`, que grava na hora em `crm_leads.tags`.
  */
 interface FormShape {
   title: string;
@@ -54,9 +51,7 @@ interface Props {
   controle?: Ref<ControleDosCamposDoNegocio>;
   /**
    * A DESCRIÇÃO ALTA (#4151): na página inteira do negócio ela é o campo que se
-   * lê e se reescreve, e três linhas davam uma janela de 3,5 linhas de texto
-   * para o único campo longo do formulário. Na gaveta de 28rem o padrão continua
-   * sendo o de sempre — não é a mesma régua de espaço.
+   * lê e se reescreve, e três linhas davam uma janela de 3,5 linhas de texto …
    */
   descricaoAlta?: boolean;
 }
@@ -74,11 +69,6 @@ function mesesComoTexto(meses: number | null | undefined): string {
 /**
  * Os campos do lead — extraídos do `EditLeadDialog` para o dossiê usar os
  * MESMOS, em vez de uma cópia que diverge no mês.
- *
- * `onSaved` existe para o dossiê NÃO FECHAR ao salvar: quem edita precisa ver a
- * atividade que acabou de gerar entrar na timeline. Fechar esconderia o
- * registro justamente de quem o produziu — a funcionalidade que prova "sua ação
- * fica registrada" provaria isso para todo mundo menos para o autor.
  */
 export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCancel, controle, descricaoAlta = false }: Props) {
   const t = useT();
@@ -88,9 +78,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
   const moedaDoValor = lead.currency ?? org?.currency ?? MOEDA_PADRAO;
   const edit = useEditLead(pipelineId);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>(lead.custom_fields ?? {});
-  // A RÉGUA do diff (issue #2132): o valor carregado ao abrir. Só o que a
-  // pessoa mudar daqui vai viajar — devolver o objeto inteiro sobrescrevia o
-  // que outra pessoa (ou o MCP `crm_update_lead`) mudou com a ficha aberta.
+  // A RÉGUA do diff (issue #2132): o valor carregado ao abrir.
   const [camposCarregados, setCamposCarregados] = useState<Record<string, unknown>>(
     lead.custom_fields ?? {},
   );
@@ -146,11 +134,7 @@ export function LeadFieldsForm({ lead, pipelineId, fieldDefs = [], onSaved, onCa
     }
 
     // O RECORRENTE (fatia 1 da #3602) — a régua compartilhada com o diálogo de
-    // criação e com o de edição; aqui também vai sempre, para apagar o campo
-    // significar "não tem mais mensalidade".
-    // Apagar a mensalidade de um negócio que a TINHA leva a duração junto: é a
-    // regra 1 do trio, a mesma do servidor (`recorrenciaParaGravar`). Duração
-    // digitada num negócio que nunca teve mensalidade segue sendo recusa.
+    // criação e com o de edição;
     const apagouAMensalidade =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
     const leitura = lerRecorrenciaDoFormulario(

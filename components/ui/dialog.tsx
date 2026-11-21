@@ -23,9 +23,7 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       // `ds-cortina` no lugar de `animate-in`/`fade-in-0`: aquelas classes vêm
-      // do plugin `tailwindcss-animate`, que nunca foi instalado neste repo, e
-      // classe inexistente no Tailwind não gera CSS nem erro. A régua está em
-      // `app/globals.css`.
+      // do plugin `tailwindcss-animate`, que nunca foi instalado neste repo, e …
       "ds-cortina fixed inset-0 z-50 bg-black/80",
       className,
     )}
@@ -46,20 +44,7 @@ const DialogContent = React.forwardRef<
         ref={ref}
         className={cn(
           // `ds-modal` no lugar das OITO classes de animação que estavam aqui
-          // (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-left-1/2`,
-          // `slide-in-from-top-[48%]` e as irmãs de saída). Todas vinham do
-          // plugin `tailwindcss-animate`, que nunca foi instalado neste repo:
-          // elas não geravam CSS nem erro, e os ~27 diálogos do produto abriam
-          // de um quadro para o outro com o build verde.
-          //
-          // Saiu também o `duration-200`: era duração de TRANSIÇÃO, e aqui não
-          // havia transição nenhuma para durar.
-          //
-          // ⚠️ `translate-x-[-50%] translate-y-[-50%]` FICAM. É a centralização,
-          // e ela não pode depender da animação rodar. Os keyframes de
-          // `ds-modal` animam a mesma propriedade `translate` e terminam no
-          // mesmo `-50% -50%`, então o modal nunca sai do centro — o porquê
-          // inteiro está no bloco do modal em `app/globals.css`.
+          // (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-left-1/2` …
           "ds-modal fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-6 shadow-lg sm:rounded-lg",
           className,
         )}
@@ -103,10 +88,7 @@ const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     // `overflow-wrap:anywhere` e não `break-words`: o título pode trazer um
-    // identificador sem espaço (o nome técnico da sessão do canal, `org_0d20…_f0c0…`), e só
-    // o `anywhere` reduz a largura mínima do item — com `break-word` o grid do
-    // modal ainda alarga até caber a palavra inteira, e o texto sai cortado.
-    // `leading-tight` porque, quebrando, `leading-none` encosta as linhas.
+    // identificador sem espaço (o nome técnico da sessão do canal, `org_0d20…_f0c0…`), e só …
     className={cn(
       "text-lg leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]",
       className,

@@ -4,9 +4,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 
 /**
  * Conversas visíveis no Inbox e no painel flutuante. Cada provider registra
- * sua própria entrada: minimizar um painel não limpa a conversa do outro.
- * O listener de INSERT mora no AppShell
- * (ancestral), então além do contexto há um módulo-level lido no evento.
+ * sua própria entrada:
  */
 const publishedIds = new Map<symbol, string>();
 

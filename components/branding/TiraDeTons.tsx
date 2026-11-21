@@ -1,51 +1,10 @@
-/**
- * A tira dos 11 tons — o controle PRINCIPAL da cor, e não um enfeite.
- *
- * ── Por que a tira, e não um seletor de cor ───────────────────────────────────
- *
- * O sistema não usa o hex do cliente cru: ele gera uma escada de 11 tons a
- * partir dele e escolhe, dentro dela, qual tom vira a cor dos botões — que pode
- * NÃO ser o tom que a pessoa colou (`escolherAccent`, em
- * `lib/branding/contraste.ts`, desliza a escada até o texto em cima dos botões
- * ficar legível). Sem ver a escada e as duas marcações, o operador cola um roxo,
- * vê um roxo mais escuro no botão e conclui que o produto errou a cor dele.
- *
- * Com a tira, a mesma informação vira uma frase óbvia sem precisar de frase: sua
- * cor está ali, o botão é aquele outro degrau, os dois são a mesma cor em
- * intensidades diferentes.
- *
- * ── Por que em `components/`, e não dentro da tela ────────────────────────────
- *
- * Nasceu em `app/admin/(protected)/marca/_tira.tsx`. A tela da marca por
- * ORGANIZAÇÃO precisa explicar exatamente a mesma coisa para o admin do tenant,
- * e duas tiras — uma por tela — divergiriam na primeira correção. O componente
- * não sabe de qual marca são os tons que recebe, e é por isso que serve às duas.
- *
- * ── Por que UMA TIRA POR ESCALA, e não uma tira só ────────────────────────────
- *
- * O degrau marcado só significa alguma coisa sobre a escala de onde ele veio. Com
- * o par de cores (#2482) o tema escuro deriva de uma SEGUNDA semente: o índice do
- * botão escuro aponta para a escala dela, não para a da cor principal. Desenhar
- * aquele degrau sobre a escala da primeira punha a marcação de uma cor por cima
- * da escada de outra — o número e o hex certos apontando para o lugar errado. Por
- * isso o item da legenda diz a que escala pertence (`escala`); sem escala
- * declarada, tudo cai na prop `tons` e o desenho é o de sempre: uma tira.
- *
- * ── Por que a marcação é desenhada com `melhorFrenteSobre` ────────────────────
- *
- * Uma borda de cor fixa some: branca desaparece nos tons claros da escada, preta
- * some nos escuros — e a escada tem as duas pontas por construção. A mesma
- * função que decide a cor do texto sobre o botão decide aqui a cor da marcação,
- * então ela é visível em qualquer marca. É o design system aplicado ao próprio
- * controle que o explica.
- */
+/** A tira dos 11 tons — o controle PRINCIPAL da cor, e não um enfeite. */
 
 import { melhorFrenteSobre } from "@/lib/branding/contraste";
 
 /**
  * Um papel que a tira aponta. `indice` é o degrau da escada, ou `null` quando a
- * cor existe mas está FORA dela — o caso da marca neutra, em que a escada
- * mostrada é a do produto e a cor do cliente não tem degrau nenhum.
+ * cor existe mas está FORA dela — o caso da marca neutra, em que a escada …
  */
 export type ItemDaLegenda = {
   readonly rotulo: string;
@@ -53,12 +12,7 @@ export type ItemDaLegenda = {
   readonly indice: number | null;
   /** Observação curta, quando o papel precisa de uma ressalva. */
   readonly nota?: string;
-  /**
-   * A ESCALA a que `indice` pertence. Ausente = a escala da prop `tons`.
-   *
-   * Existe para o caso do par de cores (#2482): o tom do tema escuro sai da
-   * segunda semente, e o índice dele não aponta para a escala da primeira.
-   */
+  /** A ESCALA a que `indice` pertence. Ausente = a escala da prop `tons`. */
   readonly escala?: readonly string[];
 };
 

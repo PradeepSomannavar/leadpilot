@@ -1,13 +1,5 @@
 "use client";
-/**
- * O estado da campanha, em palavra — nunca só em cor (PRD §34).
- *
- * Nove estados são muitos para quem só quer saber "está indo?". Cada um traz
- * ÍCONE + TEXTO, e o texto é o que o operador diria, não o que o banco guarda:
- * `preparing` é "montando a lista", `ready` é "pronta para iniciar". Quem lê
- * "ready" numa tela em português precisa traduzir de cabeça, e quem tem daltonismo
- * não tem a cor para ajudar.
- */
+/** O estado da campanha, em palavra — nunca só em cor (PRD §34). */
 import { Badge } from "@/components/ui/badge";
 import { useT } from "@/hooks/i18n/useT";
 import { CheckCircle, Clock, Pause, PaperPlaneTilt, Warning, X } from "@/lib/ui/icons";

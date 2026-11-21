@@ -35,8 +35,7 @@ interface DuplicatesResponse {
 
 /**
  * A varredura só roda quando alguém abre a tela (`enabled`), e não fica
- * revalidando em foco: é uma leitura de toda a base de contatos vivos, cara o
- * bastante para não valer a pena repetir sozinha atrás de um diálogo fechado.
+ * revalidando em foco:
  */
 export function useContactDuplicates(enabled: boolean) {
   return useQuery({

@@ -5,8 +5,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Badge — Sage design system.
- * Variants: default (accent soft), neutral, success, warning, error, info.
- * Compat aliases: secondary -> neutral, destructive -> error, outline -> neutral.
+ * Variants: default (accent soft), neutral, success, warning, error, info. …
  */
 const badgeVariants = cva(
   [

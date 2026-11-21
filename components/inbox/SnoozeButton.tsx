@@ -20,11 +20,6 @@ interface Props {
   /**
    * `"barra"` (padrão): botão próprio com o menu de durações, como sempre foi.
    * `"submenu"` (#3003): a MESMA lista vira submenu dentro do ⋯ do cabeçalho.
-   *
-   * A duração e a escolha entre "adiar" e "cancelar o lembrete" continuam
-   * decididas aqui — o cabeçalho não sabe que existem três durações, só monta a
-   * ação. Duplicar a lista lá seria a segunda régua que o primeiro ajuste
-   * deixaria divergente.
    */
   modo?: "barra" | "submenu";
 }
@@ -47,8 +42,7 @@ export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo = "ba
   const rotulo = isActive ? t("Active reminder") : t("Remind");
   /**
    * GUIA CURTA (#3003): "Lembrar" descreve o gesto e esconde o que a conversa
-   * faz enquanto isso — ela sai da frente e VOLTA sozinha no horário. Quem não
-   * sabe disso adia achando que está arquivando.
+   * faz enquanto isso — ela sai da frente e VOLTA sozinha no horário.
    */
   const guia = t("Removes the conversation from the queue until the chosen time; then it comes back on its own.");
 

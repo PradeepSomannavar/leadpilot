@@ -19,10 +19,7 @@ export interface SerieTemporal {
 
 /**
  * A evolução dos ganhos no tempo. Sem `from`/`to`, a mesma janela de 30 dias
- * da tabela por atendente (não o mesmo conjunto — ver `total`), e a RLS
- * continua escopando quem olha — agent vê os próprios negócios, manager+ a
- * organização. A granularidade é a única
- * escolha da tela, e a série vem pronta da conta pura (`lib/metrics/serie-temporal`).
+ * da tabela por atendente (não o mesmo conjunto — ver `total`), e a RLS …
  */
 export function useSerieTemporal(granularidade: Granularidade) {
   return useQuery({

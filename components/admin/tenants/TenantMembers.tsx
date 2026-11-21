@@ -33,8 +33,7 @@ interface TenantMembersProps {
 
 /**
  * Quem entra neste tenant, com o e-mail de LOGIN — é aqui que se corrige o
- * endereço de quem se cadastrou errado. O e-mail mora no provedor de
- * autenticação, não na empresa: por isso a troca é por pessoa.
+ * endereço de quem se cadastrou errado.
  */
 export function TenantMembers({ organizationId, readOnly = false }: TenantMembersProps) {
   const t = useT();

@@ -35,8 +35,7 @@ export type TelefoneExtraDaFicha = TelefoneExtra & { id: string };
 
 /**
  * Rótulos do tipo e do WhatsApp de um telefone (Spec 31, B1). Cada ramo traz o
- * `t("...")` LITERAL: o guardião de espanhol só enxerga texto escrito na tela, e
- * `t(variavel)` escapa dele.
+ * `t("...")` LITERAL:
  */
 export function textoDoTipoDoTelefone(
   tipo: string | null | undefined,
@@ -58,26 +57,12 @@ export function textoDoWhatsappDoTelefone(
   return null;
 }
 
-/**
- * A mensagem que a API manda, na tela — e ela vem PRIMEIRO (#4242).
- *
- * O servidor é a única fonte que conhece o país da organização: numa ficha de
- * Portugal a frase `Telefone deve estar em formato E.164 (+351...)` é o que
- * ensina o formato certo, e a tela trocava isso por um texto local que falava
- * em DDD — palavra que Portugal não tem. Por isso: mensagem do servidor quando
- * existe; o texto local só como recurso, quando a resposta não traz nada (ou
- * traz só o código, que é o que `ApiError` guarda sem mensagem).
- *
- * Os textos locais também não contradizem o E.164: o do `invalid_phone` fala em
- * formato internacional, sem DDD, porque a tela não sabe o país de quem está
- * olhando — quem sabe é o servidor, e é ele quem fala primeiro.
- */
+/** A mensagem que a API manda, na tela — e ela vem PRIMEIRO (#4242). */
 export function mensagemDeErro(err: unknown, t: (texto: string) => string): string {
   if (err instanceof ApiError) {
     const doServidor = err.message?.trim();
     // Sem `t()`: a frase já veio no idioma de quem opera (o servidor traduz com
-    // `user.idioma`) e pode citar o exemplo E.164 do país — traduzir de novo por
-    // chave não acharia entrada nenhuma. Ela é exibida como veio.
+    // `user.idioma`) e pode citar o exemplo E.164 do país — traduzir de novo por …
     if (doServidor && doServidor !== err.code) return doServidor;
     if (err.code === "phone_in_use") return t("This number is already on another record.");
     if (err.code === "primary_phone_has_extras")
@@ -150,9 +135,7 @@ function SeletorDeWhatsapp({
 
 /**
  * O bloco de telefones da ficha (Spec 31, B2, tela). Sem extra mostra a linha
- * "Telefone" de sempre, com o tipo ao lado do número; com extra, "Telefones" com
- * o principal e cada extra. Quem tem papel `agent` ou acima edita: adiciona,
- * muda tipo/WhatsApp/rótulo, remove e torna principal. Quem só lê vê a lista.
+ * "Telefone" de sempre, com o tipo ao lado do número;
  */
 export function TelefonesDaFicha({
   contato,
@@ -262,8 +245,7 @@ export function TelefonesDaFicha({
 
   /**
    * "Tornar principal" de um extra troca direto: desde a 9354 o rótulo acompanha
-   * o número nos dois sentidos (`contacts.phone_label`), então não há perda
-   * para avisar (#4242).
+   * o número nos dois sentidos (`contacts.phone_label`), então não há perda …
    */
   async function tornarPrincipalDoExtra(id: string) {
     setErro(null);

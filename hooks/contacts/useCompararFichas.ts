@@ -3,13 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { LinkExibivel } from "@/lib/leads/links-de-contato";
 
-/**
- * Uma ficha lado a lado com a outra, para decidir antes de juntar.
- *
- * Os campos de prospecção (`prospeccao`) vêm de `prospecting_candidates`, que
- * só o servidor lê. Por isso a comparação é um GET da API e não uma consulta
- * direta: a tela nunca fala com essa tabela.
- */
+/** Uma ficha lado a lado com a outra, para decidir antes de juntar. */
 export interface FichaParaComparar {
   id: string;
   nome: string | null;
@@ -42,8 +36,7 @@ interface CompararResponse {
 
 /**
  * Só roda com um par de ids (`enabled` quando há par). O erro NÃO vira toast
- * aqui: quem chama mostra o erro dentro da própria comparação, com "Tentar de
- * novo", para não duplicar o aviso.
+ * aqui:
  */
 export function useCompararFichas(ids: [string, string] | null) {
   return useQuery({

@@ -26,10 +26,7 @@ import { EcoDoValor } from "./EcoDoValor";
 
 /**
  * As etiquetas do negócio SAÍRAM deste formulário (#2979): quem as edita é o
- * `ContactTagsEditor`, que grava na hora em `crm_leads.tags`. Manter um
- * `tagsRaw` aqui seria pior do que redundância — "Salvar" reenviaria a lista
- * carregada na abertura do diálogo e DESFARIA em silêncio a etiqueta que a
- * pessoa acabou de criar no editor.
+ * `ContactTagsEditor`, que grava na hora em `crm_leads.tags`.
  */
 interface FormShape {
   title: string;
@@ -104,13 +101,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
       }
     }
 
-    // O RECORRENTE vai SEMPRE neste formulário, como o valor único: o diálogo
-    // manda o formulário inteiro, e é isso que faz apagar o campo LIMPAR a
-    // mensalidade (o `null` explícito é o "não tem mais"). A leitura é a régua
-    // compartilhada com a criação e com o dossiê.
-    // Apagar a mensalidade de um negócio que a TINHA leva a duração junto: é a
-    // regra 1 do trio, a mesma do servidor (`recorrenciaParaGravar`). Duração
-    // digitada num negócio que nunca teve mensalidade segue sendo recusa.
+    // O RECORRENTE vai SEMPRE neste formulário, como o valor único:
     const apagouAMensalidade =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
     const leitura = lerRecorrenciaDoFormulario(

@@ -19,79 +19,7 @@ import {
 } from "@/lib/inbox/barra-de-respostas";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-/**
- * A barra de recursos do Inbox (#2833): um botão por TÍTULO cadastrado. É o
- * que a issue pede — "botões automáticos e clicáveis diretamente no Inbox" —
- * em vez de obrigar o operador a decorar um atalho de barra.
- *
- * O clique NÃO envia nada: só entrega o recurso escolhido ao compositor, que o
- * passa ao MESMO `applyTemplate` do `/` — texto cai no campo editável, mídia
- * (imagem OU áudio) entra na fila de anexos. Por isso este componente é burro de
- * propósito: ele não conhece envio nem a natureza do recurso além do ícone.
- *
- * ─── A MARCAÇÃO "Mostrar na barra do Inbox" (#3282) ─────────────────────────
- *
- * Nem toda resposta rápida é para escolher à mão: há modelos usados só pelo
- * atalho `/` que poluíam a barra. A barra desenha só o que veio marcado — a
- * régua é `recursosDaBarra`, e a AUSÊNCIA da marcação conta como ligada, para a
- * organização que nunca mexeu continuar vendo tudo. O `/` continua listando
- * TODAS: esconder um botão aqui não tira a resposta do atalho.
- *
- * ─── O RECOLHIMENTO, e a memória dele ───────────────────────────────────────
- *
- * Recolhida, a barra ocupa uma linha com "mais (N)"; aberta, mostra todas. O
- * estado é POR USUÁRIO e sobrevive ao recarregar (`localStorage`, decisão da
- * issue — o produto não tem tabela de preferência por usuário).
- *
- * A leitura é num `useEffect`, não na inicialização do estado: o `localStorage`
- * não existe no servidor, e ler no render faria o HTML nascer recolhido e pular
- * para aberto na hidratação. É o mesmo desenho das divisórias do Inbox (#2579).
- *
- * ─── UMA LINHA SÓ, COM ROLAGEM LATERAL (#3875) ──────────────────────────────
- *
- * A barra era `flex-wrap`: cada resposta a mais virava mais uma linha ACIMA do
- * campo de digitação, e o preço era a altura da conversa — numa agência com
- * dezenas de respostas a seção comia metade do fio. Agora ela é uma linha que
- * NÃO quebra (`flex-nowrap`) e rola no eixo horizontal (`overflow-x-auto`), com
- * `shrink-0` em cada item: sem isso o navegador espremeria as pílulas em vez de
- * rolar, e o rótulo de cada resposta deixaria de ser legível.
- *
- * A barra NÃO tem teto de largura (`max-w-*`): em tela grande ela ocupa o
- * compositor inteiro e as respostas cabem sem rolar — carrossel apertado em
- * desktop seria trocar um defeito por outro. Rolagem de verdade é só o caso de
- * MUITOS itens ou tela estreita.
- *
- * ─── O GRUPO É UM POPUP, NÃO UM CABEÇALHO SEGUIDO DE BOTÕES (#3875) ─────────
- *
- * Antes, cada grupo despejava TODAS as suas respostas na mesma área vertical,
- * com um rótulo em cima: a barra crescia com o cadastro, não com a tela. Agora
- * o grupo é um único botão — só o nome — que abre um painel flutuante com as
- * respostas dele. O painel é o da casa (`components/ui/popover.tsx`, Radix), o
- * MESMO que o "+" do compositor usa: nada de um terceiro tipo de camada
- * flutuante no Inbox.
- *
- * `modal={false}` é deliberado: o painel não pode sequestrar o foco da conversa
- * (nem esconder o fio de leitores de tela atrás de `aria-hidden`). Abrir com
- * teclado, `Escape` para fechar e o foco voltando para o gatilho são o
- * comportamento padrão do Radix — este componente não reimplementa nenhum deles.
- *
- * Grupo VAZIO não vira gatilho: popup sem resposta é popup quebrado, e um grupo
- * recém-criado ainda não tem o que oferecer ao atendente — ele é da TELA de
- * cadastro, não da conversa.
- *
- * ─── O ÍCONE É A RÉGUA, NÃO UM `if` DE ÁUDIO (#3009) ────────────────────────
- *
- * O botão diz o que o clique prepara: só texto (o título, como sempre), imagem,
- * áudio, ou a combinação. Quem responde isso é `lerRespostaRapidaGravada` — a
- * MESMA régua que o envio (`Composer.applyTemplate`) consulta para recusar uma
- * resposta vazia. Um `if` de áudio aqui e outro no compositor foi exatamente o
- * que deixou texto+áudio e imagem+áudio sem existir: cada lado via o recurso de
- * um jeito.
- *
- * O que NÃO mudou: resposta só de texto continua saindo como `título`, sem
- * ícone nenhum, e só de áudio continua com o 🎧 na frente — o caso de 99% da
- * base sai byte a byte como antes.
- */
+/** A barra de recursos do Inbox (#2833): um botão por TÍTULO cadastrado. */
 interface Props {
   recursos: Recurso[];
   onEscolher: (recurso: Recurso) => void;
@@ -115,37 +43,19 @@ interface Props {
   grupos?: GrupoDeRespostas[] | null;
 }
 
-/**
- * O ícone de cada conteúdo DE MÍDIA. O texto não tem ícone de propósito: ele é
- * o próprio título do botão, e um 📝 na frente mudaria o rótulo de toda resposta
- * rápida de texto — o caso que não podia mudar de aparência.
- */
+/** O ícone de cada conteúdo DE MÍDIA. O texto não tem ícone de propósito: */
 const ICONE_DO_CONTEUDO: Record<Exclude<ConteudoDeRespostaRapida, "texto">, string> = {
   imagem: "🖼",
   audio: "🎧",
 };
 
-/**
- * A LINHA DA BARRA — uma só, em qualquer largura (#3875).
- *
- * `flex-nowrap` + `overflow-x-auto` são o conserto do defeito da issue; o
- * `w-full` garante que a rolagem aconteça na largura do compositor, e não numa
- * caixa encolhida ao conteúdo (que é o que faria o desktop parecer carrossel).
- *
- * Sem altura própria e sem `pb-*`: quando as respostas CABEM (o caso de desktop
- * com um cadastro normal), a linha mede exatamente o que media antes do #3875 —
- * o conserto não pode entregar 2px a mais justamente onde não havia defeito.
- * Quando há rolagem, o navegador desenha a barra fina do tema dentro da própria
- * linha; isso custa uma altura fixa de barra de rolagem, nunca uma linha nova
- * por resposta.
- */
+/** A LINHA DA BARRA — uma só, em qualquer largura (#3875). */
 const CLASSE_DA_BARRA =
   "flex w-full flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden mb-1.5";
 
 /**
  * O rótulo do botão: os ícones das mídias que o clique prepara, na ordem
- * canônica (imagem, áudio), e o título. Sem mídia, o título SOZINHO — é o
- * rótulo de antes, byte a byte.
+ * canônica (imagem, áudio), e o título.
  */
 function rotuloDoBotao(leitura: LeituraDeRespostaRapida, titulo: string): string {
   if (!leitura.ok) return titulo;
@@ -188,10 +98,7 @@ export function BarraDeRecursos({
   }
 
   // Sem grupo, o caminho é o de hoje: `secoesDeRespostas` devolve `null` e a
-  // barra desenha a lista plana do MESMO markup (o componente abaixo é o que
-  // ela sempre foi). Com grupo, cada grupo vira UM gatilho de popup no lugar do
-  // rótulo seguido de botões — e o recolhimento continua valendo, porque as
-  // seções saem dos recursos JÁ recortados (`visiveis`).
+  // barra desenha a lista plana do MESMO markup (o componente abaixo é o que …
   const secoes = secoesDeRespostas(visiveis, grupos);
   const controles = (
     <>
@@ -282,15 +189,6 @@ export function BarraDeRecursos({
 /**
  * O GRUPO COMO GATILHO (#3875) — um botão com o nome do grupo e o painel
  * flutuante com as respostas dele.
- *
- * O estado aberto/fechado é LOCAL e por grupo: abrir "Abordagem" não abre
- * "Fechamento", e não há motivo para lembrar disso entre recarregamentos (um
- * painel que reabre sozinho cobriria a conversa que ele veio devolver).
- *
- * Escolher uma resposta fecha o painel ANTES de entregar o recurso: o que vem
- * depois do clique (prévia de anexo, texto no campo) é do compositor, e deixar
- * um painel flutuante por cima disso esconde do operador o que ele acabou de
- * preparar.
  */
 function GrupoEmPopup({
   grupo,
@@ -316,8 +214,7 @@ function GrupoEmPopup({
           data-grupo-de-recursos={grupo.id}
           disabled={disabled}
           // Quando o compositor sabe por que está travado (#3354), o motivo vai
-          // no gatilho também: um grupo que não abre sem explicação é pior que
-          // um botão desligado.
+          // no gatilho também:
           title={dica}
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50 pointer-coarse:min-h-11"
         >
@@ -362,14 +259,7 @@ function GrupoEmPopup({
   );
 }
 
-/**
- * O botão de UM recurso — o mesmo markup na barra plana e no painel do grupo.
- * Extraído para a barra agrupada não divergir da plana em rótulo, `title` ou
- * atributo de teste que um e2e procura.
- *
- * `bloco` é o do painel do grupo (#3875): o mesmo conteúdo, mas ocupando a linha
- * inteira e alinhado à esquerda, que é como se lê uma lista de escolhas.
- */
+/** O botão de UM recurso — o mesmo markup na barra plana e no painel do grupo. */
 function BotaoDeRecurso({
   recurso,
   disabled,

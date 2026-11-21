@@ -12,25 +12,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * "GOOGLE MEET COM ACESSO ABERTO" — o interruptor da issue #2063 (migration
- * 0648), irmã de `AgendaDosColegas`: mesma tela, mesmo piso `manager`, mesma
- * leitura pela SESSÃO, mesmo `revalidatePath`, mesmo formato de erro.
- *
- * DESLIGADO (o padrão, e o de toda organização que já instalou): nada muda — o
- * Meet da reunião nasce pedindo para participar, como sempre. LIGADO, e só com
- * a conexão que recebeu o escopo opcional `meetings.space.created`, o espaço é
- * criado já aberto por `spaces.create` (lib/agenda/google/sync-executor.ts).
- *
- * ─── Por que o AVISO fica ao lado do interruptor, e não num diálogo ────────
- *
- * Ligar isto é decidir que qualquer pessoa com o LINK entra na reunião sem
- * ser admitida. É a única opção desta tela que troca segurança por
- * conveniência, então o risco se diz no mesmo lugar onde ele se liga: quem
- * lê a frase antes de apertar não precisa de confirmação depois. Um
- * diálogo de confirmação viraria cerimônia para o que se desfaz com o mesmo
- * clique — mas ele ESCONDERIA a frase, e a frase é o que importa.
- *
- * ⚠️ O interruptor NÃO é a autorização: quem grava é
- * `fn_definir_google_meet_acesso_aberto`, no banco. `podeMudar` é cortesia.
+ * 0648), irmã de `AgendaDosColegas`:
  */
 
 /**
@@ -41,10 +23,7 @@ export { AVISO_MEET_ABERTO };
 
 /**
  * A MEIA BOCA DO SELF-HOST (#2063, item 4). No self-host quem conecta o Google
- * é o próprio operador, com o app OAuth dele: sem a Meet API ligada no projeto
- * Google Cloud e sem o escopo na tela de consentimento, o `spaces.create`
- * devolve 403 e a reunião nasce com o Meet "confiável" do Calendar. Esta frase
- * é o aviso disso, e a mesma explicação está na doc de setup.
+ * é o próprio operador, com o app OAuth dele:
  */
 export const AVISO_SELF_HOST =
   "On self-host, whoever connects Google uses their own OAuth app: turn on the Meet API in Google Cloud and add the meetings.space.created scope to the consent screen of your project — without it, Google rejects the open space and the link comes out plain.";

@@ -35,9 +35,7 @@ export function RenomearConexao({
   useEffect(() => setName(currentName ?? ""), [currentName]);
 
   // #2892: o `name` digitado sobrevivia ao Cancelar e reaparecia na
-  // reabertura — o useEffect acima só repunha quando `currentName` MUDAVA.
-  // Repor na abertura cobre as duas portas: o clique em Renomear e qualquer
-  // `onOpenChange(true)`; o Cancelar (e o X, e o Escape) só fecham.
+  // reabertura — o useEffect acima só repunha quando `currentName` MUDAVA. …
   function abrirDialogo() {
     setName(currentName ?? "");
     setOpen(true);

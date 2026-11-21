@@ -12,9 +12,7 @@ function avisoPosteriorAoDocumento() {
   // Armazenamento bloqueado: ninguém conseguiu gravar o aviso, então não há o que perder.
   try { aviso = localStorage.getItem(AVISO); desta = sessionStorage.getItem(AVISO); } catch { return false; }
   // Aviso que ESTA aba já tratou: ela navegou logo depois — gravando o aviso ela
-  // mesma (#1879) ou na recarga que ele acabou de disparar (#2800) —, então este
-  // documento já é o novo. O relógio não separa os dois (o início fica a menos de
-  // 1 ms do carimbo) e a inbox se recarregava sozinha ao sair do acompanhamento.
+  // mesma (#1879) ou na recarga que ele acabou de disparar (#2800) —, então este …
   if (aviso === desta) return false;
   // Mesmo relógio (`Date.now`) de quem grava; `performance.timeOrigin` pode divergir dele.
   return Number(aviso) > Date.now() - performance.now();
@@ -28,14 +26,7 @@ export function OrganizationTransitionProvider({ children }: { children: ReactNo
   useEffect(() => {
     if (parent) return;
     // A aba que reage ao aviso — pela comparação do mount ou pelo evento
-    // `storage` — marca em sessionStorage QUAL carimbo ela já tratou, para o
-    // documento que ela abre em seguida nascer com `aviso === desta` e não
-    // recarregar de novo. Sem a marca, a aba VIZINHA caía na comparação de
-    // relógio: `Date.now()` em ms inteiro não separa o início do documento do
-    // carimbo (margem de −0,2 a 0,00 ms medida no run 38125887558, do #2800),
-    // a recarga do `storage` abria um documento que se recarregava outra vez e
-    // a aba vizinha carregava duas vezes. sessionStorage é por aba e sobrevive
-    // à recarga — o mesmo desenho do #1879, que a prodora grava para si.
+    // `storage` — marca em sessionStorage QUAL carimbo ela já tratou, para o …
     const reload = () => {
       try {
         const consumido = localStorage.getItem(AVISO);
@@ -48,8 +39,7 @@ export function OrganizationTransitionProvider({ children }: { children: ReactNo
     const changed = (event: StorageEvent) => { if (event.key === AVISO) reload(); };
     window.addEventListener("storage", changed);
     // `storage` só chega a quem já ouve: o aviso dado entre o início do carregamento e a
-    // hidratação se perdia, e a aba ficava na organização anterior (#2471). O documento
-    // novo começa depois do aviso, então não recarrega de novo.
+    // hidratação se perdia, e a aba ficava na organização anterior (#2471).
     if (avisoPosteriorAoDocumento()) reload();
     return () => window.removeEventListener("storage", changed);
   }, [parent]);

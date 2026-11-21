@@ -7,18 +7,7 @@ import { cn } from "@/lib/utils";
 import { AvatarDaPessoa } from "./AvatarDaPessoa";
 import type { Pessoa } from "./tipos";
 
-/**
- * Quem aparece na grade.
- *
- * Avatares empilhados, e clicar num deles ISOLA a agenda daquela pessoa —
- * pedido explícito do dono do produto. Não é multisseleção: numa equipe de
- * clínica a pergunta real é "o que a Ana tem hoje?", e uma caixinha por pessoa
- * transformaria isso em três cliques.
- *
- * O empilhamento com sobreposição (`-space-x-2`) é o que permite oito pessoas
- * caberem ao lado do título sem virar uma barra de rolagem horizontal — e o
- * anel na cor da superfície é o que mantém cada uma legível por cima da outra.
- */
+/** Quem aparece na grade. */
 export function FiltroDePessoas({
   pessoas,
   isolada,
@@ -33,8 +22,7 @@ export function FiltroDePessoas({
 }) {
   const t = useT();
   // Um filtro com uma opção só não é um filtro — é um enfeite que ocupa espaço
-  // e sugere uma escolha inexistente. O produto já faz isso no alternador do
-  // inbox ("só aparece com 2+"), e a regra vale igual aqui.
+  // e sugere uma escolha inexistente.
   if (pessoas.length < 2) return null;
 
   return (

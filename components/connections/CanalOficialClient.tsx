@@ -174,10 +174,7 @@ export function CanalOficialClient() {
             valor={estado.webhook.verifyToken}
             semValor={
               // Desde a 0257 o token vive na tela de administração da instalação
-              // e é mostrado UMA vez, quando é gerado. Mandar "definir no
-              // servidor" quem já cadastrou tudo por lá seria mandá-lo editar um
-              // arquivo que ele não precisa abrir — e o valor do arquivo nem é
-              // mais o que a Meta precisa receber.
+              // e é mostrado UMA vez, quando é gerado.
               <span className="flex flex-col items-start gap-1">
                 {estado.webhook.verifyTokenOrigem === "instalacao" ? (
                   <span className="text-sm text-muted-foreground" data-testid="token-na-instalacao">

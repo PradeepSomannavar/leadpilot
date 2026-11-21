@@ -12,20 +12,14 @@ import {
 } from "@/lib/contacts/endereco-por-cep";
 
 interface Props {
-  /**
-   * Prefixo dos `id`/`htmlFor` — a ficha usa `ec` e o cadastro `nc`. Sem ele os
-   * dois diálogos abertos ao mesmo tempo (o cadastro abre por cima da ficha em
-   * vários fluxos) teriam `id="zip"` duplicado, e o `<label>` do segundo
-   * apontaria para o campo do primeiro.
-   */
+  /** Prefixo dos `id`/`htmlFor` — a ficha usa `ec` e o cadastro `nc`. */
   idPrefix: string;
   valores: EnderecoDoContato;
   /** Grava um campo no formulário dono — RHF na ficha, estado local no cadastro. */
   onCampo: (campo: CampoDoEndereco, valor: string) => void;
   /**
    * A consulta de CEP é coisa do Brasil: a BrasilAPI não conhece código postal
-   * de outro país, e o aviso de 8 dígitos seria falso. `false` deixa o campo como
-   * texto livre.
+   * de outro país, e o aviso de 8 dígitos seria falso.
    */
   consultarCep: boolean;
   disabled?: boolean;
@@ -34,33 +28,6 @@ interface Props {
 /**
  * Os sete campos do endereço da pessoa física, com o CEP preenchendo o resto
  * (#3494, fatia 2).
- *
- * ─── Por que um componente, e não o bloco copiado ──────────────────────────
- *
- * A ficha ganhou estes campos no #3670 e o cadastro não tinha nenhum: duas
- * listas iguais seriam duas telas para corrigir a cada campo novo. O componente
- * é dono do comportamento (CEP → logradouro/bairro/cidade/UF) e recebe os
- * valores por prop, então cada formulário continua com a sua fonte de verdade.
- *
- * ─── O que o CEP NÃO toca ──────────────────────────────────────────────────
- *
- * `number` e `complement` nunca vêm da BrasilAPI: número é do imóvel e o
- * complemento é de quem entrega. A regra mora em `comEnderecoDoCep`
- * (`lib/contacts/endereco-por-cep.ts`), testada sem dublê.
- *
- * ─── CEP inválido não impede salvar ────────────────────────────────────────
- *
- * Campo vazio, 7 dígitos ou letra só NÃO consultam: nada aqui bloqueia o
- * botão de salvar nem valida o campo. O produto atende fora do Brasil e a
- * coluna é texto livre — CEP é erro de preenchimento, não de cadastro.
- *
- * ─── Só o CEP que MUDOU consulta ───────────────────────────────────────────
- *
- * A resposta sobrescreve logradouro, bairro, cidade e UF. Na ficha, só passar
- * pelo campo (clicar e Tab) consultava o CEP já gravado e trocava o que alguém
- * digitou à mão, marcando o formulário como alterado. Sair com o mesmo valor com
- * que se entrou não faz nada — nem depois de falha: "preencha à mão" é o que a
- * tela acabou de pedir, e uma nova consulta apagaria esse preenchimento.
  */
 export function CamposDeEndereco({
   idPrefix,

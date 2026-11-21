@@ -1,40 +1,5 @@
 "use client";
-/**
- * O painel "Iniciar conversa" do Inbox (issue #2813).
- *
- * ─── Por que ele existe ─────────────────────────────────────────────────────
- *
- * Até aqui, começar uma conversa exigia passar pela tabela de Contatos: o
- * atendente abria Contatos, achava (ou criava) a ficha, clicava no ícone de
- * conversa. Quem trabalha o dia inteiro DENTRO do Inbox tinha de sair dele para
- * falar com alguém. Este painel traz o mesmo caminho para o topo da lista.
- *
- * ─── O que ele NÃO reinventa ────────────────────────────────────────────────
- *
- * Nada da regra de canal, de contato ou de atribuição mora aqui:
- *
- *   • a lista de números conectados e a escolha do canal saem de
- *     `useConversaNovaComEscolhaDeCanal` / `SeletorDeCanalParaConversa` — o
- *     MESMO componente que a tabela de Contatos usa (#2382). Canais sociais
- *     ficam de fora porque `candidatosParaConversaNova` já os exclui: eles não
- *     iniciam conversa com um contato de telefone. Aqui não há segunda peneira;
- *     duas listas divergem no dia em que uma ganhar regra nova;
- *   • o POST é o mesmo `POST /conversations/open-with-contact`, com o mesmo
- *     `channel_session_id` e o mesmo `role: agent` do servidor;
- *   • a ficha é reusada porque o painel manda `contact_id` quando o número
- *     digitado já é de alguém da base, em vez de mandar só o telefone e deixar
- *     a rota criar de novo;
- *   • a ATRIBUIÇÃO segue `useContinuarPorOutroNumero` (#2450): `claim` com
- *     `expected_assignee: null` grava o dono E o silêncio do bot na mesma
- *     transação. Abrir conversa por aqui não é abrir conversa para a IA.
- *
- * ─── O telefone digitado ────────────────────────────────────────────────────
- *
- * `normalizePhoneBR` (`lib/channels/phone-variants.ts`) é a régua do produto
- * para o telefone que chega de fora: DDD + número ganha `+55`, o celular ganha
- * o nono dígito, quem veio com `+` passa direto. A mesma função lê o CSV de
- * contatos e o webhook de captação.
- */
+/** O painel "Iniciar conversa" do Inbox (issue #2813). */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -75,15 +40,7 @@ import { useMessageTemplates } from "@/hooks/inbox/useMessageTemplates";
 import type { Contact } from "@/lib/types/contacts";
 import { cn } from "@/lib/utils";
 
-/**
- * O corpo do painel — os três campos que o operador preenche.
- *
- * Mora num componente PRÓPRIO porque ele só deve EXISTIR com o diálogo aberto:
- * as duas leituras que ele faz (`/api/v1/contacts` e `/api/v1/message-templates`)
- * não têm por que sair no carregamento do Inbox para quem nem tocou no botão.
- * Dentro do `<DialogContent>` ele é montado só quando o diálogo abre, e
- * desmontado quando fecha — o estado novo a cada abertura vem de graça.
- */
+/** O corpo do painel — os três campos que o operador preenche. */
 function CorpoDoPainel({
   abrindo,
   aoConfirmar,
@@ -123,13 +80,7 @@ function CorpoDoPainel({
 
   const telefone = normalizePhoneBR(termo);
 
-  /**
-   * O número digitado já é de alguém da base? Então a ficha é DELA.
-   *
-   * A comparação é por `samePhone`, que enxerga o nono dígito: `+5531998966398` e
-   * `+553198966398` são a mesma pessoa, e tratá-las como duas criaria o segundo
-   * contato que a issue veio evitar.
-   */
+  /** O número digitado já é de alguém da base? Então a ficha é DELA. */
   const contatoDoTelefone = useMemo(() => {
     if (!telefone) return null;
     return contatos.find((c) => c.phone_number && samePhone(c.phone_number, telefone)) ?? null;
@@ -306,18 +257,7 @@ export function IniciarConversaDialog({
     aoAbrir: async (conversationId) => {
       /**
        * ATRIBUIR antes de qualquer mensagem. `expected_assignee: null` é o
-       * contrato de "assuma se estiver livre" — o dono passa a ser quem iniciou
-       * e o bot é silenciado na mesma transação (mesma chamada de
-       * `useContinuarPorOutroNumero`). Recusa (409) significa que a conversa
-       * reaberta já tinha dono: aí não se rouba atendimento de ninguém, e a
-       * conversa segue aberta na tela.
-       *
-       * A chamada mora em `lib/inbox/assumir-conversa-ao-abrir` desde a #3483:
-       * o cadastro de contato e de negócio pedem o MESMO claim depois de
-       * salvar, e duas cópias divergiriam no dia em que a regra ganhasse um
-       * detalhe. Os desfechos são os de antes — `true` = a conversa é sua;
-       * `false` = sem dono seu, e a primeira mensagem não sai: não se fala na
-       * conversa de outro atendente, nem numa que a IA ainda atende.
+       * contrato de "assuma se estiver livre" — o dono passa a ser quem iniciou …
        */
       const assumiu = await assumirConversaAoAbrir(conversationId, { userId: user.id, t });
 
@@ -368,13 +308,7 @@ export function IniciarConversaDialog({
   );
 }
 
-/**
- * O botão do topo da lista do Inbox, com o painel atrás dele.
- *
- * A guarda de papel é a mesma do fluxo equivalente: `inbox.claim` é o posto
- * `agent`, que é o que a rota exige para abrir conversa em nome da organização.
- * Quem não pode atender não vê um botão que o servidor vai recusar.
- */
+/** O botão do topo da lista do Inbox, com o painel atrás dele. */
 export function BotaoIniciarConversa() {
   const t = useT();
   const podeIniciar = usePermission("inbox.claim");

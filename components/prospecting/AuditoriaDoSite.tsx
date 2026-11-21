@@ -27,8 +27,7 @@ export interface AuditoriaDoSiteDados {
 }
 /**
  * Auditoria do site — só leitura. Mesma seção no painel do inbox
- * (`LeadEnrichment`) e no cockpit da prospecção. Ações (reanalisar, prévia)
- * vivem nos chamadores, nunca aqui.
+ * (`LeadEnrichment`) e no cockpit da prospecção.
  */
 export function AuditoriaDoSite({
   site,

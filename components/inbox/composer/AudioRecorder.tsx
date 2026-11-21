@@ -11,8 +11,7 @@ const PREFERRED_MIMES = ["audio/ogg;codecs=opus", "audio/webm;codecs=opus"];
 
 /**
  * A extensão vem do mime que o navegador DE FATO gravou. O Safari do iPhone
- * (antes do 18.4) ignora os dois preferidos e grava `audio/mp4` — subir isso
- * como `.webm` mentia o formato para quem lê o arquivo depois.
+ * (antes do 18.4) ignora os dois preferidos e grava `audio/mp4` — subir isso …
  */
 function extensaoDaGravacao(mime: string): "ogg" | "webm" | "m4a" {
   if (mime.includes("ogg")) return "ogg";

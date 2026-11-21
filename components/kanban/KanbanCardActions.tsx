@@ -67,15 +67,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
   const { data: members } = useAssignableMembers(canAssign);
   // A rota já devolve só agente ativo e não arquivado — é o picker.
   const { data: agents } = useAssignableAgents(canAssign);
-  /**
-   * «Mover para…» — as MESMAS colunas do quadro, na MESMA ordem (#3874).
-   *
-   * Antes esta linha era `etapas.filter(e => e.id !== lead.stage_id)`: a ordem
-   * era a do array que chegasse. Com a régua em `lib/kanban/ordem-das-etapas`,
-   * reordenar em Configurações muda o quadro E este menu — e etapa desativada
-   * (arquivada) deixa de ser oferecida como destino, porque reativá-la por aqui
-   * seria desfazer o «desativar» do gestor sem ele ver.
-   */
+  /** «Mover para…» — as MESMAS colunas do quadro, na MESMA ordem (#3874). */
   const destinos = etapasParaMover(etapas ?? [], lead.stage_id);
 
   const reassignToUser = (ownerUserId: string | null) => {
@@ -98,21 +90,7 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
   };
 
   return (
-    /*
-      A BARREIRA DE CLIQUE DO CARD — `display: contents`, não uma caixa.
-      O card inteiro tem `onClick={handleClick}`
-      (`components/kanban/KanbanCard.tsx`), e `decidirClique` NÃO inspeciona o
-      alvo: qualquer clique que suba até lá abre o dossiê do lead. Os três
-      diálogos daqui e o menu são renderizados em PORTAL, e portal do React
-      propaga evento pela ÁRVORE REACT — ou seja, pelo card. Medido em jsdom
-      antes desta linha: clicar no overlay da confirmação de excluir — o gesto
-      padrão de desistir — abria o dossiê ATRÁS de uma janela que nem fecha (o
-      `AlertDialog` não fecha por clique fora, de propósito).
-      `display: contents` não cria caixa: o layout do card não muda, e a árvore
-      React passa a interceptar os cliques de todo overlay portado daqui.
-      Vigiado por `tests/unit/kanban-card-excluir.test.tsx`, com o controle
-      positivo de que clicar no CARD continua abrindo o dossiê.
-    */
+    /* A BARREIRA DE CLIQUE DO CARD — `display: contents`, não uma caixa. */
     <span className="contents" onClick={(e) => e.stopPropagation()}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -120,11 +98,6 @@ export function KanbanCardActions({ lead, pipelineId, etapas, onMoverPara }: Kan
             variant="ghost"
             size="icon"
             // Visível por padrão e escondido até o hover SÓ onde existe hover:
-            // no toque não há hover, e `opacity-0` deixava o menu inalcançável.
-            // Mesmo padrão de `components/inbox/MessageBubble.tsx`.
-            // Abaixo de `lg` a área de toque cresce 8px para cada lado (28 → 44px)
-            // sem o card crescer: o respiro do card (10px em cima, 12px à
-            // direita) é maior que a expansão, então o `overflow-hidden` não a corta.
             className="relative h-7 w-7 shrink-0 max-lg:before:absolute max-lg:before:-inset-2 max-lg:before:content-[''] opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
             onClick={(e) => e.stopPropagation()}
             aria-label={t("Deal actions")}

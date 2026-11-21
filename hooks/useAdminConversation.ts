@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { Message } from "@/lib/types/messaging";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface AdminConversationDetail {
   id: string;
@@ -49,9 +47,7 @@ interface ApiResponse {
   data: AdminConversationDetailResponse;
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminConversation(conversationId: string | null) {
   return useQuery({

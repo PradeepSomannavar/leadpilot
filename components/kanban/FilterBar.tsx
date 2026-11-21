@@ -38,8 +38,7 @@ interface FilterBarProps {
   leads: Lead[];
   /**
    * O `settings` do funil do quadro (issue #1537) — é dele que sai a categoria
-   * de cada motivo, que não é coluna do lead nem está no card. Sem isto o filtro
-   * de categoria não teria o que oferecer.
+   * de cada motivo, que não é coluna do lead nem está no card.
    */
   settings?: Record<string, unknown>;
 }
@@ -71,11 +70,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
   /**
    * Quem OFERECE lê a MESMA regra de quem FILTRA (`applyFilters`) — ver
-   * lib/kanban/marcadores-do-card.ts. Antes eram só `l.tags`, a caixa do
-   * negócio: o marcador escrito no CONTATO não aparecia aqui nem casava lá.
-   *
-   * A varredura alcança o funil inteiro: a rota do quadro devolve todos os
-   * cards de uma vez, sem paginar.
+   * lib/kanban/marcadores-do-card.ts.
    */
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
@@ -87,8 +82,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
   /**
    * Responsáveis atribuíveis numa lista única — humanos e agentes ordenados
-   * juntos. O dono de um lead é UM campo; quem pode ser dono aparece numa lista
-   * só. A distinção é geométrica (avatar), nunca posicional.
+   * juntos. O dono de um lead é UM campo;
    */
   const assignees = useMemo(() => {
     type Row = {
@@ -135,9 +129,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   );
 
   // ⚠️ O RÓTULO DO GATILHO RESUME, E NÃO CORTA O FILTRO (#1274). O nome da
-  // primeira etiqueta e o resto viram contagem: o que importa na tela é que há
-  // filtro com DUAS etiquetas, e não qual é a segunda — ela está no menu, com a
-  // caixa marcada. Uma etiqueta só mostra o nome dela, como sempre.
+  // primeira etiqueta e o resto viram contagem:
   const marcadoresEscolhidos = marcadoresDoFiltro(filters.tag);
   const tagLabel =
     marcadoresEscolhidos.length === 0
@@ -161,10 +153,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
 
   /**
    * Motivo e categoria da perda (issue #1537). As opções vêm do que ESTÁ no
-   * quadro, não do cadastro: um motivo que nenhum card tem nunca acharia nada.
-   * A categoria resolve pela MESMA régua de quem filtra (`applyFilters` →
-   * `categoriaDoMotivo`), porque filtrar por uma regra e mostrar por outra é o
-   * defeito que o filtro de marcador já teve.
+   * quadro, não do cadastro:
    */
   const motivosPerdidos = useMemo(() => {
     const set = new Set<string>();
@@ -174,12 +163,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   const categoriasPerdidas = useMemo(() => {
     /**
      * AS CATEGORIAS DO FUNIL ENTRAM AQUI (#4437). A conta antiga era só o que
-     * está no quadro, e isso tem dois buracos: a categoria que o funil declara
-     * mas nenhum card perdido usa ainda não aparece (ninguém consegue filtrar
-     * por ela depois de cadastrá-la), e o motivo SEM categoria não aparecia de
-     * jeito nenhum — perdido, e inalcançável por qualquer recorte de categoria.
-     * `categoriasDoFunil` é a régua do funil (declaradas + em uso); o sentinela
-     * entra só quando existe card nesse estado, e é o MESMO texto do relatório.
+     * está no quadro, e isso tem dois buracos:
      */
     const set = new Set<string>(categoriasDoFunil(settings));
     let temSemCategoria = false;
@@ -200,9 +184,7 @@ export function FilterBar({ filters, onChange, leads, settings }: FilterBarProps
   };
   const motivoLabel = filters.lostReason ? rotuloDoMotivo(filters.lostReason) : t("All");
   // O sentinela é texto do PRODUTO (traduzível); categoria de negócio é dado.
-  // O literal vai escrito no ramo de propósito: `t(variável)` traduziria dado do
-  // operador (a régua de `i18n-espanhol-cobre-a-tela`), e categoria de negócio
-  // na tela tem de aparecer exatamente como foi cadastrada.
+  // O literal vai escrito no ramo de propósito:
   const categoriaLabel =
     filters.lostCategory === SEM_CATEGORIA
       ? t("No category")

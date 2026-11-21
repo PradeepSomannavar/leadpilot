@@ -29,8 +29,7 @@ interface Props {
   leadId?: string;
   /**
    * Só AVISA a lista atual (o diálogo de campos obrigatórios a usa para liberar
-   * o botão). Nunca é para gravar em `custom_fields`: a fonte da verdade é
-   * `crm_lead_attachments`, e é ela que a régua de etapa conta no servidor.
+   * o botão). Nunca é para gravar em `custom_fields`:
    */
   onChange?: (files: LeadAttachment[]) => void;
   disabled?: boolean;

@@ -23,25 +23,6 @@ import { dataDeParede, diaLocalISO } from "@/lib/agenda/fuso";
 /**
  * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao
  * caminho de remarcar que já existia.
- *
- * ─── Por que um componente novo, e não mais código em `_client.tsx` ──────
- *
- * Três coisas moram aqui e nenhuma delas é da tela: a consulta de horários
- * livres para a janela que a grade desenha, o estado do gesto de remarcar
- * (proposta → confirmação → otimismo → volta atrás) e a tradução de "a rota
- * respondeu isto" para "a grade está travada por este motivo". `_client.tsx` já
- * tem quase quinhentas linhas e é o arquivo mais disputado desta feature —
- * empilhar mais estado nele é como o painel de marcação acumulou o defeito de
- * ter duas contas para a mesma decisão.
- *
- * ─── A disponibilidade NÃO é recalculada, é perguntada ───────────────────
- *
- * `useHorariosLivres` é o mesmo hook que o painel de marcação usa, batendo na
- * mesma rota que o agente usa. A diferença é só o recorte: o painel pergunta
- * pelo mês que ele está mostrando, a grade pergunta pela janela que ela desenha.
- * Duas perguntas, uma regra — então tela e agente nunca discordam sobre o que
- * está livre. Reimplementar jornada aqui seria mais rápido e criaria exatamente
- * essa discordância, que aparece como 422 na cara de quem clicou.
  */
 export function AgendaInterativa({
   visao,
@@ -78,57 +59,26 @@ export function AgendaInterativa({
   recorte: { de: string; ate: string };
   /**
    * O tipo de agendamento escolhido. `null` = a organização não cadastrou
-   * nenhum, e aí não há o que marcar: a grade volta a ser só leitura e quem
-   * explica é o cabeçalho da tela, que já diz "cadastre um tipo para começar".
-   * Inventar aqui uma quarta razão de bloqueio repetiria a mensagem no lugar
-   * errado.
+   * nenhum, e aí não há o que marcar:
    */
   tipo: { id: string; duracaoMin: number } | null;
   /**
    * OS TIPOS, para o seletor que esta tela não tinha — e a ausência dele virou
    * defeito no primeiro contato com dado real.
-   *
-   * A grade oferece a disponibilidade de UM tipo (é o que a rota pede), e até
-   * aqui esse tipo era `tiposIniciais[0]`: o primeiro em ordem alfabética,
-   * escolhido por ninguém e invisível na tela. Numa organização com
-   * "Atendimento", "Consulta" e "Reunião", a grade inteira desenhava a
-   * disponibilidade de "Atendimento" — e, se o dono dele não tivesse jornada
-   * publicada, a grade travava com "não consegui carregar os horários" enquanto
-   * os outros dois tipos tinham vaga. Medido na primeira execução da spec
-   * nova, contra o banco do e2e.
-   *
-   * O seletor existia, mas DENTRO do painel de marcação: escolher o tipo era
-   * parte de marcar. Agora ele também governa o que a grade mostra, e
-   * configuração que governa a tela precisa de superfície NA tela — é o
-   * invariante 6 do Sistema Vivo. O estado é o mesmo nos dois lugares: trocar
-   * aqui troca lá.
    */
   tipos: Array<{ id: string; nome: string; duracaoMin: number }>;
   onEscolherTipo: (id: string) => void;
   /**
    * O clique num bloco livre da grade. OPCIONAL de propósito: quem só lê não
-   * recebe esta prop, e a AUSÊNCIA dela é o que desmonta a interação inteira
-   * abaixo — oferecer o gesto a quem não pode executá-lo é oferecer um 403, que
-   * é o defeito que este PR fecha. `undefined` = grade de leitura.
+   * recebe esta prop, e a AUSÊNCIA dela é o que desmonta a interação inteira …
    */
   onMarcarEm?: (instante: string) => void;
   onAbrirAgendamento?: (id: string) => void;
-  /**
-   * O PROFISSIONAL ISOLADO no filtro da agenda (#4186) — `null` = "todos".
-   *
-   * A grade pergunta a disponibilidade de UM profissional (a rota recebe
-   * `event_type_id` e, opcionalmente, `owner_user_id`). Sem esta prop, isolar a
-   * Ana mostrava os blocos dela e pintava como "livre" a jornada do DONO DO TIPO
-   * — clicar ali abria o painel da Ana num horário que a Ana não atende, e o
-   * motor recusava a escrita. O filtro tem de governar os dois lados: o que se
-   * vê e o que se oferece clicar.
-   */
+  /** O PROFISSIONAL ISOLADO no filtro da agenda (#4186) — `null` = "todos". */
   donoId?: string | null;
   /**
    * O clique num bloco livre do QUADRO (#4186): ali a linha diz QUEM atende, e
-   * o painel precisa abrir com essa pessoa — não com o dono do tipo nem com o
-   * isolado do filtro. `undefined` = quadro de leitura, pela mesma regra de
-   * `onMarcarEm`.
+   * o painel precisa abrir com essa pessoa — não com o dono do tipo nem com o …
    */
   onMarcarComProfissional?: (instante: string, pessoaId: string) => void;
   className?: string;
@@ -165,8 +115,7 @@ export function AgendaInterativa({
     for (const s of horarios?.slots ?? []) {
       const d = new Date(s.inicio);
       // Chave E rótulo no fuso da ORGANIZAÇÃO: a grade da ao lado já desenha
-      // nessa régua, e um `format(d, ...)` aqui anuncia "às 09:00" para um
-      // bloco que pinta às 10:00 (issue #1362).
+      // nessa régua, e um `format(d, ...)` aqui anuncia "às 09:00" para um …
       (mapa[diaLocalISO(d, fuso)] ??= []).push({
         instante: s.inicio,
         rotulo: format(dataDeParede(d, fuso), "HH:mm"),
@@ -177,14 +126,7 @@ export function AgendaInterativa({
 
   /**
    * Por que a grade está travada — a MESMA ordem do painel de marcação, e de
-   * propósito: as duas telas do mesmo produto respondendo diferente à mesma
-   * pergunta é o que faz alguém abrir chamado dizendo que a agenda "às vezes
-   * some".
-   *
-   * `?? true` no `publicou_horarios` seria o defeito que o painel já pagou —
-   * com a resposta ausente (erro), o `?? true` diz "publicou" e a tela trava sem
-   * aviso nenhum. Por isso o erro é testado ANTES, e a ausência de resposta não
-   * vira afirmação.
+   * propósito:
    */
   const estadosDoQuadro = Object.values(livresDoQuadro);
   const motivo: MotivoDaGradeTravada | null = ehQuadro
@@ -209,14 +151,7 @@ export function AgendaInterativa({
   const remarcar = useRemarcarAgendamento();
   const [pendente, setPendente] = React.useState<{ id: string; instante: string } | null>(null);
   const [recusa, setRecusa] = React.useState<string | null>(null);
-  /**
-   * O card na posição NOVA antes de o servidor confirmar.
-   *
-   * É o que faz o gesto parecer imediato — e é por isso que ele tem de saber
-   * voltar. Card que fica no lugar novo depois de o servidor recusar mente
-   * sobre o estado real, e a mentira é pior que a lentidão: a pessoa fecha a
-   * tela achando que remarcou.
-   */
+  /** O card na posição NOVA antes de o servidor confirmar. */
   const [otimista, setOtimista] = React.useState<{
     id: string;
     comeca: string;
@@ -225,13 +160,7 @@ export function AgendaInterativa({
     antes: { comeca: string; termina: string };
   } | null>(null);
 
-  /**
-   * O otimismo termina quando o dado REAL o alcança — não no `onSuccess`.
-   *
-   * Limpar na resposta do PATCH devolveria o card ao horário antigo por um
-   * quadro, até o `useAgendamentos` refazer a busca que a invalidação disparou.
-   * Um piscar para trás depois de "remarcado" é indistinguível de falha.
-   */
+  /** O otimismo termina quando o dado REAL o alcança — não no `onSuccess`. */
   React.useEffect(() => {
     if (!otimista) return;
     const real = agendamentos.find((a) => a.id === otimista.id);
@@ -266,8 +195,7 @@ export function AgendaInterativa({
     setPendente(null);
     void remarcar.mutateAsync({ id: alvo.id, starts_at: pendente.instante }).catch(() => {
       // O toast do `showApiError` já diz o que o servidor respondeu; o que ele
-      // NÃO diz é que o card voltou. Sem esta linha o aviso some junto com o
-      // toast e a tela fica sem registro de que a remarcação não valeu.
+      // NÃO diz é que o card voltou.
       setOtimista(null);
       setRecusa(
         t("The reschedule wasn't accepted — the appointment reverted to {data}.").replace(
@@ -437,9 +365,8 @@ export function AgendaInterativa({
                 onMarcarEm,
                 onArrastarPara: ({ instante, razao, id }) => {
                   if (!instante) {
-                    // RECUSA EXPLÍCITA, sem tocar no servidor: o destino não
-                    // está na disponibilidade publicada. Remarcar assim mesmo
-                    // criaria um compromisso que o motor não teria oferecido.
+                    // RECUSA EXPLÍCITA, sem tocar no servidor: o destino não está
+                    // na disponibilidade publicada.
                     setPendente(null);
                     setRecusa(t("Can't reschedule to that time — {motivo}.").replace("{motivo}", t(razao)));
                     return;

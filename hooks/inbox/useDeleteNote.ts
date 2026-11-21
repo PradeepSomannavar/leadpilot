@@ -6,8 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 
 /**
  * Onda 5.2: apaga uma nota interna. O backend só permite ao autor ou manager+
- * (403 caso contrário) — a UI já esconde o botão de quem não pode, mas o
- * servidor é a barreira real.
+ * (403 caso contrário) — a UI já esconde o botão de quem não pode, mas o …
  */
 export function useDeleteNote(conversationId: string) {
   const qc = useQueryClient();

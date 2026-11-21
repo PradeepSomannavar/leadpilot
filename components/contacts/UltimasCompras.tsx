@@ -11,20 +11,7 @@ import type { CompraDoContato } from "@/lib/leads/compras-do-contato";
 import { rotuloDaRecorrencia } from "@/lib/leads/valor-recorrente";
 import { ArrowRight } from "@/lib/ui/icons";
 
-/**
- * "Últimas compras" do contato (issue #3179), no painel do Inbox e na ficha.
- *
- * O que o cliente JÁ comprou — negócios ganhos do contato em TODOS os funis: data
- * do ganho, título, valor, mais os campos que a organização escolheu (lidos dos
- * campos personalizados do negócio) e o atalho para abrir o negócio.
- *
- * O atalho usa a ROTA ESTÁVEL `/app/leads/<id>` (lição do #3062): ela resolve o
- * funil na hora e redireciona o quadro para o card. Montar a URL do quadro aqui
- * apontaria para o funil de ONTEM no dia em que o negócio mudasse de funil.
- *
- * O componente é BURRO de propósito (recebe a lista por prop): a montagem em teste
- * injeta o dublê e mede o DOM sem subir banco.
- */
+/** "Últimas compras" do contato (issue #3179), no painel do Inbox e na ficha. */
 export function UltimasCompras({
   compras,
   erro = false,
@@ -65,8 +52,7 @@ export function UltimasCompras({
       <ul className="mt-2 space-y-1.5">
         {compras.map((compra) => {
           // A MENSALIDADE da compra (fatia 1 da #3602), ao lado do que foi pago
-          // uma vez. `null` quando a compra é de valor único, e aí a linha
-          // continua com um número só — a mesma de antes.
+          // uma vez.
           const recorrente = rotuloDaRecorrencia(
             compra.recurring_value_cents,
             compra.recurring_period,

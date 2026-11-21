@@ -75,12 +75,7 @@ export function useSyncTemplates() {
   });
 }
 
-/**
- * Grava (ou esquece, com string vazia) o link de mídia do modelo. Invalida
- * também a lista do painel da janela fechada, que lê a mesma rota com outra
- * chave: sem isso o link salvo aqui só apareceria na conversa depois do
- * `staleTime`.
- */
+/** Grava (ou esquece, com string vazia) o link de mídia do modelo. */
 export function useSaveTemplateValues() {
   const qc = useQueryClient();
   return useMutation({

@@ -29,23 +29,6 @@ import type { RecusaDeCampos } from "@/hooks/kanban/useMoveCard";
 /**
  * O DIAGNÓGICO EM FORMULÁRIO — o outro lado do 422 `required_fields_missing`
  * (issue #1536).
- *
- * ─── Por que diálogo e não toast ───────────────────────────────────────────
- *
- * O quadro pedia para mover o card; o servidor recusou dizendo QUAIS campos
- * faltam (`details.faltando`, chave + rótulo + tipo). Um toast jogaria essa
- * lista fora: a pessoa veria "deu errado" sem caminho, fecharia o card e
- * perderia a posição que arrastou. Este diálogo é o mesmo formato da janela de
- * perder (`LoseLeadDialog`), com uma diferença de contrato: ele NÃO grava nada
- * sozinho — ele devolve os valores para o `useMoveCard` reenviar o MESMO move
- * com `custom_fields` junto, e a etapa e os campos saem numa escrita só.
- *
- * ─── O que ele não faz ─────────────────────────────────────────────────────
- *
- * Não valida vocabulário (o servidor é quem sabe a lista do funil), não
- * grava antes de mover (a janela entre dois writes é o defeito da #917) e não
- * adivinha o tipo: o que vem em `tipo` é o que o funil declarou, e tipo
- * desconhecido vira texto — erro de leitura não pode virar input ilegível.
  */
 interface CamposObrigatoriosDialogProps {
   open: boolean;

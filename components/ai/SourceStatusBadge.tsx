@@ -14,20 +14,7 @@ export type DerivedBadgeStatus =
   | "archived"
   | "not_indexed";
 
-/**
- * O estado do material como a pessoa o entende.
- *
- * Faltavam DOIS estados que o produto já produzia e a tela mostrava como
- * "Não indexado", neutro:
- *
- *  - **indexando** — o worker está trabalhando agora. Enquanto isso não existia,
- *    subir um documento e recarregar a tela mostrava o mesmo cinza de antes de
- *    subir. Progresso invisível se lê como nada tendo acontecido.
- *  - **sem_credencial** — a organização não tem chave de embedding. Este é o
- *    pior dos dois, porque nunca vai mudar sozinho: sem o estado, "ainda não
- *    tentei" e "não consigo tentar" eram a mesma frase, e a segunda pede uma
- *    ação que a primeira não pede.
- */
+/** O estado do material como a pessoa o entende. */
 export function deriveBadgeStatus(
   source: Pick<SourceRow, "status" | "last_index_status" | "chunks_count">,
 ): DerivedBadgeStatus {

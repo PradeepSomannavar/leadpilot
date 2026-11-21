@@ -1,11 +1,5 @@
 "use client";
-/**
- * As consultas e as ações da tela de Campanhas.
- *
- * Uma campanha `running` muda sozinha (o cron envia de minuto em minuto), então
- * a tela de detalhe RECONSULTA enquanto ela anda e para quando ela para — polling
- * eterno numa campanha concluída é bateria e banco gastos para ver o mesmo número.
- */
+/** As consultas e as ações da tela de Campanhas. */
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";

@@ -23,13 +23,6 @@ export interface CampoDeIntegracao {
 /**
  * "Para integrar" — os dados NÃO-secretos de uma conexão, prontos para colar em
  * outro sistema que vá falar com o mesmo número.
- *
- * ─── Por que o token NÃO aparece aqui ───────────────────────────────────────
- *
- * Nenhuma credencial volta do servidor depois de gravada (o GET devolve só
- * `hasToken`). Em vez de abrir uma exceção para exibi-la, o ícone ao lado diz
- * ONDE obtê-la no painel do provedor — o operador a tem lá, e o CRM não precisa
- * carregar o risco de devolver segredo de volta.
  */
 export function ParaIntegrar({
   campos,

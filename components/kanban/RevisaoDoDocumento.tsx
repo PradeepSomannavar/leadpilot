@@ -7,37 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-/**
- * O DOCUMENTO LIDO PELA IA, ESPERANDO UMA PESSOA — NA TELA DO CARD (#3316).
- *
- * ═══ O DEFEITO QUE ESTE ARQUIVO FECHA ═══
- *
- * O #3415 entregou a fila de revisão como API: `GET`/`POST
- * `/api/v1/leads/[id]/field-proposals` existiam, tinham teste de rota e
- * NENHUM consumidor na tela. Na prática a funcionalidade não existia para quem
- * atende — a pessoa anexava o voucher, a IA propunha, e o card ficava como
- * estava, com uma fila invisível que ninguém podia decidir. "Existe rota" e
- * "existe na tela" são coisas diferentes, e o mantenedor mediu a diferença.
- *
- * Este componente é o consumidor, e ele vive DENTRO do dossiê do negócio
- * (`LeadDossier` → seção "Dados do negócio"), acima do formulário dos campos —
- * que é o lugar onde a pergunta "o que este voucher diz?" já é feita. Numa lista
- * fora de contexto (uma inbox de sugestões), a única informação disponível seria
- * o valor solto; para julgar "o localizador é esse mesmo?" é preciso ver o card,
- * o trecho do documento e o arquivo.
- *
- * ═══ O QUE ELE NÃO FAZ, DE PROPÓSITO ═══
- *
- *  1. **Não aparece quando não há nada pendente** — seção vazia permanente
- *     ensina a ignorar aquele espaço da tela.
- *  2. **Não esconde o trecho** — confirmar sem ver de onde veio é ato de fé, e o
- *     botão ficaria mais fácil de clicar do que de conferir.
- *  3. **Não some ao falhar** — a proposta continua na tela com o erro visível.
- *     Sumir daria a impressão de decidido; e o 409 (vencida, ou decidida por um
- *     colega) é justamente o caso em que a pessoa precisa entender o que houve.
- *  4. **Não grava sozinho** — nada é escrito no card sem o clique, e quem grava
- *     é o servidor (`updateLeadHandler`, com a régua do funil de hoje).
- */
+/** O DOCUMENTO LIDO PELA IA, ESPERANDO UMA PESSOA — NA TELA DO CARD (#3316). */
 
 interface Proposta {
   id: string;
@@ -69,10 +39,6 @@ export interface CampoConfirmadoDoDocumento {
 /**
  * O valor como a pessoa o lê, do jeito que veio (jsonb): número com separador
  * do idioma, lista por vírgula, booleano em palavra.
- *
- * `String(valor)` direto mostraria `["a","b"]` e `true` — o mesmo cuidado que a
- * irmã de contatos tem com a data, por outra razão: aqui o que se lê é o que
- * vai ser gravado, e representação de máquina não se confere.
  */
 function valorParaExibir(valor: unknown): string {
   if (valor === null || valor === undefined) return "—";
@@ -99,10 +65,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
 
   /**
    * `preservarErro` existe por causa de um caso concreto: um 409 ("venceu pelo
-   * prazo", "já foi decidida") precisa FICAR na tela — é a explicação de por que
-   * o clique não valeu. Sem o parâmetro, recarregar a fila logo depois de
-   * mostrar a mensagem a apagava, e a pessoa via o botão voltar sem entender
-   * nada (foi o que o teste do 409 pegou).
+   * prazo", "já foi decidida") precisa FICAR na tela — é a explicação de por que …
    */
   const carregar = useCallback(async (preservarErro = false) => {
     try {
@@ -128,8 +91,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
     const digitado = correcao[id];
     const proposta = (itens ?? []).find((p) => p.id === id);
     // Só manda `valor` quando a pessoa REALMENTE mudou o texto: reenviar o
-    // mesmo valor como "correção" faria o servidor tratar o que a IA leu como
-    // decisão humana, e o audit perderia a diferença (`corrigido_pela_pessoa`).
+    // mesmo valor como "correção" faria o servidor tratar o que a IA leu como …
     const valor =
       digitado !== undefined && proposta && digitado !== valorEditavel(proposta.valor_proposto)
         ? digitado
@@ -143,8 +105,7 @@ export function RevisaoDoDocumento({ leadId, podeDecidir, aoDecidir }: Props) {
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
         // A mensagem do servidor é a que explica o 409 ("venceu pelo prazo",
-        // "já foi decidida") — e é exatamente o caso em que a pessoa precisa
-        // entender por que o clique não valeu, em vez de tentar de novo.
+        // "já foi decidida") — e é exatamente o caso em que a pessoa precisa …
         setErro(
           body?.error?.message
             ? t(body.error.message)

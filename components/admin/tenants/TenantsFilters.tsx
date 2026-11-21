@@ -11,18 +11,14 @@ import {
 import type { AdminTenantsFilters } from "@/hooks/useAdminTenants";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantsFiltersProps {
   filters: AdminTenantsFilters;
   onChange: (filters: AdminTenantsFilters) => void;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function TenantsFilters({ filters, onChange }: TenantsFiltersProps) {
   const t = useT();

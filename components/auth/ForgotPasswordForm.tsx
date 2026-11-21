@@ -39,10 +39,7 @@ export function ForgotPasswordForm() {
       } else if (res.error === "validation_error") {
         setServerError(t("Invalid email. Check the field."));
       } else if (res.error === "smtp_not_configured") {
-        // #2755 — sem SMTP e sem Resend no CRM a recuperação nem é tentada: dizer
-        // "tente novamente" mandava quem esqueceu a senha repetir um gesto que
-        // nunca vai funcionar. A frase diz só o que o CRM sabe (#3039): o SMTP
-        // posto à mão no `.env` do Supabase ele não enxerga.
+        // #2755 — sem SMTP e sem Resend no CRM a recuperação nem é tentada:
         setServerError(
           t(
             "Password recovery isn't available in this installation: without SMTP or Resend set up in the CRM, we don't send the recovery email. Contact the administrator to set it up in /admin/email.",

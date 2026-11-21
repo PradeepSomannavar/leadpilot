@@ -15,12 +15,7 @@ interface CreateTeamUserResult {
   };
 }
 
-/**
- * POST /api/v1/team/users — a pessoa criada sem convite (#3876).
- *
- * Invalida `team` como o convite faz: a lista de membros e a de pendentes
- * passam a mostrar a pessoa na hora, sem recarregar a página.
- */
+/** POST /api/v1/team/users — a pessoa criada sem convite (#3876). */
 export function useCreateTeamUser() {
   const qc = useQueryClient();
   return useMutation({

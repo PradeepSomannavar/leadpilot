@@ -31,38 +31,7 @@ import {
 } from "@/hooks/inbox/useParticipantesDaConversa";
 import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
 
-/**
- * ATENDIMENTO CONJUNTO no cabeçalho (issue #2542, fatia 4).
- *
- * ─── O que esta peça é, e o que ela NÃO é ──────────────────────────────────
- *
- * Ela mostra QUEM está nesta conversa (avatares e nomes, vindos do `GET
- * /participants`) e oferece o convite de um colega da organização. Ela NÃO
- * transfere: o dono da conversa continua o mesmo — quem entra como participante
- * lê e responde junto, e é isso que o botão precisa deixar claro do lado de
- * fora, senão o atendente que já foi transferido uma vez vai ler "convidar"
- * como "passar a bola".
- *
- * ─── De onde vêm os nomes ──────────────────────────────────────────────────
- *
- * A rota de participantes devolve o VÍNCULO (`user_id`, `joined_at`), não o
- * diretório de pessoas. O nome sai do mesmo lugar que o "Transferir" já lê
- * (`/api/v1/team/assignable`, via `useAssignableMembers`), cruzado pelo
- * `user_id`. Sem o cruzamento a lista mostraria UUID, e inventar um nome no
- * cliente seria pior que não mostrar nenhum.
- *
- * ─── O que a tela faz com a resposta da API ────────────────────────────────
- *
- * O convite é uma escrita que pode FALHAR, e cada falha tem um texto próprio no
- * servidor, já traduzido no idioma de quem chamou (`traduzir(…, user.idioma)`):
- * quem já participa não é erro (o `upsert` reabre a participação), quem é de
- * outra organização e quem é `viewer` recebem 422, e quem não é dono nem gestor
- * recebe 403. A tela mostra a MENSAGEM que veio, em `role="alert"` — não troca
- * por uma frase genérica, que apagaria justamente o motivo do recusado.
- *
- * O `ApiError.message` já chega no idioma do operador (o servidor traduziu). O
- * caso de rede — que não traz mensagem de rota — cai no `t()` da tela.
- */
+/** ATENDIMENTO CONJUNTO no cabeçalho (issue #2542, fatia 4). */
 interface Props {
   conversationId: string;
   /** Dono da conversa ou gestor+ — o mesmo gate da rota, para não oferecer o que ela recusa. */
@@ -71,14 +40,7 @@ interface Props {
   somenteLeitura?: boolean;
   /**
    * O QUE ESTA PEÇA DESENHA (#3003). A barra do cabeçalho passou a mostrar só a
-   * PRESENÇA e a mandar o convite para o menu ⋯ — e são duas coisas de naturezas
-   * diferentes: "quem mais está aqui" é informação e some se for para dentro de
-   * um menu; "convidar" é ação e é justamente o que a barra enxuta tira da
-   * frente.
-   *
-   * `"completo"` (padrão) desenha as duas, como antes — é a forma usada pelas
-   * telas que ainda querem o botão ao lado dos avatares. `"presenca"` desenha só
-   * os avatares, e é o modo da barra.
+   * PRESENÇA e a mandar o convite para o menu ⋯ — e são duas coisas de naturezas …
    */
   modo?: "completo" | "presenca";
 }
@@ -101,21 +63,7 @@ interface PropsDoDialogo {
   onAbertoChange: (aberto: boolean) => void;
 }
 
-/**
- * O DIÁLOGO do convite — e por que ele é uma peça separada do menu ⋯ (#3003).
- *
- * A primeira versão da barra enxuta punha este diálogo DENTRO do conteúdo do
- * menu, e o `onSelect` do item chamava `preventDefault()` para o menu não fechar
- * e não desmontar o diálogo junto. O defeito apareceu no e2e de atendimento
- * conjunto: com o menu aberto, o Radix é MODAL e marca `aria-hidden` em todo o
- * resto da página — então, depois do convite, `getByRole` não enxergava mais nem
- * o avatar de quem entrou, nem a barra. Um `dialog` modal dentro de um `menu`
- * modal é dois donos do foco discutindo.
- *
- * Agora quem abre o diálogo é o CABEÇALHO: o item do menu só levanta a bandeira
- * e o menu fecha como qualquer outro. O diálogo vive fora dele, montado o tempo
- * todo — a mesma peça que a barra ao lado dos avatares usava.
- */
+/** O DIÁLOGO do convite — e por que ele é uma peça separada do menu ⋯ (#3003). */
 export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: PropsDoDialogo) {
   const t = useT();
   const [alvo, setAlvo] = useState("");
@@ -124,8 +72,7 @@ export function DialogoDeConvite({ conversationId, aberto, onAbertoChange }: Pro
   const participantes = useParticipantesDaConversa(conversationId, true);
   const convidar = useConvidarParticipante(conversationId);
   // O diretório de pessoas é buscado com o diálogo ABERTO: ele serve ao seletor,
-  // e é a MESMA chave do `ReassignDialog` (`["team","assignable"]`, `staleTime`
-  // 60s), então custa uma requisição por sessão, não uma por conversa.
+  // e é a MESMA chave do `ReassignDialog` (`["team","assignable"]`, `staleTime` …
   const membros = useAssignableMembers(aberto);
   const idsQueParticipam = new Set((participantes.data ?? []).map((p) => p.user_id));
 
@@ -222,33 +169,19 @@ export function ParticipantesDaConversa({ conversationId, podeConvidar, atendent
   const [erroRemocao, setErroRemocao] = useState<string | null>(null);
 
   // A lista é lida sempre: quem participa interessa a quem vê a conversa, tenha
-  // ele o poder de convidar ou não (o dono tem; o próprio convidado também). O
-  // gate de QUEM pode pedir a lista mora no hook (`inbox.participantes.view`),
-  // não aqui — `podeConvidar` é a régua do BOTÃO, e usá-la aqui tiraria a lista
-  // do convidado.
+  // ele o poder de convidar ou não (o dono tem; o próprio convidado também).
   const participantes = useParticipantesDaConversa(conversationId, true);
   const remover = useRemoverParticipante(conversationId);
   const lista = participantes.data ?? [];
   // O diretório de pessoas também serve aos avatares: um avatar sem nome é um
-  // retângulo com "Atendente u2" dentro, e a lista do cabeçalho nasceria
-  // ilegível. A consulta é a MESMA chave do `ReassignDialog`, então isto custa
-  // uma requisição por sessão, não uma por conversa.
+  // retângulo com "Atendente u2" dentro, e a lista do cabeçalho nasceria …
   const membros = useAssignableMembers(podeConvidar || lista.length > 0);
   const nomeDe = (userId: string) => {
     const membro = (membros.data ?? []).find((m) => m.user_id === userId);
     return membro?.full_name ?? null;
   };
 
-  /**
-   * Sem poder convidar E sem ninguém na lista, esta peça não desenha nada: um
-   * cabeçalho vazio de "atendimento conjunto" é ruído para quem só foi ler a
-   * conversa.
-   *
-   * Com o `modo` (#3003) a conta é por PARTE: a instância da barra só desenha
-   * avatar (e sem ninguém na lista não desenha nada, nem uma `div` vazia); o
-   * botão do convite só existe no `"completo"`. Assim as duas continuam sumindo
-   * quando não têm o que mostrar, em vez de deixar um espaço morto no cabeçalho.
-   */
+  /** Sem poder convidar E sem ninguém na lista, esta peça não desenha nada: */
   const mostraPresenca = lista.length > 0;
   const mostraConvite = modo === "completo" && podeConvidar && !somenteLeitura;
   if (!mostraPresenca && !mostraConvite) return null;

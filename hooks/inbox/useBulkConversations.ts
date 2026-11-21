@@ -42,18 +42,7 @@ interface BulkArgs {
   reason?: string;
 }
 
-/**
- * A camada de lote da Inbox: UMA chamada para N conversas (#2484, fatia F1).
- *
- * A rota é uma só (`POST /api/v1/conversations/bulk`); o hook espelha o
- * discriminante dela. Nada de permissão, organização ou auditoria aqui — cada
- * item é resolvido pelo handler da própria conversa, e o que volta é o
- * relatório por item.
- *
- * O toast de sucesso CONTA os dois lados: um lote pela metade não é sucesso
- * nem erro, e quem clicou precisa saber quantas conversas sobraram por fazer
- * — com o motivo de cada recusa, que a rota já manda traduzido.
- */
+/** A camada de lote da Inbox: UMA chamada para N conversas (#2484, fatia F1). */
 export function useBulkConversations() {
   const qc = useQueryClient();
   const t = useT();
@@ -77,9 +66,7 @@ export function useBulkConversations() {
 
       const recusados = r.resultados.filter((x) => !x.feito);
       // O verbo do relatório concorda em NÚMERO (#2990). Ele era fixo no plural, e
-      // a barra escrevia "1 conversas fechadas" e "1 fechadas, 1 recusadas" na tela.
-      // Número 1 leva o singular dos dois lados — a mesma régua do lote de contatos
-      // (#2913), e as chaves singulares seguem o gênero de "conversa".
+      // a barra escrevia "1 conversas fechadas" e "1 fechadas, 1 recusadas" na tela. …
       const fechamento = args.action === "close";
       const participio = (n: number): string =>
         fechamento

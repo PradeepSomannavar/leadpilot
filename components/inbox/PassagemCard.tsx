@@ -19,50 +19,7 @@ interface Props {
   assumindo: boolean;
 }
 
-/**
- * O CARTÃO "POR QUE A IA PASSOU PARA VOCÊ", dentro do fio da conversa.
- *
- * ═══ Por que ele mora aqui, e não no cabeçalho nem no painel lateral ═══
- *
- * O cabeçalho já travou a largura da tela inteira uma vez (707px de
- * `min-content`, empurrando o painel de CRM 311px para fora da viewport em
- * 1280px) — o comentário no topo de `ConversationHeader.tsx` conta a história.
- * Ele é uma barra de selos de 10px; um cartão de seis linhas ali reintroduz o
- * defeito que o `flex-wrap` acabou de consertar.
- *
- * O painel lateral é coluna de CONSULTA: a pessoa olha para lá depois, e ele
- * some em largura apertada.
- *
- * O fio é o eixo de leitura que termina no composer. Ele já intercala mensagens
- * e notas por timestamp, já tem `NoteCard` como cartão não-mensagem, e o
- * auto-scroll traz o fim para a viewport. Como a passagem CALA a IA, ela é quase
- * sempre o último evento quando a pessoa chega — o cartão aparece exatamente
- * onde o olho está antes de o dedo digitar.
- *
- * ═══ O que NÃO pode virar link ═══
- *
- * `falaDoCliente` e `textoDeQuemPassou` são texto de FORA (o cliente, o modelo,
- * um agente MCP). Eles já passaram por `sanitizarTextoDoLead` na escrita, mas a
- * regra na tela é mais simples e mais segura: **nada aqui vira `<a>`**. Um link
- * renderizado a partir do que o cliente digitou é phishing dentro do CRM, de
- * graça e com a autoridade da nossa interface.
- *
- * ═══ Acessibilidade ═══
- *
- * `<article aria-labelledby>` com `<h3>` — o cartão é um marco, não um parágrafo
- * solto no fio. O ⚠ tem `aria-hidden` e a severidade viaja no TEXTO ("O cliente
- * NÃO foi avisado"), nunca só na cor: cor não sobrevive ao daltonismo nem ao
- * teste do metro. As tentativas são `<ol>` de verdade, e as passagens antigas
- * usam `<details>` nativo — teclado e leitor de tela de graça.
- *
- * ⚠️ **GUARDA DE LOCALIZADOR.** O convite se chama "Assumir e responder", e o
- * cabeçalho tem um botão "Assumir". As duas specs que clicam o do cabeçalho usam
- * localizador ANCORADO (`{ name: "Assumir", exact: true }` em
- * `encerramento-atendimento.spec.ts` e `/^Assumir$/i` em
- * `inbox-quem-manda.spec.ts`), então elas passam — **mas a margem é de uma
- * palavra**. Encurtar este rótulo para "Assumir" faz as duas virarem *strict
- * mode violation*, e o vermelho aparece longe daqui.
- */
+/** O CARTÃO "POR QUE A IA PASSOU PARA VOCÊ", dentro do fio da conversa. */
 export function PassagemCard({ cartao, contatoId, onAssumir, assumindo }: Props) {
   const t = useT();
   const localeDaData = useLocaleDeData();
@@ -231,8 +188,7 @@ function Secao({ rotulo, children }: { rotulo: string; children: React.ReactNode
 
 /**
  * O gesto. QUAL gesto é decisão de `montarCartoesDaPassagem` — aqui só se
- * desenha, porque o vocabulário do banco que distingue os casos é proibido em
- * `components/` (`tests/unit/passagem-motivo-em-portugues.test.ts`).
+ * desenha, porque o vocabulário do banco que distingue os casos é proibido em …
  */
 function Rodape({
   cartao,
@@ -276,8 +232,7 @@ function Rodape({
       );
     case "abrir_contato":
       // Sem convite de responder, de propósito: um botão que diz "assumir e
-      // responder" empurra alguém a escrever para quem acabou de pedir para
-      // parar de receber mensagens.
+      // responder" empurra alguém a escrever para quem acabou de pedir para …
       return (
         <div className="mt-2.5 flex justify-end">
           {contatoId !== null ? (
@@ -295,8 +250,7 @@ function Rodape({
       );
     case "avisa_quem_atende":
       // O gesto que existe é transferir, e ele mora no cabeçalho. Duplicá-lo
-      // aqui seria dois botões para um ato; ficar mudo deixaria o cartão mais
-      // caro da entrega sem nada a dizer para metade dos leitores.
+      // aqui seria dois botões para um ato;
       return (
         <p className="mt-2 text-[11px] text-muted-foreground">
           {cartao.acao.donoNome === null

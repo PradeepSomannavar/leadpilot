@@ -48,21 +48,7 @@ interface Props {
   usuarioId: string;
 }
 
-/**
- * A aba Diagnóstico da ficha: os dados da EMPRESA que a prospecção usa.
- *
- * Nada aqui lê `custom_fields` pelo nome da chave: a leitura e a escrita são
- * do esquema central (`lib/contacts/diagnostico-do-contato.ts`) e dos links
- * (`lib/leads/links-de-contato.ts`). O PATCH SUBSTITUI o `custom_fields`
- * inteiro e não confere versão, então salvar RELÊ a ficha antes e manda o
- * objeto relido com só as chaves que a pessoa mudou (`gravacaoDaAba`): o que
- * outro caminho gravou enquanto ela escrevia, e os campos da organização que
- * esta aba não mostra, voltam como estão no servidor.
- *
- * A `key` no pai remonta o formulário quando a TELA relê o contato (depois de
- * salvar, por exemplo). Ela não protege contra gravação concorrente: quem
- * protege é a releitura no `salvar`.
- */
+/** A aba Diagnóstico da ficha: os dados da EMPRESA que a prospecção usa. */
 export function DiagnosticoDoContato({ contato, podeEditar, usuarioId }: Props) {
   const t = useT();
   const localeDaData = useLocaleDeData();
@@ -169,8 +155,7 @@ function FormularioDoDiagnostico({ contato, usuarioId }: { contato: Contact; usu
     setRelendo(true);
     try {
       // A ficha RELIDA agora, não a cópia de quando a aba abriu: o PATCH troca
-      // o objeto inteiro, e o que outra pessoa (ou a campanha) gravou nesse
-      // meio-tempo não pode sumir. Só as chaves que esta pessoa mudou são tocadas.
+      // o objeto inteiro, e o que outra pessoa (ou a campanha) gravou nesse …
       let relido: Contact;
       try {
         relido = (await apiClient.get<{ data: Contact }>(`/api/v1/contacts/${contato.id}`)).data;

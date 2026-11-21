@@ -9,22 +9,12 @@ import { CalendarDots, FileText, ImageSquare, Plus, UserCircle } from "@/lib/ui/
 
 interface Props {
   disabled?: boolean;
-  /**
-   * A ESCOLHA inteira, não o primeiro arquivo (#4364).
-   *
-   * O operador pode selecionar vários de uma vez no mesmo gesto — e o arraste já
-   * entregava lista à prévia desde a v1.95.0. Receber `File[]` aqui é o que faz
-   * o botão cair na MESMA `escolherArquivos` do `onDrop`, sem caminho de envio
-   * paralelo: prévia, limite de tamanho e retry continuam um só.
-   */
+  /** A ESCOLHA inteira, não o primeiro arquivo (#4364). */
   onPick: (files: File[]) => void;
   onPickContact?: () => void;
   /**
    * Abre as mensagens agendadas (#4131). O item aparece em qualquer largura:
-   * é a porta garantida. O botão de calendário ao lado do Enviar só aparece
-   * quando a linha do campo tem largura para ele (container query em
-   * MensagensAgendadas.tsx), e o conteúdo deste popover é renderizado fora
-   * dessa linha, então não teria como esconder-se pela mesma medida.
+   * é a porta garantida.
    */
   onAgendar?: () => void;
 }

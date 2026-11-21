@@ -22,12 +22,7 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
 
 /**
  * A recusada de bloqueado NÃO toca aviso: linha `ended`
- * com `end_reason === "contact_blocked"` não dispara `entregarAviso`.
- * Guarda nas DUAS (status e motivo): linha encerrada por outro motivo
- * continua avisando como hoje.
- *
- * SABOTAGEM (prova no CI): tirar a guarda do `end_reason` abaixo = caso
- * "recusada" vermelho (volta a avisar).
+ * com `end_reason === "contact_blocked"` não dispara `entregarAviso`. …
  */
 export function deveAvisarChamadaEntrante(row: Record<string, unknown>): boolean {
   if (row.provider !== "sip") return false;
@@ -53,15 +48,7 @@ async function callerName(contactId: string | null, fromNumber: string): Promise
 
 /**
  * Identificador de ligações — ao vivo. Sem ponte de áudio pro navegador do
- * atendente ainda (ver docstring de app/api/v1/calls/route.ts), então isto é
- * só aviso: quem está ligando, não um botão de atender.
- *
- * `voice_calls` (migration 0348) é compartilhada com a chamada de voz por
- * WhatsApp (WaCalls) — o `IncomingCallBanner` deles já escuta a MESMA
- * tabela/publicação. `provider !== "sip"` descarta linhas de WhatsApp aqui
- * pra não duplicar o aviso; a assinatura ainda filtra por `organization_id`
- * no servidor (o supabase-js realtime não compõe bem dois filtros de
- * igualdade na mesma assinatura), então o filtro de provider é no cliente.
+ * atendente ainda (ver docstring de app/api/v1/calls/route.ts), então isto é …
  */
 export function useInboundCallAlerts(): void {
   const orgId = useActiveOrg()?.orgId ?? null;

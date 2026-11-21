@@ -2,9 +2,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type IncidentSeverity = "info" | "warning" | "critical";
 export type IncidentStatus = "open" | "acknowledged" | "resolved";
@@ -38,9 +36,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminIncidents(filters: AdminIncidentsFilters = {}) {
   return useInfiniteQuery({

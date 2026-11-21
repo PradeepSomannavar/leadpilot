@@ -50,9 +50,7 @@ interface Props {
   onSort: (column: ContactOrderBy) => void;
   /**
    * Seleção múltipla (#2484, fatia F3). Quando `onAlternarSelecao` vem, cada
-   * linha ganha a caixa de marcação e a tabela oferece o "selecionar todas" —
-   * sem ela, a tabela é exatamente a que era. A barra de ações em lote mora
-   * FORA (no cliente da página): esta componente só mede a seleção.
+   * linha ganha a caixa de marcação e a tabela oferece o "selecionar todas" …
    */
   selecionados?: Set<string>;
   onAlternarSelecao?: (id: string) => void;
@@ -65,8 +63,7 @@ function displayName(c: Contact, t: (texto: string) => string = (texto) => texto
 
 /** Hoje/ontem: relativo ("há 2 horas", "ontem"). Mais antigo: data, não dia da semana. */
 // `locale` ANTES de `now`, e não depois: `now` tem default, e um parâmetro
-// obrigatório atrás de um opcional obriga todo chamador a passar os dois. O
-// codemod acrescentou no fim, que é o certo em 22 dos 23 casos e o errado aqui.
+// obrigatório atrás de um opcional obriga todo chamador a passar os dois.
 function formatUltimaAtividade(iso: string, locale: Locale, now = new Date()): string {
   const d = new Date(iso);
   if (isToday(d) || isYesterday(d)) {
@@ -134,22 +131,16 @@ export function ContactsTable({
   const orgAtiva = useActiveOrg();
   const clientesLigado = orgAtiva?.cliente_pela_agenda === true;
   // O autocompletar de etiquetas do diálogo de edição (issue #2732): o mesmo
-  // vocabulário da ficha. O caminho rápido NÃO traz as `canonical_tags` do funil
-  // — ele já abre sem os campos do funil (ver o comentário de `contatoEmEdicao`),
-  // e o diálogo segue contando com o vocabulário da organização para sugerir o
-  // que já existe.
+  // vocabulário da ficha.
   const vocabularioDeEtiquetas = useContactTagVocabulary(orgAtiva?.orgId ?? null);
   const del = useDeleteContact();
   const [alvo, setAlvo] = useState<Contact | null>(null);
   // Issue #2715 — editar pela linha, sem abrir a ficha. Sem customFieldDefs:
-  // o contrato do diálogo some a seção de campos do funil, e o caminho rápido
-  // coexiste com o completo (quem precisa dos campos abre a ficha, como hoje).
   const [contatoEmEdicao, setContatoEmEdicao] = useState<Contact | null>(null);
   const router = useRouter();
   const qc = useQueryClient();
   // Issue #2382 — seletor de canal ao INICIAR a conversa. O diálogo é o retorno
-  // do hook (nulo quando não há o que escolher), e o que acontece depois de
-  // abrir é daqui: invalidar a lista e navegar para o inbox.
+  // do hook (nulo quando não há o que escolher), e o que acontece depois de …
   const {
     iniciarConversa: abrirConversa,
     abrindo,
@@ -162,11 +153,7 @@ export function ContactsTable({
   });
 
   // Pré-checagem da exclusão (issue #1925): o diálogo "Excluir contato?" avisa
-  // que a Agenda vai barrar ANTES do clique, com a MESMA contagem que o 409
-  // usa (rota `contacts/[id]/vinculos`). Consulta só quando há alvo — uma
-  // contagem por linha da lista seria N requisições para ver a tabela.
-  // Se a prévia falhar, nada trava: sem ela o 409 continua barando e a frase
-  // do erro já nomeia o vínculo.
+  // que a Agenda vai barrar ANTES do clique, com a MESMA contagem que o 409 …
   const alvoId = alvo?.id ?? null;
   const vinculos = useQuery({
     queryKey: ["contato-vinculos-para-excluir", alvoId],
@@ -203,8 +190,7 @@ export function ContactsTable({
   }
 
   // Abaixo de `md` cada linha vira um cartão (só CSS, como o Inbox: o DOM é o
-  // mesmo nas duas larguras). O telefone e a última atividade alinham sob o
-  // nome, que começa depois da caixa de seleção quando ela existe.
+  // mesmo nas duas larguras).
   const recuoSobONome = onAlternarSelecao ? "max-md:pl-7.5" : "max-md:pl-0";
 
   return (

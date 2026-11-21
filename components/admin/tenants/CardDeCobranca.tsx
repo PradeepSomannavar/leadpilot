@@ -49,9 +49,7 @@ type RecursoExcedente = keyof typeof FRASE_DO_EXCEDENTE;
 
 /**
  * D-4 (spec da cobrança §7e): o 409 `plan_limit_reached` da troca/atribuição
- * traz `details.excedente = { assentos?, canais? }` (Task 25). A tela mostra o
- * que remover, recurso a recurso. Lista vazia = não é esse erro, ou veio sem
- * número — o chamador segue pelo toast de sempre.
+ * traz `details.excedente = { assentos?, canais? }` (Task 25).
  */
 export function oQueRemover(err: unknown): Array<{ recurso: RecursoExcedente; n: number }> {
   if (!(err instanceof ApiError) || err.code !== "plan_limit_reached") return [];
@@ -65,9 +63,7 @@ export function oQueRemover(err: unknown): Array<{ recurso: RecursoExcedente; n:
 
 /**
  * O card Cobrança do painel da empresa (spec da cobrança §7g, §9). Só é montado
- * com a chave ligada (a página decide). Cada botão é uma rota do dono; a rota
- * é quem recusa (plano de outro intervalo, teste vencido, uso acima do plano) e
- * a frase dela vira o aviso. Depois de cada ação a página relê o servidor.
+ * com a chave ligada (a página decide). Cada botão é uma rota do dono;
  */
 export function CardDeCobranca({
   orgId,

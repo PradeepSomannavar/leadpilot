@@ -19,24 +19,7 @@ interface ExcecaoListada {
   termina?: string;
 }
 
-/**
- * As faixas FECHADAS de "Dias fora da rotina" que caem na janela da grade.
- *
- * A rota filtra por `exception_date`, que é o dia LOCAL da jornada de cada
- * pessoa — não o dia da grade. Por isso a busca leva um dia de margem de cada
- * lado (a mesma margem com que `consulta.ts` coleta as exceções), e quem recorta
- * pelo dia que a grade desenha é a própria grade.
- *
- * Só as FECHADAS: a faixa aberta ("abrir para atendimento") já aparece na grade
- * como horários oferecidos, que é o que ela significa.
- *
- * A chave começa por `["agenda"]` de propósito: "Dias fora da rotina" invalida
- * esse prefixo ao fechar ou reabrir, e a grade repinta sem recarregar.
- *
- * Falha aqui NÃO vira aviso na tela: a faixa é leitura acessória, e a oferta de
- * horários (que é o que importa ao cliente) não depende dela — quem decide é a
- * rota de horários livres, que lê as exceções por conta própria.
- */
+/** As faixas FECHADAS de "Dias fora da rotina" que caem na janela da grade. */
 export function useFechamentosDaGrade(recorte: { de: string; ate: string }, fuso: string) {
   const de = diaLocalISO(new Date(new Date(recorte.de).getTime() - DIA_MS), fuso);
   const ate = diaLocalISO(new Date(new Date(recorte.ate).getTime() + DIA_MS), fuso);

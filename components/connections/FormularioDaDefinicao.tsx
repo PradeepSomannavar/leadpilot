@@ -31,23 +31,7 @@ import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 
 /**
  * O FORMULÁRIO de uma definição aprovada — criar ou editar. Mora num componente
- * próprio porque DUAS telas o usam: as duas rotas de modelos do canal
- * intermediado e, desde a #3635, o canal oficial direto. Duplicá-lo faria a
- * primeira correção de limite/exemplo valer de um lado só.
- *
- * ─── O que o formulário NÃO valida ─────────────────────────────────────────
- *
- * O formato do nome, o tamanho do texto e a categoria são validados PELA
- * PLATAFORMA, e a recusa dela chega inteira ao operador. Repetir a regra aqui a
- * faria envelhecer separado da fonte. O que ele faz é AVISAR do que a revisão
- * exige — o exemplo de cada `{{n}}` e os limites de corpo/rodapé —, porque a
- * recusa chega horas depois e sem dizer qual era o problema.
- *
- * ─── Editar reusa o mesmo formulário ───────────────────────────────────────
- *
- * Nome, idioma e categoria ficam TRAVADOS na edição: a plataforma não deixa
- * mudá-los depois de criado, e oferecer o campo seria prometer uma edição que
- * ela recusa.
+ * próprio porque DUAS telas o usam:
  */
 export interface ModeloEmEdicao {
   name: string;
@@ -77,8 +61,7 @@ export function FormularioDaDefinicao({
   salvando?: boolean;
   /**
    * Onde a imagem do cabeçalho é guardada. O arquivo vai para o NOSSO storage e
-   * a rota devolve um link assinado — o mesmo caminho para qualquer canal, que é
-   * por isso que a rota é parametrizável.
+   * a rota devolve um link assinado — o mesmo caminho para qualquer canal, que é …
    */
   rotaDeMidia?: string;
   onEnviar: (corpo: CorpoDoModelo) => void;
@@ -102,19 +85,10 @@ export function FormularioDaDefinicao({
   const [botoes, setBotoes] = useState<BotaoDaDefinicao[]>(inicial?.botoes ?? []);
   const [subindo, setSubindo] = useState(false);
 
-  // Quantas amostras a revisão vai exigir. Recalculado enquanto se digita: o
-  // operador vê o campo aparecer no instante em que escreve `{{1}}`, e não
-  // descobre a exigência numa recusa que chega horas depois.
+  // Quantas amostras a revisão vai exigir. Recalculado enquanto se digita:
   const nVariaveis = contarVariaveis(corpo);
 
-  /**
-   * A RÉGUA, enquanto se digita (#3635).
-   *
-   * É a MESMA função que a rota usa antes de falar com a Meta: o que a tela
-   * deixa passar é o que a plataforma recebe. Medir aqui com números próprios
-   * faria a tela aprovar o que a rota recusa (ou o contrário) — o pior dos dois
-   * mundos, porque o operador só descobre depois do envio.
-   */
+  /** A RÉGUA, enquanto se digita (#3635). */
   const problemas = problemasDoModelo({
     corpo,
     cabecalhoTexto: cabecalho,
@@ -125,13 +99,7 @@ export function FormularioDaDefinicao({
   const problemaDe = (campo: CampoDoModelo, botao?: number): ProblemaDoModelo | undefined =>
     problemas.find((p) => p.campo === campo && (botao === undefined || p.botao === botao));
 
-  /**
-   * O contador de um campo — cinza enquanto cabe, VERMELHO quando estoura.
-   *
-   * Antes o `onChange` cortava o texto no limite: quem colava 1500 caracteres
-   * via o campo parar no meio da palavra, sem saber por quê. Contar e AVISAR é
-   * o que deixa corrigir; cortar em silêncio é o que fazia perder texto.
-   */
+  /** O contador de um campo — cinza enquanto cabe, VERMELHO quando estoura. */
   const contador = (campo: CampoDoModelo, atual: number, limite: number) => {
     const estourou = atual > limite;
     return (
@@ -439,11 +407,7 @@ export function FormularioDaDefinicao({
         </div>
 
         {nVariaveis > 0 && (
-          /* ESTE É O CAMPO QUE FALTAVA, e a causa das recusas.
-             A revisão exige uma AMOSTRA de cada `{{n}}` — sem ela a definição
-             é recusada, e a recusa chega horas depois sem ninguém ligar uma
-             coisa à outra. O formulário deixava digitar `{{1}}` e nunca
-             pedia o exemplo. */
+          /* ESTE É O CAMPO QUE FALTAVA, e a causa das recusas. */
           <div className="flex flex-col gap-1.5 rounded-md border border-amber-300 bg-amber-50/50 p-2 dark:border-amber-800/60 dark:bg-amber-950/20">
             <p className="text-[11px] text-amber-900 dark:text-amber-200">
               {t("Review requires an example for each value. Without them the template is rejected.")}

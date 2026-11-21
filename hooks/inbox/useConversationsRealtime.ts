@@ -29,39 +29,28 @@ export interface ContactSummary {
   is_personal: boolean;
   /**
    * Issue 3005: o papel do contato — `cliente` (default do banco) ou
-   * `fornecedor`. Lido da COLUNA, nunca de etiqueta: o selo do painel continua
-   * a verdade mesmo quando alguém remove a tag `fornecedor`.
-   * Opcional: conversas em cache de antes do campo existir.
+   * `fornecedor`. Lido da COLUNA, nunca de etiqueta:
    */
   contact_type?: string | null;
-  /** Caminho da foto no bucket privado. A tela nunca usa este valor como src —
-   *  só para saber SE existe foto; a imagem vem de /api/v1/contacts/{id}/avatar,
-   *  que assina a URL. Opcional: conversas em cache de antes do campo existir. */
+  /**
+   * Caminho da foto no bucket privado. A tela nunca usa este valor como src —
+   * só para saber SE existe foto;
+   */
   avatar_storage_path?: string | null;
   /**
    * A trava irrevogável pelo agente: ligada, NENHUM envio automático sai (o
-   * guard de before-send lê esta coluna). É o sinal mais honesto de "a pessoa
-   * está no comando desta conversa" — e o que decide se o botão de devolver o
-   * atendimento aparece. Opcional: conversas em cache de antes do campo existir.
+   * guard de before-send lê esta coluna).
    */
   force_human?: boolean | null;
 }
 
-/**
- * O número POR ONDE a conversa entrou.
- *
- * Não é o número do cliente — é o da empresa. Com um canal só a distinção não
- * existe; com dois, saber por qual linha a pessoa escreveu é o que decide o tom
- * da resposta e qual número ela vai ver respondendo.
- */
+/** O número POR ONDE a conversa entrou. */
 export interface ChannelSummary {
   phone_number: string | null;
   display_name: string | null;
   /**
    * Quem impõe a regra deste número. A tela NÃO interpreta este valor — ela o
-   * entrega a `estadoDaJanela` (lib/channels), que decide se há relógio a
-   * mostrar. Ler o campo não é nomear o provider; o `if (provider === ...)` é
-   * que a doutrina proíbe, e ele mora atrás do seam.
+   * entrega a `estadoDaJanela` (lib/channels), que decide se há relógio a …
    */
   provider: string | null;
   social_platform?: string | null;
@@ -70,15 +59,7 @@ export interface ChannelSummary {
 export type ConversationWithContact = Conversation & {
   contacts?: ContactSummary | null;
   channel_sessions?: ChannelSummary | null;
-  /**
-   * O nome de quem atende, resolvido no servidor.
-   *
-   * Opcional e nulável, e as duas coisas significam algo diferente: ausente é
-   * resposta em cache de antes deste campo existir; `null` é um estado DECLARADO
-   * — self-host sem service role, ou lookup que falhou (ver
-   * `lib/users/nome-do-atendente.ts`). Nenhum dos dois quer dizer "sem
-   * responsável": o dono é o `assigned_to_user_id`, o nome é a cortesia.
-   */
+  /** O nome de quem atende, resolvido no servidor. */
   assigned_to_user_name?: string | null;
 };
 
@@ -100,8 +81,7 @@ export interface ConversationsFilters {
   assigned_to?: "me" | "unassigned" | string;
   /**
    * QUEM MANDA na conversa — o filtro que as abas Fila e Automático passaram a
-   * usar (migration 0203). Pergunta diferente de `status`: aquele é ciclo de
-   * vida, este é quem responde a próxima mensagem do cliente.
+   * usar (migration 0203). Pergunta diferente de `status`:
    */
   comando?: readonly ComandoDoBanco[];
   search?: string;
@@ -113,18 +93,10 @@ export interface ConversationsFilters {
   channel_session_id?: string;
   /**
    * A FILA (#3876): só as conversas classificadas neste setor. O `set` da
-   * serialização é a metade que o typecheck não pega — campo no tipo sem a linha
-   * do `qs.set` faz o seletor mudar de valor e a lista não mudar.
+   * serialização é a metade que o typecheck não pega — campo no tipo sem a linha …
    */
   sector_id?: string;
-  /**
-   * A etiqueta, ou VÁRIAS (#1274).
-   *
-   * `string` continua aceito porque é o que o resto da tela (e qualquer chamada
-   * antiga) produz. A lista sai na URL por `append`, nunca por `set` — com
-   * `set`, a segunda etiqueta substituiria a primeira e a tela mostraria duas
-   * escolhas filtrando por uma.
-   */
+  /** A etiqueta, ou VÁRIAS (#1274). */
   tag?: string | readonly string[];
   /** E ou OU entre as etiquetas escolhidas (#1274). `e` é o padrão. */
   tagMode?: ModoDeEtiqueta;
@@ -139,10 +111,7 @@ interface ListResponse {
 
 /**
  * A TROCA DE CHAVE QUE É A MESMA LISTA (#2366): os dois lados são a Fila e só o
- * `comando` mudou — é o `automatico-ativo` respondendo (`comandosDaFila`), não
- * uma escolha de quem usa a tela. Qualquer outra troca (aba, busca, etiqueta,
- * canal) é OUTRA lista, e mostrar a anterior enquanto a nova carrega põe na
- * tela linhas que não são da aba — clicáveis, e numeradas como Fila.
+ * `comando` mudou — é o `automatico-ativo` respondendo (`comandosDaFila`), não …
  */
 export function soMudouOAutomaticoDaFila(
   anterior: ConversationsFilters,
@@ -156,19 +125,7 @@ export function soMudouOAutomaticoDaFila(
 export function useConversationsRealtime(
   filters: ConversationsFilters,
   orgId: string | null,
-  /**
-   * A CHAVE AINDA NÃO É A DEFINITIVA (#2365) — `false` segura a consulta.
-   *
-   * A Fila monta o `comando` a partir de um fato org-wide ASSÍNCRONO
-   * (`/ai/automatico-ativo`). Consultar antes de o fato chegar era o que
-   * produzia DUAS buscas em série pela MESMA lista: a primeira saía com
-   * `aguardando`, a resposta do fato trocava a chave para
-   * `aguardando,automatico` e a primeira resposta era DESCARTADA — medido no
-   * trace do #2360 (run 37340942770): 1091ms + 896ms, com a lista fora da tela
-   * no meio. Segurar a consulta até a chave ficar pronta custa a espera do fato
-   * (a MESMA pergunta que a tela já faz, deduplicada pelo react-query) e devolve
-   * UMA requisição com o filtro definitivo.
-   */
+  /** A CHAVE AINDA NÃO É A DEFINITIVA (#2365) — `false` segura a consulta. */
   habilitada = true,
 ) {
   const qc = useQueryClient();
@@ -187,8 +144,6 @@ export function useConversationsRealtime(
         qs.set("status", lista.join(","));
       }
       // O `qs.set` é metade do trabalho, e é a metade que o typecheck NÃO pega:
-      // com o campo no tipo e sem esta linha, a aba Fila pediria filtro nenhum e
-      // mostraria a lista inteira — parecendo funcionar.
       if (filters.comando && filters.comando.length > 0) {
         qs.set("comando", filters.comando.join(","));
       }
@@ -221,40 +176,16 @@ export function useConversationsRealtime(
     getNextPageParam: (last) =>
       last.meta?.has_more && last.meta.cursor ? last.meta.cursor : undefined,
     // Mesma razão do hilo de mensagens: o inbox é a tela em que a informação
-    // chega de fora enquanto ninguém olha, e voltar para a aba é quando a
-    // defasagem aparece. Segunda rede — a primeira é o Realtime.
+    // chega de fora enquanto ninguém olha, e voltar para a aba é quando a …
     refetchOnWindowFocus: true,
     // #2366 — A LISTA NÃO VOLTA AO SKELETON NUM REFETCH.
-    //
-    // A chave desta query muda depois de a primeira resposta chegar: quando
-    // `/ai/automatico-ativo` responde, `comandosDaFila` troca `aguardando` por
-    // `aguardando,automatico` e o react-query abre uma query NOVA, que nasce
-    // sem dado. Sem isto a primeira resposta é DESCARTADA, a tela cai no
-    // skeleton e um segundo GET sai ~2 s depois — medido no trace do #2360
-    // (run 37340942770): 1 a 3 s de tela vazia a cada carga do inbox.
-    //
-    // A lista anterior fica na tela até a chave nova responder (ou falhar) SÓ
-    // nessa troca (`soMudouOAutomaticoDaFila`). O `keepPreviousData` puro valia
-    // para toda troca de chave: trocar de aba ou de busca mostrava a lista
-    // anterior, sem aviso, enquanto a nova carregava. Nas outras trocas o
-    // `isLoading` volta e o skeleton aparece — ali ele tem o que dizer.
     placeholderData: (anterior, queryAnterior) =>
       queryAnterior && soMudouOAutomaticoDaFila(queryAnterior.queryKey[1], filters)
         ? anterior
         : undefined,
   });
 
-  /**
-   * O EVENTO DE UMA CONVERSA NÃO DECLARA A LISTA INTEIRA VELHA (#2366).
-   *
-   * `aplicarAtualizacaoNaLista` resolve o caso comum — `UPDATE` de uma conversa
-   * que está na tela — mesclando a linha no lugar, sem rede e sem estado de
-   * carregamento. Ele devolve `false` só quando a resposta não está no evento:
-   * conversa nova, conversa fora da lista (pode ter entrado no filtro), evento
-   * que muda a POSIÇÃO da linha (reordenar é da rota), lista ainda sem dado, ou
-   * filtro que depende do join do contato (busca/etiqueta). Aí a recarga
-   * agrupada continua, como antes.
-   */
+  /** O EVENTO DE UMA CONVERSA NÃO DECLARA A LISTA INTEIRA VELHA (#2366). */
   const onChange = useCallback(
     (payload: unknown) => {
       if (aplicarAtualizacaoNaLista(qc, queryKey, filters, payload)) return;
@@ -264,15 +195,7 @@ export function useConversationsRealtime(
   );
 
   // G4-01 (visibility_mode): a subscription postgres_changes HERDA a RLS de
-  // SELECT de `conversations` — o Supabase Realtime avalia as policies do usuário
-  // autenticado antes de entregar cada change (docs: "Realtime respects RLS
-  // policies"; requer a tabela na publication `supabase_realtime` + REPLICA
-  // IDENTITY, já configurados na migration 0025). Como a policy `conversations_select`
-  // (migration 0035) agora aplica fn_can_view_conversation(role + visibility_mode +
-  // assigned_to), um agent NÃO recebe changes de conversa fora do seu escopo, mesmo
-  // com o filtro amplo `organization_id=eq.<org>` abaixo. Prova do filtro em
-  // tests/invariants/gov-5-visibility-scope.test.ts (SELECT sob role agent = 0 rows
-  // para conversa de outro atendente — o mesmo SELECT que o Realtime executa).
+  // SELECT de `conversations` — o Supabase Realtime avalia as policies do usuário …
   const { status: realtimeStatus, ultimaEntrega } = useRealtimeChannel({
     name: orgId ? `inbox-${orgId}` : "inbox-disabled",
     postgresChanges: orgId
@@ -287,21 +210,7 @@ export function useConversationsRealtime(
     enabled: !!orgId,
   });
 
-  /**
-   * A REDE DE SEGURANÇA — o inbox era a única tela viva que não tinha.
-   *
-   * O board e a linha do tempo do lead já a usavam; a lista de conversas só
-   * tinha `refetchOnWindowFocus`, que exige a pessoa TROCAR DE ABA para
-   * ressincronizar. Só que o inbox é a tela em que se fica parado olhando: com
-   * o canal morto e a aba em foco, ela ficava congelada indefinidamente num
-   * passado que parece presente — e o único conserto era o F5, que foi
-   * exatamente o sintoma relatado.
-   *
-   * A assinatura é a contagem de conversas mais o maior `last_message_at`: é
-   * sensível a tudo que o canal deveria ter trazido (conversa nova, mensagem
-   * nova numa existente) e barata de calcular. `updated_at` não serviria
-   * sozinho — o que muda a ordem da lista é a última mensagem.
-   */
+  /** A REDE DE SEGURANÇA — o inbox era a única tela viva que não tinha. */
   const seguranca = useRefetchDeSeguranca<{ pages: ListResponse[] }>({
     queryKey,
     assinatura: (d) => {

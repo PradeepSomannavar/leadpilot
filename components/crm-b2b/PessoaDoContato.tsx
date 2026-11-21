@@ -31,11 +31,7 @@ function opcaoDePessoa(linha: Record<string, unknown>): Opcao {
 
 /**
  * De quem é este telefone (issue #3198). Só existe com o módulo "Empresas e
- * pessoas" ligado: a página decide no servidor e, desligado, este cartão não
- * é montado — nenhum botão, nenhum campo, nenhuma chamada.
- *
- * `podeEditar` segue o piso do PATCH contacts/:id/person (`agent`);
- * `podeCriarPessoa`, o do POST /api/v1/people (`agent`, migration 9370).
+ * pessoas" ligado:
  */
 export function PessoaDoContato({
   contactId,
@@ -77,8 +73,7 @@ export function PessoaDoContato({
 
   /**
    * O lead do WhatsApp ainda não tem pessoa: cria com o nome digitado e liga
-   * este telefone a ela. Se a ligação falhar, a pessoa fica criada sem
-   * telefone e a mensagem diz o motivo.
+   * este telefone a ela.
    */
   async function criarPessoa(nome: string) {
     const res = await fetch("/api/v1/people", {

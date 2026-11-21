@@ -5,16 +5,7 @@ import { useConversationCounts } from "@/hooks/inbox/useConversationCounts";
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 
-/**
- * Quantas conversas esperam uma PESSOA — o número ao lado de "Inbox" no menu.
- *
- * É a aba Fila: conversa sem dono em que o automático saiu de campo — a IA
- * passou a conversa para a equipe (cliente irritado, pedido de atendente,
- * reclamação) ou alguém a devolveu à fila. Medido numa loja (26/09/2026): a IA
- * passou duas conversas numa manhã e o dono só soube abrindo o Inbox e
- * procurando; pediu para "ver as transferências no menu". Reusa a MESMA
- * contagem das abas do Inbox (sem filtros, a chave do React Query é a mesma).
- */
+/** Quantas conversas esperam uma PESSOA — o número ao lado de "Inbox" no menu. */
 export function ContadorDaFila({ compacto }: { compacto: boolean }) {
   const t = useT();
   const { activeOrg } = useAuth();

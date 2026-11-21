@@ -8,11 +8,6 @@ import type { MidiaDeTemplate } from "@/lib/templates/midias";
 /**
  * Sobe UMA imagem nova para a Resposta rápida (#2526) — o lado cliente do
  * `POST /api/v1/message-templates/:id/midias`.
- *
- * Igual a `useUploadMedia`, mas sem `conversationId`: o destino é o TEMPLATE, e
- * é a rota que gera o caminho no bucket privado `whatsapp-media`. A rota devolve
- * a lista COMPLETA já gravada — é ela que a tela usa como base para o PATCH de
- * remoção, para os dois não disputarem a ordem da lista.
  */
 export function useUploadTemplateMedia() {
   const qc = useQueryClient();

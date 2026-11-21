@@ -27,9 +27,7 @@ import { formatCents } from "@/lib/money";
 
 /**
  * Convite em curso: a conta está sendo criada para ACEITAR um convite, não para
- * abrir uma empresa. Muda duas coisas na tela — some o campo "Nome da empresa"
- * (a empresa já existe; pedir seria mandar a pessoa batizar a organização de
- * outra gente) e o e-mail fica travado no do convite.
+ * abrir uma empresa.
  */
 export interface ConviteDoSignup {
   token: string;
@@ -63,12 +61,7 @@ export function SignupForm({
     formState: { errors },
   } = useForm<SignupInput & { full_name: string }>({
     // O formulário tem UM tipo e DOIS contratos, e agora os dois contratos têm
-    // um campo que o outro não tem: `org_name` só no caminho de quem abre
-    // empresa, `full_name` só no de quem foi convidado. O resolver troca; o
-    // tipo do form é a união larga dos dois, e cada campo só é renderizado —
-    // e só é enviado — no modo a que pertence. O `as unknown as` existe porque
-    // os dois contratos deixaram de se sobrepor o bastante para o TypeScript
-    // aceitar a conversão direta.
+    // um campo que o outro não tem:
     resolver: (convite
       ? zodResolver(signupComConviteSchema)
       : zodResolver(signupSchema)) as unknown as Resolver<SignupInput & { full_name: string }>,
@@ -103,21 +96,7 @@ export function SignupForm({
       if (res.ok) {
         /**
          * ⚠️ O PROVEDOR JÁ DEIXOU A PESSOA ENTRAR — não existe e-mail para ela
-         * esperar. Acontece quando "Confirm email" está desligado no provedor
-         * de auth, que é uma escolha do operador da instalação e não um defeito
-         * dele; o defeito é a tela abaixo, que manda "abra o e-mail e clique no
-         * link" para quem já está autenticado. Sem este desvio a pessoa fica
-         * parada nessa instrução para sempre: logada, sem organização, e sem
-         * motivo nenhum para descobrir sozinha que a saída existe em
-         * `/get-started`. Medido com um cliente real travado — achado de
-         * @KIRAzinx566.
-         *
-         * O destino separa as duas naturezas de cadastro, com o dado que esta
-         * tela já tem em mãos: quem veio de um convite vai ACEITAR o convite
-         * (dar organização própria a essa pessoa é o erro que
-         * `decidirConviteDoSignup` existe para evitar); quem se cadastrou por
-         * conta própria vai à recuperação, que é o caminho auditado e com teto
-         * de tentativas — e não uma segunda porta de provisionamento.
+         * esperar.
          */
         if (res.sessao_ativa) {
           router.replace(convite ? `/team/accept-invite/${convite.token}` : "/get-started");
@@ -142,10 +121,7 @@ export function SignupForm({
         );
       } else if (res.error === "conta_ja_existe" && convite) {
         // Ramo próprio porque o `else` mandava "Tente novamente" — e tentar de
-        // novo nunca funciona quando a conta já existe. Em vez da mensagem,
-        // a SAÍDA: entrar levando o convite pendurado, para cair no aceite e
-        // não na tela inicial (que, para quem foi revogado, é a tela de acesso
-        // revogado, com um botão Sair e mais nada).
+        // novo nunca funciona quando a conta já existe.
         setContaExistente(true);
       } else if (res.error === "somente_convite") {
         // Ramo próprio porque o `else` diria "Tente novamente", e aqui tentar

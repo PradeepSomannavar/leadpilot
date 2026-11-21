@@ -11,14 +11,7 @@ export interface NovoAgendamento {
   event_type_id: string;
   /** ISO-8601 com offset. */
   starts_at: string;
-  /**
-   * A duração escolhida na tela, em minutos — ausente, a do serviço (#3709).
-   *
-   * É o comprimento do bloco (`ends_at = starts_at + duration_minutes`) e o que
-   * a rota confere como horário livre: a lista de horários já veio calculada
-   * para esta duração, e mandar outra aqui faria a tela marcar um horário que a
-   * regra não ofereceu.
-   */
+  /** A duração escolhida na tela, em minutos — ausente, a do serviço (#3709). */
   duration_minutes?: number;
   owner_user_id?: string;
   contact_id?: string;
@@ -34,28 +27,11 @@ export interface NovoAgendamento {
    * Google quando existe. Vazio ou ausente não convida outra pessoa.
    */
   guest_email?: string;
-  /**
-   * Convidados da EQUIPE (#4006) — ids de membros desta organização.
-   *
-   * Além do responsável e do e-mail digitado: cada um recebe o convite no Google
-   * e passa a ver o compromisso na própria agenda. `[]` limpa; ausente não mexe.
-   */
+  /** Convidados da EQUIPE (#4006) — ids de membros desta organização. */
   team_guest_user_ids?: string[];
 }
 
-/**
- * Marca de verdade — `POST /api/v1/agenda/agendamentos`.
- *
- * Até este hook existir, o "Marcado ✓" que a tela mostrava era **estado local do
- * React**: `PainelDeMarcacao` chama `onConfirmar?.()`, a prop é OPCIONAL, e nem
- * a vitrine nem a tela do produto a passavam. A máquina de três tempos estava
- * provada; a criação da linha, não. Achado do maestro na auditoria dos dez itens.
- *
- * O `showApiError` cuida da recusa: os códigos de agenda já têm TOM declarado no
- * `ApiErrorToast` (warning para recusa esperada, error para configuração
- * quebrada) e deixam passar a mensagem da rota, que é mais específica do que
- * qualquer frase genérica — ela tem o nome do tipo e o motivo.
- */
+/** Marca de verdade — `POST /api/v1/agenda/agendamentos`. */
 export function useMarcarAgendamento() {
   const t = useT();
   const qc = useQueryClient();

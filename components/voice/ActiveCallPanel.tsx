@@ -20,14 +20,6 @@ function formatarDuracao(segundos: number): string {
 /**
  * O que este painel OCUPA no canto inferior direito, para o rodapé da tela
  * descontar (contrato em `lib/ui/rodape-ocupado.tsx`, issue #1305).
- *
- * A conta é a do próprio CSS daqui: `distancia: 16` é o antigo `bottom-4`, e
- * `altura: 64` é `p-3` (12 + 12) mais a linha mais alta do painel sem aviso de
- * mídia — o `Avatar`/`h-10` (40). Não é um teto: a linha de aviso ("o áudio
- * desta ligação está em outra aba") aumenta o painel, e a altura MEDIDA no
- * navegador entra no lugar desta, maior. O número fica neste arquivo porque é
- * este arquivo que decide a altura — antes, o `bottom-4` daqui e o `p-6` do
- * `<main>` eram duas medidas do mesmo canto, em arquivos diferentes.
  */
 export const PAINEL_DE_CHAMADA: PecaDoRodape = {
   dono: "components/voice/ActiveCallPanel.tsx",
@@ -55,10 +47,7 @@ export function ActiveCallPanel() {
   const [duracao, setDuracao] = useState(0);
   const t = useT();
   // O painel é uma peça fixa do rodapé: ele declara o que ocupa e a casca
-  // desconta (issue #1305). Sem provedor em volta ele segue desenhando igual —
-  // só não reserva nada, que é o estado em que este painel vive num teste
-  // isolado. O hook devolve só a âncora (ver o porquê em `lib/ui/rodape-ocupado`);
-  // a distância continua sendo um número deste arquivo.
+  // desconta (issue #1305).
   const ancora = usePecaDoRodape(PAINEL_DE_CHAMADA);
 
   const contact = call?.contact_id ? contactQuery.data?.data : undefined;
@@ -68,8 +57,7 @@ export function ActiveCallPanel() {
   const conectada = call?.status === "connected" && !!call.answered_at;
 
   // Só liga o ticker quando conectada — a reinicialização pra 0 é o efeito de
-  // DESMONTAR este mesmo efeito (a condição vira falsa), não uma segunda
-  // chamada de setState no corpo dele.
+  // DESMONTAR este mesmo efeito (a condição vira falsa), não uma segunda …
   useEffect(() => {
     if (!conectada || !call?.answered_at) return;
     const inicio = new Date(call.answered_at).getTime();
@@ -91,22 +79,9 @@ export function ActiveCallPanel() {
         ? t("Calling…")
         : t("Connecting…");
 
-  /**
-   * A linha que faltava — e a razão desta tela existir como está.
-   *
-   * O cronômetro acima é honesto sobre a LIGAÇÃO (o WhatsApp atendeu, o outro
-   * lado está na linha) e não diz nada sobre o ÁUDIO chegar até aqui. Enquanto
-   * ninguém escutava o `RTCPeerConnection`, "0:14 correndo em silêncio total"
-   * era indistinguível de uma chamada perfeita, e quem instalou numa VPS com a
-   * porta UDP fechada não tinha nenhum fio para puxar.
-   *
-   * O cronômetro NÃO some quando o áudio falha: a ligação existe mesmo, e
-   * escondê-la mentiria para o outro lado. Quem conta a verdade é esta linha.
-   */
+  /** A linha que faltava — e a razão desta tela existir como está. */
   const avisoDeMidia: { texto: string; grave: boolean; ouvirAqui?: string } | null = midiaEmOutraAba
     ? // A ligação é desta pessoa, mas o áudio está noutra aba ou aparelho dela.
-      // Abrir aqui sozinho trocaria a ponte do serviço de voz e emudeceria a aba
-      // que ela está usando — então pergunta, com o botão.
       {
         texto: t("This call's audio is open in another tab"),
         grave: false,
@@ -138,14 +113,9 @@ export function ActiveCallPanel() {
       aria-label={t("Call in progress")}
       ref={ancora}
       // A posição no rodapé vem do contrato, não de uma classe escrita aqui: é
-      // o mesmo número que a casca desconta (issue #1305). `right-4` continua
-      // sendo deste arquivo — ninguém mais mede o canto direito.
+      // o mesmo número que a casca desconta (issue #1305).
       style={{ bottom: PAINEL_DE_CHAMADA.distancia }}
-      // `ds-surge` no lugar de `animate-in fade-in slide-in-from-bottom-4`: as
-      // três vinham do plugin `tailwindcss-animate`, que nunca foi instalado
-      // aqui, então o painel de uma chamada em andamento aparecia de um quadro
-      // para o outro — sem aviso de movimento para uma peça que SURGE em cima
-      // do que a pessoa estava fazendo. A régua está em `app/globals.css`.
+      // `ds-surge` no lugar de `animate-in fade-in slide-in-from-bottom-4`:
       className="ds-surge fixed right-4 z-50 flex w-[min(320px,calc(100%-2rem))] items-center gap-3 rounded-xl border border-border bg-popover p-3 shadow-2xl"
     >
       <Avatar className="h-10 w-10 shrink-0">

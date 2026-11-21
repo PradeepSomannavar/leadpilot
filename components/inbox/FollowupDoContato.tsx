@@ -11,9 +11,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
 
-/**
- * O enrollment vivo, como `ENROLLMENT_LIST_COLUMNS` o devolve.
- */
+/** O enrollment vivo, como `ENROLLMENT_LIST_COLUMNS` o devolve. */
 type EnrollmentRow = {
   id: string;
   pointer_id: string;
@@ -25,8 +23,7 @@ type EnrollmentRow = {
 
 /**
  * O ponteiro de um fluxo de follow-up publicado — a fonte do `pointer_id` que
- * o POST de inscrição cobra. O GET sem `surface` já exclui os roteiros de
- * atendimento (eles não se inscrevem pelo relógio).
+ * o POST de inscrição cobra.
  */
 type FlowRow = {
   id: string;
@@ -37,41 +34,23 @@ type FlowRow = {
 
 /**
  * Os status que OCUPAM A VAGA do contato: a lista do índice único
- * `idx_followup_enrollments_one_live` (`baseline.sql`) — a mesma de
- * `STATUS_VIVOS` em `lib/followup/silence-sweep.ts`, copiada aqui porque aquele
- * módulo é de servidor. Com um deles de pé, iniciar outro volta 409; por isso é
- * esta lista que decide entre oferecer Iniciar. O Parar cobre o que a seção
- * mostra — quem ocupa a vaga e o `dormente` (ver `STATUS_DORMENTE`) —, que é
- * exatamente o que o cancel aceita.
- *
- * NÃO é o `LIVE_STATUSES` de `lib/followup/reactivity.ts` (quem reage a
- * mensagem, sem `paused_manual`) nem o do cancel (que aceita também
- * `coletando`, do roteiro de atendimento, e o `dormente`).
+ * `idx_followup_enrollments_one_live` (`baseline.sql`) — a mesma de …
  */
 const STATUS_QUE_OCUPAM_A_VAGA = ["active", "waiting_reply", "paused_handoff", "paused_manual"];
 
 /**
  * A espera longa (migration 0308): a fila a mostra como viva, mas ela NÃO ocupa
- * a vaga — Iniciar segue oferecido ao lado do Parar. O cancel A ACEITA desde o
- * #3292 (`LIVE_STATUSES` em `.../enrollments/[id]/cancel/route.ts`), então ela
- * aparece com as duas portas: quem opera desiste de uma espera de dias sem
- * sair da conversa.
+ * a vaga — Iniciar segue oferecido ao lado do Parar.
  */
 const STATUS_DORMENTE = "dormente";
 
 interface Props {
   contactId: string;
-  /**
-   * A conversa em que a seção está montada. Vai no POST de inscrição (#3746):
-   * é o escopo de posse que o servidor confere — o Atendente inscreve o cliente
-   * cuja conversa está com ele. Ausente (seção montada fora de uma conversa),
-   * vale qualquer conversa do contato atribuída a ele.
-   */
+  /** A conversa em que a seção está montada. Vai no POST de inscrição (#3746): */
   conversationId?: string | null;
   /**
    * Sessão de acompanhamento (suporte), em que NADA é escrito: `requireSupportWrite`
-   * recusa o POST e o cancel. Não é régua de papel — quem decide "posso inscrever
-   * este cliente" é o servidor, no `meta.pode_inscrever` do GET.
+   * recusa o POST e o cancel.
    */
   somenteLeitura: boolean;
   /**
@@ -83,27 +62,13 @@ interface Props {
 
 /**
  * A lista, ou vazio. Se o formato vier diferente do contrato da rota, a seção
- * se oculta em vez de derrubar o painel inteiro — o mesmo princípio do estado
- * `erro` abaixo, e o que permite o painel ser montado por telas que só conhecem
- * o `crm-summary` (os dublês de um só `get` dos testes do painel).
+ * se oculta em vez de derrubar o painel inteiro — o mesmo princípio do estado …
  */
 function listaDe<T>(valor: unknown): T[] {
   return Array.isArray(valor) ? (valor as T[]) : [];
 }
 
-/**
- * A PORTA DE FOLLOW-UP no painel da conversa (#3178).
- *
- * Qual fluxo está rodando neste contato, e as duas portas: iniciar um e parar o
- * que está de pé — sem sair do painel. Antes, isso só existia na fila de
- * follow-ups, longe da conversa onde a decisão é tomada.
- *
- * Lê o painel inteiro pelo MESMO canal (a rota, via `apiClient`), não por
- * react-query: assim o refetch da seção acompanha o do resumo, e os dublês de
- * um só `get` cobrem os dois. Como `RoteirosDoContato`, a seção se AUTO-OCULTA
- * quando não há enrollment vivo nem fluxo ativo — quem não usa o módulo não vê
- * a tela mudar.
- */
+/** A PORTA DE FOLLOW-UP no painel da conversa (#3178). */
 export function FollowupDoContato({
   contactId,
   conversationId = null,
@@ -114,9 +79,7 @@ export function FollowupDoContato({
   const [doContato, setDoContato] = useState<EnrollmentRow[] | null>(null);
   /**
    * A capacidade de INSCREVER, respondida pelo servidor (#3746): a MESMA régua
-   * do POST (`lib/carteira/posse.ts`). Antes, o painel comparava
-   * `role === "manager"` e negava o botão ao Atendente — inclusive ao dono do
-   * cliente, que é justamente quem está atendendo.
+   * do POST (`lib/carteira/posse.ts`).
    */
   const [podeInscrever, setPodeInscrever] = useState(false);
   const [fluxos, setFluxos] = useState<FlowRow[] | null>(null);
@@ -186,9 +149,7 @@ export function FollowupDoContato({
       recarregar();
     } catch (erro) {
       // #3923 — a instalação não tem número conectado. O servidor manda 409 com
-      // o código estável `service_channel_not_found`; a frase que o leigo
-      // entende é escolhida AQUI, pelo código, e não pela prosa da resposta:
-      // assim ela também sai traduzida no idioma de quem está na tela.
+      // o código estável `service_channel_not_found`;
       toast.error(
         erro instanceof ApiError && erro.code === "service_channel_not_found"
           ? t("Connect a WhatsApp number before starting the follow-up.")

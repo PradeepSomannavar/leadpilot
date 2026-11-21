@@ -7,8 +7,7 @@ import { fraseDaFaixa } from "@/lib/cobranca/faixa";
 
 /**
  * A faixa de teste grátis em `/app` (spec da cobrança §9): só para o admin da
- * empresa, só com a cobrança ligada, nos últimos 7 dias. É porta, não trava:
- * leva ao painel do plano.
+ * empresa, só com a cobrança ligada, nos últimos 7 dias.
  */
 export function FaixaDoTesteGratis({ dias }: { dias: number }) {
   const t = useT();

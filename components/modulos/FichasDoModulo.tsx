@@ -6,17 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { useIdioma } from "@/lib/i18n/IdiomaProvider";
 
-/**
- * O que um módulo de dados guarda sobre ESTE contato, na ficha dele.
- *
- * O painel mostra o que o AUTOR declarou — o rótulo do objeto e o nome de cada campo —, nunca o slug
- * nem a coluna. Mostrar `valor_cents` seria mostrar o banco por dentro.
- *
- * E ele falha PARA DENTRO: módulo fora do ar, módulo removido ou leitura recusada viram uma frase
- * neste cartão, e o resto da ficha do contato segue inteiro. É o não-negociável 1 da doutrina de
- * extensões — nenhuma jornada do núcleo depende de extensão ativa — aplicado no lugar onde ele seria
- * furado primeiro: uma tela do núcleo que quebra porque um módulo de terceiro respondeu errado.
- */
+/** O que um módulo de dados guarda sobre ESTE contato, na ficha dele. */
 
 type Tipo = "texto" | "texto_longo" | "inteiro" | "booleano" | "data" | "data_hora" | "dinheiro";
 interface Campo {
@@ -74,17 +64,7 @@ export function FichasDoModulo({
     void (async () => {
       try {
         const r = await fetch(url);
-        /**
-         * ⚠️ 404 É SILÊNCIO, NÃO AVISO DE FALHA.
-         *
-         * A rota responde o MESMO 404 para "módulo não instalado" e para "esta empresa não tem
-         * nenhuma ficha". Traduzir isso em "Não foi possível carregar o que este módulo guarda"
-         * apontaria defeito onde não há nenhum: o painel estaria dizendo que falhou quando a
-         * resposta correta é que não há nada para mostrar.
-         *
-         * Qualquer OUTRA falha (rede, 5xx) continua avisando — aí há algo quebrado de verdade, e
-         * calar seria esconder defeito de quem opera.
-         */
+        /** ⚠️ 404 É SILÊNCIO, NÃO AVISO DE FALHA. */
         if (r.status === 404) return;
         const corpo = (await r.json()) as { data?: Resposta };
         if (!vivo) return;
@@ -114,22 +94,7 @@ export function FichasDoModulo({
 
   if (!dados) return null;
 
-  /**
-   * PAINEL SEM FICHA NÃO É DESENHADO.
-   *
-   * O módulo de dados é instalado para a INSTALAÇÃO inteira (ADR-0002 D3: "o corte é por
-   * instalação"), e não por empresa. O painel, portanto, só aparece onde existe dado da própria
-   * empresa — e não onde o módulo meramente existe.
-   *
-   * ⚠️ ANTES DE MUDAR ESTA GUARDA, leia os dois:
-   *
-   *   - o caso "sem nenhuma ficha, o painel NÃO é desenhado" em `FichasDoModulo.test.tsx`, que é
-   *     o que de fato impede a volta do painel vazio;
-   *   - o cabeçalho da migration `0611`, seção "Por que o corte é por INSTALAÇÃO".
-   *
-   * Ela precisa ser revista quando a ESCRITA pela tela entrar: hoje a rota é só leitura, então
-   * painel vazio não oferece nada; com escrita, não haveria como criar a primeira ficha.
-   */
+  /** PAINEL SEM FICHA NÃO É DESENHADO. */
   if (dados.fichas.length === 0) return null;
 
   const titulo = dados.rotulo[idioma] ?? dados.rotulo["pt-BR"] ?? modulo;

@@ -7,8 +7,7 @@ import type { PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servic
 
 /**
  * Derivado de `lib/ai/pontos/provedores.ts` — a lista única desde a migration
- * 0127. Como literal fixo aqui, a tela de Credenciais não tinha como cadastrar
- * OpenRouter, embora o painel de Provedores a oferecesse.
+ * 0127.
  */
 export type Provider = (typeof PROVEDORES)[number]["id"];
 
@@ -20,16 +19,12 @@ export interface CredentialRow {
   organization_id: string;
   /**
    * A união, não `Provider`: a linha pode ser a chave do Jev, que não conversa,
-   * ou a de um serviço de voz. `Provider` segue sendo só quem conversa — é o que
-   * o agente escolhe.
+   * ou a de um serviço de voz.
    */
   provider: ProvedorComChave | ServiceProvider;
   label: string;
   // `ai_provider_credentials.api_key_last4` é `text NOT NULL` no baseline: os
-  // quatro dígitos são gravados junto com a chave e nunca somem. Declarar
-  // `| null` aqui era o TypeScript mentindo sobre a coluna — e o mentiroso é o
-  // lado que não dá para o `tsc` conferir (o dado entra por `as unknown as`).
-  // Cobrado por `tests/invariants/tipo-de-coluna-x-typescript.test.ts`.
+  // quatro dígitos são gravados junto com a chave e nunca somem.
   api_key_last4: string;
   validated_at: string | null;
   validation_error: string | null;
@@ -60,8 +55,7 @@ export function useCredentialsList(opts?: { initialData?: CredentialRow[] }) {
     },
     initialData: opts?.initialData,
     // Enquanto alguma credencial está "validando", a tela precisa ver o resultado
-    // (ou a janela vencer) sem F5: o status é derivado de `created_at` + relógio,
-    // e nada re-renderiza sozinho quando o relógio cruza a janela.
+    // (ou a janela vencer) sem F5:
     refetchInterval: (query) =>
       query.state.data?.some((c) => credentialStatus(c) === "validating") ? 5_000 : false,
   });

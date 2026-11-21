@@ -25,8 +25,7 @@ import { phoneForDisplay } from "@/lib/channels/phone-variants";
 import { rotuloDoCanalDaConversa } from "@/lib/channels/estado";
 /**
  * A régua do "quando" mora em `lib/i18n/hora-curta.ts` desde que o card do funil
- * precisou da MESMA resposta para a última mensagem do negócio. Aqui ela era
- * privada; duas cópias divergiriam no primeiro ajuste.
+ * precisou da MESMA resposta para a última mensagem do negócio.
  */
 import { horaCurta as relativeTime } from "@/lib/i18n/hora-curta";
 
@@ -36,89 +35,37 @@ interface Props {
   onSelect: (id: string) => void;
   /** Posição 1-based na fila (G5-03). Presente só na visão Fila. */
   queuePosition?: number;
-  /**
-   * Mostrar POR ONDE a conversa entrou.
-   *
-   * Só com mais de um número conectado. Com um só, o rótulo seria a mesma
-   * palavra em toda linha da lista — ruído que ensina o olho a ignorar a área
-   * onde vivem os avisos que importam (bloqueado, tags).
-   */
+  /** Mostrar POR ONDE a conversa entrou. */
   mostrarCanal?: boolean;
-  /**
-   * Mostrar QUEM está no comando de cada conversa.
-   *
-   * Mesma regra do canal, e pelo mesmo motivo: só quando o rótulo DISCRIMINA. Nas
-   * abas "Fila" (todas sem dono), "Minhas" (todas do mesmo dono) e "IA" o badge
-   * seria a mesma palavra em toda linha — ruído que ensina o olho a ignorar a
-   * área onde vivem os avisos que importam. Quem decide é a lista, que é quem
-   * sabe quantos donos distintos ela tem.
-   */
+  /** Mostrar QUEM está no comando de cada conversa. */
   mostrarAtendente?: boolean;
   /**
    * Mostrar o ícone de robô na prévia da mensagem, quando quem manda é o
-   * automático. Mesma regra dos dois badges acima: só quando DISCRIMINA. Na
-   * aba "Automático" toda linha já é robô, e o ícone repetido em cada uma vira
-   * ruído. Ausente ou `true` = mostra (comportamento anterior, seguro para o
-   * teste que não passa esta prop).
+   * automático. Mesma regra dos dois badges acima: só quando DISCRIMINA.
    */
   mostrarAutomatico?: boolean;
-  /**
-   * A org tem atendimento automático de pé? Vem por PROP e não por hook: um hook
-   * por linha faria 50 assinaturas de query na mesma lista para responder a MESMA
-   * pergunta org-wide. `undefined` = "não sei", e a função trata isso como "não
-   * afirme nada".
-   */
+  /** A org tem atendimento automático de pé? Vem por PROP e não por hook: */
   automaticoDaOrg?: boolean;
   /**
    * Marca esta linha no lote (#2484, F1). Presente só quando a seleção
-   * múltipla está ligada — sem ela a caixa não aparece, e a lista continua
-   * sendo o que era.
+   * múltipla está ligada — sem ela a caixa não aparece, e a lista continua …
    */
   selecionado?: boolean;
-  /**
-   * Liga o modo de seleção: com esta prop a linha ganha a caixa de marcação.
-   * A ação da caixa é SEPARADA do clique na linha — quem marca não abre a
-   * conversa, e quem abre não marca.
-   */
+  /** Liga o modo de seleção: com esta prop a linha ganha a caixa de marcação. */
   onAlternarSelecao?: (id: string) => void;
   /**
    * Marca (ou desmarca) ESTA conversa como exemplo para o agente aprender
-   * (#3006). Presente = a linha monta o controle; AUSENTE = a linha é
-   * exatamente a que era, sem controle nenhum e sem selo — é o que mantém os
-   * testes que renderizam a linha sozinha, e a lista que não oferece a ação.
-   *
-   * A CHAMADA À ROTA NÃO MORA AQUI, e isso é de propósito. Vem por prop, como
-   * o `automaticoDaOrg`: uma resposta por lista, não por linha — e, medido, a
-   * linha é renderizada sem `QueryClientProvider` em vários testes do repo, o
-   * que faria um `useQueryClient()` aqui dentro derrubar todos eles com "No
-   * QueryClient set". Quem faz o `POST .../usable-for-rag` é a lista.
+   * (#3006). Presente = a linha monta o controle;
    */
   onAlternarExemplo?: (id: string, enabled: boolean) => void;
   /**
    * Esta conversa tem uma menção PENDENTE para quem está olhando a lista
-   * (#2372). Vem da lista (uma marca só, compartilhada) e não de hook por
-   * linha, pela mesma razão do `automaticoDaOrg`.
-   *
-   * Ausente = sem marca, e é o default de todo teste que renderiza a linha
-   * sozinha: o selo só aparece com `true` porque afirmar o contrário seria pior.
+   * (#2372).
    */
   mencionado?: boolean;
 }
 
-/**
- * A COR SAI DE QUEM MANDA, NÃO DO STATUS.
- *
- * O mapa anterior era por `conversations.status`, e o `bg-purple-500` de
- * `ai_handling` era a mesma mentira das abas em forma de cor: `ai_handling` é
- * escrito por UM caminho só em produção, então a bolinha do automático quase
- * nunca aparecia — enquanto o robô atendia a maior parte da lista — e, quando
- * aparecia, sobrevivia ao silêncio, porque o status não muda quando o atendente
- * cala o automático.
- *
- * As chaves são as de `Comando["quem"]`, ao lado de `ROTULO_DO_COMANDO`, pela
- * mesma razão que ele mora ali: a cor e a palavra dizem a mesma coisa e não
- * podem ser mantidas em arquivos diferentes.
- */
+/** A COR SAI DE QUEM MANDA, NÃO DO STATUS. */
 const COR_DO_COMANDO: Record<string, string> = {
   humano: "bg-blue-500",
   automatico: "bg-purple-500",
@@ -139,22 +86,12 @@ function initials(name: string | null | undefined, fallback: string): string {
 }
 
 
-/**
- * "Aguardando há 5 min" — desde quando o cliente ESPERA.
- *
- * A régua é `esperaDaConversa`, a mesma `awaiting_since` que ordena a Fila
- * (#990): `last_inbound_at` é a ÚLTIMA mensagem do cliente, então a pílula de
- * quem insistia voltava para "há 1 min" a cada mensagem dele — o tempo na linha
- * contradizia a posição do lado e a ordem da lista. O fallback segue sendo a
- * criação, para a conversa que nunca recebeu mensagem.
- */
+/** "Aguardando há 5 min" — desde quando o cliente ESPERA. */
 function waitingLabel(
   conversation: ConversationWithContact,
   t: (texto: string) => string = (texto) => texto, locale: Locale,
 ): string {
   // O texto mora em `rotuloDaEspera`, ao lado da régua (`esperaDaConversa`):
-  // enquanto ele era escrito aqui, privado, a pílula só podia ser provada
-  // renderizando a linha inteira — e a #990 ficou sem teste vermelho por isso.
   return rotuloDaEspera(esperaDaConversa(conversation), new Date(), t, locale);
 }
 
@@ -184,23 +121,7 @@ export function ConversationListItem({
   const preview = conversation.last_message_preview?.trim() || t("No messages");
   const truncated = preview.length > 60 ? `${preview.slice(0, 60)}…` : preview;
   const naFila = queuePosition !== undefined;
-  /**
-   * A HORA DO CANTO RESPONDE À MESMA PERGUNTA QUE ORDENA A LISTA.
-   *
-   * Na Fila a lista sai por TEMPO DE ESPERA (`ORDEM_DA_ESPERA`: `awaiting_since`
-   * crescente — a mensagem mais antiga sem resposta, #990), mas a hora do canto era
-   * sempre a da última mensagem de QUALQUER lado. Bastava o atendente responder para o número daquela linha pular para
-   * agora sem que a linha saísse do lugar: lida de cima para baixo, a coluna de
-   * horas saía fora de ordem (#464 — "a lista parece aleatória") embaixo de uma
-   * lista que estava certa.
-   *
-   * Fora da Fila a ordem é por atividade recente, e aí a última mensagem de
-   * qualquer lado É a resposta certa — a régua do relógio segue a régua da lista.
-   *
-   * A origem é a MESMA da pílula "Aguardando há…" (`waitingLabel`), inclusive no
-   * fallback: duas respostas para o mesmo "desde quando?" na mesma linha, a 40px
-   * de distância, seriam a próxima divergência.
-   */
+  /** A HORA DO CANTO RESPONDE À MESMA PERGUNTA QUE ORDENA A LISTA. */
   const horaDaOrdem = naFila
     ? esperaDaConversa(conversation)
     : conversation.last_message_at;
@@ -208,14 +129,7 @@ export function ConversationListItem({
   const unread = conversation.unread_count_for_assignee ?? 0;
 
 
-  /**
-   * Quem manda, pela MESMA regra do cabeçalho.
-   *
-   * `status === 'ai_handling'` era um proxy ruim e foi medido: o único escritor
-   * desse status em produção é o botão "Devolver ao automático", então o ícone de
-   * robô aparecia só em conversa que já tinha sido escalada E devolvida — nunca
-   * na que o automático atendeu do começo ao fim, que é a maioria.
-   */
+  /** Quem manda, pela MESMA regra do cabeçalho. */
   const { comando } = comandoDaConversa({
     status: conversation.status,
     assigned_to_user_id: conversation.assigned_to_user_id,
@@ -234,15 +148,7 @@ export function ConversationListItem({
   const isAi = comando.quem === "automatico";
   const dot = COR_DO_COMANDO[comando.quem] ?? COR_DO_COMANDO.ninguem;
   // A cor sozinha não se explica: quem não decorou a tabela perguntava o que
-  // cada bolinha queria dizer. A palavra é a de ROTULO_DO_COMANDO, o rótulo que
-  // o produto já define para cada estado, no passar do mouse e no leitor de
-  // tela — antes ela era `aria-hidden`.
-  //
-  // Encerrada vence `humano` só na PALAVRA. Fechar não solta o dono
-  // (`fn_service_status`), e `comandoDaConversa` segue dizendo `humano` para
-  // nomear quem atendeu — a cor acompanha isso e fica como estava. Mas escrever
-  // "Em atendimento" numa conversa fechada afirmaria no presente um atendimento
-  // que acabou.
+  // cada bolinha queria dizer.
   const rotuloDoComando = t(
     STATUS_ENCERRADOS.has(conversation.status)
       ? ROTULO_DO_COMANDO.encerrada
@@ -250,25 +156,11 @@ export function ConversationListItem({
   );
 
   // QUEM MANDA ESTA CONVERSA — o número DA EMPRESA por onde ela chegou, não o
-  // do cliente. Com dois canais é o que decide o tom da resposta e qual número
-  // a pessoa vê respondendo.
-  //
-  // #2383: quando o canal tem nome ou número, o texto é o MESMO do card da tela
-  // de canais (`/app/connections`), com o nome amigável na frente — antes o
-  // número vencia o nome, e um canal chamado "Peças" saía na lista como o
-  // número cru. Sem canal associado (grupo, conversa sem sessão, não-WA) e sem
-  // nome E sem número o badge continua não existindo, como estava.
+  // do cliente.
   const canal = conversation.channel_sessions ?? null;
   const rotuloCanal = rotuloDoCanalDaConversa(canal, t);
 
-  /**
-   * A CONVERSA MARCADA COMO EXEMPLO PARA O AGENTE (#3006).
-   *
-   * `usable_for_rag` é a coluna que a rota `usable-for-rag` liga; quem a traz
-   * para cá é o `SELECT_COLS` da lista. Os dois rótulos são literais `t()`
-   * separados — a cerca de espanhol cobra chave por chave, e uma escolha
-   * ternária dentro do `t()` ficaria invisível para ela.
-   */
+  /** A CONVERSA MARCADA COMO EXEMPLO PARA O AGENTE (#3006). */
   const exemploMarcado = Boolean(conversation.usable_for_rag);
   const rotuloExemplo = exemploMarcado
     ? t("Stop using as an example")
@@ -322,12 +214,7 @@ export function ConversationListItem({
           "group relative flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-elevated",
           "focus-visible:outline-hidden focus-visible:bg-surface-elevated",
           // `accent-soft`, e não um degrau fixo da rampa: os degraus têm o MESMO
-          // hex nos dois temas, e o `accent-50` (quase branco) no escuro deixava o
-          // nome — `text-text`, claro no escuro — branco sobre branco.
-          // Marcada no lote, quem pinta é o wrapper: no escuro o `accent-soft` é
-          // translúcido, e pintar os dois o somava (prévia a 3,2:1). O botão fica
-          // transparente também no hover/foco, senão o cinza do hover cobria só ele
-          // e a linha ficava em dois tons; o foco vira anel, como o da caixa.
+          // hex nos dois temas, e o `accent-50` (quase branco) no escuro deixava o …
           isSelected &&
             (selecionado
               ? "hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
@@ -429,9 +316,6 @@ export function ConversationListItem({
           <span
             className="shrink-0 text-[11px] tabular-nums text-text-muted"
             // O mesmo lugar da tela mostra duas coisas diferentes conforme a aba:
-            // na Fila é "desde quando o cliente ESPERA" (a mensagem mais antiga sem
-            // resposta — #990), nas outras é "há quanto tempo a conversa mexeu". O
-            // rótulo existe só onde a leitura muda.
             title={naFila ? t("How long the client has been waiting for a reply") : undefined}
           >
             {time}

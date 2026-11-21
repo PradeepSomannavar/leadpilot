@@ -102,9 +102,7 @@ export function EditContactDialog({
   const update = useUpdateContact(contact.id);
   const { definirCor } = useDefinirCorDaEtiqueta();
   // A cor da etiqueta é VOCABULÁRIO, não da linha: quem a escreve passa por
-  // `POST /api/v1/tags/vocabulario`, que exige manager + MFA. Para os outros
-  // papéis a paleta nem chega ao campo — a régua é "a tela não oferece o que a
-  // escrita recusa" (#2718), a MESMA do `SeletorDeCorDaEtiqueta`.
+  // `POST /api/v1/tags/vocabulario`, que exige manager + MFA.
   const podeDefinirCor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -135,9 +133,6 @@ export function EditContactDialog({
   // componente re-renderizar quando o tipo muda — o gatilho do Radix lê daqui.
   const tipoDeContato = useWatch({ control: form.control, name: "contact_type" }) ?? "cliente";
   // Os sete campos do endereço como UM objeto — é o que `CamposDeEndereco` lê.
-  // `useWatch` com a lista (e não `form.watch`) para o componente re-renderizar
-  // quando o CEP preenche: `setValue` não redesenha sozinho quem lê o formulário
-  // por referência.
   const [zipCode, street, number, complement, district, city, state] =
     useWatch({ control: form.control, name: CAMPOS_DO_ENDERECO }) ?? [];
   const endereco: EnderecoDoContato = {
@@ -151,25 +146,16 @@ export function EditContactDialog({
   };
 
   // A etiqueta que o texto AINDA digitado no campo de etiquetas viraria — o
-  // campo avisa pelo `onPendente`, e o `Salvar` inclui isto no payload. Sem
-  // isso, quem digita e salva sem Enter perde o texto em silêncio (defeito
-  // medido na tela do PR #2831).
+  // campo avisa pelo `onPendente`, e o `Salvar` inclui isto no payload.
   const [etiquetaPendente, setEtiquetaPendente] = useState<string | null>(null);
   // O TEXTO DIGITADO no campo de etiquetas, e a pergunta que ele dispara ao
-  // MESMO vocabulário do Inbox (issue #3144): `GET /api/v1/contact-tags?busca=`
-  // cai na RPC do vocabulário curado, que enxerga a etiqueta de Configurações →
-  // Tags que nenhum contato usa ainda, a que só vive em `crm_leads`/`conversas`,
-  // a que só existe como `add_tag` de uma regra e a que passou do teto de 200 da
-  // lista em uso. Sem ela, quem digita "diam" na ficha não recebe "cliente
-  // diamante" e digita o nome inteiro — ou uma variante dele.
+  // MESMO vocabulário do Inbox (issue #3144):
   const [buscaDeEtiqueta, setBuscaDeEtiqueta] = useState("");
   const buscaNoVocabulario = useContactTagVocabulary(
     org?.orgId ?? null,
     buscaDeEtiqueta.trim(),
   );
   // A falha da leitura de sugestões vira a frase do Inbox dentro do campo:
-  // silêncio ali leria como "não há etiquetas", e é justamente aí que a pessoa
-  // digita a variante que o seletor existe para evitar.
   const erroNoVocabulario = buscaNoVocabulario.isError;
 
   useEffect(() => {
@@ -194,8 +180,6 @@ export function EditContactDialog({
   }, [open, contact, form]);
 
   // Na ficha o diálogo fica MONTADO entre aberturas, e o pendente também:
-  // fechar por qualquer caminho o descarta, senão o texto de uma edição
-  // cancelada entra no próximo Salvar, e um chip removido volta sozinho.
   function mudarAbertura(v: boolean) {
     if (!v) {
       setEtiquetaPendente(null);
@@ -209,21 +193,8 @@ export function EditContactDialog({
   async function onSubmit(values: FormShape) {
     setServerError(null);
 
-    // ── O PADRÃO (#2730) ──────────────────────────────────────────────────
-    //
     // A MESMA régua do servidor, mais um portão aqui: o `CustomFieldsEditor`
-    // já avisa conforme se digita, mas o submit é o último degrau antes do 422
-    // da API — e a frase que aparece é a DO CAMPO (`mensagem_padrao`), não
-    // "dados inválidos". Sem `padrao` a lista vem vazia: o campo livre segue
-    // livre, byte a byte, e nada disto acontece.
-    //
-    // ⚠️ Julga o DIFF, não o mapa que o formulário carrega (#2814). O
-    // `CustomFieldsEditor` devolve o `custom_fields` INTEIRO a cada tecla — o
-    // campo escondido por `mostrar_quando` viaja junto com o valor que ele já
-    // tinha — e o portão recusava a gravação por um campo que a pessoa nem
-    // tocou: trocar só o nome devolvia o erro de `idades`. Mesma conta do
-    // servidor (`camposQueMudaram` → `camposAlterados`), mesmo estado anterior
-    // (o contato que o diálogo recebeu para abrir).
+    // já avisa conforme se digita, mas o submit é o último degrau antes do 422 …
     const recusas = recusasDePadrao(
       customFieldDefs,
       camposQueMudaram(values.custom_fields, contact.custom_fields),
@@ -234,12 +205,7 @@ export function EditContactDialog({
     }
 
     // O texto que ficou NO CAMPO sem Enter não pode sumir ao salvar (defeito
-    // medido na tela do PR #2831): quem digita "cliente diamante", ou uma
-    // etiqueta que já existe, e clica em Salvar espera a etiqueta gravada. O
-    // campo já resolveu o pendente pela MESMA régua do Enter — reusa a grafia
-    // existente, ou cria a nova — e ela entra no payload aqui.
-    // A MESMA normalização da API (lib/contacts/tag-normalizada): o que a ficha
-    // grava é o que o filtro `?tag=` casa (issue #1224).
+    // medido na tela do PR #2831):
     const tags = normalizarTags([
       ...(values.tags ?? []),
       ...(etiquetaPendente ? [etiquetaPendente] : []),
@@ -250,21 +216,17 @@ export function EditContactDialog({
     if (values.email?.trim()) payload.email = values.email.trim();
     if (values.phone_number?.trim()) payload.phone_number = values.phone_number.trim();
     // Igual aos campos de cima: só manda quando há data. O `type="date"` devolve
-    // `AAAA-MM-DD` (a forma que `contactPatchSchema` e a coluna `birthdate` já
-    // exigem), então o diálogo não normaliza nada — o que se digita é o que se
-    // grava, e a ficha recarregada mostra a MESMA string.
+    // `AAAA-MM-DD` (a forma que `contactPatchSchema` e a coluna `birthdate` já …
     if (values.birthdate?.trim()) payload.birthdate = values.birthdate.trim();
     // Endereço (issue 3494): manda o que foi preenchido e `null` no campo que a
-    // ficha tinha e foi esvaziado — sem isso, apagar só o Complemento e salvar
-    // deixava o valor antigo no banco (medido na prova pela tela do #3670).
+    // ficha tinha e foi esvaziado — sem isso, apagar só o Complemento e salvar …
     for (const campo of CAMPOS_DO_ENDERECO) {
       const valor = values[campo]?.trim();
       if (valor) payload[campo] = valor;
       else if (contact[campo]) payload[campo] = null;
     }
     // O TIPO (issue 3005): sempre no payload, porque é ele que o `Select`
-    // acabou de mostrar — quem abriu a ficha como cliente e salvou continua
-    // cliente; quem trocou para fornecedor grava fornecedor.
+    // acabou de mostrar — quem abriu a ficha como cliente e salvou continua …
     payload.contact_type = values.contact_type ?? "cliente";
     payload.tags = tags;
     // Sempre no payload, mesmo vazio: o PATCH SUBSTITUI, e é assim que apagar um

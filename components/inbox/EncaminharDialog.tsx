@@ -27,17 +27,7 @@ interface Props {
   onEscolher: (conversationId: string) => void;
 }
 
-/**
- * A escolha do DESTINO do encaminhamento (#2835).
- *
- * A lista de destinos é a que a inbox já carregou (`useConversationsRealtime`)
- * — sem busca nova no servidor: quem atende tem à mão as conversas da aba, e o
- * encaminhamento é o gesto de "manda para aquele cliente logo ali". Conversa
- * fora da aba se alcança pela busca da própria inbox, antes de encaminhar.
- *
- * O filtro é local e por nome/telefone: a mensagem já está escolhida e a
- * escolha do destino é a única pergunta que falta.
- */
+/** A escolha do DESTINO do encaminhamento (#2835). */
 export function EncaminharDialog({
   open,
   onOpenChange,
@@ -55,8 +45,7 @@ export function EncaminharDialog({
       .map((c) => ({
         id: c.id,
         // O rótulo vem da decisão central (`rotuloDoContato`) — nome de gente,
-        // depois telefone, depois "Sem nome". É a MESMA régua da lista; uma
-        // cadeia montada à mão aqui viraria a sétima cópia.
+        // depois telefone, depois "Sem nome". É a MESMA régua da lista;
         rotulo: rotuloDoContato(c.contacts, t),
       }));
     // A busca ignora caixa E acento (#4072): `joao` acha "João".

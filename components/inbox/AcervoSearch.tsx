@@ -11,31 +11,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 
-/**
- * "Perguntar ao acervo" — o operador faz na tela a MESMA pergunta que a IA faria.
- *
- * Não há busca própria aqui: o componente só pergunta e mostra. Quem decide limiar,
- * top-K e o que contar quando não acha é a rota, que chama `buscarConhecimento` —
- * a operação única que a IA também usa. Duas buscas aqui passariam a responder
- * diferente sobre o mesmo acervo, que é o defeito que a casa já corrigiu uma vez.
- *
- * O `motivo` é obrigatório na tela. Quando não há trecho, o operador precisa
- * distinguir três coisas que, sem o número, chegam iguais:
- *   - acervo vazio (está errado ou recém-criado → não é "a base não sabe");
- *   - algo parecido abaixo do limiar (reformule a pergunta);
- *   - a base realmente não tem (peça para humano).
- * Mostrar "nenhum resultado" para as três seria prometer e desmentir depois.
- *
- * ─── A origem de cada trecho ────────────────────────────────────────────────
- *
- * O trecho sai com `knowledge_source_id` desde a F1 (#1869): sem ele o operador
- * lê "Política de troca" e não tem por onde abrir o material. O link só existe
- * para quem consegue abrir: a CONSULTA é `agent`+ (a rota de busca), a
- * BIBLIOTECA é `manager`+ (`app/app/ai/knowledge/sources/page.tsx` manda o resto
- * para /403 e o GET do conteúdo cobra `requireRole("manager")`). Quem pergunta
- * sem poder abrir continua vendo o NOME — o que não pode é clicar num link que
- * termina em 403, que é a mesma promessa-e-desmentido que esta tela evita.
- */
+/** "Perguntar ao acervo" — o operador faz na tela a MESMA pergunta que a IA faria. */
 
 type Trecho = {
   chunk_id: string;
@@ -78,13 +54,7 @@ export function AcervoSearch({ podeAbrirFonte = false }: { podeAbrirFonte?: bool
       setResultado(res.data);
     } catch (e) {
       // A rota JÁ traduz o estado em frase para o operador: 409 (sem chave de
-      // embedding), 429 (limite por minuto), 403 (papel), 500 (leitura do
-      // acervo). Antes só 409 e 429 chegavam à tela; o resto caía no genérico, e
-      // o operador lia "não consegui consultar" sem o motivo que a rota tinha
-      // dado. `ApiError` só carrega mensagem de envelope da casa — nunca stack —
-      // e, quando o envelope não traz frase, `message` é o CÓDIGO (`rate_limited`),
-      // que não se mostra: aí sim o genérico. Resposta SEM envelope (proxy, HTML
-      // de erro) traz o corpo cru ou `HTTP 502` em `message`: também genérico.
+      // embedding), 429 (limite por minuto), 403 (papel), 500 (leitura do …
       setErro(
         e instanceof ApiError && !e.semEnvelope && e.message && e.message !== e.code
           ? e.message

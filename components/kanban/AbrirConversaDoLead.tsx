@@ -10,39 +10,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A ação "Abrir conversa" — a porta que faltava para o lead sem conversa
- * (issue #1993: lead recebido por webhook chega ao funil com telefone e sem
- * thread nenhuma, e o card não oferecia jeito de começar o atendimento).
- *
- * ─── Mesma rota de sempre, nenhuma nova ─────────────────────────────────────
- *
- * Chama `POST /api/v1/conversations/open-with-contact` — a MESMA rota da
- * tabela de contatos (`ContactsTable.iniciarConversa`) e do cartão de contato
- * do inbox. Do lado de fora ela é conhecida; do lado de dentro ela reabre a
- * conversa que já existe (índice único por contato+sessão) e só cria quando não
- * há nenhuma, que é exatamente o contrato pedido: aproveitar a vinculada,
- * criar a que falta, nunca duplicar.
- *
- * ─── Conversa já vinculada não passa por aqui ───────────────────────────────
- *
- * Quando `conversa` existe, quem renderiza (ConversaSlot, ConversaNoDossie)
- * pinta o elo para `/app/inbox?id=…` e NÃO este botão: um clique que já tem
- * destino certo não precisa de ida ao servidor — e ida ao servidor seria uma
- * segunda chance de abrir a conversa errada.
- *
- * ─── Sem telefone: desabilitado E explicado ─────────────────────────────────
- *
- * Sem telefone a rota não tem o que resolver (o `contact_id` sozinho não acha
- * sessão de canal para conversa 1:1 com número novo), então o botão não sai do
- * navegador. Mas ele fica na linha, desabilitado, dizendo POR QUÊ — o motivo
- * invisível é o que faz o usuário achar que o sistema quebrou. Lead sem
- * contato NENHUM continua sem linha: a ausência é estado normal, e o card não
- * reserva altura para dizer que não há nada (mesma régua de sempre).
- *
- * ─── Carregamento é estado, não decoração ───────────────────────────────────
- *
- * Enquanto a rota não responde o botão some do teclado e do mouse (padrão da
- * tabela de contatos): sem isso um duplo clique — o gesto natural de quem está
- * ansioso pelo lead novo — pediria duas conversas.
+ * (issue #1993:
  */
 interface Props {
   contactId?: string | null;
@@ -53,8 +21,7 @@ interface Props {
 
 /**
  * Há ALVO para abrir: contato ou telefone. Exportado porque quem renderiza decide
- * se este componente MONTA — e montar sem alvo gastaria um router e um query
- * client para desenhar nada (o card continua vazio, só mais caro).
+ * se este componente MONTA — e montar sem alvo gastaria um router e um query …
  */
 export function temAlvoParaAbrir(contactId?: string | null, phone?: string | null): boolean {
   return Boolean(contactId) || Boolean(phone?.trim());
@@ -68,8 +35,7 @@ export function AbrirConversaDoLead({ contactId, phone, variante = "card" }: Pro
 
   const telefone = phone?.trim() ?? "";
   // Rede de segurança: quem monta (ConversaSlot, ConversaNoDossie) já checou
-  // com `temAlvoParaAbrir`; aqui o retorno vem DEPOIS dos hooks, para a ordem
-  // deles nunca depender de props.
+  // com `temAlvoParaAbrir`;
   const temAlvo = temAlvoParaAbrir(contactId, phone);
   // Sem telefone nenhum a rota não tem o que abrir — e a spec da #1993 pede
   // que o clique NÃO vá ao servidor nesse caso, e que o motivo apareça.

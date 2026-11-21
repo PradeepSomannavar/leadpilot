@@ -7,25 +7,7 @@ import { chaveDoQuadro } from "@/hooks/kanban/useBoard";
 
 import { chaveDoFunil } from "./useAgentMapping";
 
-/**
- * Criar, editar e arquivar etapa do funil — a escrita da tela de etapas.
- *
- * ⚠️ NÃO HÁ QUERY AQUI, E É DELIBERADO. A leitura é a MESMA de
- * `useAgentMapping`: o GET de `agent-mapping` já devolve as etapas ativas na
- * ordem do funil COM o passo do assistente de cada uma (`agent_stage_hint`
- * invertido em `mapeamento`), que é justamente o que esta tela precisa para
- * explicar por que uma marcação não sai. O corpo das rotas de etapa devolve o
- * funil sem o passo do assistente — montar a lista com ele daria duas réguas
- * para o mesmo quadro, e a segunda não saberia dizer que «Pago» representa
- * «Ganho». Uma leitura só, uma chave de cache só.
- *
- * ⚠️ DEPOIS DE QUALQUER RESPOSTA — sucesso OU erro —, RELÊ. Não há concorrência
- * otimista nestas rotas: duas abas editando o mesmo funil terminam em "o último
- * ganha", e o 409 diz literalmente "recarregue a página". Reaproveitar o corpo
- * da resposta como cache economizaria um GET e traria o problema de volta pela
- * porta dos fundos (o corpo não tem o passo do assistente); reler é o preço
- * honesto numa tela de configuração ocasional.
- */
+/** Criar, editar e arquivar etapa do funil — a escrita da tela de etapas. */
 
 const rota = (pipelineId: string) =>
   `/api/v1/pipelines/${encodeURIComponent(pipelineId)}/stages`;
@@ -48,8 +30,7 @@ export interface PatchDeEtapa {
   avisar_na_central?: boolean;
   /**
    * Janela de "esfriando" da etapa, em HORAS (issue #1532). `null` limpa a
-   * configuração e a etapa volta ao padrão de 24 h/72 h. Fora de 1 a 8760
-   * inteiro a rota responde 422 — a coluna é `numeric` sem CHECK.
+   * configuração e a etapa volta ao padrão de 24 h/72 h.
    */
   expected_duration_hours?: number | null;
 }
@@ -60,12 +41,7 @@ function useReler(pipelineId: string) {
     void qc.invalidateQueries({ queryKey: chaveDoFunil(pipelineId) });
     /**
      * ⚠️ E O QUADRO TAMBÉM (#3874). Renomear, reordenar ou desativar etapa aqui
-     * é uma escrita em `crm_stages` — a MESMA tabela que desenha o Kanban. Até
-     * esta linha, o quadro só relia quando ele mesmo escrevia (`useRenameStage`,
-     * do cabeçalho da coluna, invalida `chaveDoQuadro`); vindo de
-     * Configurações, o cache ficava com a ordem e o nome antigos até um F5.
-     * O sintoma era o pior tipo: a tela de etapas mostrava a coluna nova, o
-     * quadro mostrava a velha, e ninguém sabia em qual acreditar.
+     * é uma escrita em `crm_stages` — a MESMA tabela que desenha o Kanban.
      */
     void qc.invalidateQueries({ queryKey: chaveDoQuadro(pipelineId) });
   };
@@ -91,10 +67,7 @@ export function useEditarEtapa(pipelineId: string) {
 export function useArquivarEtapa(pipelineId: string) {
   const reler = useReler(pipelineId);
   return useMutation({
-    // Sem destino é uma pergunta legítima, não um pedido pela metade: a rota
-    // responde 422 com a CONTAGEM de negócios da etapa, que é o número que a
-    // tela precisa para perguntar "para onde eles vão?". Etapa vazia arquiva
-    // direto — não há nada para onde mandar.
+    // Sem destino é uma pergunta legítima, não um pedido pela metade:
     mutationFn: ({ stageId, destinoId }: { stageId: string; destinoId: string | null }) =>
       apiClient.delete<unknown>(
         destinoId

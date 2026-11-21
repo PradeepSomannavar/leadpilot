@@ -7,18 +7,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { AdminCommandPalette } from "./AdminCommandPalette";
 import type { ModuloOpcional } from "@/lib/instalacao/modulos";
 
-/**
- * O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K.
- *
- * Espelha `components/shell/SearchTrigger.tsx` (do tenant) de propósito: a
- * MESMA pessoa usa os dois modos, e atalho diferente em cada um é atrito sem
- * motivo. O `kbd` é o mesmo par `⌘K`.
- *
- * `enableOnFormTags`: o atalho tem de funcionar com o cursor dentro de um campo
- * — as telas de configuração do painel são quase todas formulário (SMTP,
- * credenciais, marca), e é exatamente ali que a pessoa quer pular para outra
- * tela sem largar o teclado.
- */
+/** O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K. */
 export function BuscaDoAdmin({
   modulosLigados = [],
 }: {

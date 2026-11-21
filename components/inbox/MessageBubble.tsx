@@ -48,9 +48,7 @@ const PickerDeReacao = lazy(() => import("@emoji-mart/react"));
 const REACOES_INICIAIS = ["👍", "❤️", "😂", "😮", "🙏"];
 
 // O emoji-mart tem largura fixa de `colunas × 36px + 28px` (9 colunas = 352px), e o
-// modal só oferece `janela − 2rem − p-3 − borda` = janela − 58px. A 375px isso dá
-// 317px, e o seletor de 9 colunas vazava 22px pela borda do modal. As colunas saem
-// da largura da janela, entre 6 e 9.
+// modal só oferece `janela − 2rem − p-3 − borda` = janela − 58px.
 export function colunasDoSeletorDeReacao(larguraDaJanela: number): number {
   return Math.max(6, Math.min(9, Math.floor((larguraDaJanela - 58 - 28) / 36)));
 }
@@ -93,21 +91,9 @@ interface Props {
   onEncaminhar?: (m: Message) => void;
   /** A mensagem citada por ESTA, quando houver — desenha o fio. */
   citada?: Message | null;
-  /**
-   * #4575 — o fio acabou de ser alcançado: o balão pisca por um instante.
-   *
-   * Quem sabe que a rolagem aconteceu é o `ChatThread` (dono do scroller), não
-   * esta bolha. Aqui só se desenha o destaque que ele liga e desliga.
-   */
+  /** #4575 — o fio acabou de ser alcançado: o balão pisca por um instante. */
   destacada?: boolean;
-  /**
-   * #4575 — tocar no trecho citado leva à mensagem original.
-   *
-   * O gesto mora na bolha, mas a rolagem (e, quando a original ficou fora da
-   * página, o carregamento do histórico até ela) é do `ChatThread`: ele é quem
-   * tem o scroller e as páginas. Sem este callback o fio continua desenhado,
-   * só não é clicável — é a leitura do super-admin, que não tem o fio inteiro.
-   */
+  /** #4575 — tocar no trecho citado leva à mensagem original. */
   onIrParaCitada?: (id: string) => void;
   /** As reações a ESTA mensagem — marca no canto do balão, nunca balão próprio. */
   reacoes?: ReacaoNoBalao[];
@@ -115,12 +101,6 @@ interface Props {
   /**
    * QUEM está lendo a conversa. É o que separa "Você" de "Atendente": a coluna
    * `sent_via='user'` só diz *"um humano digitou no CRM"*, nunca QUAL humano.
-   *
-   * Sem este id, uma organização com dois atendentes mostrava "Você" nas
-   * mensagens do colega — cada um lia o atendimento do outro como se fosse o
-   * seu. Por isso a ausência do id NÃO cai em "Você": quem não sabe quem está
-   * lendo (a leitura do super-admin em `AdminThread`, por exemplo) rotula
-   * "Atendente", que é verdadeiro para todo mundo.
    */
   viewerUserId?: string | null;
   onEditar?: (text: string) => Promise<void>;
@@ -129,9 +109,7 @@ interface Props {
   onRestaurar?: () => Promise<void>;
   /**
    * Enviar de novo uma mensagem que falhou ou ficou parada. Só quem tem a
-   * conversa na mão passa (o `ChatThread`); a leitura do super-admin não
-   * passa, e a bolha não desenha o botão. Quem decide SE a mensagem pode ser
-   * reenviada é `reenvioDaMensagem`, a mesma regra da rota.
+   * conversa na mão passa (o `ChatThread`);
    */
   onReenviar?: (confirmado: boolean) => Promise<void>;
   /** Gerente para cima reenvia mensagem de colega — a mesma régua da rota. */
@@ -150,8 +128,7 @@ function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinh
   paradaSemConexao: boolean; saiSozinha: boolean; t: (texto: string) => string;
 }) {
   // Só a linha que o envio PAROU por falta de conexão (`queued_reason`). Todo
-  // envio nasce `queued` por um instante; mostrar o relógio nele diria
-  // "aguardando" a cada mensagem que sai normalmente.
+  // envio nasce `queued` por um instante;
   if (paradaSemConexao) {
     // "Aguardando" só promete o que acontece: a mensagem de pessoa não é
     // reenviada por ninguém quando o número volta, e fica com o botão.
@@ -166,10 +143,7 @@ function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinh
     );
   }
   // A Cloud API oficial NÃO muda `status` — ele fica colapsado em `sent |
-  // failed` de propósito (`lib/channels/meta/status-update.ts`), e entrega e
-  // leitura vivem só nos carimbos. Por isso o tique parte dos FATOS, na ordem
-  // em que acontecem (leitura > entrega > status), e o `status` fica como
-  // último recurso para o canal que ainda usa o domínio fino.
+  // failed` de propósito (`lib/channels/meta/status-update.ts`), e entrega e …
   if (readAt || status === "read") {
     return <Checks size={12} weight="bold" className="text-blue-400" aria-label={t("Read")} />;
   }
@@ -185,13 +159,6 @@ function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinh
 /**
  * O trecho da citação: BOTÃO quando o fio sabe rolar até a original, TEXTO
  * quando não sabe.
- *
- * #4575 — a citação virou o caminho para a mensagem original, mas o `MessageBubble`
- * também é renderizado onde não existe fio rolável (o super-admin lê a conversa
- * de outra organização em `app/admin`, sem a paginação do `ChatThread`). Com
- * `disabled` amarrado ao handler, o controle nascia cinza em toda linha dessas
- * telas — ausência com cara de permissão. Aqui ele deixa de ser controle: onde
- * não há para onde ir, não há botão.
  */
 function CitacaoDaBolha({
   aoTocar,
@@ -282,14 +249,10 @@ export function MessageBubble({
   const isFailed = message.status === "failed";
   const hasMedia = Boolean(message.media_url || message.media_storage_path);
   // A retenção marcou `metadata.media_status = 'expired'` (migration 0557) e a
-  // poda anulou os DOIS campos — a partir daí `hasMedia` é false e esta mensagem
-  // de mídia perde o render. O aviso é o do issue #1534.
+  // poda anulou os DOIS campos — a partir daí `hasMedia` é false e esta mensagem …
   const mediaExpirada = (message.metadata as Record<string, unknown> | null)?.media_status === "expired";
   // O texto do aviso carrega os DIAS que a organização configurou — a 0557
-  // guarda `media_retention_days` (já com o piso de 30) junto do marcador,
-  // porque a bolha não tem acesso à configuração da organização e "por política"
-  // sem o número é uma promessa sem medida. Sem o campo (mensagem marcada por
-  // uma versão anterior), o aviso genérico.
+  // guarda `media_retention_days` (já com o piso de 30) junto do marcador …
   const diasDaRetencao = (() => {
     const meta = message.metadata as Record<string, unknown> | null;
     return typeof meta?.media_retention_days === "number" ? meta.media_retention_days : null;
@@ -308,9 +271,7 @@ export function MessageBubble({
   // Figurinha sem caption: sem moldura de bolha (padrão WhatsApp).
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
   // Apagada pelo autor ("apagar para todos"). A linha continua no histórico —
-  // sumir com ela deixaria a resposta seguinte respondendo ao nada —, mas o
-  // texto do CLIENTE não aparece: mostrá-lo seria expor justamente o que ele
-  // pediu para tirar do ar. A régua mora em `lib/messaging/apagada.ts`.
+  // sumir com ela deixaria a resposta seguinte respondendo ao nada —, mas o …
   const apagada = Boolean(message.revoked_at);
   const textoApagadoVisivel = apagada && textoDaApagadaApareceNaInbox(message.direction);
   const ocultaNoCrm = Boolean(message.metadata?.crm_hidden_at);
@@ -327,8 +288,7 @@ export function MessageBubble({
   const podeEncaminhar = Boolean(onEncaminhar) && !apagada;
   const podeReagir = Boolean(onReagir) && !apagada && !ocultaNoCrm;
   // Baixar vale para toda mídia que a tela mostra (foto, vídeo, áudio, documento,
-  // figurinha). Não para a apagada nem para a oculta: o conteúdo saiu de cena de
-  // propósito, e o menu não deve ser o atalho de volta a ele.
+  // figurinha). Não para a apagada nem para a oculta:
   const podeBaixar = hasMedia && !apagada && !ocultaNoCrm;
   const temMenu = Boolean(onResponder || podeEncaminhar || podeBaixar || (podeEditar && onEditar) || podeApagar || podeOcultar || podeReagir);
   const cartaoDeDocumentoVisivel = hasMedia && message.type === "document"
@@ -337,17 +297,11 @@ export function MessageBubble({
     ? reenvioDaMensagem(message, { userId: viewerUserId, podeReenviarDeOutros, agora })
     : "nenhum";
   // PULO DA AGENDA (#3848): o fluxo escolheu não enviar porque o contato tem
-  // compromisso marcado. A linha do banco carrega `failed` + o código do pulo
-  // (é o par que já identifica o caso — ver lib/inbox/pulo-da-agenda.ts), e é
-  // aqui que os dois desfechos se separam na tela: falha de verdade continua
-  // com "Falhou" e com o botão; pulo ganha selo próprio e NÃO oferece reenvio
-  // (a regra é `reenvioDaMensagem`, a mesma da rota — acrescentar um botão aqui
-  // seria oferecer um toque que o servidor recusa).
+  // compromisso marcado.
   const pulo = puloDaAgendaDaMensagem(message);
   const puloHref = pulo ? hrefDoCompromisso(pulo) : null;
   // O motivo medido pela guarda muda a frase: horário no futuro, atendimento
-  // acontecendo agora e presença sem confirmação são coisas diferentes para
-  // quem lê o fio.
+  // acontecendo agora e presença sem confirmação são coisas diferentes para …
   const fraseDoPulo =
     pulo?.motivo === "em_atendimento"
       ? t("The contact is on the calendar right now — the flow is set not to send when that happens.")
@@ -364,24 +318,11 @@ export function MessageBubble({
   const showCitationButton =
     isOutbound && aiGenerated && (debugCitations ?? false);
   // De quem saiu esta linha. `external_device` é a resposta pelo CELULAR — o
-  // operador atendeu pelo WhatsApp do telefone, fora do CRM, e o ingest carimba
-  // aqui. Antes isto voltava null para tudo que não fosse IA, e a bolha ficava
-  // sem nome: o dono lia a conversa como se tudo tivesse sido digitado no CRM.
-  // Os rótulos passam por t() no render (ver dicionario.ts para o espanhol).
-  //
-  // `'automation'` é a categoria de quem não é pessoa nem IA: regra de
-  // automação, texto fixo do follow-up e lembrete de agenda (#652, decidida pelo
-  // mantenedor em 16/09). Enquanto ninguém gravava o valor, um ramo aqui seria
-  // controle decorativo — a tela oferecendo uma distinção que o motor não fazia.
-  // O carimbo vive em `origemDaMensagem` (`app/api/v1/messages/_handler.ts`) e o
-  // par é vigiado nas duas direções por tests/unit/rotulo-de-origem-tem-emissor.
+  // operador atendeu pelo WhatsApp do telefone, fora do CRM, e o ingest carimba …
   const senderLabel = (() => {
     if (!isOutbound) return null;
     // #1613: a autoria "em nome de" sobe a MESA. Quem apertou foi o token, mas
-    // quem decidiu foi uma pessoa no outro sistema — sem este ramo a conversa
-    // leria "Sistema" e perderia quem mandou. Os nomes vêm GRAVADOS na própria
-    // linha (`metadata.sent_on_behalf`, escrito pelo handler), porque o balão
-    // não faz join: o que não está na linha não aparece em lugar nenhum.
+    // quem decidiu foi uma pessoa no outro sistema — sem este ramo a conversa …
     const emNomeDe = message.sent_on_behalf_of_user_id
       ? (message.metadata?.sent_on_behalf as
           | { user_name?: string | null; token_name?: string | null }
@@ -389,42 +330,28 @@ export function MessageBubble({
       : undefined;
     if (emNomeDe) {
       const nome = emNomeDe.user_name?.trim() || t("Agent");
-      // "Fulano · via {token}": só a palavra "via" passa por `t()`; os nomes
-      // são dado do operador e saem como cadastrados — traduzir nome próprio é
-      // o mesmo erro de #1046.
+      // "Fulano · via {token}": só a palavra "via" passa por `t()`;
       return emNomeDe.token_name ? `${nome} · ${t("via")} ${emNomeDe.token_name}` : nome;
     }
     if (message.sent_via === "ai") {
       // #3649: o nome do agente vem GRAVADO na linha, como o de `sent_on_behalf`.
-      // Só `ai_actor_name`: é o campo que o handler grava DEPOIS de
-      // `input.metadata`, então o cliente não o forja; outro apelido em
-      // `metadata` seria entrada do cliente. Sem nome (linha antiga), "IA".
-      // "IA" passa por `t()`; o nome do agente sai como cadastrado (#1046).
+      // Só `ai_actor_name`:
       const gravado = message.metadata?.ai_actor_name;
       const nome = typeof gravado === "string" ? gravado.trim() : "";
       return nome ? `${t("AI")} · ${nome}` : "AI";
     }
     // A REGRA falou, e não a IA: texto fixo de automação, follow-up ou lembrete
-    // de agenda (#652). O ramo passou a existir porque o valor passou a ser
-    // gravado — antes dele, um rótulo aqui seria promessa sem dado atrás.
+    // de agenda (#652).
     if (message.sent_via === "automation") return "Automation";
     // A integração falou, a IA não. Sem este ramo a bolha omite a autoria e o
-    // dono lê a conversa como se tudo tivesse saído do CRM — que é o defeito do
-    // #866 visto de dentro da tela.
+    // dono lê a conversa como se tudo tivesse saído do CRM — que é o defeito do …
     if (message.sent_via === "system") return "System";
     if (message.sent_via === "external_device") return "Mobile";
     if (message.sent_via === "user" || message.sent_via === "crm") {
-      // "Você" exige as DUAS pontas: saber quem lê e saber quem enviou. Falta
-      // qualquer uma, o rótulo cai para "Atendente" — que continua dizendo o
-      // que `sent_via` de fato garante (um humano, pelo CRM) sem afirmar uma
-      // identidade que o dado não sustenta.
+      // "Você" exige as DUAS pontas: saber quem lê e saber quem enviou.
       if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "You";
       // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
-      // é quem tem service role), o balão diz QUAL pessoa da equipe falou —
-      // "Atendente · Andreia", no mesmo formato de "IA · Clara". Sem nome
-      // (linha antiga, lookup caído, self-host sem service role), "Atendente":
-      // o id continua sendo a verdade, o nome é a cortesia. O nome NUNCA é
-      // lido de `metadata` — ali é entrada do cliente, como no #3649.
+      // é quem tem service role), o balão diz QUAL pessoa da equipe falou …
       const nome = message.sent_by_user_id
         ? primeiroNomeDeQuemEnviou(message.sent_by_user_name)
         : null;
@@ -433,33 +360,16 @@ export function MessageBubble({
     return null;
   })();
   // QUEM MANDOU, num grupo. Só faz sentido em mensagem RECEBIDA: uma mensagem
-  // que ESTE CRM enviou não tem remetente a descobrir, é sempre o atendente (ou
-  // a IA) — e `senderLabel`, acima, já diz quem foi. A leitura do dado bruto é
-  // `lerRemetenteDeGrupo` (Task 2): este componente não conhece o formato de
-  // `metadata.group_sender`, só o resultado já validado.
+  // que ESTE CRM enviou não tem remetente a descobrir, é sempre o atendente (ou …
   const remetente = !isOutbound ? lerRemetenteDeGrupo(message.metadata) : null;
   // #3566 — AS MENÇÕES do grupo. Em grupo o WhatsApp escreve `@<lid>` no texto,
-  // e `metadata.mentions` guarda quem é cada identificador. O corpo GRAVADO
-  // continua cru (é o dado do provedor, auditável); a troca acontece aqui, por
-  // ocorrência e pelo PRÓPRIO lid — menção repetida resolve cada uma pelo seu, e
-  // dois contatos chamados "João" não trocam de lugar. Sem menção conhecida, o
-  // texto sai idêntico (o número que já estava lá é a informação disponível).
+  // e `metadata.mentions` guarda quem é cada identificador.
   const mencoes = lerMencoesDeGrupo(message.metadata);
   const corpo = textoComMencoesResolvidas(message.body, mencoes) ?? "";
   // O anúncio que gerou ESTA mensagem (a ingestão grava em `metadata.anuncio`
-  // a mensagem nascida de um clique). Só na recebida: é o cliente que chega
-  // pelo anúncio, como o WhatsApp mostra no celular.
+  // a mensagem nascida de um clique). Só na recebida:
   const anuncio = !isOutbound ? lerAnuncioDaMensagem(message.metadata?.anuncio) : null;
-  /**
-   * #4575 — QUEM É A CITADA, mesmo quando ela não está carregada.
-   *
-   * O `citada` vem resolvido pela lista que já está na tela. Quando a original
-   * é antiga e ficou fora da página carregada, ele vem nulo — e o fio, até
-   * aqui, simplesmente desaparecia. Era o defeito registrado na issue: some o
-   * trecho E o gesto. Com o id do vínculo (`reply_to_message_id`, que a linha
-   * sempre traz) o bloco continua desenhado com um rótulo genérico, e o clique
-   * pede ao `ChatThread` que carregue o histórico até ela.
-   */
+  /** #4575 — QUEM É A CITADA, mesmo quando ela não está carregada. */
   const idDaCitada = citada?.id ?? message.reply_to_message_id ?? null;
 
   async function reenviar(confirmado: boolean) {
@@ -490,8 +400,7 @@ export function MessageBubble({
     <div
       data-search-match={searchMatch || undefined}
       // #4575 — a identidade da mensagem no DOM. É por este atributo que o
-      // clique na citação acha o alvo (o `id` do banco é uuid: nenhum
-      // caractere precisa de escape em seletor de atributo entre aspas).
+      // clique na citação acha o alvo (o `id` do banco é uuid:
       data-message-id={message.id}
       data-destacada={destacada || undefined}
       className={cn(
@@ -501,9 +410,7 @@ export function MessageBubble({
     >
       <div
         // Identidade, não aparência. O e2e de citação contava bolhas por
-        // `[class*='rounded-2xl']`, e qualquer componente novo com a mesma
-        // classe utilitária entrava na conta — foi assim que o painel flutuante
-        // fez a spec achar que havia mensagem onde não havia (issue #1318).
+        // `[class*='rounded-2xl']`, e qualquer componente novo com a mesma …
         data-testid="message-bubble"
         className={cn(
           "relative max-w-[75%] min-w-0 text-sm",
@@ -522,18 +429,13 @@ export function MessageBubble({
           // O pulo da agenda não é falha: o selo diz isso, e a moldura de erro
           // diria o contrário (#3850).
           isFailed && !pulo && "border border-destructive",
-          // Apagada sai das cores da DIREÇÃO e vai para o CINZA: a diferença
-          // entre o que foi apagado e o que está vivo tem de ser vista de
-          // relance, e o fundo é justamente o que diz de quem é a mensagem —
-          // trocá-lo é o ponto.
+          // Apagada sai das cores da DIREÇÃO e vai para o CINZA:
           apagada && "bg-muted/60 text-muted-foreground ring-1 ring-border",
           // A marca da busca é ANEL, não cor de fundo: o fundo já diz de quem é
           // a mensagem, e trocá-lo apagaria essa leitura justo na bolha achada.
           searchMatch && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
           // #4575 — o "achei" do clique na citação: o MESMO desenho do achado
-          // da busca, em cor de destaque e passageiro (quem liga e desliga é o
-          // ChatThread). Sem ele o fio rola até a original e ninguém sabe qual
-          // bolha era.
+          // da busca, em cor de destaque e passageiro (quem liga e desliga é o …
           destacada && "ring-2 ring-primary ring-offset-2 ring-offset-background",
           // Espaço para a marca de reação, que fica metade para fora do balão.
           Boolean(reacoes?.length) && "mb-3",
@@ -675,9 +577,7 @@ export function MessageBubble({
                 ? resolveSharedContact(citada)?.name || t("Contact")
                 : citada.body?.trim()
                 ? // Link dentro do <button> da citação é HTML inválido (controle
-                  // interativo aninhado): o clique no endereço também dispararia
-                  // o "ir para a original". Quando a citação é botão, o endereço
-                  // sai como texto; quando não há para onde ir, continua link (#4582).
+                // interativo aninhado):
                   onIrParaCitada
                   ? citada.body.trim()
                   : <TextoComLinks texto={citada.body.trim()} />
@@ -820,16 +720,13 @@ export function MessageBubble({
           className={cn(
             "mt-1 flex items-center justify-end gap-1 text-[10px]",
             // O carimbo acompanha o FUNDO: numa bolha apagada (cinza) o
-            // `primary-foreground` do envio sumiria — hora e check invisíveis
-            // numa bolha que existe justamente para deixar registro.
+            // `primary-foreground` do envio sumiria — hora e check invisíveis …
             apagada || !isOutbound ? "text-muted-foreground" : "text-primary-foreground",
           )}
         >
           {editada && (
             // Ao lado da hora, não no corpo: o texto mostrado JÁ é o novo, e o
-            // que falta é avisar que ele mudou. Sem isso, um combinado de preço
-            // ou endereço é lido como se sempre tivesse dito aquilo — e a
-            // divergência só aparece quando alguém cobra o que não foi.
+            // que falta é avisar que ele mudou.
             <span title={t("The author edited this message")}>{t("edited")}</span>
           )}
           <span>{time}</span>
@@ -842,8 +739,7 @@ export function MessageBubble({
             saiSozinha={SAI_SOZINHA_QUANDO_VOLTAR.has(message.sent_via)} t={t} />}
           {isFailed && !pulo && (
             // Provider local: o painel do inbox não tem TooltipProvider ancestral e
-            // este Tooltip só monta em mensagem failed — sem o provider, abrir uma
-            // conversa com falha de envio derrubava o painel inteiro (error boundary).
+            // este Tooltip só monta em mensagem failed — sem o provider, abrir uma …
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -876,10 +772,7 @@ export function MessageBubble({
             {isFailed && !pulo && <p data-testid="motivo-da-falha" className="text-xs leading-snug">{motivoDaFalha}</p>}
             {pulo && (
               // O pulo não tem botão de reenvio: quem decidiu não enviar foi a
-              // escolha do fluxo, e insistir por aqui a furaria em silêncio. A
-              // ação é abrir o compromisso que barrou; mandar assim mesmo é
-              // mudar a escolha do fluxo ou escrever pelo campo de resposta —
-              // a tela diz isso, em vez de esconder a saída.
+              // escolha do fluxo, e insistir por aqui a furaria em silêncio.
               <div data-testid="pulo-da-agenda" className="space-y-1">
                 <p className="text-xs leading-snug">{fraseDoPulo}</p>
                 {pulo.titulo && (

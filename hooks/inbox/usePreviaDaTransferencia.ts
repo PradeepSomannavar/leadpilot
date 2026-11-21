@@ -20,15 +20,7 @@ export interface NegocioDaTransferencia {
 
 /**
  * A PRÉVIA da transferência, para o destino escolhido: por qual número a
- * conversa continua (#3642, doc 237, escolha 2-A) e o que acontece com o
- * negócio aberto do contato (#4312). `numero: null` = a conversa fica no número
- * em que está; `negocio: null` = o contato não tem exatamente um negócio aberto,
- * e não há o que avisar.
- *
- * UMA requisição para as duas respostas: a rota consulta as duas funções que a
- * transferência aplica (`fn_numero_da_transferencia` e
- * `fn_previa_do_negocio_na_transferencia`), então o aviso nunca diz uma coisa
- * enquanto a troca grava outra.
+ * conversa continua (#3642, doc 237, escolha 2-A) e o que acontece com o …
  */
 export interface PreviaDaTransferencia {
   numero: NumeroDaTransferencia | null;

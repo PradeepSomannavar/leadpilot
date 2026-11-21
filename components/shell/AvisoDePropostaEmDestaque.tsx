@@ -14,30 +14,7 @@ const KIND_PROPOSTA_PRONTA = "proposta_pronta_para_revisao";
 
 /**
  * C6 — aviso de proposta que se vê. Quando nasce um
- * `proposta_pronta_para_revisao` com o CRM aberto, um cartão fixo aparece no
- * canto inferior direito. A primeira carga só REGISTRA os ids — sem ela, todo
- * aviso antigo gritaria a cada F5. Mesmo gate de permissão do `AlertsBell`.
- *
- * ⚠️ O CARTÃO É A NOTIFICAÇÃO; o som e o celular são o PLUS, e moram no sino.
- * O som da organização toca por `useSonsDaCentral` (a regra de quais avisos
- * pedem gente é uma só, em `lib/notifications/sons-da-org.ts`) e o push chega
- * pelo `pushDoAvisoDaCentral`. Um sinal próprio aqui tocaria duas vezes para o
- * mesmo aviso, com um som que a organização não escolheu.
- *
- * ⚠️ O CARTÃO VIVE NUM PORTAL, E PORQUE ESTE COMPONENTE ESTÁ NO MEIO DELE.
- * Ele é montado dentro do `<header>` do `TopBar`, e o header tem
- * `backdrop-blur`: filtro, blur, transform, perspective, contain e
- * `will-change` criam BLOCO CONTAINING para os filhos, e a partir daí o
- * `position: fixed` do cartão passou a se posicionar em relação ao HEADER, não
- * à tela. Medido: o balão nascia colado no topo, cortado atrás da barra, e o
- * clique em "Dispensar" caía fora do que a pessoa via — o botão estava no
- * lugar, só não onde o olho estava. Nenhuma classe do cartão resolvia: o
- * problema era a ÁRVORE, e a árvore só se resolve tirando o cartão dela
- * (`createPortal` para `document.body`), como já faz o
- * `OrganizationTransitionProvider`.
- *
- * O portal só é criado DEPOIS de montado no cliente: `document.body` não
- * existe no servidor, e um `createPortal` no SSR derruba a página inteira.
+ * `proposta_pronta_para_revisao` com o CRM aberto, um cartão fixo aparece no …
  */
 export function AvisoDePropostaEmDestaque() {
   const { user, activeOrg } = useAuth();
@@ -57,12 +34,7 @@ function AvisoVisivel() {
   const { data } = useAgentInbox("open");
   /**
    * O cartão nasce já na viewport (canto inferior direito) e o `<Link>` do App
-   * Router prefetchava o destino dele na montagem — mais um render RSC completo
-   * por tela, ao lado do sino. O pedido passa a sair no ponteiro/foco do link,
-   * que é o único gesto que leva alguém para lá (#3170).
-   *
-   * O que NÃO muda: o cartão continua aparecendo sozinho quando o polling traz
-   * uma proposta nova — quem grita é a lista, não o prefetch.
+   * Router prefetchava o destino dele na montagem — mais um render RSC completo …
    */
   const intencao = usePrefetchPorIntencao();
   const vistos = useRef<Set<string> | null>(null);
@@ -78,8 +50,7 @@ function AvisoVisivel() {
 
   useEffect(() => {
     // Sem resposta ainda não é "lista vazia": registrar os vistos aqui gravava
-    // um conjunto vazio, e a primeira lista de verdade tinha todo aviso aberto
-    // por novo — o cartão voltava a cada carga de página.
+    // um conjunto vazio, e a primeira lista de verdade tinha todo aviso aberto …
     if (!data) return;
     const itens = data.items;
     if (vistos.current === null) {

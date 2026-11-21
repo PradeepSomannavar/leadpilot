@@ -13,14 +13,7 @@ interface DecidirArgs {
   approvedSeq: number;
 }
 
-/**
- * A decisão humana sobre a próxima ação proposta pelo agente.
- *
- * Manda a IDENTIDADE da proposta que a pessoa leu: se o agente a reescreveu
- * entre o render e o clique, o servidor recusa com 409 em vez de executar a
- * proposta nova em nome de quem autorizou a antiga. Identidade e não texto —
- * a mesma frase escrita de novo é outra proposta.
- */
+/** A decisão humana sobre a próxima ação proposta pelo agente. */
 export function useDecidirProximaAcao(pipelineId: string) {
   const qc = useQueryClient();
   const queryKey = ["board", pipelineId] as const;
@@ -28,8 +21,7 @@ export function useDecidirProximaAcao(pipelineId: string) {
   return useMutation({
     mutationFn: async ({ leadId, decision, approvedSeq }: DecidirArgs) => {
       // Decidir muda o lead (a atividade carimba `last_activity_at`), então é
-      // eco local como qualquer outra mutação — senão o card pulsa na cara de
-      // quem acabou de clicar.
+      // eco local como qualquer outra mutação — senão o card pulsa na cara de …
       marcarEcoLocal(leadId);
       return apiClient.post<{ data: { lead_id: string; decision: string } }>(
         `/api/v1/leads/${leadId}/next-action`,

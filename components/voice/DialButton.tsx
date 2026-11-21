@@ -12,11 +12,7 @@ interface Props {
   hasPhone: boolean;
   /**
    * Renderiza como ITEM DE MENU (#3003) em vez de botão de barra. A decisão de
-   * EXISTIR continua aqui dentro: `configured && paired && hasPhone`, os mesmos
-   * três fatos de sempre. Se o `ConversationHeader` recalculasse isso para
-   * desenhar o item, a regra passaria a viver em dois lugares — e o primeiro a
-   * mudar deixaria o outro mentindo, oferecendo uma ligação que a org não
-   * pareou.
+   * EXISTIR continua aqui dentro:
    */
   comoItemDeMenu?: boolean;
 }
@@ -36,8 +32,7 @@ export function DialButton({ contactId, hasPhone, comoItemDeMenu = false }: Prop
   const rotulo = jaEmLigacao ? t("On a call") : t("Call");
   /**
    * A guia diz o EFEITO (#3003), não o gesto repetido: "Chamar" sozinho não
-   * conta que a chamada sai pelo navegador de quem atende, nem que ela toca o
-   * telefone da FICHA — que pode não ser o número por onde a conversa chegou.
+   * conta que a chamada sai pelo navegador de quem atende, nem que ela toca o …
    */
   const guia = t("Calls this contact's phone from the browser.");
 

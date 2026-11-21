@@ -16,29 +16,7 @@ import { TelefoniaClient } from "./TelefoniaClient";
 import { useT } from "@/hooks/i18n/useT";
 import { rotaDeTemplates } from "@/lib/channels/templates-fonte";
 
-/**
- * Conexões — TODOS os canais em um lugar só.
- *
- * ─── Por que isto existe ────────────────────────────────────────────────────
- * Conectar o número por QR ficava aqui; conectar o número OFICIAL ficava em
- * Configurações; os templates, que só existem por causa do canal oficial, ficavam
- * numa terceira tela. Três lugares para uma coisa só — e o usuário precisava saber
- * de antemão que a resposta para "conectar meu WhatsApp" dependia de QUAL WhatsApp.
- *
- * A pergunta que a tela responde é "por onde meu negócio fala com o cliente". A
- * resposta é uma lista de canais, não um mapa do nosso código: quem instala não
- * sabe (nem deve saber) que um passa por QR e o outro por credencial da Meta.
- *
- * Templates entram como sub-aba do canal oficial, e não como item de topo, porque
- * eles NÃO existem fora dele: num canal por QR não há template a aprovar. Promovê-los
- * a item de primeiro nível sugeriria uma escolha que não existe.
- *
- * ─── A aba vive na URL ──────────────────────────────────────────────────────
- * `?aba=` e `?sub=` em vez de estado só em memória: as rotas antigas
- * (`/app/settings/canal-oficial`, `/app/settings/templates`) redirecionam para cá
- * apontando a aba certa, e um link colado no chat abre onde deveria. Aba que só
- * existe em `useState` transforma todo link salvo em "abre e procura de novo".
- */
+/** Conexões — TODOS os canais em um lugar só. */
 export function ConexoesShell({
   wahaConfigured,
   wacallsConfigured,
@@ -49,9 +27,7 @@ export function ConexoesShell({
   wacallsConfigured: boolean;
   /**
    * O canal parceiro que espelha a Cloud API (recorte do #1130) é OPCIONAL DA
-   * INSTALAÇÃO e nasce desligado (decisão do dono, doc 54). `null` = a
-   * instalação não o liga, e a aba nem é montada — nem por `?aba=` na URL.
-   * O rótulo vem do servidor porque a tela não pode nomear provider.
+   * INSTALAÇÃO e nasce desligado (decisão do dono, doc 54).
    */
   graphParceiro?: { label: string } | null;
   /**

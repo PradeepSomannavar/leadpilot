@@ -7,14 +7,7 @@ import { ChatCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import type { ChannelSummary } from "@/hooks/inbox/useConversationsRealtime";
 
-/**
- * O logo da rede na lista de conversas e no cabeçalho.
- *
- * A tabela de cores e ícones NÃO mora mais aqui: ela é `marcaDoCanal`
- * (`lib/channels/marca-do-canal.ts`), a mesma que o aviso de mensagem nova usa —
- * uma rede, uma identidade (#4094). A cor vem de token do tema, então claro e
- * escuro continuam legíveis sem par de classes por canal.
- */
+/** O logo da rede na lista de conversas e no cabeçalho. */
 export function ChannelLogo({ channel, size = 18, className }: {
   channel?: ChannelSummary | null;
   size?: number;

@@ -13,8 +13,7 @@ import { formatCents } from "@/lib/money";
 
 /**
  * As frases em português são as CHAVES do dicionário — a mesma convenção do
- * resto da casa (`lib/i18n/dicionario.ts`). Passar por `t()` na hora de exibir é
- * o que separa "acrescentei um idioma" de "mudei a tela de quem já usava".
+ * resto da casa (`lib/i18n/dicionario.ts`).
  */
 const MENSAGENS: Record<string, string> = {
   validation_error: "Enter a company name with 2 to 120 characters.",
@@ -26,9 +25,7 @@ const MENSAGENS: Record<string, string> = {
   provision_failed:
     "Couldn't finish setting up the organization right now. Try again or contact the installation's admin.",
   // Diz a verdade sobre o que aconteceu. Antes, quem tinha o acesso revogado
-  // recebia a frase de `invite_pending` — por acaso, porque o convite ainda
-  // estava no `user_metadata` — e ia procurar um link de convite que não
-  // resolveria nada.
+  // recebia a frase de `invite_pending` — por acaso, porque o convite ainda …
   access_revoked:
     "Your access to this organization has been removed. Talk to whoever administers the company — creating a new organization won't restore access.",
   pedido_recusado:
@@ -38,11 +35,7 @@ const MENSAGENS: Record<string, string> = {
 
 /**
  * `nomeSugerido` é o nome de empresa que a pessoa digitou no CADASTRO e que
- * viajou até aqui pelo `user_metadata` — o mesmo canal que `/auth/confirm` usa
- * para provisionar. Ele só semeia o campo: quem valida continua sendo o Zod da
- * action, e a pessoa pode trocar antes de enviar. Sem isto, quem cai na
- * recuperação precisa digitar de novo um dado que o sistema já tem, no momento
- * em que ela está mais propensa a desistir.
+ * viajou até aqui pelo `user_metadata` — o mesmo canal que `/auth/confirm` usa …
  */
 export function RecoverOrganizationForm({
   nomeSugerido,

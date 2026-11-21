@@ -1,43 +1,5 @@
 "use client";
-/**
- * MergeDialog — juntar contatos duplicados, pela tela.
- *
- * Este arquivo era andaime morto: ele lia `merge_queue` (uma tabela que nunca
- * teve produtor), o botão de ação nascia `disabled` e o texto mandava o operador
- * "mesclar via SQL". Ninguém o importava. Agora ele é a porta do recurso: lê
- * `GET /api/v1/contacts/duplicates` e chama `POST /api/v1/contacts/merge`.
- *
- * ─── Por que a escolha do principal é EXPLÍCITA ─────────────────────────────
- * A fusão não tem desfazer. O produto SUGERE um vencedor (`principal_sugerido`
- * — o de atividade mais recente), mas quem decide é quem opera, com o rádio na
- * frente e os dois cadastros lado a lado. Aplicar a sugestão sozinha economiza
- * um clique e cobra o preço de um cadastro errado que ninguém volta atrás.
- *
- * ─── E por que o "Juntar" pergunta antes ────────────────────────────────────
- * Este botão chamava a API DIRETO. Medido pela tela em 2026-09-04: um clique
- * disparava `POST /contacts/merge` em 253 ms, sem nenhum passo intermediário —
- * a única ação sem desfazer do produto era também a única sem porteiro. A
- * EXCLUSÃO de um contato, que é a ação menos grave das duas (some com um
- * cadastro; a fusão reescreve o histórico de dois), já abria um `AlertDialog`
- * em `ContactsTable`. O aviso de irreversibilidade que já existia aqui é
- * parágrafo de leitura: ele informa, mas não intercepta o clique errado — e o
- * rádio fica a poucos pixels do botão, então errar o alvo é barato.
- *
- * A confirmação NOMEIA quem fica e quem é absorvido, em vez de perguntar "tem
- * certeza?": o erro que ela precisa pegar não é "cliquei sem querer", é
- * "escolhi o vencedor errado", e para esse erro só o nome na frente serve.
- *
- * ─── Parecidos (spec 31, PR A) ──────────────────────────────────────────────
- * Par que só tem NOME parecido não é prova de pessoa repetida: pode ser uma
- * empresa com nome semelhante. Por isso sai dos grupos fortes (telefone, e-mail)
- * e vai para a seção "Parecidos — confira", com os dados lado a lado. Juntar e
- * "Não são a mesma empresa" são de gestor; quem não é gestor só lê.
- *
- * ─── Vocabulário ───────────────────────────────────────────────────────────
- * Nada aqui conhece nicho. "Contato" é contato em e-commerce, clínica,
- * imobiliária e infoproduto; o `vocabulary` do funil renomeia lead/deal, não
- * pessoa.
- */
+/** MergeDialog — juntar contatos duplicados, pela tela. */
 import { useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
@@ -189,8 +151,7 @@ function GrupoDeDuplicados({
 
 /**
  * Um par de nome parecido: a comparação lado a lado, e, para gestor, as duas
- * saídas — juntar (mesma confirmação nomeada do grupo forte) ou dizer que não
- * são a mesma empresa.
+ * saídas — juntar (mesma confirmação nomeada do grupo forte) ou dizer que não …
  */
 function GrupoParecido({
   grupo,

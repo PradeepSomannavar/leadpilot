@@ -9,23 +9,7 @@ interface Props {
   lead: Pick<Lead, "contact_phone" | "contact_email" | "contact_links">;
 }
 
-/**
- * Telefone, e-mail e links do CONTATO, no card do funil.
- *
- * Some por inteiro quando não há nada a mostrar (negócio sem contato é estado
- * normal) — mesma regra do `ConversaSlot`: o card não reserva altura para o que
- * não existe.
- *
- * Cada link é um `<a>` com `stopPropagation`: o card inteiro abre o dossiê ao
- * clique, e abrir o Instagram de alguém não pode abrir o dossiê por cima. O
- * arrasto não é afetado — o dnd não inicia gesto a partir de elemento
- * interativo.
- *
- * O `href` já chega validado do servidor (`linksParaExibir`), e mesmo assim só
- * se renderiza o que começa com http(s): um card que recebesse um valor
- * estranho por outro caminho (evento em tempo real, cache antigo) não vira
- * `javascript:` clicável.
- */
+/** Telefone, e-mail e links do CONTATO, no card do funil. */
 export function ContatoNoCard({ lead }: Props) {
   const t = useT();
   const telefone = lead.contact_phone;

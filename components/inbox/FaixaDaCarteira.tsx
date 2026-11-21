@@ -12,26 +12,7 @@ interface Props {
   quemAtendeId: string | null | undefined;
 }
 
-/**
- * FAIXA EM CIMA DO CHAT: "este cliente pertence à carteira de A" (#2591, regra 2).
- *
- * ─── O que ela responde, e por que ANTES de digitar ─────────────────────────
- *
- * O atendente precisa saber de quem é o cliente ANTES de prometer algo — é o que
- * a issue mede: o cliente do vendedor A escreve no número de B, B atende sem
- * saber, e o negócio novo nasce no nome de B. A faixa põe essa informação na
- * linha de visão de quem vai responder, não num painel que é preciso abrir.
- *
- * ─── Quando ela NÃO aparece (e cada ausência tem motivo) ────────────────────
- *
- *   sem dono gravar       → não há carteira de ninguém (regra 1: nada muda).
- *   dono não conta        → quem saiu da equipe ou só lê não é dono (regra 5):
- *                           avisar aqui prometeria a carteira de quem não tem.
- *   dono é quem atende    → o próprio dono atendendo não precisa de aviso.
- *
- * Só `outro_dono` vira faixa — a decisão é de `lib/carteira/tela.ts`, não deste
- * JSX, para a faixa e o cartão da ficha nunca divergirem sobre o mesmo contato.
- */
+/** FAIXA EM CIMA DO CHAT: "este cliente pertence à carteira de A" (#2591, regra 2). */
 export function FaixaDaCarteira({ contactId, quemAtendeId }: Props) {
   const t = useT();
   const carteira = useCarteiraDoContato(contactId, true);

@@ -1,38 +1,5 @@
 "use client";
-/**
- * O seletor de canal de SAÍDA ao iniciar uma conversa nova (issue #2382).
- *
- * ─── O que ele responde, e o que ele NÃO faz ────────────────────────────────
- * Em uma org com mais de um número (o canal oficial e o servido por QR Code, o
- * número de Peças e o de Vendas, o do Centro Automotivo e o do Comercial), o
- * operador decide POR QUAL número a conversa nasce. A escolha vai para o corpo
- * de `POST /conversations/open-with-contact` como `channel_session_id` — a rota
- * já aceitava esse campo, então nada do lado do servidor muda: a conversa nasce
- * amarrada à sessão escolhida (`conversa` é o thread com aquele contato naquele
- * número, índice único por org, contato e sessão) e os envios seguintes resolvem
- * o canal pela própria conversa (`channelSessionId: c.channel_session_id`), que
- * é o critério "os envios posteriores continuam usando o mesmo canal".
- *
- * ─── Quando NÃO abre ────────────────────────────────────────────────────────
- * Um único canal elegível: segue direto, já com aquele canal gravado. Zero
- * elegíveis (só canal caído/desativado, ou a lista ainda não carregou): segue
- * direto sem escolha, e o servidor decide como sempre decidiu. Um seletor que
- * trava o atendimento piora o defeito que veio corrigir.
- *
- * ─── Quem decide o que aparece ──────────────────────────────────────────────
- * `candidatosParaConversaNova` / `elegiveisParaConversaNova`, em
- * `lib/channels/conversa-nova.ts`. Aqui só a intenção do operador: quem está
- * fora do ar aparece com o estado e desmarcado (com o POR QUÊ visível), quem
- * está desativado nem aparece.
- *
- * ─── Lista é assíncrona, e o erro não pode travar ───────────────────────────
- * `useChannelSessions` é a MESMA fonte do seletor do inbox e da Central de
- * Conexões (rota que já exclui arquivado, voz e traz `metadata.disabled`).
- * Se a consulta falhar ou ainda estiver carregando, `data` vem `undefined`, as
- * peneiras devolvem lista vazia e o fluxo segue direto — a alternativa seria
- * deixar o botão "Iniciar conversa" sem resposta por causa de um problema de
- * leitura que não impede abrir a conversa.
- */
+/** O seletor de canal de SAÍDA ao iniciar uma conversa nova (issue #2382). */
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -82,10 +49,6 @@ interface PropsDoSeletor {
 /**
  * Uma opção por linha: nome amigável, número, tipo/provedor e estado — os
  * quatro que a issue #2382 pede ver "para cada opção".
- *
- * O `<label>` envolvendo o rádio é o que dá o nome acessível inteiro ("Peças
- * +5517999990000 Meta Cloud API Conectado") a quem usa leitor de tela; um
- * `aria-label` repetindo a frase seria a segunda fonte que diverge da primeira.
  */
 function OpcaoDeCanal({
   canal,
@@ -139,8 +102,7 @@ function OpcaoDeCanal({
 
 /**
  * O diálogo. Só é montado quando há escolha pendente, então a seleção nasce
- * preenchida com o primeiro canal elegível — "cancelar" não tem como deixar o
- * fluxo sem destino.
+ * preenchida com o primeiro canal elegível — "cancelar" não tem como deixar o …
  */
 export function SeletorDeCanalParaConversa({
   candidatos,
@@ -199,10 +161,6 @@ export function SeletorDeCanalParaConversa({
 /**
  * O fluxo completo: decidir se há escolha, abrir a conversa pelo canal certo e
  * devolver o diálogo pronto para renderizar.
- *
- * `aoAbrir` é de quem chama porque o que acontece DEPOIS muda por tela — a
- * tabela de contatos invalida `["contacts"]` e navega; o card do funil
- * invalida `["board"]`. O POST, o erro e a escolha do canal são os mesmos.
  */
 export function useConversaNovaComEscolhaDeCanal(opts: {
   aoAbrir: (conversationId: string) => Promise<void> | void;
@@ -214,16 +172,7 @@ export function useConversaNovaComEscolhaDeCanal(opts: {
 
   const candidatos = candidatosParaConversaNova(canais.data);
 
-  /**
-   * A lista, garantida na hora de DECIDIR.
-   *
-   * Na primeira visita a consulta ainda pode estar carregando; clicar nesse
-   * intervalo abriria a conversa sem perguntar — o defeito que a issue veio
-   * corrigir, disparado pela corrida mais comum de todas. Então espera-se a
-   * leitura uma vez. Se ela falhar, volta `undefined` e o fluxo segue sem
-   * escolha, como sempre seguiu: uma leitura ruim não pode travar o
-   * atendimento.
-   */
+  /** A lista, garantida na hora de DECIDIR. */
   async function listaDeCanais(): Promise<ChannelSession[] | undefined> {
     if (canais.data) return canais.data;
     if (canais.isError) return undefined;

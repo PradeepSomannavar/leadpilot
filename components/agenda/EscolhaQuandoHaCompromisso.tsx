@@ -6,18 +6,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { lerEscolhaNoEnvio, type EscolhaNoEnvio } from "@/lib/agenda/escolha-no-envio";
 
-/**
- * #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?".
- *
- * O componente nasceu dentro do editor de REGRAS (passo que envia) e agora serve
- * às duas superfícies que leem a mesma chave: o `config` do passo de automação e
- * o `followup` publicado do agente. Ele mora em `components/agenda/` porque
- * duplicá-lo daria duas telas que dizem a mesma coisa com palavras que divergem
- * no primeiro ajuste de texto — e a escolha é UMA (`lib/agenda/escolha-no-envio`).
- *
- * A ajuda de cada opção diz o EFEITO, não o nome do campo: quem lê isto é quem
- * descobriu que os parabéns saíram duas semanas atrasados.
- */
+/** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
 export const ESCOLHAS_DA_AGENDA: Array<{
   valor: EscolhaNoEnvio;
   rotulo: string;
@@ -96,7 +85,6 @@ export function EscolhaQuandoHaCompromisso({
 
 /**
  * Reexporta a leitura para quem já importa o componente e precisa do valor
- * tolerante (a chave ausente vale `adiar`): uma importação só, sem dois
- * caminhos para a mesma pergunta.
+ * tolerante (a chave ausente vale `adiar`):
  */
 export { lerEscolhaNoEnvio };

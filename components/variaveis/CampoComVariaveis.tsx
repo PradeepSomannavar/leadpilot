@@ -8,18 +8,7 @@ import { SeletorDeVariavel, type AtalhoDeVariavel } from "@/components/variaveis
 import { PreviaComValores } from "@/components/variaveis/PreviaComValores";
 import type { Resolvedor } from "@/lib/variaveis/catalogo";
 
-/**
- * O CAMPO DE TEXTO COM VARIÁVEIS (#3687) — um só, para as quatro telas.
- *
- * Junta as três peças que antes cada tela reescrevia: o seletor (catálogo), o
- * campo (insere `{{chave}}` na posição do cursor) e a prévia (o que o cliente
- * lê). Nenhuma tela precisa saber que existe um catálogo; passa a FONTE.
- *
- * O cursor é calculado no `selectionStart` de agora, e não no fim do texto: quem
- * clica em "Inserir variável" com o cursor no meio da frase quer o token ali —
- * era o defeito do `insertVar` de cada tela, que cada uma tinha resolvido (ou
- * não) do seu jeito.
- */
+/** O CAMPO DE TEXTO COM VARIÁVEIS (#3687) — um só, para as quatro telas. */
 export function CampoComVariaveis({
   id,
   rotulo,
@@ -48,8 +37,7 @@ export function CampoComVariaveis({
 }) {
   const campoRef = React.useRef<HTMLTextAreaElement>(null);
   // `useId` é HOOK: chamado incondicionalmente, e só o valor é descartado quando
-  // quem chama já passou um `id`. Antes ele morava no `??`, que o React lê como
-  // chamada condicional (React.useId dentro de expressão curto-circuitada).
+  // quem chama já passou um `id`.
   const idGerado = React.useId();
   const idDoCampo = id ?? idGerado;
 

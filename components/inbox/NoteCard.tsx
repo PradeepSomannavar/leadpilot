@@ -15,37 +15,12 @@ import { TextoComLinks } from "@/components/inbox/TextoComLinks";
 import { kindFromMime } from "@/lib/messaging/media/upload-validation";
 import { partesDoCorpo } from "@/lib/notifications/mentions";
 
-/**
- * O anexo da nota interna (#1863, F3).
- *
- * A URL é a da ROTA DA NOTA, não a de mensagem: `/notes/{id}/media` devolve um
- * 302 para signed URL de 60 s no bucket `internal-media`. Um anexo de nota não
- * tem `messages.id`, e servir pela rota de mensagem seria servir pelo caminho
- * que leva ao cliente.
- *
- * O tipo não vem do banco: `conversation_notes` guarda só o mime GRAVADO, e
- * `kindFromMime` é o MESMO corte que decidiu se o upload era aceito — o que
- * renderiza é necessariamente o que passou pela validação. Mime que a função não
- * conhece cai em documento, o fallback que sempre dá para baixar o arquivo.
- *
- * ─── O anexo que o PRAZO apagou (#3756) ──────────────────────────────────────
- *
- * A retenção por idade da 0572 zera os três ponteiros da nota, e até aqui o
- * "sem caminho" era lido como "nota só de texto": o operador lia a nota e não
- * sabia que ali havia um arquivo. A mensagem já tinha o seu aviso desde a 0557;
- * a nota passa a ter o equivalente, no lugar do anexo e no MESMO desenho — o
- * `MediaUnavailable` que a bolha usa (`MessageBubble`, ramo `mediaExpirada`),
- * não um segundo cartão inventado aqui: dois avisos para a mesma política
- * ensinariam dois vocabulários. A marca (`media_expired_at`, com os dias que a
- * política tinha no instante da remoção) é o que distingue os dois casos: sem
- * ela, nota apagada e nota que nunca teve anexo são a mesma coisa.
- */
+/** O anexo da nota interna (#1863, F3). */
 export function NoteMedia({ note }: { note: Note }) {
   const t = useT();
   if (!note.media_storage_path) {
     // O aviso carrega os DIAS, como o da mensagem: "por política" sem o número
-    // é promessa sem medida. Nota marcada por uma versão que não gravava os
-    // dias (ou marca sem valor) cai no texto genérico, nunca em erro.
+    // é promessa sem medida.
     if (!note.media_expired_at) return null; // nota só de texto
     const aviso =
       typeof note.media_retention_days === "number"
@@ -119,11 +94,7 @@ export function NoteCard({ note, onDelete }: Props) {
           </div>
           {onDelete && (
             // Visível por padrão (toque e leitor de tela), escondido SÓ onde
-            // existe hover, revelado pelo hover do grupo e pelo foco do
-            // teclado — o mesmo contrato do botão de opções da mensagem em
-            // `MessageBubble.tsx` (#4562). Antes o `opacity-0` era
-            // incondicional: quem tabulava até aqui pousava num botão
-            // invisível, e no celular ele nunca aparecia.
+            // existe hover, revelado pelo hover do grupo e pelo foco do …
             <button
               type="button"
               onClick={onDelete}

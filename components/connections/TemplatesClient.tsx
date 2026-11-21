@@ -32,12 +32,7 @@ function statusTone(status: string): "default" | "secondary" | "destructive" | "
 
 /**
  * O preview é a peça central desta tela. A Meta **não devolve** valores de exemplo
- * (`example` vem null nos templates reais), então o único jeito de o operador saber
- * o que preencher é ver o texto ao redor do parâmetro.
- *
- * O texto aparece INTEIRO e uma vez só, com todos os `{{n}}` marcados. A versão
- * anterior repetia o corpo a cada slot — cada linha destacava o seu e deixava o
- * vizinho cru, o que é tecnicamente correto e ilegível.
+ * (`example` vem null nos templates reais), então o único jeito de o operador saber …
  */
 function Preview({ preview }: { preview: TemplatePreview }) {
   const t = useT();
@@ -71,15 +66,7 @@ function ehMidia(s: TemplateSlotView): boolean {
   return s.expects === "image" || s.expects === "video" || s.expects === "document";
 }
 
-/**
- * O link da mídia do cabeçalho, salvo NO MODELO e não no disparo.
- *
- * A plataforma exige o link em todo envio de modelo com cabeçalho de mídia — o
- * arquivo enviado na aprovação é só amostra. Até aqui a única porta para salvar
- * era o painel da janela fechada, que só grava DEPOIS de um envio: para deixar o
- * modelo pronto, o operador tinha de disparar para um cliente. Aqui ele salva
- * sem enviar nada, na mesma tela em que sincroniza. Campo vazio esquece o link.
- */
+/** O link da mídia do cabeçalho, salvo NO MODELO e não no disparo. */
 function LinkDaMidia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView }) {
   const t = useT();
   const salvar = useSaveTemplateValues();
@@ -150,13 +137,8 @@ export function TemplatesClient() {
   const sync = useSyncTemplates();
   const qc = useQueryClient();
 
-  // ─── Criar, editar e apagar pela TELA (#3635) ─────────────────────────────
-  //
   // Antes daqui, quem opera o canal oficial direto criava o modelo no Gerenciador
-  // do WhatsApp, esperava a aprovação e voltava para "Sincronizar". O formulário
-  // e o diálogo de apagar são os MESMOS da tela do parceiro: a API é a mesma
-  // (`/{waba}/message_templates`), o que muda é a credencial, e isso é do
-  // servidor — esta tela só manda `acao`.
+  // do WhatsApp, esperava a aprovação e voltava para "Sincronizar".
   const [criando, setCriando] = useState(false);
   const [editando, setEditando] = useState<ModeloEmEdicao | null>(null);
   const [apagando, setApagando] = useState<AlvoDoApagamento | null>(null);
@@ -340,9 +322,7 @@ export function TemplatesClient() {
                     .map((s, i) =>
                       ehMidia(s) ? (
                         // `salvo` na chave: o campo nasce do link salvo e não o
-                        // acompanha depois. Se o link mudar por outra porta (o
-                        // painel da conversa), o refetch remonta o campo em vez
-                        // de deixar o valor velho pronto para ser gravado de volta.
+                        // acompanha depois.
                         <LinkDaMidia
                           key={`m:${s.valueKey}:${tpl.savedValues[s.valueKey] ?? ""}`}
                           tpl={tpl}

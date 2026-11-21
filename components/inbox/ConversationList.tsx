@@ -40,16 +40,14 @@ interface Props {
   onVisibleChange?: (ids: string[]) => void;
   /**
    * Seleção múltipla (#2484, F1). Quando `onAlternarSelecao` vem, cada linha
-   * ganha a caixa de marcação e a lista oferece o "selecionar todas" — sem
-   * ela, a lista é exatamente a que era.
+   * ganha a caixa de marcação e a lista oferece o "selecionar todas" — sem …
    */
   selecionados?: Set<string>;
   onAlternarSelecao?: (id: string) => void;
   onSelecionarTodosVisiveis?: () => void;
   /**
    * Quem a rota `usable-for-rag` aceita (atendente para cima, ou admin de
-   * plataforma fora do suporte). Sem isto a linha mostra o selo e não o
-   * controle: o leitor veria um botão que só devolve 403.
+   * plataforma fora do suporte).
    */
   podeMarcarExemplo?: boolean;
 }
@@ -67,13 +65,7 @@ export function ConversationList({
   podeMarcarExemplo = false,
 }: Props) {
   const t = useT();
-  /**
-   * As conversas com menção pendente (#2372).
-   *
-   * Uma assinatura só para a lista inteira (não um hook por linha): a marca
-   * nasce do listener de notas do AppShell e vale para todas as linhas. Abrir a
-   * conversa é o que a CONSOME — por isso o clique passa por `abrirConversa`.
-   */
+  /** As conversas com menção pendente (#2372). */
   const mencionadas = useConversasComMencao();
   const abrirConversa = useCallback(
     (id: string) => {
@@ -82,20 +74,12 @@ export function ConversationList({
     },
     [onSelect],
   );
-  // Só mostra POR ONDE a conversa entrou quando há mais de um número. Com um
-  // só, o rótulo seria a mesma palavra em toda linha — ruído que ensina o olho
-  // a ignorar a área onde vivem os avisos que importam.
-  //
-  // `?? []` e não `undefined`: enquanto a lista de canais carrega, o certo é
-  // NÃO mostrar. Mostrar e sumir depois é pior que aparecer um instante tarde.
+  // Só mostra POR ONDE a conversa entrou quando há mais de um número.
   const canais = useChannelSessions().data ?? [];
   const maisDeUmCanal = canais.length > 1;
 
   // Fila (G5-03): a lista já vem ordenada por tempo de espera (server), então a
-  // posição é o índice na lista visível. Só mostramos posição/espera nessa visão.
-  // A Fila deixou de mandar `assigned_to=unassigned` (agora pede `comando`), e
-  // sem esta linha a numeração "1º, 2º…" e o tempo de espera sumiriam da única
-  // visão em que servem para alguma coisa — sem erro nenhum, só sumiriam.
+  // posição é o índice na lista visível.
   const isQueue = ehAFila(filters);
   // Uma leitura por lista, compartilhada por todas as linhas (react-query dedupa
   // com o cabeçalho, que faz a mesma pergunta).
@@ -103,39 +87,22 @@ export function ConversationList({
 
   /**
    * O "exemplo para a IA" (#3006) mora AQUI, uma vez por lista — e não em cada
-   * linha. A mutação é a mesma para todas as linhas, e a linha é renderizada
-   * sem `QueryClientProvider` em vários testes do repo: um hook por linha
-   * derrubaria todos com "No QueryClient set". Mesma razão do `automaticoDaOrg`
-   * logo acima.
+   * linha.
    */
   const { alternar: alternarExemplo } = useMarcarComoExemplo();
 
   // Sem filtro de cliente: TODO filtro é parâmetro do schema e roda no banco.
-  // `clientFilter` era o mecanismo que permitia um filtro existir fora do contrato
-  // — e foi por ele que "Não lidos" virou ilha, fora da cerca que vigia os demais.
   const items = useMemo(
     () => (q.data?.pages.flatMap((p) => p.data) ?? []) as ConversationWithContact[],
     [q.data],
   );
 
   // Notify parent of currently-visible IDs (for j/k nav). Must use effect
-  // (not render-time call) — invoking onVisibleChange during render triggers
-  // setState in InboxLayout from inside ConversationList's render phase,
-  // which React 19 forbids.
+  // (not render-time call) — invoking onVisibleChange during render triggers …
 
   /**
    * O badge de atendente só entra quando DISCRIMINA — mesma regra do badge de
-   * canal, e pelo mesmo motivo escrito lá: rótulo que se repete em toda linha
-   * ensina o olho a ignorar a área onde vivem os avisos que importam.
-   *
-   * Medido nas abas: "Fila" pede `comando=aguardando` (nenhuma linha tem dono —
-   * a régua põe quem tem dono em `humano`), "Minhas" filtra `assigned_to=me`
-   * (todas têm o MESMO) e "Automático" pede `comando=automatico` (também sem
-   * dono, pela mesma razão). Sobram "Todas" e "Fechadas" — e mesmo nelas, só
-   * vale se a página realmente tiver mais de um dono distinto.
-   *
-   * O `filters.comando` entrou junto com as abas novas: sem ele, a Fila voltaria
-   * a repetir o mesmo selo de atendente em cada uma das linhas.
+   * canal, e pelo mesmo motivo escrito lá:
    */
   const mostrarAtendente = useMemo(() => {
     if (filters.assigned_to) return false;
@@ -148,9 +115,7 @@ export function ConversationList({
 
   /**
    * O ícone de robô, mesma regra dos dois badges acima: só entra quando
-   * DISCRIMINA. A aba "Automático" pede `comando=["automatico"]` — toda linha
-   * já é robô, e repetir o ícone em cada uma vira ruído. Nas outras abas a
-   * lista é mista (ou pode ser), então o ícone segue dizendo algo.
+   * DISCRIMINA.
    */
   const mostrarAutomatico =
     !(filters.comando?.length === 1 && filters.comando[0] === "automatico");
@@ -161,20 +126,6 @@ export function ConversationList({
   }, [items]);
 
   // O SKELETON É DA PRIMEIRA CARGA (#2366) — nunca do refetch.
-  //
-  // `isLoading` só é verdadeiro sem dado nenhum na tela: o refetch em voo
-  // mantém a resposta anterior, e a troca de chave (quando o automatico-ativo
-  // responde) herda a lista anterior pelo `placeholderData` do hook — só essa
-  // troca: aba ou busca nova é outra lista, e volta ao skeleton. `items.length === 0` declara a regra em palavras — o preço de
-  // reconstruí-la aqui é o defeito inteiro desta issue.
-  //
-  // `isPending`, e não `isLoading` (#2365): a consulta SEGURADA da Fila — a que
-  // espera o fato org-wide antes de sair, para não pedir a mesma lista duas
-  // vezes — está pendente SEM estar buscando, e `isLoading` seria falso ali. A
-  // diferença não é cosmética: com `isLoading`, a espera de ~200ms do fato
-  // caía no vazio por AUSÊNCIA e a tela dizia "Sem conversas por aqui" — caixa
-  // vazia em vez de "está vindo". `isPending` continua falso no refetch (há
-  // dado), então a regra do #2366 segue de pé: sem dado é primeira carga.
   if (q.isPending && items.length === 0) {
     return (
       <div className="space-y-3 p-3">
@@ -186,18 +137,6 @@ export function ConversationList({
   }
 
   // O erro só fala quando NÃO HÁ O QUE PRESERVAR (#2366).
-  //
-  // Um refetch que falha com a lista na tela deixa a lista onde está: trocar
-  // uma tela cheia por "Erro ao carregar conversas" é trocar um problema de
-  // rede por uma caixa de entrada vazia — e o `queryFn` do hook já disparou o
-  // toast com o motivo cru. Sem dado nenhum (primeira carga), o erro continua
-  // sendo tudo o que existe para mostrar, com o botão de tentar de novo.
-  //
-  // E ele DIZ QUAL FOI (#4508): tempo esgotado, servidor fora, sessão caída e
-  // pedido recusado pedem ações diferentes de quem está atendendo. A frase sai
-  // de `textoDaFalhaDaLista`, cuja régua é a mesma da retentativa — antes daqui
-  // todo mundo caía em "Erro ao carregar conversas", e o operador só descobria
-  // que era timeout recarregando a página e perdendo filtro e conversa aberta.
   if (q.isError && q.data === undefined) {
     return (
       <div className="space-y-2 p-4 text-center text-sm text-muted-foreground" role="alert">
@@ -218,8 +157,7 @@ export function ConversationList({
   }
 
   // Vazio por AUSENCIA: a caixa esta mesmo vazia, e o texto pode prometer que
-  // mensagens vao aparecer. Este e o unico caso que ainda sai por `return`
-  // precoce, porque aqui nao ha pagina seguinte a alcancar.
+  // mensagens vao aparecer.
   const filtrosAtivos = filtrosAuxiliaresAtivos(filters);
   if (items.length === 0 && filtrosAtivos.length === 0) {
     return (

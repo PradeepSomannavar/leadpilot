@@ -34,29 +34,7 @@ function rowFromRealtime(payload: unknown): Record<string, unknown> | null {
 }
 
 
-/**
- * ⚠️ POR QUE ESTA LEITURA PASSA PELA ROTA, E NÃO PELO SUPABASE DO BROWSER.
- *
- * Este bloco JÁ FOI um `createClient().from("contacts").select(...)`, e era o
- * defeito da issue #376: o client do browser não enxerga a sessão (o cookie é
- * httpOnly — o mecanismo inteiro está em `lib/supabase/browser.ts`), então o
- * select saía como `anon`, e a RLS de `contacts` filtra por
- * `organization_id`/membro da organização. Anônimo não é membro de nada: a
- * resposta é ZERO LINHAS, sem erro e sem exceção. Como o código só lia `data`,
- * `nomeDoContato(null)` devolvia `null` em silêncio e TODO aviso de mensagem
- * caía no literal "Nova mensagem" — o nome de quem escreveu nunca aparecia.
- *
- * Não é um caso de "faltou checar `error`": não havia erro para checar. Zero
- * linhas é um resultado legítimo da RLS, indistinguível de "contato sem nome"
- * para quem lê só o corpo da resposta. A diferença que conserta isto é QUEM
- * pergunta: a rota `/api/v1/contacts/[id]` autentica no servidor, com a sessão
- * de verdade, e já é o caminho usado pela busca de avatar logo abaixo — que
- * sempre funcionou justamente por isso.
- *
- * A lição vale para o resto do arquivo: no browser, leitura de dado de
- * organização não se faz com o client anônimo. Se um dia isto voltar a ser
- * supabase-js aqui, a regressão é muda.
- */
+/** ⚠️ POR QUE ESTA LEITURA PASSA PELA ROTA, E NÃO PELO SUPABASE DO BROWSER. */
 async function contatoDaRota(contactId: string): Promise<Record<string, unknown> | null> {
   try {
     const r = await fetch(`/api/v1/contacts/${contactId}`, { credentials: "include" });
@@ -113,22 +91,7 @@ async function contactIdFromRow(
 
 /**
  * Esta pessoa deve ser avisada desta mensagem, e o que a bandeja do sistema
- * pode mostrar? A regra de quem recebe é a MESMA do push do servidor —
- * `lib/notifications/destinatarios-da-mensagem.ts` — e o conteúdo segue a
- * opção da empresa para a tela bloqueada; as duas coisas são decididas pela
- * rota, no servidor.
- *
- * Por que não decidir aqui com `GET /conversations/[id]` e o papel ativo: o
- * ramo "sem atendente, mas o contato tem negócio aberto com dono" depende de
- * `crm_leads`, e a RLS esconde de um `agent` (no modo de visibilidade padrão)
- * todo negócio de outro dono. Daqui, "não vejo negócio" e "não há negócio" são
- * a mesma resposta — e o atendente seria avisado justamente do cliente alheio.
- * O cabeçalho da rota tem o argumento inteiro.
- *
- * Só `avisar === false` cala. Rota fora do ar, 403, resposta sem o campo:
- * avisa, como antes da regra existir — um aviso a mais incomoda, um a menos
- * deixa cliente sem resposta. Já o conteúdo, sem resposta válida, fica oculto,
- * e o canal fica `unknown`: o aviso sai com a marca neutra.
+ * pode mostrar? A regra de quem recebe é a MESMA do push do servidor …
  */
 async function decisaoDoAviso(
   conversationId: string | null,
@@ -175,9 +138,7 @@ export function useInboundMessageAlerts(): void {
         tabFocused: tabFocused(),
         tipo: (payload as { tipo?: unknown }).tipo,
         // O acervo importado chega por INSERT nesta tabela igual a mensagem
-        // nova (o push do servidor não sai — 0760 —, este aviso não passa pelo
-        // banco e saía para cada linha antiga). A marca viaja na própria linha:
-        // é a única coisa que distingue passado de agora aqui.
+        // nova (o push do servidor não sai — 0760 —, este aviso não passa pelo …
         metadata: row.metadata,
       })
     ) {

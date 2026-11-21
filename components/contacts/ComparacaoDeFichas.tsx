@@ -2,14 +2,6 @@
 /**
  * ComparacaoDeFichas — as duas fichas lado a lado, linha a linha, para quem vai
  * juntar decidir com os dados na frente (spec 31, PR A).
- *
- * Em tela larga é uma grade de três colunas (rótulo + uma por ficha). Em tela
- * estreita a mesma grade vira uma coluna só, e cada valor leva o nome da ficha
- * na frente: nada rola na horizontal.
- *
- * O "Este fica" é o mesmo rádio do `MergeDialog`. Sem `onEscolherPrincipal` a
- * comparação é só leitura (o caso do gerente que não junta): não há controle
- * que não faça nada.
  */
 import { format, type Locale } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
@@ -41,8 +33,7 @@ interface Linha {
 
 /**
  * Os rótulos de `source` que a tela de contatos já conhece (o filtro de origem).
- * Cada ramo chama `t()` com o LITERAL: chave em variável não é achada pelo guarda
- * de espanhol e sairia em português (`i18n-espanhol-cobre-a-tela`).
+ * Cada ramo chama `t()` com o LITERAL:
  */
 function rotuloDaOrigem(source: string, t: (texto: string) => string): string {
   switch (source) {

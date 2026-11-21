@@ -6,29 +6,7 @@ import { useT } from "@/hooks/i18n/useT";
 
 /**
  * Sticky top banner that signals the user is operating in cross-tenant
- * Platform mode. Persistent visual cue to prevent accidental destructive
- * actions when the operator forgets which surface they're in.
- *
- * ── Por que a troca de tema mora AQUI ────────────────────────────────────────
- *
- * O `AdminShell` tem uma barra de topo nas duas larguras desde que ganhou a
- * busca (⌘K): no celular ela leva o menu, a marca e a busca; no desktop, só a
- * busca. A troca de tema continua nesta tarja, que é o elemento do topo que
- * diz em que superfície a pessoa está — e a catraca
- * `admin-tem-troca-de-tema.test.tsx` vigia que ela siga aqui.
- *
- * ── Por que as cores são token e não `amber-*` ───────────────────────────────
- *
- * A versão anterior usava `bg-amber-100 border-amber-300 text-amber-900`, cru
- * do Tailwind e portanto FIXO: a tarja não acompanhava claro e escuro, e num
- * tema escuro ela virava uma faixa clara gritando no topo. Os tokens de
- * `warning` são os mesmos que o `Badge variant="warning"` usa, e existem nos
- * dois temas com contraste aferido.
- *
- * O `--color-warning-bg` é translúcido (12% em claro, 18% em escuro), e esta
- * tarja é `sticky` — conteúdo rolando por baixo apareceria através dela. Por
- * isso são DOIS elementos: o de fora dá o fundo opaco da página, o de dentro
- * dá o tom de aviso por cima. Sem `backdrop-blur`, que é anti-pattern nº 5.
+ * Platform mode.
  */
 export function PlatformModeBanner() {
   const t = useT();

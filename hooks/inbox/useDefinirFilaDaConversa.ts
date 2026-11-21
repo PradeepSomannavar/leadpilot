@@ -8,16 +8,6 @@ import { apiClient } from "@/lib/api/client";
 /**
  * A FILA DE UMA CONVERSA (#3876) — o consumidor que faltava do
  * `PUT /api/v1/conversations/[id]/sector`.
- *
- * A rota existe desde a 9062 e nenhum componente a chamava: o vínculo
- * conversa → setor só nascia por IA ou automação, nunca pelo gesto humano que o
- * texto dela descreve. Aqui está o gesto.
- *
- * Invalida a LISTA e a conversa aberta porque a mudança de fila não muda só o
- * rótulo: conversa sem dono volta para a distribuição (`redistribuiu`), e o
- * cabeçalho precisa reler o estado depois disso. As contagens por fila
- * (`por_fila`) também entram — o número ao lado da fila de origem cai e o da
- * destino sobe, e um badge que não acompanha é badge que mente.
  */
 export function useDefinirFilaDaConversa() {
   const qc = useQueryClient();

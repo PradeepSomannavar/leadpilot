@@ -32,17 +32,10 @@ interface LoseLeadDialogProps {
   leadId?: string;
   /**
    * Modo LOTE (#2484 F2): recebe o motivo escolhido e quem chamou decide a
-   * escrita — a `leads/bulk` que já sabe decidir o motivo da perda (#917). O
-   * diálogo é o MESMO do card: uma segunda janela de motivo seria a mesma
-   * pergunta com duas respostas possíveis, e o funil passaria a ter duas listas.
+   * escrita — a `leads/bulk` que já sabe decidir o motivo da perda (#917).
    */
   onConfirm?: (lostReason: string) => void | Promise<void>;
-  /**
-   * Modo LOTE: quem chamou informa se a escrita em lote está em voo. Este
-   * diálogo não conhece a mutação de lote (`useBulkAction`) — então não pode
-   * perguntar `isPending` a ela; sem este sinal o botão "Confirmar" ficaria
-   * clicável durante a escrita e um segundo clique dobraria o lote.
-   */
+  /** Modo LOTE: quem chamou informa se a escrita em lote está em voo. */
   submitting?: boolean;
   /** Depois de a perda gravar — para quem mora fora do quadro (ex.: painel da conversa) recarregar o que mostra. */
   onPerdido?: () => void;
@@ -82,33 +75,6 @@ export function LoseLeadDialog({
 
   const textoOutro = otherText.trim();
   // "OUTRO" VAZIO VALE `other` NOS DOIS CASOS — com funil configurado ou sem.
-  //
-  // ⚠️ `other` É CANÔNICO. `fn_validate_lost_reason_required` aceita
-  // `v_canonical ∪ settings.lost_reasons`, e `v_canonical` traz `'other'`
-  // (supabase/baseline.sql, `fn_validate_lost_reason_required`) — o servidor
-  // aceita este valor em QUALQUER funil, configurado ou não. Exigir o detalhe
-  // aqui quando o funil tem motivos cadastrados fazia de "Outro" um beco sem
-  // saída: os únicos textos que passavam eram os que já são rádio na tela ao
-  // lado, ou um código canônico em inglês que ninguém digita. E cadastrar um
-  // motivo novo é admin-only (`app/actions/settings/updatePipelineConfig.ts`),
-  // então um `agent` com uma perda fora da lista não tinha ação correta
-  // nenhuma: ou gravava um motivo errado, ou não fechava o negócio.
-  //
-  // O que CONTINUA recusado antes do clique é o texto digitado fora de
-  // canônico ∪ cadastrado (`outroRecusado` abaixo) — esse o trigger nega mesmo,
-  // com 22023, e é ele que a issue #918 pede para barrar na tela.
-  //
-  // ⚠️ A CHECAGEM VALE SEM FUNIL CONFIGURADO TAMBÉM. `fn_validate_lost_reason_
-  // required` não tem caso especial para `settings.lost_reasons` ausente/vazio
-  // — ele só amplia `v_canonical` com o que houver, e sem nada cadastrado o
-  // conjunto aceito é SÓ o canônico (8 códigos em inglês). Um texto livre como
-  // "Cliente mudou de ideia" nunca é um desses códigos, então SEMPRE batia com
-  // 22023 `lost_reason_invalid` no clique — reproduzido em produção
-  // (crm.fabrasoftware.com.br) com "Lead optou em outra solução". Gatear esta
-  // checagem em `funilConfigurado` fazia a tela mentir: para o funil sem
-  // motivos cadastrados (o caso comum, inclusive toda instalação nova), o
-  // texto do "Detalhe" NUNCA era aceito pelo servidor, e a pessoa só descobria
-  // depois de já ter clicado "Confirmar".
   const outroRecusado =
     reasonCode === OUTRO && textoOutro.length > 0 && !motivoDePerdaAceito(textoOutro, cadastrados);
 
@@ -124,9 +90,7 @@ export function LoseLeadDialog({
     if (disabled) return;
     try {
       // Modo LOTE (#2484 F2): o motivo vai para quem chamou, que escreve pela
-      // `leads/bulk`. Modo CARD: a rota individual. Sem `leadId` NEM `onConfirm`
-      // não há escrita nenhuma a fazer — o `disabled` já cobre o caso de uso,
-      // e este guarda evita um clique pendurado em arranjo inválido.
+      // `leads/bulk`. Modo CARD: a rota individual.
       if (onConfirm) {
         await onConfirm(finalReason);
       } else if (leadId) {

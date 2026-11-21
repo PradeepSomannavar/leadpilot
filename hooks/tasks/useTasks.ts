@@ -9,15 +9,7 @@ import {
   type Tarefa,
 } from "@/lib/tarefas/tipos";
 
-/**
- * As tarefas da organização, com as três mutações que a tela dispara.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code). O `refetchInterval` do
- * original saiu: recarregar a lista inteira a cada 30 s custa uma consulta por
- * aba aberta o dia inteiro para dado que só muda quando alguém desta mesma aba
- * mexe. As mutações já invalidam a chave — o que faltava era a volta ao foco,
- * que cobre o caso real de duas pessoas do time editando ao mesmo tempo.
- */
+/** As tarefas da organização, com as três mutações que a tela dispara. */
 const BASE = "/api/v1/tasks";
 const CHAVE = ["crm_tasks"] as const;
 
@@ -38,9 +30,7 @@ export interface FiltrosDeTarefa {
   sector_id?: string;
   /**
    * Teto de linhas desta busca. Ausente = o teto da rota (500). O QUADRO pede
-   * um número menor (`LIMITE_DO_QUADRO`): ele desenha todas as colunas de uma
-   * vez e não pode carregar a base inteira. A rota recusa acima do máximo dela
-   * — o teto não é do navegador.
+   * um número menor (`LIMITE_DO_QUADRO`):
    */
   limite?: number;
 }
@@ -50,9 +40,7 @@ export interface OpcoesDeTarefas {
   enabled?: boolean;
   /**
    * Recarga periódica, em ms. Ausente = sem intervalo (o default da tela, que
-   * só muda quando alguém desta aba mexe ou a janela volta ao foco). O contador
-   * do menu pede 60 s porque as tarefas nascem de automação, sem gesto nenhum
-   * aqui — mesmo intervalo do contador de Casos.
+   * só muda quando alguém desta aba mexe ou a janela volta ao foco).
    */
   refetchInterval?: number;
 }
@@ -60,8 +48,7 @@ export interface OpcoesDeTarefas {
 async function leJson<T>(res: Response, oQueFalhou: string): Promise<T> {
   if (!res.ok) {
     // A mensagem do servidor quando ela existe: `fail()` nomeia o campo
-    // recusado, e engolir isso deixaria a tela dizendo "erro" sobre um título
-    // vazio que o usuário consegue consertar sozinho.
+    // recusado, e engolir isso deixaria a tela dizendo "erro" sobre um título …
     const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new Error(corpo?.error?.message ?? oQueFalhou);
   }
@@ -98,10 +85,7 @@ export function useTasks(filtros: FiltrosDeTarefa = {}, opcoes: OpcoesDeTarefas 
   });
 
   // O QUADRO também: o card mostra o selo das tarefas do negócio, e quem cria
-  // ou conclui uma tarefa pelo dossiê precisa ver o selo mudar ao fechar o
-  // painel — senão o card segue dizendo "1 atrasada" sobre o que já foi feito.
-  // O prefixo `["board"]` alcança todo quadro em cache: a tarefa não sabe em
-  // qual funil o negócio está agora.
+  // ou conclui uma tarefa pelo dossiê precisa ver o selo mudar ao fechar o …
   const invalidar = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: CHAVE }),

@@ -11,22 +11,6 @@ interface Props {
 /**
  * Os campos `file` do funil no card do quadro (#2829, fatia 1) — a contagem e o
  * documento, sem abrir o dossiê.
- *
- * Antes disto o card não desenhava NENHUM campo do funil, e o `file` era o único
- * que dependia disso para existir na tela: o operador criava o campo, subia o
- * PDF no dossiê e o quadro — a tela onde ele olha o funil inteiro — continuava
- * sem dizer que aquele negócio tem documento. O campo ficava "salvo e invisível".
- *
- * Cada arquivo é um `<a>` com `stopPropagation`: o card inteiro abre o dossiê ao
- * clique, e abrir um contrato não pode abrir o dossiê por cima (mesma regra dos
- * links de contato em `ContatoNoCard`). O `href` é o caminho de mídia da rota de
- * anexos — a MESMA porta que a listagem serve, com URL assinada de 60 s; um link
- * direto para o Storage expiraria antes de alguém clicar.
- *
- * Campo VAZIO aparece como tal (`0` + "Nenhum arquivo anexado"): sumir
- * transformaria "documento faltando" em "campo inexistente", que é o defeito de
- * origem. Um funil sem campo `file` não renderiza nada — o card de quem não usa
- * o recurso não muda em nada.
  */
 export function ArquivosNoCard({ lead }: Props) {
   const t = useT();

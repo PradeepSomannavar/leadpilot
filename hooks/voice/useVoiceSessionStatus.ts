@@ -17,8 +17,7 @@ export function useVoiceSessionStatus() {
     queryKey: ["voice", "session-status"],
     queryFn: () => apiClient.get<{ data: VoiceSessionStatus }>("/api/v1/voice/sessions/status"),
     // Feature opt-in: não vale a pena refetch agressivo, e um erro (feature
-    // desligada em algum ambiente) não pode virar spinner infinito na tela do
-    // contato — cai no fallback de "não mostrar o botão" via `select` abaixo.
+    // desligada em algum ambiente) não pode virar spinner infinito na tela do …
     staleTime: 60_000,
     select: (res) => res.data,
   });

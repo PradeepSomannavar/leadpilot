@@ -17,13 +17,6 @@ import { PasswordStrength } from "@/components/auth/PasswordStrength";
 /**
  * A tela do primeiro acesso (#3876): a pessoa entrou com a senha que quem
  * administra definiu e escolhe a dela antes de usar o produto.
- *
- * Usa `resetPasswordSchema` — a MESMA régua da recuperação de senha — e não
- * repete as regras: senha fraca recusada aqui é a mesma que a recuperação
- * recusaria, e a mensagem vem do schema.
- *
- * Não há campo de MFA: a conta nasceu agora, com a senha definida por quem
- * administra, e o GoTrue só exige AAL2 de quem já cadastrou um fator.
  */
 export function TrocaSenhaProvisoriaForm() {
   const t = useT();

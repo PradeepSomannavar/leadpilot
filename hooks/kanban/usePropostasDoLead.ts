@@ -18,9 +18,7 @@ export interface PropostaDoLead {
 
 /**
  * N1 — lista COMPLETA das propostas de um negócio, para a seção "Propostas"
- * do dossiê. Mesma rota e mesma queryKey de `usePropostaEnviadaDoLead`
- * (D10) — o React Query compartilha o cache entre os dois hooks quando
- * ambos estão montados ao mesmo tempo (dossiê aberto + diálogo de excluir).
+ * do dossiê.
  */
 export function usePropostasDoLead(leadId: string, enabled = true) {
   return useQuery({

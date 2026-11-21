@@ -2,9 +2,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type AdminLgpdRiskLevel = "expired" | "at_risk" | "warning" | "ok";
 export type AdminLgpdStatus = "received" | "processing" | "completed" | "failed" | "pending_review";
@@ -44,9 +42,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminLGPDRequests(filters: AdminLgpdFilters = {}) {
   return useInfiniteQuery({

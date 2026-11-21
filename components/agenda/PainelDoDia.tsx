@@ -9,22 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { PainelDoDia as Painel } from "@/lib/agenda/painel-do-dia";
 
-/**
- * O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3).
- *
- * Numa visão de dia, a pergunta da recepção é "quantas reservas, quantas pessoas
- * e quantas já confirmaram?" — hoje ela é respondida abrindo turma por turma.
- * Este painel responde as três de uma vez, por turma, e não oferece NENHUM botão
- * que mude dado: confirmar, remarcar e cancelar continuam no card da reserva
- * (`ReservasColetivas`), com o `revision` que a tela já carrega. Um painel que
- * também escrevesse obrigaria quem só quer olhar o dia a ter permissão de
- * escrita.
- *
- * O dia vem do pai (`diaLocalISO(ancora, fusoDaAgenda)`) e a rota o recorta no
- * fuso da ORGANIZAÇÃO — a mesma régua da grade. `percentual === null` significa
- * "não há reserva para dividir" e é mostrado como "—"; zero por cento é outra
- * coisa (há reservas, nenhuma confirmada) e aparece como 0%.
- */
+/** O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3). */
 export function PainelDoDia({ dia, fuso }: { dia: string; fuso: string }) {
   const t = useT();
   const locale = useTagDeIdioma();

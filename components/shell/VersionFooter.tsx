@@ -8,9 +8,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Controle essencial da instalação: não é removível pela interface do vínculo.
- * Versão instalada no rodapé da sidebar. Vira um aviso clicável só para quem
- * é dono do servidor E tem versão nova — quem não pode atualizar não é
- * alertado sobre algo que não pode resolver.
+ * Versão instalada no rodapé da sidebar.
  */
 export function VersionFooter({
   collapsed,
@@ -30,9 +28,7 @@ export function VersionFooter({
     ? `${t("Version")} ${label}${personalizada ? ` · ${t("Custom")}` : ""}`
     : t("Version not confirmed yet");
   // Só acende quando existe versão nova de verdade. `off_release` sozinho não
-  // conta: uma instalação de desenvolvimento sem versão publicada mais nova
-  // ficava com o ponto pulsando pra sempre, e o texto "Nova versão · " com o
-  // número vazio, apontando para uma tela que não tem o que oferecer.
+  // conta:
   const alerta = data.is_owner && data.update_available;
 
   const instalada = (

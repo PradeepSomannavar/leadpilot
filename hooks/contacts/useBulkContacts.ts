@@ -35,18 +35,7 @@ interface BulkArgs {
   ids: string[];
 }
 
-/**
- * A camada de lote dos contatos: UMA chamada para N contatos (#2484, F3).
- *
- * A rota é uma só (`POST /api/v1/contacts/bulk`); o hook espelha o
- * discriminante dela. Nada de permissão, organização ou auditoria aqui — cada
- * item é resolvido pelo caminho individual (o PATCH da ficha ou o da carteira),
- * e o que volta é o relatório por item.
- *
- * O toast de sucesso CONTA os dois lados: um lote pela metade não é sucesso nem
- * erro, e quem clicou precisa saber quantos contatos sobraram por fazer — com
- * o motivo de cada recusa, que a rota já manda traduzido.
- */
+/** A camada de lote dos contatos: UMA chamada para N contatos (#2484, F3). */
 export function useBulkContacts() {
   const qc = useQueryClient();
   const t = useT();

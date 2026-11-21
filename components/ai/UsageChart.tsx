@@ -194,8 +194,7 @@ export function UsageChart({ payload }: Props) {
                 tickLine={false}
                 axisLine={false}
                 // O eixo TAMBÉM em segundos. Traduzir só o título e o tooltip
-                // deixaria a régua contradizendo o rótulo — o gráfico diria
-                // "segundos" e mostraria 24.000 na lateral.
+                // deixaria a régua contradizendo o rótulo — o gráfico diria …
                 tickFormatter={(v: number) =>
                   (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })
                 }

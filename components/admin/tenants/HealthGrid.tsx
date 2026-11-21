@@ -13,9 +13,7 @@ import type { TenantHealthResponse } from "@/app/api/v1/admin/tenants/[id]/healt
 import { useT } from "@/hooks/i18n/useT";
 import { formatCentsUSD } from "@/lib/money";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "—";
@@ -42,26 +40,20 @@ const MODO_LABEL: Record<TenantHealthResponse["ai"]["enforcement_mode"], string>
   bloquear: "Stops the AI at the limit",
 };
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface HealthGridProps {
   health: TenantHealthResponse;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function HealthGrid({ health }: HealthGridProps) {
   const tagDoIdioma = useTagDeIdioma();
   const t = useT();
   const { waha, nuvemshop, ai, audit } = health;
 
-  // WAHA card
-  // Vocabulário real de channel_sessions.status: STARTING/SCAN_QR_CODE/WORKING/
-  // STOPPED/FAILED. "CONNECTED" nunca chegava aqui — o CHECK do schema o proíbe.
+  // WAHA card Vocabulário real de channel_sessions.status:
   const wahaConnected = waha.sessions.filter((s) => s.status === "WORKING").length;
   const wahaPrimary =
     waha.sessions.length === 0

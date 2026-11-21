@@ -25,19 +25,13 @@ export function useUpdateConversationTags() {
     onSuccess: (_data, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
-      // Gravar tag é o que ALIMENTA o vocabulário (`staleTime` de 5 min): sem
-      // reler, o marcador recém-criado não aparece no filtro do Inbox nem nas
-      // sugestões até a página recarregar. O lado do contato já relia (#852).
+      // Gravar tag é o que ALIMENTA o vocabulário (`staleTime` de 5 min):
       qc.invalidateQueries({ queryKey: ["conversation-tag-vocabulary"] });
     },
   });
 }
 
-/**
- * G3-05: vocabulário canônico de tags de conversa da org (sugestões).
- * Via server route — o cookie de sessão é HttpOnly, então o browser-supabase
- * não autentica; a leitura org-scoped passa pelo servidor.
- */
+/** G3-05: vocabulário canônico de tags de conversa da org (sugestões). */
 export function useConversationTagVocabulary(orgId: string | null, busca = "") {
   return useQuery({
     queryKey: ["conversation-tag-vocabulary", orgId, busca],

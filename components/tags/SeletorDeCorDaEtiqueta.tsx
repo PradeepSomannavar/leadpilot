@@ -2,18 +2,6 @@
 /**
  * Gatilho + paleta para a etiqueta NASCER colorida (#2718) e para REPINTAR
  * uma que já existe, de onde ela aparece (#2771).
- *
- * É o MESMO vocabulário do painel de Settings — os oito tons medidos de
- * `PALETA_DE_ETIQUETAS`, cada um com nome em `NOME_DO_TOM` (escolher por
- * "Âmbar" chega ao mesmo lugar que escolher pelo círculo, e o leitor de tela
- * anuncia o tom; seletor livre recriaria em cada instalação o problema que a
- * paleta veio consertar — #1271/#2373). A prévia usa o `ChipDeEtiqueta` com a
- * cor FORÇADA, para não ser adivinhação escolher sem ver o resultado.
- *
- * O gatilho só existe para quem a rota não vai recusar: `POST
- * /api/v1/tags/vocabulario` exige `requireRole("manager")` + MFA, e a régua da
- * própria tela de Settings é "a tela não oferece o que a escrita recusa".
- * Agentes criam a tag sem cor, exatamente como antes — sem erro e sem ruído.
  */
 import { useState } from "react";
 
@@ -36,10 +24,7 @@ interface Props {
   disabled?: boolean;
   /**
    * Rótulo do gatilho, quando ele abre a paleta de UMA etiqueta concreta (os
-   * chips dos editores do Inbox, #2771). Sem isto todo gatilho se chama "Cor da
-   * etiqueta" e o leitor de tela ouve o mesmo nome para as N tags da tela, sem
-   * dizer qual está sendo editada. Quem cria etiqueta (a outra metade da #2718)
-   * não passa rótulo e continua com o texto genérico.
+   * chips dos editores do Inbox, #2771).
    */
   rotulo?: string;
 }

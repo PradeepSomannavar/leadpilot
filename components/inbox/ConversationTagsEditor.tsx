@@ -42,8 +42,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   // uma leitura só, e o gatilho abre já com o tom atual marcado.
   const cores = useCoresDasEtiquetas();
   // #2789 — a sugestão escolhida, enquanto o diálogo está aberto. `null` = fechado.
-  // `corInicial` é o tom que o diálogo MOSTROU ao abrir: confirmar compara com
-  // ele, não com o mapa ao vivo, que pode chegar depois e não foi visto.
+  // `corInicial` é o tom que o diálogo MOSTROU ao abrir:
   const [sugestao, setSugestao] = useState<{ tag: string; corInicial: string | null } | null>(null);
   const { activeOrg } = useAuth();
   // A mesma régua do SeletorDeCorDaEtiqueta: a rota exige manager + MFA, então
@@ -53,8 +52,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
 
   /**
    * O vocabulário que este editor conhece: o da organização (as MAIS usadas
-   * primeiro, ordem que a rota entrega) e, com texto digitado, o que a busca no
-   * vocabulário inteiro achou — sem repetir, e DEPOIS das em uso (#2855, #3180).
+   * primeiro, ordem que a rota entrega) e, com texto digitado, o que a busca no …
    */
   const conhecidas = [
     ...new Set([...(vocabulary ?? []), ...(draft.trim() ? (encontradas ?? []) : [])]),
@@ -68,10 +66,6 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   /** Grava a etiqueta com o tom escolhido. Devolve a tag gravada, ou `null` se recusada (duplicada/cheia). */
   function criar(raw: string, escolhida: string | null): string | null {
     // #3180 — o que se digita NÃO vira variante de uma etiqueta que já existe:
-    // quando o texto casa pela chave larga (sem caixa, sem acento), é a grafia
-    // EXISTENTE que se grava. É o mesmo caminho da ficha do contato
-    // (`etiquetaParaGravar`), e é ele que faz o Enter aplicar a etiqueta em vez
-    // de criar mais uma.
     const tag = etiquetaParaGravar({ conhecidas, selecionadas: tags, digitado: raw });
     if (!tag || tags.length >= 20) return null;
     apply([...tags, tag]);
@@ -94,10 +88,7 @@ export function ConversationTagsEditor({ conversationId, orgId, tags }: Props) {
   }
 
   // #3180 — o texto digitado ENTRA no filtro: a mesma chave larga da busca
-  // (`lib/contacts/etiquetas`), sem caixa e sem acento, casando no MEIO da
-  // palavra. Sem texto, as sugestões saem na ordem da FONTE — e a fonte
-  // (`GET /api/v1/conversation-tags`) entrega as mais usadas primeiro
-  // (`uso_em_conversas`), não as oito primeiras do alfabeto.
+  // (`lib/contacts/etiquetas`), sem caixa e sem acento, casando no MEIO da …
   const suggestions = sugestoesDeEtiqueta({
     conhecidas,
     selecionadas: tags,

@@ -1,24 +1,6 @@
 "use client";
 
-/**
- * Cadências pela API real (`/api/v1/cadencias`) — não mais localStorage.
- *
- * A tela só conhece `useCadencias()` e `useCadencia(id)`, como o comentário
- * antigo deste arquivo previa; o que muda aqui embaixo é a origem do dado.
- *
- * Duas traduções acontecem nesta camada, e só nesta camada:
- *  - **Nomes de coluna**: a API é `name`/`created_at`/`updated_at` (JSON
- *    snake_case, doutrina da API REST); a tela é `nome`/`criadaEm`/
- *    `atualizadaEm` (contrato de `lib/cadencias/tipos.ts`, que nasceu antes do
- *    backend). `configuracao`/`passos`/`status`/`id` já batem dos dois lados
- *    porque são jsonb opaco ou vocabulário compartilhado.
- *  - **Cadência do envio**: o construtor chama `salvar()` a cada tecla (ver
- *    `Construtor.tsx`). Mudança de STATUS (ativar/pausar) vai direto para
- *    `PATCH { status }` — precisa do erro 409 na hora se o estado mudou.
- *    Mudança de CONTEÚDO (nome/configuração/passos) é debounced: gravar a
- *    cada tecla encheria a rede e o audit por nada, e editar rascunho não
- *    audita mesmo (ver a rota).
- */
+/** Cadências pela API real (`/api/v1/cadencias`) — não mais localStorage. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";

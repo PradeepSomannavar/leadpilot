@@ -1,30 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/**
- * A CHAVE QUE FAZ O MATERIAL VIRAR CONHECIMENTO — dita na tela, resolvida ali.
- *
- * Preparar um material para o agente encontrá-lo exige uma chave de embedding,
- * da OpenAI, OpenRouter ou Google. Antes, a tela de
- * conhecimento prometia "a indexação começa em instantes", o material subia, e
- * numa instalação sem chave nada acontecia — para sempre, sem erro, sem estado,
- * sem aviso.
- *
- * Duas decisões de UX aqui, e as duas são sobre não criar becos:
- *
- *  1. **O aviso vem ANTES do cadastro**, não depois da falha. Descobrir que
- *     faltava chave DEPOIS de subir um PDF de 8 MB é a pior ordem possível.
- *  2. **Dá para resolver sem sair da tela.** O precedente é o passo "o cérebro
- *     dele" do onboarding, que cola a chave dentro do passo que precisa dela.
- *     Mandar a pessoa para outra aba, cadastrar, e voltar é onde se perde gente.
- *
- * Quando JÁ existe chave, o componente não some: ele diz qual está valendo. Sem
- * isso, "por que ele indexou com a chave errada?" não tem resposta na tela.
- *
- * E diz QUEM prepara a base — OpenAI ou Google (contribuição de @vgamkt, #1130) —
- * com a troca ali mesmo. A troca refaz a base inteira, então o aviso vem num
- * diálogo ANTES de trocar, nunca num toast depois.
- */
+/** A CHAVE QUE FAZ O MATERIAL VIRAR CONHECIMENTO — dita na tela, resolvida ali. */
 import { useState } from "react";
 import Link from "next/link";
 import { KeyRound, CheckCircle2, TriangleAlert } from "lucide-react";
@@ -106,9 +83,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
       toast.success(t("Key saved. We're checking it with the provider — this takes a few seconds."));
       setChave("");
       setAbrindo(false);
-      // Quem recarrega até a validação voltar é o `refetchInterval` do hook: a
-      // resposta do POST vem ANTES da confirmação com o provedor, e chamar isto
-      // uma vez só deixaria a tela parada no aviso.
+      // Quem recarrega até a validação voltar é o `refetchInterval` do hook:
       onChaveCadastrada();
     } catch (err) {
       showApiError(err);
@@ -118,8 +93,6 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
   }
 
   // A chave existe e ainda não serve: a validação com o provedor está em curso.
-  // Sem dizer isto, a tela repete "falta uma chave" para quem acabou de colar
-  // uma — e a pessoa cola outra, achando que errou a primeira.
   const conferindo =
     !estado.pode_indexar &&
     estado.credenciais_embedding.some((c) => c.is_active && !c.validated_at && !c.validation_error);
@@ -152,9 +125,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
             </>
           ) : (
             // `explicacao` e `avisos` vêm do servidor, de catálogos fechados
-            // (`EXPLICACAO_DA_ORIGEM` em `lib/ai/embeddings/chave.ts`). Passar
-            // por um route handler não os tira do alcance do dicionário: a
-            // correspondência é por igualdade de string, venha de onde vier.
+            // (`EXPLICACAO_DA_ORIGEM` em `lib/ai/embeddings/chave.ts`).
             estado.explicacao ? t(estado.explicacao) : null
           )}
         </span>
@@ -192,8 +163,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
           <p className="text-xs text-text-muted">
             {semChave
               ? // Falha aberta na informação: outra chave cadastrada NÃO assume
-                // sozinha — perguntar com outro modelo não acharia nada do que
-                // já foi preparado. Quem troca é a pessoa, e a troca refaz a base.
+              // sozinha — perguntar com outro modelo não acharia nada do que …
                 t(
                   "The agent can't query the material until this is resolved. Keys from another provider aren't used on their own: material that's already prepared can only be found with the same provider. Register the key again or switch providers, which rebuilds the knowledge base.",
                 )
@@ -333,9 +303,7 @@ export function ChaveDeConhecimento({ estado, onChaveCadastrada }: Props) {
 
 /**
  * "Quem prepara a base" + a troca. O diálogo é o aviso: trocar refaz a base
- * inteira, e até o indexador terminar o agente não acha o que ainda não foi
- * refeito. Quem não tem chave do outro lado recebe o caminho, não um botão
- * que devolveria erro.
+ * inteira, e até o indexador terminar o agente não acha o que ainda não foi …
  */
 function TrocaDeProvedor({
   atual,

@@ -1,13 +1,5 @@
 "use client";
-/**
- * useAgentRuns — lista runs de um agent (S-13.12).
- *
- * Compõe TanStack Query (GET /api/v1/ai/agents/:id/runs) com Supabase Realtime
- * (`postgres_changes` em `ai_agent_runs` filtrando `agent_id=eq.<id>`). Cada
- * INSERT/UPDATE invalida a query e dispara um toast leve. Toggle `enabled`
- * controla subscribe/unsubscribe pra não vazar canais quando a tab Runs não
- * está ativa.
- */
+/** useAgentRuns — lista runs de um agent (S-13.12). */
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -105,12 +97,7 @@ export function useAgentRuns(
     [agentId, qc, t],
   );
 
-  // Pelo hook compartilhado. Este canal foi o PROVADO MORTO pelo @QAVivo: A/B na
-  // mesma página, mesma sessão, mesmo socket — o do board (curado) ia com token,
-  // este ia sem. Um UPDATE real na tabela, dentro do filtro, não produziu quadro
-  // nenhum. Consequência ao usuário: a tela promete acompanhamento ao vivo, e os
-  // avisos abaixo NUNCA apareceram — quem abria para ver o agente trabalhando via
-  // lista parada e concluía que nada estava acontecendo.
+  // Pelo hook compartilhado. Este canal foi o PROVADO MORTO pelo @QAVivo:
   useRealtimeChannel({
     name: agentId ? `ai-agent-runs-${agentId}` : "ai-agent-runs-disabled",
     postgresChanges: agentId

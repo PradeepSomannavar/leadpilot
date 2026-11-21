@@ -1,36 +1,7 @@
 "use client";
 
 import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
-/**
- * O card de orçamento de IA — a peça que, até a 0159, mentia POR DEFAULT.
- *
- * ═══ O QUE ESTAVA ERRADO ═══
- *
- * 1. A frase "a IA pausa ao chegar no limite" era falsa para 100% das
- *    instalações: a tela editava `ai_budgets.monthly_limit_cents` e quem barrava
- *    a chamada lia `organizations.settings.llm.monthly_budget_cents` — outro
- *    campo, sem escritor de produto.
- * 2. O dropdown "Ação ao atingir 100%" oferecia "Pausar" e "Desabilitar" como se
- *    fossem futuros diferentes. Não eram: nada no produto os distinguia. Saiu.
- * 3. Os badges "Pausado"/"Desabilitado" liam `is_throttled`/`is_disabled`, que
- *    têm leitor e NENHUM escritor vivo — o card ficava em silêncio exatamente
- *    enquanto o gate recusava a chamada. Agora o estado vem de um
- *    `budget_exceeded` aberto, que é o único produtor real.
- * 4. "0 desativa o orçamento" era um sentinela: um número com dois significados
- *    (e o enforcement lia o oposto — teto 0 bloqueava TUDO). Saiu. "Não quero
- *    limite" é a primeira opção do radio.
- * 5. O valor era formatado em R$ e o número é centavo de DÓLAR
- *    (`lib/agent-engine/edge/llm/pricing.ts` calcula em USD). Quem lia "R$ 50"
- *    tinha um teto ~5x maior do que pensava. Não convertemos moeda (exigiria
- *    fonte de câmbio, dependência externa nova num produto self-host); o rótulo
- *    passa a dizer a unidade real.
- *
- * ═══ A REGRA DE COPY DESTA TELA ═══
- *
- * Cada opção diz o que ACONTECE, e a que para a IA diz também o custo — as
- * conversas vão para a fila humana. Dizer o custo no momento da decisão é o que
- * separa uma escolha de uma armadilha.
- */
+/** O card de orçamento de IA — a peça que, até a 0159, mentia POR DEFAULT. */
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -60,8 +31,7 @@ type Modo = BudgetStatus["enforcement_mode"];
 
 /**
  * DÓLAR, e não real. `llm_calls.cost_cents` é centavo de USD — é o que o
- * provedor cobra. Formatar em BRL fazia o dono do negócio ler um teto ~5x maior
- * do que o que estava armando.
+ * provedor cobra.
  */
 const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
 
@@ -73,18 +43,7 @@ function fmtData(iso: string, idioma: string): string {
   return new Date(iso).toLocaleString(idioma, { dateStyle: "short", timeStyle: "short" });
 }
 
-/**
- * O mês CORRENTE, escrito por extenso.
- *
- * ⚠️ Não é `status.current_period_start`. Aquela coluna só é preenchida pelo
- * DEFAULT do INSERT (`date_trunc('month', now())::date`), e o único escritor que
- * a atualizaria era o `runBudgetReset` — que nunca teve agendador e foi apagado.
- * O gasto ao lado dela vem de `fn_gasto_de_ia_do_mes`, que soma o MÊS CORRENTE.
- * Numa organização cuja linha nasceu em março, o rótulo dizia "Período iniciado
- * em 2026-03-01" ao lado do gasto de agosto: o rótulo contradizia o número que
- * ele rotula. Derivar da mesma janela da régua é o conserto; ressuscitar um
- * escritor da coluna seria manter dado morto vivo.
- */
+/** O mês CORRENTE, escrito por extenso. */
 function mesCorrente(idioma: string): string {
   const agora = new Date();
   const nome = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), 1)).toLocaleDateString(
@@ -126,8 +85,7 @@ function frameDoEstado(
 
 /**
  * O kill switch da INSTALAÇÃO. Sem esta faixa, quem escolhe "Parar a IA" numa
- * VPS com a chave afrouxada estaria mexendo num controle que o processo ignora —
- * que é o defeito que este trabalho inteiro existe para consertar.
+ * VPS com a chave afrouxada estaria mexendo num controle que o processo ignora …
  */
 function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (texto) => texto): string | null {
   if (status.enforcement_env === "off") {
@@ -143,15 +101,7 @@ function avisoDaChave(status: BudgetStatus, t: (texto: string) => string = (text
   return null;
 }
 
-/**
- * A RESSALVA DE MEDIÇÃO — o furo debaixo de tudo, dito onde a pessoa decide.
- *
- * O produto só sabe calcular o custo de três famílias de modelo
- * (`lib/agent-engine/edge/llm/pricing.ts`, casamento por prefixo). Fora delas o
- * custo é gravado como NULO e o gasto somado fica MENOR que o real — no limite,
- * zero. Um card que promete "Parar a IA ao chegar em US$ X" nessa instalação
- * promete uma parada que nunca dispara. Prometer é pior que não oferecer.
- */
+/** A RESSALVA DE MEDIÇÃO — o furo debaixo de tudo, dito onde a pessoa decide. */
 const AVISO_DE_MEDICAO =
   "Part of what the AI spent this month isn't included in this total: the product doesn't know the price of the model in use yet, so the number below is LOWER than the real one and the stop at the limit may not happen. In the meantime, track the spend directly on your AI provider's dashboard.";
 
@@ -336,25 +286,14 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
   const centsDigitados = centsValidos ? Math.round(valorUsd * 100) : 0;
   const tetoParaCopy = centsValidos ? centsDigitados : status.monthly_limit_cents;
 
-  // A ESCADA, na tela. O servidor recusa `off → bloquear` com 422; aqui a opção
-  // nasce desabilitada com o motivo escrito, para que ninguém descubra a regra
-  // por uma mensagem de erro.
+  // A ESCADA, na tela. O servidor recusa `off → bloquear` com 422;
   const pularDegrau = status.enforcement_mode === "off";
   // O piso NÃO desabilita o radio: quem já está em "Parar a IA" e digita um
-  // valor baixo continua com a opção marcada (um radio marcado e desabilitado
-  // parece defeito) — o que trava é o salvar, com o motivo escrito ao lado do
-  // campo que ofende.
-  //
-  // ⚠️ VALE PARA `avisar` TAMBÉM (espelha o 422 da rota): "Me avisar ao passar de
-  // 80% de US$ 0,00" era salvável, e produzia um aviso PERMANENTE e falso na
-  // Central — a condição do limiar vira `gasto >= 0`, sempre verdadeira, e o
-  // retrato exigia `gasto < 0`. Quem quer acompanhar sem limite escolhe "Só
-  // acompanhar".
+  // valor baixo continua com a opção marcada (um radio marcado e desabilitado …
   const tetoInsuficiente = modo !== "off" && centsValidos && centsDigitados < PISO_DE_TETO_CENTS;
   const armando = modo === "bloquear" && status.enforcement_mode !== "bloquear";
   // Um só lugar decide o limiar que a cópia MOSTRA e que o payload MANDA: dois
-  // cálculos separados é como a frase e o dado passam a discordar. O 50..99 é o
-  // CHECK do banco; campo apagado vira 0 no `Number("")` e o clamp o sobe.
+  // cálculos separados é como a frase e o dado passam a discordar.
   const limiarEfetivo = Number.isFinite(thresholdPct)
     ? clamp(Math.round(thresholdPct), 50, 99)
     : status.alarm_threshold_pct;
@@ -427,11 +366,7 @@ function EditBudgetDialog({ status }: { status: BudgetStatus }) {
               {...(pularDegrau
                 ? {
                     // A regra do servidor é de ESTADO, não de tempo (`modoAntes !==
-                    // 'off'`). O texto anterior dizia "depois de um tempo em Me
-                    // avisar" e prometia uma janela que o código não garante: dá
-                    // para salvar "Me avisar", reabrir e armar a parada em segundos.
-                    // Quem garante tempo é a carência de 72h — e é dela que a frase
-                    // fala agora.
+                    // 'off'`).
                     motivoBloqueado: t(
                       'Available after saving "Notify me" — and once you arm the stop, it only takes effect 72 hours later.',
                     ),

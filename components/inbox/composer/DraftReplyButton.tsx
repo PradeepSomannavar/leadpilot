@@ -18,14 +18,7 @@ export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
 
   return (
     // #3268: a dica do TERCEIRO ícone da linha de ações — o "+" e o emoji já a
-    // têm (AttachMenu/EmojiButton). Mesmo componente (`components/ui/tooltip`)
-    // e mesmo Provider LOCAL, como em MessageBubble.tsx: o painel do inbox não
-    // tem TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a
-    // árvore inteira, não só a dica. Provider/Tooltip/Trigger não criam nó
-    // nenhum: quem entra na linha de ações continua sendo o mesmo botão
-    // `size="icon"`, então a altura dela não muda. `aria-label` fica: o balão
-    // é enfeite para quem usa ponteiro, o rótulo é a fonte para o leitor de
-    // tela (e o Radix abre a dica no FOCO por teclado também).
+    // têm (AttachMenu/EmojiButton).
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>

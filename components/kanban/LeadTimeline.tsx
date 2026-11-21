@@ -85,14 +85,7 @@ function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
   );
 }
 
-/**
- * A timeline do dossiê — linha vertical, marcador por ator, blocos expansíveis.
- *
- * O agrupamento vem de `agrupaTimeline`, que é função pura e testada: decisão
- * humana nunca colapsa, e o que chegou ao vivo nesta sessão fica fora do bloco.
- * Reimplementar a regra aqui dentro seria a mesma falha que o card já pagou —
- * precedência reescrita em componente é rejeição de review.
- */
+/** A timeline do dossiê — linha vertical, marcador por ator, blocos expansíveis. */
 export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props) {
   const t = useT();
   const [abertos, setAbertos] = useState<Set<number>>(new Set());
@@ -102,8 +95,6 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
     return <p className="py-4 text-xs text-text-muted">{t("Loading the timeline…")}</p>;
   }
   // TRÊS estados, não dois: "não consegui ler" é diferente de "não há nada".
-  // Transformar erro em lista vazia diria ao usuário que o lead não tem
-  // história, quando o que houve foi uma falha de leitura.
   if (isError) {
     return (
       <p className="py-4 text-xs text-warning-fg">

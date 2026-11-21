@@ -1,25 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/**
- * ADICIONAR MATERIAL AO ACERVO.
- *
- * A versão anterior era um diálogo por SLOT: quatro cartões fixos, e o de FAQ
- * abria um textarea. Não havia como escolher o tipo, não havia como enviar
- * arquivo (a rota existia e nenhuma tela a chamava), e não havia uma palavra
- * sobre a chave de que a indexação depende.
- *
- * Três decisões:
- *
- *  1. **O tipo é escolhido primeiro**, porque é ele que muda o que se pede a
- *     seguir. Perguntar "cole o conteúdo" antes de saber se é um PDF é como
- *     pedir o endereço antes de perguntar se a entrega é digital.
- *  2. **Documento aceita arquivo OU texto colado.** Quem tem o PDF envia; quem
- *     tem o texto na cabeça cola. Os dois terminam no mesmo lugar.
- *  3. **A falta de chave é dita ANTES**, com o conserto na própria tela. Subir
- *     um arquivo de 8 MB e só então descobrir que ele não vai ser preparado é a
- *     pior ordem possível.
- */
+/** ADICIONAR MATERIAL AO ACERVO. */
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -47,11 +29,6 @@ import {
 } from "@/lib/ai/rag/tipos-de-fonte";
 
 // Os DOIS exemplos ficam em português de propósito. O de FAQ é obrigação:
-// `## Pergunta:`/`## Resposta:` são os marcadores que
-// `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa, e um exemplo
-// traduzido ensinaria um formato que o parser recusa. O de documento vai junto
-// porque meio exemplo traduzido, meio não, dentro do mesmo campo, lê pior que
-// os dois iguais.
 const EXEMPLO_FAQ = `## Question: What's the delivery time?
 ## Answer: 2 to 3 business days after payment is confirmed.
 

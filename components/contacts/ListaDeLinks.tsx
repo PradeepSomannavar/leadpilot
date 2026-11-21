@@ -17,13 +17,7 @@ interface Props {
   aoClicarNoLink?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
-/**
- * Os links do contato como botões de texto curto (IG, Site, Google…).
- *
- * Apresentação pura: não lê o banco nem o `custom_fields`. Mesmo assim só
- * renderiza o que começa com http(s) — defesa barata, na própria tela, para um
- * valor que chegue sem passar por `linksParaExibir`.
- */
+/** Os links do contato como botões de texto curto (IG, Site, Google…). */
 export function ListaDeLinks({ links, aoClicarNoLink }: Props) {
   const t = useT();
   const seguros = links.filter(({ href }) => /^https?:\/\//i.test(href));

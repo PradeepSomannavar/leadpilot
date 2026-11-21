@@ -1,14 +1,7 @@
 "use client";
 /**
  * JuntarComOutraFicha — juntar uma ficha com outra a partir da própria ficha
- * (spec 31, PR A). O operador acha a outra por nome ou telefone, confere os dois
- * cadastros lado a lado e junta com a mesma confirmação nomeada do
- * `MergeDialog`. A porta fica na ficha e só aparece para gestor.
- *
- * A fusão é o mesmo `POST /api/v1/contacts/merge`. O `useMergeContacts` já
- * invalida `["contact", id]` de quem ficou e de quem foi absorvido, então a
- * ficha atual se recarrega sozinha; quando ela própria é a absorvida, este
- * componente leva o operador para a ficha que ficou.
+ * (spec 31, PR A).
  */
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -68,8 +61,7 @@ function ResultadosDaBusca({
   }
 
   // Anonimizada ou já absorvida não é ficha que se junta: a lista já esconde as
-  // absorvidas, e a anonimizada sai aqui. Se o servidor deixar passar outra, a
-  // própria fusão recusa e a mensagem vem por `showApiError`.
+  // absorvidas, e a anonimizada sai aqui.
   const candidatos = (q.data?.pages.flatMap((p) => p.data) ?? []).filter(
     (c) => c.id !== contatoAtualId && !c.is_anonymized && !c.is_merged_into,
   );

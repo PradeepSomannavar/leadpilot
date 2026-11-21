@@ -31,11 +31,7 @@ interface Props {
   pipeline: Pipeline;
   /** As etapas do quadro: é delas que sai o nome da etapa de cada linha. */
   stages: Stage[];
-  /**
-   * A escolha da barra de filtros (a mesma do quadro, lida da URL). A Lista
-   * aplica na CONSULTA o que sabe (`filtrosDaLista`) e AVISA o que ainda não
-   * sabe (`filtrosForaDaLista`) — #3172, fatia 2.
-   */
+  /** A escolha da barra de filtros (a mesma do quadro, lida da URL). */
   filtros?: LeadFilters;
 }
 
@@ -45,38 +41,6 @@ const SEM_FILTRO: LeadFilters = {};
 /**
  * A VISÃO LISTA DO FUNIL (#3172, fatia 1) — a terceira aba, ao lado do Quadro e
  * do Calendário. Uma linha por negócio, paginada NO BANCO.
- *
- * ─── Por que ela existe ────────────────────────────────────────────────────
- *
- * Com 100+ cards numa coluna o quadro vira uma pilha: não dá para ver de
- * relance quem está parado há dias. Uma linha por negócio cabe dez vezes mais
- * na tela — e, principalmente, a leitura é a DA PÁGINA: a rota pede `per_page`
- * linhas com `range`, e o índice `idx_crm_leads_org_pipeline_position_id`
- * (migration 0739) é o que faz o banco parar na página em vez de avaliar o
- * funil inteiro. O quadro, esse sim, lê o funil inteiro de uma vez (e cada
- * linha passa por `fn_can_view_lead`); num funil migrado com milhares de
- * negócios isso levou 19 s, até estourar o `statement_timeout` do papel
- * `authenticated`. Sem o índice, o `range` cortaria só o que VOLTA: o custo
- * continuaria sendo o do funil.
- *
- * ─── As colunas desta fatia, e o que ficou FORA ────────────────────────────
- *
- * Negócio, etapa, valor e última atividade — as básicas, mais o clique que abre
- * a MESMA ficha do quadro (`LeadDossier`): a lista é outro ângulo do mesmo
- * funil, não outro produto, e quem já sabe abrir um negócio no quadro não
- * aprende nada novo aqui. Ficaram fora, por serem as fatias 2 e 3 da issue:
- * filtros combináveis e ordenação pelo cabeçalho, escolha de colunas, seleção
- * em lote e visões salvas. A ordem é a do quadro (`position_in_stage`, a ordem
- * que a rota aplica), a mesma que o operador vê nas colunas.
- *
- * ⚠️ A BARRA DE FILTROS CHEGA AQUI PELA CONSULTA, NUNCA EM MEMÓRIA. Filtrar
- * uma página já lida faria a lista mentir com convicção ("nenhum negócio com
- * esta etiqueta"). Responsável e Status vão para a rota (fatia 2, primeira
- * parte); busca, etiqueta, atrasados, motivo e categoria ainda não — e,
- * enquanto um deles estiver ativo, a faixa de aviso diz isso. Antes desta
- * parte a barra aparecia com a Lista aberta e não fazia nada: trocar de
- * responsável mostrava os mesmos negócios, e quem usava concluía que o filtro
- * estava quebrado.
  */
 export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SEM_FILTRO }: Props) {
   const t = useT();
@@ -93,9 +57,6 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
 
   const [pagina, setPagina] = useState(1);
   // FILTRO NOVO É PÁGINA 1. Na página 4 de "todos", trocar para "Responsável:
-  // Ana" pediria a página 4 DELA — que pode nem existir, e a tela diria
-  // "nenhum negócio" para quem tem negócio. Ajuste no render, o mesmo padrão
-  // do `?visao=` da página do funil.
   const [filtroDaPagina, setFiltroDaPagina] = useState(chaveDoFiltro);
   if (chaveDoFiltro !== filtroDaPagina) {
     setFiltroDaPagina(chaveDoFiltro);
@@ -124,8 +85,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
 
   /**
    * A data da última atividade, no idioma de quem está lendo. `Intl` e não
-   * date-fns: é uma data curta de tabela, sem nome de dia — o `tag` do idioma
-   * já resolve, e é a mesma régua de `useTagDeIdioma`.
+   * date-fns:
    */
   const diaCurto = useMemo(
     () => new Intl.DateTimeFormat(tag, { day: "2-digit", month: "2-digit", year: "numeric" }),
@@ -143,11 +103,7 @@ export function ListaDoFunil({ pipelineId, pipeline: funil, stages, filtros = SE
       ? null
       : formatValorDoNegocio(l.value_cents, l.currency ?? "BRL", { semCentavos: true });
 
-  /**
-   * A MENSALIDADE na MESMA célula (fatia 1 da #3602), em linha própria: a
-   * coluna é estreita e "R$ 3.000 + R$ 500/mês" numa linha só empurraria a
-   * tabela. Os dois valores aparecem, nunca a soma.
-   */
+  /** A MENSALIDADE na MESMA célula (fatia 1 da #3602), em linha própria: */
   const recorrente = (l: Lead): string | null =>
     rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       semCentavos: true,

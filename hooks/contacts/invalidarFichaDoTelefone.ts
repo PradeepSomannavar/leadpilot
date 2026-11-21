@@ -1,11 +1,7 @@
 "use client";
 import type { QueryClient } from "@tanstack/react-query";
 
-/**
- * Depois de mexer nos telefones de uma ficha, relê tudo que mostra esse número:
- * a própria ficha, a lista de contatos, a caixa de entrada (o painel do contato
- * lê por ali) e a linha "A resposta sai por" do cabeçalho da conversa.
- */
+/** Depois de mexer nos telefones de uma ficha, relê tudo que mostra esse número: */
 export function invalidarFichaDoTelefone(qc: QueryClient, contactId: string): void {
   qc.invalidateQueries({ queryKey: ["contact", contactId] });
   qc.invalidateQueries({ queryKey: ["contacts"] });

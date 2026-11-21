@@ -10,11 +10,7 @@ import { ATTENDANTS_KEY, type AttendantAvailability } from "@/hooks/team/useAtte
 
 /**
  * Nota de contrato (#3876 F3): **não existe `member_user_ids` aqui**, e é
- * deliberado. "Quem atende esta fila" é pergunta de PESSOA e já tem dono —
- * `sector_ids` de cada atendente em `/api/v1/attendants/availability`, a mesma
- * leitura da aba Atendimento. Um segundo leitor da mesma pergunta divergiria na
- * primeira correção, e o GET dos setores continua com o contrato de antes desta
- * fatia (o próprio texto dele recusa devolver `member_user_ids`).
+ * deliberado.
  */
 export interface Sector {
   id: string;
@@ -26,8 +22,7 @@ export interface Sector {
   member_count: number;
   /**
    * Cor de identificação da fila (`#rrggbb`, migration 9084) ou `null` = sem
-   * cor, que é o visual de antes da fatia. A frente do chip sai de
-   * `escolheAFrente` — nunca de escolha de quem pinta.
+   * cor, que é o visual de antes da fatia.
    */
   color: string | null;
   /**
@@ -54,8 +49,7 @@ export function useSectors(ligado = true) {
 
 /**
  * Criar, renomear ou apagar mexe nos DOIS lados da tela: a lista de setores e a
- * coluna "Setor" da aba Atendimento (apagar solta os atendentes). Invalidar só
- * um deixaria a outra aba mostrando um setor que não existe mais.
+ * coluna "Setor" da aba Atendimento (apagar solta os atendentes).
  */
 function useInvalidarSetores() {
   const qc = useQueryClient();
@@ -141,9 +135,7 @@ export function useAssignSector() {
     onSuccess: (res) => {
       toast.success(t("Attendant's sector updated."));
       // Grava já o conjunto que o PUT devolveu. A próxima ação sobre a mesma
-      // pessoa monta a lista a partir do roster em cache; esperar o refetch da
-      // invalidação deixaria uma janela em que ela parte da lista ANTIGA e
-      // desfaz a ação anterior (#3879: a pessoa saía das duas filas).
+      // pessoa monta a lista a partir do roster em cache;
       qc.setQueryData<{ data: AttendantAvailability[] }>(ATTENDANTS_KEY, (antigo) =>
         antigo
           ? {

@@ -8,11 +8,7 @@ export interface RelatorioComJanela extends RelatorioDeAtividades {
   window: { from: string; to: string };
 }
 
-/**
- * O fuso vai no pedido porque a série diária é agrupada NO BANCO. Sem ele o
- * corte do dia seria UTC, e a atividade das 21h de Brasília apareceria no dia
- * seguinte — o relatório afirmaria trabalho num dia sem trabalho.
- */
+/** O fuso vai no pedido porque a série diária é agrupada NO BANCO. */
 export function fusoDoNavegador(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

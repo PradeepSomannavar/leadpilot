@@ -5,30 +5,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { CaretDown } from "@/lib/ui/icons";
 
-/**
- * Acordeão de LISTA — um item aberto por vez.
- *
- * Por que um componente, e não o padrão copiado em cada tela: listas que crescem
- * (aprendizados da memória, etapas do funil) sofrem do mesmo mal — cada linha
- * aberta mostra corpo e ações, e a página de 10+ vira uma parede em que nada se
- * acha. A #4083 pede a MESMA recolha para as etapas do funil; ter um lugar só
- * evita duas cópias divergindo no `aria-expanded` e no toggle.
- *
- * Por que sem biblioteca: o que a tela precisa é de estado de "qual está
- * aberto" — `Radix Accordion` inteiro para isso seria dependência nova por
- * comportamento que cabe em vinte linhas (a regra do repositório é não somar
- * UI nova sem necessidade).
- *
- * Controlado de propósito (`value`/`onValueChange`, como o `Tabs`): quem usa
- * decide se a linha recém-criada abre, e o estado sobrevive a re-render de
- * formulário no mesmo cartão. `null` = tudo fechado.
- *
- * Acessível: o cabeçalho é um `button` de verdade (teclado e leitor de tela de
- * graça), `aria-expanded` diz o estado, `aria-controls` aponta para o `id` do
- * painel e o painel é `region` rotulada pelo botão. O painel só existe no DOM
- * quando aberto — mesmo comportamento do Radix e o que faz o conteúdo fechado
- * não ser tabulável.
- */
+/** Acordeão de LISTA — um item aberto por vez. */
 interface ContextoDoAcordeao {
   aberto: string | null;
   alternar: (valor: string) => void;

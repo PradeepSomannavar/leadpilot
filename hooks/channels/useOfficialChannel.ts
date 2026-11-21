@@ -18,9 +18,7 @@ export interface OfficialChannelState {
   status: string | null;
   /**
    * DE ONDE veio a conexão (#4074): `embedded_signup` = janela da Meta com o app
-   * da instalação; `token_manual` = credencial colada na aba. `inferida` marca
-   * as linhas anteriores à migration 9328, que só podiam ser manuais. `null` =
-   * coluna ausente ou valor desconhecido — a tela não inventa rótulo.
+   * da instalação; `token_manual` = credencial colada na aba.
    */
   origem?: {
     valor: "embedded_signup" | "token_manual";
@@ -32,8 +30,7 @@ export interface OfficialChannelState {
     verifyToken: string | null;
     /**
      * De onde vem o token que vale. `instalacao` = cadastrado na tela de
-     * administração: existe, mas não volta num GET (foi mostrado uma vez, lá).
-     * Opcional: ausente é lido como desconhecido, e a tela cai no aviso genérico.
+     * administração:
      */
     verifyTokenOrigem?: "ambiente" | "instalacao" | null;
     /** Onde se cadastra o App da Meta — só para quem pode abrir a tela da instalação. */
@@ -43,10 +40,6 @@ export interface OfficialChannelState {
   /**
    * O que a instalação já fez SOZINHA com o webhook deste número (fatia F1 da #850):
    * a Meta foi apontada para o endereço desta sessão, ou ainda não.
-   *
-   * `registrado: false` NÃO é canal quebrado: ele envia normalmente; o que depende
-   * disto é a ENTREGA. Nulo = banco sem a migration 0311 (a tela volta ao passo
-   * manual, que é o estado anterior — e continua verdadeiro).
    */
   webhookRegistro: {
     registrado: boolean;
@@ -93,14 +86,7 @@ export function useConnectOfficialChannel() {
   });
 }
 
-/**
- * "Tentar de novo" o registro do webhook — sem pedir a credencial outra vez.
- *
- * A rota responde 200 mesmo quando a Meta recusa (o motivo vem em `erro`), e é de
- * propósito: aqui o que interessa é o MOTIVO na tela. Por isso não há toast de erro
- * genérico no sucesso — a invalidação recarrega o estado e o aviso âmbar com o motivo
- * fica onde o operador pode lê-lo, em vez de desaparecer em três segundos.
- */
+/** "Tentar de novo" o registro do webhook — sem pedir a credencial outra vez. */
 export function useRegistrarWebhookOficial() {
   const qc = useQueryClient();
   return useMutation({

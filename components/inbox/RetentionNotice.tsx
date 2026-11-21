@@ -26,8 +26,7 @@ const KIND_CLASS: Record<RetentionKind, string> = {
 
 /**
  * Aviso de transparência do anti-ban (Operação Visível F2-i): quando a cadeia
- * before_send reteve a resposta do assistente nas últimas 24h, mostra o MOTIVO
- * traduzido em pt-br leigo acima do composer. Sem veto recente → não renderiza.
+ * before_send reteve a resposta do assistente nas últimas 24h, mostra o MOTIVO …
  */
 export function RetentionNotice({ conversationId }: { conversationId: string }) {
   const localeDaData = useLocaleDeData();

@@ -8,30 +8,7 @@ import { MagnifyingGlass } from "@/lib/ui/icons";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
-/**
- * O MIOLO da paleta de navegação (⌘K), separado de QUEM a alimenta.
- *
- * Ele nasceu dentro de `components/shell/CommandPalette.tsx`, que calculava os
- * destinos com `useAuth()` + `searchable(...)`. Quando o painel do
- * administrador passou a precisar da mesma busca, copiar estas ~250 linhas
- * significaria dois filtros, dois teclados e dois lugares para consertar o
- * mesmo defeito de acessibilidade.
- *
- * O que muda entre os dois consumidores é só a FONTE:
- *   - tenant: `searchable(...)` em `lib/navigation/registry.ts`;
- *   - admin:  `destinosDoAdmin(...)` em `lib/admin/navegacao.ts`.
- *
- * Por isso este componente recebe `destinos` e `grupos` por PROP e não conhece
- * nem `useAuth` nem o registro do tenant — a paleta do admin roda numa árvore
- * que não tem `AuthProvider` (ver `app/admin/(protected)/layout.tsx`), e um
- * `useAuth()` aqui derrubaria a tela inteira no cliente.
- *
- * Não usa `cmdk`: o projeto já tem Dialog e Input, e uma lista filtrada com
- * setas e Enter são poucas linhas.
- *
- * v1 busca só NAVEGAÇÃO — destinos. Contato, conversa e lead têm outra fonte
- * de dados e são outra feature.
- */
+/** O MIOLO da paleta de navegação (⌘K), separado de QUEM a alimenta. */
 
 /** O mínimo que um destino precisa ter para aparecer aqui. */
 export interface DestinoDaPaleta {
@@ -63,13 +40,7 @@ export interface PaletaDeDestinosProps {
   onOpenChange: (open: boolean) => void;
   destinos: readonly DestinoDaPaleta[];
   grupos: readonly GrupoDaPaleta[];
-  /**
-   * Título acessível do diálogo (sr-only), JÁ TRADUZIDO pelo chamador.
-   *
-   * Os três textos abaixo chegam prontos de propósito: `t()` só aceita literal
-   * ou membro de objeto — `t(parametro)` é "dado de runtime" e o gate
-   * `i18n-espanhol-cobre-a-tela` reprova. Quem conhece o literal é o chamador.
-   */
+  /** Título acessível do diálogo (sr-only), JÁ TRADUZIDO pelo chamador. */
   titulo: string;
   /** `aria-label` da lista de resultados, já traduzido. */
   rotuloLista: string;
@@ -165,9 +136,7 @@ function Resultados({
     });
     if (termo) return filtrados;
     // O catálogo não é contíguo por grupo (a Prospecção, de CRM, vem antes do
-    // Inbox). Sem reordenar, a 1ª seção seria a do 1º item e as setas, que
-    // andam por este array, pulariam de uma seção para outra. Ordenado pelos
-    // grupos, a ordem do array é a ordem da tela. O sort é estável.
+    // Inbox).
     return [...filtrados].sort(
       (a, b) => (ordemGrupo.get(a.group) ?? 0) - (ordemGrupo.get(b.group) ?? 0),
     );
@@ -189,11 +158,7 @@ function Resultados({
     router.push(destino.href);
   }
 
-  /**
-   * O destaque volta ao topo junto com a busca, no mesmo evento: mantê-lo
-   * apontaria para outro item depois que a lista muda, e o Enter navegaria
-   * para o lugar errado.
-   */
+  /** O destaque volta ao topo junto com a busca, no mesmo evento: */
   function aoDigitar(valor: string) {
     setBusca(valor);
     setDestacado(0);
@@ -377,10 +342,7 @@ function Resultados({
             const Icon = d.icon;
             const ativo = i === destacado;
             // No item destacado o fundo é a cor de destaque: o cinza de apoio
-            // ficava 1,2:1 sobre o verde (medido), ilegível. A cor de frente do
-            // destaque SEM opacidade herda o piso de 4,5:1 que
-            // lib/branding/contraste.ts garante para qualquer marca própria; a
-            // 90%, uma marca de luminância média cai para 4,1:1.
+            // ficava 1,2:1 sobre o verde (medido), ilegível.
             const secundario = ativo ? "text-accent-foreground" : "text-muted-foreground";
             return (
               <li

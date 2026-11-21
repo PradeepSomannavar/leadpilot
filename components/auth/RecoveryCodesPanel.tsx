@@ -14,20 +14,7 @@ interface RecoveryCodesPanelProps {
   onAcknowledge: () => void;
 }
 
-/**
- * Prefixo do arquivo baixado, derivado da marca da instalação.
- *
- * Este arquivo fica anos na pasta de downloads do usuário — é o artefato de marca
- * mais duradouro que o produto entrega. Com o nome fixo, o cliente do revendedor
- * baixa um arquivo com a NOSSA marca no nome, e não há atualização que conserte
- * isso depois: o arquivo já está no disco dele.
- *
- * O acento é removido antes de filtrar (senão "Ótima Gestão" perderia o "O"
- * inteiro em vez de virar "otima-gestao"), e uma marca sem nenhum caractere ASCII
- * — nome em outro alfabeto, ou só emoji — cai em "crm", porque `download=""`
- * faz o browser inventar um nome como "download.txt" e o usuário perde o arquivo
- * de vista.
- */
+/** Prefixo do arquivo baixado, derivado da marca da instalação. */
 export function prefixoDoArquivo(nome: string): string {
   const slug = nome
     .normalize("NFD")
@@ -40,18 +27,13 @@ export function prefixoDoArquivo(nome: string): string {
 
 /**
  * One-time display of recovery codes. User must check the acknowledgement
- * box before completing setup. Codes are shown in a 2x5 mono grid with copy
- * + download options.
+ * box before completing setup.
  */
 export function RecoveryCodesPanel({ codes, onAcknowledge }: RecoveryCodesPanelProps) {
   const t = useT();
   const [acked, setAcked] = useState(false);
   // A marca vem por PROP do servidor (`lib/branding/contexto.tsx`), não de
-  // `branding()`: aquela função lê fontes diferentes no servidor e no navegador,
-  // e a divergência é hydration mismatch. Aqui ela só alimenta o nome do arquivo
-  // baixado, mas ler a fonte certa não é opcional por o efeito ser pequeno — é o
-  // mesmo hook que o resto da casca usa, e uma exceção aqui seria a próxima
-  // ocorrência a reabrir o defeito.
+  // `branding()`:
   const marca = useMarcaDaInstalacao();
 
   const handleCopy = async () => {

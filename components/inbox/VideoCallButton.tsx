@@ -34,62 +34,11 @@ interface Props {
   bloqueio?: string | null;
   /** Conversa encerrada: desabilita o envio sem texto próprio, como o composer. */
   encerrada?: boolean;
-  /**
-   * Renderiza como ITEM DE MENU (#3003) em vez de botão da barra. A régua de
-   * existir continua sendo a daqui (`servidorDeVideo()`), não a do cabeçalho:
-   * quem decide se a instalação tem vídeo é esta peça, e ela devolve `null`
-   * quando não tem — inclusive dentro do menu.
-   */
+  /** Renderiza como ITEM DE MENU (#3003) em vez de botão da barra. */
   comoItemDeMenu?: boolean;
 }
 
-/**
- * O BOTÃO "VÍDEO" DO HEADER (#2440) — videochamada por Jitsi Meet.
- *
- * A feature é OPT-IN: sem `JITSI_SERVER_URL` no `.env`, `servidorDeVideo()`
- * devolve `null` e este componente NÃO RENDERIZA (padrão `DialButton` para a
- * voz: esconde, nunca erro).
- *
- * ─── Por que NOVA ABA e não iframe ──────────────────────────────────────────
- *
- * O `next.config.ts` manda `Permissions-Policy: camera=(), microphone=(self)`
- * em TODA rota, e o iframe do Jitsi é outra origem: câmera e microfone saem
- * negados lá dentro (medido no review do #2441 — `{camera:false, microphone:false}`
- * com o header de produção, `true` sem ele). Some o corte de 5 minutos do
- * `meet.jit.si` em chamada embutida (post oficial do Jitsi, 18/05/2023), e o
- * iframe não é um caminho que funcione. A aba nova carrega a página DO Jitsi,
- * com o `Permissions-Policy` e o rate-limit DELES — fora do alcance do nosso
- * header.
- *
- * ─── As duas travas do link ─────────────────────────────────────────────────
- *
- * 1. **Janela de 24h** — a rota `POST /api/v1/messages` só confere a janela
- *    para `api_token`/`ai_agent`; quem envia da tela entra como `user` e ela
- *    NÃO barra (`app/api/v1/messages/_handler.ts`, ~linha 548). Sem isto o
- *    link sairia como texto livre: a rota responde 201 e a plataforma recusa
- *    depois com 131047 — a falha silenciosa da #1614. Por isso o botão usa a
- *    MESMA régua do composer (`estadoDaJanela`, `lib/channels/janela.ts`), não
- *    uma segunda regra.
- * 2. **Bloqueio/encerramento** — `bloqueio` chega pronto do header (texto
- *    do composer) e `encerrada` só desabilita, como o composer faz. `supportReadonly` NÃO entra: ele mora no
- *    `user`, que o header não recebe, e não vou afirmar numa doc uma trava
- *    que não apliquei.
- *
- * A cópia passa por `copyToClipboard` e NUNCA pela API crua de clipboard do
- * navegador: self-host em `http://IP` não tem `isSecureContext`, e lá o
- * clipboard direto nem existe. (A frase é paráfrase de propósito —
- * `lib/clipboard.test.ts` varre os arquivos `"use client"` por essa sequência
- * literal e reprova qualquer ocorrência, comentário incluso.)
- *
- * ─── Por que a mutação mora no diálogo e não aqui ───────────────────────────
- *
- * `useSendMessage()` liga no `QueryClientProvider`. Este componente é montado
- * pelo header em QUALQUER teste de tela, e a maioria não tem provider nenhum:
- * chamar o hook aqui derrubaria `ConversationHeader.test.tsx` e
- * `contato-pessoal-gates.test.tsx` com "No QueryClient set" — foi exatamente
- * o que aconteceu na primeira passada deste review. Como o diálogo só existe
- * com servidor E aberto, o hook passa a rodar só quando há envio a fazer.
- */
+/** O BOTÃO "VÍDEO" DO HEADER (#2440) — videochamada por Jitsi Meet. */
 export function VideoCallButton({
   conversationId,
   provider,
@@ -114,10 +63,7 @@ export function VideoCallButton({
   const envioLiberado = !bloqueio && !janelaFechada && !encerrada;
 
   // Sala nova a cada abertura: fechar e reabrir é OUTRA chamada, e o link da
-  // anterior deixa de apontar para este encontro. Nasce AQUI (no gesto de
-  // abrir), não num `useEffect` — `set-state-in-effect` é anti-padrão e o
-  // efeito só correria depois do render, com o diálogo já aberto e o link
-  // ainda nulo.
+  // anterior deixa de apontar para este encontro.
   const abrir = (vaiAbrir: boolean) => {
     if (vaiAbrir) setSala(novaSala());
     setAberto(vaiAbrir);
@@ -173,18 +119,7 @@ export function VideoCallButton({
   );
 }
 
-/**
- * O diálogo da videochamada — a parte que manda a mensagem.
- *
- * Separado de `VideoCallButton` por um motivo de ordem de hooks: `useSendMessage`
- * exige `QueryClientProvider`, e o botão é montado pelo header em teste de tela
- * que não tem um. Aqui dentro o hook só roda quando o operador abriu a sala,
- * que é quando existe envio para fazer.
- *
- * As travas (`envioLiberado`/`bloqueio`) vêm calculadas do pai: quem decide a
- * régua é quem tem `provider` e `last_inbound_at`, e recalculá-las aqui seria
- * uma segunda verdade.
- */
+/** O diálogo da videochamada — a parte que manda a mensagem. */
 function DialogoVideo({
   conversationId,
   sala,

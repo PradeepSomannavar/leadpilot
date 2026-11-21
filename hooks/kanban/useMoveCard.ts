@@ -13,10 +13,7 @@ export interface MoveArgs {
   stageId: string;
   /**
    * A POSIÇÃO NA ETAPA DE DESTINO — opcional desde a página inteira do negócio
-   * (#4151). Arrastar no quadro sempre a manda (o ponto entre dois cards está na
-   * tela). Quem move pela página não tem a coluna: ele só conhece a etapa, e o
-   * servidor posiciona pela régua de entrada (`posicaoDeEntradaNaEtapa`, #3461).
-   * Ver `position_in_stage` em `moveLeadSchema`.
+   * (#4151).
    */
   positionInStage?: number;
   expectedUpdatedAt: string;
@@ -33,11 +30,7 @@ export interface MoveArgs {
 
 /**
  * O arrasto que o servidor RECUSOU por `reabertura_cria_novo` (issue #1538) e
- * que tem porta: o funil é `novo_negocio`, o card encerrado continua encerrado,
- * e a saída é criar a nova tentativa. Guardada AQUI, no próprio hook do arrasto,
- * porque este é o único lugar que conhece os dois lados ao mesmo tempo — o card
- * que foi arrastado e a etapa que ele tentou alcançar (a retomada nasce justamente
- * na etapa em que o operador soltou o card).
+ * que tem porta:
  */
 export interface RetomadaPendente {
   leadId: string;
@@ -54,16 +47,10 @@ export interface RecusaDeCampos {
 interface OpcoesDeMove {
   /**
    * A recusa de campos obrigatórios vira DIÁLOGO, não toast (issue #1536):
-   * toast diz "deu errado" sem o que fazer; o diálogo pede só o que falta e
-   * reenvia o MESMO move. Quem não passa esta opção (outros consumidores do
-   * hook) cai no `showApiError` de sempre.
+   * toast diz "deu errado" sem o que fazer;
    */
   onCamposFaltando?: (recusa: RecusaDeCampos) => void;
-  /**
-   * A recusa `reabertura_cria_novo` (issue #1538) também vira diálogo: o funil
-   * retoma como novo negócio, e a tela oferece criar a nova tentativa na etapa
-   * em que o card foi solto. Sem esta opção, cai no toast de sempre.
-   */
+  /** A recusa `reabertura_cria_novo` (issue #1538) também vira diálogo: */
   onRetomada?: (retomada: RetomadaPendente) => void;
 }
 
@@ -111,9 +98,6 @@ export function useMoveCard(pipelineId: string, opcoes: OpcoesDeMove = {}) {
     },
     onSuccess: (res, args) => {
       // A resposta é o lead como o servidor o deixou, com o `updated_at` final.
-      // Sem gravá-la aqui, o cache seguia com o valor de antes até o refetch do
-      // `onSettled` chegar, e arrastar o mesmo card de novo nesse intervalo
-      // mandava `expected_updated_at` velho → 409 (issue #916).
       qc.setQueryData<BoardData>(queryKey, (atual) =>
         atual
           ? {
@@ -133,18 +117,12 @@ export function useMoveCard(pipelineId: string, opcoes: OpcoesDeMove = {}) {
       }
       if (err instanceof ApiError && err.code === "reabertura_cria_novo" && opcoes.onRetomada) {
         // NÃO toast: um "erro" genérico mentiria sobre uma recusa que tem
-        // porta. O diálogo É a resposta — e ele leva a etapa que o operador
-        // alvejou, para a retomada nascer no lugar certo. Vem ANTES do ramo de
-        // campos: o servidor recusa a reabertura antes da régua de campos.
+        // porta.
         opcoes.onRetomada({ leadId: args.leadId, stageId: args.stageId });
         return;
       }
       // O DIAGNÓGOSTO em vez do toast (issue #1536): a recusa traz em
-      // `details.faltando` chave e rótulo de cada campo — é a tela que sabe
-      // transformar isso em formulário, então quem move é quem decide como
-      // perguntar. O rollback acima já devolveu o card; o reenvio parte do
-      // MESMO `expected_updated_at`, porque a recusa veio antes de qualquer
-      // escrita — não há segundo carimbo para recolher.
+      // `details.faltando` chave e rótulo de cada campo — é a tela que sabe …
       const faltando = (err instanceof ApiError ? err.details?.faltando : undefined) as
         | RecusaDeCampos["faltando"]
         | undefined;

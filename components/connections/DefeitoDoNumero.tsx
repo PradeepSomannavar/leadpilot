@@ -1,15 +1,6 @@
 "use client";
 
-/**
- * O número está de pé, mas não inteiro — dito no cartão da conexão.
- *
- * O cartão mostrava "Conectado" para um número que a plataforma diz que não
- * recebe mensagens, ou que está com o envio restrito (pagamento, conta
- * bloqueada, política). O status continua `WORKING` de propósito — barrar o
- * envio seria pior (`lib/channels/health.ts`) —, então o defeito chega aqui
- * pelo MOTIVO (`channel_sessions.status_reason`), que o vigia de saúde grava e
- * limpa. O aviso da Central diz o mesmo, com o que fazer.
- */
+/** O número está de pé, mas não inteiro — dito no cartão da conexão. */
 import { defeitoDoNumero } from "@/lib/channels/defeito-do-numero";
 import { useT } from "@/hooks/i18n/useT";
 

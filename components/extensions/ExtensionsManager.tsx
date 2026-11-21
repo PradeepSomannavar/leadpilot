@@ -68,17 +68,13 @@ export function ExtensionsManager({
   const [storageStatus, setStorageStatus] = useState<"checking" | "ready" | "failed">("checking");
   const [pending, setPending] = useState<PendingReceipt[]>([]);
   // O aviso de "conexão caiu" é sobre UM recibo, não sobre o carregamento da tela.
-  // Guardado junto do erro de carregamento, ele só sumia com uma recarga bem-sucedida
-  // e continuava afirmando um pedido pendente depois que outra aba já o tinha
-  // reconciliado. Aqui ele é derivado: aparece enquanto o recibo existe e some junto.
   const [uncertainReceiptId, setUncertainReceiptId] = useState<string | null>(null);
   const [configFeedback, setConfigFeedback] = useState<Record<string, string>>({});
   /** Revisão da instalação que cada card mostrava na leitura anterior (ver `esquecerMensagens`). */
   const revisoesVistas = useRef<Record<string, number>>({});
   /**
    * Alvos desta aba com pedido em voo. Era um indicador de alvo ÚNICO, e toda ação seguinte o
-   * sobrescrevia: cancelar um pedido apagava o "Preparando…" de outro ainda em curso e reabria
-   * o botão que o banco recusa. Uma lista comporta os pedidos simultâneos que a tela permite.
+   * sobrescrevia:
    */
   const [emVoo, setEmVoo] = useState<string[]>([]);
   const ocupado = (alvo: string): boolean => emVoo.includes(alvo);
@@ -125,10 +121,7 @@ export function ExtensionsManager({
 
   /**
    * A mensagem do card vale enquanto o card for O MESMO: continua na lista e na mesma revisão da
-   * instalação. Sair da lista conta como mudança — a organização cujo vínculo já estava desligado
-   * NÃO vê a instalação removida (a remoção só marca vínculo ativo), então entre a remoção e a
-   * reinstalação o card some, e uma regra que só comparasse revisões de quem está na lista deixaria
-   * a frase antiga voltar sobre o card reinstalado.
+   * instalação.
    */
   const esquecerMensagens = useCallback((installations: InstalledExtensionView[]) => {
     const anteriores = revisoesVistas.current;
@@ -211,8 +204,7 @@ export function ExtensionsManager({
       const validatedData = { ...result.data, operations: validatedOperations };
 
       // A mensagem do card é do salvamento, não da revisão: ela sobrevive à recarga que o próprio
-      // salvamento dispara (inclusive quando outra sessão desfez uma troca no meio) e é esquecida
-      // quando a instalação muda de revisão entre duas leituras, o que é remover e reinstalar.
+      // salvamento dispara (inclusive quando outra sessão desfez uma troca no meio) e é esquecida …
       esquecerMensagens(validatedData.installations);
       setData(validatedData);
       setLoadError(null);
@@ -244,8 +236,7 @@ export function ExtensionsManager({
       if (event.key === null || isReceiptStorageKey(event.key, actorId, organizationId)) {
         syncPendingFromStorage();
         // Outra aba mexeu nos recibos: enviou um pedido ou confirmou um. Nos dois casos o
-        // servidor pode ter mudado, e esta aba seguia mostrando a lista de antes — medido
-        // no trace da jornada: a instalação reconciliada na outra aba nunca aparecia aqui.
+        // servidor pode ter mudado, e esta aba seguia mostrando a lista de antes — medido …
         void carregar(true);
       }
     };
@@ -271,11 +262,7 @@ export function ExtensionsManager({
   useEffect(() => {
     if (!hasPreparing) return;
     const interval = window.setInterval(() => {
-      // ABA OCULTA NÃO CONFERE (refs #2821, a convenção da casa): a preparação
-      // é uma tela de espera — com a aba escondida ninguém está olhando o
-      // cartão, e cada tick de 3 s custa a leitura inteira das extensões. A
-      // volta à aba já recarrega sozinha: o `focus` acima dispara no instante
-      // em que a pessoa retorna, então nada fica velho por causa da pausa.
+      // ABA OCULTA NÃO CONFERE (refs #2821, a convenção da casa):
       if (document.visibilityState !== "visible") return;
       void carregar(true);
     }, 3_000);
@@ -456,12 +443,7 @@ export function ExtensionsManager({
     toast.success(t("Catalog admitted and available for installation."));
   }, [catalogFile, runMutation, t]);
 
-  /**
-   * A instalação mudou em outra sessão antes deste pedido: o estado da tela não vale mais. Uma
-   * remoção feita em outra sessão chega como `extension_removed` (410), porque o banco confere
-   * "removida" antes da revisão; sem recarregar, o card seguia oferecendo desfazer e remover.
-   * Devolve `true` quando tratou o código.
-   */
+  /** A instalação mudou em outra sessão antes deste pedido: o estado da tela não vale mais. */
   const staleInstallation = useCallback(
     async (error: { code: string; message: string }): Promise<boolean> => {
       if (error.code === "extension_version_changed") {
@@ -521,8 +503,7 @@ export function ExtensionsManager({
         return;
       }
       // A rota responde 200 com o recibo em QUALQUER desfecho; o status é que diz o
-      // que aconteceu. Um download que falhou (catálogo fora do ar é o caso comum)
-      // chegava aqui como "Preparação iniciada" em verde.
+      // que aconteceu.
       if (result.data.status === "failed") {
         toast.error(
           result.data.error_message
@@ -533,8 +514,7 @@ export function ExtensionsManager({
       }
       if (result.data.status === "cancelled") {
         // Cancelado durante o download, por outro responsável ou por uma revisão nova do catálogo:
-        // a rota responde 200 com o recibo cancelado, e isso não é sucesso. O motivo, quando existe
-        // (catálogo readmitido), diz o próximo passo.
+        // a rota responde 200 com o recibo cancelado, e isso não é sucesso.
         toast.info(
           result.data.error_message
             ? t(result.data.error_message)
@@ -635,9 +615,7 @@ export function ExtensionsManager({
         if (result.error.code === "extension_context_changed") {
           return { ok: false, message: t(result.error.message) };
         }
-        // Removida em outra sessão: o formulário não pode seguir editável sobre ela. O aviso vai
-        // para fora do card, porque a recarga pode tirá-lo da lista, e a mensagem do card fica
-        // vazia para não reaparecer se a mesma instalação for reinstalada.
+        // Removida em outra sessão: o formulário não pode seguir editável sobre ela.
         if (result.error.code === "extension_removed") {
           toast.warning(t(result.error.message));
           await carregar(true);
@@ -657,8 +635,7 @@ export function ExtensionsManager({
         return { ok: false, message: t(result.error.message) };
       }
       // O tema da extensão é pintado no servidor (`app/app/layout.tsx`), e o layout
-      // não re-renderiza sozinho: sem isto, ligar ou trocar a paleta dizia "Configuração
-      // salva." e a tela só mudava de cor depois de recarregar a página.
+      // não re-renderiza sozinho:
       router.refresh();
       return { ok: true, message: t("Configuration saved.") };
     },
@@ -850,9 +827,7 @@ export function ExtensionsManager({
 
   /**
    * Há preparação desta identidade: um recibo `preparing` na lista OU um pedido desta aba ainda em
-   * voo (o download leva até 15 s, e nesse intervalo a lista ainda não traz o recibo). A conta é
-   * pelos pedidos em voo, e não pelo indicador de ocupado, que guarda um alvo só: uma segunda ação
-   * na mesma aba apagava o indicador e reabria as ações que o banco recusa.
+   * voo (o download leva até 15 s, e nesse intervalo a lista ainda não traz o recibo).
    */
   const preparando = (catalogId: string, publisher: string, name: string): boolean =>
     emVoo.some((alvo) => alvo.startsWith(`install:${catalogId}:${publisher}:${name}:`)) ||

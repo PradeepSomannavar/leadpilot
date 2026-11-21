@@ -4,17 +4,7 @@ import { useWatch, type Control, type FieldValues, type Path } from "react-hook-
 
 import { formatValorDoNegocio, parseReaisToCents } from "@/lib/money";
 
-/**
- * Mostra, embaixo do campo, como o valor digitado foi entendido.
- *
- * Dinheiro nunca deve ser interpretado em silêncio: era assim que "249.90"
- * virava R$ 24.990,00 e só aparecia no relatório, dias depois. Com o eco, quem
- * digita vê o número que vai ser gravado antes de salvar.
- *
- * Usa `useWatch` (e não `form.watch()` dentro do render) porque o segundo
- * devolve uma função que o React Compiler não consegue memoizar, e ele então
- * desiste de otimizar o formulário inteiro.
- */
+/** Mostra, embaixo do campo, como o valor digitado foi entendido. */
 export function EcoDoValor<T extends FieldValues>({
   control,
   moeda,
@@ -25,9 +15,7 @@ export function EcoDoValor<T extends FieldValues>({
   moeda: string;
   /**
    * Qual campo monetário ecoar. O valor único continua sendo o padrão (nenhum
-   * chamador atual muda); o campo de VALOR RECORRENTE (fatia 1 da #3602) passa
-   * o seu nome, porque dinheiro digitado em silêncio é o defeito que este
-   * componente existe para impedir — e mensalidade é dinheiro.
+   * chamador atual muda);
    */
   campo?: Path<T>;
 }) {
@@ -37,9 +25,6 @@ export function EcoDoValor<T extends FieldValues>({
   const centavos = parseReaisToCents(digitado ?? "", moeda);
   if (centavos === null) return null;
   // `formatValorDoNegocio`, e NÃO `formatCents`: o negócio guarda o valor ×100
-  // em qualquer moeda (é o que `parseReaisToCents` acabou de fazer logo acima),
-  // enquanto `formatCents` lê unidades menores. Em moeda sem centavos as duas
-  // réguas divergem por cem — o eco mostraria `Gs. 12.500.000` onde o card
-  // mostra `Gs. 125.000`.
+  // em qualquer moeda (é o que `parseReaisToCents` acabou de fazer logo acima) …
   return <p className="text-xs text-muted-foreground">= {formatValorDoNegocio(centavos, moeda)}</p>;
 }

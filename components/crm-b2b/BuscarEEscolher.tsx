@@ -33,9 +33,7 @@ interface Props {
   onConfirmar: (escolhida: Opcao) => Promise<string | null>;
   /**
    * "Criar com este texto" quando a busca não acha quem se procura: com nada
-   * escolhido e algo digitado, o botão principal vira `rotulo: texto` e cria
-   * e liga num passo só (ficha da empresa: pessoa nova; ficha da pessoa:
-   * telefone ou e-mail novo; ficha do contato: pessoa nova).
+   * escolhido e algo digitado, o botão principal vira `rotulo:
    */
   criarNovo?: {
     rotulo: string;
@@ -51,8 +49,7 @@ interface Props {
 
 /**
  * Diálogo de busca e escolha das fichas B2B (issue #3198): uma busca, uma
- * lista, uma escolha. As três telas (pessoa, empresa e contato) usam o mesmo
- * diálogo para o vínculo funcionar igual em todas.
+ * lista, uma escolha.
  */
 export function BuscarEEscolher({
   aberto,
@@ -153,8 +150,7 @@ export function BuscarEEscolher({
   }
 
   // Nada escolhido e algo digitado: o botão principal cria. Espera a busca do
-  // texto atual terminar, para não oferecer "criar" a quem a lista ainda vai
-  // mostrar.
+  // texto atual terminar, para não oferecer "criar" a quem a lista ainda vai …
   const vaiCriar =
     Boolean(criarNovo) &&
     Boolean(busca.trim()) &&

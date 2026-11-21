@@ -7,25 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-/**
- * O QUE A IA OUVIU E ESPERA UMA PESSOA CONFIRMAR (spec 17 §4b).
- *
- * Fica NA FICHA DO CONTATO, e não numa caixa de avisos separada, por uma razão
- * de decisão: para julgar "o e-mail é esse mesmo?" é preciso ver o que já está
- * gravado, o histórico e quem é a pessoa. Numa lista fora de contexto, a única
- * informação disponível é o valor solto — e decisão sem contexto vira clique
- * automático, que é o oposto do que esta fila existe para produzir.
- *
- * Três coisas que este componente NÃO faz, de propósito:
- *
- *  1. **Não aparece quando não há nada pendente.** Seção vazia permanente ensina
- *     a ignorar aquele espaço da tela.
- *  2. **Não mostra o valor sem o trecho.** Confirmar sem ver o que a pessoa
- *     escreveu é um ato de fé, e o botão ficaria mais fácil de clicar do que de
- *     conferir.
- *  3. **Não some sozinho ao errar.** Falha de rede mantém a proposta na tela com
- *     o erro visível — sumir daria a impressão de decidido.
- */
+/** O QUE A IA OUVIU E ESPERA UMA PESSOA CONFIRMAR (spec 17 §4b). */
 
 interface Proposta {
   id: string;
@@ -45,8 +27,7 @@ const NOME_DO_CAMPO: Record<string, string> = {
 
 /**
  * `birthdate` chega como `AAAA-MM-DD` e vira `dd/MM/aaaa` PELOS PEDAÇOS, como na
- * ficha: `new Date("1990-09-14")` nasce à meia-noite UTC e, no fuso da tela
- * (UTC-3), mostraria o dia anterior a quem está confirmando.
+ * ficha:
  */
 function valorParaExibir(campo: string, valor: string): string {
   return campo === "birthdate" ? valor.split("-").reverse().join("/") : valor;
@@ -96,8 +77,7 @@ export function PropostasDeDado({ contactId, podeDecidir, aoDecidir }: Props) {
       if (!r.ok) {
         const body = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
         // A mensagem do servidor é a que explica 409 ("já foi decidida", "venceu
-        // pelo prazo") — e é justamente o caso em que a pessoa precisa entender
-        // por que o clique dela não valeu, em vez de tentar de novo.
+        // pelo prazo") — e é justamente o caso em que a pessoa precisa entender …
         setErro(body?.error?.message ? t(body.error.message) : t("Couldn't record the decision."));
         await carregar();
         return;

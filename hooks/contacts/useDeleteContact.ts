@@ -9,10 +9,7 @@ import { idiomaAtual } from "@/lib/i18n/IdiomaProvider";
 
 /**
  * A pré-checagem do handler põe `{ vinculos, por_tabela }` em `error.details`
- * (issue #1925). Com um compromisso na Agenda barrando, a frase diz O QUE barrou
- * e O QUE fazer; qualquer outro caso devolve null e cai no texto genérico.
- * A frase sai de chave fixa do dicionário (a de `vinculos` vem do servidor em
- * pt-BR e não se traduz).
+ * (issue #1925).
  */
 export function mensagemDeBloqueioPorVinculo(
   details: Record<string, unknown> | undefined,

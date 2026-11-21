@@ -58,8 +58,7 @@ interface Historico {
   } | null;
   /**
    * A contagem e a estimativa da PRÓXIMA rodada de análise — o que o
-   * administrador confirma antes de a IA ler qualquer conversa (decisão 315).
-   * Ausente enquanto uma rodada está em andamento.
+   * administrador confirma antes de a IA ler qualquer conversa (decisão 315). …
    */
   previa_analise?: {
     nesta_rodada: number;
@@ -81,17 +80,7 @@ function ehConflito(err: unknown): boolean {
   return err instanceof ApiError && err.status === 409;
 }
 
-/**
- * A importação do histórico do número (#999), no cartão da conexão.
- *
- * A tela só pede e acompanha: quem anda a importação é o cron, uma rodada por
- * minuto, por isso o GET repete a cada 10 s enquanto há algo `rodando` ou
- * `aguardando` (a manual e a da queda). A prévia é lenta (dezenas de segundos)
- * e roda sem travar o resto do cartão.
- *
- * Spec 32: o escopo "Só contatos do CRM" vem ligado por padrão. A importação da
- * queda do número nasce sempre com esse escopo; a manual escolhe aqui.
- */
+/** A importação do histórico do número (#999), no cartão da conexão. */
 export function ChannelHistorico({ channelId }: { channelId: string }) {
   const t = useT();
   const tag = useTagDeIdioma();

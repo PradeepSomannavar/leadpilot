@@ -21,9 +21,7 @@ export interface MeetingDetail {
   destinations: Array<{ id: string; label: string }>;
   /**
    * Onde o compromisso acontece. Decide a PROMESSA da seção: onde o local é o
-   * Meet, o que vai ao cliente é o LINK; onde não é, o que vão são os DADOS do
-   * compromisso. Prometer link num compromisso presencial é prometer o que não
-   * existe. Ausente = Meet, que era o único caso que esta seção atendia.
+   * Meet, o que vai ao cliente é o LINK;
    */
   location_kind?: string;
 }
@@ -46,9 +44,6 @@ export function MeetDoCompromisso({
   const mesmaConversa =
     meeting.delivery_authorization_current === true && meeting.delivery_conversation_id === sendTo;
   // "Já enviado" deixa de TRANCAR e passa a ser o rótulo da ação de reenviar.
-  // Quem precisava mandar de novo — o cliente apagou a conversa, trocou de
-  // número, a correção de uma remarcação não chegou — não tinha caminho pelo
-  // produto e acabava mandando o link à mão, fora do CRM.
   const jaEnviado = mesmaConversa && meeting.delivery_state === "sent";
   // Aguardando continua trancando, e isso não é descuido: ali a entrega já está
   // a caminho, e repetir empilharia pedido.
@@ -208,11 +203,10 @@ export function MeetDoCompromisso({
             )}
           </Button>
           {confirmando ? (
-            /* A confirmação é o que substitui, do lado da tela, a proteção que o
-               banco dá ao `deliver`: lá o `return false` em estado `sent` impede
-               envio em dobro por clique nervoso, e o `resend` passa reto de
-               propósito. Sem este passo, o botão destravado seria um caminho
-               aberto para mandar duas vezes. */
+            /*
+             * A confirmação é o que substitui, do lado da tela, a proteção que o
+             * banco dá ao `deliver`:
+             */
             <div
               role="dialog"
               aria-label={t("Confirm resend")}

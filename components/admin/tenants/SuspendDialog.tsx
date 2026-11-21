@@ -16,15 +16,11 @@ import { Label } from "@/components/ui/label";
 import { useSuspendTenant } from "@/hooks/useSuspendTenant";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Schema
-// ---------------------------------------------------------------------------
 
 const reasonSchema = z.string().min(10, "Minimum 10 characters").max(500, "Maximum 500 characters");
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface SuspendDialogProps {
   open: boolean;
@@ -32,15 +28,12 @@ interface SuspendDialogProps {
   organizationId: string;
   /**
    * O nome do tenant, para o diálogo dizer QUEM vai ser suspenso. Veio do
-   * atalho da listagem (#2778): suspender sem ver o alvo é como se derruba a
-   * instalação errada. Opcional porque a ficha do tenant já sabe quem é.
+   * atalho da listagem (#2778):
    */
   displayName?: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function SuspendDialog({
   open,

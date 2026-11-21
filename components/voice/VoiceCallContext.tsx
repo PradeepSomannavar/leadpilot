@@ -11,15 +11,7 @@ const VoiceCallCtx = createContext<VoiceCallSession | null>(null);
 
 /**
  * Overlay global de chamada de voz — monta UMA vez no shell autenticado
- * (`app/app/layout.tsx`), não por página. Uma ligação sobrevive à navegação
- * entre telas do CRM (spec §5.3: "usuário deve conseguir navegar durante a
- * ligação"), o que só funciona se o RTCPeerConnection não remontar a cada rota.
- *
- * O ref do `<audio>` nasce AQUI, fora do hook, e entra como parâmetro — não
- * como parte do objeto que o hook devolve. Um ref misturado no mesmo objeto
- * que o render consome faz o linter de refs do React tratar toda leitura
- * daquele objeto como "acesso a ref durante o render" (falso positivo do
- * analisador, mas a separação é a correção limpa, não a supressão).
+ * (`app/app/layout.tsx`), não por página.
  */
 export function VoiceCallProvider({ children }: { children: ReactNode }) {
   const remoteAudioRef = useRef<HTMLAudioElement>(null);

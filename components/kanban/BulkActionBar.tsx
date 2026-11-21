@@ -38,19 +38,10 @@ interface BulkActionBarProps {
   pipelineId: string;
   /**
    * Como ESTE funil chama o que está nos cards. Vem de `crm_pipelines.vocabulary`
-   * — é o pilar que faz o mesmo código servir e-commerce, clínica e imobiliária
-   * trocando só as palavras. Sem isto a barra dizia "lead" para todo mundo.
+   * — é o pilar que faz o mesmo código servir e-commerce, clínica e imobiliária …
    */
   vocabulary?: PipelineVocabulary | null;
-  /**
-   * Tags dos leads do quadro — sem isto o menu só oferecia "nova tag" (#852).
-   *
-   * ⚠️ OBRIGATÓRIA, e sem default. Como opcional com `= []`, apagar a linha que
-   * a liga em `app/app/pipelines/[id]/_client.tsx` — o ÚNICO ponto de uso do
-   * repo — fazia o recurso inteiro sumir do produto em silêncio: sem erro, sem
-   * typecheck vermelho, com a lista simplesmente vazia. O default silencioso é
-   * a fiação esquecida que ninguém vê.
-   */
+  /** Tags dos leads do quadro — sem isto o menu só oferecia "nova tag" (#852). */
   tagsExistentes: string[];
   onClear: () => void;
 }
@@ -72,9 +63,7 @@ export function BulkActionBar({
   const [loseOpen, setLoseOpen] = useState(false);
   const [tagInput, setTagInput] = useState("");
   // D10: só olha propostas quando a confirmação de excluir abre, e no máximo
-  // 50 negócios (o mesmo teto que a rota em lote já aplica por chamada) — um
-  // aviso agregado, sem citar cada número, porque consultar um a um aqui
-  // custaria uma chamada por card selecionado.
+  // 50 negócios (o mesmo teto que a rota em lote já aplica por chamada) — um …
   const [algumTemProposta, setAlgumTemProposta] = useState(false);
   useEffect(() => {
     if (!confirmDelete || selectedIds.length === 0) {
@@ -103,9 +92,7 @@ export function BulkActionBar({
   }, [confirmDelete, selectedIds]);
 
   // Reatribuir dono em lote é ≥manager NA ROTA (spec 04 §6.5). Sem este gate a
-  // barra oferecia "Atribuir a…" para um `agent`, que clicava e recebia 403 —
-  // controle decorativo, o pior tipo: parece que o sistema falhou, quando ele
-  // só nunca teve permissão de mostrar aquilo.
+  // barra oferecia "Atribuir a…" para um `agent`, que clicava e recebia 403 …
   const podeAtribuir = Boolean(
     user.is_platform_admin || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager),
   );
@@ -124,11 +111,7 @@ export function BulkActionBar({
   if (selectedIds.length === 0) return null;
 
   // O substantivo do funil só entra no SINGULAR. Plural de palavra livre é
-  // heurística que erra ("Negociação" → "Negociaçãos"), e a contagem já diz
-  // tudo que o plural diria: "12 selecionados" não fica pior que "12 Pacientes
-  // selecionados", e nunca fica errado.
-  // O card é o NEGÓCIO (`vocab.deal`: "Pedido" no e-commerce), não a pessoa
-  // (`vocab.lead`: "Cliente") — o resto do funil já chama o card de negócio (#3811).
+  // heurística que erra ("Negociação" → "Negociaçãos"), e a contagem já diz …
   const rotuloDaContagem =
     selectedIds.length === 1
       ? `1 ${t(vocab.deal)} ${t("selected")}`
@@ -140,8 +123,7 @@ export function BulkActionBar({
         action: "move",
         lead_ids: selectedIds,
         // Sem `position_in_stage`: um escalar não posiciona N cards sem
-        // empatá-los, e empate quebra o `midpoint()` do arrasto seguinte. Quem
-        // dá a posição de cada um é `fn_mover_leads_em_lote` (migration 0209).
+        // empatá-los, e empate quebra o `midpoint()` do arrasto
         params: { stage_id: stageId },
       },
       { onSuccess: () => onClear() },
@@ -196,15 +178,7 @@ export function BulkActionBar({
   };
 
   // F2 (#2484): "Marcar como perdido" em lote = mover para a etapa de PERDA do
-  // funil com UM motivo único, pela `leads/bulk` que já decide o motivo (#917,
-  // ação `move`, `params.lost_reason`). Nada de rota nova: o diálogo de motivo é
-  // o MESMO do card (`LoseLeadDialog`) e a escrita é a rota que já existe.
-  //
-  // A ação só existe onde o funil TEM etapa de perda: sem ela o lote cairia em
-  // `pipeline_no_lost_stage`/404 depois do clique. O card tem a mesma ação
-  // porque o funil dele sempre tem a etapa (o `lose` a procura no servidor);
-  // aqui ela não é garantida pela tela, então o gatilho é condicionado — o
-  // `stages` que a barra já recebe diz quem é.
+  // funil com UM motivo único, pela `leads/bulk` que já decide o motivo (#917 …
   const etapaDePerda = stages.find((s) => s.is_lost) ?? null;
 
   const runLose = async (motivo: string) => {
@@ -293,26 +267,7 @@ export function BulkActionBar({
                 className="h-8 w-40"
                 onKeyDown={(e) => {
                   // ⚠️ O MENU DO RADIX FAZ TYPEAHEAD A CADA TECLA DE UM
-                  // CARACTERE dentro do conteúdo — sem exceção para `<input>`
-                  // (@radix-ui/react-menu 2.1.24, `onKeyDown` do Content:
-                  // `if (!isModifierKey && isCharacterKey) handleTypeaheadSearch(key)`,
-                  // que faz `newItem.focus()` no item que casa o prefixo).
-                  //
-                  // Enquanto o menu não tinha item nenhum, isso era inofensivo.
-                  // Com a lista de tags existentes ao lado, digitar "verão" com
-                  // "vip" na lista levava o foco para o item "vip" já na PRIMEIRA
-                  // tecla: as teclas seguintes não chegavam ao campo e o Enter
-                  // aplicava "vip" a TODOS os selecionados — que ainda emite
-                  // `lead.tag_added` por lead, gatilho real de automação.
-                  // Medido em jsdom: sem esta linha o campo recebia "g" ao
-                  // digitar "goo".
-                  //
-                  // A condição é a MESMA do Radix, e não um `stopPropagation`
-                  // seco: assim ArrowUp/ArrowDown continuam navegando os itens a
-                  // partir do campo. O Escape não depende disto — o
-                  // DismissableLayer escuta `keydown` no document com
-                  // `{ capture: true }`, fase que roda antes de qualquer handler
-                  // React, então o menu continua fechando.
+                  // CARACTERE dentro do conteúdo — sem exceção para `<input>` …
                   if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
                     e.stopPropagation();
                   }

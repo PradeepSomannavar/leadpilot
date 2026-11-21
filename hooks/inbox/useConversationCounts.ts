@@ -9,9 +9,7 @@ import {
 export interface ConversationCounts {
   /**
    * OPCIONAIS de propósito: um cache de react-query gravado antes deste deploy
-   * não tem estes campos, e a tela lê o cache antes da primeira resposta nova.
-   * Marcá-los obrigatórios daria `undefined` onde o tipo promete `number` — e o
-   * badge imprimiria "NaN" no primeiro segundo depois de atualizar.
+   * não tem estes campos, e a tela lê o cache antes da primeira resposta nova. …
    */
   fila?: number;
   automatico?: number;
@@ -25,8 +23,7 @@ export interface ConversationCounts {
   archived?: number;
   /**
    * Quantas conversas ESPERAM gente em cada fila (#3876), por id de setor. É o
-   * número que o seletor mostra ao lado do nome de cada fila. Opcional pela
-   * mesma razão dos de cima, e vazio quando a organização não usa setores.
+   * número que o seletor mostra ao lado do nome de cada fila.
    */
   por_fila?: Record<string, number>;
 }
@@ -34,14 +31,7 @@ export interface ConversationCounts {
 /** Os filtros auxiliares ligados na barra, que a contagem tem de aplicar junto. */
 export interface FiltrosDaContagem {
   unread?: boolean;
-  /**
-   * A etiqueta, ou VÁRIAS (#1274).
-   *
-   * O badge conta o MESMO que a lista mostra, então ele recebe a MESMA lista. E
-   * `append`, nunca `set`: com `set` a segunda etiqueta substituiria a primeira e
-   * o badge contaria um filtro diferente do que a lista aplicou — a divergência
-   * que o módulo inteiro existe para impedir.
-   */
+  /** A etiqueta, ou VÁRIAS (#1274). */
   tag?: string | readonly string[];
   /** E ou OU entre as etiquetas escolhidas (#1274). `e` é o padrão. */
   tagMode?: ModoDeEtiqueta;
@@ -79,8 +69,7 @@ export function useConversationCounts(
 
   return useQuery({
     // ⚠️ OS FILTROS ENTRAM NA CHAVE. Sem isso o react-query devolveria a contagem
-    // guardada para OUTRO conjunto de filtros, sem ir ao servidor — e o badge
-    // voltaria a mentir, agora pelo cache. Seria o mesmo defeito por outra porta.
+    // guardada para OUTRO conjunto de filtros, sem ir ao servidor — e o badge …
     queryKey: ["conversation-counts", orgId, sufixo],
     enabled: !!orgId,
     refetchInterval: 30_000,

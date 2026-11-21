@@ -32,30 +32,7 @@ interface MoveToOtherPipelineDialogProps {
 
 /**
  * "Levar para outro funil" — a TELA de `POST /api/v1/leads/[id]/clone` (a rota
- * já existe, testada, e fecha a origem sozinha com o motivo canônico; aqui só
- * se escolhe o destino).
- *
- * ── A etapa de entrada (issue #3643) ────────────────────────────────────────
- *
- * Este diálogo só pedia o funil, com uma justificativa explícita: "a rota já
- * escolhe a primeira etapa aberta — um segundo campo duplicaria uma decisão que
- * o servidor já toma bem". Ela estava errada no caso MAIS COMUM da troca, que é
- * o negócio ter avançado: SDR → Closer cai em "Novo", cliente levado para
- * pós-venda cai em "Onboarding", e o card precisa ser arrastado de novo, etapa
- * por etapa, gerando `stage_changed` falsos, disparando automações de etapas
- * que o negócio nunca viveu e distorcendo o tempo por etapa nos relatórios.
- *
- * A decisão do servidor NÃO foi duplicada, foi mantida como PADRÃO: nenhuma
- * etapa escolhida = o corpo é o de antes (`{pipeline_id}`), e `escolheEtapaDeDestino`
- * segue escolhendo a primeira aberta. O campo só manda `stage_id` quando a
- * pessoa escolhe uma etapa.
- *
- * Duas garantias de tela, e a de baixo é a que evita 422 silencioso:
- *
- * - trocar de funil LIMPA a etapa: a lista é a do funil, e a etapa anterior é
- *   de outro funil — o servidor recusaria (`stage_pipeline_mismatch`);
- * - funil sem etapa aberta diz isso na tela e desabilita o Confirmar, em vez de
- *   mandar o pedido para receber `pipeline_without_initial_stage` no toast.
+ * já existe, testada, e fecha a origem sozinha com o motivo canônico;
  */
 export function MoveToOtherPipelineDialog({
   open,

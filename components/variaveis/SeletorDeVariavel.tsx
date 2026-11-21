@@ -31,18 +31,7 @@ export interface AtalhoDeVariavel {
   grupo?: GrupoDeVariavel;
 }
 
-/**
- * O SELETOR ÚNICO DE VARIÁVEL (#3687).
- *
- * Botão "Inserir variável" com busca e grupos, que devolve o token para quem
- * chama inserir na posição do cursor. A LISTA NÃO MORA AQUI: sai do catálogo
- * (`entradasDe(fonte)`) mais os `extras` que a tela conhece (campos do funil).
- *
- * Antes desta fatia cada tela tinha a sua lista — três botões fixos na
- * automação, outra no follow-up, outra na campanha — e a mesma variável existia
- * em uma e faltava na outra sem ninguém saber. Uma tela nova agora importa este
- * componente e escolhe a fonte; não inventa vocabulário.
- */
+/** O SELETOR ÚNICO DE VARIÁVEL (#3687). */
 export function SeletorDeVariavel({
   fonte,
   onInserir,
@@ -62,9 +51,7 @@ export function SeletorDeVariavel({
 
   const grupos = React.useMemo(() => {
     // O curinga (`lead.*`) NÃO é item de inserir: `{{lead.*}}` não casa com a
-    // marcação e iria literal para o cliente. Ele aparece como dica de como
-    // escrever o caminho; o caminho concreto que a tela quer oferecer (o
-    // `{{lead.title}}` da automação) vem em `extras`.
+    // marcação e iria literal para o cliente.
     const doCatalogo = entradasDe(fonte).map((v) => {
       const raiz = raizDoCuringa(v.nome);
       return {
@@ -75,11 +62,7 @@ export function SeletorDeVariavel({
       };
     });
     // O extra sem grupo é campo do negócio (o padrão declarado em
-    // `AtalhoDeVariavel`): sem ele, nenhum grupo o casava e os campos do funil
-    // sumiam da lista. Extra com a MESMA chave de uma variável do catálogo fica
-    // de fora, como a lista antiga da automação fazia: o resolvedor dá ao
-    // catálogo a vez, e o item mostraria o rótulo do campo com o valor da
-    // variável.
+    // `AtalhoDeVariavel`):
     const chavesDoCatalogo = new Set(doCatalogo.map((v) => v.chave));
     const dosExtras = extras
       .filter((item) => !chavesDoCatalogo.has(item.chave.toLowerCase()))
@@ -90,11 +73,7 @@ export function SeletorDeVariavel({
       }));
     const todos = [...doCatalogo, ...dosExtras];
     // A busca ignora ACENTO (#4481), não só a caixa: `lower('Á')` continua
-    // `'á'`, então comparar `.toLowerCase()` com `.toLowerCase()` só casava com
-    // acento e grafia idênticos. A chave nasce sem acento (`saudacao`) e o
-    // rótulo com ele (« como está no cadastro »); quem digita qualquer uma das
-    // duas formas tem de achar o item. A regra é a do repo inteiro
-    // (`termoSemAcento`), aplicada aos DOIS lados.
+    // `'á'`, então comparar `.toLowerCase()` com `.toLowerCase()` só casava com …
     const termo = termoSemAcento(busca.trim());
     const filtrados = termo
       ? todos.filter(

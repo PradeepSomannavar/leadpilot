@@ -21,11 +21,7 @@ function convertivel(mime: string | null | undefined): boolean {
 
 /**
  * O aparelho toca este áudio COM CERTEZA? Aí um erro do `<audio>` é a mídia
- * (canal fora, Storage sem assinar), não o formato, e converter não salva.
- * Sem codec no mime a pergunta leva `codecs=opus`: o Chrome diz só "maybe"
- * para `audio/ogg` puro.
- * ponytail: supõe opus, o codec de toda nota de voz; um ogg/vorbis sem codec
- * no mime cairia na conversão à toa (só custa uma ida ao ffmpeg).
+ * (canal fora, Storage sem assinar), não o formato, e converter não salva. …
  */
 function tocaComCerteza(el: HTMLAudioElement, mime: string): boolean {
   const comCodec = mime.includes("codecs") ? mime : `${mime}; codecs="opus"`;
@@ -49,8 +45,7 @@ interface Props {
   src?: string;
   /**
    * O mime gravado na mensagem. Com ele o player pergunta ao aparelho se toca
-   * (`canPlayType`) e, se não, converte sob demanda (F2). Nota interna (`src`)
-   * fica de fora: a rota de nota não tem `?formato`.
+   * (`canPlayType`) e, se não, converte sob demanda (F2).
    */
   mime?: string | null;
 }
@@ -68,16 +63,12 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   // um 2º toque pediria outra conversão e trocaria o áudio no meio.
   const [carregando, setCarregando] = useState(false);
   // Modo conversão (F2): o aparelho não toca este formato. O `<audio>` fica sem
-  // `src` até o toque, e o toque toca a versão AAC por `blob:` — em memória,
-  // nunca em Cache Storage nem IndexedDB (D4 da ADR-0006).
+  // `src` até o toque, e o toque toca a versão AAC por `blob:` — em memória …
   const [erroLigouConversao, setErroLigouConversao] = useState(false);
   const blobRef = useRef<string | null>(null);
   const podeConverter = !src && convertivel(mime);
   // O que o aparelho responde para este mime. `null` no servidor e na
-  // hidratação: ali ninguém sabe o que o aparelho toca, e o `<audio>` nasce SEM
-  // src. Com src no primeiro commit, o WebKit já baixa o ogg, falha e guarda o
-  // erro no elemento — e o `play()` do toque é recusado sem destravá-lo:
-  // viravam dois toques.
+  // hidratação:
   const resposta = useSyncExternalStore(
     semInscricao,
     () => (podeConverter && mime ? document.createElement("audio").canPlayType(mime) : "nao-se-aplica"),
@@ -99,8 +90,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
     const onMeta = () => setDuration(el.duration);
     const onEnded = () => setPlaying(false);
     // O `canPlayType` pode mentir ("maybe"): o erro de decodificação liga a
-    // conversão UMA vez. Indisponível só quando a cópia convertida também
-    // falha, ou quando não há o que converter.
+    // conversão UMA vez.
     const onError = () => {
       const jaConvertido = blobRef.current && el.src === blobRef.current;
       if (podeConverter && mime && !jaConvertido && !tocaComCerteza(el, mime)) setErroLigouConversao(true);
@@ -126,8 +116,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
 
   // O rótulo só vira "Pausar" quando o play() RESOLVE. Se o Safari recusar
-  // (fora do gesto, depois de um await), o botão volta a "Reproduzir" e o
-  // segundo toque toca — em vez de mostrar "tocando" num áudio mudo.
+  // (fora do gesto, depois de um await), o botão volta a "Reproduzir" e o …
   const tocar = (el: HTMLAudioElement) =>
     el.play().then(
       () => setPlaying(true),
@@ -136,8 +125,7 @@ export function AudioPlayer({ messageId, isOutbound, src, mime }: Props) {
 
   const tocarConvertido = async (el: HTMLAudioElement) => {
     // Chamado ainda DENTRO do gesto, antes do fetch: é o que destrava o
-    // elemento no WebKit para o play() de depois do await. Sem src, rejeita —
-    // e tudo bem.
+    // elemento no WebKit para o play() de depois do await.
     el.play().catch(() => {});
     setCarregando(true);
     try {

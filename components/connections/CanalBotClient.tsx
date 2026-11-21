@@ -14,13 +14,7 @@ import { ChannelAiAccess } from "./ChannelAiAccess";
 
 /**
  * Conectar o robô de mensagens (#3486, proposta #3440). Só aparece quando a
- * instalação liga o módulo `canal_bot` (a aba nem é montada sem isso; ver
- * `ConexoesShell`).
- *
- * Um passo só: o token do robô. O servidor confere o token, registra a URL de
- * entrega no fornecedor e só então grava — não há segundo passo de webhook para
- * esquecer (ver `app/api/v1/channels/bot/route.ts`). O nome do serviço vem do
- * servidor, porque a tela não pode nomear provider (`lint:channels`).
+ * instalação liga o módulo `canal_bot` (a aba nem é montada sem isso;
  */
 
 const ROTA = "/api/v1/channels/bot";

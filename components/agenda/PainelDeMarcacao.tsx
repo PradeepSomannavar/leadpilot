@@ -19,36 +19,10 @@ import { cn } from "@/lib/utils";
 import { AvatarDaPessoa } from "./AvatarDaPessoa";
 import type { HorarioLivre, Pessoa } from "./tipos";
 
-/**
- * O painel de marcar — os três tempos.
- *
- * A máquina é a mesma do Booker do cal.com (`selecting_date` → `selecting_time`
- * → `booking`), e o motivo de copiá-la é medido, não estético: escolher dia e
- * escolher horário são decisões de granularidade diferente, e mostrar as duas
- * juntas de saída faz o olho ter de escolher onde começar. O que NÃO se copia é
- * o pixel — a tela é deste produto.
- *
- * O truque que dá a sensação de fluidez está no CSS (`.agenda-coluna-horarios`
- * no globals.css): a coluna de horários tem largura zero até haver um dia
- * escolhido, e então entra pela direita enquanto o painel cresce.
- */
+/** O painel de marcar — os três tempos. */
 export type TempoDaMarcacao = "escolhendo-dia" | "escolhendo-horario" | "confirmando" | "marcado";
 
-/**
- * O bloco de "não há jornada publicada" — na pessoa certa.
- *
- * A frase antiga ("Você ainda não publicou seus horários de atendimento") era
- * dita a QUALQUER leitor, e mente quando quem lê não é o dono da jornada: o
- * Atendente abre a agenda da dona, e "Você" ali é o Atendente (issue #896,
- * item 1). O rótulo "Você" vem de `lib/agenda/responsavel-do-painel.ts` — a
- * fonte única —, e a frase volta à segunda pessoa exatamente quando ele
- * aparece: é o caso do dono abrindo a própria agenda, e é o que o kit visual
- * (`tests/e2e/agenda-kit-visual.spec.ts`) assere.
- *
- * Quando quem lê NÃO é o dono, a tela não deve deduzir quem falhou em
- * publicar: ela constata que A JORNADA (de quem a agenda é) não foi publicada,
- * sem apontar o dedo para quem está logado.
- */
+/** O bloco de "não há jornada publicada" — na pessoa certa. */
 function AvisoDeJornadaNaoPublicada({ quemLeEhODono }: { quemLeEhODono: boolean }) {
   const t = useT();
 
@@ -105,69 +79,22 @@ export function PainelDeMarcacao({
    * padrão (issue #3709). Deixou de ser a única opção.
    */
   duracaoMin?: number;
-  /**
-   * Oferece o campo de duração? Ligado por padrão.
-   *
-   * Desligado em dois casos, e os dois são sobre não prometer o que a rota não
-   * faz: serviço (a duração é da agenda do serviço, com capacidade — a escrita
-   * recusa, `agenda_duracao_do_servico`) e remarcação (o PATCH move o bloco e
-   * PRESERVA o comprimento que ele já tem).
-   */
+  /** Oferece o campo de duração? Ligado por padrão. */
   permiteEscolherDuracao?: boolean;
-  /**
-   * A visão de fora soube de uma duração nova.
-   *
-   * ⚠️ Quem OFERECE os horários é a rota, e ela precisa da duração para calcular
-   * os slots — o painel não recalcula nada (`lib/agenda/grade-interativa.ts`
-   * diz por quê). Sem este fio, a tela mostraria 90 minutos no campo e a lista
-   * de slots de 30 ao lado: o horário de 09:00 apareceria como livre e a
-   * marcação levaria 422.
-   */
+  /** A visão de fora soube de uma duração nova. */
   onDuracaoMudar?: (duracaoMin: number) => void;
-  /**
-   * ⚠️ SEM DEFAULT, e isto é o conserto.
-   *
-   * Era `local = "Presencial · Sala 2"` e `fuso = "America/Sao_Paulo"`, defaults
-   * de PARÂMETRO — e `app/app/agenda/_client.tsx` não passava nenhum dos dois.
-   * Os defaults venciam em 100% das marcações do produto: toda clínica, de toda
-   * instalação, via "Sala 2" numa tela real.
-   *
-   * O cabeçalho de `_client.tsx` proíbe exatamente isso, com a razão escrita:
-   * dado falso PLAUSÍVEL numa tela de produto multi-tenant é indistinguível de
-   * VAZAMENTO, e o relato que chega não é "tem dado de teste na tela", é "estou
-   * vendo paciente de outra clínica". Sobreviveu porque veio por default de
-   * parâmetro em vez de import de `dados-de-mentira.ts`, que é o que a varredura
-   * `tests/unit/telas-sem-dado-de-mentira.test.ts` vigia.
-   *
-   * Sem valor, a linha não é renderizada. O próximo caller que esquecer mostra
-   * uma linha a menos — não uma sala inventada.
-   */
+  /** ⚠️ SEM DEFAULT, e isto é o conserto. */
   local?: string;
-  /**
-   * ⚠️ SEM DEFAULT, pela mesma razão do `local` acima — e aqui o custo é maior:
-   * "America/Sao_Paulo" chutado para quem atende em Manaus não é só feio, é uma
-   * hora de diferença no horário oferecido ao cliente. A rota JÁ devolve
-   * `fuso_da_regra` e o hook JÁ o tipa; ninguém em tela o lia. A IA sabia o fuso
-   * certo (`lib/mcp/tools/agendamento.ts`) e o operador não.
-   */
+  /** ⚠️ SEM DEFAULT, pela mesma razão do `local` acima — e aqui o custo é maior: */
   fuso?: string;
   /** `yyyy-MM-dd` → horários livres. Dia ausente = sem horário, nasce apagado. */
   horariosPorDia: Record<string, HorarioLivre[]>;
   /**
    * `false` = a pessoa NUNCA publicou jornada. Não é o mesmo que "não há vaga",
-   * e a rota devolve os dois separados de propósito: sem a distinção a tela
-   * diria "nenhum horário disponível" para quem não configurou nada — uma
-   * resposta verdadeira e inútil, que manda procurar vaga onde não há agenda.
-   * Decisão 1.1 da entrega.
+   * e a rota devolve os dois separados de propósito:
    */
   publicouHorarios?: boolean;
-  /**
-   * A consulta de horários FALHOU. Sem este fio a tela mente por default: o
-   * `publicouHorarios` do chamador é `horarios?.publicou_horarios ?? true`, e
-   * com a resposta ausente (erro) o `?? true` diz "publicou" — dias travados,
-   * aviso nenhum. É o estado exato de uma instalação fresca, onde a rota devolve
-   * 422 porque ninguém está em `attendant_availability`.
-   */
+  /** A consulta de horários FALHOU. Sem este fio a tela mente por default: */
   erroAoCarregar?: boolean;
   /** O fuso veio do padrão, ninguém escolheu — e o agente oferece horário com ele. */
   fusoSuposto?: boolean;
@@ -176,80 +103,31 @@ export function PainelDeMarcacao({
   googleCoberturaParcial?: boolean;
   /**
    * O mês que o calendário está mostrando. Quem consulta os horários livres
-   * precisa disto: a busca acompanha o mês visível, senão "Próximo mês" ou
-   * entrega 42 dias mortos ou desliga para não produzir esse estado.
+   * precisa disto:
    */
   onMesVisivel?: (mes: Date) => void;
   /**
    * De que mês são os `horariosPorDia` que chegaram — `null` enquanto a
-   * consulta não respondeu. Ausente (a vitrine, com dado fixo), o painel
-   * confia nos horários como sempre.
-   *
-   * O mês em tela mora aqui e o da consulta mora em quem chama, e os dois
-   * trocam em momentos diferentes. Sem saber de que mês são os dados, o painel
-   * (a) acendia o dia 1º do mês novo com a sobra da janela do velho
-   * (`janelaDoMesVisivel` vai até `endOfMonth + 1 dia`) e (b) não tinha como
-   * distinguir "carregando" de "este mês acabou" — ver a abertura, abaixo.
+   * consulta não respondeu.
    */
   mesCarregado?: Date | null;
   /** Agenda conectada que parou de atualizar: o horário fica bloqueado, e a tela diz desde quando. */
   fontesDefasadas?: Array<{ nome?: string; desde?: string }>;
-  /**
-   * Quem vai ser atendido, e se ele aceita receber mensagem.
-   *
-   * `aceitaMensagem: false` NÃO impede marcar — opt-out é vontade sobre o
-   * canal, e marcar consulta não é consentir em receber mensagem (decisão 10 da
-   * entrega). O que ele impede é o LEMBRETE, e é justamente por isso que a tela
-   * tem de dizer isso aqui, antes de confirmar: o produto não mandar é uma
-   * decisão; o produto não avisar que não ia mandar é um bug.
-   */
+  /** Quem vai ser atendido, e se ele aceita receber mensagem. */
   quemSeraAtendido?: { nome: string; aceitaMensagem: boolean };
-  /**
-   * Levar a grade até o compromisso recém-marcado.
-   *
-   * Recebe o INSTANTE, e não só um pedido de fechar: quem marca para 8 de
-   * setembro e volta para a grade na semana corrente não vê nada — e "não
-   * acontece nada" passa a ser literalmente verdade na tela. Quem sabe mover a
-   * âncora é o `_client`, que é dono dela; este painel só sabe QUANDO é.
-   */
+  /** Levar a grade até o compromisso recém-marcado. */
   onVerNaAgenda?: (instante: string) => void;
 
   /**
    * O horário JÁ ESCOLHIDO — quem abriu o painel clicando num bloco da grade
    * não deve ser obrigado a escolher de novo o que acabou de apontar.
-   *
-   * Ele salta os dois primeiros tempos da máquina (`escolhendo-dia` e
-   * `escolhendo-horario`) e abre direto em `confirmando`, com o mini-calendário
-   * no mês certo e o dia marcado — voltar continua possível pelo botão
-   * "Voltar", que é o que devolve a escolha a quem se enganou no bloco.
-   *
-   * O instante vem da MESMA rota que alimenta a coluna de horários, então não
-   * há como o painel abrir confirmando um horário que ele próprio não
-   * ofereceria.
    */
   horarioInicial?: HorarioLivre;
-  /**
-   * O ENCAIXE — "Outro horário", digitado, fora da grade publicada.
-   *
-   * O servidor aceita horário fora da grade quando quem marca é uma PESSOA da
-   * equipe (`podeMarcarForaDaGrade`, `app/api/v1/agenda/agendamentos/_handler.ts`)
-   * e recusa só a ocupação real. Sem esta porta a regra existia e ninguém a
-   * alcançava pela tela: a QA do lote 8 só conseguiu marcar 10:30 chamando a API.
-   *
-   * Prop EXPLÍCITA e desligada por padrão, porque quem sabe se o encaixe cabe é
-   * quem monta o painel: a vitrine desenha este componente com dado de mentira,
-   * e quem não pode marcar (`viewer`) levaria 403 da rota. A tela esconder não é
-   * autorização — a rota cobra de novo —, é não oferecer um caminho que não existe.
-   *
-   * Mesmo ligada, ela só aparece quando o servidor aceitaria e a tela sabe o que
-   * "10:30" significa: com jornada publicada (sem ela a rota devolve
-   * `agenda_fora_da_jornada`), sem erro na consulta e com `fuso` conhecido.
-   */
+  /** O ENCAIXE — "Outro horário", digitado, fora da grade publicada. */
   permiteEncaixe?: boolean;
   /**
    * A confirmação — e ela leva a DURAÇÃO junto, porque é ela que vira o
-   * `ends_at` do compromisso (issue #3709). Quem chama pode ignorar o segundo
-   * argumento; o painel nunca marcou por conta própria e continua não marcando.
+   * `ends_at` do compromisso (issue #3709).
    */
   onConfirmar?: (instante: string, duracaoMin: number) => void | Promise<unknown>;
   className?: string;
@@ -257,8 +135,7 @@ export function PainelDeMarcacao({
   const localeDaData = useLocaleDeData();
   const t = useT();
   // `horarioInicial` vem do PR #382 (a grade interativa): quem clica num
-  // horário na grade chega aqui com ele já escolhido. Os dois lados somam —
-  // os hooks são apresentação, o estado inicial é comportamento.
+  // horário na grade chega aqui com ele já escolhido.
   const [dia, setDia] = React.useState<Date | null>(
     horarioInicial ? new Date(horarioInicial.instante) : null,
   );
@@ -274,21 +151,6 @@ export function PainelDeMarcacao({
   /**
    * A DURAÇÃO DESTE ATENDIMENTO (issue #3709) — em TEXTO, porque o campo é do
    * usuário e um `number` transformaria a digitação em luta.
-   *
-   * ─── Por que o texto e o valor aplicado são a MESMA coisa aqui ────────────
-   *
-   * `duracaoDigitada` (o número) só vale quando passa em `duracaoEscolhidaValida`
-   * — a faixa 5…1440 dos moldes, de `lib/agenda/duracao-escolhida.ts`. Com o
-   * campo vazio, "0" ou "3", ele não vale, e aí DUAS coisas mudam de uma vez:
-   *
-   *   1. a duração nova NÃO é anunciada a quem calcula os horários, então a
-   *      lista em tela continua sendo a da última duração válida;
-   *   2. a escolha de horário é LIMPA e o Confirmar fica travado.
-   *
-   * A (2) é a que importa: sem ela a pessoa escolheria 09:00 numa lista de 30
-   * minutos e confirmaria 3 minutos — ou, pior, escolheria 09:00 para 600
-   * minutos e o servidor recusaria no fim do caminho. A regra do banco não pode
-   * ser a primeira a saber.
    */
   const [duracaoTexto, setDuracaoTexto] = React.useState(() => String(duracaoMin));
   const duracaoDigitada = Number(duracaoTexto.trim());
@@ -296,41 +158,18 @@ export function PainelDeMarcacao({
   /** O que foi confirmado — o resumo não pode dizer "30" de um bloco de 90. */
   const [duracaoConfirmada, setDuracaoConfirmada] = React.useState<number | null>(null);
 
-  /**
-   * O PADRÃO É ANUNCIADO, NÃO SUPOSTO.
-   *
-   * Quem calcula os horários é a rota, e ela precisa saber a duração desde a
-   * PRIMEIRA consulta. Este efeito publica o valor do serviço assim que o painel
-   * abre (e quando o tipo muda) — sem ele, a tela abriria com 30 no campo e a
-   * lista poderia ter vindo de uma duração que ficou de uma abertura anterior.
-   * Publicar o mesmo número de novo é inofensivo: o React Query usa o objeto do
-   * filtro como chave e não refaz a consulta quando ele é igual.
-   */
+  /** O PADRÃO É ANUNCIADO, NÃO SUPOSTO. */
   React.useEffect(() => {
     onDuracaoMudar?.(duracaoMin);
   }, [duracaoMin, onDuracaoMudar]);
 
-  /**
-   * TROCAR DE TIPO TROCA O PADRÃO — e o campo tem de acompanhar.
-   *
-   * O painel continua montado quando a pessoa troca de serviço no seletor; sem
-   * esta linha, um "90" digitado no serviço A ficaria no campo ao abrir um
-   * serviço de 45, e a lista ao lado (que já é a de 45) discordaria do que está
-   * escrito. Só roda quando o PADRÃO muda — digitar não mexe neste estado.
-   */
+  /** TROCAR DE TIPO TROCA O PADRÃO — e o campo tem de acompanhar. */
   React.useEffect(() => {
     setDuracaoTexto(String(duracaoMin));
     setDuracaoConfirmada(null);
   }, [duracaoMin]);
 
-  /**
-   * Trocar a duração INVALIDA a escolha de horário.
-   *
-   * Não é zelo: o horário escolhido veio de uma lista calculada para a duração
-   * anterior. Manter o clique enquanto a régua muda é o jeito silencioso de
-   * marcar em cima de outro compromisso — e a pessoa veria "Confirmar 09:00"
-   * sem saber que o 09:00 já não comporta o que ela pediu.
-   */
+  /** Trocar a duração INVALIDA a escolha de horário. */
   const mudarDuracao = (texto: string) => {
     setDuracaoTexto(texto);
     setHorario(null);
@@ -342,21 +181,11 @@ export function PainelDeMarcacao({
   const [horaDoEncaixe, setHoraDoEncaixe] = React.useState("");
   /**
    * A recusa do servidor PRESA ao horário recusado. Escolher outro horário a tira
-   * da tela sem ninguém lembrar de limpar — e voltar ao recusado a traz de volta,
-   * que é verdade: nada mudou nele.
+   * da tela sem ninguém lembrar de limpar — e voltar ao recusado a traz de volta …
    */
   const [recusa, setRecusa] = React.useState<{ instante: string; mensagem: string } | null>(null);
 
-  /**
-   * A confirmação nasce ONDE a pessoa possa vê-la.
-   *
-   * Ela aparece embaixo do mês, e quem a provoca clica em outro lugar: na coluna
-   * de horários, ou no "Usar" do encaixe. Com o corpo rolando (telas baixas) ou
-   * com o diálogo empilhado (celular), o bloco surgia abaixo da dobra e o clique
-   * parecia não ter feito nada — o "nada acontece" que esta tela já pagou.
-   * `nearest` só rola o necessário, e não rola nada quando já está à vista. A
-   * recusa entra na lista porque aumenta o bloco e pode empurrar o botão para fora.
-   */
+  /** A confirmação nasce ONDE a pessoa possa vê-la. */
   const confirmacaoRef = React.useRef<HTMLDivElement>(null);
   const instanteEscolhido = horario?.instante;
   const mensagemDaRecusa = recusa?.mensagem;
@@ -367,21 +196,9 @@ export function PainelDeMarcacao({
 
   /**
    * O painel pode continuar montado entre duas aberturas (o `Sheet` decide
-   * isso, não nós), e aí o estado inicial acima não roda de novo — clicar num
-   * segundo bloco abriria o painel no horário do primeiro.
-   *
-   * A dependência é o INSTANTE e não o objeto: `horarioInicial` é literal do
-   * chamador, novo a cada render dele, e um efeito com o objeto na lista
-   * dispararia para sempre.
+   * isso, não nós), e aí o estado inicial acima não roda de novo — clicar num …
    */
-  /**
-   * A data de parede no fuso que o painel EXIBE.
-   *
-   * Toda formatação do painel passa por aqui. Enquanto cada `format` lia o
-   * relógio do navegador, o horário oferecido no cabeçalho e a confirmação
-   * logo abaixo podiam dizer horas diferentes para o mesmo agendamento —
-   * silenciosamente, e só quando os dois fusos diferiam.
-   */
+  /** A data de parede no fuso que o painel EXIBE. */
   const parede = (iso: string): Date =>
     fuso ? dataDeParede(new Date(iso), fuso) : new Date(iso);
 
@@ -413,19 +230,6 @@ export function PainelDeMarcacao({
   /**
    * POR QUE A GRADE ESTÁ TRAVADA — um motivo só, derivado da MESMA conta que
    * apaga os dias.
-   *
-   * O que o usuário via: o calendário do mês inteiro, todos os dias sem clique,
-   * e nada explicando. O aviso existia, mas dependia de OUTRO dado: o dia é
-   * desabilitado por `livres.length > 0 && isSameMonth(...)` (os slots daquela
-   * data), e o aviso por `publicouHorarios` (as janelas lidas do banco). Dois
-   * booleanos independentes — então havia estado em que trava sem avisar nada:
-   *
-   *   - instalação fresca: ninguém em `attendant_availability` ⇒ a rota devolve
-   *     422 ⇒ o hook joga o erro num toast e `data` fica `undefined` ⇒ o
-   *     `?? true` do chamador diz "publicou" ⇒ 42 dias mortos, zero aviso.
-   *
-   * `nenhumDiaClicavel` é LITERALMENTE a expressão do `disponivel` de cada dia,
-   * negada e universal. Por construção os dois não voltam a divergir.
    */
   const encaixeLigado = permiteEncaixe && Boolean(fuso) && publicouHorarios && !erroAoCarregar;
   const inicioDeHoje = startOfDay(agora).getTime();
@@ -433,25 +237,9 @@ export function PainelDeMarcacao({
   /**
    * O dia aceita clique? Com horário publicado, sempre; sem, só pelo encaixe — e
    * só de hoje em diante, que é o que o calendário já oferecia.
-   *
-   * É a ÚNICA expressão de clicável: o botão do dia e `nenhumDiaClicavel` leem
-   * esta função, para os dois não voltarem a divergir (ver o bloco acima).
    */
   const dadosDoMesEmTela = mesCarregado === undefined || (mesCarregado !== null && isSameMonth(mesCarregado, mes));
-  /**
-   * Um horário no PASSADO não é agendável — mesmo que ainda esteja na lista.
-   *
-   * A consulta devolveu esse horário quando ele ainda dava; a lista não é
-   * recalculada enquanto a tela está aberta (`agoraDaAbertura` é congelado na
-   * abertura, de propósito: o relógio não entra na chave do React Query por
-   * milissegundo). Passada a hora, o instante continua na resposta e mentiria
-   * duas vezes: acenderia o dia e deixaria a abertura achar que o mês tem vaga.
-   *
-   * ⚠️ O aviso mínimo (60 min) é do MOTOR e o painel não o conhece. Quem chega
-   * com consulta fresca já recebe a lista sem os horários de dentro do aviso;
-   * o que o painel acrescenta — e é o que faltava — é largar o que o relógio
-   * já passou e parar de decidir por uma sobra morta.
-   */
+  /** Um horário no PASSADO não é agendável — mesmo que ainda esteja na lista. */
   const agendavel = (h: HorarioLivre): boolean => new Date(h.instante).getTime() > agora.getTime();
   /** Tem horário publicado E ainda agendável — a única fonte de `data-disponivel`. */
   const temHorario = (d: Date): boolean =>
@@ -461,69 +249,18 @@ export function PainelDeMarcacao({
   const diaClicavel = (d: Date): boolean =>
     temHorario(d) || (isSameMonth(d, mes) && encaixeLigado && d.getTime() >= inicioDeHoje);
 
-  /**
-   * A ABERTURA NÃO CAI NUM MÊS QUE ACABOU.
-   *
-   * No último dia útil do mês, depois do último horário, o painel abria no mês
-   * de hoje com todo dia apagado e "Nenhum horário livre em setembro" — e o
-   * próximo horário, amanhã, atrás de uma seta que nada apontava. Todo mês.
-   * Foi o que reprovou o e2e de todos os PRs em 30/09/2026 a partir de ~16h BRT.
-   *
-   * A decisão é tomada UMA vez, quando os horários do mês de abertura chegam:
-   * sem nenhum horário publicado nele, o painel passa ao mês seguinte. Quem
-   * volta à mão (para um encaixe hoje) fica onde voltou. Sem jornada publicada
-   * não há o que procurar no mês seguinte, e o aviso é o próximo passo.
-   *
-   * UMA VEZ POR TIPO, não por montagem. O painel continua montado quando a
-   * pessoa troca de tipo (ver o efeito da duração), e a tela abre no PRIMEIRO
-   * tipo — que pode não ter jornada. Com a decisão presa à montagem, a resposta
-   * desse primeiro tipo a gastava ("sem jornada, fica") e a do tipo escolhido,
-   * com outubro esgotado, chegava sem decidir nada: o mês morto de volta, em
-   * 9 specs do e2e às 16h45 de sexta 30/10/2026.
-   *
-   * E só uma resposta que DECIDE gasta a decisão (#3777, @paulolimajr77):
-   * resposta sem jornada ou com erro deixa a decisão pendente. No MESMO tipo a
-   * consulta é refeita — a duração entra na chave dela, e uma falha pode passar
-   * —, e a resposta seguinte, com jornada e o mês esgotado, ainda precisa
-   * poder levar ao mês seguinte. Quem navega pelas setas decide por si: a
-   * decisão pendente não sobrevive a elas (senão a resposta que chega depois
-   * jogaria a pessoa de volta ao mês seguinte contra a volta à mão).
-   */
+  /** A ABERTURA NÃO CAI NUM MÊS QUE ACABOU. */
   // Ajuste de estado DURANTE o render, não num efeito: o mês morto nem chega a
-  // ser pintado (https://react.dev/learn/you-might-not-need-an-effect).
-  // A chave é o ID do tipo: o nome não é único (só o slug é), e dois tipos de
-  // mesmo nome não podem dividir a decisão. Na troca, a decisão só reabre se o
-  // mês em tela ainda é o de abertura — quem já foi para o mês seguinte e volta
-  // à mão para hoje (um encaixe) não pode ser jogado de volta.
+  // ser pintado (https://react.dev/learn/you-might-not-need-an-effect). …
   const chaveDoTipo = tipoId ?? tipo;
   const [aberturaDecidida, setAberturaDecidida] = React.useState(false);
   const [tipoDaDecisao, setTipoDaDecisao] = React.useState(chaveDoTipo);
-  /**
-   * O TETO DOS SALTOS AUTOMÁTICOS.
-   *
-   * O painel só conhece um mês por vez (a consulta acompanha o mês em tela),
-   * então "existe vaga adiante?" é uma pergunta que ele só responde andando —
-   * e, sem teto, um tipo cuja jornada não abre buraco nenhum faria a tela
-   * correr os meses para sempre. Esgotado o teto, a tela FICA no mês em que
-   * parou e o aviso de "nenhum horário livre" assume: é a resposta verdadeira.
-   */
+  /** O TETO DOS SALTOS AUTOMÁTICOS. */
   const SALTOS_AUTOMATICOS_MAXIMOS = 3;
   const [saltosAutomaticos, setSaltosAutomaticos] = React.useState(0);
   /** O mês em tela foi escolhido pelo PAINEL (abertura ou salto), não à mão. */
   const [saltoDoPainel, setSaltoDoPainel] = React.useState(false);
-  /**
-   * O MÊS QUE ESTA VISITA VIU COM VAGA — a testemunha de "ele acabou agora".
-   *
-   * Distingue os dois jeitos de estar num mês sem vaga: (a) ele tinha vaga
-   * enquanto a pessoa olhava para ele e o relógio comeu o resto do dia — este
-   * reabre a decisão; (b) ele já estava morto quando a pessoa voltou à mão para
-   * ele (o encaixe de hoje) — este fica onde ela o pôs, sem ricochete. Sem a
-   * testemunha, o caso (b) era indistinguível do (a), e o "mês anterior" do
-   * encaixe devolveria a pessoa para o mês seguinte na mesma hora.
-   *
-   * Ela é do mês EM TELA e morre na navegação à mão: sair do mês e voltar é
-   * uma escolha nova da pessoa, que não é revista.
-   */
+  /** O MÊS QUE ESTA VISITA VIU COM VAGA — a testemunha de "ele acabou agora". */
   const [mesVistoComVaga, setMesVistoComVaga] = React.useState<number | null>(null);
 
   const trocouDeTipo = tipoDaDecisao !== chaveDoTipo;
@@ -547,14 +284,7 @@ export function PainelDeMarcacao({
     return true;
   };
 
-  /**
-   * NAVEGAR À MÃO ENCERRA A DECISÃO AUTOMÁTICA.
-   *
-   * Quem escolhe o mês é a pessoa: a escolha dela não é revista (nem quando o
-   * mês escolhido já está morto — é justamente o encaixe de hoje que a leva de
-   * volta). O único caminho que ainda mexe no mês por conta própria é o do mês
-   * que esta visita viu com vaga e o relógio esgotou.
-   */
+  /** NAVEGAR À MÃO ENCERRA A DECISÃO AUTOMÁTICA. */
   const irParaOMes = (dias: number) => {
     setMes((m) => startOfMonth(addDays(startOfMonth(m), dias)));
     setAberturaDecidida(true);
@@ -565,20 +295,7 @@ export function PainelDeMarcacao({
 
   const mesTemHorario = semanas.flat().some(temHorario);
   const dadosDoMesDeAgora = mesCarregado != null && dadosDoMesEmTela;
-  /**
-   * A ABERTURA PERGUNTA PELO RESTO DA JANELA, NÃO PELO INSTANTE.
-   *
-   * A pergunta antiga era "existe vaga NESTE mês?" — e ela é feita com os
-   * dados já carregados, uma vez por tipo. Enquanto o mês tem um único horário
-   * publicado, a resposta é "sim" para sempre, mesmo que ele já tenha passado:
-   * às 16:28 de sexta 30/10/2026 outubro ainda trazia 17:30, a tela ficou nele,
-   * e vinte minutos depois o mês inteiro estava morto — sem um dia clicável e
-   * sem revisão (issue #3774). `temHorario` agora só conta horário AGENDÁVEL, e
-   * a pergunta vira "existe horário agendável no que resta deste mês?".
-   *
-   * A decisão segue aberta enquanto o mês em tela for escolha do PAINEL: um mês
-   * vazio faz o painel andar para o próximo, até achar vaga ou gastar o teto.
-   */
+  /** A ABERTURA PERGUNTA PELO RESTO DA JANELA, NÃO PELO INSTANTE. */
   const decidindoAgora =
     tipoDaDecisao === chaveDoTipo &&
     !trocouDeTipo &&
@@ -599,21 +316,7 @@ export function PainelDeMarcacao({
     // com jornada, ainda pode levar ao mês seguinte. O aviso aparece enquanto isso.
   }
 
-  /**
-   * O MÊS ACABA COM A TELA ABERTA.
-   *
-   * 30/10/2026, sexta: às 16:28 o painel ainda enxergava 17:00 e 17:30 e por
-   * isso ficou em outubro; vinte minutos depois os dois caíram dentro do aviso
-   * mínimo, outubro ficou sem um dia clicável — e a decisão, tomada uma vez, não
-   * era revista. A tela ficou 20 s parada em "outubro de 2026" no trace do e2e
-   * (issue #3774), e é o que qualquer pessoa vê abrindo o painel de manhã e
-   * voltando a ele depois das 16:30.
-   *
-   * Reabre SÓ o mês que esta visita viu com vaga e agora não tem nenhuma: quem
-   * voltou à mão para um mês já morto continua nele (o motivo de voltar é o
-   * encaixe de hoje), e quem foi para o mês seguinte à mão não é trazido de
-   * volta. O salto é o MESMO da abertura, com o mesmo teto.
-   */
+  /** O MÊS ACABA COM A TELA ABERTA. */
   const mesEmTelaFoiVistoComVaga = mesVistoComVaga === mes.getTime();
   if (!decidindoAgora && !trocouDeTipo && dadosDoMesDeAgora) {
     if (mesTemHorario && !mesEmTelaFoiVistoComVaga) {
@@ -654,10 +357,6 @@ export function PainelDeMarcacao({
   /**
    * "10:30" do dia escolhido, no fuso que o painel EXIBE ("Horários no fuso …"),
    * vira instante pela mesma conversão do motor (`lib/agenda/fuso.ts`).
-   *
-   * ⚠️ NUNCA `new Date(ano, mes, dia, hora)`: isso é o fuso do NAVEGADOR. Para
-   * quem atende em São Paulo e abre a agenda com o computador em outro fuso, o
-   * compromisso nasceria horas fora do que a pessoa combinou com o cliente.
    */
   const usarHoraDoEncaixe = () => {
     if (!dia || !fuso || !partesDaHora) return;
@@ -676,24 +375,13 @@ export function PainelDeMarcacao({
 
   /**
    * O encaixe mora na coluna de horários. Com horários no dia ele vem DEPOIS da
-   * lista, recolhido; sem nenhum, vem ANTES dela — senão a lista vazia, que
-   * estica para ocupar a coluna, empurrava o campo para o pé da coluna, embaixo
-   * de um vão em branco (medido na tela, 1440×900).
+   * lista, recolhido;
    */
   const blocoDoEncaixe =
     encaixeLigado && dia ? (
       <div data-testid="encaixe" className={cn("shrink-0", doDia.length > 0 && "mt-2")}>
         {doDia.length === 0 && (
-          /*
-            DOIS casos diferentes, e a tela dizia um só.
-
-            `publicouHorarios === false` é "esta pessoa NUNCA publicou jornada":
-            nenhum dia abre, e o que falta é configurar os horários. Com jornada
-            publicada, um dia sem janela é FOLGA (ou dia sem expediente) — a
-            pessoa tem jornada, este dia é que não abre. Dizer "nenhum horário
-            publicado neste dia" nos dois casos lê-se como "a pessoa não tem
-            jornada", que é falso no segundo.
-          */
+          /* DOIS casos diferentes, e a tela dizia um só. */
           <p className="mb-2 text-xs text-text-muted">
             {/*
               LITERAL, e não `t(mensagemDoDiaSemJanela(publicouHorarios))`: o
@@ -785,8 +473,7 @@ export function PainelDeMarcacao({
           </p>
           {quemSeraAtendido && !quemSeraAtendido.aceitaMensagem && (
             // Repetido aqui de propósito: o aviso do passo anterior sumiu da
-            // tela junto com o formulário, e quem fecha o painel agora não tem
-            // como saber que aquele agendamento não terá lembrete.
+            // tela junto com o formulário, e quem fecha o painel agora não tem …
             <p data-testid="aviso-sem-lembrete-no-resumo" className="mt-2 text-xs text-warning">
               {t("No automatic reminder —")} {quemSeraAtendido.nome} {t("asked not to receive messages.")}
             </p>
@@ -842,29 +529,7 @@ export function PainelDeMarcacao({
       data-tempo={tempo}
       className={cn(
         // `md:w-fit` é o que faz o painel CRESCER quando a coluna entra, em vez de
-        // redistribuir o espaço por dentro. Medido: esticado à largura do
-        // container ele ficava em 1104px nos dois estados, e a coluna só
-        // aparecia às custas do corpo encolher — o mini-calendário diminuía na
-        // frente de quem tinha acabado de clicar nele, que é o oposto da
-        // sensação de "abriu" que a máquina de três tempos existe para dar.
-        //
-        // No celular continua ocupando tudo: lá não há para onde crescer, e os
-        // três tempos empilham.
-        // ⚠️ `lg:` E NÃO `md:` — a conta, que nunca tinha sido feita.
-        //
-        // As três colunas somam 980px (280 + 420 + 280). Em `md` o container é
-        // um Sheet de 768px, então elas transbordavam 239px e o
-        // `overflow-hidden` logo abaixo cortava EM SILÊNCIO: sem barra de
-        // rolagem, sem aviso. Medido em 1280, 1440 e 1920 — o mesmo transbordo
-        // nas três, porque o Sheet é fixo e ancorado à direita. O defeito não
-        // "sumia em tela grande"; ele nunca dependeu da tela.
-        //
-        // De `lg` para cima o Sheet abre para 1040px (`_client.tsx`) e as três
-        // colunas cabem com folga. Abaixo disso o painel EMPILHA — os horários
-        // viram uma seção sob o calendário, que é o que o cal.com faz e o que
-        // esta base já fazia no celular.
-        // `lg:min-h-0`: de `lg` para cima o painel tem a altura do conteúdo e
-        // quem rola é o Sheet (`_client.tsx`); o piso de 450px é do empilhado.
+        // redistribuir o espaço por dentro. Medido:
         "flex min-h-[450px] flex-col overflow-hidden rounded-lg border border-border bg-surface lg:min-h-0 lg:w-fit lg:flex-row",
         className,
       )}
@@ -1074,8 +739,7 @@ export function PainelDeMarcacao({
 
         {fontesDefasadas && fontesDefasadas.length > 0 && (
           // Falhar fechado na AÇÃO (o horário fica bloqueado de qualquer jeito)
-          // e aberto na INFORMAÇÃO (a tela diz desde quando). O contrário —
-          // bloquear em silêncio — faz a pessoa achar que a agenda está errada.
+          // e aberto na INFORMAÇÃO (a tela diz desde quando).
           <p data-testid="fontes-defasadas" className="mb-2 text-[11px] leading-4 text-warning">
             {fontesDefasadas.length === 1
               ? `The connected calendar ${fontesDefasadas[0]?.nome ?? ""} hasn't updated since ${fontesDefasadas[0]?.desde ?? "algum tempo"}. Its hours stay blocked as a precaution.`
@@ -1093,12 +757,7 @@ export function PainelDeMarcacao({
             const chave = format(d, "yyyy-MM-dd");
             const livres = horariosPorDia[chave] ?? [];
             // Dia sem horário nasce apagado E não clicável. Oferecer o clique e
-            // depois dizer "não tem nada" gasta uma interação para entregar a
-            // mesma informação que a cor já dava.
-            //
-            // A exceção é o ENCAIXE: ali o clique entrega outra coisa — o campo
-            // de hora —, e o dia sem grade fica clicável mas SEM a cor de vaga.
-            // `data-disponivel` segue dizendo "tem horário publicado".
+            // depois dizer "não tem nada" gasta uma interação para entregar a …
             const disponivel = temHorario(d);
             const clicavel = diaClicavel(d);
             const soEncaixe = clicavel && !disponivel;
@@ -1112,11 +771,6 @@ export function PainelDeMarcacao({
                 data-encaixe={soEncaixe || undefined}
                 disabled={!clicavel}
                 // O DIA DIZ POR QUÊ. O rótulo era `— sem horário` para tudo:
-                // dia de outro mês, dia sem vaga e dia com a consulta quebrada
-                // liam igual, e quem usa leitor de tela recebia a constatação da
-                // ausência sem a causa. O `title` é o mesmo texto — e é EXTRA, não
-                // a única via: atributo de hover não existe para quem usa toque,
-                // e é por isso que o motivo também está em texto no bloco acima.
                 aria-label={
                   disponivel
                     ? `${format(d, t("MMMM d"), { locale: localeDaData })} — ${livres.length} ${t("time slots")}`
@@ -1154,14 +808,7 @@ export function PainelDeMarcacao({
 
             {recusa?.instante === horario.instante && (
               // A RECUSA FICA AQUI, ao lado do botão que a produziu. O toast do
-              // `showApiError` também a diz, mas some em segundos e mora no canto
-              // da tela — e quem marcou por cima de um compromisso precisa ler o
-              // motivo enquanto corrige a hora.
-              //
-              // `lg:w-0 lg:min-w-full`: a frase ocupa a largura do corpo SEM
-              // entrar na conta da largura dele. O painel é `lg:w-fit`, e a
-              // frase numa linha só pedia mais espaço — medido: ao aparecer a
-              // recusa, a coluna de horários pulava 9px para a direita.
+              // `showApiError` também a diz, mas some em segundos e mora no canto …
               <div
                 data-testid="recusa-da-marcacao"
                 role="alert"
@@ -1174,9 +821,7 @@ export function PainelDeMarcacao({
 
             {quemSeraAtendido && !quemSeraAtendido.aceitaMensagem && (
               // Aviso, não bloqueio: o botão de confirmar continua ativo logo
-              // abaixo. E ele diz o que FAZER no lugar ("combine por telefone"),
-              // porque uma tela que só informa a restrição deixa a pessoa parada
-              // decidindo sozinha o que fazer com a informação.
+              // abaixo.
               <div
                 data-testid="aviso-sem-lembrete"
                 role="status"
@@ -1201,15 +846,7 @@ export function PainelDeMarcacao({
                 disabled={!duracaoOk}
                 onClick={async () => {
                   // ⚠️ ERA `setMarcado(horario); onConfirmar?.(...)` — nesta ordem
-                  // e sem esperar. A vista de sucesso aparecia por estado local do
-                  // React, ANTES de o servidor responder, e continuava aparecendo
-                  // quando o POST falhava. Medido: a rota devolvia 422
-                  // `agenda_disponibilidade_invalida` e a tela dizia "Marcado ✓".
-                  //
-                  // Dizer que marcou é uma AFIRMAÇÃO sobre o mundo, não sobre a
-                  // tela. Ela agora espera o servidor; se der erro, o toast do
-                  // `showApiError` aparece e o painel fica onde estava, com o
-                  // horário ainda escolhido para tentar de novo.
+                  // e sem esperar.
                   try {
                     await onConfirmar?.(horario.instante, duracaoDigitada);
                     setRecusa(null);
@@ -1217,9 +854,7 @@ export function PainelDeMarcacao({
                     setMarcado(horario);
                   } catch (err) {
                     // A mensagem da ROTA só quando ela é uma recusa com motivo
-                    // (4xx). Rede e 5xx chegam como "HTTP 500", que não é frase
-                    // para a tela — e inventar um motivo seria pior que admitir
-                    // que não marcou.
+                    // (4xx).
                     setRecusa({
                       instante: horario.instante,
                       mensagem:
@@ -1241,13 +876,7 @@ export function PainelDeMarcacao({
       <div
         data-testid="coluna-de-horarios"
         data-aberta={tempo !== "escolhendo-dia"}
-        // `shrink-0` só a partir de `lg`, que é onde ela É uma coluna. Abaixo
-        // disso ela ocupa a largura toda EMPILHADA e precisa poder encolher,
-        // senão empurra o painel para fora — e o `overflow-hidden` corta o
-        // excedente em silêncio, sem barra de rolagem.
-        //
-        // Era `md:`, e é o que punha 980px de colunas dentro de um Sheet de
-        // 768px em toda tela de notebook.
+        // `shrink-0` só a partir de `lg`, que é onde ela É uma coluna.
         className="agenda-coluna-horarios lg:shrink-0"
       >
         {/* `w-full` empilhado, largura fixa só quando é coluna de verdade. A

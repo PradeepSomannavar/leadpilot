@@ -13,14 +13,7 @@ import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { X } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
 
-/**
- * Escolher a PESSOA antes de abrir o negócio.
- *
- * Nada aqui é novo: a busca é o `GET /api/v1/contacts?search=`, que já casa
- * variações de telefone (`phoneLookupVariants`), e criar um contato é o
- * `NewContactDialog`, que já nasceu para ser aberto no meio de outro fluxo
- * (props `nomeInicial` e `onCriado`). O que faltava era o lugar de usar os dois.
- */
+/** Escolher a PESSOA antes de abrir o negócio. */
 
 /** Quantos resultados cabem sem a lista virar rolagem dentro do diálogo. */
 const RESULTADOS_NA_TELA = 8;

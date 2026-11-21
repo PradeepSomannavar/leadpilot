@@ -25,16 +25,7 @@ export interface AgentInboxData {
   open_count: number;
 }
 
-/**
- * Central de avisos do runtime (F1). Polling 30s — avisos nascem no worker.
- *
- * `podeConsultar` sai JUNTO do resultado, e de propósito: é o MESMO booleano que
- * habilita a consulta (`enabled`) e é ele que a tela usa para decidir o que
- * escrever quando os dados não vêm. Devolvê-lo separado — a tela perguntando a
- * permissão por conta própria — permitiria os dois discordarem, e a contradição
- * é o defeito da #3147: consulta desabilitada, lista sem dado e a tela
- * imprimindo "Nenhum aviso em aberto" para quem não pode ver aviso nenhum.
- */
+/** Central de avisos do runtime (F1). Polling 30s — avisos nascem no worker. */
 export function useAgentInbox(status: "open" | "resolved" = "open") {
   const podeConsultar = usePermission("ai.inbox.view");
   const consulta = useQuery({
@@ -62,8 +53,7 @@ export function useUpdateInboxItem() {
 
 /**
  * Doc 301 = B: dispara o que a automação segurou porque a IA mexeu no modo
- * assistido. O servidor fecha o aviso no mesmo ato (é a trava contra disparo em
- * dobro), e o reabre quando nada saiu.
+ * assistido.
  */
 export function useDispararAcoesParadas() {
   const qc = useQueryClient();
@@ -73,13 +63,7 @@ export function useDispararAcoesParadas() {
   });
 }
 
-/**
- * Resolve TODOS os avisos abertos da organização de uma vez.
- *
- * Não recebe ids: quem decide o conjunto é o servidor, a partir da org do
- * cookie. Mandar a lista da tela seria pior — a tela carrega no máximo 50, e
- * "marcar todos" com 144 abertos precisa alcançar os 144.
- */
+/** Resolve TODOS os avisos abertos da organização de uma vez. */
 export function useResolveAllInboxItems() {
   const qc = useQueryClient();
   return useMutation({

@@ -13,8 +13,7 @@ export interface BudgetPatch {
   alarm_threshold_pct?: number;
   /**
    * A INTENÇÃO, declarada — não inferida da forma do payload. É o campo que
-   * decide se o teto vincula alguém; sem ele, "escolhi um teto" e "nunca abri a
-   * tela" seriam o mesmo dado.
+   * decide se o teto vincula alguém;
    */
   enforcement_mode?: "off" | "avisar" | "bloquear";
   /** Renuncia às 72h de carência ao armar a parada. */
@@ -66,8 +65,7 @@ export function useUpdateBudget() {
             ? { alarm_threshold_pct: patch.alarm_threshold_pct }
             : {}),
           // `confirmar_imediato` NÃO entra: ele não é estado, é a renúncia à
-          // carência naquele clique. O `enforcement_effective_at` que ele decide
-          // vem do servidor — otimizá-lo aqui seria a tela inventar uma data.
+          // carência naquele clique.
           ...(patch.enforcement_mode !== undefined
             ? { enforcement_mode: patch.enforcement_mode }
             : {}),

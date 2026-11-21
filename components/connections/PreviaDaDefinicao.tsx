@@ -5,25 +5,7 @@ import { contarVariaveis, type BotaoDaDefinicao } from "@/lib/channels/template-
 import { ArrowBendUpLeft, ArrowSquareOut, Checks, Phone } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * Como a mensagem vai chegar ao cliente.
- *
- * ─── Por que uma prévia, e não só os campos ────────────────────────────────
- *
- * O formulário mostra pedaços — cabeçalho aqui, corpo ali, botões embaixo — e a
- * mensagem chega inteira. Erros que só aparecem no conjunto (rodapé repetindo o
- * que o corpo já disse, `{{2}}` sem `{{1}}`, botão com texto que não cabe) não
- * se enxergam campo a campo.
- *
- * E há um custo real em errar: cada definição vai para revisão da plataforma e
- * volta horas depois. Ver antes é o que evita o ciclo.
- *
- * ─── As variáveis aparecem COMO VARIÁVEIS ──────────────────────────────────
- *
- * `{{1}}` fica visível, não substituído pelo exemplo. Substituir mostraria uma
- * mensagem que nunca vai existir — o valor real muda a cada envio, e o que o
- * operador precisa conferir aqui é ONDE o buraco está, não como fica preenchido.
- */
+/** Como a mensagem vai chegar ao cliente. */
 export function PreviaDaDefinicao({
   cabecalho,
   midiaUrl,
@@ -57,8 +39,7 @@ export function PreviaDaDefinicao({
           </p>
         ) : (
           // COMO NO WHATSAPP: balão com a hora, e os botões FORA do balão, cada
-          // um no seu bloco com o ícone do tipo — é assim que o cliente vê, e é
-          // assim que a plataforma do provedor mostra a prévia.
+          // um no seu bloco com o ícone do tipo — é assim que o cliente vê, e é …
           <div className="max-w-full sm:max-w-[22rem]" data-previa-do-modelo>
             <div className="rounded-lg rounded-tl-none bg-background p-2.5 shadow-sm">
               {midiaUrl && (

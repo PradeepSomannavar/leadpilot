@@ -6,19 +6,7 @@ import { apiClient } from "@/lib/api/client";
 
 import type { HorariosLivresFiltro, HorariosLivresResposta } from "./useHorariosLivres";
 
-/**
- * Os horários livres de CADA profissional, para o quadro (#4186).
- *
- * Uma consulta por pessoa à MESMA rota que o painel de marcação e o agente usam
- * (`/api/v1/agenda/horarios-livres` com `owner_user_id`) — o quadro não inventa
- * disponibilidade, ele pergunta ao motor linha por linha. A chave do React Query
- * é a MESMA de `useHorariosLivres`, então abrir o painel na pessoa que já foi
- * consultada aqui reaproveita o cache em vez de pedir de novo.
- *
- * Sem `showApiError` por consulta, ao contrário de `useHorariosLivres`: com dez
- * profissionais e a rota fora do ar, seriam dez toasts iguais. A falha volta por
- * pessoa (`falhou`) e o quadro a diz uma vez, em texto.
- */
+/** Os horários livres de CADA profissional, para o quadro (#4186). */
 export function useHorariosLivresPorPessoa(
   tipoId: string | null,
   pessoaIds: string[],

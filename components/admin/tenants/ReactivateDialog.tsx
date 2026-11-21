@@ -16,15 +16,11 @@ import { Label } from "@/components/ui/label";
 import { useReactivateTenant } from "@/hooks/useReactivateTenant";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Schema
-// ---------------------------------------------------------------------------
 
 const reasonSchema = z.string().min(10, "Minimum 10 characters").max(500, "Maximum 500 characters");
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface ReactivateDialogProps {
   open: boolean;
@@ -32,15 +28,12 @@ interface ReactivateDialogProps {
   organizationId: string;
   /**
    * O nome do tenant, para o diálogo dizer QUEM volta a ter acesso. Mesmo
-   * motivo do SuspenderDialog (#2778): a reativação sai da listagem, em um
-   * clique, e o alvo tem de estar escrito. Opcional pela mesma razão.
+   * motivo do SuspenderDialog (#2778):
    */
   displayName?: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function ReactivateDialog({
   open,

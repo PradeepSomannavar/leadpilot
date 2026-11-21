@@ -33,38 +33,26 @@ interface KanbanBoardProps {
   leads?: Lead[];
   pipeline?: Pipeline;
   selectedIds?: string[];
-  /**
-   * Ids que chegaram por evento remoto, quando o board recebe os dados de fora.
-   *
-   * Quem assina o realtime é quem chama `useBoard` com o pipeline — e nesta
-   * página é o _client, não este componente (aqui `useBoard(null)` fica
-   * desligado por causa do `useExternal`). Sem esta prop o pulso nasce no lugar
-   * certo e morre na fronteira: o dado vem por prop e o sinal ficava para trás.
-   */
+  /** Ids que chegaram por evento remoto, quando o board recebe os dados de fora. */
   pulses?: Map<string, number>;
   onSelectionChange?: (ids: string[]) => void;
   /** Lead a abrir já na montagem (deep link `?lead=` — ver o dossiê abaixo). */
   leadInicial?: string | null;
   /**
    * O ENDEREÇO DA PÁGINA INTEIRA (#4151) — montado pela página do funil, que é
-   * quem tem `pathname`/`searchParams` na mão e sabe qual filtro está na URL.
-   * Presente, o dossiê ganha o botão "Expandir"; ausente (lista, calendário,
-   * quadro embutido), continua só o painel.
+   * quem tem `pathname`/`searchParams` na mão e sabe qual filtro está na URL. …
    */
   hrefDoNegocio?: (leadId: string) => string;
   /**
    * `manager`+ pode renomear a etapa direto no cabeçalho da coluna — mesmo
-   * corte de papel da rota (`PATCH .../stages/:stageId`, `requireRole("manager")`).
-   * `viewer`/`agent` também abrem este board (ele não é rota manager-only),
-   * então o cabeçalho fica só leitura para eles.
+   * corte de papel da rota (`PATCH .../stages/:stageId`, `requireRole("manager")`). …
    */
   podeRenomearEtapa?: boolean;
   /** Densidade compacta dos cards (issue #3461, item 2), escolhida na página. */
   denso?: boolean;
   /**
    * Quadro de funil ARQUIVADO (#1298): abre para OLHAR, e nada aqui grava —
-   * sem arrastar card, sem menu de ações, sem seleção em lote e sem dossiê.
-   * É a razão de o funil arquivado ser abrível sem desarquivar.
+   * sem arrastar card, sem menu de ações, sem seleção em lote e sem dossiê. …
    */
   somenteLeitura?: boolean;
 }
@@ -77,9 +65,7 @@ function groupLeadsByStage(stages: Stage[], leads: Lead[]): Map<string, Lead[]> 
     if (bucket) bucket.push(lead);
   }
   // A rota já devolve `position_in_stage, id` — este sort repete a MESMA régua
-  // (com o desempate por `id`) para a tela não depender da ordem de chegada:
-  // sem o desempate, dois cards empatados trocavam de lugar a cada render
-  // (#3461).
+  // (com o desempate por `id`) para a tela não depender da ordem de chegada …
   for (const list of map.values()) {
     list.sort(compararNaEtapa);
   }
@@ -122,14 +108,11 @@ export function KanbanBoard({
   const useExternal = stagesProp !== undefined && leadsProp !== undefined;
   const queryResult = useBoard(useExternal ? null : pipelineId);
   // O funil INTEIRO, sem o filtro da página: com `leads` vindo de fora esse
-  // `data.leads` é a lista já filtrada, e é do cache `chaveDoQuadro(pipelineId)`
-  // — preenchido pela página sem filtro — que o `after` do arrasto é lido.
+  // `data.leads` é a lista já filtrada, e é do cache `chaveDoQuadro(pipelineId)` …
   const qc = useQueryClient();
   const renameStage = useRenameStage(pipelineId);
   // A RECUSA DE CAMPOS ABRE DIÁLOGO, não toast (issue #1536): o 422 traz em
-  // `details.faltando` o que falta, o diálogo coleta, e o reenvio leva os
-  // valores NA MESMA escrita que muda a etapa. O hook é o MESMO de antes —
-  // esta opção só troca o destino do erro.
+  // `details.faltando` o que falta, o diálogo coleta, e o reenvio leva os …
   const [recusaDeCampos, setRecusaDeCampos] = useState<RecusaDeCampos | null>(null);
   const [retomada, setRetomada] = useState<RetomadaPendente | null>(null);
   const [perdaPendente, setPerdaPendente] = useState<MoveArgs | null>(null);
@@ -143,8 +126,7 @@ export function KanbanBoard({
     [members],
   );
   // Esfriando vem do MESMO radar que alimenta /app/radar — o board não
-  // reclassifica nada (contrato §3.3). `em_voo` fica de fora: a IA já prometeu
-  // voltar, então não há decisão pendente para o humano.
+  // reclassifica nada (contrato §3.3). `em_voo` fica de fora:
   const { data: atRisk } = useAtRiskLeads();
   // As propostas vivas vêm da MESMA forma que o risco: uma lista por org, que o
   // card consome sem saber de onde veio. Ver o cabeçalho da rota.
@@ -173,11 +155,6 @@ export function KanbanBoard({
 
   // O dossiê é do BOARD e não da página: ele precisa do lead inteiro e do nome
   // do estágio, que só existem aqui depois do agrupamento.
-  //
-  // `leadInicial` é o deep link: até aqui o dossiê SÓ abria por clique, então
-  // nenhuma outra tela do produto conseguia apontar para um lead específico —
-  // o histórico de captação tinha o id e nenhum lugar para levá-lo. Uma vez
-  // aberto, o estado local manda (fechar não reabre pela URL).
   const [dossieId, setDossieId] = useState<string | null>(leadInicial ?? null);
   const [internalSelected, setInternalSelected] = useState<Set<string>>(new Set());
   const selectedLeadIds = useMemo(
@@ -193,17 +170,7 @@ export function KanbanBoard({
       }
     : queryResult.data;
 
-  /**
-   * As colunas do quadro, na ordem do funil (#3874).
-   *
-   * A rota já devolve `position` ascendente, e este `sort` NÃO é redundante: é
-   * a régua ÚNICA (`ordenarEtapasDoFunil`) que o seletor de etapa do card usa
-   * também. Enquanto a ordem era só a do array, o quadro e o seletor só
-   * concordavam por coincidência — bastava uma prop vinda de deep link, de
-   * cache antigo ou de outra leitura para o dono reordenar em Configurações e
-   * ver o seletor na ordem velha. Etapa ARQUIVADA fica de fora: ela é
-   * histórico, e o quadro nunca a mostrou (a rota já a filtra).
-   */
+  /** As colunas do quadro, na ordem do funil (#3874). */
   const etapasDoQuadro = useMemo(
     () => ordenarEtapasDoFunil(data?.stages ?? []).filter((e) => !e.is_archived),
     [data?.stages],
@@ -225,9 +192,7 @@ export function KanbanBoard({
   }, [data, etapasDoQuadro]);
 
   // Um conjunto por vez, e não um card por vez: o board recebe o resultado do
-  // gesto já resolvido pela coluna (um card, um intervalo, a etapa inteira). A
-  // versão anterior só sabia alternar UM id, e é por isso que "selecionar tudo"
-  // não existia — cada card exigia uma volta pelo estado.
+  // gesto já resolvido pela coluna (um card, um intervalo, a etapa inteira).
   const handleSelectMany = useCallback(
     (leadIds: string[], marcar: boolean) => {
       const apply = (prev: Set<string>): Set<string> => {
@@ -248,16 +213,13 @@ export function KanbanBoard({
   );
 
   // Arrastar e "Mover para…" passam por aqui. A etapa de perda sem motivo abre a
-  // janela do motivo ANTES do move, com a mesma regra que a rota aplica: sem
-  // isso o move ia sem `lost_reason` e voltava como toast.
+  // janela do motivo ANTES do move, com a mesma regra que a rota aplica:
   const moverPara = useCallback(
     (args: MoveArgs) => {
       const etapa = data?.stages.find((s) => s.id === args.stageId);
       const lead = data?.leads.find((l) => l.id === args.leadId);
       // O motivo na linha só vale para o card que JÁ está perdido (reordenar na
-      // coluna de perda). O reaberto volta a `open` com o `lost_reason` da perda
-      // anterior — `fn_crm_lead_close_on_stage` não o limpa —, e reaproveitá-lo
-      // gravaria a perda nova com a causa da antiga.
+      // coluna de perda).
       const motivoAtual =
         lead && (lead.status === "lost" || lead.stage_id === args.stageId) ? lead.lost_reason : null;
       if (!decideMotivoDaPerda({ etapaDeDestino: etapa, motivoAtual }).ok) {
@@ -270,9 +232,7 @@ export function KanbanBoard({
   );
 
   // O menu não tem ponto de soltura. Quem CHEGA a outra etapa entra no TOPO,
-  // a mesma regra do `moveLeadHandler` sem posição (#3461); a mesma etapa é
-  // reordenação e segue para o fim. As duas pontas leem a etapa INTEIRA (cache
-  // do quadro, sem o filtro da página — #2545).
+  // a mesma regra do `moveLeadHandler` sem posição (#3461);
   const aoMoverPelaLista = useCallback(
     (lead: Lead, stageId: string) => {
       const funil = qc.getQueryData<BoardData>(chaveDoQuadro(pipelineId))?.leads ?? data?.leads ?? [];
@@ -312,14 +272,7 @@ export function KanbanBoard({
 
       const before = destination.index > 0 ? destList[destination.index - 1] : null;
       // `destList` sai do `grouped`, que a página já FILTROU. O de cima fica
-      // sendo o vizinho visível — foi o que o operador escolheu ao soltar; o de
-      // baixo, porém, tem de ser o próximo card da etapa INTEIRA depois dele.
-      // Tirado da lista filtrada, `midpoint` devolvia `último + 1000` no fim da
-      // coluna visível (a posição nascida do card escondido) e, entre dois
-      // visíveis, a média caía em cima do escondido do meio — os dois cards
-      // ficavam com a MESMA `position_in_stage` e o arrasto seguinte entre eles
-      // era cancelado em silêncio (issue #2545). O funil sem filtro mora no
-      // cache do quadro, que a página preenche inteiro.
+      // sendo o vizinho visível — foi o que o operador escolheu ao soltar;
       const etapaInteira =
         qc
           .getQueryData<BoardData>(chaveDoQuadro(pipelineId))

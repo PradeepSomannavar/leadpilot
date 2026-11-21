@@ -15,8 +15,7 @@ export interface OrgMemoryVersionMeta {
 }
 /**
  * Quem escreveu o aprendizado. Espelha `org_memory_entries_source_check` (0385):
- * `agent` é o que a ferramenta MCP `crm_save_org_memory` grava. Par cobrado por
- * tests/unit/memoria-da-org-origem-cabe-no-check.test.ts.
+ * `agent` é o que a ferramenta MCP `crm_save_org_memory` grava.
  */
 export type OrigemDaMemoria = "manual" | "flywheel" | "agent";
 
@@ -29,8 +28,7 @@ export interface OrgMemoryEntryRow {
   created_at: string;
   /**
    * Último dia em que o aprendizado vale (`YYYY-MM-DD`, no fuso da
-   * organização). `null` = sem prazo. Vencido, ele deixa de entrar no prompt
-   * dos agentes — é o que faz a programação da semana passada sair sozinha.
+   * organização). `null` = sem prazo.
    */
   valid_until: string | null;
 }

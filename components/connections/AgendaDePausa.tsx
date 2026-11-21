@@ -1,30 +1,5 @@
 "use client";
-/**
- * Agendar pausa — a janela de manutenção de conexões (#2388).
- *
- * ─── O que esta tela faz, e o que ela não faz ───────────────────────────────
- *
- * Guarda a INTENÇÃO (início, fim, escopo) numa linha e sai do caminho. Quem
- * pausa e quem retoma é o cron `channel-pause-scheduler`, pela MESMA escrita da
- * pausa manual: esta tela não desliga nada na hora do clique, e é de propósito
- * — a retomada automática só existe se a pausa for um registro com horário,
- * não um clique solto.
- *
- * ─── Hora de PAREDE na org, instante absoluto no banco ──────────────────────
- *
- * O operador diz "das 23h às 2h" no fuso DA ORGANIZAÇÃO (o `fuso` vem do GET,
- * lido do banco — não do navegador). A conversão para instante acontece aqui,
- * com `instanteDe` de `lib/agenda/fuso`, que resolve a hora que não existe nem
- * que repete na virada do horário de verão (critério 7): a janela atravessa a
- * virada e o cron compara instantes, sem saber o que é fuso.
- *
- * ─── Mensagem nenhuma se perde (critério 1) ──────────────────────────────────
- *
- * Pausar é a MESMA chave `disabled` da pausa manual: a entrega continua sendo
- * gravada na inbox durante a janela e volta na retomada (lei do #2318). É o que
- * a linha de aviso abaixo da tela promete — e o que `canal-pausado.test.ts` +
- * o cron de retomada garantem nos dois lados.
- */
+/** Agendar pausa — a janela de manutenção de conexões (#2388). */
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -99,9 +74,7 @@ export function AgendaDePausa({ canais }: { canais: CanalDaLista[] }) {
   });
 
   // SEM fuso padrão aqui, de propósito (#2676): `?? "America/Sao_Paulo"` gravava
-  // a janela de toda organização que não é São Paulo com uma hora de diferença
-  // quando o GET ainda não tinha respondido. Sem `fuso`, nada é convertível —
-  // e é isso que trava os campos e o "Agendar" logo abaixo.
+  // a janela de toda organização que não é São Paulo com uma hora de diferença …
   const fuso = janelas.data?.fuso;
   const agendas = janelas.data?.agendas ?? [];
   const vivas = agendas.filter((a) => a.status === "scheduled" || a.status === "running");

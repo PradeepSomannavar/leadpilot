@@ -16,11 +16,7 @@ export interface FollowupFlowDetailRow {
   active_version_id: string | null;
   draft_graph: FlowGraph | null;
   handoff_policy: "pause" | "cancel" | "allow";
-  /**
-   * #3974 — "enviar mesmo com a conversa atribuída a uma pessoa". Opção do
-   * FLUXO, independente da política de handoff (que continua valendo para a IA
-   * responder). Ausente em fluxo antigo = `false`, o comportamento de sempre.
-   */
+  /** #3974 — "enviar mesmo com a conversa atribuída a uma pessoa". */
   send_when_assigned: boolean;
   trigger_config: Record<string, unknown>;
   /** Superfície do fluxo: decide a paleta, os controles da barra e o Fim. */
@@ -78,8 +74,7 @@ export function useSaveFollowupFlowDraft(id: string) {
 
 /**
  * POST publish. Deliberately NO onError toast here: a 422 validation_failed
- * carries `details.errors[].node_id` that the caller renders anchored to the
- * offending node — a generic toast would duplicate/bury that signal.
+ * carries `details.errors[].node_id` that the caller renders anchored to the …
  */
 export function usePublishFollowupFlow(id: string) {
   const t = useT();
@@ -94,9 +89,6 @@ export function usePublishFollowupFlow(id: string) {
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
       toast.success(t("Flow published."));
       // OS AVISOS DO GATILHO, um a um, no momento em que a pessoa está olhando.
-      // Eles não reprovam a publicação (ver `avisosDoGatilho`), e guardá-los
-      // para depois é guardá-los para nunca. `duration` longa de propósito: a
-      // frase é longa e diz o que fazer, não só que há algo errado.
       const avisos = (data as { avisos?: Array<{ code: string; message: string }> } | undefined)?.avisos;
       for (const aviso of avisos ?? []) {
         toast.warning(t(aviso.message), { duration: 12_000 });
@@ -218,13 +210,7 @@ export function useUpdateHandoffPolicy(id: string) {
   });
 }
 
-/**
- * #3974 — a opção "enviar mesmo com a conversa atribuída a uma pessoa".
- *
- * PATCH da coluna do pointer, como a política de handoff: é uma decisão do
- * FLUXO (esta etapa manda mesmo com o vendedor dono da conversa?), não um ajuste
- * de tela — por isso não passa por `draft_graph` e não exige salvar o grafo.
- */
+/** #3974 — a opção "enviar mesmo com a conversa atribuída a uma pessoa". */
 export function useUpdateSendWhenAssigned(id: string) {
   const t = useT();
   const qc = useQueryClient();

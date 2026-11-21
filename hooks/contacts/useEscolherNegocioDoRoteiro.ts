@@ -4,16 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { apiClient } from "@/lib/api/client";
 
-/**
- * A ESCOLHA do negócio desta execução (#3363), feita por uma pessoa da equipe.
- *
- * Existe porque a decisão de produto veda o default: com mais de um card aberto,
- * a execução não escolhe "o mais recente" — ela fica sem destino até alguém
- * dizer qual é, e essa resposta vale até o roteiro terminar.
- *
- * Invalida o resumo do contato em vez de mexer no cache local: quem decide o
- * vínculo é o servidor (primeiro vence), então a tela relê o que ficou gravado.
- */
+/** A ESCOLHA do negócio desta execução (#3363), feita por uma pessoa da equipe. */
 export function useEscolherNegocioDoRoteiro(contactId: string) {
   const qc = useQueryClient();
   return useMutation({

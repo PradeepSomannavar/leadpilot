@@ -27,9 +27,7 @@ export interface AgentRow {
   operation_revision?: number;
   /**
    * Provedor e modelo da versão PUBLICADA — o que de fato responde. Vem por join
-   * na lista, e é opcional porque nem todo chamador precisa dele. Sem isto, a
-   * tela só tinha `ai_agents.model`, que para `mcp_agent` é o valor do cadastro
-   * e nunca é atualizado ao publicar.
+   * na lista, e é opcional porque nem todo chamador precisa dele.
    */
   versao_publicada?: { provider: string; model: string } | null;
   archived_at?: string | null;

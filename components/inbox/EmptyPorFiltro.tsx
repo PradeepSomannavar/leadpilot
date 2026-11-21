@@ -11,19 +11,7 @@ interface Props {
   onLimpar?: () => void;
 }
 
-/**
- * O vazio que NÃO mente.
- *
- * `EmptyInbox` diz "quando chegarem mensagens, elas aparecem aqui" — verdade
- * quando a caixa está vazia, mentira quando um filtro escondeu tudo. Medido na
- * tela de uma instalação real: com DUAS conversas existindo e "Não lidos"
- * ligado, a tela afirmava caixa vazia.
- *
- * ⚠️ Este componente é renderizado DENTRO do `return` principal da lista, nunca
- * como `return` precoce. O defeito original tinha duas metades, e a segunda era
- * pior: o vazio retornava antes do bloco do "Carregar mais", então o operador
- * ficava sem como alcançar a página seguinte. Beco sem saída.
- */
+/** O vazio que NÃO mente. */
 export function EmptyPorFiltro({ filtros, onLimpar }: Props) {
   const t = useT();
   return (

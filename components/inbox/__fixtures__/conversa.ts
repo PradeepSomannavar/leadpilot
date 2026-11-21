@@ -1,11 +1,4 @@
-/**
- * Conversa mínima VÁLIDA para testar `ConversationListItem`.
- *
- * As props exigidas vêm do próprio componente (`components/inbox/ConversationListItem.tsx`),
- * não de suposição: `conversation` é `ConversationWithContact` (Conversation + contatos/canal
- * opcionais), e o resto são as props obrigatórias `isSelected` e `onSelect`. `props` carrega as
- * duas para quem só espalha `{...conversaDeExemplo.props}` no teste (ver a brief da Task 10).
- */
+/** Conversa mínima VÁLIDA para testar `ConversationListItem`. */
 import type { ConversationWithContact } from "@/hooks/inbox/useConversationsRealtime";
 
 const conversation: ConversationWithContact = {
@@ -43,9 +36,7 @@ const conversation: ConversationWithContact = {
   // O número do exemplo tem quem atenda (#4012): a fixture é a conversa da fila
   // por silêncio/dono, não por falta de agente.
   automatico_da_conversa: true,
-  // A conversa do exemplo NÃO está marcada como exemplo para a IA (#3006): é o
-  // default de toda conversa, e é o que o caso "não marcada não mostra o selo"
-  // precisa como ponto de partida.
+  // A conversa do exemplo NÃO está marcada como exemplo para a IA (#3006):
   usable_for_rag: false,
   contacts: {
     id: "contact-1",

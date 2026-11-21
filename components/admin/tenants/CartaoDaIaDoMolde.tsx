@@ -6,12 +6,6 @@ import { useT } from "@/hooks/i18n/useT";
 /**
  * "IA COPIADA DO MOLDE" — o efeito do gatilho `fn_molde_de_ia_na_org_nova`
  * (migration 9096), lido da auditoria DESTA empresa (`ai.molde_de_ia_aplicado`).
- *
- * Sem este cartão, a única pista de que a empresa nasceu com a IA de outra era
- * abrir Agente de IA › Provedores e reconhecer os modelos — e "por que esta
- * empresa já veio com Haiku no classificador?" ficaria sem resposta na tela de
- * quem administra o servidor. A linha da auditoria é a fonte; o cartão só a
- * mostra.
  */
 export interface IaDoMolde {
   /** `null` = o molde já foi excluído; a linha da auditoria continua dizendo que houve cópia. */

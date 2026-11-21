@@ -16,32 +16,7 @@ import { lerConteudo, paraFormulario } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * As definições aprovadas do canal intermediado.
- *
- * ─── Por que esta tela não existia ─────────────────────────────────────────
- *
- * A aba "Templates da Meta" vive dentro do canal OFICIAL, e o endpoint dela
- * resolve a conexão por `metaSessionForOrg`. Numa instalação que só tem o canal
- * intermediado, o operador não tinha nem a aba nem a lista — e o seletor do
- * inbox dizia "nenhum modelo aprovado ainda" para uma conta cheia deles.
- *
- * O adapter já sabia listar, criar, editar e apagar desde que o canal entrou. O
- * que faltava era a porta.
- *
- * ─── Sincronizar é explícito, não automático ───────────────────────────────
- *
- * A lista mostra o ESPELHO — instantâneo, e é o que o resto do CRM lê. Puxar da
- * plataforma é um botão porque é chamada de rede que pode demorar, e porque
- * sincronizar sozinho ao abrir a tela esconderia a diferença entre "não tenho
- * nenhuma" e "não consegui perguntar".
- *
- * ─── O formulário e o diálogo de apagar são COMPARTILHADOS (#3635) ──────────
- *
- * Saíram daqui para `FormularioDaDefinicao`/`DialogoDeApagarModelo` quando o
- * canal oficial direto passou a gerenciar modelo pela tela: as duas telas fazem
- * a mesma coisa na mesma API, e duas cópias envelheceriam separadas.
- */
+/** As definições aprovadas do canal intermediado. */
 interface TemplateParceiro {
   name: string;
   language: string;
@@ -62,8 +37,7 @@ const COR_DO_ESTADO: Record<string, string> = {
 
 /**
  * Modelos do parceiro. `rota` permite reusar o MESMO componente para um segundo
- * parceiro Graph-compatível sem duplicar a tela — o default é a rota do parceiro
- * por credencial, e a aba nova passa a dela.
+ * parceiro Graph-compatível sem duplicar a tela — o default é a rota do parceiro …
  */
 export function TemplatesParceiroClient({
   rota = "/api/v1/channels/partner/templates",
@@ -156,17 +130,7 @@ export function TemplatesParceiroClient({
     },
   });
 
-  /**
-   * DE QUAL NÚMERO SÃO ESTES MODELOS.
-   *
-   * A frase dizia "este número" e não dizia qual — e numa instalação real isso
-   * custou caro: a conexão foi reapontada para outra conta, os modelos da
-   * anterior ficaram listados aqui, e não havia nada na tela que permitisse
-   * notar. Modelo aprovado pertence a uma conta de WhatsApp Business
-   * específica; ver o número ao lado da lista é o que transforma "modelos
-   * estranhos" em "modelos de outro número". Só na aba do parceiro por
-   * credencial: é dele a rota que devolve o número.
-   */
+  /** DE QUAL NÚMERO SÃO ESTES MODELOS. */
   const doParceiro = rota === "/api/v1/channels/partner/templates";
   const conexao = useQuery({
     queryKey: ["canal-parceiro-cabecalho"],

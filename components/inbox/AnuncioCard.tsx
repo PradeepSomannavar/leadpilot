@@ -13,17 +13,7 @@ export interface AnuncioParaMostrar {
   miniatura?: string | null;
 }
 
-/**
- * O anúncio que trouxe a pessoa — o mesmo cartão na bolha e no painel ao lado.
- *
- * Os dois endereços chegam já filtrados para `https:` (`urlSegura`, em
- * `lib/leads/atribuicao-de-anuncio.ts`); este componente não lê payload de
- * anúncio, só o resumo validado.
- *
- * A miniatura é da Meta e EXPIRA (o endereço é assinado e vence em dias). Quando
- * ela não carrega, o cartão segue com o ícone no lugar: título, texto e link
- * continuam dizendo de qual anúncio a pessoa veio.
- */
+/** O anúncio que trouxe a pessoa — o mesmo cartão na bolha e no painel ao lado. */
 export function AnuncioCard({
   anuncio,
   compacto = false,

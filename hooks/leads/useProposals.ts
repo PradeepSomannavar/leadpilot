@@ -45,12 +45,6 @@ export function useProposals() {
 /**
  * Decide pela MESMA rota que o card do kanban usa
  * (`POST /api/v1/leads/{id}/next-action`), incluindo o `approved_seq`.
- *
- * ⚠️ O `seq` não é enfeite: ele é a trava que impede aprovar uma proposta que
- * já mudou. Numa LISTA isso importa mais que no card — a aba pode ficar aberta
- * enquanto o agente reescreve a próxima ação, e sem a trava o clique aprovaria
- * um texto que ninguém leu. O 409 devolvido nesse caso é sucesso do mecanismo,
- * não erro: recarregamos e a proposta nova aparece.
  */
 export function useDecidirProposta() {
   const qc = useQueryClient();
@@ -73,8 +67,7 @@ export function useDecidirProposta() {
     },
     onSettled: () => {
       // Invalida a lista E o board: a decisão tira a proposta dos dois lugares,
-      // e deixar um deles velho faria o card mostrar um botão que não existe
-      // mais — o mesmo estado fantasma que a trava de seq combate.
+      // e deixar um deles velho faria o card mostrar um botão que não existe …
       qc.invalidateQueries({ queryKey: QUERY_KEY });
       qc.invalidateQueries({ queryKey: ["board"] });
     },

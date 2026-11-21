@@ -17,8 +17,7 @@ export interface AttendantMetric {
   avg_first_response_seconds: number | null;
   /**
    * #3212: a MEDIANA da 1ª resposta humana, ao LADO da média. `null` = não
-   * medida (nenhuma conversa com par válido na janela) — NUNCA 0, que diria
-   * "respondeu na hora zero".
+   * medida (nenhuma conversa com par válido na janela) — NUNCA 0, que diria …
    */
   median_first_response_seconds: number | null;
   name: string | null;
@@ -36,15 +35,7 @@ export interface AttendantMetrics {
   attendants: AttendantMetric[];
 }
 
-/**
- * spec 13 §6 — funil + performance por atendente. `owner` filtra (manager+).
- *
- * #3212: o tipo carrega a MEDIANA (`median_first_response_seconds`) e o recorte
- * declarado (`excluded_tag`/`excluded_conversations`). O parâmetro de recorte da
- * consulta vive na ROTA (`/api/v1/metrics/attendants?excluir_etiqueta=…`); a
- * tela desta fatia só pinta o número, e o campo de filtro por etiqueta é de uma
- * fatia seguinte — declarada fora do escopo no PR.
- */
+/** spec 13 §6 — funil + performance por atendente. `owner` filtra (manager+). */
 export function useAttendantMetrics(owner: string | null) {
   const qs = owner ? `?owner_user_id=${encodeURIComponent(owner)}` : "";
   return useQuery({

@@ -239,8 +239,7 @@ export function CatalogAdmission({
 
 /**
  * A relação entre uma entrada do catálogo e o que já está instalado. A identidade casa por
- * catálogo + publicador + nome: a mesma extensão vinda de outra origem é outra instalação, e o
- * catálogo não oferece trocá-la.
+ * catálogo + publicador + nome:
  */
 export type CatalogIdentityState =
   | { kind: "absent" }

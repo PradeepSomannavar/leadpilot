@@ -40,8 +40,7 @@ type Account = {
 };
 /**
  * O nome que alguém DIGITOU em Renomear, ou nada. A conexão nasce com
- * `${rede} · ${usuario}` (lib/channels/social/store.ts), e esse nome de nascença
- * não vira título: os cartões que ninguém renomeou seguem mostrando o usuário.
+ * `${rede} · ${usuario}` (lib/channels/social/store.ts), e esse nome de nascença …
  */
 function nomeInterno(account: Account): string | null {
   const rotulo = account.channel?.display_name;
@@ -105,8 +104,7 @@ export function RedesSociaisClient() {
     setError(null);
     try {
       // A ação disconnect, não o DELETE de channel-sessions: só ela apaga a
-      // assinatura de webhook no provedor (pelo id ou pela URL, #2412). A
-      // assinatura é por chave, então sobreviveria à linha e entregaria num 404.
+      // assinatura de webhook no provedor (pelo id ou pela URL, #2412).
       await apiClient.post("/api/v1/channels/social", {
         action: "disconnect",
         account_id: orfao.account_id,

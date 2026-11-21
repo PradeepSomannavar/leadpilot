@@ -10,10 +10,7 @@ interface PropostaResumo {
 
 /**
  * D10 — antes de excluir um negócio, a tela avisa quando há proposta já
- * enviada: o negócio some, mas o documento continua em Propostas (o FK virou
- * `on delete set null` na migration 0466, não mais cascade). `enabled` some
- * a chamada até o diálogo de exclusão abrir de verdade — não é gasto em toda
- * renderização do card.
+ * enviada:
  */
 export function usePropostaEnviadaDoLead(leadId: string, enabled: boolean) {
   return useQuery({

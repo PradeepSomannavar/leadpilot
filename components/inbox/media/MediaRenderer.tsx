@@ -12,21 +12,13 @@ import { VideoMedia } from "./VideoMedia";
 
 /**
  * Quanto tempo o balão sustenta o "Transcrevendo…" de um áudio ainda sem
- * status. Null não garante que a derivação vá acontecer: ela só é pedida pela
- * ingestão do canal, e o worker pula grupo — o áudio do composer, o de grupo e
- * o antigo ficam null para sempre. Passado o teto, o aviso some mesmo sem texto.
- *
- * NÃO é o teto do drain (120s): aquele mede quanto o CLIENTE espera a resposta,
- * este quanto o aviso continua verdadeiro. Medição do drain.ts: conclusão de
- * transcrição p50/p90 = 14s/407s; 10 min cobre o p90 com folga, e a cauda
- * longa (p99 2538s) é retry após falha, não transcrição em andamento.
+ * status. Null não garante que a derivação vá acontecer:
  */
 const TETO_AVISO_TRANSCREVENDO_MS = 10 * 60_000;
 
 /**
  * Dispatcher de mídia por message.type (Onda 1). Tipo com mídia mas sem
- * renderer dedicado (location/contact futuros) cai no DocumentCard —
- * sempre dá pro atendente baixar o arquivo.
+ * renderer dedicado (location/contact futuros) cai no DocumentCard …
  */
 export function MediaRenderer({
   message,
@@ -49,14 +41,10 @@ export function MediaRenderer({
       const texto =
         pronto && transcricao && transcricao !== MARCADOR_NAO_LIDA ? transcricao : null;
       // O worker não grava "pending": a linha nasce com status null e só o
-      // worker muda — terminou quando o status entra em DERIVACAO_TERMINADA
-      // (ready/failed/skipped). Null portanto significa "ainda processando",
-      // e é o único sinal que o balão tem: sem ele o atendente vê o player e
-      // não sabe se vai existir texto (#2133).
+      // worker muda — terminou quando o status entra em DERIVACAO_TERMINADA …
       const terminou = DERIVACAO_TERMINADA.has(message.media_derived_status ?? "");
       // Mesmo critério do drain: só a mídia que a ingestão manda derivar
-      // (recebida, ou enviada pelo celular), pela idade em `created_at` — nunca
-      // `sent_at`, que no inbound é o relógio do aparelho.
+      // (recebida, ou enviada pelo celular), pela idade em `created_at` — nunca …
       const pendente =
         !terminou &&
         (message.direction === "inbound" || message.sent_via === "external_device") &&

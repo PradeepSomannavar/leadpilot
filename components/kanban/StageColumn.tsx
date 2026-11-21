@@ -27,9 +27,7 @@ interface StageColumnProps {
   pulses?: Map<string, number>;
   /**
    * Marca/desmarca um conjunto de uma vez — a etapa inteira, ou o intervalo do
-   * shift+clique. Existe separado de `onSelect` porque a coluna é a única que
-   * sabe a ordem VISÍVEL dos cards (é ela que recebe a lista já filtrada), e
-   * resolver o intervalo no board significaria reconstruir essa ordem lá.
+   * shift+clique.
    */
   onSelectMany?: (leadIds: string[], marcar: boolean) => void;
   /** Abrir o dossiê — atravessa o board até o card, como `pulses`. */
@@ -42,11 +40,7 @@ interface StageColumnProps {
   onRenomear?: (nome: string) => void;
   /** Densidade dos cards (issue #3461, item 2) — atravessa como `pulses`. */
   denso?: boolean;
-  /**
-   * Quadro de um funil ARQUIVADO (#1298): abre para OLHAR, e nada aqui grava.
-   * Sem arraste, sem menu de ações de card, sem seleção (a barra em lote é
-   * escrita) e sem abrir o dossiê, que tem ações próprias.
-   */
+  /** Quadro de um funil ARQUIVADO (#1298): abre para OLHAR, e nada aqui grava. */
   somenteLeitura?: boolean;
 }
 
@@ -71,30 +65,11 @@ export function StageColumn({
 }: StageColumnProps) {
   const t = useT();
   // O TOTAL É POR MOEDA (#1531). Antes ele somava todos os `value_cents` e
-  // escrevia o resultado na moeda do primeiro negócio: R$ 5.000 e 5.000 € saíam
-  // "R$ 10.000,00", um valor que não existe. Agora cada moeda tem o seu total,
-  // lado a lado e sem conversão ("R$ 5.000,00 + 5000,00 €"). Com uma moeda só o
-  // texto é exatamente o de antes — é o caso comum, e nele nada muda. (Antes
-  // disso, o total saía SEMPRE em R$ por um `formatBRL` local com a moeda em
-  // duro; `formatValorDoNegocio` é a fonte única e a régua ×100 do negócio.)
-  //
-  // `currency` NULL conta como `MOEDA_PADRAO`, porque é o que o card mostra
-  // (`KanbanCard`): o total não pode discordar do card que está logo abaixo.
+  // escrevia o resultado na moeda do primeiro negócio:
   const moedaDoLead = (l: Lead) => l.currency ?? MOEDA_PADRAO;
   const totais = somaPorMoeda(leads, (l) => l.value_cents, moedaDoLead);
   // A ordem: primeiro a moeda com MAIS NEGÓCIOS COM VALOR na coluna (empate em
-  // ordem alfabética), depois as demais em ordem alfabética. Conta negócios, não
-  // soma valores — "mais valor" compararia centavos de moedas diferentes, o
-  // mesmo erro que esta regra acaba. E não depende da posição dos cards: mover
-  // um card na coluna não embaralha o cabeçalho.
-  //
-  // ponytail: o ideal é a moeda da ORGANIZAÇÃO primeiro, mas ela não chega ao
-  // quadro (`ActiveOrg` traz o fuso e não a moeda). Como o negócio nasce na
-  // moeda da organização (API e conversa), a mais frequente é, na prática, ela;
-  // numa organização anterior a isso, os negócios antigos em BRL podem ganhar.
-  // Upgrade: `currency` no embed `organizations(...)` de `lib/auth/server.ts`,
-  // em `ActiveOrg`, e daí page → `PipelinePageClient` → `KanbanBoard` → uma prop
-  // aqui que substitui `primeira`.
+  // ordem alfabética), depois as demais em ordem alfabética.
   const primeira = [
     ...somaPorMoeda(leads, (l) => (l.value_cents == null ? null : 1), moedaDoLead),
   ].sort(([ma, na], [mb, nb]) => nb - na || ma.localeCompare(mb))[0]?.[0];
@@ -103,13 +78,7 @@ export function StageColumn({
   const temTotal = [...totais.values()].some((cents) => cents > 0);
 
   // A linha "ponderado" (issue #1535): o que ESTA coluna representa quando a
-  // etapa tem chance calibrada. Ganho e perda valem 100 e 0 NA REGRA
-  // (`lib/leads/previsao.ts`), não na coluna. `null` = etapa sem calibração, e
-  // aí a linha não aparece: exibir "R$ 0,00" seria um número que ninguém
-  // calibrou lendo como uma promessa de zero.
-  //
-  // Também por moeda, com a mesma função de moeda e a mesma `primeira` do total:
-  // mesmas moedas, na mesma ordem. Arredonda por negócio, como antes.
+  // etapa tem chance calibrada.
   const probDaColuna = stage.is_won ? 100 : stage.is_lost ? 0 : (stage.win_probability ?? null);
   const ponderados =
     probDaColuna === null
@@ -124,9 +93,7 @@ export function StageColumn({
   const selecionadosAqui = idsVisiveis.filter((id) => selectedLeadIds?.has(id)).length;
   const todosSelecionados = idsVisiveis.length > 0 && selecionadosAqui === idsVisiveis.length;
 
-  // A âncora do shift+clique. `useRef` e não `useState` de propósito: mudar a
-  // âncora não muda nada na tela, e um `setState` aqui remontaria a coluna
-  // inteira — inclusive o `Droppable` — a cada card marcado.
+  // A âncora do shift+clique. `useRef` e não `useState` de propósito:
   const ancora = useRef<string | null>(null);
 
   const aoSelecionar = (leadId: string, gesto: GestoDeSelecao) => {
@@ -151,20 +118,9 @@ export function StageColumn({
   return (
     <div
       /*
-        `w-[85vw] max-w-80 snap-center md:w-80` — a coluna cabe na tela do
-        celular, e uma por vez.
-
-        Com `w-80` fixo (320px) numa tela de 360px a coluna ocupava 89% da
-        largura útil e a de ao lado aparecia como uma fatia de poucos pixels: um
-        quadro que parece CORTADO em vez de rolável, sem pista de que há mais
-        etapa adiante. 85vw deixa uma sobra, que é onde a coluna seguinte se
-        anuncia — e `snap-center` faz a rolagem parar nela em vez de deixar o
-        dedo no meio de duas.
-
-        `max-w-80` segura o crescimento no tablet: 85% de 1023px seriam 870px, e
-        coluna de etapa não vira painel. De `md` para cima volta o `w-80` de
-        sempre, onde a graça é justamente ver várias etapas ao mesmo tempo.
-      */
+       * `w-[85vw] max-w-80 snap-center md:w-80` — a coluna cabe na tela do
+       * celular, e uma por vez.
+       */
       className="bg-surface-elevated/40 flex min-h-full w-[85vw] max-w-80 shrink-0 snap-center flex-col rounded-lg border border-border md:w-80"
       data-etapa-do-quadro={stage.id}
     >
@@ -210,10 +166,7 @@ export function StageColumn({
                   "h-4 w-4 shrink-0 cursor-pointer accent-accent transition-opacity",
                   "focus:opacity-100 disabled:cursor-default",
                   // `pointer-coarse:opacity-100` pelo mesmo motivo da caixa do
-                  // card (ver `components/kanban/KanbanCard.tsx`): no toque o
-                  // hover nunca acontece, e "selecionar a etapa inteira" é o gesto
-                  // que faz a ação em lote valer a pena. Sem ele, mover trinta
-                  // cards no celular eram trinta arrastes.
+                  // card (ver `components/kanban/KanbanCard.tsx`):
                   selecionadosAqui > 0
                     ? "opacity-100"
                     : "opacity-0 group-hover/etapa:opacity-100 pointer-coarse:opacity-100",
@@ -227,11 +180,7 @@ export function StageColumn({
             />
             {podeRenomear && onRenomear ? (
               // `key` pelo nome: remonta (e descarta o rascunho) quando o nome
-              // GRAVADO muda — mesmo contrato de `NomeDaEtapa` em Configurações,
-              // para uma edição feita em outra aba não ficar escondida atrás de
-              // um rascunho velho aqui.
-              // Dentro do <h2>: a coluna segue sendo título para quem navega
-              // por leitor de tela, com ou sem permissão de renomear.
+              // GRAVADO muda — mesmo contrato de `NomeDaEtapa` em Configurações …
               <h2 className="flex min-w-0 flex-1">
                 <NomeDaEtapaNoQuadro key={stage.name} nome={stage.name} onConfirmar={onRenomear} />
               </h2>
@@ -304,17 +253,7 @@ export function StageColumn({
   );
 }
 
-/**
- * O nome da etapa, editado no lugar — direto no cabeçalho da coluna.
- *
- * Mesmo contrato de `NomeDaEtapa` (Configurações › Funis, que chama a MESMA
- * rota `PATCH /api/v1/pipelines/:id/stages/:stageId`): salva ao CONFIRMAR
- * (Enter ou sair do campo), nunca a cada tecla — um PATCH por caractere
- * dispararia a validação de nome duplicado no meio da digitação. O rascunho é
- * local; o `key={stage.name}` de quem chama remonta o campo quando o nome
- * GRAVADO muda, então uma edição feita em outra aba não fica escondida atrás
- * de um rascunho velho.
- */
+/** O nome da etapa, editado no lugar — direto no cabeçalho da coluna. */
 function NomeDaEtapaNoQuadro({
   nome,
   onConfirmar,
@@ -324,9 +263,7 @@ function NomeDaEtapaNoQuadro({
 }) {
   const t = useT();
   const [rascunho, setRascunho] = useState(nome);
-  // O Escape desfoca, e o desfoque chama `confirmar` na MESMA tecla: o
-  // `rascunho` que ele lê ainda é o texto digitado, e sem esta marca o Escape
-  // salvava o que devia desfazer (medido em renomear-etapa-no-quadro.test.tsx).
+  // O Escape desfoca, e o desfoque chama `confirmar` na MESMA tecla:
   const cancelado = useRef(false);
 
   function confirmar() {

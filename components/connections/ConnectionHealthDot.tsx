@@ -31,8 +31,7 @@ export function ConnectionHealthDot({ className }: { className?: string }) {
   const t = useT();
   const { data, isError } = useChannelSessions({ refetchInterval: 30_000 });
   // Listagem que falhou não vira "Nenhuma conexão": a bolinha é o único sinal
-  // ambiente de canal caído, e dizer "nenhuma" a quem tem número ligado é o
-  // mesmo engano da Central de Conexões — o operador conclui que perdeu tudo.
+  // ambiente de canal caído, e dizer "nenhuma" a quem tem número ligado é o …
   const health = isError ? "unknown" : deriveOverallHealth(data);
   return (
     <span

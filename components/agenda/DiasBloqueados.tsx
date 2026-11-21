@@ -1,44 +1,5 @@
 "use client";
-/**
- * A tela dos dias fora da rotina — os que FECHAM e os que ABREM.
- *
- * Existe porque `calendar_availability_exceptions` era respeitada pelo motor de
- * horários livres desde a migration 0177 e **não tinha como receber uma linha**:
- * nem rota, nem tela, nem action. Quem precisasse fechar a agenda num feriado
- * marcava um compromisso falso de dia inteiro — que polui a agenda, conta como
- * atendimento e aparece na timeline do lead.
- *
- * ## Por que ABRIR também mora aqui
- *
- * A coluna `is_unavailable` sempre teve os dois sentidos, a rota sempre aceitou
- * os dois (`POST /api/v1/agenda/excecoes` audita `agenda.dia_bloqueado` OU
- * `agenda.dia_aberto`) e a lista abaixo sempre soube rotular o segundo
- * ("aberto excepcionalmente"). Só o formulário não: ele mandava
- * `is_unavailable: true` e dia inteiro, fixos. Metade da capacidade existia no
- * banco, na rota, no motor e na listagem, e não tinha por onde entrar —
- * invariante 6 do Sistema Vivo.
- *
- * Quem paga por isso é quem NÃO trabalha em jornada semanal fixa. Medido numa
- * instalação real (clínica com atendimento em dias irregulares, cada dia numa
- * unidade): a jornada semanal fica vazia de propósito, para todo dia nascer
- * fechado, e cada data de atendimento é uma exceção ABERTA. Essa agenda não
- * tinha como ser montada pela tela — só por SQL.
- *
- * ## Por que FECHAR SÓ ALGUMAS HORAS é um terceiro modo
- *
- * O formulário fechava sempre o dia inteiro, com a justificativa de que "fechar
- * meio dia é o caso de quem ABRE o outro meio". Não é: uma exceção ABERTA
- * SUBSTITUI a jornada do dia (`janelasDoDia`), então para tirar UMA hora do meio
- * de uma jornada 08–19 era preciso abrir duas faixas (08–14 e 15–19) — e errar
- * uma delas apagava o resto do dia em silêncio. Já o fechamento PARCIAL sempre
- * funcionou abaixo da tela: a rota aceita `is_unavailable: true` com faixa, e o
- * motor trata a faixa fechada como um compromisso (DECISÃO 12 de
- * `horarios-livres.ts`, buffer incluído) — o resto do dia segue a jornada.
- *
- * Pedido real numa instalação em 02/11/2026: a dona da agenda tinha um
- * compromisso pessoal numa tarde e queria tirar só aquela hora da oferta, sem
- * inventar um agendamento falso nem fechar o dia.
- */
+/** A tela dos dias fora da rotina — os que FECHAM e os que ABREM. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -64,12 +25,7 @@ type Excecao = {
 
 const DIA_INTEIRO = { start_minute: 0, end_minute: 1440 };
 
-/**
- * Um ano de repetição semanal, e o motivo é o dedo escorregando na data: um
- * "2036" digitado sem querer viraria 520 requisições e 520 linhas para apagar
- * uma a uma. Cinquenta e três cobre o ano inteiro, que é o horizonte de quem
- * publica agenda.
- */
+/** Um ano de repetição semanal, e o motivo é o dedo escorregando na data: */
 const TETO_DA_REPETICAO = 53;
 
 function ehDiaInteiro(e: Excecao): boolean {
@@ -84,13 +40,7 @@ function faixa(e: Excecao, t: (s: string) => string): string {
   return `${hhmm(e.start_minute)}–${hhmm(e.end_minute)}`;
 }
 
-/**
- * As datas de uma repetição SEMANAL, da primeira até o limite, inclusive.
- *
- * Meio-dia UTC de propósito: `new Date("2026-10-01")` nasce à meia-noite UTC e,
- * somado a fusos a oeste, volta um dia ao ser formatado. Ancorar no meio-dia tira
- * o horário de verão e a virada de dia da conta — a aritmética aqui é de DIAS.
- */
+/** As datas de uma repetição SEMANAL, da primeira até o limite, inclusive. */
 function datasSemanais(inicio: string, ate: string, teto: number): string[] {
   const fim = new Date(`${ate}T12:00:00Z`).getTime();
   const datas: string[] = [];
@@ -148,11 +98,6 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
       const alvos = repetirAte ? datasSemanais(data, repetirAte, TETO_DA_REPETICAO) : [data];
 
       // O QUE JÁ EXISTE É PULADO, e não recusado.
-      //
-      // A tabela não tem unicidade por data — de propósito, porque um dia pode
-      // ter duas faixas abertas (manhã num lugar, tarde noutro). Sem esta
-      // conferência, repetir duas vezes o mesmo trimestre dobraria cada linha
-      // em silêncio, e o dono só descobriria pela lista crescendo.
       const jaTem = new Set(
         lista
           .filter((e) => e.is_unavailable === !abrindo)
@@ -163,8 +108,7 @@ export function DiasBloqueados({ podeEditar }: { podeEditar: boolean }) {
       );
 
       // Em série, e não em paralelo: são poucas requisições e o servidor de
-      // quem se auto-hospeda é pequeno. Cada dia é uma linha real e uma linha
-      // de auditoria — o lote é da tela, não do banco.
+      // quem se auto-hospeda é pequeno.
       for (const dia of novos) {
         await apiClient.post("/api/v1/agenda/excecoes", {
           exception_date: dia,

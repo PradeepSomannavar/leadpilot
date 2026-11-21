@@ -36,19 +36,7 @@ type ItemDaLinha =
   | { tipo: "agendamento"; agendamento: Agendamento }
   | { tipo: "fechamento"; fechamento: FechamentoDaGrade };
 
-/**
- * O QUADRO POR PROFISSIONAL (#4186): uma linha por pessoa, o dia na horizontal.
- *
- * É uma VISÃO da mesma agenda — mesmos compromissos, mesmos fechamentos, mesma
- * régua de horário livre (o motor). Quem escolhe "Quadro" no alternador vê o
- * que a grade de Dia já mostrava, reorganizado para quem distribui atendimento
- * entre vários profissionais.
- *
- * Esta fatia é LEITURA E MARCAÇÃO: clicar num bloco livre de uma linha abre o
- * painel já com aquela pessoa e aquele horário; tocar num compromisso abre o
- * detalhe. Arrastar para remarcar e criar bloqueio pelo quadro ficam para a
- * próxima fatia (combinado na issue).
- */
+/** O QUADRO POR PROFISSIONAL (#4186): uma linha por pessoa, o dia na horizontal. */
 export function QuadroPorProfissional({
   dia,
   fuso,
@@ -72,8 +60,7 @@ export function QuadroPorProfissional({
   fechamentos?: FechamentoDaGrade[];
   /**
    * Os horários livres de cada pessoa, como o motor devolveu. `undefined` para
-   * uma pessoa = ainda não chegou ou não há serviço escolhido: a linha fica sem
-   * bloco clicável, nunca com um palpite.
+   * uma pessoa = ainda não chegou ou não há serviço escolhido:
    */
   livres: Record<string, HorarioLivreDoQuadro[] | undefined>;
   primeiraHora: number;

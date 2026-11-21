@@ -23,8 +23,7 @@ export interface VinculoEmEdicao {
 
 /**
  * Corrigir cargo e decisor de um vínculo pessoa ↔ empresa já feito (issue
- * #3198) — antes, o único jeito era remover e ligar de novo. Usa o PATCH
- * company-people/:id que já existia (piso `agent`).
+ * #3198) — antes, o único jeito era remover e ligar de novo.
  */
 export function EditarVinculo({
   vinculo,

@@ -1,17 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/**
- * EDITAR O CONTEÚDO DE UM MATERIAL.
- *
- * Este botão existia e era decorativo: `toast.info("Editor de FAQ em breve.")`
- * sobre um `PATCH` que já funcionava. Controle que não controla nada é pior que
- * controle ausente, porque gasta a confiança de quem clicou.
- *
- * O diálogo CARREGA o que já está lá antes de deixar editar. Sem isso, "editar"
- * abriria um campo vazio e salvar apagaria o material inteiro — o pior desfecho
- * possível para um botão com esse nome.
- */
+/** EDITAR O CONTEÚDO DE UM MATERIAL. */
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -81,8 +71,7 @@ export function EditarFaqDialog({ sourceId, nome, aberto, onFechar, onSalvo }: P
     const itens = parseFaqMarkdown(texto);
     if (itens.length === 0) {
       // `## Pergunta:`/`## Resposta:` NÃO entram na tradução: são os marcadores
-      // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa. Traduzi-los
-      // faria a instrução ensinar um formato que o parser recusa.
+      // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa.
       toast.error(
         `${t("I couldn't find any question/answer pair. Use one line")} ## Question: ${t("and one")} ## Answer: ${t("per item.")}`,
       );

@@ -20,9 +20,7 @@ import { Users } from "@/lib/ui/icons";
 import type { AdminUserRow } from "@/hooks/useAdminUsers";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Role badge
-// ---------------------------------------------------------------------------
 
 const ROLE_VARIANTS: Record<
   string,
@@ -50,9 +48,7 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function relativeDate(iso: string | null, locale: Locale): string {
   if (!iso) return "—";
@@ -66,9 +62,7 @@ function relativeDate(iso: string | null, locale: Locale): string {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function UsersTableAdminSkeleton() {
   const t = useT();
@@ -100,9 +94,7 @@ export function UsersTableAdminSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Main component
-// ---------------------------------------------------------------------------
 
 interface UsersTableAdminProps {
   data: AdminUserRow[];

@@ -27,13 +27,7 @@ import { cn } from "@/lib/utils";
 
 import { LeadDossier } from "./LeadDossier";
 
-/**
- * Valor sentinela do "sem segundo campo".
- *
- * `SelectItem` com `value=""` não existe (o Radix recusa): a ausência precisa
- * de um código próprio, que nunca é a chave de um campo real — `customFieldSchema`
- * exige chave começando por letra, e este valor começa por hífen.
- */
+/** Valor sentinela do "sem segundo campo". */
 const SEM_INTERVALO = "-sem-intervalo";
 
 /** Chips por dia na grade. Passando disso, o excedente vira "+N mais". */
@@ -48,43 +42,8 @@ interface Props {
   leads: Lead[];
 }
 
-/**
- * A visão Calendário do funil (#2770) — a terceira aba, ao lado do quadro.
- *
- * ─── O que ela responde ────────────────────────────────────────────────────
- *
- * "Quem embarca esta semana, quem retorna amanhã, quais eventos caem no mês".
- * As datas moram em campos personalizados do funil (`data_inicio`, `data_fim`,
- * data do evento), então a primeira escolha da tela é QUAL campo olha — e,
- * opcionalmente, um segundo campo para exibir como intervalo (ida e retorno
- * numa mesma célula).
- *
- * ─── O que ficou FORA, de propósito ────────────────────────────────────────
- *
- * Filtro por responsável, etapa e etiqueta, e assinatura ICS: o corpo da issue
- * marca o ICS como opcional e o escopo desta entrega fecha só na visão. O que
- * a barra de filtros da página já faz continua valendo — ela alimenta esta tela
- * com a MESMA lista filtrada que alimenta o quadro, para as duas abas não
- * discordarem sobre quem está no funil.
- *
- * ─── Clicar abre a ficha ───────────────────────────────────────────────────
- *
- * O mesmo `LeadDossier` do quadro, com o mesmo `fieldDefs` e o mesmo nome de
- * etapa: o calendário é outro ÂNGULO do mesmo funil, não outro produto. Ele
- * não redesenha a ficha — quem já sabe abrir um negócio no quadro não aprende
- * nada novo aqui.
- */
-/**
- * `funil` no lugar do apelido antigo no corpo, e não por gosto do idioma.
- *
- * O guarda de vocabulário (tests/unit/vocabulario-do-funil.test.ts) varre todo
- * arquivo .tsx procurando a palavra do sistema em texto de tela: a que o
- * construtor do produto fala não é a que quem vende fala — o operador lê
- * "funil". A régua é um regex cru sobre o fonte, então o corpo de um memo que
- * cita a settings do funil pelo apelido antigo já entra como se fosse copy de
- * tela e reprova sem ser defeito. Renomear o apelido local fecha o falso
- * positivo e não esconde nada de quem lê o código.
- */
+/** A visão Calendário do funil (#2770) — a terceira aba, ao lado do quadro. */
+/** `funil` no lugar do apelido antigo no corpo, e não por gosto do idioma. */
 export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }: Props) {
   const t = useT();
   const tag = useTagDeIdioma();
@@ -107,9 +66,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
 
   /**
    * Derivado, não sincronizado por efeito: o campo escolhido só vale se AINDA
-   * existe no funil (renomearam, apagaram, outro funil na URL). Sem isto o
-   * seletor apontaria para uma chave que ninguém tem e a grade ficaria vazia
-   * sem dizer por quê — o padrão, aqui, é o primeiro campo de data do funil.
+   * existe no funil (renomearam, apagaram, outro funil na URL).
    */
   const campo =
     campoEscolhido && campos.some((c) => c.key === campoEscolhido)
@@ -129,9 +86,7 @@ export function CalendarioDoFunil({ pipelineId, pipeline: funil, stages, leads }
   );
 
   // O tipo declarado é `(Date | null)[]` NOS DOIS ramos: a grade do mês tem
-  // buracos e a da semana não, e o consumidor logo abaixo lê os dois com a
-  // mesma régua — tipar pela união dos dois arrays faria `some`/`map` virarem
-  // chamada de união incompatível no typecheck.
+  // buracos e a da semana não, e o consumidor logo abaixo lê os dois com a …
   const dias: (Date | null)[] = useMemo(
     () =>
       visao === "mes"

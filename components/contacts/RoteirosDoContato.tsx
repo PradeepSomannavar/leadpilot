@@ -22,11 +22,7 @@ interface Props {
 
 /**
  * A ESCOLHA do negócio desta execução (#3363), no lugar em que o roteiro
- * aparece. Só é desenhada quando a execução diz que falta escolha — 2+ cards
- * abertos e nada fixado. Sem default: o seletor começa vazio e o botão só
- * habilita com uma escolha feita; é a decisão de produto ("quando houver vários
- * candidatos, será exigida escolha") na única tela em que uma pessoa vê o
- * roteiro e os negócios do contato ao mesmo tempo.
+ * aparece.
  */
 function EscolhaDoNegocio({
   contactId,
@@ -98,12 +94,7 @@ function EscolhaDoNegocio({
 
 /**
  * O que os ROTEIROS de atendimento coletaram deste contato (achado 1 da prova
- * prática do #1130: o dado ia para o banco e não aparecia em tela nenhuma). O
- * resumo é montado dos campos — rótulo da pergunta e o valor que o cliente deu —,
- * sem modelo.
- *
- * Módulo desligado, ou contato sem roteiro: não desenha nada. A tela de quem não
- * usa o módulo fica exatamente como era.
+ * prática do #1130: o dado ia para o banco e não aparecia em tela nenhuma).
  */
 export function RoteirosDoContato({ contactId, variante = "ficha" }: Props) {
   const t = useT();

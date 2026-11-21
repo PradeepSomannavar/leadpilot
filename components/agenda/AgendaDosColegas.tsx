@@ -9,38 +9,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * AGENDA DOS COLEGAS — o interruptor da opção da migration 0343 (issue #978).
- *
- * Mora em Configurações › Tipos de agendamento, ao lado de "Clientes pela
- * agenda" e dos prazos da agenda: é a tela das regras de comportamento da
- * agenda por organização.
- *
- * LIGADO (o padrão, e o de quem já instalou): qualquer Atendente cancela e
- * remarca o compromisso de qualquer colega — o comportamento de sempre, e por
- * isso não há nada a avisar nem a confirmar. DESLIGADO: cada Atendente mexe só
- * no compromisso de que é dono; Gerente e Administrador seguem mexendo em tudo.
- *
- * ⚠️ NÃO PEDE CONFIRMAÇÃO, e a diferença para "Clientes pela agenda" é o
- * motivo: ali ligar reescreve etiquetas de toda a organização numa transação.
- * Aqui não se reescreve dado nenhum — a regra é lida no ato, e desfazer é
- * apertar de novo. Um diálogo de confirmação para o que se desfaz com o mesmo
- * clique seria cerimônia.
- *
- * ⚠️ DESLIGADA, ESTA OPÇÃO TAMBÉM MUDA O QUE O ATENDENTE VÊ — na agenda E nas
- * tarefas. Até a migration 0680 (issue #2902) ela só governava a escrita, e esta
- * tela afirmava que a leitura não mudava. Hoje, desligada, a agenda e as
- * tarefas seguem `visibility_mode` (Configurações › "O que cada atendente
- * enxerga"), como conversas e negócios: `fn_can_view_appointment` e
- * `fn_can_view_task`. Ligada, a RLS abre a organização inteira para o
- * atendente. Usar ESTA opção para a leitura foi escolha do PR #2954, não da
- * #978 (que decidiu só marcar/remarcar/cancelar) — se um dia virar opção
- * própria, a frase da tela muda junto.
- *
- * ⚠️ O interruptor NÃO é a autorização: quem decide é
- * `fn_definir_colegas_podem_mexer_na_agenda`, no banco. `podeMudar` é cortesia —
- * ele desabilita o controle para quem o banco recusaria de qualquer jeito.
- */
+/** AGENDA DOS COLEGAS — o interruptor da opção da migration 0343 (issue #978). */
 
 /** A frase de cada recusa. As gerais são as que "Clientes pela agenda" já usa. */
 const TEXTO_DO_ERRO: Record<ErroAgendaDosColegas, string> = {

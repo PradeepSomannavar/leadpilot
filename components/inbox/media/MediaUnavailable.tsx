@@ -3,14 +3,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
 import { ImageIcon } from "@/lib/ui/icons";
 
-/**
- * Fallback compartilhado quando a mídia não carrega (expirada/removida).
- *
- * `detalhe` é o motivo ESCRITO, já traduzido por quem chama, e aparece na tela
- * no lugar do "Mídia indisponível" genérico. Até o #3756 o aviso da retenção
- * entrava em `kind`, que só vai para o leitor de tela: quem enxerga via o
- * genérico e nunca o porquê nem os dias.
- */
+/** Fallback compartilhado quando a mídia não carrega (expirada/removida). */
 export function MediaUnavailable({
   kind,
   detalhe,

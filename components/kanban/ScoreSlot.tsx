@@ -21,18 +21,7 @@ interface ScoreSlotProps {
   factors: Fator[];
 }
 
-/**
- * A faixa ③ quando há score: medidor, número, e o porquê a um gesto de distância.
- *
- * UM COMPORTAMENTO, DOIS GATILHOS: clique/toque abre, e onde há ponteiro o
- * hover também abre. Hover-only sumiria com as evidências no tablet, e decidir
- * isso depois viraria retrabalho de layout dentro de um card de altura fixa —
- * que é contrato do §5.
- *
- * A faixa vem PRONTA do banco. Derivá-la do número aqui ignoraria a histerese e
- * traria de volta o card piscando na fronteira, no único lugar onde o CHECK de
- * coerência não alcança.
- */
+/** A faixa ③ quando há score: medidor, número, e o porquê a um gesto de distância. */
 export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps) {
   const t = useT();
   const [aberto, setAberto] = useState(false);

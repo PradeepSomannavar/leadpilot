@@ -20,14 +20,7 @@ interface ResumeResponse {
   data: { reactivated: boolean; continuidade: ContinuidadeDaRetomada };
 }
 
-/**
- * Devolve a conversa ao atendimento automático.
- *
- * A rota existia desde a IA-06 e NENHUMA tela a chamava — passagem para humano
- * sem caminho de volta na interface. Enquanto isso, ela também não devolvia de
- * verdade (ver `lib/escalacao/retomada.ts`). O botão e o conserto andam juntos
- * de propósito: um botão sobre a rota antiga seria uma porta para uma sala vazia.
- */
+/** Devolve a conversa ao atendimento automático. */
 export function useResumeAiAttendance() {
   const qc = useQueryClient();
 
@@ -42,9 +35,7 @@ export function useResumeAiAttendance() {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
       // Irmão do par: `usePauseAiAttendance` já invalidava a contagem, e devolver
-      // a conversa ao automático muda o mesmo número — só que para o outro lado.
-      // Sem esta linha, retomar a IA deixava o badge do bucket velho até um
-      // F5, o mesmo defeito do #998 por outra porta.
+      // a conversa ao automático muda o mesmo número — só que para o outro lado. …
       qc.invalidateQueries({ queryKey: ["conversation-counts"] });
     },
   });

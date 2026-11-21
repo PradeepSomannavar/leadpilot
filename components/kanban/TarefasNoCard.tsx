@@ -8,14 +8,6 @@ import { cn } from "@/lib/utils";
 /**
  * O selo de tarefas do card: quantas estão em aberto e, se houver, quantas já
  * venceram — o que o card diz sem abrir o dossiê.
- *
- * Mora na faixa do dono (④), que já tem altura fixa: o card tem orçamento de
- * altura e não cresce com dado novo (ver o cabeçalho do `KanbanCard`). Some por
- * inteiro sem tarefa em aberto — a rota do quadro nem manda o campo.
- *
- * Vermelho só quando há atraso: é o único estado que pede ação agora, e cor em
- * todo card com tarefa viraria ruído (Lei C do card — cor só quando o estado
- * pede).
  */
 export function TarefasNoCard({ tarefas }: { tarefas?: ResumoDasTarefas }) {
   const t = useT();

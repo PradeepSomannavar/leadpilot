@@ -22,8 +22,7 @@ export function useMergeContacts() {
     onError: showApiError,
     onSuccess: (_data, vars) => {
       // A fusão mexe em conversa, negócio e timeline, não só no cadastro — por
-      // isso a invalidação é ampla. Invalidar só `contacts` deixaria o Inbox
-      // aberto ao lado mostrando uma conversa pendurada no perdedor.
+      // isso a invalidação é ampla.
       qc.invalidateQueries({ queryKey: ["contacts"] });
       qc.invalidateQueries({ queryKey: ["contact", vars.primary_contact_id] });
       for (const id of vars.secondary_contact_ids) {

@@ -65,23 +65,17 @@ interface Props {
   conversation: ConversationWithContact | null;
   /**
    * O painel inteiro recolhido (issue #3004): em vez do conteúdo, desenha só o
-   * trilho com o botão de expandir — e a tela (`InboxLayout`) devolve a largura
-   * ao fio da conversa. São DOIS valores, um estado: `recolhido` diz como
-   * desenhar, `onAlternarRecolhido` diz se há controle.
+   * trilho com o botão de expandir — e a tela (`InboxLayout`) devolve a largura …
    */
   recolhido?: boolean;
   /**
    * O clique do controle. Só existe na coluna do desktop: o painel do celular
-   * abre dentro de um `Sheet`, que já tem o próprio gesto de fechar — por isso o
-   * controle é OPCIONAL, como o `showCollapseControl` do menu da esquerda, e o
-   * `Sheet` do Inbox não o passa.
+   * abre dentro de um `Sheet`, que já tem o próprio gesto de fechar — por isso o …
    */
   onAlternarRecolhido?: () => void;
   /**
    * Os módulos que ESTA pessoa escolheu mostrar, na ordem dela (#3008), já
-   * lidos no servidor (`app/app/inbox/page.tsx`) para o primeiro paint sair
-   * certo. Ausente = o padrão do produto, que é a lateral de hoje: quem nunca
-   * abriu o diálogo não pode ver a tela mudar por causa desta feature.
+   * lidos no servidor (`app/app/inbox/page.tsx`) para o primeiro paint sair …
    */
   modulosIniciais?: ModuloDaLateral[];
 }
@@ -110,8 +104,7 @@ interface LeadRow {
   motivos_de_perda?: string[];
   /**
    * Os atalhos do card do funil deste negócio (#3487) — o MODELO de link, como
-   * está em `crm_pipelines.settings.atalhos`. O painel do Inbox não tem o quadro
-   * em cache, então a rota `crm-summary` manda junto.
+   * está em `crm_pipelines.settings.atalhos`.
    */
   atalhos?: AtalhoDoCard[];
 }
@@ -134,25 +127,11 @@ interface ActivityRow {
   /** 0071 — o porquê legível e quem agiu. */
   reason: string | null;
   actor_kind: string | null;
-  /**
-   * O NOME de quem agiu. `actor_kind` responde "uma pessoa ou o agente?"; esta
-   * responde "qual pessoa?" — e é a diferença entre "Transferiu a conversa ·
-   * Você/time" e "Transferiu a conversa · Maria Silva", que é a pergunta que o
-   * painel existe para responder. `null` é estado declarado (sem service role),
-   * e aí a linha volta ao rótulo genérico.
-   */
+  /** O NOME de quem agiu. `actor_kind` responde "uma pessoa ou o agente?"; */
   performed_by_name?: string | null;
 }
 
-/**
- * Passo 4 do cap. 5 — a demanda no lugar onde o humano atende.
- *
- * As outras três listas contam o que já aconteceu (negócio, pedido, histórico).
- * Esta conta o que **ainda não acabou**, que é a pergunta que a pessoa do outro
- * lado está fazendo. Sem ela, o atendente encerra a conversa sem saber que a
- * demanda continua aberta e sem próximo passo — e o vazamento só reaparece
- * depois, como número numa métrica que ele não abre.
- */
+/** Passo 4 do cap. 5 — a demanda no lugar onde o humano atende. */
 interface DemandaRow {
   id: string;
   revision: number;
@@ -219,18 +198,7 @@ function horasDesde(iso: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000));
 }
 
-/**
- * Marcar o próximo passo, no lugar onde o atendente já está.
- *
- * Fica FECHADO por padrão: a lista costuma ter mais de uma demanda, e um campo
- * de texto aberto em cada uma transformaria a seção de contexto em formulário.
- * O botão é a promessa; o campo aparece quando alguém aceita.
- *
- * Sem data de propósito nesta superfície. Obrigar hora aqui faria o atendente
- * inventar uma para se livrar do campo — e data inventada é pior que ausente,
- * porque o Radar passa a cobrar no dia errado. A rota aceita
- * `proximo_passo_em`; quem precisa de compromisso datado usa o retorno.
- */
+/** Marcar o próximo passo, no lugar onde o atendente já está. */
 function MarcarProximoPasso({ demandaId, onPronto }: { demandaId: string; onPronto: () => void }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
@@ -324,18 +292,7 @@ function shortDate(iso: string, locale: Locale): string {
   return format(new Date(iso), "dd/MM/yy HH:mm", { locale: locale });
 }
 
-/**
- * O que cada seção mostra quando não tem lista para mostrar.
- *
- * Peça única porque são TRÊS seções tomando a MESMA decisão — e foi por essa
- * decisão viver repetida em três lugares que as três mentiam juntas.
- *
- * Fora do componente de propósito: declarada dentro do corpo, ela vira um tipo
- * novo a cada render e o React remonta a peça inteira. O linter reprovou, com
- * razão — e eu tinha notado o cheiro e seguido em frente.
- *
- * Erro sem saída também é beco, por isso o botão.
- */
+/** O que cada seção mostra quando não tem lista para mostrar. */
 function SemLista({
   vazio,
   erro,
@@ -357,27 +314,8 @@ function SemLista({
   );
 }
 
-/**
- * Só os campos do funil, no lugar onde a conversa acontece.
- *
- * Título e valor já têm casa no dossiê. Quem atende descobre o dado
- * customizado (CPF, plano, endereço) aqui — e tinha de ir no Kanban gravar.
- * As tags do negócio aparecem aqui só para LER (`EtiquetasDoNegocio`); editar
- * continua no dossiê.
- */
-/**
- * O banco guarda `open`/`won`/`lost`; a tela mostrava a palavra crua (#943).
- *
- * ⚠️ NÃO troque "Ganho"/"Perdido" por `crm_pipelines.vocabulary` sem antes
- * mudar o que essa coluna guarda. O DEFAULT dela é o de e-commerce (`won:
- * Pago`, `lost: Cancelado`, supabase/baseline.sql) e nenhum caminho normal a
- * reescreve: o onboarding troca só as ETAPAS pelo quadro do ramo
- * (`fn_aplicar_quadro_do_onboarding` atualiza nome e slug do funil), e
- * `POST /api/v1/pipelines` não a preenche — quem escreve é só a tela Etapas do
- * funil, à mão. Lida daqui, ela faria uma clínica recém-instalada ver "Pago"
- * ao lado de "Consulta marcada". Guardado em
- * tests/unit/inbox-leads-recentes-com-funil.test.tsx.
- */
+/** Só os campos do funil, no lugar onde a conversa acontece. */
+/** O banco guarda `open`/`won`/`lost`; a tela mostrava a palavra crua (#943). */
 const STATUS_DO_LEAD: Record<string, string> = { open: "Open", won: "Won", lost: "Lost" };
 
 /** "Funil · Etapa" — sem isto dois leads de mesmo título ficam idênticos (#943). */
@@ -385,37 +323,10 @@ function ondeEstaOLead(l: LeadRow): string {
   return [l.funil_nome, l.etapa_nome].filter(Boolean).join(" · ");
 }
 
-/**
- * `line-clamp-2`, não `truncate` — e a diferença não depende de medir pixel.
- *
- * `truncate` corta numa linha só, e corte de texto some pela DIREITA: a metade
- * perdida é sempre a ETAPA, que é justamente a que diz onde o negócio está.
- * "Funil de Vendas Consultivas B2B · Proposta enviada" nesta coluna de 296px
- * viraria "Funil de Vendas Consul…" — o operador lê o funil, que ele já sabia,
- * e perde a etapa, que é o dado novo. A medida por ferramenta diria a partir de
- * QUE largura isso acontece; não muda QUAL metade morre, que é o defeito.
- *
- * Duas linhas dobram o orçamento sem mexer no texto (mesmo uso que
- * `Composer.tsx:259` e `MessageBubble.tsx:193` já fazem), e o `title` devolve a
- * frase inteira no hover para o resto — com o nome do funil cortado não há
- * outro lugar na tela onde lê-lo.
- *
- * ⚠️ NÃO medido: a largura em que a segunda linha também estoura, e o
- * comportamento em tela de celular (onde não há hover). Fica para quem rodar a
- * spec de tela com `getBoundingClientRect`.
- */
+/** `line-clamp-2`, não `truncate` — e a diferença não depende de medir pixel. */
 const CLASSES_DE_ONDE_ESTA = "line-clamp-2 text-muted-foreground";
 
-/**
- * As tags do NEGÓCIO, só leitura, junto de funil e etapa.
- *
- * O painel mostrava as tags do contato e as da conversa, e as do negócio não
- * apareciam em lugar nenhum da conversa: quem atendia procurava a etiqueta que
- * uma automação ou um fluxo de acompanhamento lê (a condição de etiqueta lê
- * `crm_leads.tags`) e concluía que ela não existia. Sem editor aqui de
- * propósito: três editores de tag no mesmo painel confundem mais do que
- * ajudam, e o do negócio já existe no dossiê.
- */
+/** As tags do NEGÓCIO, só leitura, junto de funil e etapa. */
 function EtiquetasDoNegocio({ tags }: { tags: string[] | null | undefined }) {
   const t = useT();
   if (!tags || tags.length === 0) return null;
@@ -455,14 +366,7 @@ function InboxLeadEditor({
   const t = useT();
   const ativo = leads.find((l) => l.id === selecionadoId) ?? leads[0]!;
   const status = (l: LeadRow) => t(STATUS_DO_LEAD[l.status] ?? l.status);
-  /**
-   * A MENSALIDADE do negócio, ao lado do valor único (fatia 1 da #3602).
-   *
-   * A régua é a mesma do card (`rotuloDaRecorrencia`), e `null` quando não há
-   * recorrência: negócio de valor único continua mostrando um número só — a
-   * mesma tela de antes. `sufixo` entra traduzido porque a frase é da tela, e a
-   * regra de qual texto cabe em qual periodicidade é do módulo puro.
-   */
+  /** A MENSALIDADE do negócio, ao lado do valor único (fatia 1 da #3602). */
   const recorrenteDoNegocio = (l: LeadRow) =>
     rotuloDaRecorrencia(l.recurring_value_cents, l.recurring_period, l.currency ?? "BRL", {
       sufixo: t("/month"),
@@ -570,30 +474,7 @@ function InboxLeadEditor({
   );
 }
 
-/**
- * O VALOR DO NEGÓCIO — editável, no bloco do card (issue #4546).
- *
- * O painel já mostrava o valor em "Negócios recentes", mas SEMPRE para leitura:
- * preencher ou corrigir exigia sair da conversa, abrir o card no funil e voltar.
- * Na prática a venda fechava na conversa e o valor ficava em branco — o que
- * mente na previsão do funil, nas metas por vendedor e no Faturamento, que leem
- * o `value_cents` OFICIAL do negócio. É este campo que o alimenta.
- *
- * Nada de gravação nova: o caminho é o do quadro — `useEditLead`
- * (`PATCH /api/v1/leads/[id]`), cuja rota já aceita `value_cents` e cujo handler
- * já registra a edição na timeline do negócio (`lead_edited`, «o valor»). E nada
- * de máscara nova: a leitura é `lerCampoDeMoeda` e o eco é `formatValorDoNegocio`
- * (`lib/leads/campo-de-moeda.ts` / `lib/money.ts`), os mesmos do dossiê.
- *
- * PERMISSÃO: o piso é o de EDITAR O CARD — `agent`+, a mesma régua que
- * `resolveAuthDual({ role: "agent" })` cobra no `PATCH` e que o quadro usa. Quem
- * está abaixo vê o valor e só. O portão chega como prop (e não por
- * `usePermission`) pelo mesmo motivo do `LevarParaOutroFunil`: os dublês de
- * `useAuth` dos testes do painel não expõem aquele hook.
- *
- * CAMPO VAZIO NÃO APAGA: apagar o valor existente em silêncio é o efeito que
- * ninguém pediu. Vazio (ou sem número) recusa o salvamento e avisa.
- */
+/** O VALOR DO NEGÓCIO — editável, no bloco do card (issue #4546). */
 function ValorDoNegocio({
   lead,
   moeda,
@@ -696,14 +577,7 @@ function ValorDoNegocio({
 
 /**
  * Mover o negócio de etapa SEM sair da conversa — ex.: passar a "Pedido
- * confirmado" quando o cliente confirma pelo WhatsApp. Antes só dava pelo quadro
- * do funil: quem atendia tinha de sair da conversa, achar o card e arrastá-lo.
- *
- * Usa o MESMO caminho do "Mover para…" do quadro (`/api/v1/leads/bulk`, que
- * posiciona o card no banco e emite atividade, evento e auditoria), então a
- * etapa que avisa na Central avisa igual. A etapa de PERDA aparece também, mas
- * não move direto: ela pede o motivo, então abre o mesmo `LoseLeadDialog` do
- * quadro (issue #2871).
+ * confirmado" quando o cliente confirma pelo WhatsApp.
  */
 function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => void }) {
   const t = useT();
@@ -759,27 +633,7 @@ function EtapaDoNegocio({ lead, onMovido }: { lead: LeadRow; onMovido: () => voi
 
 /**
  * "Levar para outro funil" no lead ATIVO da conversa — o que faltava ao lado de
- * "Etapa do funil". Antes, mudar de funil exigia sair, abrir o Kanban, achar o
- * card e usar a mesma ação lá.
- *
- * Nada de transferência é reimplementado aqui: abre o MESMO diálogo do quadro
- * (`components/kanban/MoveToOtherPipelineDialog`, o que `KanbanCardActions`
- * usa), que por sua vez reusa `useMoveLeadToPipeline` / `useDestinosDeFunil` e a
- * rota `POST /api/v1/leads/[id]/clone` — a rota cria o negócio no funil destino
- * (na etapa de entrada escolhida, ou na primeira aberta quando ninguém escolhe,
- * issue #3643) e encerra a origem com o motivo canônico.
- *
- * O portão é o do Kanban: `pipeline.move_card` (agent+) — a MESMA chave de
- * `usePermission` em `KanbanCardActions` e o mesmo piso que `POST /clone` exige
- * (`requireRole("agent")`). Aqui a régua entra escrita como `roleAtLeast` porque
- * este painel já resolve `podeCriarTarefa` assim (o `usePermission` não sobrevive
- * aos dublês de `useAuth` dos testes do painel); a semântica é idêntica — floor
- * `agent` mais o atalho do platform admin. Mostrar a ação a quem o servidor
- * recusaria seria prometer o que não se cumpre.
- *
- * O erro sai como toast pelo `onError` do hook (o próprio `showApiError` do
- * quadro, em `ApiErrorToast`), e o diálogo fica ABERTO para o operador ler e
- * corrigir — igual ao card.
+ * "Etapa do funil".
  */
 function LevarParaOutroFunil({
   lead,
@@ -811,8 +665,7 @@ function LevarParaOutroFunil({
         onOpenChange={(next) => {
           setAberto(next);
           // Fechar — confirmar OU cancelar — relê o resumo: quem decide se a
-          // seleção muda é o diff de ids em `load`, não este evento. Assim um
-          // cancelamento não troca o negócio ativo por engano.
+          // seleção muda é o diff de ids em `load`, não este evento.
           if (!next) onTrocouDeNegocio();
         }}
         leadId={lead.id}
@@ -882,21 +735,7 @@ function CamposDoFunil({
   );
 }
 
-/**
- * O CONTROLE DE RECOLHER O PAINEL INTEIRO (issue #3004).
- *
- * Mesmo ícone e mesmo vocabulário do recolher do menu da esquerda
- * (`BotaoDeRecolher` em `components/shell/Sidebar.tsx`): `CaretDoubleLeft` para
- * recolher, `CaretDoubleRight` para expandir, o verbo "Recolher"/"Expandir" no
- * rótulo. O que muda é o ALVO na frase: aqui há dois recolhedores na mesma tela,
- * e um leitor de tela que ouvisse "Recolher" nos dois não saberia qual. O
- * alvo explícito ("painel do contato") é o que os distingue — o vocabulário
- * continua o mesmo.
- *
- * É `Link`/botão próprio e não o `Button` do design system porque o recolher da
- * esquerda também não é: é um controle de casca, discreto (`text-muted-foreground`
- * até o hover), que não compete com as ações do contato.
- */
+/** O CONTROLE DE RECOLHER O PAINEL INTEIRO (issue #3004). */
 function BotaoDeRecolherDoPainel({
   recolhido,
   onAlternar,
@@ -940,30 +779,18 @@ export function CRMSidePanel({
   const { user, activeOrg } = useAuth();
   const readonly = user.support?.access_mode === "support_readonly";
   // Criar tarefa é `agent`+ (a rota cobra `requireRole("agent")`): a MESMA régua
-  // da tela de Tarefas (`app/app/tasks/page.tsx`). `readonly` sozinho deixava o
-  // `viewer` ver "Nova tarefa", preencher e levar 403 ao salvar (#2842).
+  // da tela de Tarefas (`app/app/tasks/page.tsx`).
   const podeCriarTarefa = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
   // A MESMA régua do Kanban para "Levar para outro funil": `pipeline.move_card`
-  // (agent+) é a chave que `KanbanCardActions` consulta e o piso que
-  // `POST /api/v1/leads/[id]/clone` cobra no servidor. Escrita como `roleAtLeast`
-  // pelo mesmo motivo de `podeCriarTarefa` acima — os dublês de `useAuth` dos
-  // testes deste painel não expõem `usePermission`, e a semântica é a mesma.
+  // (agent+) é a chave que `KanbanCardActions` consulta e o piso que …
   const podeLevarParaOutroFunil = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
   // EDITAR O VALOR DO NEGÓCIO é editar o CARD: `agent`+ é o piso que o
-  // `PATCH /api/v1/leads/[id]` cobra (`resolveAuthDual({ role: "agent" })`) e a
-  // régua do quadro. Abaixo disso o campo aparece só para leitura (#4546).
+  // `PATCH /api/v1/leads/[id]` cobra (`resolveAuthDual({ role:
   const podeEditarValor = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
-  // O MESMO piso da ficha do contato para o bloco da carteira (#2591): `agent`+
-  // é quem LÊ a carteira (o GET da rota cobra `requireRole("agent")`), e o
-  // `viewer` receberia 403. Escrever é outra régua — e ela NÃO é decidida aqui:
-  // quem responde "posso mudar a carteira DESTE cliente?" é o servidor, no
-  // `pode_alterar` do GET, e o `CartaoDaCarteira` lê essa resposta (#3746).
+  // O MESMO piso da ficha do contato para o bloco da carteira (#2591):
   const podeVerCarteira = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "agent");
   // A BIBLIOTECA do acervo é `manager`+ — a página `/app/ai/knowledge/sources`
-  // redireciona o resto para /403 e o GET do conteúdo cobra o mesmo papel. A
-  // CONSULTA ao lado é `agent`+ (a rota de busca). É por isso que a régua do
-  // botão "abrir o material de origem" no trecho é ESTA, e não a da busca: o
-  // painel mostra o nome da fonte a quem só pergunta, e o link a quem abre.
+  // redireciona o resto para /403 e o GET do conteúdo cobra o mesmo papel.
   const podeAbrirAcervo = (user.is_platform_admin && !user.support) || roleAtLeast(activeOrg?.role, "manager");
   // "MARCAR SEM INTERESSE" (decisão D3): `agent`+, o piso que o
   // `POST /api/v1/contacts/[id]/sem-interesse` cobra — a mesma régua da ficha.
@@ -992,32 +819,25 @@ export function CRMSidePanel({
   const [historico, setHistorico] = useState<Array<{ id: string; desfecho: string; fechada_em: string }>>([]);
   const [anuncios, setAnuncios] = useState<{ origem: AnuncioDeOrigem | null; recente: AnuncioMaisRecente | null }>({ origem: null, recente: null });
   // A recusa de ofertas, decidida no servidor (`crm-summary`). `undefined` = ainda não
-  // lida (ou a leitura falhou): nesse estado o botão NÃO aparece, para não oferecer
-  // gravar uma recusa por cima de outra que a tela não conseguiu ver.
+  // lida (ou a leitura falhou):
   const [recusaDeOfertas, setRecusaDeOfertas] = useState<SituacaoDaRecusaDeOfertas | undefined>(undefined);
   const [summaryContactId, setSummaryContactId] = useState<string | null>(null);
   /**
    * O TERCEIRO ESTADO. Antes existiam dois — carregando e "tem N itens" — e a
-   * falha era traduzida para lista vazia, virando "Sem leads.": uma afirmação
-   * sobre o NEGÓCIO feita em cima de um erro de leitura. Distinguir "não tem"
-   * de "não consegui ler" é a diferença entre informar e mentir.
+   * falha era traduzida para lista vazia, virando "Sem leads.":
    */
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   /**
    * Os ids de negócio da ÚLTIMA leitura — a régua para achar o negócio NOVO de
-   * uma troca de funil (ver `load`). `procurarNovoNegocio` só liga quando o
-   * diálogo "Levar para outro funil" fecha, para o diff não mexer na seleção
-   * fora de uma troca.
+   * uma troca de funil (ver `load`).
    */
   const idsDeNegocioVistos = useRef<Set<string>>(new Set());
   const procurarNovoNegocio = useRef(false);
 
   /**
    * A LATERAL DESTA PESSOA (#3008) — semeada pelo servidor, trocada pelo
-   * diálogo. Estado local e não `useState` por prop pura porque o "Salvar" já
-   * devolve a lista GRAVADA no metadata: redesenhar pelo retorno é o que faz o
-   * clique ter efeito imediato sem esperar a próxima carga do Inbox.
+   * diálogo.
    */
   const [modulos, setModulos] = useState<ModuloDaLateral[]>(() => modulosIniciais ?? modulosPadrao());
 
@@ -1052,8 +872,7 @@ export function CRMSidePanel({
     setErro(false);
 
     // Pela ROTA, não pelo cliente de navegador: o cookie de sessão é httpOnly,
-    // então o supabase-js do browser não vê a sessão e consultava como `anon`
-    // (medido: role=anon com gerente logado). Ver o cabeçalho da rota.
+    // então o supabase-js do browser não vê a sessão e consultava como `anon` …
     async function load() {
       try {
         const r = await apiClient.get<{
@@ -1079,10 +898,7 @@ export function CRMSidePanel({
         setPersonalizacao(r.data.personalizacao ?? null);
         setLeads(r.data.leads);
         // A TROCA DE FUNIL cria um negócio que ESTE painel nunca viu, e o
-        // diálogo reusado do Kanban não devolve o id dele. O negócio novo é o
-        // que não estava na leitura anterior — e é ele que passa a ser o ATIVO,
-        // como a issue pede. Um cancelamento (nada novo no resumo) não mexe na
-        // seleção: o diff simplesmente não acha id novo.
+        // diálogo reusado do Kanban não devolve o id dele.
         const idsAgora = new Set(r.data.leads.map((l) => l.id));
         if (procurarNovoNegocio.current) {
           const novo = r.data.leads.find((l) => !idsDeNegocioVistos.current.has(l.id));
@@ -1093,9 +909,7 @@ export function CRMSidePanel({
         setOrders(r.data.orders);
         setActivities(r.data.activities);
         // `?? []` e não `?? null`: aqui a leitura DEU CERTO. Cair em `null`
-        // faria a lista vazia se disfarçar do terceiro estado e o painel
-        // mostraria esqueleto para sempre num contato sem demanda aberta —
-        // que é o caso saudável.
+        // faria a lista vazia se disfarçar do terceiro estado e o painel …
         setDemandas(r.data.demandas ?? []);
         setFatos(r.data.fatos ?? []); setHistorico(r.data.historico ?? []);
         setAnuncios({ origem: r.data.anuncio_de_origem ?? null, recente: r.data.anuncio_mais_recente ?? null });
@@ -1134,16 +948,12 @@ export function CRMSidePanel({
   }, [contactId, contact?.is_anonymized, tentativa, conversation?.assigned_to_user_id, conversation?.bot_silenced_until, conversation?.service_revision, conversation?.current_demanda_id]);
 
   // Recarrega o resumo pelo MESMO caminho do "Tentar de novo": o efeito depende
-  // de `tentativa`, então a demanda recém-marcada volta do servidor em vez de
-  // ser apagada da lista no cliente. Sumir no otimismo esconderia uma escrita
-  // que falhou depois — e escrita que parece ter dado certo é o defeito que
-  // esta tela inteira combate.
+  // de `tentativa`, então a demanda recém-marcada volta do servidor em vez de …
   const recarregar = useCallback(() => setTentativa((n) => n + 1), []);
 
   /**
    * A troca de funil recarrega pelo MESMO caminho do "Tentar de novo" — este
-   * painel não usa react-query, então `invalidateQueries` não o alcança — e
-   * marca que um negócio novo pode ter nascido: `load` o elege como ativo.
+   * painel não usa react-query, então `invalidateQueries` não o alcança — e …
    */
   const aoTrocarDeNegocio = useCallback(() => {
     procurarNovoNegocio.current = true;
@@ -1154,10 +964,7 @@ export function CRMSidePanel({
   const displayName = rotuloParaAEquipe(contact, t);
 
   // `erro` PRIMEIRO, e não é detalhe: as três listas voltam a `null` quando a
-  // leitura falha, e este derivado lê `null` como "ainda não chegou". Sem esta
-  // guarda o painel mostraria esqueleto para sempre e o estado de falha nunca
-  // apareceria — o mesmo colapso de significados que criou o defeito original,
-  // só que trocando "erro→vazio" por "erro→carregando".
+  // leitura falha, e este derivado lê `null` como "ainda não chegou".
   const sectionsLoading = useMemo(
     () =>
       !erro &&
@@ -1167,24 +974,16 @@ export function CRMSidePanel({
 
   /**
    * O negócio ATIVO do contato, se houver: a tarefa criada no inbox também o
-   * aponta (#2818). `leadAtivoId` é o que o editor de leads marcou (o contato
-   * pode ter vários negócios); sem escolha, o primeiro da lista, que é o que
-   * `InboxLeadEditor` mostra como ativo.
+   * aponta (#2818).
    */
   const negocioAtivoId = leadAtivoId ?? leads?.[0]?.id ?? null;
   /**
    * O negócio ATIVO, a LINHA (não só o id): os atalhos do card (#3487) precisam
-   * do `custom_fields` dele para `{{erp_id}}` e afins. Mesma escolha do
-   * `InboxLeadEditor`, para os dois não apontarem para negócios diferentes na
-   * mesma tela.
+   * do `custom_fields` dele para `{{erp_id}}` e afins.
    */
   const negocioAtivo = (leads ?? []).find((l) => l.id === negocioAtivoId) ?? leads?.[0] ?? null;
 
-  /**
-   * RECOLHIDO (issue #3004): só o trilho, com o botão de expandir. Sem o
-   * controle — o caso do `Sheet` do celular — o trilho não teria porta de volta,
-   * então nesse caso o painel desenha inteiro, como sempre desenhou.
-   */
+  /** RECOLHIDO (issue #3004): só o trilho, com o botão de expandir. */
   if (recolhido && onAlternarRecolhido) {
     return (
       <aside
@@ -1212,16 +1011,6 @@ export function CRMSidePanel({
   /**
    * O CONTEÚDO DE CADA MÓDULO DA LATERAL (#3008) — o mapa que a ordem e a
    * visibilidade escolhidas pela pessoa percorrem.
-   *
-   * Cada entrada leva o PRÓPRIO divisor: desligar "atividade" não pode deixar
-   * um traço em pé separando o nada do nada. E a condição de DADO (sem contato,
-   * sem permissão de carteira, contato anonimizado) continua dentro do módulo —
-   * preferência decide o que a pessoa quer ver; dado decide o que existe.
-   *
-   * O `NewLeadDialog` fica FORA do mapa, montado sempre, porque o botão que o
-   * abre mora no módulo Contato: se ele morasse junto do enriquecimento,
-   * esconder "Sobre a empresa" faria o "Novo negócio" parar de abrir qualquer
-   * coisa — defeito que só apareceria na lateral de quem configurou.
    */
   const conteudo: Record<IdModuloDaLateral, ReactNode> = {
     contato: (
@@ -1309,13 +1098,9 @@ export function CRMSidePanel({
     ),
 
     /*
-      TAGS DO CONTATO (#3008): bloco próprio, e não mais dentro do cartão do
-      contato. A issue lista as tags do contato como um dos módulos que a
-      pessoa escolhe mostrar — e um pedaço DENTRO de outro bloco não tem como
-      ser desligado sozinho nem ordenado. As etiquetas e o botão que abre o
-      editor continuam os mesmos (`ChipDeEtiqueta`, `ContactTagsEditor`), na
-      mesma posição do fluxo: logo abaixo do contato.
-    */
+     * TAGS DO CONTATO (#3008): bloco próprio, e não mais dentro do cartão do
+     * contato.
+     */
     "tags-do-contato": (
       <section data-testid="inbox-tags-do-contato" className="space-y-2">
         {tags.length > 0 && (
@@ -1344,12 +1129,10 @@ export function CRMSidePanel({
       </section>
     ),
 
-    /* O BLOCO CARTEIRA NO PAINEL DO INBOX (#3026) — de quem é este cliente,
-       respondido onde quem atende está. O componente é o MESMO da ficha
-       (`CartaoDaCarteira`) e a gravação sai pela MESMA porta
-       (`PATCH /api/v1/contacts/[id]/carteira` -> `fn_definir_carteira_do_cliente`).
-       O piso do BLOCO é `agent`+ (`podeVerCarteira`), o mesmo da ficha: `viewer`
-       não vê o bloco em vez de levar 403. */
+    /*
+     * O BLOCO CARTEIRA NO PAINEL DO INBOX (#3026) — de quem é este cliente,
+     * respondido onde quem atende está.
+     */
     carteira: contactId && podeVerCarteira ? (
       <section data-testid="inbox-bloco-carteira">
         <CartaoDaCarteira contactId={contactId} />
@@ -1385,10 +1168,10 @@ export function CRMSidePanel({
       </>
     ),
 
-    /* ANTES dos negócios de propósito (doutrina cap. 5): lead é o negócio,
-       conversa é o canal, demanda é o que precisa acabar. Quem abre esta
-       conversa está atendendo alguém que pediu alguma coisa — a primeira
-       pergunta a responder é o que ainda está pendente, não quanto vale. */
+    /*
+     * ANTES dos negócios de propósito (doutrina cap. 5): lead é o negócio,
+     * conversa é o canal, demanda é o que precisa acabar.
+     */
     demandas: (
       <section data-testid="inbox-demandas">
         <h3 className="text-xs font-semibold text-text">
@@ -1450,10 +1233,10 @@ export function CRMSidePanel({
       </section>
     ),
 
-    /* A TAREFA DO ATENDIMENTO (#2818): fica logo DEPOIS da demanda porque é
-       dela que a tarefa pende — e traz o PRÓPRIO divisor. Sem demanda vigente,
-       a seção mostra as tarefas abertas do contato (#4630). Só a demanda vigente AINDA ABERTA
-       (`current_demanda_id` continua apontando depois de "Encerrar demanda"). */
+    /*
+     * A TAREFA DO ATENDIMENTO (#2818): fica logo DEPOIS da demanda porque é
+     * dela que a tarefa pende — e traz o PRÓPRIO divisor.
+     */
     tarefas: (
       <TarefasDaDemanda
         demandaId={demandas?.find((d) => d.id === conversation.current_demanda_id)?.id ?? null}
@@ -1463,17 +1246,10 @@ export function CRMSidePanel({
       />
     ),
 
-    /* O FOLLOW-UP NA CONVERSA (#3178): a seção se AUTO-OCULTA quando não há
-       enrollment vivo nem fluxo ativo.
-
-       INICIAR (#3746): o Atendente inscreve o cliente que ele atende. O piso e
-       o escopo de posse são do SERVIDOR (`lib/carteira/posse.ts`), e a seção lê
-       o resultado no `meta.pode_inscrever` do próprio GET — não há comparação de
-       papel aqui.
-
-       PARAR: o `POST .../[id]/cancel` continua `manager`+ — fora do recorte do
-       #3746 —, e é a única régua de papel que sobra neste bloco. Ela é dita como
-       tal, e não esconde a leitura de quem não pode parar. */
+    /*
+     * O FOLLOW-UP NA CONVERSA (#3178): a seção se AUTO-OCULTA quando não há
+     * enrollment vivo nem fluxo ativo.
+     */
     followup: contactId && !contact?.is_anonymized ? (
       <>
         <FollowupDoContato
@@ -1535,9 +1311,10 @@ export function CRMSidePanel({
       </section>
     ),
 
-    /* AS ÚLTIMAS COMPRAS (issue #3179): o que este cliente JÁ comprou —
-       negócios ganhos em TODOS os funis. Em agência de viagens é a pergunta
-       mais comum do atendimento ("para onde esse cliente já foi?"). */
+    /*
+     * AS ÚLTIMAS COMPRAS (issue #3179): o que este cliente JÁ comprou —
+     * negócios ganhos em TODOS os funis.
+     */
     compras: contactId && !contact?.is_anonymized ? (
       <>
         <UltimasComprasDoContato contactId={contactId} />
@@ -1624,9 +1401,10 @@ export function CRMSidePanel({
       </>
     ),
 
-    /* Perguntar ao acervo — a MESMA busca que a IA faz, com a origem de cada
-       trecho. Colocada DEPOIS das seções de trabalho: é consulta, não é o que o
-       atendente abre a conversa para fazer. */
+    /*
+     * Perguntar ao acervo — a MESMA busca que a IA faz, com a origem de cada
+     * trecho. Colocada DEPOIS das seções de trabalho:
+     */
     acervo: (
       <section data-testid="inbox-bloco-acervo">
         <h3 className="text-xs font-semibold">{t("Library")}</h3>

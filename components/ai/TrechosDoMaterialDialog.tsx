@@ -1,16 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-/**
- * O QUE O AGENTE APRENDEU DESTE MATERIAL.
- *
- * A tela mostrava uma contagem ("4 trechos") e nada mais. Contagem não responde
- * à pergunta que a pessoa faz quando o agente erra — *"o que exatamente ele
- * leu?"* — e sem resposta a única auditoria possível era consultar o banco, num
- * produto vendido para quem não programa.
- *
- * Mostrar o trecho, e não o vetor: os 1536 números não têm leitor humano.
- */
+/** O QUE O AGENTE APRENDEU DESTE MATERIAL. */
 import { useQuery } from "@tanstack/react-query";
 
 import {

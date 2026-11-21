@@ -8,12 +8,7 @@ import { ApiError } from "@/lib/api/types";
 import { useT } from "@/hooks/i18n/useT";
 import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
 
-/**
- * Both entry points share the form; the parent keeps polling for WORKING.
- *
- * O exemplo do telefone é do país da organização (`perfil.telefoneExemplo`), não « +55 » em duro.
- * O onboarding, que não tem `AuthProvider`, o entrega por `telefoneExemplo`; Conexões o lê do contexto.
- */
+/** Both entry points share the form; the parent keeps polling for WORKING. */
 export function PairingOptions({
   sessionId,
   qr,

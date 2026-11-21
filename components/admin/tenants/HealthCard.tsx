@@ -4,9 +4,7 @@ import type { ReactNode } from "react";
 import type { HealthStatus } from "@/app/api/v1/admin/tenants/[id]/health/route";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface HealthCardDetail {
   label: string;
@@ -22,9 +20,7 @@ export interface HealthCardProps {
   lastUpdated?: string;
 }
 
-// ---------------------------------------------------------------------------
 // Status palette
-// ---------------------------------------------------------------------------
 
 const STATUS_BORDER: Record<HealthStatus, string> = {
   ok: "border-emerald-500/60 dark:border-emerald-600/50",
@@ -50,9 +46,7 @@ const STATUS_DOT: Record<HealthStatus, string> = {
   critical: "bg-red-500",
 };
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function HealthCard({
   title,

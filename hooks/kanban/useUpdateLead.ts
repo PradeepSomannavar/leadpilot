@@ -8,21 +8,7 @@ import type { Lead } from "@/lib/types/leads";
 import type { BoardData } from "@/lib/kanban/types";
 import type { UpdateLeadInput } from "@/lib/schemas/leads";
 
-/**
- * O CARIMBO DA RESPOSTA VOLTA PARA O CACHE (issue #916).
- *
- * As três mutações desta família — ganhar, perder e editar — recebiam o lead
- * atualizado na resposta e o jogavam fora: só `invalidateQueries` no
- * `onSettled`. Entre a resposta e o refetch chegar, o card no cache de
- * `["board", pipelineId]` continua com o `updated_at` de antes — e é DESSE
- * cache que `components/kanban/KanbanBoard.tsx` tira o `expected_updated_at` do
- * arrasto. Editar o negócio no dossiê e arrastá-lo em seguida dava 409, pelo
- * mesmo mecanismo que o arrasto repetido já dava (e que `useMoveCard` corrigiu).
- *
- * A fusão é ampla (`{ ...card, ...lead }`) pelo mesmo motivo de lá: a resposta
- * traz `status` e `closed_at`, escritos pelo gatilho `fn_crm_lead_close_on_stage`,
- * que o card precisa para parar de aparecer como negócio aberto.
- */
+/** O CARIMBO DA RESPOSTA VOLTA PARA O CACHE (issue #916). */
 function gravaLeadNoQuadro(
   qc: ReturnType<typeof useQueryClient>,
   queryKey: readonly unknown[],
@@ -93,24 +79,12 @@ interface MoveToPipelineArgs {
   targetPipelineId: string;
   /**
    * A etapa de ENTRADA no funil destino (issue #3643). Ausente ou `null` é o
-   * comportamento de sempre: o servidor escolhe a primeira etapa aberta
-   * (`escolheEtapaDeDestino`). Não vai como `null` no corpo porque o schema
-   * aceita `stage_id` só como uuid — e porque "não escolhi" não é um pedido.
+   * comportamento de sempre:
    */
   targetStageId?: string | null;
 }
 
-/**
- * Levar o negócio para OUTRO funil — `POST /api/v1/leads/[id]/clone`.
- *
- * A origem (ESTE quadro) fecha como perdida com o motivo canônico
- * `moved_to_another_pipeline` (o servidor grava sozinho quando nenhum motivo é
- * enviado — `lib/leads/motivo-da-perda.ts`); é `res.data.origem`, não
- * `res.data.lead` (o clone novo, que vive no funil de DESTINO e não pertence a
- * este cache), que volta para o quadro atual — mesmo padrão de
- * `gravaLeadNoQuadro` que `useLoseLead` já usa, então o card sai visualmente
- * para a etapa de perda deste funil, com o motivo na linha do tempo.
- */
+/** Levar o negócio para OUTRO funil — `POST /api/v1/leads/[id]/clone`. */
 export function useMoveLeadToPipeline(pipelineId: string) {
   const qc = useQueryClient();
   const queryKey = ["board", pipelineId] as const;

@@ -2,10 +2,6 @@
 /**
  * A lista de números de teste de UM canal — a mesma rota e a mesma chave de
  * cache do painel de Conexões (`components/connections/ChannelAiAccess.tsx`).
- *
- * A rota exige administrador (os telefones autorizados são PII), então quem não
- * pode editar o canal NÃO chama: `enabled` falso é o que evita um 403 virando
- * ruído no console de quem só abriu a tela para olhar.
  */
 import { useQuery } from "@tanstack/react-query";
 

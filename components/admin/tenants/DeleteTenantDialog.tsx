@@ -31,9 +31,7 @@ interface DeleteTenantDialogProps {
 
 /**
  * A exclusão DEFINITIVA de um tenant. Três travas na tela, espelhando as do
- * servidor: o tenant já está suspenso (o botão só existe nesse estado), o admin
- * digita o identificador exato e escreve o motivo. A tela diz o que some, o que
- * fica e que não há volta — não "tem certeza?".
+ * servidor:
  */
 export function DeleteTenantDialog({
   open,

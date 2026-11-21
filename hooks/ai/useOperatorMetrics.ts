@@ -6,10 +6,6 @@ import { apiClient } from "@/lib/api/client";
 /**
  * O papel que organiza o sistema, medido — as três medidas que a spec 16 §7
  * prometeu e que não existiam.
- *
- * `promessas.assumidas` e não "quitadas": o sistema não sabe se a promessa foi
- * CUMPRIDA (agendar um retorno não é cumprir). Publicar "quitadas" seria um
- * número que nenhuma linha apura.
  */
 export interface MetricasDoOperador {
   dias: number;
@@ -22,8 +18,7 @@ export interface MetricasDoOperador {
 export function useOperatorMetrics(habilitado: boolean, agentId: string | null) {
   return useQuery({
     // O id entra na CHAVE, não só na URL: sem ele o cache do react-query serviria
-    // o número do agente anterior ao abrir o próximo — o mesmo erro de dimensão,
-    // agora com aparência de acerto.
+    // o número do agente anterior ao abrir o próximo — o mesmo erro de dimensão …
     queryKey: ["ai", "operator-metrics", agentId] as const,
     queryFn: async () =>
       (

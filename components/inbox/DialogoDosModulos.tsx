@@ -3,26 +3,6 @@
 /**
  * O DIÁLOGO QUE ESCOLHE A LATERAL (#3008) — quais módulos aparecem e em que
  * ordem.
- *
- * Três decisões que valem explicação:
- *
- *   1. **A escolha é um RASCUNHO até o Salvar.** Desligar um módulo mexe na
- *      lateral inteira (e no que a pessoa vê da conversa); gravar a cada
- *      interruptor faria um `updateUser` por clique e uma tela que muda de
- *      tamanho enquanto se configura. "Cancelar" volta ao que estava gravado
- *      porque o rascunho nasce do gravado toda vez que o diálogo abre.
- *
- *   2. **Arrastar E os botões.** O `@hello-pangea/dnd` é o mesmo do Kanban e
- *      das respostas rápidas — mas arrastar não é acessível a quem usa teclado
- *      (o pacote até tem suporte, e ele não é óbvio), então cada linha também
- *      tem "mover para cima/baixo". Dois gestos, uma lista, uma regra: a ordem
- *      só muda por `moverModulo`, que é pura e medida em teste.
- *
- *   3. **Nasce com a lista normalizada.** A ordem que o diálogo mostra é a
- *      mesma que a lateral desenha: `modulos` chega do servidor já passado por
- *      `normalizarModulos`, e "Restaurar padrão" chama `modulosPadrao()` — a
- *      MESMA fonte da lateral. Um diálogo com lista própria divergiria da tela
- *      no primeiro módulo novo.
  */
 
 import { useCallback, useState } from "react";
@@ -73,9 +53,7 @@ export function DialogoDosModulos({ modulos, onSalvos }: Props) {
 
   /**
    * O rascunho nasce do GRAVADO a cada abertura: sair sem salvar não deixa
-   * resíduo para a próxima vez. É no `onOpenChange` e não num `useEffect` que
-   * observa `aberto` — o efeito que chama `setState` síncrono redesenha duas
-   * vezes e é o que o `react-hooks/set-state-in-effect` cobra.
+   * resíduo para a próxima vez.
    */
   const aoMudarAbertura = useCallback((proximo: boolean) => {
     if (proximo) setRascunho(modulos);

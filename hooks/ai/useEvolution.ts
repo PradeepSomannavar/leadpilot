@@ -11,8 +11,7 @@ export interface EvolutionRange {
 
 /**
  * O intervalo entra na CHAVE de cache, não só na URL: sem isso, trocar as datas
- * devolveria o payload do intervalo anterior enquanto o novo carrega, e o
- * usuário leria números velhos com rótulo novo.
+ * devolveria o payload do intervalo anterior enquanto o novo carrega, e o …
  */
 export function useEvolution(range?: EvolutionRange) {
   const qs = range ? `?from=${range.from}&to=${range.to}` : "";

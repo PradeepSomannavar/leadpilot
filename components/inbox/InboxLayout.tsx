@@ -67,41 +67,7 @@ import {
   type LargurasDoInbox,
 } from "@/lib/inbox/larguras-do-inbox";
 
-/**
- * QUAL COLUNA APARECE NO CELULAR — as duas saem da MESMA pergunta.
- *
- * Abaixo do `md` só cabe uma coluna por vez, então a lista e a conversa se
- * alternam. O defeito que esta função existe para tornar impossível é as duas
- * decidirem por dados DIFERENTES: a lista somia com `selectedId` (o id) e a
- * conversa aparecia com `selectedConversation` (o objeto já carregado). Entre
- * uma coisa e a outra existe uma janela em que nenhuma das duas aparece — e
- * essa janela tem dois casos reais no telefone:
- *
- *   1. o deep-link `/inbox/<id>`, enquanto a busca única ainda responde;
- *   2. a conversa fora do acesso, que é estado PERMANENTE — e cuja mensagem
- *      ("Conversa não encontrada") ficava escondida junto, deixando o dono
- *      numa tela branca sem nem o botão de voltar.
- *
- * Com uma pergunta só, "as duas escondidas" deixa de ser representável.
- * `md:flex` em ambas: no desktop as duas colunas convivem e a regra não vale.
- *
- * CONVERSA EM TELA CHEIA (F2 da ADR-0006). Escolhida, a conversa vira uma
- * camada `fixed` abaixo do `md`, em vez de um layout novo:
- *
- *   - `z-[45]` cobre o TopBar (z-20) e a barra de abas (z-40) sem que ninguém
- *     os edite, e fica abaixo das faixas de cima e dos portais Radix (z-50);
- *   - o topo desconta `--faixas-de-cima`: o aviso de canal caído é o único
- *     sinal de "nada entra nem sai" quando só há um número;
- *   - `--vv-topo`/`--vv-altura` (`useAlturaVisivel`) colam a camada na área
- *     visível com o teclado aberto; sem eles vale o `100dvh`;
- *   - a área segura de baixo sai quando o teclado abre, porque aí o indicador
- *     de home não está na tela.
- *
- * A lista fica `invisible`, e não `hidden`: sai da frente, do foco e da
- * árvore de acessibilidade, mas guarda a rolagem para quando a pessoa voltar.
- * Nenhum ancestral pode ter `transform`/`filter`/`contain` — isso quebraria o
- * `fixed`; o e2e `atender-pelo-celular` mede o topo.
- */
+/** QUAL COLUNA APARECE NO CELULAR — as duas saem da MESMA pergunta. */
 const CAMADA_DA_CONVERSA = [
   "max-md:fixed max-md:inset-x-0 max-md:z-[45] max-md:bg-background",
   "max-md:top-[max(var(--vv-topo,0px),var(--faixas-de-cima,0px))]",
@@ -119,32 +85,7 @@ export function colunasDoCelular(temSelecao: boolean): { lista: string; conversa
 /** A marca que o Inbox põe na entrada do histórico: conversas abertas desde a lista. */
 const MARCA_DO_INBOX = "inboxProfundidade";
 
-/**
- * VOLTAR DESFAZ O PASSO, EM VEZ DE EMPILHAR (F2 da ADR-0006).
- *
- * Abrir a partir da lista empilha uma entrada com profundidade 1; abrir outra
- * conversa a partir dessa soma 1 (o "Transferir para outro número", o aviso de
- * número fora do ar, o j/k). Voltar anda a profundidade inteira para trás, e o
- * `popstate` devolve a lista pelo efeito de `idNaUrl` — o gesto do sistema e o
- * botão "‹ Conversas" passam a concordar.
- *
- * Sem marca (deep-link, clique no aviso) voltar troca a entrada no lugar, e
- * trocar de conversa também: a pilha não cresce, e o gesto do sistema não
- * reabre a conversa que a pessoa acabou de fechar. Se a troca empilhasse, um
- * link direto X seguido de "Transferir" para Y deixaria [X, lista], e o voltar
- * do sistema reabriria X. Custo aceito: no computador, j/k depois de um link
- * direto não deixa rastro no voltar do navegador.
- *
- * Uma navegação do próprio Next (`router.push`, ex.: `PainelIniciarConversa`,
- * `ContactCard`) DESCARTA a marca — o roteador grava o próprio estado por
- * cima. A entrada nasce sem marca, o "‹" troca no lugar e a pilha fica
- * [lista, lista]: o voltar do sistema parece "não fazer nada" uma vez. É o
- * preço de não reabrir conversa, não um laço.
- *
- * O Next 16 copia o estado interno dele para dentro do objeto passado ao
- * `pushState` (`copyNextJsInternalHistoryState`), então a marca sobrevive.
- * Devolve `"pelo-historico"` quando quem troca a seleção é o `popstate`.
- */
+/** VOLTAR DESFAZ O PASSO, EM VEZ DE EMPILHAR (F2 da ADR-0006). */
 export function navegarNoInbox(
   url: string,
   de: string | null,
@@ -169,10 +110,7 @@ export function navegarNoInbox(
 
 /**
  * A LISTA ESCONDIDA NÃO GUARDA O FOCO. No celular a lista fica `invisible`
- * atrás da conversa, e no Safari do iPhone tocar num botão não tira o foco do
- * campo: a busca seguiria focada, com o teclado aberto, filtrando uma lista
- * que ninguém vê. Só age com a lista de fato escondida — no computador ela
- * segue visível e o foco (do teclado, inclusive) fica onde a pessoa o deixou.
+ * atrás da conversa, e no Safari do iPhone tocar num botão não tira o foco do …
  */
 export function soltarFocoEscondido(lista: HTMLElement | null): void {
   const ativo = document.activeElement;
@@ -182,8 +120,7 @@ export function soltarFocoEscondido(lista: HTMLElement | null): void {
 
 /**
  * O QUE CADA ABA SIGNIFICA. Exportada porque é a definição em si — o defeito
- * que este mapa já teve (Minhas mostrando tudo que o atendente fechou) não
- * aparece em nenhuma tela até alguém reclamar, então vale prender por teste.
+ * que este mapa já teve (Minhas mostrando tudo que o atendente fechou) não …
  */
 export function tabToFilter(
   tab: InboxFiltersValue["tab"],
@@ -192,36 +129,19 @@ export function tabToFilter(
   switch (tab) {
     case "unassigned":
       // A FILA PERGUNTA POR QUEM MANDA, NÃO POR STATUS.
-      //
-      // Antes ela pedia `assigned_to=unassigned` + os dois estados de espera. Só
-      // que "sem dono e aberta" é também a conversa que o robô está atendendo
-      // agora — medido na VPS em 2026-08-30, a aba dizia 83 e 47 daquelas tinham
-      // o automático no comando. O atendente abria a Fila e via como trabalho
-      // dele quase tudo que já estava sendo respondido.
-      //
-      // `comandosDaFila` é quem cruza isso com o fato org-wide: numa instalação
-      // sem nenhum agente no ar, `automatico` também é "esperando gente".
       return { comando: comandosDaFila(automaticoDaOrg) };
     case "mine":
       // Sem `exclude_finished` a aba mostra tudo que o atendente JÁ atendeu —
-      // `Fechar` muda o status mas não solta o dono (de propósito: quem atendeu
-      // é histórico). O lugar de "minhas fechadas" é a aba Fechadas.
+      // `Fechar` muda o status mas não solta o dono (de propósito:
       return { assigned_to: "me", exclude_finished: true };
     case "closed":
       return { status: "closed" };
     case "archived":
       // O ARQUIVO É UM ESTADO SÓ ELE, não `in(terminais)`.
-      //
-      // `CONVERSATION_TERMINAL_STATUSES` responde outra pergunta ("o que sai do
-      // fluxo vivo", usada pelo `exclude_finished` de Minhas). Reaproveitá-la
-      // aqui faria a aba Arquivadas listar também as fechadas — duas abas com a
-      // mesma lista e badges diferentes, que é a mentira de tela que o mapa
-      // abaixo existe para impedir.
       return { status: "archived" };
     case "ai":
       // `ai_handling` é escrito por UM caminho só em produção (a volta pelo botão
-      // "Devolver ao automático"), então a aba vivia mostrando 2 enquanto o robô
-      // atendia 47. Agora ela pergunta a régua do MOTOR.
+      // "Devolver ao automático"), então a aba vivia mostrando 2 enquanto o robô …
       return { comando: ["automatico"] };
     case "all":
     default:
@@ -241,8 +161,7 @@ function parseFilterParam(v: string | null): InboxTab {
 
 /**
  * O getter de `window.localStorage` LANÇA (`SecurityError`) quando o navegador
- * bloqueia o armazenamento do site. O `try` de `lerLarguras`/`gravarLarguras`
- * só protege `getItem`/`setItem`; o getter tem de ser lido aqui dentro.
+ * bloqueia o armazenamento do site.
  */
 function armazenamentoDoNavegador(): Storage | null {
   try {
@@ -252,15 +171,7 @@ function armazenamentoDoNavegador(): Storage | null {
   }
 }
 
-/**
- * A LARGURA DO TRILHO DO PAINEL RECOLHIDO (issue #3004).
- *
- * Recolher o painel do contato não é só escondê-lo: a conversa recebe a largura
- * que ele ocupava. O que fica é um trilho estreito com o botão de expandir — sem
- * ele o painel sumiria sem porta de volta. É o mesmo desenho do recolher do menu
- * da esquerda (`Sidebar`, o trilho de `w-16`), só que em 44px: aqui não há
- * rótulo nem contador, só o controle.
- */
+/** A LARGURA DO TRILHO DO PAINEL RECOLHIDO (issue #3004). */
 const LARGURA_DO_TRILHO_DO_PAINEL = "2.75rem";
 
 interface InboxLayoutProps {
@@ -269,18 +180,10 @@ interface InboxLayoutProps {
   rascunho?: AvisoDeRascunho | null;
   /**
    * O painel do contato começa recolhido? Vem do cookie lido no SERVIDOR
-   * (`app/app/inbox/page.tsx`), como `sidebar_collapsed` no layout da casca: é o
-   * que evita o painel nascer aberto e pular para trilho depois da hidratação.
+   * (`app/app/inbox/page.tsx`), como `sidebar_collapsed` no layout da
    */
   painelRecolhidoInicial?: boolean;
-  /**
-   * Quais módulos da lateral do contato aparecem, e em que ordem (#3008).
-   *
-   * Vem do SERVIDOR (`app/app/inbox/page.tsx` -> `carregarModulosDaLateral`),
-   * pela mesma razão do recolhido acima: a preferência é da pessoa, mora no
-   * metadata dela, e o primeiro paint já tem de sair com ela — ler no cliente
-   * faria a lateral nascer completa e "pular" para a escolhida.
-   */
+  /** Quais módulos da lateral do contato aparecem, e em que ordem (#3008). */
   modulosDaLateral?: ModuloDaLateral[];
 }
 
@@ -292,14 +195,7 @@ export function InboxLayout({
 }: InboxLayoutProps = {}) {
   const t = useT();
   const { activeOrg, user } = useAuth();
-  /**
-   * AS FILAS DA ORGANIZAÇÃO (#3876) — buscadas AQUI, e não na barra de filtros.
-   *
-   * Setores é módulo opcional (doc 213): desligado, a rota responderia 404 e o
-   * pedido nem sai (`enabled`). A página já tem o `activeOrg` e vive dentro do
-   * `QueryClientProvider`; a barra de filtros recebe a lista pronta e continua
-   * sem consultar o servidor, como sempre foi.
-   */
+  /** AS FILAS DA ORGANIZAÇÃO (#3876) — buscadas AQUI, e não na barra de filtros. */
   const setoresLigados = (activeOrg?.modulos_ligados ?? []).includes("setores");
   const { data: filasDaOrganizacao } = useSectors(setoresLigados);
   useParticipacoesRealtime(user.id, activeOrg?.orgId ?? null);
@@ -313,18 +209,12 @@ export function InboxLayout({
   const idNaUrl = searchParams.get("id");
   /**
    * `?tag=` é o destino do link de cada linha do relatório Por etiqueta
-   * (#1891): a lista nasce filtrada pelo marcador escolhido lá. Sem esta
-   * leitura o link abriria o Inbox SEM filtrar nada — um link que promete
-   * conversa e entrega caixa de entrada inteira.
-   *
-   * Uma etiqueta só: o filtro de VÁRIAS (#1886) é o da própria tela, e uma
-   * query repetida aqui não teria como distinguir E de OU no seletor.
+   * (#1891): a lista nasce filtrada pelo marcador escolhido lá.
    */
   const tagNaUrl = searchParams.get("tag");
 
   // tab vive na URL (?filter=); os demais filtros são estado local de sessão —
-  // exceto a etiqueta, que entra UMA vez, na abertura, pela URL, e o número e o
-  // "Não lidos", lembrados por organização (lib/inbox/filtros-lembrados).
+  // exceto a etiqueta, que entra UMA vez, na abertura, pela URL, e o número e o …
   const [aux, setAux] = useState<Omit<InboxFiltersValue, "tab">>({
     search: "",
     onlyUnread: false,
@@ -383,19 +273,7 @@ export function InboxLayout({
   const [helpOpen, setHelpOpen] = useState(false);
   /** A ficha do contato como painel deslizante — só existe abaixo do `xl`. */
   const [fichaAberta, setFichaAberta] = useState(false);
-  /**
-   * O PAINEL DO CONTATO RECOLHIDO (issue #3004).
-   *
-   * Antes só o menu da esquerda tinha como recolher; o painel do contato ficava
-   * aberto sempre, e quem queria a conversa larga não tinha por onde. Aqui o
-   * estado é da TELA e não do painel porque quem precisa dele é a GRADE — é ela
-   * que redistribui a largura, e o painel é só quem desenha o controle.
-   *
-   * Nasce do cookie lido no servidor (`painelRecolhidoInicial`); o clique grava
-   * pelo server action `togglePainelDoContato`, o mesmo caminho do recolher da
-   * esquerda (`toggleSidebar`). O estado local dá o retorno IMEDIATO do clique —
-   * sem ele o painel só reagiria depois da volta ao servidor.
-   */
+  /** O PAINEL DO CONTATO RECOLHIDO (issue #3004). */
   const [painelRecolhido, setPainelRecolhido] = useState(painelRecolhidoInicial);
   const alternarPainelDoContato = useCallback(() => {
     const proximo = !painelRecolhido;
@@ -405,11 +283,7 @@ export function InboxLayout({
       void togglePainelDoContato(painelRecolhido);
     });
   }, [painelRecolhido]);
-  /**
-   * A busca dentro da conversa (#1793) pertence à CONVERSA em que foi aberta.
-   * Guardar o id junto fecha a busca em qualquer troca — clique, atalho j/k,
-   * voltar do navegador — sem que cada caminho precise lembrar de limpá-la.
-   */
+  /** A busca dentro da conversa (#1793) pertence à CONVERSA em que foi aberta. */
   const [busca, setBusca] = useState<{ conversaId: string; termo: string } | null>(null);
   const buscaAberta = busca !== null && busca.conversaId === selectedId;
   const botaoBuscaRef = useRef<HTMLButtonElement | null>(null);
@@ -417,25 +291,13 @@ export function InboxLayout({
     setBusca(null);
     botaoBuscaRef.current?.focus();
   }, []);
-  /**
-   * A mensagem escolhida para responder "em cima".
-   *
-   * Mora aqui, e não no composer, porque quem ESCOLHE é a lista de mensagens e
-   * quem MOSTRA é o composer — são irmãos, e o estado comum é do pai.
-   */
+  /** A mensagem escolhida para responder "em cima". */
   const [respondendo, setRespondendo] = useState<ConversationMensagem | null>(null);
-  /**
-   * A mensagem escolhida para ENCAMINHAR (#2835). Irmã do `respondendo`: mora
-   * aqui porque quem escolhe é o fio e quem mostra o destino é o diálogo — o
-   * estado comum é do pai. `null` = diálogo fechado.
-   */
+  /** A mensagem escolhida para ENCAMINHAR (#2835). Irmã do `respondendo`: */
   const [encaminhando, setEncaminhando] = useState<ConversationMensagem | null>(null);
   /**
    * O rascunho sugerido (#1611) vale para a conversa da URL e só enquanto ela
-   * está aberta: sair dela — clique, atalho ou voltar do navegador — o descarta
-   * de vez. Sem isto o texto escrito para um cliente ficava no campo do próximo,
-   * já sem a faixa de origem. Ajuste de estado durante o render, o padrão do
-   * React para "estado que depende de outro estado".
+   * está aberta:
    */
   const [rascunhoVivo, setRascunhoVivo] = useState(rascunho);
   if (rascunhoVivo && selectedId !== rascunhoVivo.conversationId) setRascunhoVivo(null);
@@ -451,13 +313,7 @@ export function InboxLayout({
 
   /**
    * A ORG tem automático de pé? Sobe para cá porque agora é a ABA que precisa —
-   * `ConversationList` e `ConversationHeader` continuam lendo o mesmo hook, e o
-   * react-query dedupa: segue sendo uma requisição só.
-   *
-   * `undefined` enquanto carrega, e `comandosDaFila` trata isso como "assume que
-   * há" — a mesma convenção da regra. Numa org SEM automático a Fila nasce menor
-   * e completa quando a resposta chega; a janela é de ~200ms e o rótulo nunca
-   * discorda do filtro, porque os dois usam a mesma convenção.
+   * `ConversationList` e `ConversationHeader` continuam lendo o mesmo hook, e o …
    */
   const { data: automaticoDaOrg, isLoading: automaticoCarregando } = useAutomaticoAtivo();
   const composerRef = useRef<ComposerHandle | null>(null);
@@ -469,16 +325,13 @@ export function InboxLayout({
       // e esse valor da aba vence (o seletor nem aparece ali).
       assigned_to: tabToFilter(filterValue.tab, automaticoDaOrg).assigned_to ?? filterValue.assigned_to,
       // A tela NÃO pede o que a rota recusa: o hook trata falha com
-      // `showApiError`, então digitar a primeira letra de qualquer busca faria
-      // piscar um erro na cara de quem digita. A regra é a MESMA que o schema
-      // usa (`lib/inbox/termo-de-busca.ts`) — nunca repetida aqui.
+      // `showApiError`, então digitar a primeira letra de qualquer busca faria …
       search: buscaValeConsulta(filterValue.search)
         ? filterValue.search
         : undefined,
       channel_session_id: filterValue.channel_session_id,
       // A FILA (#3876): o seletor da barra vira o mesmo `sector_id` que a rota
-      // lê. Sem esta linha o controle existiria e a lista não mudaria — a
-      // rotura silenciosa que o schema e a rota já documentam nas duas pontas.
+      // lê.
       sector_id: filterValue.sector_id,
       tag: filterValue.tag,
       tagMode: filterValue.tagMode,
@@ -500,28 +353,7 @@ export function InboxLayout({
   );
 
 
-  /**
-   * A FILA ESPERA O FATO DA ORG — E CONSULTA UMA VEZ SÓ (#2365).
-   *
-   * Só a aba Fila depende do fato org-wide: `comandosDaFila` devolve
-   * `aguardando,automatico` numa org SEM automático (sem robô, essas conversas
-   * também esperam gente) e `aguardando` numa org com. Enquanto o fato não
-   * chegou, `undefined` vale "assume que há" — e era essa suposição que saía
-   * como PRIMEIRA busca da lista: com o automático desligado, a resposta trocava
-   * a chave e o react-query abria uma segunda query, DESCARTANDO a primeira
-   * (trace do #2360: `comando=aguardando` 1091ms + `comando=aguardando,automatico`
-   * 896ms, duas voltas de rede pela mesma lista).
-   *
-   * Segurar a Fila até o fato chegar é o preço de UMA requisição: a pergunta já
-   * é feita pela tela de qualquer jeito (o `ConversationList` e o cabeçalho leem
-   * o mesmo hook, deduplicado), e o esqueleto cobre a espera — nunca a caixa
-   * vazia, porque `isPending` também é verdadeiro com a consulta segurada (ver
-   * `ConversationList`). Nas outras abas o filtro não depende do fato e a lista
-   * continua consultando na hora.
-   *
-   * Falha ou permissão ausente não travam a tela: aí `isLoading` é falso, a
-   * consulta sai com a convenção de sempre e nada fica esperando para sempre.
-   */
+  /** A FILA ESPERA O FATO DA ORG — E CONSULTA UMA VEZ SÓ (#2365). */
   const filaEsperaOFatoDaOrg = filterValue.tab === "unassigned" && automaticoCarregando;
 
   // We need the selected conversation object for header / composer / side panel.
@@ -533,36 +365,7 @@ export function InboxLayout({
   }, [listQ.data, selectedId]);
 
   // Deep-link para conversa fora do filtro atual (ou fora do escopo do agent):
-  // busca única RLS-scoped. 404/vazio ⇒ inacessível ⇒ estado vazio claro (GAP D),
-  // nunca stack trace. A RLS (G4-01) é quem garante o não-vazamento.
-  //
-  // ⚠️ ELA NÃO ESPERA A LISTA — e a espera custava DUAS voltas de rede inteiras.
-  //
-  // A condição tinha um terceiro termo, `&& !listQ.isLoading`, para poupar uma
-  // requisição quando a conversa fosse aparecer na lista de qualquer jeito. O
-  // preço real, medido no trace do CI (run 34226618108, deep-link para uma
-  // conversa FECHADA — que nenhuma aba da Fila devolve, então a busca única é a
-  // única fonte do objeto):
-  //
-  //   46.725  GET conversations?comando=aguardando               1091ms
-  //   48.275  GET conversations?comando=aguardando,automatico     896ms
-  //   49.183  GET conversations/<id>                              565ms
-  //   49.775  GET contacts/<id>/crm-summary                    (>1034ms)
-  //
-  // São QUATRO idas em série depois do documento. A lista é pedida duas vezes
-  // porque a `queryKey` muda quando `useAutomaticoAtivo` responde (ver
-  // `comandosDaFila`), e `isLoading` volta a ser verdadeiro na chave nova — ou
-  // seja, o gate segurava a busca única até a SEGUNDA lista assentar, e só
-  // então o painel do contato podia começar a carregar. O painel do contato
-  // aparecia ~4,7s depois da navegação, e é assim que `encerramento-atendimento`
-  // ficou intermitente: a Memória do contato chegava ~0,1–0,6s DEPOIS dos 5s da
-  // asserção (o screenshot de falha, tirado logo em seguida, já a mostra).
-  //
-  // Sem o gate, a busca única sai na primeira leva, em paralelo com a lista, e o
-  // objeto existe uma volta depois do documento em vez de três. O custo é UMA
-  // requisição extra por deep-link cuja conversa acabe aparecendo na lista —
-  // clicar numa conversa da lista já carregada continua sem pedir nada, porque
-  // aí `inList` já a tem no primeiro render.
+  // busca única RLS-scoped.
   const needsFetch = !!selectedId && !inList;
   const single = useConversation(selectedId, needsFetch);
   const selectedConversation: ConversationWithContact | null = inList ?? single.data ?? null;
@@ -592,11 +395,7 @@ export function InboxLayout({
     [listQ.data],
   );
 
-  // LOTE (#2484, F1): a seleção múltipla e a barra de ações da Inbox. A
-  // permissão de ESCRITA continua sendo a do `usePermission` — quem tem
-  // `inbox.reply` pode marcar e agir em lote; para o `viewer` a seleção nem
-  // aparece. (A rota ainda valida por conta própria: este portão é de tela,
-  // a fonte da regra é a API.)
+  // LOTE (#2484, F1): a seleção múltipla e a barra de ações da Inbox.
   const podeAgirEmLote = usePermission("inbox.reply");
   // O mesmo critério da rota `usable-for-rag` (#3006), como no CRMSidePanel.
   const podeMarcarExemplo =
@@ -612,9 +411,6 @@ export function InboxLayout({
         { ids, action, to_user_id: toUserId, reason },
         {
           // A seleção é limpa depois do lote, aconteça o que acontecer:
-          // manter marcadas as conversas recusadas (de outra organização,
-          // inexistentes) deixaria a barra no lugar mensageando um lote que
-          // não existe mais.
           onSuccess: () => selecao.limpar(),
         },
       );
@@ -630,9 +426,6 @@ export function InboxLayout({
   );
 
   // Aceita `null`: é o VOLTAR do celular, que limpa a seleção e devolve a lista.
-  // É um SUPERCONJUNTO do `handleSelect` do upstream — o tipo dele não aceita
-  // `null`, e sem isso o botão de voltar não teria o que chamar.
-  //
   const handleSelect = useCallback((id: string | null) => {
     if (id === selectedId) return;
     // Sem isto, escolher "responder" numa conversa e trocar para outra levaria
@@ -669,8 +462,7 @@ export function InboxLayout({
   }, [close, selectedConversation]);
 
   // A janela vence SOZINHA com a aba aberta. Sem este relógio, quem deixa o
-  // inbox aberto a tarde inteira seguiria com o composer liberado numa conversa
-  // que já venceu — e o bloqueio só apareceria no próximo recarregamento.
+  // inbox aberto a tarde inteira seguiria com o composer liberado numa conversa …
   const [agoraJanela, setAgoraJanela] = useState(() => new Date());
   useEffect(() => {
     const t = setInterval(() => setAgoraJanela(new Date()), 30_000);
@@ -678,14 +470,6 @@ export function InboxLayout({
   }, []);
 
   // A janela de 24h fecha o composer, e o motivo DIZ há quanto tempo fechou.
-  //
-  // Antes disto o texto livre saía, o CRM marcava `failed` e o operador via um
-  // `131047` — descobrindo a regra pelo erro, uma mensagem por vez. Barrar aqui
-  // é o pedido explícito do dono: se não dá para enviar, que não deixe tentar.
-  //
-  // Reusa o `blockedReason` que já existe (contato bloqueado/anonimizado) em vez
-  // de um segundo mecanismo de bloqueio: dois caminhos para desabilitar o mesmo
-  // composer divergem, e o segundo esquece de cobrir o áudio ou o anexo.
   const janela = estadoDaJanela(
     selectedConversation?.channel_sessions?.provider ?? null,
     selectedConversation?.last_inbound_at ?? null,
@@ -701,22 +485,9 @@ export function InboxLayout({
 
   const blockedReason = motivoDoContato(selectedConversation?.contacts, t);
 
-  /* ─── DIVISÓRIAS ARRASTÁVEIS (#2579) ────────────────────────────────────
-   *
+  /*
    * A largura das colunas nasceu fixa no CSS (linha do `grid-cols` abaixo) e
-   * era a única reclamação de quem usava o Inbox num monitor grande: conversa
-   * gigante, lista e ficha cortadas, sem como ajustar. Aqui o CSS continua
-   * sendo o PADRÃO — quem nunca arrastou vê exatamente a mesma grade de antes,
-   * pintada pelo servidor, sem esperar JavaScript — e a largura ajustada entra
-   * por cima como `gridTemplateColumns` inline, só depois da montagem.
-   *
-   * A regra (limites 240–520 / 260–560, piso de conversa de 420, memória por
-   * faixa, teclado) mora em `lib/inbox/larguras-do-inbox.ts`, não aqui: este
-   * arquivo posiciona a alça e chama a função; aquilo é o que o teste prende.
-   *
-   * `faixa` é `null` até o efeito rodar (e sempre, no servidor e abaixo do
-   * `md`) — é o que garante primeiro render idêntico ao do servidor: sem
-   * divisória nenhuma e sem estilo nenhum na grade. No celular nada muda.
+   * era a única reclamação de quem usava o Inbox num monitor grande:
    */
   const gradeRef = useRef<HTMLDivElement | null>(null);
   const [faixa, setFaixa] = useState<Faixa | null>(null);
@@ -730,31 +501,7 @@ export function InboxLayout({
     setLarguras(proximas);
   }, []);
 
-  /**
-   * A FICHA OCUPA ESPAÇO AGORA? (issue #3046)
-   *
-   * A GRADE já distingue os dois estados — recolhida, a terceira trilha vira o
-   * TRILHO de 44px (`LARGURA_DO_TRILHO_DO_PAINEL`), não a largura da ficha. A
-   * regra de larguras, porém, não sabia disso: `resolverLarguras` recebia
-   * `temFicha: faixa.temFicha` e continuava apertando o teto da lista como se a
-   * ficha estivesse ABERTA. Com o painel recolhido a conversa ganhava largura,
-   * mas o arrasto da lista não aproveitava NADA do espaço liberado.
-   *
-   * Aqui a ficha só "ocupa" quando existe coluna de ficha E ela não está
-   * recolhida. É a escolha (a) do caminho medido: o divisor passa a consultar o
-   * estado REAL do painel. Com o painel ABERTO o valor é exatamente o de hoje
-   * (`faixa.temFicha`), então nada muda; recolhido, o teto da lista sobe — e
-   * quem continua limitando é o piso da conversa (`CONVERSA_MINIMA`), nunca a
-   * invasão da conversa.
-   *
-   * Medição que sustenta não contabilizar o trilho: na faixa `xl`/`2xl` (onde a
-   * ficha existe) o container tem no mínimo ~992px (1280 da viewport menos a
-   * navegação e o padding). Sem ficha o teto da lista vira
-   * `min(520, container - 420)` = 520, e a conversa real fica
-   * `992 - 520 - 44 (trilho) = 428px`, acima do piso de 420. Ou seja, nos dois
-   * extremos possíveis da faixa o trilho NÃO chega a apertar a conversa abaixo
-   * do piso — o teto próprio da lista (520) morde antes.
-   */
+  /** A FICHA OCUPA ESPAÇO AGORA? (issue #3046) */
   const fichaOcupaEspaco = faixa?.temFicha === true && !painelRecolhido;
 
   useEffect(() => {
@@ -765,15 +512,7 @@ export function InboxLayout({
   }, []);
 
   // Trocar de faixa (ou montar) retoma a largura SALVA DAQUELA faixa e já a
-  // resolve contra a largura real da grade: a mesma chave `xl` cobre 1280–1535
-  // e o piso da conversa tem de caber nos dois extremos. Sem nada salvo,
-  // `null` = padrão do CSS, e a grade nem fica sabendo disto.
-  //
-  // `fichaOcupaEspaco` entra nas deps porque recolher/abrir o painel (#3046)
-  // muda o teto da lista: a largura salva pode ter sido esticada com o painel
-  // RECOLHIDO e, ao reabrir, o teto volta a valer — quem limita é o
-  // `resolverLarguras`, nunca a chave de storage. Sem re-resolver aqui, o valor
-  // grande salvo seria aplicado cru ao reabrir e roubaria a conversa.
+  // resolve contra a largura real da grade:
   useEffect(() => {
     if (!faixa) {
       aplicarLarguras(null);
@@ -797,8 +536,7 @@ export function InboxLayout({
       ? {
           gridTemplateColumns: painelRecolhido && faixa.temFicha
             ? // Recolhido: a ficha sai da conta e o trilho do painel entra no
-              // lugar dela. A largura AJUSTADA da ficha não se perde — ela volta
-              // inteira quando o painel reabre.
+            // lugar dela.
               `${larguras.lista}px minmax(0,1fr) ${LARGURA_DO_TRILHO_DO_PAINEL}`
             : faixa.temFicha
               ? `${larguras.lista}px minmax(0,1fr) ${larguras.ficha}px`
@@ -816,8 +554,7 @@ export function InboxLayout({
     const grade = gradeRef.current;
     if (!grade) return;
     // A medida é uma SÓ, lida no início do arraste: a grade não muda de
-    // tamanho enquanto o ponteiro anda, e remediá-la a cada move faria o
-    // alvo tremer contra o próprio valor que o usuário está arrastando.
+    // tamanho enquanto o ponteiro anda, e remediá-la a cada move faria o …
     const retangulo = grade.getBoundingClientRect();
     evento.preventDefault();
     evento.stopPropagation();
@@ -869,46 +606,8 @@ export function InboxLayout({
   }, [faixa, aplicarLarguras]);
 
   // Altura da grade: a conta desconta TUDO que fica acima e abaixo dela.
-  //   --faixas-de-cima  as faixas do topo (canal caído etc., `FaixasDeCima`)
-  //   3.5rem            TopBar (`h-14`, em components/shell/TopBar.tsx)
-  //   2 * --space-6     padding do <main> do AppShell (`p-6`, em cima e embaixo)
-  //
-  // Com `100vh-3.5rem` o padding ficava de fora e a grade media 48px a MAIS que a
-  // tela. Quem pagava a diferença era o composer, que fica no rodapé: nascia
-  // parcialmente abaixo da borda, atrapalhando justo na hora de escrever.
-  //
-  // As duas parcelas NÃO estão na mesma unidade, e por isso o padding entra pelo
-  // token e não como `3rem`: o `@theme inline` de `app/globals.css` remapeia a
-  // escala de spacing para `var(--space-N)` — `--space-6` é `24px` LITERAL —, mas
-  // não remapeia o `14`, que o Tailwind 4 calcula pelo multiplicador `--spacing`
-  // e segue sendo `3.5rem` de verdade. (Até o Tailwind 4 quem remapeava era o
-  // `tailwind.config.ts`; o arquivo não existe mais, o efeito é o mesmo.)
-  // Escrever a soma como
-  // `6.5rem` só acerta enquanto a raiz for 16px; com acessibilidade de fonte maior
-  // ou menor o composer sai da tela de novo. Pelo token, a conta se auto-corrige
-  // se a escala de espaçamento mudar.
-  //
-  // `dvh` em vez de `vh` porque no celular a `vh` ignora a barra do navegador — o
-  // mesmo corte, só que pior e mudando conforme se rola a página.
 
   // TRÊS COLUNAS QUE CABEM — medido, não estimado.
-  //
-  // O `xl` do Tailwind dispara em 1280px, e era ali que a terceira coluna
-  // nascia: no ponto exato em que não havia espaço para ela. Com a barra de
-  // navegação (240px) sobram 1040px, e o grid pedia 300 + 707 + 320 = 1327 —
-  // o painel de CRM ficava 311px FORA da viewport, alcançável só rolando o
-  // `main` de lado, que ninguém faz. Em 1280 o atendente simplesmente não via
-  // contexto nenhum do cliente.
-  //
-  // Os 707px eram o `min-content` do `ConversationHeader` (a barra de ações
-  // era `shrink-0`), e `1fr` é `minmax(auto, 1fr)`: não encolhe abaixo disso.
-  // Consertado o header, o `1fr` volta a encolher sozinho — `minmax(0,1fr)`
-  // foi medido aqui e não mudou um pixel, então não entrou.
-  //
-  // Duas faixas em vez de uma: compacta onde aperta, generosa onde há espaço.
-  // Em 1280 isso dá 424px de conversa em vez de 372 — 54px de folga sobre o
-  // piso do composer (370px), em vez dos 2px que a versão de uma faixa só
-  // deixava. Margem de 2px não é margem, é sorte.
   return (
     <OpenConversationProvider conversationId={selectedId}>
     <div
@@ -916,9 +615,7 @@ export function InboxLayout({
       className={cn(
         "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 md:grid-cols-[300px_1fr]",
         // Recolhido (issue #3004), a terceira trilha vira o trilho estreito do
-        // botão de expandir e a conversa fica com o que era da ficha. Duas
-        // listas em vez de uma classe com valor em variável: o Tailwind precisa
-        // do literal para gerar o CSS.
+        // botão de expandir e a conversa fica com o que era da ficha.
         painelRecolhido
           ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"
           : "xl:grid-cols-[272px_1fr_296px] 2xl:grid-cols-[300px_1fr_320px]",
@@ -926,23 +623,7 @@ export function InboxLayout({
       style={estiloDaGrade}
       /*
        * O ESTADO DO TEMPO REAL, LEGÍVEL DE FORA — mesmo par que o dossiê do lead
-       * já publica (`LeadDossier`), e pela mesma razão: quando a entrega morre,
-       * nenhuma tela avisa. Foi o único achado que atravessou o dia intacto
-       * quando o realtime quebrou pela primeira vez, e voltou a morder agora.
-       *
-       * `divergencias` é o que a rede de segurança contou: refetch trouxe estado
-       * novo que o canal NÃO tinha entregue. Zero com o canal vivo; subindo é a
-       * assinatura de canal que assina e não entrega — o defeito que não grita.
-       *
-       * ⚠️ `data-realtime-status` vem do STATUS do canal, não de um objeto que
-       * existe sempre. A primeira versão desta linha derivava o valor de
-       * `listQ.seguranca`, que nunca é nulo — ela diria `ativo` inclusive com o
-       * canal morto. Controle decorativo é pior que controle nenhum: mente com
-       * cara de instrumento.
-       *
-       * Atributo de dado e não texto na tela de propósito: quem lê isto é o
-       * teste e quem depura, não o atendente. Pôr um aviso permanente na cara de
-       * quem atende seria ruído; esconder o sinal do todo é o que custou o dia.
+       * já publica (`LeadDossier`), e pela mesma razão:
        */
       data-realtime-status={listQ.realtimeStatus}
       data-refetch-divergencias={listQ.seguranca?.divergencias ?? 0}
@@ -1116,9 +797,7 @@ export function InboxLayout({
                 onResponder={setRespondendo}
                 onEncaminhar={setEncaminhando}
                 // O cartão da passagem escolhe o gesto a partir de quem é o dono
-                // da conversa: sem dono convida a assumir, com outro dono diz
-                // quem atende. Sem estes dois campos ele cairia no estado mais
-                // conservador e ficaria mudo justamente para quem mais precisa.
+                // da conversa:
                 dono={{
                   userId: selectedConversation.assigned_to_user_id ?? null,
                   nome: selectedConversation.assigned_to_user_name ?? null,
@@ -1146,9 +825,7 @@ export function InboxLayout({
               />
             )}
             <Composer
-              // Trocar a chave quando o rascunho sai REMONTA o composer: o texto
-              // nasce de `useState(initialDraft)`, e só a prop mudar não o limparia.
-              // Sem rascunho a chave é fixa e a troca de conversa segue como antes.
+              // Trocar a chave quando o rascunho sai REMONTA o composer:
               key={rascunhoVivo ? `rascunho:${rascunhoVivo.conversationId}` : "composer"}
               ref={composerRef}
               conversationId={selectedConversation.id}
@@ -1159,11 +836,7 @@ export function InboxLayout({
               janelaFechada={motivoDaJanela}
               disabled={selectedConversation.status === "closed"}
               // A CAIXA TRAVADA ATÉ ASSUMIR (#3012) — a opção é da ORGANIZAÇÃO e
-              // chega pela mesma preferência que o menu (`interface_settings` em
-              // `useAuth`). Desligada (o padrão) ninguém vê diferença: com ela
-              // fora, a expressão é `false` em todo estado. Assumir a conversa
-              // muda `assigned_to_user_id` e o compositor libera sozinho, porque
-              // a decisão é recalculada a cada render sobre a conversa atual.
+              // chega pela mesma preferência que o menu (`interface_settings` em …
               aguardandoAssumir={composerBloqueadoAteAssumir({
                 ligada: activeOrg?.interface_settings?.bloquearAteAssumir === true,
                 donoDaConversa: selectedConversation.assigned_to_user_id,
@@ -1179,9 +852,7 @@ export function InboxLayout({
               // o id vem do `AuthProvider` daqui, não de dentro do compositor.
               usuarioId={user.id}
               // #3732: a recusa do envio pode dizer que a conversa continua em
-              // outra conversa do MESMO contato, no número de quem responde —
-              // e o botão da faixa abre essa conversa. É a mesma seleção que a
-              // faixa do número fora do ar e o cabeçalho já usam.
+              // outra conversa do MESMO contato, no número de quem responde …
               onAbrirConversa={handleSelect}
               // O microfone some no canal que recusa a nota de voz que ele grava
               // (Instagram/Facebook): a pergunta é à capability, nunca ao provider.

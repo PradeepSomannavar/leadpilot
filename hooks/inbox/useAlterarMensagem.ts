@@ -58,10 +58,7 @@ export function useAlterarMensagem(conversationId: string | null) {
     onError: showApiError,
   });
   // Reenvio da mensagem que falhou, na mesma linha. Sem toast: a própria bolha
-  // muda (sai de "Falhou"). A recarga é explícita porque a rede de segurança do
-  // fio só percebe mensagem nova, não troca de status — e vale também na
-  // recusa: a bolha decide com o relógio do aparelho e a rota com o do
-  // servidor, e depois de um "não" a bolha tem de mostrar o estado real.
+  // muda (sai de "Falhou").
   const reenviar = useMutation({
     mutationFn: ({ id, confirmado }: { id: string; confirmado: boolean }) =>
       apiClient.post<{ data: { status: string; error_code: string | null; error_message: string | null } }>(
@@ -69,8 +66,7 @@ export function useAlterarMensagem(conversationId: string | null) {
         confirmado ? { confirmado: true } : {},
       ),
     // O canal recusou de novo: a rota responde 200 (`ok(message)`, o corpo vem
-    // em `{ data }`) com a linha em `failed`, e sem este aviso o toque parece
-    // não ter feito nada (WhatsApp fora do ar).
+    // em `{ data }`) com a linha em `failed`, e sem este aviso o toque parece …
     onSuccess: (res) => {
       const msg = res?.data;
       if (msg?.status !== "failed") return;

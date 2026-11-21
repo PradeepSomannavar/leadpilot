@@ -1,9 +1,7 @@
 "use client";
 /**
  * Os acessos que o contato deu a servidores MCP externos (OAuth por contato,
- * migration 9095): servidor, escopos, desde quando e último uso, com
- * "Revogar". O token nunca aparece. Só `admin` da organização — para os demais
- * a action recusa e o cartão não aparece.
+ * migration 9095):
  */
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";

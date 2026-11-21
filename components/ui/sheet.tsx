@@ -23,9 +23,7 @@ const SheetOverlay = React.forwardRef<
   <SheetPrimitive.Overlay
     className={cn(
       // `ds-cortina` no lugar de `animate-in`/`fade-in-0`: aquelas classes vêm
-      // do plugin `tailwindcss-animate`, que NUNCA foi instalado neste repo, e
-      // classe inexistente no Tailwind não gera CSS nem erro — a cortina
-      // aparecia e desaparecia seca. A régua está em `app/globals.css`.
+      // do plugin `tailwindcss-animate`, que NUNCA foi instalado neste repo, e …
       "ds-cortina fixed inset-0 z-50 bg-black/80",
       className,
     )}
@@ -36,25 +34,8 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 /**
- * ─── Por que não há mais nenhuma classe de animação aqui ────────────────────
- *
  * As que havia — `animate-in`, `animate-out`, `slide-in-from-left` e as outras
- * seis irmãs — vêm do plugin `tailwindcss-animate`, que nunca foi instalado
- * neste repositório. Classe que o Tailwind não conhece não gera CSS e não gera
- * erro, então **as seis gavetas em produção abriam de um quadro para o outro**
- * com o build verde. O diagnóstico já estava escrito no comentário de
- * `.agenda-coluna-horarios`, em `app/globals.css`.
- *
- * Quem anima agora é a classe `ds-gaveta`, com o lado vindo de `data-lado`. A
- * régua inteira (por que `animation` e não `transition`, por que `ease-out-slow`
- * e não `ease-spring`, por que um par de keyframes serve os quatro lados) está
- * naquele arquivo, junto do resto do movimento — e não espalhada em variante.
- *
- * Saíram também `transition ease-in-out` (inútil: quem anima é `animation`) e
- * `duration-300`/`duration-500`. Os dois números estavam **fora da tabela de
- * durações** que `docs/design-system/07-motion-language.md` fecha em
- * 120/200/320/420ms — e 500ms numa gaveta é o que a lei chama de "parece
- * travado".
+ * seis irmãs — vêm do plugin `tailwindcss-animate`, que nunca foi instalado …
  */
 const sheetVariants = cva("ds-gaveta fixed z-50 gap-4 bg-background p-6 shadow-lg", {
   variants: {
@@ -86,14 +67,9 @@ const SheetContent = React.forwardRef<
       <SheetPrimitive.Content
         ref={ref}
         /*
-          `data-lado` é o que diz ao CSS de onde a gaveta vem. Atributo, e não
-          quatro pares de keyframes: o lado só troca um token
-          (`--ds-gaveta-de`), então a animação é escrita uma vez.
-
-          Não dá para reusar o `data-side` do Radix aqui — o `Dialog.Content`,
-          que é a primitiva por baixo do Sheet, não emite nenhum: `data-side` é
-          coisa de popper (menu, dica, seletor), e o Sheet não é popper.
-        */
+         * `data-lado` é o que diz ao CSS de onde a gaveta vem. Atributo, e não
+         * quatro pares de keyframes:
+         */
         data-lado={side}
         className={cn(sheetVariants({ side }), className)}
         {...props}

@@ -52,8 +52,7 @@ interface FormShape {
   valueReais: string;
   /**
    * O VALOR RECORRENTE e a duração (fatia 1 da #3602). Em texto, como o valor
-   * único: quem digita "1.500,00" ou "1500" precisa do mesmo parser que respeita
-   * a moeda da organização (`parseReaisToCents`).
+   * único:
    */
   valorRecorrenteReais: string;
   recorrenciaMeses: string;
@@ -70,23 +69,11 @@ interface Props {
   contactId?: string | null;
   /** Depois do INSERT — o inbox relê o resumo para o lead novo aparecer no formulário. */
   onCreated?: () => void;
-  /**
-   * Negócios do funil, para a pergunta de duplicidade ANTES de criar (#1751).
-   *
-   * É o quadro que a página de funil já tem em mãos — sem rede, sem atraso no
-   * clique. Quem abre pelo Inbox recebe só o `contactId` e não tem esta lista:
-   * ali a conferência prévia não acontece, e quem avisa é a `meta.avisos` da
-   * resposta (o fallback aqui embaixo). Mesmo funil é filtrado DUAS vezes —
-   * aqui e em `negocioAbertoNoQuadro` — porque a duplicidade é mesmo contato +
-   * mesmo funil + aberto, e depender de quem chama é como a regra se perde.
-   */
+  /** Negócios do funil, para a pergunta de duplicidade ANTES de criar (#1751). */
   leads?: Lead[];
   /**
    * `crm_pipelines.settings` do funil — dele saem os campos que a ETAPA exige
-   * (issue #3038). Quem já tem o funil em mãos passa adiante: o quadro da
-   * página do funil (`data.pipeline.settings`) e o `useDefaultPipeline` do
-   * painel do Inbox. Sem ele o bloco de campos exigidos não aparece — o funil
-   * que não exige nada continua com o formulário byte a byte como era.
+   * (issue #3038). Quem já tem o funil em mãos passa adiante:
    */
   settings?: Record<string, unknown> | null;
 }
@@ -111,14 +98,7 @@ export function NewLeadDialog({
   // Negócio NOVO nasce na moeda da organização (createLeadHandler).
   const moedaDoValor = org?.currency ?? MOEDA_PADRAO;
   const create = useCreateLead(pipelineId);
-  /**
-   * A CONVERSA A ABRIR DEPOIS DE CRIAR (#3483) — `null` = nada pendente.
-   *
-   * O trabalho de abrir (canais, claim, Inbox) mora em
-   * `AbrirConversaAposSalvar`, montado só quando há alvo: quem abre o diálogo
-   * para criar um negócio sem conversa não paga a leitura de canais, e o
-   * formulário continua sem depender de router/provider no render.
-   */
+  /** A CONVERSA A ABRIR DEPOIS DE CRIAR (#3483) — `null` = nada pendente. */
   const [conversaAoCriar, setConversaAoCriar] = useState<AlvoDeConversa | null>(null);
   const initialStage = useMemo(() => defaultStageId(stages), [stages]);
   // Quem abre o diálogo já sabendo o contato (Inbox) não escolhe de novo.
@@ -126,21 +106,10 @@ export function NewLeadDialog({
   /**
    * OS CAMPOS PERSONALIZADOS QUE A ETAPA EXIGE (issue #3038) — o valor que o
    * funil cobra para o negócio ENTRAR na etapa escolhida, digitado AQUI.
-   *
-   * Antes desta mudança o `createLeadHandler` recusava a criação direta na
-   * etapa exigente (a régua da #1710) e o diálogo não tinha onde digitar o
-   * campo: a pessoa lia "Preencha os campos obrigatórios antes de continuar:
-   * Tipo de cliente" sem nenhum input de "Tipo de cliente" na tela, e o lead
-   * não nascia. O valor começa vazio e é limpo junto com o diálogo — o mesmo
-   * cuidado do contato, porque o funil mantém este componente montado.
    */
   const [camposDoNegocio, setCamposDoNegocio] = useState<Record<string, unknown>>({});
-  // ─── O AVISO DE NEGÓCIO ABERTO DUPLICADO (issue #1751) ─────────────────────
-  //
   // Guarda TAMBÉM os valores do formulário: quem chega aqui já preencheu tudo,
-  // e confirmar tem de criar sem pedir para digitar de novo. `null` = não há
-  // nada pendente. Declarado ANTES do bloco de reset abaixo, que o limpa —
-  // use-before-declaration em render é ReferenceError, não linter.
+  // e confirmar tem de criar sem pedir para digitar de novo.
   const [aviso, setAviso] = useState<{
     existente: NegocioAbertoExistente;
     valores: FormShape;
@@ -149,15 +118,7 @@ export function NewLeadDialog({
   } | null>(null);
 
   // O contato é o único campo deste diálogo que cria VÍNCULO, e o componente
-  // NÃO desmonta ao fechar: o funil o mantém montado enquanto há dados
-  // (`app/app/pipelines/[id]/_client.tsx`). Sem esquecê-lo, quem escolheu um
-  // contato, desistiu e fechou reabre com ele ainda selecionado — e o próximo
-  // negócio nasce ligado a quem o operador desistiu de usar, sem nada na tela
-  // dizendo. A limpeza é feita no RENDER, comparando com o valor anterior, e
-  // não em `onOpenChange`: o botão "Cancelar" chama o `onOpenChange` do PAI
-  // direto, então um wrapper aqui não cobriria esse caminho. É o padrão que o
-  // React documenta para ajustar estado quando uma prop muda — sem efeito, e
-  // portanto sem o aviso de `react-hooks/set-state-in-effect`.
+  // NÃO desmonta ao fechar:
   const [estavaAberto, setEstavaAberto] = useState(open);
   if (open !== estavaAberto) {
     setEstavaAberto(open);
@@ -194,13 +155,7 @@ export function NewLeadDialog({
 
   /**
    * OS CAMPOS QUE A ETAPA ESCOLHIDA EXIGE — a MESMA pergunta do servidor, feita
-   * com a MESMA função (`camposExigidosNoDestino` é o recorte que
-   * `validaCamposExigidos` percorre, não uma segunda régua escrita aqui).
-   *
-   * É recalculada quando a etapa muda no seletor: trocar para uma etapa que não
-   * exige nada esvazia o bloco, e trocar para outra exigente o refaz com os
-   * campos DELA. `desfecho: null` porque criar não fecha o negócio — os mesmos
-   * argumentos do `createLeadHandler` para esta escrita.
+   * com a MESMA função (`camposExigidosNoDestino` é o recorte que …
    */
   const camposExigidos = useMemo(
     () => camposExigidosNoDestino(settings, { stageId, desfecho: null }),
@@ -209,9 +164,7 @@ export function NewLeadDialog({
 
   /**
    * O QUE AINDA FALTA para esta criação — para o formulário não chamar a API
-   * que já sabe que vai ser recusada (era a ida e volta que deixava o botão em
-   * "Criando…") e para dizer o que falta AO LADO do campo, em vez de só num
-   * toast sobre um campo que a tela não mostrava.
+   * que já sabe que vai ser recusada (era a ida e volta que deixava o botão em …
    */
   const faltandoNaEtapa = useMemo(
     () =>
@@ -221,9 +174,7 @@ export function NewLeadDialog({
         destino: { stageId, desfecho: null },
         motivoDeGanho: null,
         // O arquivo ainda não pode existir (#3433): o anexo é do negócio, e o
-        // negócio é o que este formulário vai criar. Sem isto, a etapa que pede
-        // documento deixava o botão "Criar negócio" travado para sempre — o campo
-        // aparecia como faltando e não havia onde anexar.
+        // negócio é o que este formulário vai criar.
         semAnexosAinda: true,
       }).faltando,
     [settings, stageId, camposDoNegocio],
@@ -231,9 +182,7 @@ export function NewLeadDialog({
 
   /**
    * O submit normal. ANTES de qualquer chamada de rede vem a pergunta de
-   * duplicidade (#1751) — se já houver um negócio aberto deste contato NESTE
-   * funil, o diálogo para aqui com o link na mão e nada é criado. Quem decide
-   * se o segundo nasce é a pessoa, não o banco: a 0256 proíbe o bloqueio.
+   * duplicidade (#1751) — se já houver um negócio aberto deste contato NESTE …
    */
   async function onSubmit(values: FormShape) {
     await perguntarAntesDeGravar(values, false);
@@ -242,20 +191,6 @@ export function NewLeadDialog({
   /**
    * O "Salvar e iniciar conversa" (#3483): a MESMA criação, e depois a conversa
    * do contato do negócio aberta no Inbox.
-   *
-   * ─── Por que ele passa pela mesma pergunta de duplicidade ────────────────
-   *
-   * Porque o caminho é o de criar, não um segundo caminho: um negócio aberto
-   * duplicado continua sendo a pergunta da #1751, e a intenção de abrir a
-   * conversa viaja junto com os valores para o "Criar mesmo assim" (nem a
-   * resposta se perde, nem a conversa deixa de abrir depois da confirmação).
-   *
-   * ─── Negócio sem pessoa não tem conversa ────────────────────────────────
-   *
-   * Abrir a thread 1:1 precisa de contato, e o funil aceita lead sem nenhum
-   * (automação e importação criam assim de propósito). Nesse caso o botão fica
-   * desabilitado com o motivo visível, em vez de virar um clique que não faz
-   * nada — a mesma régua do card, que diz POR QUE não dá para abrir.
    */
   async function onSubmitIniciandoConversa(values: FormShape) {
     await perguntarAntesDeGravar(values, true);
@@ -288,12 +223,7 @@ export function NewLeadDialog({
    * duplicidade — é a única forma de não dizer a mesma coisa duas vezes.
    */
   async function gravar(values: FormShape, avisoJaMostrado: boolean, abrir: boolean) {
-    // A régua da ETAPA (#1710) agora está visível no próprio formulário: se
-    // ainda falta campo, a recusa sai daqui — sem ida e volta, e com a pessoa
-    // no diálogo, o input na frente dela. O servidor segue perguntando a MESMA
-    // coisa (defesa em profundidade, e é ele quem decide); o que muda é que o
-    // caminho do operador não depende mais de um 422 para explicar o que a tela
-    // não mostrava.
+    // A régua da ETAPA (#1710) agora está visível no próprio formulário:
     if (faltandoNaEtapa.length > 0) return;
 
     const tags = values.tagsRaw
@@ -305,8 +235,7 @@ export function NewLeadDialog({
     let valueCents: number | null = null;
     if (reais.length > 0) {
       // Negócio NOVO nasce na moeda da organização (é ela que o servidor grava
-      // e é ela que o rótulo do campo mostra) — e é ela que diz se a vírgula é
-      // decimal ou separador de milhar (#3331).
+      // e é ela que o rótulo do campo mostra) — e é ela que diz se a vírgula é …
       valueCents = parseReaisToCents(reais, moedaDoValor);
       if (valueCents === null) {
         form.setError("valueReais", { message: t("Invalid value") });
@@ -314,11 +243,7 @@ export function NewLeadDialog({
       }
     }
 
-    // A MENSALIDADE (fatia 1 da #3602). Ela NÃO entra no `value_cents`: o valor
-    // único continua sendo o setup, e a soma dos dois é o número que ninguém
-    // consegue separar depois. A leitura dos dois campos é a régua COMPARTILHADA
-    // com os outros dois formulários (`lerRecorrenciaDoFormulario`): a moeda da
-    // organização decide a vírgula, e duração sem mensalidade é recusa.
+    // A MENSALIDADE (fatia 1 da #3602). Ela NÃO entra no `value_cents`:
     const leitura = lerRecorrenciaDoFormulario(
       values.valorRecorrenteReais,
       values.recorrenciaMeses,
@@ -341,9 +266,7 @@ export function NewLeadDialog({
       stage_id: values.stage_id,
       title: values.title.trim(),
       // A moeda NÃO vai daqui. O browser não sabe a moeda da organização, e
-      // mandar "BRL" fazia toda instalação em peso ou dólar cadastrar lead em
-      // real. Omitir é o conserto: quem decide é o servidor, que lê a
-      // organização (`moedaDaOrganizacao`, em `createLeadHandler`).
+      // mandar "BRL" fazia toda instalação em peso ou dólar cadastrar lead em …
       source: "manual",
       tags,
     };
@@ -359,9 +282,7 @@ export function NewLeadDialog({
       }
     }
     if (values.expected_close_date) payload.expected_close_date = values.expected_close_date;
-    // Os campos que a etapa exige viajam NESTA criação (issue #3038): o
-    // `createLeadSchema` os aceita e o `createLeadHandler` valida/grava o
-    // mesmo objeto que a régua da etapa acabou de ler.
+    // Os campos que a etapa exige viajam NESTA criação (issue #3038):
     if (Object.keys(camposDoNegocio).length > 0) payload.custom_fields = camposDoNegocio;
 
     const parsed = createLeadSchema.safeParse(payload);
@@ -373,15 +294,8 @@ export function NewLeadDialog({
 
     try {
       const resposta = await create.mutateAsync(parsed.data as CreateLeadInput);
-      // ─── O AVISO QUE CHEGA JUNTO COM A RESPOSTA (#1751) ────────────────────
-      //
       // É o caminho em que NÃO dá para perguntar antes: o diálogo aberto pelo
-      // Inbox recebe só o `contactId`, sem a lista de negócios do funil. A API
-      // avisa sem recusar (a 0256 proíbe o bloqueio), e a tela traduz esse
-      // `meta.avisos` no mesmo link do aviso prévio — nunca em silêncio.
-      //
-      // `avisoJaMostrado` evita a segunda chamada de quem já confirmou o aviso
-      // no diálogo: a mesma duplicidade contada duas vezes ensina a ignorar.
+      // Inbox recebe só o `contactId`, sem a lista de negócios do funil.
       const meta = (resposta as RespostaCriacaoDeLead | null | undefined)?.meta;
       const avisos = meta?.avisos ?? [];
       if (!avisoJaMostrado && avisos.includes(AVISO_NEGOCIO_ABERTO_EXISTENTE)) {
@@ -420,31 +334,19 @@ export function NewLeadDialog({
       return;
     }
 
-    // ─── ABRIR A CONVERSA DO NEGÓCIO RECÉM-CRIADO (#3483) ──────────────────
     // Fora do `try` de propósito: o negócio JÁ existe, e uma falha ao abrir
-    // (sem sessão de canal, papel insuficiente) não pode ser contada como falha
-    // de criação — o toast de erro do `create` seria uma segunda mentira sobre
-    // a mesma escrita. `idDoContato` foi lido ANTES do reset que soltou o
-    // contato escolhido, senão o id sumiria junto com o estado.
+    // (sem sessão de canal, papel insuficiente) não pode ser contada como falha …
     if (!abrir || !idDoContato) return;
     setConversaAoCriar({ contact_id: idDoContato });
   }
 
   // Negócio sem pessoa não tem para quem o WhatsApp falar nem com quem a
-  // automação casar. Dizer isso na hora vale mais que travar: quem abre o card
-  // no meio da ligação e completa depois continua conseguindo, e a importação e
-  // as automações seguem criando sem contato de propósito.
+  // automação casar. Dizer isso na hora vale mais que travar:
   const faltaContato = !contactId && !contato;
 
   /**
    * Dá para abrir a conversa ao salvar? Precisa de um CONTATO — a thread 1:1 é
-   * com uma pessoa — e, quando o contato foi escolhido AQUI (onde o telefone é
-   * conhecido), de telefone: é a mesma régua do card do funil. Contato vindo
-   * por `contactId` (o painel do Inbox) é o de uma conversa que já existe, e ali
-   * o telefone não se pergunta de novo.
-   *
-   * O motivo fica VISÍVEL no botão: um clique que não faz nada ensina que o
-   * sistema quebrou.
+   * com uma pessoa — e, quando o contato foi escolhido AQUI (onde o telefone é …
    */
   const semTelefoneNoContato = Boolean(contato) && !contato?.phone_number?.trim();
   const podeIniciarConversa = !faltaContato && !semTelefoneNoContato;

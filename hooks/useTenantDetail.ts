@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface TenantOrganization {
   id: string;
@@ -19,8 +17,6 @@ export interface TenantOrganization {
   onboarded_at: string | null;
   suspended_at: string | null;
   // Só significa algo com status='suspended'; nulo vale como administrativa.
-  // A exclusão recusa a suspensão por cobrança (`lib/tenants/exclusao.ts`).
-  // Opcional: fixtures antigas não o têm.
   suspended_kind?: TipoDeSuspensao | null;
   created_at: string;
   settings: Record<string, unknown> | null;
@@ -61,9 +57,7 @@ export interface TenantDetailResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useTenantDetail(id: string) {
   return useQuery({

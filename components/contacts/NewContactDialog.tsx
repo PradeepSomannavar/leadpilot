@@ -53,9 +53,6 @@ interface Props {
   /**
    * Nome já digitado por quem chamou, para não redigitar. Quem abre com um termo
    * de busca em mãos passa aqui; o resto continua abrindo vazio.
-   *
-   * É `defaultValue` do formulário, então só vale na montagem — quem precisa
-   * trocar o termo com o diálogo já montado remonta com `key`.
    */
   nomeInicial?: string;
   dadosIniciais?: { email?: string; phone_number?: string; tags?: string[] };
@@ -63,8 +60,7 @@ interface Props {
   referenciaDoCard?: string | null;
   /**
    * Recebe o contato recém-criado. Existe para quem abriu o diálogo NO MEIO de
-   * outro fluxo (marcar um horário, por exemplo) poder seguir com ele já
-   * selecionado, em vez de mandar a pessoa procurar de novo o que acabou de criar.
+   * outro fluxo (marcar um horário, por exemplo) poder seguir com ele já …
    */
   onCriado?: (contato: Contact) => void;
   /**
@@ -91,21 +87,13 @@ export function NewContactDialog({
   // Mesma definição da ficha: campos do contato no funil padrão, sem defaults de nicho.
   const pipeline = useDefaultPipeline(open && Boolean(org));
   const campos = camposPorEscopo(camposDoFunil(pipeline.data?.pipeline?.settings), "contato");
-  /**
-   * A CONVERSA A ABRIR DEPOIS DE SALVAR (#3483) — `null` = nada pendente.
-   *
-   * O trabalho de abrir (canais, claim, Inbox) mora em
-   * `AbrirConversaAposSalvar`, montado só quando há alvo: quem abre o diálogo
-   * para "só cadastrar" não paga a leitura de canais, e o formulário continua
-   * sem depender de router/provider.
-   */
+  /** A CONVERSA A ABRIR DEPOIS DE SALVAR (#3483) — `null` = nada pendente. */
   const [conversaAoSavar, setConversaAoSavar] = useState<AlvoDeConversa | null>(null);
   // O MESMO vocabulário de sugestões da ficha (#2732): a chave do react-query é
   // a mesma, então quem já leu na lista de contatos não paga outra requisição.
   const vocabulario = useContactTagVocabulary(org?.orgId ?? null);
   // O texto digitado no campo de etiquetas e a MESMA pergunta que o Inbox faz
-  // com ele (issue #3144): a leitura com `?busca=` alcança o vocabulário curado
-  // inteiro, que a lista "em uso" (teto de 200, só contatos) não vê.
+  // com ele (issue #3144):
   const [buscaDeEtiqueta, setBuscaDeEtiqueta] = useState("");
   const buscaNoVocabulario = useContactTagVocabulary(org?.orgId ?? null, buscaDeEtiqueta.trim());
   const { definirCor } = useDefinirCorDaEtiqueta();
@@ -114,42 +102,26 @@ export function NewContactDialog({
   const podeDefinirCor = roleAtLeast(org?.role, "manager");
   const [serverError, setServerError] = useState<string | null>(null);
   // A etiqueta que o texto AINDA digitado no campo viraria — o mesmo fio do
-  // EditContactDialog (#2732): sem ele, quem digita e clica em "Criar contato"
-  // sem Enter perde a etiqueta em silêncio.
+  // EditContactDialog (#2732):
   const [etiquetaPendente, setEtiquetaPendente] = useState<string | null>(null);
-  /**
-   * O ENDEREÇO DO CADASTRO (#3494, fatia 2) — estado próprio, e não `FormShape`.
-   *
-   * Os sete campos nasceram na FICHA no #3670 e o cadastro não tinha nenhum: a
-   * pessoa física era criada sem CEP/logradouro e a entrega e a cobrança
-   * dependiam de abrir a ficha depois. Ficam fora do `react-hook-form` porque o
-   * único uso é o payload: o componente `CamposDeEndereco` faz o CEP preencher, e
-   * um `register` por campo não ganharia nada aqui — a validação é a mesma do
-   * servidor, no `safeParse` do envio.
-   */
+  /** O ENDEREÇO DO CADASTRO (#3494, fatia 2) — estado próprio, e não `FormShape`. */
   const [endereco, setEndereco] = useState<EnderecoDoContato>(ENDERECO_VAZIO);
 
   // O diálogo segue montado entre aberturas e o campo (com o rascunho) desmonta
-  // ao fechar; o pendente do pai não pode sobreviver para o próximo contato.
-  // Pelo `open`, e não embrulhando o `onOpenChange`: o Cancelar e o pai fecham
-  // sem passar por ele. Ajuste no render, não em `useEffect` (o
-  // `react-hooks/set-state-in-effect` acusa o efeito como render em cascata).
+  // ao fechar;
   const [abertoAntes, setAbertoAntes] = useState(open);
   if (open !== abertoAntes) {
     setAbertoAntes(open);
     if (!open) {
       setEtiquetaPendente(null);
-      // O endereço digitado é do contato que estava sendo criado: fechar (por
-      // Cancelar ou pelo pai) descarta, senão o do próximo cadastro sai com a
-      // rua do anterior.
+      // O endereço digitado é do contato que estava sendo criado:
       setEndereco(ENDERECO_VAZIO);
     }
   }
 
   const form = useForm<FormShape>({
     // `onTouched`: o erro do documento nasce quando a pessoa SAI do campo, não
-    // só no clique de "Criar contato" (#3496). Sem validate em nenhum outro
-    // campo, nada muda para os demais.
+    // só no clique de "Criar contato" (#3496).
     mode: "onTouched",
     defaultValues: {
       name: nomeInicial ?? "",
@@ -164,10 +136,7 @@ export function NewContactDialog({
   const customFields = useWatch({ control: form.control, name: "custom_fields" }) ?? {};
   const cpfError = form.formState.errors.cpf;
   // ENQUANTO O DOCUMENTO ESTIVER INVÁLIDO, O ENVIO FICA IMPEDIDO (#3496).
-  // Avisar no campo e deixar o clique seguir faria o aviso virar decoração: o
-  // botão é a segunda testemunha do mesmo erro, e não a primeira. Quem digitou
-  // errado e nunca saiu do campo ainda é barrado pelo `handleSubmit`, que
-  // valida tudo de novo — o botão desabilitado é conveniência, não a defesa.
+  // Avisar no campo e deixar o clique seguir faria o aviso virar
   const documentoInvalido = Boolean(cpfError);
   const tags = useWatch({ control: form.control, name: "tags" }) ?? [];
 
@@ -175,39 +144,7 @@ export function NewContactDialog({
     await salvar(values, false);
   }
 
-  /**
-   * GRAVAR O CONTATO E, SE PEDIDO, JÁ ABRIR A CONVERSA DELE (#3483).
-   *
-   * ─── O que a issue pedia ─────────────────────────────────────────────────
-   *
-   * Quem cadastra e atende ficava na tela de Contatos sem caminho para começar
-   * a conversa: tinha de sair, ir ao Inbox, clicar em "Iniciar conversa" e
-   * procurar de novo o contato que acabou de criar. O botão "Salvar e iniciar
-   * conversa" encurta isso — e, como abre a conversa pelo caminho do Inbox
-   * (`open-with-contact` + `claim`), a conversa nasce COM DONO. Em empresa no
-   * modo "Só os seus" isso é a diferença entre ver o atendimento e não ver
-   * nada (o sintoma do #3479).
-   *
-   * ─── Por que o contato é gravado ANTES de abrir ──────────────────────────
-   *
-   * Abrir é o passo secundário: se ele falhar (sem sessão de canal, sem
-   * telefone, papel insuficiente), o CADASTRO não pode ser desfeito nem
-   * escondido atrás de um erro. O pior desfecho aceitável é "contato salvo,
-   * conversa não abriu, e o motivo dito na tela".
-   *
-   * ─── Sem telefone não há conversa: a tela diz por quê ────────────────────
-   *
-   * A régua é a do card do funil (`AbrirConversaDoLead`): sem telefone no
-   * contato não se abre thread 1:1. O telefone que vale é o que a rota GRAVOU
-   * (`contato.phone_number`), não o que foi digitado — o servidor normaliza e
-   * pode recusar; perguntar a ele evita uma segunda régua de telefone aqui.
-   *
-   * ─── Permissão não muda de lado ──────────────────────────────────────────
-   *
-   * Nada aqui decide quem pode: `open-with-contact` e `claim` exigem papel
-   * `agent` no servidor, e quem não tem recebe a recusa de sempre — a tela
-   * mostra o erro e não navega. O atalho não abre porta que o Inbox fechava.
-   */
+  /** GRAVAR O CONTATO E, SE PEDIDO, JÁ ABRIR A CONVERSA DELE (#3483). */
   async function salvar(values: FormShape, abrir: boolean) {
     setServerError(null);
     // A MESMA normalização da API (lib/contacts/tag-normalizada): o que a ficha
@@ -225,9 +162,7 @@ export function NewContactDialog({
     if (tags.length) payload.tags = tags;
     if (Object.keys(values.custom_fields ?? {}).length) payload.custom_fields = values.custom_fields;
     // Endereço (#3494): só o que foi preenchido entra no corpo — campo vazio
-    // continua `null` no banco, e o contato pessoa física sem CEP é cadastro
-    // válido (a issue é explícita: erro de preenchimento não é erro de
-    // cadastro).
+    // continua `null` no banco, e o contato pessoa física sem CEP é cadastro …
     for (const campo of CAMPOS_DO_ENDERECO) {
       const valor = endereco[campo]?.trim();
       if (valor) payload[campo] = valor;
@@ -246,10 +181,6 @@ export function NewContactDialog({
     try {
       const resposta = await create.mutateAsync(parsed.data as ContactCreate);
       // `.data` é o envelope do `ok()`, e dentro dele mora `{ contact, action }`.
-      // Entregar `resposta.data` aqui devolveria esse envelope como se fosse o
-      // contato: o `id` sairia `undefined` e a marcação ficaria sem ninguém, em
-      // silêncio. Quem garante que este caminho não volta a errar é o tipo do
-      // hook, ligado ao retorno da rota.
       contato = resposta?.data?.contact;
     } catch {
       // error toast already handled by hook — e nada foi criado, então não há

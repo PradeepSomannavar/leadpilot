@@ -22,12 +22,7 @@ export interface ContatoInicial {
 
 /**
  * Contato novo já ligado à pessoa (issue #3198), com telefone E e-mail no
- * mesmo cadastro. Antes, digitar um e-mail criava um contato só de e-mail e
- * digitar o telefone criava outro, só de telefone — a mesma pessoa ficava com
- * dois contatos pela metade.
- *
- * Quem usa monta com `key`: cada abertura começa do `inicial` (o que foi
- * digitado na busca, e o e-mail da pessoa quando nenhum contato o usa).
+ * mesmo cadastro.
  */
 export function NovoContato({
   inicial,

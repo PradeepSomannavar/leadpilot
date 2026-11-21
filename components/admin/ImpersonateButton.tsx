@@ -1,14 +1,5 @@
 "use client";
-/**
- * ImpersonateButton (S-11.07)
- *
- * Triggers `POST /api/v1/admin/tenants/[id]/impersonate`. Confirmation is
- * mandatory — the body of the dialog spells out that every subsequent action
- * will be flagged with `acting_as_platform_admin=true` in the audit log.
- *
- * On success: pushes the user to the redirect_url returned by the API
- * (default `/app/inbox`) so they immediately enter the tenant context.
- */
+/** ImpersonateButton (S-11.07) */
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useOrganizationTransition } from "@/components/shell/OrganizationTransitionProvider";

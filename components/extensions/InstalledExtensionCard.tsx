@@ -46,11 +46,7 @@ const ICONS: Record<ExtensionManifest["display"]["icon"], typeof ListChecks> = {
   Lightbulb,
 };
 
-/**
- * O nome de cada paleta na tela. Cada `t()` é LITERAL de propósito: passado por
- * variável, o rótulo escaparia do gate de espanhol (`tests/unit/
- * i18n-espanhol-cobre-a-tela.test.ts`), que só enxerga chave escrita no código.
- */
+/** O nome de cada paleta na tela. Cada `t()` é LITERAL de propósito: */
 function rotuloDaPaleta(paleta: PaletaDeTema, t: (chave: string) => string): string {
   switch (paleta) {
     case "sage":
@@ -90,8 +86,7 @@ export function InstalledExtensionCard({
   busy: boolean;
   /**
    * A resposta do último salvamento. Mora no gestor, e não aqui: salvar sobe a
-   * revisão, a chave do card muda e ele remonta com os valores do servidor — o que
-   * é certo para o formulário e apagava a mensagem antes de ela aparecer.
+   * revisão, a chave do card muda e ele remonta com os valores do servidor — o que …
    */
   feedback: string | null;
   onConfigure: (
@@ -120,10 +115,7 @@ export function InstalledExtensionCard({
   const paletaOferecida = extension.theme_palette;
   /**
    * A paleta que está VALENDO: só é a gravada quando ela é a que o manifesto
-   * declara — é essa a igualdade que o gancho do tema exige (`temaAplicavel`).
-   * Paleta gravada de outra versão do pacote aparece como "Nenhuma", porque é
-   * isso que a tela do produto está pintando hoje; ela continua GRAVADA e não
-   * some por um salvamento de densidade (ver `configuracaoAoSalvar`).
+   * declara — é essa a igualdade que o gancho do tema exige (`temaAplicavel`). …
    */
   const paletaEfetiva =
     paletaOferecida !== null && extension.configuration.theme === paletaOferecida
@@ -140,8 +132,7 @@ export function InstalledExtensionCard({
 
   async function save() {
     // O merge é a regra do cartão (issue #3792): o corpo do PUT leva o que está gravado
-    // e sobrepõe o que esta tela edita, para salvar a densidade não apagar o tema que a
-    // organização ligou pela API.
+    // e sobrepõe o que esta tela edita, para salvar a densidade não apagar o tema que a …
     await onConfigure(
       extension,
       enabled,
@@ -265,8 +256,7 @@ export function InstalledExtensionCard({
           </p>
           {canManage && extension.enabled ? (
             // Ficou incompatível depois de ativada (uma atualização do CRM estreitou o
-            // contrato): sai do hub, mas segue ativa e ocupando vaga. Sem este botão não
-            // havia saída pela tela. Desativar preserva a configuração.
+            // contrato): sai do hub, mas segue ativa e ocupando vaga.
             <div className="mt-3 space-y-2">
               <p className="text-xs text-muted-foreground">
                 {t(
@@ -343,9 +333,7 @@ export function InstalledExtensionCard({
             </div>
             {paletaOferecida !== null ? (
               // A paleta vem do MANIFESTO desta versão (`theme_palette`), não de uma
-              // lista fixa: o gancho só aplica a paleta que o pacote declarou
-              // (`temaAplicavel`), então oferecer outra seria prometer o que o host
-              // recusa. Extensão sem `contributions.theme` não recebe o campo.
+              // lista fixa:
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor={`theme-${extension.id}`}>{t("Extension palette")}</Label>
                 <Select
@@ -439,8 +427,7 @@ export function InstalledExtensionCard({
 
 /**
  * O que vale para TODAS as organizações, separado do que vale para esta. Aparece nos dois ramos
- * (compatível e incompatível): uma versão que ficou incompatível é justamente a que precisa de
- * "Desfazer" ou "Remover".
+ * (compatível e incompatível):
  */
 function PlatformBlock({
   extension,

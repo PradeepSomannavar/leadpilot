@@ -36,17 +36,7 @@ interface Props {
   onResponder?: (m: Message) => void;
   /** Escolher uma mensagem para encaminhar a outra conversa (#2835). */
   onEncaminhar?: (m: Message) => void;
-  /**
-   * Quem é o dono da conversa HOJE, e quem é o contato.
-   *
-   * O cartão da passagem precisa dos dois para escolher o gesto: sem dono ele
-   * convida a assumir; com outro dono ele diz quem atende (oferecer "assumir"
-   * ali seria oferecer um gesto que a rota recusa); e o caminho de opt-out leva
-   * à ficha do contato, que é onde mora o bloqueio.
-   *
-   * Opcional para o fio continuar renderizável sem a conversa em mãos — o
-   * cartão então cai no estado mais conservador (nenhum convite).
-   */
+  /** Quem é o dono da conversa HOJE, e quem é o contato. */
   dono?: { userId: string | null; nome: string | null } | null;
   contatoId?: string | null;
   /** Contato bloqueado (opt-out) ou pessoal: a rota recusa a reação, então o menu não a oferece. */
@@ -57,8 +47,7 @@ interface Props {
 
 /**
  * Onda 5.2: union de item do thread — mensagem real ou nota interna (nunca vai
- * ao cliente). A passagem é o TERCEIRO tipo: também não é mensagem, também não
- * vai ao cliente, e entra no fio pelo mesmo mecanismo.
+ * ao cliente). A passagem é o TERCEIRO tipo:
  */
 export type ThreadItem =
   | { kind: "message"; ts: string; data: Message }
@@ -79,8 +68,7 @@ export function mergeThreadItems(
     ...passagens.map((data): ThreadItem => ({ kind: "passagem", ts: data.criadoEm, data })),
   ];
   // Sort estável (Array#sort é estável no V8/Node): empate mantém a ordem de
-  // inserção acima — mensagens antes de notas no mesmo instante, e a passagem
-  // DEPOIS das duas, que é o que aconteceu: ela é consequência da última fala.
+  // inserção acima — mensagens antes de notas no mesmo instante, e a passagem …
   items.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
   return items;
 }
@@ -94,12 +82,6 @@ function dayLabel(d: Date, t: (texto: string) => string = (texto) => texto, loca
 /**
  * #4575 — quanto tempo o "achei" fica aceso, e até onde se carrega o histórico
  * atrás de uma citada.
- *
- * O destaque é curto de propósito: serve para responder "qual destas?" e sai da
- * frente. O teto de páginas existe porque uma citada que não está em lugar
- * nenhum (linha apagada de verdade) não pode arrastar a conversa inteira para a
- * memória antes de avisar que ela não existe — dez páginas são 500 mensagens,
- * muito acima do que a paginação já alcança com dois ou três toques manuais.
  */
 const DESTAQUE_DA_CITADA_MS = 2400;
 const PAGINAS_ATE_A_CITADA = 10;
@@ -139,16 +121,7 @@ export function ChatThread({
     [q.data],
   );
 
-  /**
-   * BUSCA NO QUE JÁ ESTÁ NA TELA (#1793). Não vai ao servidor: filtra as
-   * páginas carregadas, e o rótulo diz isso para ninguém ler "zero" como "não
-   * existe na conversa". Apagada e oculta ficam de fora — o texto delas não
-   * aparece na bolha, e marcar uma bolha sem o termo visível seria mentir.
-   *
-   * Os DOIS lados passam por `termoSemAcento` (`lib/inbox/termo-de-busca`), a
-   * régua de acento do repo (#4411): `toLocaleLowerCase` dobra CAIXA e não
-   * ACENTO, então `orcamento` não achava "Pode mandar o orçamento?".
-   */
+  /** BUSCA NO QUE JÁ ESTÁ NA TELA (#1793). Não vai ao servidor: */
   const termo = termoSemAcento(searchTerm.trim());
   const resultados = useMemo(
     () =>
@@ -165,14 +138,7 @@ export function ChatThread({
       ),
     [messages, termo],
   );
-  /**
-   * As mensagens por id, para resolver a CITADA sem ir ao servidor.
-   *
-   * Uma consulta por bolha citada seria uma cascata de requisições numa
-   * conversa longa. Aqui o fio sai da lista que já está na tela — e quando a
-   * citada ficou fora da página carregada, ele simplesmente não aparece, que é
-   * melhor que segurar a conversa esperando por um texto de enfeite.
-   */
+  /** As mensagens por id, para resolver a CITADA sem ir ao servidor. */
   const porId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
 
   const cartoes: CartaoDaPassagem[] = useMemo(
@@ -208,22 +174,7 @@ export function ChatThread({
   }, soNaCaixa);
   const { scrollerRef, contentRef, bottomRef } = scroll;
 
-  /**
-   * #4575 — IR ATÉ A MENSAGEM CITADA.
-   *
-   * Duas situações, e o mesmo gesto resolve as duas:
-   *
-   *   1. a original já está carregada — basta rolar até ela e acender o
-   *      destaque por um instante;
-   *   2. a original é antiga e ficou fora da página (`hasNextPage`), então a
-   *      lista pagina PARA TRÁS até encontrá-la, e só então rola.
-   *
-   * Não vai ao servidor por fora: usa o `fetchNextPage` da própria lista, com o
-   * `beforeLoadOlder` do hook de rolagem, para o histórico não pular na tela de
-   * quem está lendo. Quando a mensagem não existe mais (linha apagada de
-   * verdade, ou além do teto de páginas), o clique diz isso em vez de não fazer
-   * nada — que era o defeito da issue.
-   */
+  /** #4575 — IR ATÉ A MENSAGEM CITADA. */
   const [citadaDestacada, setCitadaDestacada] = useState<string | null>(null);
   const destaqueDaCitada = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -247,8 +198,7 @@ export function ChatThread({
       paginas += 1;
       temMais = proxima?.hasNextPage ?? false;
       // A página nova só vira DOM depois do commit do React: procurar no mesmo
-      // instante acharia o fio antigo. Espera curta, com teto, em vez de
-      // adivinhar um número de frames.
+      // instante acharia o fio antigo.
       for (let espera = 0; espera < 20 && !alvo; espera += 1) {
         await new Promise((resolver) => setTimeout(resolver, 20));
         alvo = elementoDaMensagem(id);
@@ -279,22 +229,6 @@ export function ChatThread({
   /**
    * O ESTADO DO CANAL DESTE THREAD, PUBLICADO SEMPRE — inclusive quando não há
    * mensagem nenhuma.
-   *
-   * ⚠️ A primeira versão punha estes atributos só no caso de SUCESSO, junto com
-   * o `data-testid`. Isso os tornava invisíveis exatamente no estado em que
-   * mais importam: conversa sem mensagens, esperando a primeira chegar. O canal
-   * existe desde que a conversa abre; o sinal dele não pode depender de já
-   * haver o que mostrar.
-   *
-   * Custou uma rodada de CI para aparecer, e por um motivo que vale registrar:
-   * na máquina de quem desenvolve a conversa tem histórico acumulado, então o
-   * caminho de sucesso é o único que se exercita. No CI o banco é fresco e a
-   * conversa nasce vazia — o estado que nunca se vê localmente é o normal lá.
-   *
-   * Os dois atributos dizem coisas diferentes e nenhum sozinho basta:
-   * `-status-mensagens` distingue "assinou" de "nem chegou a assinar";
-   * `-divergencias-mensagens` é o que denuncia canal ASSINADO E MUDO, porque só
-   * incrementa quando o refetch traz o que o canal não trouxe.
    */
   const sinalDoCanal = {
     "data-testid": "chat-thread",
@@ -397,9 +331,7 @@ export function ChatThread({
                   cartao={item.data}
                   contatoId={contatoId ?? null}
                   assumindo={claim.isPending}
-                  // O MESMO gesto do cabeçalho — uma rota, um efeito. Uma
-                  // segunda maneira de assumir seria uma segunda chance de os
-                  // dois caminhos divergirem sobre o que "assumir" faz.
+                  // O MESMO gesto do cabeçalho — uma rota, um efeito.
                   onAssumir={() =>
                     conversationId &&
                     claim.mutate({
@@ -431,9 +363,7 @@ export function ChatThread({
                   onResponder={onResponder}
                   onEncaminhar={onEncaminhar}
                   // A citada sai da MESMA lista já carregada: buscar no servidor
-                  // por cada citação faria uma consulta por bolha. Quando a
-                  // citada é antiga demais e ficou fora da página, o fio some —
-                  // que é melhor que segurar a conversa esperando.
+                  // por cada citação faria uma consulta por bolha.
                   citada={porId.get(item.data.reply_to_message_id ?? "") ?? null}
                   reacoes={reacoesPorAlvo.get(item.data.id)}
                   onReagir={podeEnviar && canalPermiteReacao && !contatoRecusaEnvio
@@ -442,8 +372,7 @@ export function ChatThread({
                     ? (emoji) => reagir.mutateAsync({ id: item.data.id, emoji }).then(() => undefined)
                     : undefined}
                   // Sem isto o balão diz "Você" em toda mensagem digitada no
-                  // CRM — inclusive nas do colega, porque `sent_via='user'` só
-                  // registra que um humano digitou, nunca qual.
+                  // CRM — inclusive nas do colega, porque `sent_via='user'` só …
                   viewerUserId={currentUser.id}
                   onEditar={canalAlteraEnviada && item.data.sent_by_user_id === currentUser.id
                     ? (text) => editar.mutateAsync({ id: item.data.id, text }).then(() => undefined)

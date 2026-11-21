@@ -9,23 +9,7 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const MEMBERS_KEY = ["team", "members"] as const;
 
-/**
- * Devolve o acesso de um membro revogado — o inverso de `useRevokeMember`.
- *
- * ─── Por que OTIMISTA, e não só invalidar ───────────────────────────────────
- *
- * Achado pela tela em 2026-09-10: só invalidar deixava a linha parada até
- * alguém recarregar a página. Quem clicava não via nada acontecer e clicava de
- * novo.
- *
- * Antes desta mudança o defeito era invisível: o revogado SUMIA da lista (a
- * rota o filtrava fora), então qualquer atraso de atualização parecia efeito.
- * Agora que a linha fica e só o estado muda, a atualização tem de ser imediata
- * — senão a tela mente sobre o que acabou de acontecer.
- *
- * Mesmo desenho de `useChangeRole`: pinta na hora, desfaz se o servidor
- * recusar, e reconcilia no fim.
- */
+/** Devolve o acesso de um membro revogado — o inverso de `useRevokeMember`. */
 export function useReactivateMember() {
   const qc = useQueryClient();
   const t = useT();
@@ -57,8 +41,7 @@ export function useReactivateMember() {
     },
     onSuccess: () => {
       // Revogar avisa; devolver nao avisava. Achado pela tela: quem clicava
-      // ficava sem confirmacao de que o clique valeu — e a acao e justamente
-      // a que a pessoa faz com receio de ter errado.
+      // ficava sem confirmacao de que o clique valeu — e a acao e justamente …
       toast.success(t("Access restored."));
     },
     onSettled: () => {

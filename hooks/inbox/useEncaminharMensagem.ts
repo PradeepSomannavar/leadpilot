@@ -30,46 +30,7 @@ interface Intencao {
   emVoo: boolean;
 }
 
-/**
- * Encaminhar uma mensagem para outra conversa (#2835).
- *
- * A tela NÃO manda o conteúdo: manda só `conversation_id` de destino — o texto
- * e/ou a mídia vêm da própria mensagem de origem, lidos no servidor por
- * `lib/inbox/encaminhar-mensagem`, que reusa o mesmo caminho de envio do Inbox.
- * Mandar o corpo daqui duplicaria a fonte da verdade (e deixaria a tela
- * encaminhar qualquer coisa que ela inventasse).
- *
- * ─── A chave de idempotência é ESTÁVEL POR INTENÇÃO (medido na tela) ────────
- *
- * O `apiClient` carimba `Idempotency-Key` em todo POST, mas sorteia uma chave
- * NOVA quando nenhuma vem (`lib/api/client.ts`: `opts.idempotencyKey ??
- * randomId()`). Encaminhar sem passar chave, portanto, entregava ao
- * `comIdempotencia` da rota duas chaves diferentes para o MESMO gesto: o duplo
- * clique virava dois POSTs e nasciam duas linhas com o mesmo
- * `forwarded_from_message_id` e duas bolhas no destino (1º clique e 2º com
- * 10 ms de diferença).
- *
- * O conserto é a chave ser ESTÁVEL enquanto a intenção for a mesma — e trocar
- * quando ela muda (mensagem ou destino novo), porque aí o encaminhamento é
- * outro e a resposta guardada da chave anterior seria a de um gesto que não é
- * este. É o mesmo padrão de `components/connections/ConnectionsClient.tsx`: um
- * `ref` que guarda a chave entre as tentativas.
- *
- * ─── O segundo clique é barrado ANTES do POST ──────────────────────────────
- *
- * `disabled={isPending}` da tela NÃO resolve: o estado de pendência só chega ao
- * botão depois do segundo clique, e os dois já foram disparados. A barreira tem
- * de ser síncrona, no mesmo `ref` que guarda a chave: o primeiro clique marca a
- * intenção como em voo, o segundo é descartado sem chamar `mutate`. Só o
- * `mutate` é barrado — o `mutateAsync` continua cru para quem quiser o
- * resultado na mão, e não é o caminho do diálogo.
- *
- * A intenção é zerada quando o diálogo fecha (`limparIntencao`) e depois de um
- * encaminhamento BEM-SUCEDIDO: um encaminhamento deliberado da mesma mensagem
- * para a mesma conversa, mais tarde, é intenção nova e tem de sair. Depois de
- * uma FALHA, ao contrário, a chave é mantida — repetir o POST depois de um erro
- * de rede é justamente o caso em que o servidor precisa reconhecer a repetição.
- */
+/** Encaminhar uma mensagem para outra conversa (#2835). */
 export function useEncaminharMensagem() {
   const qc = useQueryClient();
   const t = useT();
@@ -98,22 +59,15 @@ export function useEncaminharMensagem() {
         { idempotencyKey: abrirIntencao(vars).chave },
       ),
     onSuccess: (resposta, vars) => {
-      // O fio do DESTINO ganha a mensagem; a conversa de origem não muda. As
-      // duas chaves são invalidadas de propósito — a lista precisa refletir o
-      // preview novo na conversa que recebeu.
+      // O fio do DESTINO ganha a mensagem; a conversa de origem não muda.
       qc.invalidateQueries({ queryKey: ["messages", vars.conversationIdDestino] });
       qc.invalidateQueries({ queryKey: ["conversations"] });
       // Encaminhamento concluído: a intenção morre aqui. Sem isto, encaminhar
-      // DE NOVO a mesma mensagem para a mesma conversa reusaria a chave e o
-      // servidor devolveria a resposta guardada — o segundo encaminhamento não
-      // sairia.
+      // DE NOVO a mesma mensagem para a mesma conversa reusaria a chave e o …
       intencao.current = null;
 
       // A rota responde 201 nos DOIS desfechos: entregue e `failed` (canal
-      // caído, sessão expirada, número banido — o envio marca a linha e devolve
-      // o registro). Um 201 NÃO é sucesso de entrega, e a tela dizia "Mensagem
-      // encaminhada." enquanto o destino não recebia nada: quem encaminhou fica
-      // na conversa de origem e não vê o selo "Falhou" do fio de destino.
+      // caído, sessão expirada, número banido — o envio marca a linha e devolve …
       const linha = resposta?.data;
       if (linha?.status === "failed") {
         toast.error(
@@ -134,12 +88,7 @@ export function useEncaminharMensagem() {
     },
   });
 
-  /**
-   * O clique de encaminhar, com a barreira do segundo clique.
-   *
-   * Marcar `emVoo` é SÍNCRONO e vem antes de todo o resto — é esta ordem que
-   * faz o segundo clique de um duplo clique não virar um segundo POST.
-   */
+  /** O clique de encaminhar, com a barreira do segundo clique. */
   const mutate = useCallback<typeof mutation.mutate>(
     (vars, opcoes) => {
       const atual = abrirIntencao(vars as Vars);

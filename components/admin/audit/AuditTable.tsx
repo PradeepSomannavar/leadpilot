@@ -19,9 +19,7 @@ import {
 import type { AdminAuditRow } from "@/hooks/useAdminAuditLog";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function maskEmail(email: string | null | undefined): string {
   if (!email) return "—";
@@ -46,9 +44,7 @@ function shortId(id: string | null | undefined): string {
   return `${id.slice(0, 8)}…`;
 }
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function AuditTableSkeleton() {
   const t = useT();
@@ -78,9 +74,7 @@ export function AuditTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Empty state
-// ---------------------------------------------------------------------------
 
 function EmptyState() {
   const t = useT();
@@ -96,9 +90,7 @@ function EmptyState() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface AuditTableProps {
   data: AdminAuditRow[];

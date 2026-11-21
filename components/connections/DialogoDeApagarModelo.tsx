@@ -15,23 +15,11 @@ import { useT } from "@/hooks/i18n/useT";
 /**
  * APAGAR UM MODELO, em dois passos — confirmar, e — se ele está em uso num
  * follow-up ou no prompt do agente — ver ONDE antes de confirmar de novo.
- *
- * Mora num componente próprio porque as duas telas de modelos (parceiro e canal
- * oficial direto, #3635) apagam pelo mesmo caminho: `POST …/templates` com
- * `acao: "apagar"`, a mesma pergunta de usos, a mesma confirmação. A rota
- * responde `template_in_use` (409) com a lista; é ela que vira esta caixa.
- *
- * A tela NÃO fecha sozinha quando a resposta é "em uso": se fechasse, o operador
- * perderia justamente a informação que a rota devolveu.
  */
 export interface AlvoDoApagamento {
   name: string;
   language: string;
-  /**
-   * `null` = primeira confirmação (ainda não perguntamos os usos).
-   * `[]`  = a rota disse que não está em uso, e o operador confirmou assim mesmo.
-   * `[…]` = onde está em uso, para ele decidir com a lista à vista.
-   */
+  /** `null` = primeira confirmação (ainda não perguntamos os usos). */
   usos: string[] | null;
 }
 

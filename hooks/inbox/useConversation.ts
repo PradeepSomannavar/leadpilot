@@ -6,9 +6,7 @@ import type { ConversationWithContact } from "./useConversationsRealtime";
 
 /**
  * Busca uma conversa por id (G4-02, GAP D). RLS-scoped: uma conversa fora do
- * escopo do agent (own*) volta 404 — o caller distingue "not found" de "carregando"
- * para renderizar um estado vazio claro em deep-link, sem stack trace. `retry:false`
- * evita re-tentar o 404.
+ * escopo do agent (own*) volta 404 — o caller distingue "not found" de "carregando" …
  */
 export function useConversation(id: string | null, enabled: boolean) {
   return useQuery({

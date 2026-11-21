@@ -45,60 +45,19 @@ import type { Contact } from "@/lib/types/contacts";
 interface Props {
   contactId: string | null;
   pipelineId: string;
-  /**
-   * A âncora das pessoas relacionadas (#1506 F1). Opcional de propósito: quem
-   * só tem o contato (card, testes do dossiê) não consulta rota nenhuma —
-   * `useContatosRelacionados` segura a chamada sem `leadId`.
-   */
+  /** A âncora das pessoas relacionadas (#1506 F1). Opcional de propósito: */
   leadId?: string | null;
   lead?: Lead;
   /**
    * Vem do pai (`LeadDossier`, que já lê `usePermission`) em vez de ser lida
-   * aqui: assim o componente segue renderizando sem `AuthProvider`, como os
-   * testes do dossiê o montam. Ausente = sem o botão "Criar contato".
+   * aqui:
    */
   podeCriarContato?: boolean;
 }
 
 /**
  * Os dados do CLIENTE dentro do dossiê do negócio: telefone e e-mail numa aba,
- * links (Instagram, site, Google Meu Negócio…) na outra, e ABAIXO do principal
- * as outras pessoas do mesmo negócio (#1506 F1).
- *
- * Telefone e e-mail são LEITURA aqui, de propósito: o telefone exige E.164 e
- * passa por normalização e checagem de duplicidade no cadastro do contato, e
- * reimplementar isso num painel lateral seria uma segunda regra para divergir.
- * A ficha completa (`/app/contacts/[id]`) é um clique, e é onde essa regra mora.
- *
- * Os LINKS são editáveis aqui: não têm regra além de "ser um endereço http(s)",
- * e são o dado que o funil mais precisa preencher de passagem.
- *
- * As PESSOAS RELACIONADAS deixaram de ser só leitura na fatia 1 da #3083:
- * adicionar, remover e dar papel passam pela mesma rota (`POST`/`DELETE` em
- * `contatos-relacionados`). A aba OPCIONAL "Participantes" continua fora — ela
- * é opt-in por organização ou funil, e esse interruptor é decisão de produto.
- *
- * ─── O VÍNCULO DEIXOU DE SER SÓ LEITURA (#852, fatia 3) ─────────────────────
- *
- * Até aqui, negócio sem contato era um parágrafo passivo e um fim de linha: o
- * funil cria o negócio sem contato, e quem descobria depois que faltava não
- * tinha NENHUM caminho de tela — nem para ligar, nem para desfazer um vínculo
- * errado. O backend nunca foi o obstáculo (`updateLeadSchema` já aceita
- * `contact_id`, nullable de propósito), então esta fatia é só de tela: o
- * seletor busca na MESMA lista da tela de contatos (`useContactList`, a rota
- * `GET /api/v1/contacts?search=`, que já casa variações de telefone) e grava
- * pelo `useEditLead` — o mesmo `PATCH /api/v1/leads/[id]` da edição do card,
- * com o mesmo acerto de cache do quadro.
- *
- * O estado é OTIMISTA e local (`vinculo`): o dossiê mostra o contato no mesmo
- * instante, sem esperar o quadro reler. A revalidação acontece do lado do hook
- * (que grava a resposta no cache do board e invalida) mais a invalidação da
- * lista vizinha — o vínculo é do NEGÓCIO, e as duas seções do dossiê precisam
- * contar a mesma história sem recarregar a página.
- *
- * `undefined` = nenhuma decisão local (vale o `contactId` da prop); `null` =
- * desvinculado por esta tela. É o que permite desfazer sem inventar estado no
- * pai.
+ * links (Instagram, site, Google Meu Negócio…) na outra, e ABAIXO do principal …
  */
 export function ContatoDoNegocio({
   contactId,
@@ -157,17 +116,7 @@ export function ContatoDoNegocio({
   );
 }
 
-/**
- * O estado VAZIO do vínculo — com a saída que faltava (#852).
- *
- * A frase continua: ela é a explicação de por que a seção está vazia, e tirá-la
- * deixaria um botão solto no dossiê. O que ela não podia continuar sendo é o
- * FIM da história.
- *
- * Sem `leadId` não há âncora para escrever (o card e os testes do dossiê montam
- * o componente sem o negócio): aí fica só o aviso, sem um botão que prometeria
- * o que não pode cumprir — a mesma régua de `PessoasRelacionadas`.
- */
+/** O estado VAZIO do vínculo — com a saída que faltava (#852). */
 function SemContato({
   leadId,
   pipelineId,
@@ -207,19 +156,7 @@ function SemContato({
   );
 }
 
-/**
- * A busca, e o PATCH que grava o vínculo.
- *
- * Fechado por padrão — a montagem é que segura a chamada (`useContactList` não
- * tem `enabled`), mesmo desenho de `AdicionarParticipante`: abrir o dossiê não
- * faz requisição de contatos.
- *
- * A falha fica NO BLOCO, não só no toast: o toast de `useEditLead` (`showApiError`)
- * some sozinho, e quem escolheu a pessoa precisa saber o motivo — e precisa ver
- * o seletor ainda aberto para tentar outro contato. `ApiError.message` é o texto
- * que a rota escreveu (contato de outra organização, sem permissão); qualquer
- * outra coisa cai na frase genérica, nunca em silêncio.
- */
+/** A busca, e o PATCH que grava o vínculo. */
 function SeletorDeVinculo({
   leadId,
   pipelineId,
@@ -349,18 +286,7 @@ function ContatoVinculado({
   );
 }
 
-/**
- * O "Desvincular contato" — FORA das abas e FORA do caminho de erro.
- *
- * Dois motivos para ele não estar dentro da ficha: (1) o vínculo é do NEGÓCIO,
- * não do contato; (2) um contato que falha ao carregar — apagado, fundido, fora
- * do alcance — é justamente quando o vínculo PRECISA ser desfeito, e um botão
- * que só nasce depois de o `useContact` dar certo seria inalcançável aí.
- *
- * `contact_id: null` é aceito pelo schema de propósito, e a rota só valida o
- * contato NOVO quando ele vem (`if (input.contact_id && …)`) — então desfazer
- * não custa nenhuma regra nova no servidor.
- */
+/** O "Desvincular contato" — FORA das abas e FORA do caminho de erro. */
 function RodapeDoVinculo({
   pipelineId,
   leadId,
@@ -409,35 +335,6 @@ function RodapeDoVinculo({
 /**
  * As outras pessoas do negócio: a lista que faltava embaixo do contato
  * principal (#1506 F1), e o ESCRITOR que faltava desde então (#3083 F1).
- *
- * ─── O DEFEITO QUE ESTE BLOCO FECHA ─────────────────────────────────────────
- *
- * Até aqui a lista só sabia LER. Não existia `INSERT` em `crm_lead_links` com
- * `target_kind='contact'` em lugar nenhum do produto — nem rota, nem tela —,
- * então não havia como adicionar, remover nem dar papel a um participante. O
- * único caminho era editar a descrição do negócio à mão.
- *
- * ─── POR QUE A LISTA VAZIA NÃO SOME MAIS ────────────────────────────────────
- *
- * A versão leitora devolvia `null` com a lista vazia, de propósito: negócio sem
- * relacionado não ganhava um título de seção pendurado no dossiê, e quem
- * carregava a tela não via um piscar de lista vazia antes da resposta. Com o
- * escritor isso deixou de servir: se a lista vazia some, ela leva junto o ÚNICO
- * controle que ADICIONA a primeira pessoa — o recurso novo ficaria inalcançável
- * justo nos negócios que mais precisam dele. Agora a seção aparece vazia,
- * dizendo que está vazia, com o controle ao lado.
- *
- * O carregamento continua mudo (`isLoading` devolve `null`): isso não é a lista
- * vazia, é a resposta que ainda não chegou — e um "nenhuma pessoa" que pisca
- * antes dos dados é uma afirmação falsa sobre o negócio. O erro NÃO some: ele é
- * a única coisa que a pessoa tem a ler quando a rota falha.
- *
- * Sem `leadId` não há âncora para escrever: o bloco inteiro não renderiza, e
- * quem monta o componente sem o negócio (card, testes do dossiê) não faz rede.
- *
- * O `papel` vem do `metadata` escrito pelo atendente (texto livre, teto de 40 —
- * a régua está na rota) e o nome vem do cadastro: dado de quem usou o produto,
- * não frase de interface, então os dois saem como vieram em qualquer idioma.
  */
 function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
   const t = useT();
@@ -491,16 +388,7 @@ function PessoasRelacionadas({ leadId }: { leadId: string | null }) {
 
 /**
  * "+ telefone" (#3669, fatia 1): o cliente B2B fala por vários números — o
- * dono, o comprador, o fixo da loja — e cada número é um contato com a própria
- * conversa. Ligar o número ao negócio põe a pessoa na lista acima; a partir daí
- * a mensagem dela não abre outro card (`fn_nascer_lead_da_conversa`, 9045) e a
- * ligação dela cai neste negócio (`emitAgentActivityForContact`).
- *
- * Mesmo desenho do "Adicionar participante": fechado por padrão, e é a
- * montagem do formulário que permite a escrita. A diferença é a porta de
- * entrada: aqui a vendedora tem o NÚMERO, não um contato já cadastrado para
- * buscar — o número que aparece no identificador de chamadas, o que o cliente
- * passou por mensagem.
+ * dono, o comprador, o fixo da loja — e cada número é um contato com a própria …
  */
 function AdicionarPeloTelefone({ leadId }: { leadId: string }) {
   const t = useT();
@@ -608,14 +496,7 @@ function FormularioDoTelefone({ leadId, onFechar }: { leadId: string; onFechar: 
   );
 }
 
-/**
- * O "remover" de UMA pessoa.
- *
- * Componente próprio, e não um botão inline, porque o hook de mutação é por
- * LINHA: montado dentro do `<li>`, cada linha tem o seu estado de "removendo" e
- * só o botão clicado desabilita. Um hook de remoção só para a lista inteira
- * desabilitaria todos os botões ao remover qualquer um.
- */
+/** O "remover" de UMA pessoa. */
 function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: ContatoRelacionado }) {
   const t = useT();
   const remover = useRemoverParticipante(leadId);
@@ -641,15 +522,7 @@ function RemoverParticipante({ leadId, pessoa }: { leadId: string; pessoa: Conta
   );
 }
 
-/**
- * O controle que ADICIONA a primeira pessoa — e todas as outras.
- *
- * Fechado por padrão: o dossiê é uma leitura na maior parte do tempo, e um
- * formulário de busca sempre aberto ocuparia o rodapé de todos os negócios.
- * Aberto, ele MONTA `FormularioDeParticipante` — e é a montagem que segura a
- * única chamada de rede (`useContactList` não tem `enabled`): fechado, não há
- * requisição nenhuma de contatos.
- */
+/** O controle que ADICIONA a primeira pessoa — e todas as outras. */
 function AdicionarParticipante({ leadId }: { leadId: string }) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
@@ -670,16 +543,7 @@ function AdicionarParticipante({ leadId }: { leadId: string }) {
   );
 }
 
-/**
- * A busca e o papel, e o POST.
- *
- * O papel é digitado ANTES de escolher a pessoa (texto livre, teto de 40 no
- * servidor) porque é ele que faz o vínculo ser útil: "quem paga" e "quem viaja"
- * são a informação que o negócio de grupo precisa, e escrevê-la depois exigiria
- * abrir a linha de novo. Em branco, o vínculo nasce sem papel — e um POST novo
- * do mesmo contato com papel preenchido é "dar papel", que é o mesmo caminho
- * (upsert no índice único, do lado do servidor).
- */
+/** A busca e o papel, e o POST. */
 function FormularioDeParticipante({ leadId, onFechar }: { leadId: string; onFechar: () => void }) {
   const t = useT();
   const [busca, setBusca] = useState("");

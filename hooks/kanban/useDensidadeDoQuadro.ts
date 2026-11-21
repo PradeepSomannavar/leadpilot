@@ -6,23 +6,7 @@ export const CHAVE_DA_DENSIDADE = "quadro:densidade";
 
 export type DensidadeDoQuadro = "confortavel" | "compacta";
 
-/**
- * A densidade do quadro (issue #3461, item 2), guardada no NAVEGADOR.
- *
- * É preferência de quem olha, não configuração da organização: a mesma
- * operação quer ver muitos contatos, e um funil compartilhado não deve mudar de
- * altura porque alguém clicou. Por isso `localStorage` e não uma coluna em
- * `crm_pipelines.settings` — a régua é a mesma do tema e do idioma.
- *
- * ─── Por que o estado nasce "confortável" mesmo com "compacta" gravado ─────
- *
- * O primeiro render é o do SERVIDOR (a página é client component, mas ainda
- * renderiza no SSR), onde `localStorage` não existe. Ler no inicializador daria
- * um HTML compacto diferente do hidratado — erro de hidratação, e a tela
- * piscando a cada F5. Então o valor gravado entra num efeito, um render depois:
- * quem escolheu compacto vê o quadro confortável por um frame e compacto em
- * seguida, e NADA quebra.
- */
+/** A densidade do quadro (issue #3461, item 2), guardada no NAVEGADOR. */
 export function useDensidadeDoQuadro(): {
   densidade: DensidadeDoQuadro;
   compacta: boolean;

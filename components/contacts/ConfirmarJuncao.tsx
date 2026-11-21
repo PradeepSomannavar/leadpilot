@@ -1,12 +1,5 @@
 "use client";
-/**
- * A confirmação da fusão, uma só para as três portas que juntam contatos: o
- * grupo forte de `MergeDialog`, o grupo parecido e "Juntar com outra ficha" na
- * ficha. Antes isto morava dentro de `GrupoDeDuplicados`; virou componente para
- * que a frase que NOMEIA quem fica e quem é absorvido não exista em três cópias.
- *
- * Quem chama faz a fusão; este componente só pergunta e devolve a resposta.
- */
+/** A confirmação da fusão, uma só para as três portas que juntam contatos: */
 import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 import {
@@ -31,11 +24,7 @@ interface Props {
   onConfirmar: () => void;
 }
 
-/**
- * O porteiro da única ação sem desfazer. Ele NOMEIA os dois lados: o erro que
- * precisa pegar é "escolhi o vencedor errado", e para esse erro "tem certeza?"
- * não serve de nada.
- */
+/** O porteiro da única ação sem desfazer. Ele NOMEIA os dois lados: */
 export function ConfirmarJuncao({
   aberto,
   onAbertoChange,
@@ -67,11 +56,7 @@ export function ConfirmarJuncao({
   );
 }
 
-/**
- * O aviso de uma fusão que terminou. O parcial tem voz própria: uma fusão que
- * deixou linhas na lápide não é a mesma coisa que uma fusão limpa, e dizer
- * "pronto" nas duas esconderia justamente o caso em que alguém precisa olhar.
- */
+/** O aviso de uma fusão que terminou. O parcial tem voz própria: */
 export function avisarResultadoDaJuncao(
   res: ResultadoDaFusao,
   t: (texto: string) => string,

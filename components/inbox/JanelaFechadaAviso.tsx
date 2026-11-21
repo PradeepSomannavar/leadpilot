@@ -15,60 +15,7 @@ import { fonteDeTemplates, rotaDeTemplates } from "@/lib/channels/templates-font
 import { lerConteudo } from "@/lib/channels/template-conteudo";
 import { cn } from "@/lib/utils";
 
-/**
- * A janela fechou — e aqui está o caminho de volta.
- *
- * ─── Por que barrar sem oferecer saída não serve ────────────────────────────
- *
- * O commit anterior barrou o texto livre fora das 24h, que era o pedido. Só que
- * barrar sem oferecer o modelo deixa o operador SEM caminho: ele vê "só modelo
- * aprovado sai daqui" e não tem como mandar um. A plataforma do parceiro faz
- * exatamente isto na mesma situação — barra o texto e abre o seletor.
- *
- * ─── Só as APROVADAS ────────────────────────────────────────────────────────
- *
- * Listar uma em revisão ou reprovada seria oferecer um caminho que falha no
- * clique. Quem quiser criar ou acompanhar revisão tem a tela de Conexões; aqui
- * o único objetivo é reabrir a conversa agora.
- *
- * ─── Os valores do modelo ───────────────────────────────────────────────────
- *
- * Um campo por slot, aqui mesmo. A versão anterior oferecia o modelo e mandava
- * os valores VAZIOS: a rota recusava com `template_missing_values`, gravava a
- * linha como `failed` e devolvia 200 — e o `onSuccess`, que olhava só o código
- * HTTP, mostrava "Modelo enviado". Em 21/09/2026 um modelo com cabeçalho de
- * imagem saiu assim, e o operador ficou acreditando que tinha falado com o
- * cliente. Fora da janela este é o único caminho que ele tem; mentir aqui custa
- * o lead inteiro.
- *
- * Os slots vêm da rota, derivados da definição aprovada — nunca redigitados
- * deste lado. A chave de cada valor é a `valueKey` que a rota calcula com
- * `slotKey`, a MESMA função que monta o payload de envio: cabeçalho de mídia e
- * `{{1}}` do corpo têm a mesma `key` e só o endereço os separa.
- *
- * ─── A prévia em tempo real (#2446) ─────────────────────────────────────────
- *
- * O atendente preenchia os campos sem ver o resultado: a tela mostrava só o
- * rótulo de cada slot, e o valor no campo errado (ou a frase sem sentido) só se
- * descobria depois, na bolha — quando a janela já não deixa corrigir. Agora a
- * escolha do modelo abre a prévia da mensagem INTEIRA: cabeçalho (mídia desenhada
- * do link), corpo, rodapé e botões, com cada `{{n}}` trocado pelo valor conforme
- * ele é digitado, e o que continua vazio aparecendo como `{{n}}` destacado.
- *
- * A prévia é filha do envio, não irmã gêmea: ela sai de `renderTemplatePreview`,
- * que compartilha com `renderTemplateBody` (o texto que a cadeia `before_send`
- * avalia como o que o LEAD vai ler) o mapa de valores por `slotKey` e a troca do
- * placeholder. Duas rotinas de substituição teriam como divergir; uma só, não.
- *
- * ─── O link salvo no modelo ─────────────────────────────────────────────────
- *
- * Link de mídia vale para TODO disparo do modelo, então colar a mesma URL a
- * cada janela fechada era trabalho repetido e chance de erro. O campo vem
- * pré-preenchido com o que foi salvo, e "Salvar este link no modelo" grava o
- * que está no campo — DEPOIS que o envio sai, para um link que a plataforma
- * recusou não virar o padrão. Só aparece quando a fonte das definições devolve
- * `savedValues`; fonte que não guarda nada não oferece a caixa.
- */
+/** A janela fechou — e aqui está o caminho de volta. */
 /** Um valor que o modelo exige no envio. Espelha `TemplateView['slots'][n]`. */
 interface Slot {
   /** `'1'`, `'2'` ou nomeada — o que o operador vê no `{{…}}` do texto. */
@@ -114,14 +61,7 @@ interface ModeloAprovado {
   savedValues?: Record<string, string>;
 }
 
-/**
- * O texto da definição aprovada, que vai no `body` do envio.
- *
- * Cai para o nome do modelo quando a definição não trouxer corpo: um `body`
- * vazio reprovaria no mesmo schema que este conserto existe para satisfazer, e
- * a conversa mostraria uma bolha em branco. O nome é pior que o texto e melhor
- * que nada — e só acontece em definição sem BODY, que a plataforma não aprova.
- */
+/** O texto da definição aprovada, que vai no `body` do envio. */
 function textoDoModelo(modelo: ModeloAprovado): string {
   return lerConteudo(modelo.components ?? []).body?.trim() || modelo.name;
 }
@@ -147,8 +87,7 @@ export function JanelaFechadaAviso({
   const fonte = fonteDeTemplates(provider);
   const { data } = useQuery({
     // A chave inclui a fonte: sem isso, trocar de conversa entre canais serviria
-    // a lista em cache do canal anterior, e o operador mandaria um modelo que
-    // não existe na conta desta conversa.
+    // a lista em cache do canal anterior, e o operador mandaria um modelo que …
     queryKey: ["templates-da-conversa", fonte],
     enabled: fonte !== null,
     queryFn: async () =>
@@ -164,17 +103,11 @@ export function JanelaFechadaAviso({
   const atual = aprovados.find((tpl) => `${tpl.name}|${tpl.language}` === escolhido) ?? null;
   const slots = atual?.slots ?? [];
   // O botão espera o formulário inteiro. A mesma checagem que `missingSlots`
-  // faz no servidor, feita antes do clique: recusar depois de enviar é a
-  // experiência que este conserto existe para acabar.
+  // faz no servidor, feita antes do clique:
   const faltando = slots.filter((s) => !(valores[s.valueKey] ?? "").trim());
 
   // A prévia é remontada a cada tecla — é ela que mostra o resultado do
-  // preenchimento ENQUANTO ele acontece (#2446). Sai da MESMA função que monta
-  // o texto do envio (`renderTemplatePreview` e `renderTemplateBody` são o mesmo
-  // núcleo), então prévia e mensagem enviada não têm como divergir. Sem
-  // `useMemo` aqui de propósito: o React Compiler recusa memoização cuja
-  // dependência (`valores`) é reatribuída adiante, e derivar o contrato de um
-  // modelo cabe em microssegundos — não vale uma memoização que o compiler veta.
+  // preenchimento ENQUANTO ele acontece (#2446).
   const previa = atual
     ? renderTemplatePreview(atual.components ?? [], valores, {
         name: atual.name,
@@ -218,30 +151,13 @@ export function JanelaFechadaAviso({
         type: "template",
         template_name: atual.name,
         template_language: atual.language,
-        // ─── O `body` NÃO é decorativo: sem ele o envio nem sai ──────────────
-        //
         // `sendMessageSchema` exige `body`, `media_url` ou `media_storage_path`.
-        // A primeira versão desta tela mandava só o nome do modelo, e o pedido
-        // morria em 422 ANTES de tocar o transporte — o seletor aparecia, o
-        // operador escolhia, e nada acontecia. Com a janela fechada esta é a
-        // única saída que ele tem, então o botão que não envia é o pior lugar
-        // possível para um defeito silencioso.
-        //
-        // O texto renderizado é também o que a conversa mostra depois: é o
-        // mesmo caminho que o agente já usa quando manda modelo.
         body: textoDoModelo(atual),
         template_values: valores,
       },
       {
-        // ─── 2xx NÃO é "saiu" ────────────────────────────────────────────────
-        //
         // A rota grava a linha ANTES de tentar o transporte e, quando o envio
-        // falha, atualiza a MESMA linha para `failed` e devolve 200 com ela.
-        // Um `onSuccess` que só olha o código HTTP celebra o que não saiu: em
-        // 2026-09-21 um modelo com cabeçalho de imagem virou
-        // `template_missing_values: 1`, e o operador leu "Modelo enviado" com
-        // nada no aparelho do cliente. Com a janela fechada este é o único
-        // caminho que ele tem — mentir aqui custa o lead inteiro.
+        // falha, atualiza a MESMA linha para `failed` e devolve 200 com ela. …
         onSuccess: (res) => {
           const enviada = res.data;
           if (enviada?.status === "failed") {

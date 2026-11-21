@@ -10,14 +10,7 @@ import { useT } from "@/hooks/i18n/useT";
 export type AnuncioDeOrigem = AnuncioParaMostrar & { ad_id: string | null; capturado_em: string | null };
 export type AnuncioMaisRecente = AnuncioParaMostrar & { ad_id: string | null; recebido_em: string };
 
-/**
- * De qual anúncio a pessoa veio — no painel, sem abrir a ficha do contato.
- *
- * Os dados vêm do `crm-summary` (a mesma leitura do resto do painel). O nome da
- * campanha, do conjunto e do anúncio é pedido à parte, como na ficha
- * (`useHierarquiaDoAnuncio`): só existe quando a organização conectou a conta
- * de anúncios, e sem ela o cartão segue com título, texto, imagem e link.
- */
+/** De qual anúncio a pessoa veio — no painel, sem abrir a ficha do contato. */
 export function AnuncioDoContato({
   contactId,
   origem,

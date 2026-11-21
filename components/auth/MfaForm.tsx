@@ -64,8 +64,7 @@ export function MfaForm({ next }: MfaFormProps) {
   return (
     <form
       // Ver a nota nos outros formulários de autenticação: sem JavaScript o
-      // submit nativo é GET, e o código de verificação iria para a query
-      // string — histórico, log do servidor e Referer.
+      // submit nativo é GET, e o código de verificação iria para a query …
       method="post"
       onSubmit={(e) => {
         e.preventDefault();

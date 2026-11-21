@@ -6,39 +6,7 @@ import { ArrowRight, ChatCircle } from "@/lib/ui/icons";
 import type { Contact } from "@/lib/types/contacts";
 import { AbrirConversaDoLead, temAlvoParaAbrir } from "./AbrirConversaDoLead";
 
-/**
- * A porta para a conversa, dentro do dossiê.
- *
- * ─── Por que não bastava o atalho do card ───────────────────────────────────
- *
- * O card tem o atalho desde o PR do quadro, e ele funciona. Mas o dossiê é para
- * onde se vai quando a pergunta é "o que está acontecendo com este negócio?" — e
- * lá dentro a linha do tempo ANUNCIA "Entrou no funil / primeira mensagem
- * recebida no WhatsApp" e não oferece nenhum jeito de abrir essa conversa.
- *
- * Anunciar um canal e não dar a porta é pior que não anunciar: quem lê procura,
- * não acha, e fecha o painel para ir caçar a conversa na mão no inbox. Foi
- * exatamente esse o caminho do usuário que pediu isto — ele abriu o dossiê
- * justamente porque é onde a informação mora.
- *
- * ─── Por que aqui é um bloco, e no card é uma linha ─────────────────────────
- *
- * No card o espaço é disputado por oito outras coisas e a prévia precisa caber
- * em uma linha discreta. No dossiê não há disputa, e o alvo de clique pode ser
- * grande o suficiente para ser óbvio — que é o defeito que se está consertando.
- *
- * Ausência continua sendo estado normal: negócio criado à mão não tem contato, e
- * contato pode não ter conversa. Nesses casos o bloco não aparece, em vez de um
- * "sem conversa" cinza que ocuparia o mesmo espaço para não dizer nada.
- *
- * ─── Sem conversa, mas com contato: a AÇÃO (issue #1993) ─────────────────────
- *
- * O lead do webhook chega com telefone e sem thread. Para ele o bloco não some:
- * vira o botão "Abrir conversa", que reaproveita a rota já existente, abre (ou
- * reabre) a conversa do contato e leva para a Inbox. `contactId`/`phone` são
- * opcionais porque a tela de CONTATO ainda não os passa — sem eles o bloco
- * continua sumindo, como antes.
- */
+/** A porta para a conversa, dentro do dossiê. */
 export function ConversaNoDossie({
   conversa,
   contactId,
@@ -70,8 +38,7 @@ export function ConversaNoDossie({
         <span className="block text-xs font-medium text-text">{t("Open conversation in Inbox")}</span>
         {preview && (
           // A última mensagem responde "vale a pena entrar agora?" sem entrar —
-          // sem ela o botão é uma aposta, e o dossiê já existe para não obrigar
-          // a abrir outra tela para saber.
+          // sem ela o botão é uma aposta, e o dossiê já existe para não obrigar …
           <span className="block truncate text-[11px] text-text-muted">{preview}</span>
         )}
       </span>

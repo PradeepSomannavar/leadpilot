@@ -5,10 +5,7 @@ import { apiClient } from "@/lib/api/client";
 
 /**
  * O tipo vem da ROTA, não é redigitado aqui. Uma cópia local já custou caro nesta
- * entrega: o dono-agente entrou na rota e o radar continuou exibindo "Sem dono"
- * porque a cópia não sabia da coluna nova — e o compilador não reclamou, porque
- * as duas versões eram válidas separadamente. Contrato duplicado é contrato que
- * diverge em silêncio.
+ * entrega:
  */
 export type { AtRiskLead } from "@/app/api/v1/leads/at-risk/route";
 import type { AtRiskLead } from "@/app/api/v1/leads/at-risk/route";

@@ -8,19 +8,6 @@ import type { Pipeline } from "@/lib/kanban/types";
 /**
  * As etapas de funil que podem armar um gatilho de follow-up — com NOME, e
  * sabendo de que funil cada uma é.
- *
- * ⚠️ POR QUE ESTA LEITURA EXISTE. O `trigger_config` do gatilho de etapa guarda
- * só `params.stage_id`. Uma tela que recebesse isso e mostrasse o uuid estaria
- * pedindo ao dono de uma clínica que decorasse identificadores — o defeito de UX
- * que Rafael vetou nesta missão. Para exibir «Proposta enviada» é preciso o
- * caminho inverso (id → nome), e ele não vem no ponteiro.
- *
- * ⚠️ POR QUE `agent-mapping` E NÃO `board`. As duas rotas devolvem as etapas do
- * funil, mas o board carrega junto os NEGÓCIOS de cada coluna — payload de
- * quadro inteiro para preencher um `<select>`. `agent-mapping` devolve só as
- * etapas ATIVAS, na ordem do funil: etapa arquivada não recebe card, então
- * oferecê-la seria oferecer um gatilho que nunca dispara (e o publish recusa).
- * Mesmo papel `manager` exigido pela tela de fluxos, então não abre porta nova.
  */
 
 export interface EtapaDeGatilho {
@@ -41,18 +28,12 @@ export interface EtapasDeGatilho {
   carregando: boolean;
   /**
    * `true` quando alguma leitura FALHOU. Lista vazia por falha e lista vazia por
-   * não haver etapa são estados diferentes, e quem lê precisa distinguir: sem
-   * isto, uma consulta que caiu vira "esta etapa não existe" na tela — acusação
-   * falsa sobre uma regra sadia, no momento em que o produto está pior.
+   * não haver etapa são estados diferentes, e quem lê precisa distinguir:
    */
   falhou: boolean;
 }
 
-/**
- * «Etapa · Funil». Todo funil nasce com «Novo / Em andamento / Ganho / Perdido»:
- * dois funis bastam para quatro pares homônimos, então o nome da etapa sozinho
- * não identifica nada — o funil viaja junto em toda superfície que dura.
- */
+/** «Etapa · Funil». Todo funil nasce com «Novo / Em andamento / Ganho / Perdido»: */
 export function nomeDaEtapa(etapa: EtapaDeGatilho): string {
   return `${etapa.stageName} · ${etapa.pipelineName}`;
 }
@@ -84,16 +65,7 @@ export function useEtapasDeGatilho(habilitado = true): EtapasDeGatilho {
   const lista = funis.data?.data ?? [];
 
   // Uma consulta por funil: a org típica tem um punhado deles, e a alternativa
-  // (uma rota nova que devolvesse todas as etapas de todos os funis) seria um
-  // segundo contrato para o mesmo dado — que divergiria do primeiro no dia em
-  // que alguém mudasse o critério de "etapa ativa".
-  // ⚠️ MESMA CHAVE, MESMO FORMATO que `useAgentMapping` — de propósito. As duas
-  // telas leem o mesmo endpoint; uma chave própria aqui (ou um formato que não
-  // desembrulha `.data` como o outro hook já faz) cria DOIS consumidores
-  // competindo pelo mesmo slot do cache do react-query com formas diferentes —
-  // quem visita a outra tela por último deixa esta com o objeto errado (e
-  // vice-versa). Não é uma escolha de estilo, é a causa raiz de um bug já visto
-  // em produção: consertar uma tela quebrava a outra.
+  // (uma rota nova que devolvesse todas as etapas de todos os funis) seria um …
   const porFunil = useQueries({
     queries: lista.map((funil) => ({
       queryKey: chaveDoFunil(funil.id),
