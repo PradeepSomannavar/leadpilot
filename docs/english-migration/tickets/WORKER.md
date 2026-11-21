@@ -27,6 +27,8 @@ powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english
 - If the session may run out (model limit), commit what's done first, so the next session can continue from the branch.
 
 ## 4. Checks (from inside your worktree)
+**W2 tickets (JSON maps only): skip typecheck, ESLint and tests.** They can't change a JSON-only diff. Validate the JSON (every `old` exists in its file; no `old` mapped to two different names), then deliver.
+
 - **Typecheck: only through the lock.** It makes sessions take turns, because two typechecks at once run out of memory:
   ```
   powershell -ExecutionPolicy Bypass -File C:\Users\Asus\DeskcommCRM\tools\english-migration\typecheck-locked.ps1
