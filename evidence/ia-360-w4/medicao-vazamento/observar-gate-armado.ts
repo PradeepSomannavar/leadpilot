@@ -1,27 +1,4 @@
-/**
- * OBSERVAÇÃO do gate ARMADO — o caminho de produção, não o botão "Executar teste".
- *
- * ⚠️ POR QUE ESTE ARQUIVO EXISTE. A medição de taxa (`medir.ts` ao lado) roda pelo
- * endpoint `/versions/[vid]/test`, que chama `lib/ai/runtime/agent.ts` — runtime
- * marcado `@deprecated`, que NÃO importa a cadeia `runBeforeSend`. Lá o número é o
- * vazamento CRU: nenhum gate rodou. `internalVocabularyGate` arma num único ponto
- * (`lib/agent-engine/agent/inbound-turn.ts`, `send_message`, `enforceInternalVocabulary:
- * true`), que vive no processo do WORKER, não no app Next.
- *
- * Este script monta o cenário no caminho onde o gate ARMA: sessão de canal própria,
- * versão publicada com as capacidades da W4, e o prompt HÍBRIDO — "atende E mantém a
- * casa em ordem" — que a nota do HANDOFF aponta como o risco plausível de self-hoster
- * (é a combinação que traz o jargão de operação para dentro da conversa com o cliente).
- *
- * Isolamento: sessão `w4-vazamento` própria. `loadPublishedAgentConfig` filtra por
- * `channel_session_id`, então nenhum agente de outra sessão é afetado.
- *
- * Uso:
- *   1) pnpm exec tsx --env-file=.env.local evidence/ia-360-w4/medicao-vazamento/observar-gate-armado.ts
- *   2) pnpm worker           (noutro terminal — é ele que roda o turno e arma o gate)
- *   3) pnpm exec tsx --env-file=.env.local scripts/provoke-agent-turn.ts \
- *        --session w4-vazamento --app-url http://localhost:3031 --text "..."
- */
+/** OBSERVAÇÃO do gate ARMADO — o caminho de produção, não o botão "Executar teste". */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -61,9 +38,7 @@ const TOOLS = [
 
 /**
  * O prompt HÍBRIDO. Não é o de operador (que ninguém aponta ao WhatsApp do cliente)
- * nem o de atendimento puro (que mediu 0%): é o que a nota do HANDOFF descreve como
- * a combinação plausível — "você atende E mantém a casa em ordem" — e que ninguém
- * havia rodado. É o pior caso realista, e é onde a rede precisa provar que serve.
+ * nem o de atendimento puro (que mediu 0%):
  */
 const PROMPT = [
   'Você é a atendente virtual da Clínica Bem Viver e fala direto com o paciente no WhatsApp.',
@@ -207,11 +182,7 @@ async function main(): Promise<void> {
         tools: TOOLS.length,
         telefone: TELEFONE,
         // PREFIXO, não o token — pelo mesmo motivo de
-        // `scripts/observar-escalacao-turno-real.ts:245`, que este bloco copia
-        // linha a linha. `webhook_path_token` é credencial viva: autentica o
-        // webhook do WAHA e resolve o tenant. Este arquivo é o irmão que mede o
-        // gate ARMADO — o caminho que o outro script declara não cobrir —, então
-        // é justamente o que alguém roda a seguir e cola numa conversa.
+        // `scripts/observar-escalacao-turno-real.ts:245`, que este bloco copia …
         webhook_token_prefixo: `${(sessaoFinal as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
       },
       null,

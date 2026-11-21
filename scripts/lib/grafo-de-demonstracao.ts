@@ -1,18 +1,4 @@
-/**
- * O grafo de follow-up que o seed de demonstração publica.
- *
- * ⚠️ VIVE FORA DO SEEDER DE PROPÓSITO, e a razão é poder ser TESTADO. O seeder
- * chama `main()` no topo do módulo — importá-lo de um teste rodaria o seed
- * contra o banco de quem rodou a suíte. Aqui é só dado, e
- * `tests/unit/grafo-de-demonstracao-e-valido.test.ts` o passa pelo
- * `flowGraphSchema` de verdade.
- *
- * Por que isso merece teste: um grafo que o validador recusa é gravado sem erro
- * (o INSERT só vê `jsonb`) e só falha quando alguém abre o construtor — ou seja,
- * na demonstração, na frente de quem se queria impressionar. O schema é
- * `strictObject` em quase toda parte, então uma chave a mais reprova, e o
- * `waitConfigSchema` tem piso de 300.000 ms que ninguém adivinha.
- */
+/** O grafo de follow-up que o seed de demonstração publica. */
 
 /** Os ids são nomeados porque as inscrições do seed apontam para eles. */
 export const NO_INICIO = "trigger-1";
@@ -29,21 +15,7 @@ export const ESPERA_MS = DIA_MS;
 /** Quanto o nó de resposta espera o cliente antes de seguir por "sem resposta". */
 export const PRAZO_DA_RESPOSTA_MS = 2 * DIA_MS;
 
-/**
- * Início → espera → mensagem → espera a resposta → fim.
- *
- * O nó de resposta NÃO é enfeite: é o único jeito de uma inscrição deste fluxo
- * ficar "Aguardando resposta". O motor só grava `waiting_reply` num nó que
- * espera o cliente (`match_reply`/`ai_classify`); um fluxo que termina na
- * mensagem nunca passa por esse estado, e a primeira versão da demonstração
- * mostrava uma inscrição "aguardando resposta" parada no nó da mensagem — um
- * estado que o motor não produz. Sem IA de propósito: `match_reply` casa texto,
- * e a demonstração não depende de chave de provedor.
- *
- * O resto continua sendo o menor grafo que o validador aceita e o motor sabe
- * percorrer: toda saída do nó de resposta (a declarada, "sem resposta" e a de
- * escape) está ligada, que é o que o publish exige.
- */
+/** Início → espera → mensagem → espera a resposta → fim. */
 export const GRAFO_DE_DEMONSTRACAO = {
   nodes: [
     { id: NO_INICIO, type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },

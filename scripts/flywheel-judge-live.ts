@@ -1,8 +1,6 @@
 /**
  * Flywheel vivo — wrapper one-shot do módulo lib/agent-engine/flywheel/live.
- * Rodar: pnpm flywheel:judge [-- --limit N]
- * (o loop agendado roda no worker via FLYWHEEL_INTERVAL_MS; este script é o
- * gatilho manual/CI — mesma lógica, mesmo gate humano.)
+ * Rodar:
  */
 import { createPool } from '@/lib/agent-engine/db/pool';
 import { loadEnv } from '@/lib/agent-engine/env';

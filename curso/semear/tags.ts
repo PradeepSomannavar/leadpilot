@@ -1,17 +1,6 @@
 /**
  * Semente do módulo "Tags" (Configurações): um vocabulário de etiquetas com a
- * bagunça que a tela existe para arrumar — duas grafias da mesma ideia ("Fisio"
- * e "fisioterapia"), uma etiqueta que uma regra automática ainda escreve
- * ("aguardando-exame"), uma campanha que acabou ("promo-julho") e um contato de
- * fornecedor para a lista de contato interno. Algumas etiquetas já têm cor
- * (gravadas em `settings.tags`, como a tela grava); outras ficam "em uso, fora
- * do vocabulário".
- *
- * As etiquetas da base (convenio, particular, primeira-consulta, retorno,
- * pos-operatorio, agendamento) não são tocadas: só ganham cor no vocabulário.
- *
- * Idempotente: apaga só os próprios contatos, negócios e a regra (ids fixos) e
- * recria. `settings` a base já devolve ao estado de fábrica antes de cada lição.
+ * bagunça que a tela existe para arrumar — duas grafias da mesma ideia ("Fisio" …
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

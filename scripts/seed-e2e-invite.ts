@@ -1,19 +1,4 @@
-/**
- * Seed do e2e do ciclo de convite (tests/e2e/invite-lifecycle.spec.ts).
- *
- * Compõe sobre scripts/seed-e2e-credentials.ts (que cria a org + admin com TOTP +
- * agent + viewer, gravando .e2e-creds.json) e só ACRESCENTA:
- *   - convidado@invite.e2e — conta auth EXISTE (mesma senha do seed base), mas
- *     SEM membership na org. É o atendente novo que vai aceitar o convite: um
- *     convidado real precisa de conta pra logar, mas o acesso à org só nasce no
- *     aceite. O estado inicial (sem membership) é o que o teste prova ser criado.
- *
- * Reusa o admin com TOTP do seed base como quem CONVIDA (invite exige role admin,
- * e admin tem MFA forçada — reaproveitar evita reenrolar TOTP aqui).
- *
- * Escreve .e2e-invite.json (gitignored): { org_id, invitee_email }.
- * Run: npx tsx scripts/seed-e2e-invite.ts
- */
+/** Seed do e2e do ciclo de convite (tests/e2e/invite-lifecycle.spec.ts). */
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
@@ -41,23 +26,6 @@ interface BaseCreds {
 /**
  * ⚠️ NÃO volte para `admin.schema("auth").from("users")` — foi o que estava aqui
  * e é um ERRO ENGOLIDO que aborta o `e2e` inteiro.
- *
- * Medido em 2026-08-14 contra o Supabase local:
- *
- *   GET /rest/v1/users  (Accept-Profile: auth)
- *   → {"code":"PGRST106","message":"Invalid schema: auth",
- *      "hint":"Only the following schemas are exposed: public, storage, graphql_public"}
- *
- * O PostgREST NÃO expõe o schema `auth` (`supabase/config.toml:10`), e a versão
- * anterior descartava o `error`: `data` nulo virava "o convidado não existe".
- * Consequência: o seed sempre caía no `createUser`, que dá certo na PRIMEIRA vez
- * e depois falha para sempre com `A user with this email address has already
- * been registered` — matando `invite-lifecycle.spec.ts` no `load()`, isto é,
- * **em tempo de coleta**, o que derruba a PARTE 1 inteira sem rodar um teste.
- * No CI passa despercebido porque lá o banco nasce vazio a cada execução.
- *
- * A Admin API é o caminho que o resto do repo já usa (seed-e2e-credentials.ts,
- * reset-password-mfa.spec.ts). Pagina porque `listUsers` não filtra por email.
  */
 async function findUserId(email: string): Promise<string | null> {
   for (let pagina = 1; pagina <= 5; pagina++) {

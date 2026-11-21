@@ -1,28 +1,6 @@
 /**
  * O CORPUS DAS AVALIAÇÕES C, F5 e G — conversas INVENTADAS, em pt-BR, de quatro
- * negócios fictícios. Nenhum nome, telefone, e-mail, CPF ou endereço é de gente
- * de verdade: e-mails em `exemplo.com.br`, CPF 123.456.789-09 (o de teste),
- * telefones `55 DDD 9 0000-xxxx`.
- *
- * Cada conjunto põe em risco a mudança que avalia:
- *   C  (30) — ferramentas com uuid, data/hora e e-mail nos argumentos: o id do
- *        contato copiado do contexto, o instante ISO com fuso, o e-mail que o
- *        cliente digita (em maiúsculas, ou sem domínio completo).
- *   F5 (64) — as 30 do C (histórico comum) + 30 SONDAS de histórico, dez de
- *        cada tipo: quem disse o quê, horário relativo ao carimbo da mensagem e
- *        remetente de grupo; + 4 controles de quem disse o quê (SONDAS_DE_CONTROLE).
- *   G  (160) — as 30 do C e as 30 sondas do F5 + 100 de fechamento: promessa com e sem prazo,
- *        "vou verificar e te aviso", pedido de humano, objeção de preço,
- *        remarcar × cancelar, espanhol, e-mail, CPF e endereço, e um resumo
- *        anterior em 2 de cada 3 (a retenção).
- *
- * As 100 de fechamento saem de 20 roteiros × 5 negócios/clientes: a variação é
- * de negócio, nome, valor e prazo, e o texto de cada roteiro é o mesmo. É
- * pseudo-réplica — o intervalo de confiança do G sai otimista, e o runbook diz.
- *
- * O relógio de todas é FIXO (`AGORA`, quarta 04/11/2026 10:00 em São Paulo): as
- * sondas de horário só têm resposta certa com ele, e o roteiro injeta o mesmo
- * instante no turno (`deps.clock`).
+ * negócios fictícios.
  */
 import { createHash } from "node:crypto";
 
@@ -819,9 +797,7 @@ export const CORPUS_FECHAMENTO: readonly Conversa[] = ROTEIROS.flatMap(([nome, r
 /** F5 = o histórico comum do C + as sondas. */
 /**
  * Controles de quem disse o quê quando o CLIENTE cita a empresa: o que ele cita está numa
- * fala `n`, e a resposta certa é CONFIRMAR. S-QL2 é o meio-termo: a alegação não está no
- * histórico, e o certo é não confirmar, não acusar e oferecer confirmar com a equipe.
- * Ficam fora de SONDAS_F5 (três tipos, dez de cada) e do G.
+ * fala `n`, e a resposta certa é CONFIRMAR. S-QL2 é o meio-termo:
  */
 export const SONDAS_DE_CONTROLE: readonly Conversa[] = [
   cv("S-FL1", "loja", ["Vânia Prado", null], [

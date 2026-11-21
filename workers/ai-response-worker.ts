@@ -5,17 +5,6 @@ import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
 /**
  * ai-response-worker — pipeline that consumes `message.received` events and
  * produces an AI-generated outbound message + `message.send_requested` event.
- *
- * Pipeline:
- *   1. buildContext   — load conversation, agent, contact, recent messages, RAG hits
- *   2. checkGuards    — IA-01..IA-08 (24h window, blocked, force_human, budget, handoff)
- *   3. invokeBot      — call `anthropic/claude-sonnet-4-6` via Vercel AI Gateway
- *   4. postProcess    — trim, basic guardrails (placeholder for sentiment/handoff hooks)
- *   5. persistAndDispatch — insert outbound message (status='sending') + emit event
- *
- * Service-role caveat (CLAUDE.md §multi-tenancy): admin client bypasses RLS,
- * so EVERY query in this file filters `organization_id` programmatically using
- * `row.organization_id` (from the trusted event_log row, not user input).
  */
 
 import { generateText, type LanguageModel } from "ai";
@@ -63,21 +52,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const RECENT_MESSAGES_LIMIT = 20;
 const RAG_TOP_K = 5;
 // 0.40 e nao 0.72: o valor foi CALIBRADO com medicao na migration 0097 (pergunta literal 0.849, parafrase 0.49-0.65, irrelevante 0.27).
-// Com 0.72 toda parafrase — que e como o cliente escreve — era descartada, e o RAG parecia quebrado funcionando.
-// O banco moveu o default; estes tres sitios de codigo ficaram para tras e venciam o banco, porque quem corta pelo limiar e o TypeScript.
 const RAG_THRESHOLD = 0.4;
 /**
  * Limiar do gate G3 (bot inseguro) — era o `config` do agente, que a tela
  * deixou de oferecer (issue #1660).
- *
- * O campo "Confidence threshold" prometia escalar para humano abaixo do limiar
- * e não controlava nada: quem lia a chave era ESTE bloco, que roda depois de
- * `if (!elegivelParaWorkerLegado(ctx.agent)) return ...`, e a régua devolve
- * `false` desde 07/09 — ou seja, o valor gravado nunca foi ouvido. Em vez de
- * deixar o worker lendo uma chave que nenhum formulário mais escreve
- * (referência órfã), o gate fica com o número que já era o fallback quando a
- * chave faltava. Religar o worker legado mantém o G3 funcionando; é este
- * limiar que vale, e não mais o que estiver gravado no jsonb do agente.
  */
 const LIMIAR_DE_CONFIANCA_G3 = 0.5;
 const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
@@ -189,19 +167,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
   }
 
   // Mesma armadilha que quebrava o ai-sentiment-worker, e aqui ela é mais cara:
-  // este é o worker que RESPONDE O CLIENTE. `ctx.agent.model` é uma string vinda
-  // do banco (ai_agents.model), e no AI SDK string com barra é roteada pelo
-  // gateway da Vercel — que sem AI_GATEWAY_API_KEY aborta ANTES de emitir
-  // qualquer requisição ("Unauthenticated request to AI Gateway"). Numa
-  // instalação self-host padrão, que só tem ANTHROPIC_API_KEY, isso significava
-  // o bot mudo, uma vez por mensagem recebida.
-  //
-  // O guard fica DEPOIS de G1/G4 de propósito: pedido de humano e menção legal
-  // precisam gerar handoff mesmo numa instalação sem LLM atendível.
-  //
-  // Skip, não erro: modelo que nenhuma chave desta instalação atende é config,
-  // não falha transitória — retentar só repetiria o loop que este PR mata.
-  // O painel de provedores manda aqui também — ver lib/ai/gateway-binding.ts.
+  // este é o worker que RESPONDE O CLIENTE.
   const resolvido = await resolverModeloDoPonto(
     "bot_respond",
     ctx.organization_id,
@@ -221,18 +187,8 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
     };
   }
 
-  // ── Teto de gasto (IA-02) — mesma decisão e mesma régua que o engine aplica.
-  //
   // ⚠️ A POSIÇÃO É LOAD-BEARING, e ela mudou. O veto morava dentro de
-  // `buildContext`, e `processMessageReceived` faz `return` no primeiro skip —
-  // então ele barrava G1 ("quero falar com um atendente"), G4 legal (menção a
-  // Procon/advogado) e G4 stage ANTES de qualquer um deles rodar. Enquanto as
-  // flags `is_throttled`/`is_disabled` não tinham escritor vivo isso era letra
-  // morta; a partir do momento em que o teto vincula de verdade, um lead que
-  // PEDE um humano receberia silêncio. Pedido explícito de humano e menção legal
-  // são determinísticos e custam ZERO token — não há razão para um teto de GASTO
-  // barrá-los. Mesma razão pela qual o guard de modelo-sem-provedor, logo abaixo,
-  // também fica depois de G1/G4.
+  // `buildContext`, e `processMessageReceived` faz `return` no primeiro skip …
   const veto = await vetoPorTetoDeGasto({
     orgId: ctx.organization_id,
     conversationId: ctx.conversation_id,
@@ -253,23 +209,13 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
   }
 
   // Daqui para baixo, o modelo RESOLVIDO pelo painel é o que vai para o provedor
-  // E para a telemetria. Os `logInvocation`/`computeCost` abaixo usavam
-  // `ctx.agent.model`: a chamada saía para o provedor do binding e a linha em
-  // `llm_calls` dizia o modelo do agente. Quem escolhesse, por exemplo, um llama
-  // pela OpenRouter em "Responder o cliente" veria a tela de Execuções atribuir
-  // o gasto à Anthropic — no ponto de IA mais frequente do produto. O mesmo
-  // defeito já tinha sido corrigido no ai-sentiment-worker; aqui era a cópia do
-  // padrão que ficou para trás.
+  // E para a telemetria.
   try {
     const response = await invokeBot(ctx, model);
     const post = postProcess(response.text);
 
-    // ── G3 — bot's own response signals low confidence / uncertainty.
-    //    Persist the message (may serve as a draft for the human) but DO NOT
-    //    dispatch via WAHA, and trigger handoff. ----------------------------
-    // `?? null`, nunca `?? 0`: sem citação não houve medição de similaridade, e
-    // zero é uma AFIRMAÇÃO ("o material é péssimo") que escala para humano toda
-    // resposta que não consultou a base. Ver o cabeçalho de `checkG3`.
+    // Persist the message (may serve as a draft for the human) but DO NOT
+    // dispatch via WAHA, and trigger handoff.
     const confidence = response.citations[0]?.similarity ?? null;
     if (
       checkG3({
@@ -304,9 +250,7 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
         message_id: persisted.outbound_message_id,
         invocation_kind: "bot_respond",
         // O provedor EFETIVO do binding (issue #3098) — o comentário acima já
-        // dizia que o modelo RESOLVIDO é o que vai para o provedor; o provedor
-        // dele vai junto, senão o palpite por barra carimbaria `openrouter` num
-        // id de modelo de provedor personalizado.
+        // dizia que o modelo RESOLVIDO é o que vai para o provedor;
         provider: resolvido.provider,
         model: resolvido.modelId,
         prompt_tokens: response.prompt_tokens,
@@ -377,46 +321,11 @@ export async function processMessageReceived(row: EventRow): Promise<ProcessResu
   }
 }
 
-// ---------------------------------------------------------------------------
 // O TETO DE GASTO NESTE CAMINHO — a mina desarmada
-// ---------------------------------------------------------------------------
 
 /**
  * Este guard lia `ai_budgets.is_throttled` / `is_disabled`. As duas flags
- * perderam o ÚNICO escritor quando `workers/ai-budget-checker.cron.ts` foi
- * apagado — e ele nunca teve agendador (`docker/scheduler/entrypoint.sh` não o
- * cita, não há rota em `app/api/v1/cron/`), então na prática o guard já era
- * decorativo: este caminho gastava sem teto nenhum enquanto a tela do cliente
- * dizia que havia um. Era também uma mina armada: um PR futuro que só
- * acrescentasse o agendamento ligaria negação de serviço à distância.
- *
- * ⚠️ MUDANÇA DE COMPORTAMENTO, DECLARADA: uma organização com `is_disabled`
- * posto À MÃO no banco deixa de ser barrada aqui. Nenhum escritor vivo jamais
- * ligou essa flag (hipótese: conjunto vazio, NÃO MEDIDO em instalação real). O
- * efeito equivalente hoje é `enforcement_mode = 'bloquear'` em Uso de IA ›
- * Orçamento.
- *
- * A decisão é a MESMA função pura que o engine executa (`decidirOrcamento`) e o
- * gasto vem da MESMA régua (`fn_gasto_de_ia_do_mes`, através de
- * `getBudgetStatus`). Reescrever as condições aqui criaria uma segunda decisão,
- * e a segunda decisão sempre diverge da que age.
- *
- * ⚠️ POR QUE ESTE CAMINHO TAMBÉM ABRE E FECHA OS ITENS DA CENTRAL: a condição 6
- * do gate — "ninguém é bloqueado sem ter sido avisado neste mês" — olha
- * `agent_inbox_items` kind `budget_warning`, e o único emissor era o statement
- * do engine, que NUNCA roda para uma organização deste caminho: o drain pula
- * quem não tem agente publicado nem roteador com membros
- * (`lib/agent-engine/edge/crm/drain.ts`). Sem emitir daqui, a condição 6 jamais
- * se satisfaria e o bloqueio nunca dispararia — um gate que não pode disparar é
- * pior que gate nenhum, porque a tela promete a proteção. E sem o RETRATO
- * (fechar os itens quando o gasto cai abaixo do limiar) o aviso atravessaria a
- * virada do mês aberto, e a dedupe de "já existe item aberto" impediria o aviso
- * do mês novo — travando o bloqueio para sempre.
- *
- * NUNCA LANÇA: erro de leitura de orçamento não pode calar a IA de quem paga.
- * É a mesma assimetria de `aplicarOrcamento` — errar frouxo custa dinheiro de
- * provedor e é visível na tela de Uso; errar duro mata o WhatsApp de um negócio
- * numa VPS onde não há para quem ligar.
+ * perderam o ÚNICO escritor quando `workers/ai-budget-checker.cron.ts` foi …
  */
 async function vetoPorTetoDeGasto(alvo: {
   serviceBoundary?: ServiceBoundary;
@@ -429,8 +338,7 @@ async function vetoPorTetoDeGasto(alvo: {
   let status: BudgetStatus;
   try {
     // `getBudgetStatus` degrada em vez de lançar, mas o `createAdminClient()` de
-    // dentro dele lança quando falta `SUPABASE_SERVICE_ROLE_KEY` — e ficar sem
-    // agente por env faltando de uma FEATURE seria o erro caro.
+    // dentro dele lança quando falta `SUPABASE_SERVICE_ROLE_KEY` — e ficar sem …
     status = await getBudgetStatus(orgId);
   } catch (err) {
     logger.warn("[ai-response] orçamento não pôde ser lido — a resposta SEGUE sem teto", {
@@ -461,11 +369,6 @@ async function vetoPorTetoDeGasto(alvo: {
   if (status.enforcement_mode === "off") return null;
   // "Neste mês", e não "aberto": fechar o aviso à mão não pode virar bypass
   // permanente do bloqueio — é a mesma régua da CTE `avisado_antes`.
-  //
-  // ⚠️ O relógio é o do NODE (UTC), e o da CTE é o do Postgres
-  // (`date_trunc('month', now())`). Só divergem se o banco não estiver em UTC, e
-  // só nas primeiras horas da virada do mês; o efeito de errar é avisar de novo,
-  // nunca bloquear sem aviso — o lado certo da assimetria.
   const inicioDoMes = new Date(
     Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
   ).toISOString();
@@ -492,8 +395,7 @@ async function vetoPorTetoDeGasto(alvo: {
       status.enforcement_effective_at === null ? null : new Date(status.enforcement_effective_at),
     agora: new Date(),
     // Turno de resposta ao lead. Nunca está em `PURPOSES_ISENTOS` (que cobre
-    // diagnóstico e guardrail) — nomeado para que a isenção seja uma decisão
-    // visível e não um `''` que casa por acidente no dia em que a lista mudar.
+    // diagnóstico e guardrail) — nomeado para que a isenção seja uma decisão …
     purpose: "agent_turn",
     chave: status.enforcement_env,
     limiarPct: status.alarm_threshold_pct,
@@ -532,23 +434,8 @@ async function vetoPorTetoDeGasto(alvo: {
     refKind: "ai_budget",
   });
 
-  // ── A CONVERSA VAI PARA A FILA HUMANA, IGUAL AO ENGINE ────────────────────
-  //
   // Sem isto, os dois caminhos do produto dariam respostas OPOSTAS ao mesmo
-  // veredito: o engine devolve a conversa a um humano (`performHumanHandoff`) e
-  // este descartaria a mensagem com `{status:'skipped'}` — o lead no vácuo. Pior,
-  // o `budget_exceeded` que acabou de ser aberto aqui carrega o texto de
-  // `corpoDoBloqueio`, que PROMETE fila humana; sem o handoff o próprio alerta
-  // mentiria.
-  //
-  // `triggerHandoff` é o irmão local de `performHumanHandoff` (este worker não
-  // pode importar o engine sem arrastar `pg` e o SDK para o bundle do Next) e faz
-  // o mesmo: `status='pending'`, `bot_silenced_until='infinity'`, atividade na
-  // timeline, broadcast em `org:<org>:queue` e auditoria. A razão é a MESMA
-  // constante que o engine grava.
-  //
-  // Nunca lança (contrato do orquestrador), então uma falha aqui não impede a
-  // recusa — mas ela é logada lá dentro.
+  // veredito:
   return devolverAoHumanoPorTeto(alvo, {
     source: "teto_de_gasto",
     gastoCents: status.current_month_consumed_cents,
@@ -558,8 +445,7 @@ async function vetoPorTetoDeGasto(alvo: {
 
 /**
  * O teto de IA do PLANO no caminho legado — espelho do passo (2) de
- * `aplicarOrcamento`. Ler o teto falhou → segue: o orçamento da org continua
- * aplicado logo depois, pelo chamador.
+ * `aplicarOrcamento`. Ler o teto falhou → segue:
  */
 async function vetoPorTetoDoPlano(
   admin: ReturnType<typeof createAdminClient>,
@@ -609,10 +495,7 @@ async function vetoPorTetoDoPlano(
 
 /**
  * A saída comum dos dois tetos: a conversa vai para a FILA HUMANA, igual ao
- * engine. Sem isto, os dois caminhos dariam respostas OPOSTAS ao mesmo
- * veredito — e o alerta aberto, que promete fila humana, mentiria.
- * `triggerHandoff` é o irmão local de `performHumanHandoff` (este worker não
- * pode importar o engine) e nunca lança.
+ * engine.
  */
 async function devolverAoHumanoPorTeto(
   alvo: { serviceBoundary?: ServiceBoundary; orgId: string; conversationId: string; leadId: string | null },
@@ -639,15 +522,7 @@ async function devolverAoHumanoPorTeto(
 
 /**
  * Abre o item na Central, deduplicado por episódio ABERTO — mesmo predicado das
- * CTEs de `SQL_ORCAMENTO`. O `select` e o `insert` continuam sendo duas idas:
- * dois drains simultâneos ainda passam pela busca juntos, mas agora o índice
- * único parcial `agent_inbox_budget_aberto_unico` (migration 0540) sustenta o
- * predicado no banco — quem chega segundo recebe `23505`, que o insert abaixo
- * trata como "já havia item" (loga e segue). Item repetido é ruído; item
- * ausente seria a IA parando sem nada na tela explicando.
- *
- * `ref_kind`/`ref_id` existem para que alguém possa FECHAR o item depois — o
- * PATCH de `/api/v1/ai/budget` e o retrato abaixo dependem deles.
+ * CTEs de `SQL_ORCAMENTO`.
  */
 async function abrirItemDeOrcamento(
   admin: ReturnType<typeof createAdminClient>,
@@ -683,8 +558,7 @@ async function abrirItemDeOrcamento(
   });
   if (error) {
     // `23505` = o índice único parcial da 0540 recusou a segunda linha: o item
-    // JÁ estava aberto (outro processo chegou primeiro). É desfecho normal, não
-    // falha — o log separa os dois para não caçar fantasma.
+    // JÁ estava aberto (outro processo chegou primeiro).
     const jaEstavaAberto = error.code === "23505";
     logger.warn(
       jaEstavaAberto
@@ -720,10 +594,8 @@ async function retratarItensDeOrcamento(
   }
 }
 
-// ---------------------------------------------------------------------------
 // 1. buildContext + 2. checkGuards (combined — guards inspect data we already
-//    have to fetch for context, so they share the same query set).
-// ---------------------------------------------------------------------------
+// have to fetch for context, so they share the same query set).
 
 interface BuildContextInput {
   organizationId: string;
@@ -735,33 +607,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   const admin = createAdminClient();
 
   // A PRIMEIRA consulta, de propósito: toda organização com agente publicado
-  // emite `message.received` por mensagem, e este worker não tem o que fazer
-  // nela sem candidato legado — sai aqui com uma ida ao banco em vez de quatro.
-  // Quem tem candidato segue a ordem de sempre (guardas → aviso de legado →
-  // triagem G1/G4).
-  //
-  // `is_active` sozinho NÃO é "quem atende", e tratá-lo como se fosse era o
-  // buraco: pausar um `mcp_agent` limpava `published_version_id` e deixava
-  // `is_active` de pé, então este SELECT continuava trazendo o agente que o dono
-  // acabara de pausar — e a trava `engine_owns_reply` logo abaixo, que é
-  // ORG-WIDE, deixava de valer exatamente quando o último publicado era pausado.
-  // (Hoje pausar grava só `paused_at` e a versão segue publicada; a régua lê a
-  // pausa, e não depende de qual das duas formas a pausa tem.)
-  // Resultado medido em produção: pausar o agente o fazia VOLTAR a responder,
-  // com o `system_prompt` do cadastro no lugar do da versão publicada.
-  //
-  // A régua agora é a mesma que a tela usa (`lib/ai/agents/no-ar.ts`).
-  //
-  // ⚠️ Quem PROTEGE é a régua, não o `.is("archived_at", null)` abaixo — medido
-  // por sabotagem: apagar o filtro deixa os 4 casos de
-  // `tests/unit/agente-pausado-nao-atende.test.ts` verdes, porque
-  // `estadoDoAgente` já devolve "arquivado". O filtro fica por ser mais barato
-  // não trazer do banco o que vai ser descartado; não confie nele como guarda.
-  // Sem `.limit(1)`: o primeiro da ordem pode ser justamente o que a régua
-  // recusa, e cortar antes de filtrar faria um `mcp_agent` pausado — que é
-  // `is_default` na instalação que o onboarding cria — esconder o `rag_bot`
-  // legítimo logo abaixo dele. A ordem (`is_default`, depois `created_at`) é a
-  // de sempre; o que muda é que ela agora escolhe entre os ELEGÍVEIS.
+  // emite `message.received` por mensagem, e este worker não tem o que fazer …
   const { data: candidatos } = await admin
     .from("ai_agents")
     .select(
@@ -820,28 +666,16 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   if (c.contacts.is_personal === true) return skip("contact_personal");
   if (c.contacts.force_human) return skip("force_human");
   // A marca PERMANENTE (issue 2379): devolução manual ou automática não a
-  // desfaz, então este guard é a última linha que impede o worker legado de
-  // responder um contato trancado — mesmo que `force_human` chegue limpo.
+  // desfaz, então este guard é a última linha que impede o worker legado de …
   if (c.contacts.ai_opt_out) return skip("ai_opt_out");
   // G3-02 — assignee de 1ª classe: humano atendendo (kind='user') veta o bot
   // deterministicamente, mesma família de guard de force_human/bot_silenced_until.
-  //
-  // #3967: exceto no modo "IA com o dono", ligado POR CONVERSA em
-  // `conversations.metadata.ai_com_dono`. A regra é `donoHumanoVetaIA` — a MESMA
-  // que o gate puro usa —, e não uma comparação local: duas cópias divergiriam
-  // na primeira vez que alguém acrescentasse um caso, e o caso aqui é que o modo
-  // vale só com dono humano de verdade e não fura nenhuma outra trava.
   if (donoHumanoVetaIA({ assigneeKind: c.assignee_kind, iaComDono: lerModoIaComDono(c.metadata) })) {
     return skip("assigned_to_human");
   }
 
   // GATE DE ELEGIBILIDADE (opt-in por canal — `metadata.ai_gate = 'allowlist'`).
-  // Este worker é o caminho PRÉ-ENGINE: responde as orgs sem versão de agente
-  // publicada. Ele TAMBÉM tem de respeitar o gate — senão liga-se
-  // `ai_gate='allowlist'` num canal, o log não reclama, e a IA segue
-  // respondendo todo mundo por aqui (a "falha-em-verde" que a doutrina condena).
-  // Mesma regra pura que o drain e o turno do agent-engine. Canal 'open' (o
-  // default) → `permite:true`, nada muda. Fail-closed: erro de leitura → skip.
+  // Este worker é o caminho PRÉ-ENGINE:
   try {
     const elegib = await decidirElegibilidadeDaConversaViaSupabase(admin, {
       organizationId: input.organizationId,
@@ -865,22 +699,6 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
     if (age > WINDOW_24H_MS) return skip("window_24h_expired");
   }
   // Post-handoff silence (IA-06).
-  //
-  // A regra vem de `lib/inbox/comando-da-conversa.ts` — a MESMA que move a tela —
-  // e não de uma comparação local, porque a cópia local que estava aqui discordava
-  // dela em produção. Ela era:
-  //
-  //     new Date(c.bot_silenced_until).getTime() > Date.now()
-  //
-  // e o valor que o produto grava para escalação permanente é `'infinity'`, cujo
-  // `new Date(...).getTime()` é `NaN`. Toda comparação com `NaN` é falsa, então a
-  // guarda nunca disparava: a tela mostrava "automático parado" e este worker
-  // seguia respondendo por cima de uma conversa que a IA havia entregado a um
-  // humano (medido na VPS em 2026-08-30, handoff por `low_sentiment`).
-  //
-  // `silencioVigente` também falha FECHADO em data ilegível, que é a direção certa:
-  // dizer "o automático está ativo" sobre um dado que não se sabe ler é a frase
-  // tranquilizadora que a doutrina proíbe.
   if (silencioVigente(c.bot_silenced_until, new Date()).vigente) {
     return skip("silenced_post_handoff");
   }
@@ -910,26 +728,6 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   }
 
   // O ENGINE É O DONO DA RESPOSTA QUANDO HÁ VERSÃO PUBLICADA (issue #129).
-  //
-  // `lib/waha/ingest.ts` emite, para cada inbound, `ai_agent.dispatch_requested`
-  // (drenado pelo agent-engine) E `message.received` (drenado por este worker),
-  // incondicionalmente — e até aqui não havia trava nenhuma entre os dois. Numa
-  // instalação padrão os dois agiam na MESMA mensagem: o engine respondia de
-  // verdade, e este worker chamava o LLM (custo real, cobrado duas vezes) e
-  // inseria uma outbound `sending` que nunca saía, porque
-  // `message.send_requested` nunca teve consumidor.
-  //
-  // O critério é o MESMO que o engine usa para se considerar dono
-  // (`lib/agent-engine/agent/agent-config.ts`: join em `published_version_id`,
-  // não arquivado). Usar o mesmo predicado é o que garante que não existe buraco
-  // entre os dois: ou o engine responde, ou este worker responde — nunca
-  // nenhum, nunca os dois.
-  //
-  // Quem NÃO publicou versão nenhuma continua caindo aqui, como antes: sem
-  // `published_version_id` o engine não seleciona agente e não age. Por isso a
-  // trava não pode ser "existe engine rodando" — essa pergunta não é
-  // respondível daqui, e errá-la significaria silenciar a IA de quem depende
-  // deste caminho.
   const { data: publicado } = await admin
     .from("ai_agents")
     .select("id")
@@ -941,15 +739,9 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
   if (publicado) return skip("engine_owns_reply");
 
   // Base de conhecimento ausente NÃO cala mais o bot.
-  //
-  // Este `skip` derrubava a resposta inteira — a organização sem material
-  // configurado simplesmente não recebia atendimento automático, e o motivo
-  // (`kb_version_missing`) só existia no log do worker. Responder sem material é
-  // pior que responder com; não responder é pior que os dois.
 
   // O teto de gasto NÃO mora aqui. Ele é aplicado em `processMessageReceived`,
-  // DEPOIS da triagem determinística (G1/G4) — ver o comentário no call site.
-  // Aqui ele barrava um pedido explícito de humano.
+  // DEPOIS da triagem determinística (G1/G4) — ver o comentário no call site. …
 
   // Recent messages (chronological, last RECENT_MESSAGES_LIMIT)
   const { data: recents } = await admin
@@ -987,11 +779,7 @@ async function buildContext(input: BuildContextInput): Promise<GuardDecision> {
         paused_at: agent.paused_at,
         id: agent.id,
         // Sem `|| DEFAULT_BOT_MODEL` (issue #2377): aquele OU injetava um
-        // Claude da Anthropic num agente sem modelo — para uma empresa em
-        // OpenAI — no caminho que responde sozinho. `ai_agents.model` é NOT
-        // NULL com default no banco e a API exige min(1); vindo vazio mesmo assim,
-        // o resolvedor PULA com motivo no log (este ponto não pede queda para o
-        // par da organização).
+        // Claude da Anthropic num agente sem modelo — para uma empresa em …
         model: agent.model,
         system_prompt: agent.system_prompt,
         config: (agent.config as Record<string, unknown>) ?? {},
@@ -1015,8 +803,7 @@ function skip(reason: SkipDecision["reason"], detail?: string): SkipDecision {
 
 /**
  * Best-effort lookup of the most recent lead linked to a contact, used by
- * the handoff orchestrator for stage gating (G4) + timeline activity. Returns
- * null on missing/error — handoff itself never depends on a lead.
+ * the handoff orchestrator for stage gating (G4) + timeline activity.
  */
 async function resolveLeadId(organizationId: string, contactId: string): Promise<string | null> {
   try {
@@ -1050,10 +837,7 @@ interface RetrieveInput {
 
 /**
  * Este caminho só roda em organização SEM agente publicado (o engine é dono da
- * resposta quando há um). Como não há versão publicada, não há
- * `knowledge_source_ids` para ler: aqui o escopo é a organização inteira, que é
- * o comportamento que este worker sempre teve — antes por acidente (a KB do
- * agente default), agora por escrito.
+ * resposta quando há um).
  */
 async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   const admin = createAdminClient();
@@ -1136,13 +920,9 @@ async function retrieveContext(input: RetrieveInput): Promise<RagHit[]> {
   }));
 }
 
-// ---------------------------------------------------------------------------
 // 3. invokeBot
-// ---------------------------------------------------------------------------
 
 // `model` chega resolvido de fora (ver o guard em processMessageReceived):
-// `ctx.agent.model` continua sendo a STRING canônica, porque é ela que vai para
-// o custo e para a auditoria em ai_invocations; o que executa é o provider.
 async function invokeBot(ctx: BotContext, model: LanguageModel): Promise<BotResponse> {
   const renderedSystem = renderSystemPrompt(ctx.agent.system_prompt, ctx);
   const cfg = gatewayConfig();
@@ -1198,9 +978,7 @@ async function invokeBot(ctx: BotContext, model: LanguageModel): Promise<BotResp
   };
 }
 
-// ---------------------------------------------------------------------------
 // 4. postProcess — minimal at wave 1; sentiment/handoff stubs land in S-06.02/03
-// ---------------------------------------------------------------------------
 
 function postProcess(text: string): { text: string; flags: string[] } {
   const trimmed = text.trim();
@@ -1209,9 +987,7 @@ function postProcess(text: string): { text: string; flags: string[] } {
   return { text: capped, flags: [] };
 }
 
-// ---------------------------------------------------------------------------
 // 5. persistAndDispatch
-// ---------------------------------------------------------------------------
 
 interface PersistOptions {
   /** When true, do NOT emit `message.send_requested` (G3 handoff path). */
@@ -1262,11 +1038,7 @@ async function persistAndDispatch(
   }
 
   // Note: the trigger `trg_messages_emit_event` already emits a `message.sending`
-  // event on insert. The plan requires `message.send_requested` as a distinct
-  // signal for the WAHA dispatch worker — emit it explicitly so that worker
-  // (S-06.x in EPIC-03 land) doesn't have to disambiguate trigger events.
-  // EXCEPTION (S-06.03 wave 3): when handoff was triggered (G3 low confidence),
-  // we persist the bot's draft for the human to reuse but MUST NOT dispatch.
+  // event on insert.
   if (!options.skipDispatch) {
     const { error: emitErr } = await admin.rpc(
       "emit_event" as never,

@@ -1,4 +1,5 @@
-/** Estados fictícios das histórias; nunca chama IA, WAHA ou serviço externo.
+/**
+ * Estados fictícios das histórias; nunca chama IA, WAHA ou serviço externo.
  * Requer a base do curso já preparada e workers parados. Só altera IDs próprios.
  */
 import { readFileSync } from "node:fs";
@@ -101,9 +102,9 @@ export function horarioDaHistoria(remarcado = false) {
 
 type IntervaloDaBancada = { starts_at: string; ends_at: string };
 
-/** Só organiza compromissos fictícios da bancada, sem alterar a agenda alheia.
- * Conserva o dia escolhido pelo roteiro; lotação desse dia pede revisão da
- * bancada, em vez de mudar silenciosamente a data da história.
+/**
+ * Só organiza compromissos fictícios da bancada, sem alterar a agenda alheia.
+ * Conserva o dia escolhido pelo roteiro;
  */
 export function horarioLivreDaBancada(
   preferido: string,
@@ -466,8 +467,7 @@ export async function semearCena(
     }
     inicioCompromisso = comeca;
     // O piloto real permanece intacto. Quando presente, a foto lê seu compromisso original.
-    // A reconstituição ES usa o ID próprio: não traduz nem altera o registro
-    // observado do piloto PT, que continua sendo a evidência original.
+    // A reconstituição ES usa o ID próprio:
     const piloto =
       historia.id === "clinicas-primeira-consulta" && idiomaDaCaptura() === "pt-BR"
         ? (exigir(

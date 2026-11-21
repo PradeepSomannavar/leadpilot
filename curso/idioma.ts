@@ -37,7 +37,8 @@ export function textoDoAlvo(texto: string, regex = false): string {
     : inicio + traduzido.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + fim;
 }
 
-/** Um trecho de mensagem identifica o texto completo conhecido da semente.
+/**
+ * Um trecho de mensagem identifica o texto completo conhecido da semente.
  * Sem correspondência única não inventa prefixo: o alvo falha para revisão.
  */
 function trechoDaDemonstracao(texto: string): string {

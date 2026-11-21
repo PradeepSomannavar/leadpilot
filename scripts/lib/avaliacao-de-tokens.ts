@@ -1,19 +1,6 @@
 /**
  * AS AVALIAÇÕES QUE AINDA SEGURAM TRÊS ESCOLHAS DAS FRENTES DE TOKENS — a parte
- * PURA: braços, o que se mede em cada execução, o veredito e o custo previsto.
- * Sem rede e sem banco; quem fala com o mundo é `scripts/avaliar-tokens.ts`.
- * Procedimento, corpus e critérios: docs/runbooks/avaliacoes-de-tokens.md.
- *
- *   C  — LLM_TOOL_SCHEMA_SEM_PADRAO: sem o `pattern` que repete o `format`, o
- *        modelo continua chamando as ferramentas com argumentos válidos?
- *   F5 — LEAD_CONTEXT_HISTORY_FORMAT=linhas: o histórico em linhas preserva quem
- *        disse o quê, o raciocínio de horário e o remetente de grupo?
- *   G  — o fechamento do turno no modelo econômico perde mais que o próprio
- *        modelo do agente perde de uma execução para outra (controle A/A)?
- *
- * Todo erro de classificação cai do lado de NÃO virar o padrão: chamada sem
- * esquema de referência não conta como válida, braço que não provou ser o braço
- * derruba a execução, e amostra abaixo do mínimo é INCONCLUSIVO, nunca aprova.
+ * PURA:
  */
 import { createHash } from "node:crypto";
 
@@ -98,8 +85,7 @@ export interface EsquemaDeReferencia {
 
 /**
  * A régua é o ZOD da ferramenta — a mesma validação que o servidor aplica —, e
- * não o JSON Schema que foi ao fio: no braço `on` o fio não tem mais o `pattern`,
- * e medir pelo fio aprovaria justamente o que se quer pegar.
+ * não o JSON Schema que foi ao fio:
  */
 export function validarChamada(
   nome: string,
@@ -145,8 +131,7 @@ export function nosComPadraoEFormato(esquema: unknown): number {
 
 /**
  * O braço C se prova pelo fio, não pelo rótulo: `off` manda ao menos um nó com
- * `pattern` e `format` (o agente tem ferramenta com uuid/data/e-mail), `on` não
- * manda nenhum. Devolve o problema, ou `null` quando o fio bate com o braço.
+ * `pattern` e `format` (o agente tem ferramenta com uuid/data/e-mail), `on` não …
  */
 export function provaDoBraco(e: Pick<Execucao, "avaliacao" | "braco" | "chamadas">): string | null {
   if (e.avaliacao !== "C") return null;
@@ -222,12 +207,7 @@ export interface Veredito {
 
 /**
  * Os critérios do desenho C, operacionalizados — a OPERACIONALIZAÇÃO é PROPOSTA:
- * o desenho diz "passa se nenhum indicador sair da banda off×off". Cada execução
- * `k` de um braço vira um valor por indicador, somado sobre as conversas; a banda
- * é [mín, máx] dos `k` do `off`. Indicador em que menor é melhor (inválidas,
- * inexistentes, aterro, passos e vetos por turno) reprova quando a MÉDIA dos `k`
- * do `on` passa do máximo do `off`; a sequência de ferramentas reprova quando a
- * concordância off×on fica abaixo da menor concordância entre execuções do `off`.
+ * o desenho diz "passa se nenhum indicador sair da banda off×off".
  */
 export const CRITERIOS_C = {
   /** Chamadas a ferramenta com campo de formato, por braço, antes de qualquer veredito (PROPOSTA). */
@@ -368,12 +348,7 @@ export function promptDoJuiz(transcricao: string, a: string, b: string): string 
 
 /**
  * O formato pede UMA palavra (4 tokens no Sonnet 4.6), mas os modelos que
- * raciocinam gastam o raciocínio no MESMO teto de saída. Medido em 03/11 nas
- * entradas do piloto, com teto folgado: Sonnet 5 de 539 a 640 tokens por voto
- * (6 votos), gpt-5.6-luna de 199 a 523 (3); no piloto, com 1024, um voto do
- * Sonnet 5 levou 879 e outro bateu os 1024 e saiu `invalido` (pelo custo). O
- * teto é 4× o voto que cortou: a resposta cabe com folga, e um raciocínio
- * desembestado custa no máximo US$ 0,04 por voto no Sonnet 5.
+ * raciocinam gastam o raciocínio no MESMO teto de saída.
  */
 export const TETO_DE_SAIDA_DO_JUIZ = 4096;
 
@@ -392,9 +367,7 @@ export function lerVoto(texto: string, jsonFoiA: boolean): VotoDoJuiz {
 
 /**
  * O juízo de UMA resposta: o voto pela régua de `lerVoto`, o texto cru e, quando
- * o voto é `invalido`, o porquê. Sem o texto, um `invalido` não se distingue de
- * um juiz que respondeu outra coisa — no piloto de 03/11 um voto do Sonnet 5 saiu
- * `invalido` gastando o teto de saída inteiro, e não havia como conferir.
+ * o voto é `invalido`, o porquê.
  */
 export function juizoDaResposta(
   r: { text: string; finishReason: string; outputTokens: number | undefined },
@@ -410,8 +383,7 @@ export function juizoDaResposta(
 
 /**
  * Os critérios do desenho F5 (knob, frente F): sequência de ferramentas igual em
- * ≥95%; taxa de vetos não maior; juiz par a par não-inferior; as sondas sem
- * regressão. O δ do juiz e o mínimo de pares são PROPOSTA (o desenho não os fixa).
+ * ≥95%; taxa de vetos não maior; juiz par a par não-inferior;
  */
 export const CRITERIOS_F5 = { sequenciaIgual: 0.95, deltaDoJuiz: 0.1, minimoDePares: 60 };
 
@@ -501,9 +473,7 @@ export function vereditoF5(
 
 /**
  * Os critérios e mínimos do desenho G (`como_medir_depois`), só nas métricas que
- * o roteiro offline mede (sem juiz LLM: fatos perdidos, contradições e próxima
- * ação ficam de fora, e o veredito diz isso). Os δ são os PROPOSTOS no desenho,
- * à espera da aprovação do dono.
+ * o roteiro offline mede (sem juiz LLM:
  */
 export const CRITERIOS_G = {
   promessas: -0.03,
@@ -569,8 +539,7 @@ export function idNaOpenRouter(provedor: string, modelo: string): string {
 
 /**
  * O preço de um modelo na resposta de GET https://openrouter.ai/api/v1/models.
- * A gravação é a de 1 hora quando existe: é o TTL que o motor pede aos Claude
- * (frente E). Sem preço publicado o custo não é zero: lança.
+ * A gravação é a de 1 hora quando existe:
  */
 export function precoDaOpenRouter(catalogo: unknown, id: string): Preco {
   const dados = (catalogo as { data?: Array<{ id: string; pricing?: Record<string, unknown> }> }).data ?? [];
@@ -618,8 +587,7 @@ export interface ChamadaPrevista {
 
 /**
  * O custo de um lote rodado em sequência. Com cache, o 1º pedido de cada prefixo
- * grava e os seguintes leem (o lote anda mais rápido que o TTL); sem cache, tudo
- * a preço cheio. `fator` converte a contagem o200k para o tokenizador do modelo.
+ * grava e os seguintes leem (o lote anda mais rápido que o TTL);
  */
 export function custoDoLote(chamadas: readonly ChamadaPrevista[], p: Preco, cache: boolean, fator = 1): number {
   const vistos = new Set<string>();
@@ -638,19 +606,11 @@ export function custoDoLote(chamadas: readonly ChamadaPrevista[], p: Preco, cach
   return usd;
 }
 
-/**
- * O que NÃO se conta no corpus, MEDIDO em produção (fonte ao lado de cada um).
- * O resto — ferramentas de cada braço, prompt de cada agente e abertura de cada
- * conversa em cada formato — é contado com o200k sobre o pedido real.
- */
+/** O que NÃO se conta no corpus, MEDIDO em produção (fonte ao lado de cada um). */
 export const MEDIDO = {
   /**
    * O `system` do motor fora o prompt do agente. B: o passo da Nina no luna mede
-   * 21,6 mil tokens o200k; C: as ferramentas dela, 14.056; F: o histórico, ~1.500;
-   * e ~800 da moldura da abertura (contada aqui à parte, conversa por conversa).
-   * Sobra o system INTEIRO da Nina — com o prompt dela dentro. O plano soma ainda
-   * o prompt de cada agente de avaliação: conta o prompt duas vezes, de propósito
-   * (erra para cima).
+   * 21,6 mil tokens o200k; C: as ferramentas dela, 14.056; F:
    */
   sistemaDoMotor: 21_600 - 14_056 - 1_500 - 800,
   /** E: o mesmo turno da Nina no Sonnet 5 mede ~28,7 mil por passo contra 21,6 mil no luna. */

@@ -1,28 +1,4 @@
-/**
- * Semente do módulo "Cobrança (Admin)" (/admin/cobranca).
- *
- * A tela só existe com a cobrança do revendedor ligada NA INSTALAÇÃO
- * (`MODULO_COBRANCA` em platform_config), e a base volta ao estado de fábrica
- * antes de cada lição — então ligamos aqui, junto com o que a aba Conexão
- * grava (`app/api/v1/admin/cobranca/conexao/route.ts`): COBRANCA_PROVEDOR em
- * claro, a chave secreta e o segredo do aviso CIFRADOS com a AI_CRED_AES_KEY do
- * app. A chave é `sk_test_…`: a tela mostra MODO DE TESTE e a faixa amarela.
- *
- * Planos: os três de "Plano e cobrança" (mesmos ids e valores, para os dois
- * módulos verem o mesmo catálogo em qualquer ordem), com o Essencial marcado
- * para o cadastro, e um plano negociado que só o dono atribui. Cinco empresas
- * de exemplo, uma por situação da aba Clientes (em dia, em atraso com link de
- * pagamento, teste grátis, troca de plano agendada, cobrança dupla). Nenhuma
- * tem Helena, Ana ou Carlos como membro; `created_by` nulo de propósito: o
- * gatilho `fn_trial_na_criacao_da_org` só age em org com criador.
- *
- * A assinatura da Clínica Bem Viver (deixada por "Plano e cobrança", que a
- * recria a cada lição) sai daqui: senão a lista de Clientes mudaria conforme a
- * ordem em que os módulos foram fotografados.
- *
- * Nenhum provedor é chamado: os ids da Stripe são de mentira e as lições não
- * clicam em "Testar e conectar", "Salvar plano" nem "Salvar régua".
- */
+/** Semente do módulo "Cobrança (Admin)" (/admin/cobranca). */
 import { createCipheriv, randomBytes } from "node:crypto";
 
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";

@@ -1,8 +1,6 @@
 /**
  * O NÚCLEO de `scripts/ops-count-prefix.ts` — puro: sem banco, sem
- * `process.exit`. Recebe os blocos do sistema e as ferramentas candidatas e
- * devolve, por item, caracteres e tokens o200k. Só NOMES e NÚMEROS saem daqui:
- * o texto dos blocos (prompt, memória da organização) nunca é impresso.
+ * `process.exit`.
  */
 import type { ToolSet } from "ai";
 import { countTokens } from "gpt-tokenizer";
@@ -11,10 +9,7 @@ import { serializeStablePrefix } from "@/lib/agent-engine/edge/llm/stable-prefix
 
 /**
  * Ferramentas que entram no turno só sob canal, opção, módulo ou estado do
- * turno — a lista de candidatas as mostra, mas o turno pode não as enviar.
- * ponytail: lista à mão, e a diferença contra `chars_ferramentas` da produção
- * denuncia quando ela envelhecer; a exatidão é da frente que reescrever as
- * regras de inclusão do turno (inbound-turn.ts).
+ * turno — a lista de candidatas as mostra, mas o turno pode não as enviar. …
  */
 export const FERRAMENTAS_CONDICIONAIS: ReadonlySet<string> = new Set([
   "send_template",

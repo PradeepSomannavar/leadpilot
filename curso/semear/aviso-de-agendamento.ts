@@ -1,17 +1,4 @@
-/**
- * Semente do módulo "Aviso de agendamento" (/app/agenda/avisos): o aviso já
- * configurado e ligado — saindo pela "Recepção Bem Viver" para o celular da
- * Helena — e os últimos avisos de dois dias, com um de cada tipo de linha que a
- * tela sabe mostrar (novo, remarcado, cancelado, resumo do dia, um que não saiu
- * e um que caiu na madrugada e entrou no resumo).
- *
- * O aviso de CASO volta ao estado de fábrica (sem número): é ele que decide se a
- * chave "Usar o mesmo número do aviso de caso" aparece livre ou travada, e uma
- * sobra de outro módulo mudaria a tela debaixo das lições.
- *
- * Idempotente: a configuração é por upsert (uma linha por organização) e as
- * entregas são apagadas e recriadas pelos ids fixos desta semente.
- */
+/** Semente do módulo "Aviso de agendamento" (/app/agenda/avisos): */
 import { type Contexto, semErro } from "../semear-demonstracao";
 
 const entregaId = (n: number) => `be7a0000-0000-4000-8000-${String(n).padStart(12, "0")}`;

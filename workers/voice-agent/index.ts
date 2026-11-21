@@ -1,46 +1,4 @@
-/**
- * workers/voice-agent/index.ts
- *
- * Processo persistente (mesmo padrão dos outros workers/ — roda no
- * Dockerfile.voice-agent via tsx, um processo, sem HTTP exposto pra fora).
- *
- * TODA mídia (entrada e saída) vai por AudioSocket (TCP puro,
- * audioSocketBridge.ts), não por RTP/externalMedia/bridge ARI. Motivo:
- * testado ao vivo (28/08) que bridge de mixing do Asterisk nunca relay
- * áudio injetado por um canal externalMedia de volta pro outro membro — só
- * silêncio. Limitação conhecida do chan_rtp/externalMedia pra esse padrão
- * de uso, não bug nosso.
- *
- * Grava em `voice_calls` (provider='sip'), não numa tabela própria —
- * unificada com a chamada de voz por WhatsApp (WaCalls, #628/#697) na
- * migration 0348, porque duas tabelas de chamada que não conversam era o
- * primeiro problema que a triagem do PR #677 apontou. O vocabulário de
- * `status` (starting/ringing/connected/ended) é do binário WaCalls
- * upstream — reaproveitado aqui, não estendido; granularidade extra
- * (no_answer/busy/failed/canceled) vai em `end_reason`, livre de propósito.
- *
- * Dois fluxos:
- *  - SAÍDA (POST /api/v1/calls): originateCall já entrega direto pro
- *    dialplan [voice-agent-out] (context/extension no create, não app) —
- *    esse canal NUNCA passa pela Stasis app deste worker.
- *  - ENTRADA (from-trunk): entra na Stasis só de PASSAGEM — o suficiente
- *    pra resolver org/agente pelo número discado e criar a linha em
- *    voice_calls — e devolve o controle pro dialplan (continueDialplan) rumo
- *    ao [from-trunk-audiosocket], que chama AudioSocket() igual à saída.
- *
- * Os dois fluxos convergem no mesmo lugar: startAudioSocketServer() aceita
- * a conexão TCP, lê o frame de UUID, acha a linha em voice_calls por
- * asterisk_channel_id (== o UUID, de propósito) e sobe UMA
- * AudioSocketCallBridge — não importa se a chamada é de entrada ou saída.
- *
- * O `event_log` ganhou UM tipo nesta fatia (#4365): `voice_call.missed`, quando
- * a RECEBIDA termina tocando sem ninguém atender — ver
- * `lib/voip/evento-de-ligacao-perdida.ts`. É o único fato daqui com consumidor
- * real (o motor de automação); `call.ended`/`call.answered` continuam sem
- * publicação porque nenhum handler em `lib/event-log/register-handlers.ts` os
- * consome — ver nota na migration 0347. Sumarização/sentimento pós-chamada
- * seguem fora do escopo deste esqueleto.
- */
+/** workers/voice-agent/index.ts */
 
 import net from "node:net";
 import { randomUUID } from "node:crypto";
@@ -79,8 +37,7 @@ const AUDIOSOCKET_PORT = parseInt(process.env.AUDIOSOCKET_PORT ?? "9092", 10);
 
 /**
  * Exportada para o teste do fio (`fio-recusa-bloqueado.test.ts`) provar que
- * este caminho USA `deveRecusarChamada` — função pura órfã não conta como
- * implementação.
+ * este caminho USA `deveRecusarChamada` — função pura órfã não conta como …
  */
 export async function handleStasisStart(event: AriEvent) {
   const channel = event.channel;
@@ -98,10 +55,7 @@ export async function handleStasisStart(event: AriEvent) {
   const callerNumber = channel.caller?.number ?? "unknown";
 
   // Identificador de ligações: acha (ou cria) o contato pelo número de quem
-  // liga, com o bloqueio lido na mesma consulta. Não bloqueia a chamada se
-  // falhar — o pior caso é a tela mostrar só o número, igual antes desta
-  // função existir. Fail-open: erro de leitura loga e segue,
-  // nunca recusa no escuro.
+  // liga, com o bloqueio lido na mesma consulta.
   let contatoDeQuemLiga: ContatoDaChamada | null = null;
   try {
     contatoDeQuemLiga = await resolveOrCreateCallerContact(
@@ -115,11 +69,7 @@ export async function handleStasisStart(event: AriEvent) {
   const callerContactId = contatoDeQuemLiga?.id ?? null;
 
   // BLOQUEADO NA LIGAÇÃO É RECUSADO: depois do contato resolvido,
-  // antes do insert, antes do dialplan e antes da IA. Grava a linha já
-  // encerrada (rastreável no histórico como Cancelada) e
-  // desliga — sem negócio, sem IA, sem tocar, sem alerta.
-  // SABOTAGEM DO FIO: remover a chamada a `deveRecusarChamada` abaixo (manter
-  // a função pura existindo mas sem uso) = teste do fio vermelho.
+  // antes do insert, antes do dialplan e antes da IA.
   if (deveRecusarChamada(contatoDeQuemLiga?.is_blocked)) {
     const agora = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
@@ -145,12 +95,7 @@ export async function handleStasisStart(event: AriEvent) {
   }
 
   // PESSOAL NA LIGAÇÃO É RECUSADO COMO BLOQUEADO (spec 21, etapa 14 —
-  // critério 11): depois do contato resolvido, antes do insert, antes do
-  // dialplan e antes da IA. Grava a linha já encerrada (ESCONDIDA do
-  // histórico, como a mensagem — volta ao desmarcar) e desliga — sem negócio,
-  // sem IA, sem tocar, sem alerta. `end_reason` próprio, nunca o de bloqueio.
-  // SABOTAGEM DO FIO: remover a chamada a `deveRecusarChamadaPessoal` abaixo
-  // (manter a função pura existindo mas sem uso) = teste do fio vermelho.
+  // critério 11):
   if (deveRecusarChamadaPessoal(contatoDeQuemLiga?.is_personal)) {
     const agora = new Date().toISOString();
     const { error: refuseError } = await supabaseAdmin.from("voice_calls").insert({
@@ -176,17 +121,7 @@ export async function handleStasisStart(event: AriEvent) {
   }
 
   // channel.id é o identificador NATIVO do canal no Asterisk (formato
-  // "<epoch>.<sequencia>", ex.: "1789081888.0") — válido pras chamadas REST
-  // do ARI (hangup/setChannelVariable/continueDialplan), mas NAO é um UUID:
-  // app_audiosocket.c rejeita com "Failed to parse UUID" se receber isto
-  // (visto ao vivo, toda chamada de entrada). Na SAÍDA isso nunca aparece
-  // porque lá QUEM escolhe channel.id somos nós (route.ts gera o UUID e
-  // passa em `channelId` pro ARI no originate) — na ENTRADA o Asterisk já
-  // criou o canal, com o id dele, antes deste código rodar. Por isso aqui
-  // se usa um UUID SEPARADO só pra correlação do AudioSocket/voice_calls;
-  // as chamadas ARI continuam endereçando o canal por channel.id. Ele é
-  // DERIVADO do channel.id, não sorteado: é assim que o ChannelDestroyed
-  // reencontra esta linha quando o AudioSocket nunca conecta (canal-de-entrada.ts).
+  // "<epoch>.<sequencia>", ex.:
   const audioSocketUuid = uuidDoAudioSocketDeEntrada(channel.id);
 
   const { data: callRow, error } = await supabaseAdmin
@@ -210,11 +145,7 @@ export async function handleStasisStart(event: AriEvent) {
     return;
   }
 
-  // A ligação é uma demanda nova, igual a uma mensagem de WhatsApp: sem isto,
-  // quem liga e não é atendido fica de fora do funil e do radar de risco (os
-  // dois trabalham sobre crm_leads, não sobre voice_calls). Idempotente por
-  // contato — reusa o mesmo mecanismo do WhatsApp (nascimento-do-lead.ts),
-  // só troca o rótulo/source de origem. Best-effort: não derruba a ligação.
+  // A ligação é uma demanda nova, igual a uma mensagem de WhatsApp:
   if (callerContactId) {
     try {
       const nascimento = await garantirLeadDaConversa(supabaseAdmin, {
@@ -233,8 +164,7 @@ export async function handleStasisStart(event: AriEvent) {
   }
 
   // audioSocketUuid é o asterisk_channel_id gravado acima — vai como UUID do
-  // AudioSocket (mesmo padrão da saída), pra handleAudioSocketConnection
-  // achar a linha certa assim que a conexão TCP chegar.
+  // AudioSocket (mesmo padrão da saída), pra handleAudioSocketConnection …
   await setChannelVariable(channel.id, "AUDIOSOCKET_UUID", audioSocketUuid);
   await continueDialplan(channel.id, "from-trunk-audiosocket", "s", 1);
 }
@@ -248,11 +178,7 @@ type RoteamentoInbound = {
 
 async function resolveInboundNumber(dialedNumber: string): Promise<RoteamentoInbound | null> {
   // Trunks de DID único mandam a extensão "s" no Request-URI em vez dos
-  // dígitos do número discado (ver extensions.conf, contexto [from-trunk] —
-  // "extension not found" antes desta função nem rodar era o sintoma).  Sem
-  // DNIS real não dá pra saber QUAL número foi discado — mas com exatamente
-  // UM número ativo cadastrado não tem ambiguidade nenhuma: só pode ser ele.
-  // Se um dia existir mais de um, isto recusa (ambíguo) em vez de adivinhar.
+  // dígitos do número discado (ver extensions.conf, contexto [from-trunk] …
   if (dialedNumber === "s") {
     const { data, error } = await supabaseAdmin
       .from("phone_numbers")
@@ -320,12 +246,8 @@ async function finalizeAudioSocketCall(uuid: string) {
     })
     .eq("id", call.callRowId);
 
-  // ─── O uso da sessão vai para `llm_calls` ───────────────────────────────
-  //
   // Sem isto a voz — o gasto mais caro por minuto do produto — não aparecia
-  // em Uso de IA. Tokens medidos pela própria OpenAI (`response.done`), duração
-  // da ligação em `latency_ms`, custo nulo por limitação declarada (tarifa de
-  // áudio fora do catálogo — ver `./uso-da-sessao.ts`). Nunca lança.
+  // em Uso de IA.
   const sessao = call.bridge.usoDaSessao();
   await registrarChamadaDeIa(
     supabaseAdmin,
@@ -367,10 +289,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
   }
 
   // Recusada pela tela enquanto tocava (`lib/voip/recusar-chamada-sip.ts`): a
-  // linha já está `ended`. Fechar o socket devolve o canal ao dialplan, que
-  // desliga (`Hangup()` em [from-trunk-audiosocket]) — sem abrir a sessão de IA,
-  // que é paga por minuto, e sem regravar a linha como `connected`.
-  // SABOTAGEM: remover este bloco = o caso "recusada" de fio-recusada-pela-tela fica vermelho.
+  // linha já está `ended`.
   if (callRow.status === "ended") {
     console.info(`[audiosocket] chamada ${callRow.id} já encerrada (${callRow.end_reason ?? "sem motivo"}) — desligando`);
     socket.end();
@@ -378,8 +297,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
   }
 
   // Organização parada (suspensa, redigida, arquivada) não atende por voz: a
-  // sessão em tempo real é o gasto mais caro por minuto do produto. Falha de
-  // leitura também encerra — sem saber o status, não se abre a sessão paga.
+  // sessão em tempo real é o gasto mais caro por minuto do produto.
   const { data: org, error: orgErr } = await supabaseAdmin
     .from("organizations")
     .select("status")
@@ -399,12 +317,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
   }
 
   // Mesmo acervo que o agente de texto (WhatsApp) já usa — reaproveita
-  // resolverAcervoDoAgente/buscarConhecimento em vez de reimplementar RAG
-  // pro canal de voz. NÃO aguardado aqui: dispara em paralelo com a abertura
-  // do WebSocket da OpenAI dentro do bridge (linha abaixo) -- antes disto
-  // rodava em série (aguardado ANTES de sequer abrir o WS), e a soma dos
-  // dois round-trips era exatamente a demora sentida antes da IA "notar" que
-  // o cliente já estava falando (ver AudioSocketCallContext.knowledgeSourceIdsPromise).
+  // resolverAcervoDoAgente/buscarConhecimento em vez de reimplementar RAG …
   const knowledgeSourceIdsPromise = resolverAcervoDoAgente(
     supabaseAdmin,
     callRow.organization_id,
@@ -415,9 +328,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
   });
 
   // O `connected` é um claim: só vale sobre linha que ainda toca. Sem o filtro
-  // de status, a recusa pela tela que chega entre a leitura acima e esta escrita
-  // era sobrescrita, e a IA atendia a ligação recusada. Antes do bridge, para a
-  // sessão paga nem abrir quando o claim perde.
+  // de status, a recusa pela tela que chega entre a leitura acima e esta escrita …
   const answeredAt = new Date().toISOString();
   const { data: atendida, error: claimErr } = await supabaseAdmin
     .from("voice_calls")
@@ -462,14 +373,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
       return { trechos: resultado.trechos };
     },
     // A AGENDA desta ligação (#4221). O bridge não conhece Supabase nem
-    // tabela: ele recebe as cinco operações prontas, ligadas ao handler de
-    // verdade da tool de texto (lib/mcp/tools/agendamento.ts) por
-    // `montarAgendaDaVoz`, com a organização e o contato DESTA linha.
-    //
-    // Duas condições, e as duas fecham: a opção "Agenda na ligação" da aba Voz
-    // (`config.agenda_na_ligacao`, desligada de fábrica) e um contato
-    // identificado — sem ele não há para quem marcar. Faltando qualquer uma,
-    // a agenda nem é oferecida: ferramenta que não existe não é declarada.
+    // tabela:
     ...(agent.agendaNaLigacao && contactIdDaChamada
       ? {
           agenda: montarAgendaDaVoz({
@@ -494,8 +398,7 @@ export async function handleAudioSocketConnection(socket: net.Socket, uuid: stri
   });
 
   // Se algum byte de áudio já chegou GRUDADO no mesmo pacote TCP do frame de
-  // UUID (TCP é stream contínuo, não datagramas), reinjeta no socket depois
-  // que o listener do bridge já está montado (constructor roda síncrono acima).
+  // UUID (TCP é stream contínuo, não datagramas), reinjeta no socket depois …
   if (leftover.length > 0) socket.emit("data", leftover);
 }
 
@@ -545,30 +448,14 @@ function assertEnv() {
 
 /**
  * Chamada de SAÍDA nunca passa pela Stasis (ver cabeçalho do arquivo) -- por
- * isso nenhum outro handler fecha o ciclo de vida dela. Sem isto, uma
- * ligação que toca e não é atendida (ou cai antes do AudioSocket conectar)
- * fica com status "ringing" pra sempre na tela, mesmo com o canal já tendo
- * sumido do Asterisk há muito tempo -- foi visto ao vivo assim.
- *
- * A RECEBIDA precisa do mesmo fechamento: ela só sai da Stasis de passagem, e
- * se o AudioSocket nunca conecta, nada mais a encerra. A linha dela não guarda
- * o channel.id nativo, e sim o UUID derivado dele -- por isso a busca é pelos
- * dois (idsDaLinhaDoCanal). Procurar só pelo channel.id deixava toda recebida
- * que caía antes da IA "tocando" para sempre (medido em 2026-11-04).
- *
- * Só mexe em linha ainda "ringing": se o AudioSocket já rodou,
- * finalizeAudioSocketCall() já marcou "ended" e este handler não deve
- * sobrescrever isso (ChannelDestroyed chega DEPOIS, no fim normal da
- * ligação, não é exclusivo de "nunca atendida").
+ * isso nenhum outro handler fecha o ciclo de vida dela.
  */
 export async function handleChannelDestroyed(event: AriEvent) {
   const channelId = event.channel?.id;
   if (!channelId) return;
 
   // As colunas vêm no `select` do UPDATE porque é este o único ponto que sabe
-  // que a recebida morreu TOCANDO: quem publica o `voice_call.missed` precisa do
-  // contato, do telefone e da organização, e uma segunda leitura abriria a
-  // janela para a linha mudar entre o fechamento e o evento.
+  // que a recebida morreu TOCANDO:
   const { data, error } = await supabaseAdmin
     .from("voice_calls")
     .update({ status: "ended", end_reason: "timeout", ended_at: new Date().toISOString() })
@@ -588,13 +475,7 @@ export async function handleChannelDestroyed(event: AriEvent) {
   );
 
   // SÓ A RECEBIDA É "PERDIDA" (#4365): quem ligou e não foi atendido é quem
-  // precisa de resposta. Uma ligação FEITA daqui que tocou e caiu não gera
-  // evento — quem discou já sabe, e disparar automação nela mandaria mensagem
-  // para um contato que nunca ligou.
-  //
-  // O filtro `status = 'ringing'` acima também é a idempotência: esta linha só
-  // casa uma vez, então o evento nasce uma vez por ligação. Atendida
-  // (`connected`) e recusada pela tela (`ended`) não casam e não publicam.
+  // precisa de resposta.
   if (data.direction !== "inbound") return;
   await publicarLigacaoPerdida(supabaseAdmin, {
     organizationId: data.organization_id as string,
@@ -620,8 +501,7 @@ function main() {
 }
 
 // O teste do fio importa `handleStasisStart` deste módulo: sem esta guarda,
-// importar já ligava o worker (TCP + ARI + assertEnv) dentro do vitest.
-// Produção não define nenhuma das três — comportamento idêntico ao de hoje.
+// importar já ligava o worker (TCP + ARI + assertEnv) dentro do vitest. …
 if (!process.env.VITEST && !process.env.VITEST_WORKER_ID && process.env.NODE_ENV !== "test") {
   main();
 }

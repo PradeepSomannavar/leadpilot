@@ -1,16 +1,6 @@
 /**
  * Semente do módulo E-mail (Admin): não cria nada. Ela só GARANTE que a
- * instalação está sem servidor de e-mail próprio gravado, que é o estado que as
- * lições fotografam (campos vazios, "Nenhum caminho de e-mail configurado").
- *
- * `platform_smtp_settings` não entra no estado de fábrica da base, e uma linha
- * preenchida faria os convites de todos os outros módulos tentarem sair por um
- * servidor que não existe. As lições nunca clicam no "Salvar" do servidor; isto
- * é a rede de segurança. Sem DELETE: o `service_role` só tem select/insert/update
- * nessa tabela, então uma linha que exista é esvaziada, nunca apagada.
- *
- * O serviço externo (RESEND_*) mora em `platform_config`, que a base já devolve
- * ao estado de fábrica antes de cada lição.
+ * instalação está sem servidor de e-mail próprio gravado, que é o estado que as …
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

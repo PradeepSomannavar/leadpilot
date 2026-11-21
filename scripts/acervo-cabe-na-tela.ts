@@ -1,23 +1,4 @@
-/**
- * O acervo de `.changes/` ainda cabe na tela da VPS?
- *
- * A seção que os fragmentos acumulados vão produzir tem o mesmo teto em bytes
- * que qualquer outra seção do CHANGELOG — o `head -c` do `agent.sh`. A
- * diferença é de QUEM é a dívida quando ela estoura: o acervo é coletivo, o 43º
- * fragmento não é mais culpado que o 1º, e o único remédio é cortar release.
- *
- * Por isso esta medição NÃO roda em `pull_request`. Ela rodava, dentro de
- * `tests/unit/changelog-cabe-na-tela-da-vps.test.ts`, e em 20/09/2026 reprovou
- * no `verify` — status check OBRIGATÓRIO — os PRs #1377 e #1363, nenhum dos
- * quais tocava `.changes/`, mandando os autores enxugarem fragmento de
- * terceiro. Aqui o vermelho é da `main`, e quem o vê é quem corta release.
- *
- * A régua é a MESMA de lá: `lib/release/cabe-na-tela.ts`. Este arquivo é casca
- * fina de I/O — `tsconfig.typecheck.json` exclui `scripts/**`, então lógica
- * aqui chegaria verde na `main` sem `tsc` nunca a ter olhado.
- *
- *   pnpm release:acervo-cabe
- */
+/** O acervo de `.changes/` ainda cabe na tela da VPS? */
 import fs from "node:fs";
 import path from "node:path";
 
@@ -29,10 +10,7 @@ const DIR_FRAGMENTOS = path.join(RAIZ, ".changes");
 
 /**
  * Fragmento malformado é erro de quem o escreveu e reprova em
- * `tests/unit/fragmentos-de-release.test.ts` — aqui ele é pulado para a saída
- * não trocar "seção grande demais" por um erro de parse que confundiria o
- * conserto. O pulo é CONTADO e impresso: medição que descarta entrada em
- * silêncio subestima o acervo e sai verde por isso.
+ * `tests/unit/fragmentos-de-release.test.ts` — aqui ele é pulado para a saída …
  */
 function lerFragmentos(): { lidos: Fragmento[]; pulados: string[] } {
   if (!fs.existsSync(DIR_FRAGMENTOS)) return { lidos: [], pulados: [] };

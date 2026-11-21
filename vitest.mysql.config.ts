@@ -2,8 +2,7 @@ import { defineConfig } from "vitest/config";
 import path from "node:path";
 
 // Suíte de integração com MySQL de verdade (tests/mysql/**). Roda SÓ via
-// `pnpm test:mysql` (job `mysql-integracao`), que sobe um MySQL 8 como serviço
-// e exporta MYSQL_TEST_*. Não faz parte do `pnpm test:unit`.
+// `pnpm test:mysql` (job `mysql-integracao`), que sobe um MySQL 8 como serviço …
 export default defineConfig({
   test: {
     environment: "node",

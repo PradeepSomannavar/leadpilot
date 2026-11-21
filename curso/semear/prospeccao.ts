@@ -1,35 +1,4 @@
-/**
- * Semente do módulo "Prospecção" (CRM › Ver tudo em CRM › Prospecção).
- *
- * Sem dado a tela é só o formulário da chave da Apify e "Sua próxima conversa
- * começa aqui" — nada ensina a escolher empresas, preparar a abordagem ou
- * acompanhar uma campanha. Por isso a clínica ganha:
- *
- *  - a chave de busca já salva (`prospecting_settings`), cifrada pela MESMA RPC
- *    que o `configure` usa (`fn_encrypt_oauth`, lib/webhooks/secrets.ts). O valor
- *    é fictício: a tela só pergunta SE existe chave, e nenhuma lição clica em
- *    "Salvar chave" ou "Buscar empresas" (os dois chamam a Apify);
- *  - uma campanha PAUSADA (escritórios de contabilidade da Vila Mariana), iniciada
- *    no modo "Só quando for abordada" e pausada antes do primeiro envio: quatro
- *    empresas "Na fila", uma desmarcada e uma sem telefone. Como nenhuma foi
- *    abordada, nenhuma tem contato, negócio ou conversa — e a semente não cria
- *    linha nenhuma em contatos, negócios ou Inbox, que são de todos os módulos;
- *  - uma busca CONCLUÍDA e ainda em preparação (escritórios de advocacia do
- *    Paraíso), com cinco empresas, uma delas desmarcada.
- *
- * Toda empresa com site já tem o veredito da auditoria gravado (`data.site`): sem
- * ele a linha fica em "A verificar" esperando o worker, que está parado. E toda
- * empresa marcada já tem a prévia guardada (`data.previa`), ancorada na chave da
- * auditoria (lib/prospecting/previa.ts) e escrita pela Bia: a busca nasce com
- * "Gerar a prévia" ligada, e sem a prévia a linha ficaria em "Gerando prévia…".
- * As prévias só cumprimentam, porque a campanha usa "Atrasar para a 2ª mensagem"
- * — o modo em que a primeira mensagem não oferece nada (estrategia-site.ts).
- *
- * Empresas, telefones, sites e e-mails são fictícios (domínios em
- * exemplo.com.br). Idempotente: apaga só as próprias campanhas (as empresas vão
- * junto, em cascata) e recria; a personalização da prospecção
- * (`organizations.settings.prospeccao`) volta a vazio, porque a lição a preenche.
- */
+/** Semente do módulo "Prospecção" (CRM › Ver tudo em CRM › Prospecção). */
 import pg from "pg";
 
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
@@ -333,8 +302,7 @@ export async function semear(c: Contexto) {
   );
 
   // ---------- personalização vazia: a lição a preenche ----------
-  // Atômico no Postgres local, como em planos-de-tarefa.ts: ler-mudar-gravar `settings`
-  // pelo client apagaria a chave que outra semente gravasse no meio.
+  // Atômico no Postgres local, como em planos-de-tarefa.ts:
   const url = process.env.SUPABASE_DB_URL;
   if (url) {
     const cli = new pg.Client({ connectionString: exigirBancoLocal(url) });

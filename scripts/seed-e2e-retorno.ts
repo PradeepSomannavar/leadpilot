@@ -1,23 +1,4 @@
-/**
- * Seed E2E do RETORNO AGENDADO (IA 360 · wave 2).
- *
- * ⚠️ O AGENDAMENTO NÃO É INSERT À MÃO. O script chama a CAPACIDADE REAL
- * (`crm_schedule_followup`, o handler que o agente configurado na tela executa),
- * com um contexto de agente de verdade. Um INSERT em `cron_jobs` provaria que o
- * banco aceita uma linha que EU montei; o que a jornada precisa provar é que a
- * capacidade que o dono liga faz o retorno existir — inclusive a atividade que
- * ela emite na timeline, que um INSERT não emitiria.
- *
- * Estado deixado no banco:
- *   - contato + conversa + negócio ABERTO, frio (última atividade há 5 dias);
- *   - um agente de IA (dono do negócio, para o Radar mostrar autoria);
- *   - UM retorno agendado por esse agente, para daqui a 2 dias.
- *
- * Idempotente e auto-reset: apaga os retornos anteriores deste contato antes de
- * agendar, para o teste de cancelar poder rodar de novo.
- *
- * Run: npx tsx scripts/seed-e2e-retorno.ts
- */
+/** Seed E2E do RETORNO AGENDADO (IA 360 · wave 2). */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -27,10 +8,6 @@ import type { McpContext } from "../lib/mcp/types";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-retorno", credenciais);
 const env = {
@@ -188,8 +165,7 @@ async function main(): Promise<void> {
     role: "agent",
     actor: { type: "ai_agent", id: agentId, agent_id: agentId, role: "agent" },
     // UUID de verdade: `api_audit_log.actor_api_token_id` é uuid, e um rótulo
-    // legível ali faria o audit da capacidade falhar em silêncio no seed —
-    // escondendo justamente o caminho que este script existe para exercitar.
+    // legível ali faria o audit da capacidade falhar em silêncio no seed …
     apiTokenId: "00000000-0000-4000-8000-e2e000000000",
     requestId: `seed-retorno-${Date.now()}`,
     supabase: admin,

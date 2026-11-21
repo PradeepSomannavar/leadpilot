@@ -1,18 +1,6 @@
 /**
  * Semente do módulo "Financeiro" (Configurações › Financeiro): o catálogo de uma
- * clínica que já começou a se organizar — duas contas, três formas de pagamento
- * (uma ainda sem conta, que é o aviso que a lição ensina a resolver), quatro
- * planos de contas e dois lançamentos de todo mês.
- *
- * A seção "Comissão" (módulo "Comandas") fica de fora de propósito: a lista de
- * pessoas dela lê `name`/`email`, e a rota que a alimenta devolve `full_name`,
- * então toda pessoa aparece como "alguém" e as opções do seletor saem em branco.
- * Não se ensina caminho quebrado — o módulo fica desligado, como na fábrica.
- *
- * Idempotente e só sobre as próprias linhas: as da semente voltam pelo id fixo
- * (upsert, ativas e com os valores originais — sem apagar, porque a conta é
- * `on delete restrict` e um lançamento gerado pelo cron a prenderia); as que as
- * lições criam pela tela saem pelo nome.
+ * clínica que já começou a se organizar — duas contas, três formas de pagamento …
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

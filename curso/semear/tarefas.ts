@@ -1,15 +1,6 @@
 /**
  * Semente do módulo Tarefas: as tarefas da Clínica Bem Viver, uma em cada faixa
- * de prazo que a lista mostra (Atrasadas, Hoje, Esta semana, Mais tarde, Sem
- * prazo) mais uma concluída, uma cancelada e uma em andamento — os filtros de
- * situação.
- *
- * Prazos relativos ao dia em que roda, no fuso de São Paulo (o do capturador):
- * a faixa de cada tarefa não muda com a data da captura.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos + os títulos que as lições
- * criam pela tela) e recria. Os negócios da base são achados pelo título, porque
- * a base os recria com id novo a cada rodada.
+ * de prazo que a lista mostra (Atrasadas, Hoje, Esta semana, Mais tarde, Sem …
  */
 import { type Contexto, contatoId, exigir, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
@@ -118,8 +109,7 @@ export async function semear(c: Contexto) {
   semErro(await db.from("crm_tasks").insert(linhas), "tarefas");
 
   // A linha "Tarefa combinada" na linha do tempo do negócio, como o POST /api/v1/tasks
-  // grava (lib/tarefas/atividade.ts → buildLeadActivityRow): sem ela, a ficha diria
-  // "Nada aconteceu com este negócio ainda" ao lado de uma tarefa do negócio.
+  // grava (lib/tarefas/atividade.ts → buildLeadActivityRow):
   const ids = linhas.map((t) => t.id);
   semErro(
     await db.from("crm_lead_activities").delete().eq("organization_id", org).eq("source_module", "tarefas").in("source_id", ids),

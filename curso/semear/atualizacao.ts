@@ -1,11 +1,6 @@
 /**
  * Semente do módulo Atualização do sistema: a instalação está numa versão
- * publicada e o servidor já avisou que saiu a seguinte. A versão instalada é a
- * anterior à das fotos, e a nova é a das fotos, com o trecho REAL do
- * CHANGELOG.md entre as duas: o "O que muda" da foto é o que de fato mudou.
- *
- * O pedido que a aula faz pelo botão "Atualizar agora" fica numa fila que só o
- * agente do servidor lê, e a bancada não tem agente. A base apaga o pedido antes de cada aula.
+ * publicada e o servidor já avisou que saiu a seguinte.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

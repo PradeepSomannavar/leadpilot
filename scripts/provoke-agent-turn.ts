@@ -1,24 +1,6 @@
 /**
  * Provoca UM turno real do agente de IA pelo caminho de produção, para que a
  * cadeia `before_send` grave linhas em `before_send_traces`.
- *
- * Por que existe: a tabela exige `job_id` de `job_queue` — envio manual pelo
- * inbox NÃO gera trace. O baseline de gates do plano de canais
- * (`docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md`, Task 0 Step 5)
- * seria um CSV só com header sem isto, e um CSV vazio passa em qualquer `diff`.
- *
- * O que faz: POST no webhook per-tenant do WAHA (mesma rota que o WAHA de
- * verdade chama) com um inbound de texto. A ingestão cria contato/conversa/
- * mensagem e emite `ai_agent.dispatch_requested`; o worker (`pnpm worker`)
- * drena o evento, enfileira `inbound_turn` e roda o turno.
- *
- * Uso (app já servida; worker rodando em paralelo):
- *   pnpm exec tsx --env-file=.env.local scripts/provoke-agent-turn.ts \
- *     [--text "..."] [--session <waha_session_name>] [--app-url http://localhost:3002]
- *
- * O `--env-file` não é opcional: `lib/crypto/aes_gcm` importa `lib/env`, que
- * valida o ambiente do PROCESSO (o parser de .env.local daqui alimenta só este
- * script).
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -42,19 +24,9 @@ const SESSION_NAME = arg("session", "e2e-radar-session");
 const TEXT = arg("text", "Oi! Vi o anuncio de voces. Quanto custa e como funciona a entrega?");
 const FROM = arg("from", "5531988887777");
 
-/**
- * Garante uma credencial BYOK REAL para a org.
- *
- * Sem isto o turno morre com `Invalid authentication tag length: 1`: os seeds de
- * e2e criam `ai_provider_credentials` com bytea placeholder (`\x00`) e um dos
- * specs marca `validated_at` — a resolução de credencial prefere a BYOK mais
- * recente ativa+validada e tenta decifrar o placeholder. Inserimos uma linha NOVA
- * (não mexemos na fixture alheia): mais recente vence o `order by created_at desc`.
- */
+/** Garante uma credencial BYOK REAL para a org. */
 async function ensureRealCredential(orgId: string): Promise<void> {
-  // Sem ANTHROPIC_API_KEY, a chave da OpenRouter vira a credencial da org: é por
-  // ela que a avaliação da parada roda (docs/runbooks/parada-apos-envio.md), e o
-  // agente publicado com `provider = 'openrouter'` a acha por provedor.
+  // Sem ANTHROPIC_API_KEY, a chave da OpenRouter vira a credencial da org:
   const provider = env.ANTHROPIC_API_KEY ? "anthropic" : "openrouter";
   const key = env.ANTHROPIC_API_KEY || env.OPENROUTER_API_KEY;
   if (!key) {
@@ -107,8 +79,7 @@ async function ensureRealCredential(orgId: string): Promise<void> {
 
 /**
  * `organizations.settings.llm.default_model` — sem ele o turno morre com
- * "modelo LLM não definido". Numa instalação real quem preenche é a tela de
- * setup de IA; num banco fresco de baseline, preenchemos aqui.
+ * "modelo LLM não definido".
  */
 async function ensureDefaultModel(orgId: string): Promise<void> {
   const { data: org, error } = await admin

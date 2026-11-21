@@ -1,19 +1,6 @@
 /**
  * Corta a release: lê os fragmentos de `.changes/`, calcula o número, monta a
  * seção do CHANGELOG e apaga os fragmentos consumidos.
- *
- * Ninguém digita o número. Essa é a propriedade que faz duas sessões de
- * trabalho paralelas não colidirem: enquanto a escolha era humana, ela dependia
- * de ler `git tag` e somar um — e duas sessões que leem a mesma lista no mesmo
- * dia chegam ao mesmo número.
- *
- * Casca fina de I/O: a decisão toda mora em `lib/release/`, que é typechecado
- * (`tsconfig.typecheck.json` exclui `scripts/**`, então lógica aqui chegaria
- * verde na `main` sem `tsc` nunca a ter olhado).
- *
- *   pnpm release:conferir     # não escreve; diz que número sairia
- *   pnpm release:cortar       # escreve o CHANGELOG e apaga os fragmentos
- *   ... --major               # só quando o dono pede: nenhum fragmento produz major
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -56,8 +43,7 @@ function lerFragmentos(dir: string): Fragmento[] {
 
 /**
  * A base é a seção mais nova do CHANGELOG, não a maior tag — o repositório
- * carrega `v1.1.1-jmpo.1` e `jmpo/v1.4.0`, que existem justamente para não
- * colidir com a numeração daqui.
+ * carrega `v1.1.1-jmpo.1` e `jmpo/v1.4.0`, que existem justamente para não …
  */
 function versaoBase(changelog: string): string {
   for (const linha of changelog.split("\n")) {
@@ -105,8 +91,7 @@ function main(argv: readonly string[]): number {
   }
 
   // O workflow de release usa isto para saber se o merge que acabou de entrar
-  // na main trouxe uma versão nova. Imprime só o número, sem mais nada, para
-  // caber num `$(...)`.
+  // na main trouxe uma versão nova.
   if (soAVersao) {
     process.stdout.write(`${versaoBase(fs.readFileSync(CHANGELOG, "utf8"))}\n`);
     return 0;
@@ -119,8 +104,7 @@ function main(argv: readonly string[]): number {
   if (fragmentos.length === 0) {
     const tag = maiorTagLocal();
     // Terceiro desfecho, e não uma recusa: depois de `--escrever` o estado
-    // normal da branch de release é exatamente este — `.changes/` vazio e a
-    // seção nova à frente da última tag, porque a tag só nasce no merge.
+    // normal da branch de release é exatamente este — `.changes/` vazio e a …
     if (tag && tag !== base) {
       process.stdout.write(`já cortado: ${base} aguarda a tag (última publicada: ${tag})\n`);
       return 0;

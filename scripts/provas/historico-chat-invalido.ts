@@ -1,8 +1,6 @@
 /**
  * Prova curta da #3519: processador e Supabase reais, acervo HTTP sintético.
- * Usa o Supabase descartável já preparado pelo CI de E2E; não sobe serviços.
- * --validar-acervo confere somente o cliente HTTP, sem conexão de banco.
- * --executar-banco-local exige credenciais explícitas no ambiente.
+ * Usa o Supabase descartável já preparado pelo CI de E2E;
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

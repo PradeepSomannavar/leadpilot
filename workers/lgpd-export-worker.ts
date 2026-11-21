@@ -1,28 +1,4 @@
-/**
- * lgpd-export-worker — consumes `lgpd.data_request_received` events.
- *
- * Pipeline (S-08.04):
- *   0. Only events from the approval route (`manually_approved` + `approved_by`)
- *      export — the Nuvemshop request waits for the admin's click (doc 134).
- *   1. Load lgpd_requests row (programmatic org filter).
- *   2. Move status received -> processing, attempts++ (cap at 3).
- *   3. collectExportData → varredura das tabelas que a anonimização alcança (PII-safe).
- *      Sem contagem fixa aqui: esta linha dizia "8 tabelas" muito depois de serem dezenas.
- *   4. Render PDF via @react-pdf/renderer (PT-BR, Art. 18 II).
- *   5. signPdfPades — STUB when LGPD_SIGNING_KEY missing (warning, no throw).
- *   6. Upload PDF + JSON to bucket `lgpd-exports/{org}/{request}/...`.
- *   7. Create signed URL (LGPD_EXPORT_EXPIRES_HOURS, default 72h).
- *   8. Resolve delivery email: request_payload.delivery.address || contact.email.
- *   9. sendExportEmail (Resend) — sha256(email) in logs only.
- *   10. Mark status='completed', persist result metadata (paths, sha256, signed flag,
- *       delivered_to_hash, message_id, warning).
- *   11. Emit lgpd.export_generated + lgpd.export_delivered.
- *   12. Audit both with sanitized payload.
- *
- * Failure: do NOT throw out of the handler — increment attempts and surface
- * an "error" status so the dispatcher can retry. PII never appears in error
- * messages or Sentry breadcrumbs (only ids + hashes).
- */
+/** lgpd-export-worker — consumes `lgpd.data_request_received` events. */
 
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
@@ -35,22 +11,6 @@ import { logger } from "@/lib/logger";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { findLgpdRequest } from "@/lib/lgpd/repository";
 // IMPORT TARDIO, e a razão é o laço rápido do `event_log`.
-//
-// `lib/event-log/register-handlers.ts` — cujo próprio comentário pede "keep it
-// lightweight" — importa o handler da LGPD no topo, e ele importava este
-// arquivo, que importava o gerador de PDF, que arrasta `@react-pdf/renderer`
-// inteiro. Resultado: TODA montagem do laço carregava a pilha de PDF só para
-// registrar um handler que, na esmagadora maioria das rodadas, não roda.
-//
-// Isso deixou de ser só desperdício em 29/08, quando `@react-pdf/hyphenate`
-// passou a declarar `exports` sem a condição `require`: sob `tsx` (que é como o
-// worker roda, e diferente do vitest, que resolve pelo Vite) o import falhava,
-// `carregarDeps()` caía no catch, e o laço rápido MORRIA — 10 dias e três
-// releases, com a guarda 6/6 verde.
-//
-// O patch em `patches/` conserta a dependência e continua valendo. Este import
-// tardio conserta a CAUSA: o laço deixa de depender de PDF para existir. Um
-// depende de o pnpm aplicar o patch em todo ambiente; o outro, não.
 import { signPdfPades, isPadesConfigured } from "@/lib/lgpd/pades-signer";
 import {
   EmailNotConfigured,
@@ -68,9 +28,7 @@ const BUCKET = "lgpd-exports";
 
 /**
  * Depois disto, uma reivindicação de exportação é considerada ÓRFÃ e o próximo
- * evento pode retomá-la — a mesma janela do reaper do `event_log`
- * (`PROCESSING_STALE_MS`, `lib/event-log/drain.ts`). Processo derrubado no meio
- * do export não pode deixar o pedido preso para sempre (issue #2751).
+ * evento pode retomá-la — a mesma janela do reaper do `event_log` …
  */
 const EXPORT_CLAIM_STALE_MS = 10 * 60 * 1000;
 
@@ -105,15 +63,6 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
   }
 
   // 0. Só exporta o pedido que alguém da equipe APROVOU (doc 134, opção A).
-  //
-  // O dado sai da empresa para um e-mail que o CRM não confere: quem decide o
-  // envio é uma pessoa, na tela do pedido, vendo o nome do titular. O único
-  // emissor com essa marca é a rota de aprovação
-  // (`app/api/v1/lgpd/requests/[id]/approve/route.ts`), e o tipo do evento só
-  // nasce pelo servidor (migration 0672). Evento sem a marca — o que o webhook
-  // da Nuvemshop emitia antes desta versão e ainda pode estar na fila de quem
-  // atualiza — é consumido sem efeito: o pedido continua `received`, esperando
-  // o clique, e o aviso de prazo segue cobrando a equipe.
   const aprovadoPor = event.payload?.["approved_by"];
   if (event.payload?.["manually_approved"] !== true || typeof aprovadoPor !== "string" || !aprovadoPor) {
     return {
@@ -184,24 +133,8 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     };
   }
 
-  // ─── REIVINDICAÇÃO ATÔMICA (issue #2751) ───────────────────────────────────
-  //
   // O webhook da Nuvemshop e a aprovação emitiam `lgpd.data_request_received`
-  // cada um; com dois drenos (o laço do worker e o cron) os dois eventos rodam
-  // em paralelo, os dois leem o pedido fora de `completed` — e, antes desta
-  // reivindicação, os dois exportavam (`attempts=2`, dois
-  // `lgpd.export_generated`). Hoje só a aprovação dispara a exportação, mas
-  // dois cliques (ou o retry do dreno junto de um clique novo) ainda produzem
-  // dois eventos do mesmo pedido. Quem exporta é quem CONSEGUE gravar
-  // `export_claimed_at`: o UPDATE é a trava, e o predicado é reavaliado contra a
-  // linha já comitada por quem chegou primeiro.
-  //
-  // O marcador é do WORKER, não do fluxo: a aprovação também grava
-  // `processing` (é o estado que a tela mostra), e `status` sozinho não
-  // distingue "aprovado, ainda na fila" de "exportando agora". Reivindicação
-  // vencida é órfã (processo derrubado) e o próximo evento retoma — o
-  // invariante 4 do Sistema Vivo aplicado ao pedido, como o reaper do
-  // `event_log` faz com a fila.
+  // cada um;
   const limiteDaReivindicacao = new Date(Date.now() - EXPORT_CLAIM_STALE_MS).toISOString();
   const { data: reivindicado, error: erroDaReivindicacao } = await admin
     .from("lgpd_requests")
@@ -217,10 +150,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     .select("id");
 
   if (erroDaReivindicacao) {
-    // O banco não respondeu à trava: não sabemos se reivindicou. Lido como
-    // "outro está exportando", o dreno consumiria o evento e o pedido ficaria
-    // sem exportação nem nova tentativa. `error` faz o dreno contar a tentativa
-    // e reagendar. Só o código: a mensagem do Postgres pode trazer a linha.
+    // O banco não respondeu à trava: não sabemos se reivindicou.
     return {
       consumer_key: "lgpd-export-worker.v1",
       status: "error",
@@ -230,8 +160,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
 
   if (!reivindicado?.length) {
     // Não reivindicou: outro evento está exportando agora — ou concluiu entre a
-    // leitura e a reivindicação. O motivo fica no `detail` (o dreno o grava em
-    // `last_error`) e o evento é consumido como sucesso: o trabalho não é dele.
+    // leitura e a reivindicação.
     const atual = await findLgpdRequest(orgId, requestId).catch(() => null);
     return {
       consumer_key: "lgpd-export-worker.v1",
@@ -247,8 +176,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     const data = await collectExportData({
       pais: perfil.codigo,
       // O piso do encarregado é resolvido AQUI e injetado: o coletor de LGPD
-      // não consulta configuração, para a coleta sem identificador continuar
-      // visitando só `organizations` (tests/invariants/agenda-meet-export).
+      // não consulta configuração, para a coleta sem identificador continuar …
       dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
       organizationId: orgId,
       requestId,
@@ -270,14 +198,6 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
 
     // O arquivo é o que o titular RECEBE (doc 103): o payload sem o que é da
     // equipe. O PDF acima foi desenhado do payload inteiro e não muda.
-    //
-    // #2576: ele sai em STREAM — seção a seção e linha a linha, direto no
-    // upload. O que existia antes (a cópia do país serializada INTEIRA e jogada
-    // num `Buffer`) mantinha payload, cópia profunda, string e buffer QUATRO
-    // vezes o arquivo na memória no mesmo instante; agora é o payload (que o
-    // PDF e os fixtures travam) e, no máximo, UMA linha. O storage-js passa o
-    // Readable direto ao fetch com `duplex: half` — o corpo vai em chunked,
-    // sem Buffer do arquivo inteiro em parte alguma.
     const corpoDoJson = Readable.from(
       (async function* () {
         for await (const pedaco of partesDoArquivoDoTitular(data, perfil.codigo)) {
@@ -318,9 +238,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     }
 
     // A cópia dos dados: o `data.json` subia no mesmo diretório, mas só o PDF
-    // tinha link. Portugal passou a recebê-lo pelo art. 15.º, n.º 3 (#2340); o
-    // Brasil, pela declaração completa da LGPD (art. 19, II — doc 103, A).
-    // Mesma validade do PDF.
+    // tinha link. Portugal passou a recebê-lo pelo art. 15.º, n.º 3 (#2340);
     const { data: signedDados, error: signedDadosErr } = await admin.storage
       .from(BUCKET)
       .createSignedUrl(jsonPath, expiresInSec);
@@ -339,10 +257,8 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
         : null) ?? data.contact?.email ?? null;
 
     if (!deliveryEmail) {
-      // Mark as pending_review — operator must contact manually.
-      // O erro é lido: até a 0651 o CHECK recusava este estado (23514) e o pedido
-      // ficava em `processing` para sempre, auditado como exportado. Lançar leva ao
-      // catch do handler (pedido volta à fila com o código em error_message).
+      // Mark as pending_review — operator must contact manually. O
+      // erro é lido:
       const { error: semEnderecoErr } = await admin
         .from("lgpd_requests")
         .update({
@@ -386,8 +302,7 @@ export async function processLgpdExport(event: EventRow): Promise<HandlerResult>
     let messageId: string | null = null;
     try {
       // Classe A: há organização, então o e-mail diz quem PROCESSOU — a marca
-      // resolvida da org, e não a nossa. O PDF em anexo continua nomeando o
-      // controlador legal, de propósito (ver `lib/lgpd/pdf-renderer.tsx`).
+      // resolvida da org, e não a nossa.
       const marca = await marcaDaSaida(orgId, { semMemo: true });
       const sent = await sendExportEmail({
         to: deliveryEmail,

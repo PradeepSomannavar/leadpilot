@@ -1,16 +1,6 @@
 /**
  * Semente do módulo Cadastro (Admin): três pedidos de empresa nova esperando
  * aprovação, para a fila do modo "Cadastro com aprovação" ter o que mostrar.
- *
- * O modo de cadastro NÃO é mexido aqui: a base devolve `platform_settings` ao
- * estado de fábrica ("aberto") antes de cada lição, e a fila só aparece quando a
- * lição liga a chave pela tela. Desligado, os pedidos ficam invisíveis.
- *
- * `registration_requests` não tem DELETE nem para o service_role, então a
- * semente não apaga: devolve o pedido mais recente de cada conta a "pendente"
- * (uma lição pode ter recusado um) e só insere quando a conta nunca pediu. As
- * contas (auth) são confirmadas e ficam de uma rodada para a outra; nenhuma é
- * membro de empresa nenhuma, e ninguém daqui entra no sistema.
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

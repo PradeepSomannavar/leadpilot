@@ -1,24 +1,6 @@
 /**
  * Semente do módulo "Conhecimento" (Agente de IA › Ver tudo em IA › Conhecimento,
- * /app/ai/knowledge/sources): o acervo da Clínica Bem Viver nos estados que o
- * indexador (workers/rag-indexer.ts) realmente grava.
- *
- * A história que a tela conta: a clínica preparou material com uma chave da
- * OpenAI; a chave foi recusada pelo provedor ("Pacotes de fisioterapia e
- * pilates" não entrou) e deixou de ser utilizável; o material cadastrado depois
- * ("Valores das consultas particulares") ficou esperando a chave. A bancada não
- * tem credencial de embedding, e esta semente NÃO cria nenhuma: uma credencial
- * apareceria nas telas de Credenciais e Provedores dos outros módulos. As
- * versões de índice gravadas com `openai/text-embedding-3-small` fazem a tela
- * dizer, como o produto diz, que a base é preparada pela OpenAI e que falta a
- * chave dela.
- *
- * Nenhum assistente consulta estes materiais (o agente da base não é tocado):
- * o selo "Consultado por" mostra "nenhum assistente ainda".
- *
- * Idempotente: apaga só as próprias linhas (ids fixos d1160000-…, e os materiais
- * que as lições criam pela tela, pelo nome) e recria. Apagar a fonte leva junto,
- * por cascata, os pares de pergunta e resposta, as versões de índice e os trechos.
+ * /app/ai/knowledge/sources):
  */
 import { createHash } from "node:crypto";
 
@@ -26,8 +8,8 @@ import { chunkText, computeContentHash } from "../../lib/ai/rag/chunker";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 
-const BUCKET = "ai-policy"; // BUCKET_DE_CONHECIMENTO (lib/ai/rag/ingest/documento.ts)
-const MODELO = "openai/text-embedding-3-small"; // MODELO_DE_EMBEDDING (lib/ai/embeddings/chave.ts)
+const BUCKET = "ai-policy";
+const MODELO = "openai/text-embedding-3-small";
 const DIAS = 24 * 60;
 
 const id = (bloco: string, n: number) => `${bloco}-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -287,7 +269,7 @@ export async function semear(c: Contexto) {
       position,
       content: t.content,
       content_hash: computeContentHash(t.content),
-      token_count: Math.ceil(t.content.length / 4), // estimateTokens (lib/ai/runtime/history.ts)
+      token_count: Math.ceil(t.content.length / 4),
       embedding: vetor(t.content),
       metadata: t.metadata,
       created_at: ha(p.preparadoHa - 1),

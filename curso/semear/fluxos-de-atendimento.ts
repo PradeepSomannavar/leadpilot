@@ -1,26 +1,6 @@
 /**
  * Semente do módulo "Fluxos de atendimento" (Agente de IA › Ver tudo em IA ›
  * Fluxos de atendimento, /app/ai/atendimento).
- *
- * A tela só existe com o módulo opcional "Fluxos de atendimento" ligado NA
- * INSTALAÇÃO (`app/app/ai/atendimento/layout.tsx` devolve 404 sem ele). Ligamos
- * pela mesma linha que `gravarModulo` grava (`platform_config`,
- * `MODULO_FLUXOS_DE_ATENDIMENTO = 'ligado'`); a base devolve `platform_config`
- * ao estado de fábrica antes de cada aula, então o módulo some sozinho depois.
- *
- * Dois roteiros da Clínica Bem Viver, montados no formato do construtor
- * (`flowGraphSchema`): Início → Perguntas → Fim, ligados em linha, sem condição.
- *  - "Primeira consulta · cadastro do paciente": PUBLICADO (Ativo), pela mesma
- *    função do botão Publicar (`fn_publish_followup_flow_version`);
- *  - "Convênio · conferir a carteirinha": RASCUNHO — a lição o publica pela tela.
- *
- * Nenhum paciente está dentro de um roteiro: inscrição pede conversa aberta e
- * turno do agente, e o worker da bancada está parado.
- *
- * Idempotente: ids fixos `f1c001…`, apagados e recriados (versões vão em
- * cascata). Nenhuma lição cria roteiro: a que abre "Novo fluxo de atendimento"
- * para antes de "Criar fluxo". `limpar` apaga os dois: com o módulo desligado
- * as linhas não aparecem, mas continuam no banco.
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";

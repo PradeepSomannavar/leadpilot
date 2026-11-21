@@ -1,14 +1,6 @@
 /**
  * Seed E2E da fila (G5-03): 1 contato + 1 channel_session + 1 conversa SEM dono,
- * aberta, com last_inbound_at conhecido → aparece na visão "Fila" do inbox com
- * posição + "aguardando há X". Alimenta o e2e queue-assign.spec.ts.
- *
- * Idempotente E auto-reset: a cada run devolve a conversa ao estado de fila
- * (assigned_to_user_id=null, status='open', unread=3) — o teste pode rodar de
- * novo após uma atribuição anterior. Depende de .e2e-creds.json
- * (rode scripts/seed-e2e-credentials.ts antes). Grava o bloco `queue`.
- *
- * Run: npx tsx scripts/seed-e2e-queue.ts
+ * aberta, com last_inbound_at conhecido → aparece na visão "Fila" do inbox com …
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -17,10 +9,6 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-queue", credenciais);
 const env = {

@@ -1,7 +1,6 @@
 /**
  * Faz login real via Supabase no app local e segue os redirects pra ver onde a
- * sessão pra `email` cai quando vai pra /app/inbox.
- * Run: npx tsx scripts/probe-redirect.ts <email> <password>
+ * sessão pra `email` cai quando vai pra /app/inbox. …
  */
 import { createClient } from "@supabase/supabase-js";
 import { carregarEnvLocal } from "../scripts/lib/env-de-teste";

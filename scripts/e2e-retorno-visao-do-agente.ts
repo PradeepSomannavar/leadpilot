@@ -1,16 +1,4 @@
-/**
- * O QUE O AGENTE VÊ — a outra ponta da continuidade (invariante 2 da doutrina).
- *
- * Depois que uma pessoa desmarca o retorno pela tela, o agente precisa DESCOBRIR
- * isso ao retomar; senão ele reagenda no turno seguinte e insiste com quem
- * acabou de pedir para parar. Este script chama a capacidade real de leitura
- * (`crm_list_followups`) com um contexto de agente e imprime, em JSON, o que ela
- * devolve — é o que o teste de tela consome para afirmar que o agente enxerga.
- *
- * Imprime uma linha só, prefixada, para o spec parsear sem ambiguidade.
- *
- * Run: npx tsx scripts/e2e-retorno-visao-do-agente.ts
- */
+/** O QUE O AGENTE VÊ — a outra ponta da continuidade (invariante 2 da doutrina). */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

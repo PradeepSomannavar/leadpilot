@@ -1,7 +1,6 @@
-/** Texto fictício das fotografias, separado dos rótulos traduzidos pelo produto.
- * O catálogo copia apenas as traduções necessárias ao CRM: as correspondências
- * exatas já publicadas no curso em espanhol foram reaproveitadas, e as mensagens
- * dos personagens foram traduzidas aqui. Nenhum arquivo do site é lido em runtime.
+/**
+ * Texto fictício das fotografias, separado dos rótulos traduzidos pelo produto.
+ * O catálogo copia apenas as traduções necessárias ao CRM:
  */
 import catalogo from "./espanhol-demonstracao.json";
 import { idiomaDaCaptura } from "./configuracao";

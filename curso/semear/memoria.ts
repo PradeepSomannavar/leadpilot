@@ -1,23 +1,6 @@
 /**
  * Semente do módulo "Memória" (Agente de IA › Ver tudo em IA › Memória,
- * /app/ai/memory): a memória geral da Clínica Bem Viver, nos estados que a tela
- * mostra.
- *
- * - Documento da organização com duas versões publicadas (v1 antiga e v2 ativa),
- *   para o histórico ter o que mostrar e a lição de restaurar ter para onde voltar.
- * - Aprendizados nas três origens que a tela rotula (`manual`, `flywheel` =
- *   "aprendido automaticamente", `agent` = "anotado pelo agente") e um arquivado,
- *   para o link "Ver aprendizados arquivados" existir.
- *
- * O aprendizado `flywheel` é gravado como `lib/ai/apply-proposal.ts` grava: o
- * título é o começo do texto, cortado em 77 caracteres + "..." quando passa de 80.
- * Sem proposta de origem (`proposal_id` nulo): a tela não a mostra.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos d1170000-… e d1170100-…,
- * a versão que a lição publica, pelo conteúdo, e o aprendizado que a lição cria,
- * pelo título) e recria. O ponteiro da memória é um por organização e só esta
- * tela o move; ele é apagado antes das versões porque a chave estrangeira não
- * deixa apagar a versão ativa, e recriado apontando para a v2.
+ * /app/ai/memory):
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, ha, semErro } from "../semear-demonstracao";

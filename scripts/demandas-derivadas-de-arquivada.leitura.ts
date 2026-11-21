@@ -1,38 +1,6 @@
 /**
  * A LEITURA do diagnóstico de demandas derivadas de conversa arquivada (#2992)
  * — módulo PURO: sem I/O de banco, sem `process.exit`, sem import de terceiro.
- *
- * ## Por que a regra NÃO mora aqui
- *
- * As três categorias (legítima, ambígua, derivada limpa) são decididas no SQL
- * (`supabase/diagnostico/demandas-derivadas-de-arquivada.sql`), e aqui só se lê
- * o que o banco devolveu. Duas cópias da mesma régua — uma em SQL e outra em
- * TypeScript — é a "segunda lista mantida à mão": a primeira que envelhecer
- * mente calada, e um diagnóstico que mente é pior que nenhum. Quem prova a
- * régua é o banco de teste (`tests/invariants/…`), rodando o arquivo .sql de
- * verdade.
- *
- * ## O que este módulo GARANTE, então
- *
- * Três coisas que o SQL não pode garantir sozinho, e que são falhas de
- * instrumento — o modo verde-por-não-medir:
- *
- *  1. **Somente-leitura.** O termo do arquivo é conferido antes de rodar: verbo
- *     de escrita fora de comentário faz o script RECUSAR em vez de executar.
- *     "Nenhum update/delete" é promessa do código, não da boa intenção de quem
- *     editar o .sql depois.
- *  2. **Forma do resultado.** Zero linhas é uma medição válida ("não há
- *     resíduo") ou um resultado quebrado, e as duas se parecem. A conferência
- *     das COLUNAS separa as duas: se o conjunto veio sem `categoria`, o zero
- *     não vale nada e isto lança.
- *  3. **Categoria desconhecida não vira contagem.** Linha com categoria fora
- *     das três aparece como erro, nunca distribuída em um balde qualquer.
- *
- * ## O que ele deliberadamente NÃO faz
- *
- * Não soma "resíduo provável" nem agrupa ambígua com limpa para dar um número
- * maior. O relatório entrega as três separadas porque a decisão de produto
- * depende de qual é qual.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -44,8 +12,7 @@ export type Categoria = (typeof CATEGORIAS)[number];
 
 /**
  * Colunas que o resultado PRECISA ter. A ordem não importa: sem `categoria`
- * não há o que contar, e sem `organization_id` a contagem por instalação vira
- * uma linha só — o relatório afirmaria "uma instalação" para qualquer N.
+ * não há o que contar, e sem `organization_id` a contagem por instalação vira …
  */
 export const COLUNAS_EXIGIDAS = [
   "categoria",
@@ -101,9 +68,7 @@ export interface Consulta {
 
 /**
  * O que só aparece em comentário é conversa, não comando. Tira `--` até o fim
- * da linha e `/* … *\/` inteiro antes de procurar verbo de escrita — as
- * próprias explicações desta casa citam `on delete set null`, e um detector
- * que morde comentário reprova consulta honesta.
+ * da linha e `/* … *\/` inteiro antes de procurar verbo de escrita — as …
  */
 function semComentarios(sql: string): string {
   return sql
@@ -114,8 +79,7 @@ function semComentarios(sql: string): string {
 
 /**
  * Verbos que mudam estado. `select`/`with`/`explain` passam; qualquer um destes
- * faz o script recusar o arquivo — inclusive `copy`, que escreve em arquivo, e
- * `call`/`do`, que executam bloco.
+ * faz o script recusar o arquivo — inclusive `copy`, que escreve em arquivo, e …
  */
 const VERBOS_DE_ESCRITA =
   /\b(insert|update|delete|truncate|alter|drop|create|grant|revoke|copy|merge|call|do|vacuum|analyze|refresh|reindex|cluster|comment\s+on)\b/;
@@ -151,8 +115,7 @@ export function lerConsultaDeArquivo(caminho: string): Consulta {
 
 /**
  * Confere que o conjunto de resultado tem as colunas exigidas. É o controle de
- * vacuidade deste instrumento: sem ele, "0 demandas" e "a consulta devolveu
- * outra coisa" imprimiriam a mesma tela.
+ * vacuidade deste instrumento:
  */
 export function conferirColunas(nomes: readonly string[]): void {
   const presentes = new Set(nomes);
@@ -184,11 +147,7 @@ function lerBooleano(valor: unknown): boolean {
   return valor === true || valor === "t" || valor === "true";
 }
 
-/**
- * Valida e tipa as linhas cruas do banco. Categoria fora das três LANÇA: um
- * `case` do SQL que passe a devolver outro rótulo não pode entrar na conta como
- * se fosse resíduo.
- */
+/** Valida e tipa as linhas cruas do banco. Categoria fora das três LANÇA: */
 export function lerLinhas(cruas: readonly Readonly<Record<string, unknown>>[]): LinhaClassificada[] {
   return cruas.map((crua) => {
     const categoria = String(crua.categoria);
@@ -225,8 +184,7 @@ function zeroPorCategoria(): Record<Categoria, number> {
 
 /**
  * Agrega por categoria e por organização. Organização com ZERO em todas as
- * categorias não aparece — ela não tem candidata, e uma linha de zeros faria
- * o relatório crescer com o cadastro inteiro.
+ * categorias não aparece — ela não tem candidata, e uma linha de zeros faria …
  */
 export function resumir(linhas: readonly LinhaClassificada[]): Resumo {
   const porCategoria = zeroPorCategoria();
@@ -268,8 +226,7 @@ export function resumir(linhas: readonly LinhaClassificada[]): Resumo {
 
 /**
  * Saída de stdout: uma linha por (categoria, organização), tabulada, mais a
- * linha TOTAL. Deliberadamente sem enfeite — é o formato que um `cut`/`awk`
- * consome depois, e o texto para gente sai em stderr.
+ * linha TOTAL.
  */
 export function formatarTsv(resumo: Resumo): string {
   const linhas = ["categoria\torganizacao\tdemandas"];

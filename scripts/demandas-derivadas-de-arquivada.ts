@@ -1,39 +1,6 @@
 /**
  * Diagnóstico SOMENTE-LEITURA das demandas abertas derivadas de conversa
  * arquivada (#2992).
- *
- * ## O que este script faz
- *
- * Roda `supabase/diagnostico/demandas-derivadas-de-arquivada.sql` numa transação
- * `read only` e imprime a contagem por categoria — derivada limpa, ambígua,
- * legítima — no total e por organização. Não encerra, não apaga, não inventa
- * desfecho: a issue pede medir antes de escolher, e a escolha não é deste
- * arquivo.
- *
- * ## Por que `read only` e não só "eu prometo que não escrevo"
- *
- * `begin transaction read only` faz o BANCO recusar escrita — não o script.
- * Se o .sql for editado um dia para encerrar em massa, esta consulta falha com
- * erro do Postgres em vez de rodar; e `conferirSomenteLeitura` recusa antes de
- * abrir conexão, para o erro chegar sem tocar em banco nenhum.
- *
- * ## Uso
- *
- *   DATABASE_URL='postgres://…' npx tsx scripts/demandas-derivadas-de-arquivada.ts
- *
- *   --sql <caminho>   consulta alternativa (o padrão é o arquivo da casa)
- *
- * stdout: TSV `categoria<TAB>organizacao<TAB>demandas`, mais as linhas TOTAL.
- * stderr: o relatório legível. Sem `console.log` de prosa no stdout, como pede
- * `scripts/README.md` — o que sai no stdout é consumível por pipe.
- *
- * ## Papel do banco
- *
- * Precisa enxergar TODAS as organizações (postgres local, ou `service_role` no
- * Supabase). Com RLS e um papel de usuário, a consulta devolve só a
- * organização de quem chamou: um zero desses não é medição, e o relatório
- * diz isso quando o número de organizações é 1 — não para adivinhar, mas para
- * ninguém citar o número fora de contexto.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

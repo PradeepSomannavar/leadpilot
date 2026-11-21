@@ -1,30 +1,6 @@
 /**
  * Fixture da ZONA DE PERIGO (Configurações › Organização) — duas organizações
  * DESCARTÁVEIS, cada uma com os seis tipos de dado que o reset apaga.
- *
- * ⚠️ POR QUE NÃO USA A ORGANIZAÇÃO DO `.e2e-creds.json`.
- * A spec desta feature APAGA tudo da organização ativa. Rodada contra a org
- * compartilhada do harness, ela destruiria a fixture de todas as outras specs
- * do run — e o vermelho apareceria em arquivos que não têm nada a ver com isto.
- * Por isso o cenário inteiro vive em duas organizações próprias:
- *
- *   ZONA A — a que a spec zera pela tela.
- *   ZONA B — a vizinha, que tem de sair INTEIRA. É ela que prova o isolamento:
- *            o DELETE roda com service role, que bypassa RLS, então quem separa
- *            uma organização da outra é só o `.eq("organization_id", …)` da
- *            action. Sem uma segunda organização com dado, um `.eq` esquecido
- *            passaria verde.
- *
- * O usuário é o `manager` do harness — de propósito. Ele é `manager` na
- * organização compartilhada (e portanto NÃO enxerga esta tela lá, o que a spec
- * também confere) e `admin` nas duas daqui. E ele não tem fator de MFA, então o
- * login não depende do TOTP compartilhado que outros seeds rotacionam.
- *
- * Idempotente: reusa organização por slug, membership por par, e apaga/recria o
- * dado operacional a cada rodada — a spec anterior pode tê-lo apagado, que é
- * literalmente o que ela faz.
- *
- * Run: npx tsx scripts/seed-e2e-zona-de-perigo.ts
  */
 import * as fs from "node:fs";
 import * as path from "node:path";

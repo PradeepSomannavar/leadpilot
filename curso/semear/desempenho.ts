@@ -1,16 +1,6 @@
 /**
  * Semente do módulo Desempenho: um mês de trabalho da Clínica Bem Viver para a
- * tela de números ter o que contar — negócios ganhos e perdidos (com dono, data
- * de fechamento e motivo), negócios abertos espalhados pelo funil e cinco
- * conversas respondidas pela equipe, quatro delas com o atendimento encerrado.
- *
- * Tudo dentro dos últimos 30 dias (a janela da tela) e em horário comercial de
- * São Paulo, relativo ao dia em que roda.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria. Desfaz também a
- * régua do abandono que a lição do Atrito salva pela tela
- * (`organizations.settings.atrito.abandono_horas`), para cada lição partir dos
- * 72h do padrão.
+ * tela de números ter o que contar — negócios ganhos e perdidos (com dono, data …
  */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
@@ -179,10 +169,7 @@ export async function semear(c: Contexto) {
   }
 
   // ---------- etapas 5-7 que a base deixa com nome de loja ----------
-  // O cartão Funil desenha TODAS as etapas: "Enviado", "Entregue" e "Pós-venda"
-  // apareceriam numa clínica. Mesmos nomes e mesma regra (por posição) de
-  // semear/funis.ts, então a ordem dos módulos não importa.
-  // ponytail: altera linhas da base; o lugar certo é semear-demonstracao.ts.
+  // O cartão Funil desenha TODAS as etapas:
   const porPosicao = exigir(
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", funil.id).order("position"),
     "etapas por posição",

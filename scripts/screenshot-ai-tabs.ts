@@ -1,8 +1,4 @@
-/**
- * Prova visual da aba de Credenciais (protocolo execução visível).
- * Loga como o admin do seed (com TOTP real) e fotografa as telas novas.
- * Uso: pnpm exec tsx scripts/screenshot-ai-tabs.ts <baseURL> <outDir>
- */
+/** Prova visual da aba de Credenciais (protocolo execução visível). */
 import { chromium } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";

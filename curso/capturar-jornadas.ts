@@ -1,4 +1,5 @@
-/** Fotografa as receitas do catálogo, sem chamar o motor ou enviar mensagens.
+/**
+ * Fotografa as receitas do catálogo, sem chamar o motor ou enviar mensagens.
  * CURSO_VERSAO_FOTOS=1.89.0 CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx curso/capturar-jornadas.ts [jornada]
  */
 import { mkdirSync } from "node:fs";
@@ -280,8 +281,7 @@ async function main() {
             fase = "aguardar-tela";
             await esperarCarregar(pagina);
             // As esperas de identidade acima evitam aceitar o vazio anterior à consulta.
-            // A bolinha da sidebar pode pulsar por canal parado: é saúde da conexão,
-            // não carregamento. A exceção só vale para esse span no link de Conexões.
+            // A bolinha da sidebar pode pulsar por canal parado:
             const queda = JSON.stringify(textoDaInterface("A connection dropped"));
             const pulsoDeConexao = `a[href='/app/connections'] > span[aria-label=${queda}][title=${queda}]`;
             await expect(

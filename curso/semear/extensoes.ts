@@ -1,26 +1,4 @@
-/**
- * Semente do módulo "Extensões" (/app/extensions).
- *
- * Extensões são da INSTALAÇÃO (catálogo, pacote e instalação não têm
- * organization_id) e o service_role só tem SELECT nessas tabelas: não há como
- * apagar e recriar. Então a semente é CONVERGENTE: lê o estado e chama as
- * mesmas funções do banco que a tela usa (fn_extensions_admit_catalog,
- * fn_extensions_prepare_install + fn_extensions_finish_install,
- * fn_extensions_configure) só quando falta alguma coisa. Ids de recibo são
- * derivados do conteúdo, então repetir a semente não cria recibo novo.
- *
- * Estado que cada lição encontra:
- *   - catálogo "https://catalogo.guiasdeclinica.com.br" com 4 entradas;
- *   - "Roteiro da primeira consulta" instalado na 1.1.0, com a 1.0.0 como
- *     versão anterior (dá o "Desfazer a última troca");
- *   - "Retorno de pacientes" instalado na 1.0.0;
- *   - "Orientações pós-consulta" só no catálogo (nunca instalar: baixaria do
- *     endereço do catálogo, que é fictício);
- *   - as duas instaladas DESATIVADAS na Clínica Bem Viver. A lição de ativar
- *     liga uma; a semente da lição seguinte desliga de novo, e a última lição
- *     do módulo não ativa nada — assim o hub do CRM das outras telas não
- *     ganha a seção de guias.
- */
+/** Semente do módulo "Extensões" (/app/extensions). */
 import { createHash } from "node:crypto";
 
 import { type Contexto, exigir } from "../semear-demonstracao";

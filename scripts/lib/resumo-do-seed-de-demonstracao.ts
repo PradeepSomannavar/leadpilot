@@ -1,15 +1,6 @@
 /**
  * O que o seed de demonstração imprime no fim — o ESTADO depois da rodada, com os
  * nomes que a tela usa.
- *
- * ⚠️ VIVE FORA DO SEEDER pelo motivo de sempre (ele roda `main()` ao ser
- * importado), e aqui dá para testar: `tests/unit/resumo-do-seed-diz-o-que-existe.test.ts`.
- *
- * A primeira versão contava o que a RODADA gravou e o apresentava como estado: na
- * segunda rodada, com 3 execuções e 4 inscrições no banco, dizia "0 execuções no
- * histórico" e "0 inscrições" — quem roda de novo para conferir lê que a
- * demonstração sumiu. E mandava olhar "as abas Regras e Atividade", mas a aba se
- * chama "Automações": quem procura "Regras" na tela não acha.
  */
 
 export interface ContagemDaRodada {

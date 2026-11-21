@@ -1,20 +1,4 @@
-/**
- * Seed E2E do nascimento do lead (spec 17, passo 1).
- *
- * Semeia o MÍNIMO para que uma mensagem possa chegar pelo caminho de produção:
- * uma `channel_session` com `webhook_path_token`, que é o que a rota
- * `/api/v1/webhooks/waha/[token]` usa para descobrir de qual organização o
- * evento é. **Nenhum contato, nenhuma conversa, nenhum lead** — quem tem de
- * criar isso é o produto, e é justamente o que a spec mede.
- *
- * Grava também o id do funil `is_default`, porque a prova de tela precisa abrir
- * o quadro certo (`/app/pipelines/<id>`) e o funil é do tenant, não fixo.
- *
- * Idempotente. Depende de `.e2e-creds.json` (rode `scripts/seed-e2e-credentials.ts`
- * antes).
- *
- * Run: npx tsx scripts/seed-e2e-nascimento-do-lead.ts
- */
+/** Seed E2E do nascimento do lead (spec 17, passo 1). */
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -68,8 +52,7 @@ async function garantirSessao(orgId: string): Promise<void> {
     waha_session_name: SESSION_NAME,
     display_name: "Número Nascimento E2E",
     // Placeholder, como todas as rotas que criam sessão gravam. Sem header de
-    // assinatura o webhook aceita e devolve `signatureVerified: false` — que é
-    // exatamente o que acontece com WAHA Core em produção (webhook-auth.ts).
+    // assinatura o webhook aceita e devolve `signatureVerified:
     webhook_secret_encrypted: "\\x00",
     webhook_path_token: WEBHOOK_TOKEN,
   } as never);

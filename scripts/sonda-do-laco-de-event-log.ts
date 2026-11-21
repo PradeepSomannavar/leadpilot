@@ -1,23 +1,6 @@
 /**
  * Sonda do gate de publicação (issue #604): prova, DENTRO da imagem do worker,
  * que o laço do `event_log` CARREGA — não só que o contêiner sobe.
- *
- * Por que isto existe: em produção o worker subia, `/healthz` respondia 200 e o
- * event_log ficou parado 10 dias porque o `import` de `@react-pdf/hyphenate`
- * estourava apenas sob `tsx` (issue #648). O teste unitário importava o módulo
- * em outro carregador e ficava verde; `carregarDeps()` engolia o erro num
- * `log.warn`. Nenhum gate, em lugar nenhum, perguntava "o laço carregou?".
- *
- * O que esta sonda mede, nesta ordem:
- *   1. chama a MESMA função que o boot do worker chama (`carregarDepsDoLaco`)
- *      — não uma reimplementação que poderia ficar verde sozinha;
- *   2. exige a marca `event-log drain: laço carregado` no log;
- *   3. exige `prontidaoDoLacoDeEventLog().carregado === true`, que é o mesmo
- *      estado que o `/healthz` publica em `event_log_drain`.
- *
- * Sai 0 com um JSON de uma linha no stdout; sai 1 com a etapa e o motivo
- * quando não carrega. Env: as mesmas do boot (Supabase); não há banco aqui —
- * montar o client não abre conexão.
  */
 import {
   carregarDepsDoLaco,

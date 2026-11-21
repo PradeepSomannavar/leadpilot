@@ -1,10 +1,6 @@
 /**
  * Spike da Fase 4 Task 4: dispara um template REAL pelo caminho completo
  * (`sendTemplate` → bind → buildComponents → Graph API), no número de teste.
- *
- * ECONÔMICO DE PROPÓSITO: **um envio**. É o celular de uma pessoa.
- *
- *   pnpm exec tsx --env-file=.env.local scripts/spike-send-template-real.ts
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { graphVersion } from "@/lib/graph-version";

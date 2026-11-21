@@ -1,17 +1,4 @@
-/**
- * Semente do módulo "Plano e cobrança" (Configurações › Plano e cobrança).
- *
- * A tela só mostra o painel com a cobrança do revendedor ligada NA INSTALAÇÃO
- * (`MODULO_COBRANCA` em platform_config, a linha que `gravarModulo` grava), e a
- * base desliga tudo antes de cada lição — então ligamos aqui. Depois: três
- * planos mensais da instalação (ids fixos) e a assinatura da Clínica Bem Viver
- * EM DIA no plano do meio, paga pela Stripe — o estado em que "Gerenciar
- * pagamento", "Trocar de plano" e "Cancelar assinatura" aparecem juntos.
- *
- * Nenhum botão das lições confirma nada: o provedor nunca é chamado, e os ids
- * da Stripe abaixo são de mentira. Com a chave desligada (os outros módulos), a
- * assinatura que fica no banco é inerte: limites nulos, sem faixa, cron pula.
- */
+/** Semente do módulo "Plano e cobrança" (Configurações › Plano e cobrança). */
 import { type Contexto, semErro } from "../semear-demonstracao";
 
 const DIA = 24 * 60 * 60_000;

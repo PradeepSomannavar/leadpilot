@@ -1,38 +1,6 @@
 /**
  * Semente dos módulos "Empresas", "Pessoas" e "Importações" (CRM › Ver tudo em
- * CRM). As três telas leem as MESMAS tabelas (`companies`, `people`,
- * `company_people`, `contacts.person_id`, `import_batches`/`import_rows`), então
- * há uma semente só: `pessoas.ts` e `importacoes.ts` reexportam este `semear`, e
- * só este arquivo exporta `limpar` (a base chama todo `limpar` exportado; três
- * cópias apagariam a mesma coisa três vezes).
- *
- * A história: a Clínica Bem Viver vende programas de saúde para empresas da
- * região. Os cadastros entraram por DUAS planilhas, e o lote é a origem de cada
- * empresa, pessoa e telefone — o mesmo estado que `processCompaniesPeopleImport`
- * (lib/crm-b2b/import-process.ts) deixaria:
- *
- *  - "parceiros-padaria.xlsx" (12 dias atrás): a padaria e duas pessoas, tudo certo;
- *  - "contatos-feira-saude-empresarial.csv" (2 dias atrás): 8 linhas — 5 certas,
- *    1 conflito (o telefone já era do Marcos) e 2 falhas (CNPJ e telefone inválidos).
- *
- * Empresa com CNPJ válido foi consultada na BrasilAPI: três delas com sucesso,
- * gravadas como a consulta grava (nomes em maiúsculas, como na Receita); a da
- * Rota Sul com o "não encontrado" que a BrasilAPI devolve; a academia veio sem
- * CNPJ e fica em `pending` (não há o que consultar). Nenhuma lição clica em
- * "Consultar CNPJ" nem em "Enriquecer CNPJ": as duas chamam a BrasilAPI. A
- * empresa criada na lição não leva CNPJ, então o "Criar" também não consulta.
- *
- * Há ainda uma pessoa cadastrada à mão, sem empresa nem telefone: é o caso que a
- * tela "Nova pessoa" produz, porque o formulário só pede nome e e-mail.
- *
- * O módulo `crm_b2b` é desligado por padrão: ligamos aqui pela mesma linha que
- * `/admin/sistema` grava (CHAVE_DO_MODULO, lib/instalacao/modulos.ts). Desligar
- * fica com a base: `platform_config` é tabela da instalação, devolvida ao estado
- * de fábrica antes de cada lição.
- *
- * Telefones ficam em `contacts` (a base apaga TODOS os contatos da organização a
- * cada rodada, então estes só existem durante a aula deste módulo). CNPJs têm
- * dígito verificador válido e são fictícios; domínios em exemplo.com.br.
+ * CRM).
  */
 import { MENSAGEM_DE_CNPJ_INVALIDO, normalizePersonName } from "../../lib/crm-b2b/normalize";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";

@@ -1,22 +1,4 @@
-/**
- * Reconcilia `docs/design-system/screen-flow/03-screen-inventory.md` com o disco.
- *
- * Uso: `pnpm exec tsx scripts/inventario-de-telas.ts`
- *
- * O doc é um PLANO (`version: 0.1`, 2026-04-28), não um mapa do que existe.
- * Este script é o instrumento que diz **onde plano e realidade divergem** — e a
- * saída dele é o que se cola na seção "Reconciliação com o disco" do próprio doc
- * quando alguém for atualizá-la. Ele não reescreve nada.
- *
- * Sai ≠0 quando o instrumento não pode ter medido (conjunto vazio, doc curto
- * demais) ou quando a catraca da lista de não-construído afrouxou. Sai 0 com o
- * relatório impresso no caso normal — divergência plano×disco é o estado
- * esperado de um plano, não um defeito.
- *
- * A lógica mora em `inventario-de-telas.leitura.ts` porque este arquivo varre o
- * disco e chama `process.exit`: importá-lo de um teste rodaria a varredura.
- * Mesmo motivo de `lint-channels.pattern.ts`.
- */
+/** Reconcilia `docs/design-system/screen-flow/03-screen-inventory.md` com o disco. */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 

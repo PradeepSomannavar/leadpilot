@@ -1,25 +1,4 @@
-/**
- * Fixtures do E2E do painel de capacidades (IA 360 · W1).
- *
- * Cria um `mcp_agent` com versão rascunho e um histórico de uso que o painel
- * possa ler. Reaproveita a credencial e o número de WhatsApp de
- * `seed-e2e-followup-agent.ts` (os dois FKs not null da versão).
- *
- * AS CHAMADAS DE TOOL SÃO ESCRITAS PELO EMISSOR REAL. Este script importa
- * `auditMcpToolCall` de `lib/mcp/audit.ts` — o mesmo módulo que o runtime chama
- * depois de executar uma tool — em vez de montar o INSERT à mão. Um INSERT
- * artesanal provaria que o banco aceita a linha, não que o painel lê o que o
- * sistema de fato escreve: se alguém renomear `metadata.success`, o INSERT
- * caseiro continua verde e o painel zera na cara do usuário.
- *
- * O que o histórico contém, de propósito (é o que faz cada sinal aparecer):
- *   - uma capacidade saudável (usos, nenhuma falha);
- *   - uma que falha em TODA tentativa;
- *   - uma execução de teste (`is_dry_run`), para provar que o painel separa
- *     "usada de verdade" de "você clicou em Testar".
- *
- * Run: npx tsx scripts/seed-e2e-capacidades.ts
- */
+/** Fixtures do E2E do painel de capacidades (IA 360 · W1). */
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -27,8 +6,7 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // Este script JÁ respeitava `process.env` (o `.env.local` era só fallback), mas
-// estourava se o arquivo não existisse — que é exatamente o caso do worktree
-// dedicado de e2e, onde a ausência dele é a proteção. O helper trata os dois.
+// estourava se o arquivo não existisse — que é exatamente o caso do worktree …
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-capacidades", credenciais);
 const SUPABASE_URL = credenciais.url;
@@ -57,12 +35,7 @@ async function main(): Promise<void> {
   let fixtures = creds.followup_agent_fixtures;
   if (!fixtures) {
     // RODA o pré-requisito em vez de mandar rodar. As fixtures moram no mesmo
-    // `.e2e-creds.json` que `seed-e2e-credentials.ts` reescrevia por inteiro (hoje
-    // ele preserva os blocos quando a org é a mesma, mas um banco recriado os descarta) —
-    // e ele é chamado de dentro do login quando o fator TOTP foi rotacionado
-    // por outra sessão. O resultado é este bloco sumir no meio de uma execução
-    // do Playwright, onde ninguém pode "rodar antes" coisa nenhuma: a bateria
-    // morre citando um comando que ela mesma sabia executar.
+    // `.e2e-creds.json` que `seed-e2e-credentials.ts` reescrevia por inteiro (hoje …
     execFileSync("npx", ["tsx", "scripts/seed-e2e-followup-agent.ts"], { stdio: "inherit" });
     fixtures = lerCreds().followup_agent_fixtures;
   }
@@ -115,29 +88,6 @@ async function main(): Promise<void> {
     "crm_move_lead_stage",
     "crm_list_leads",
     // ⚠️ AS OITO ABAIXO NÃO SÃO ENFEITE: elas existem para o cenário ESTOURAR.
-    //
-    // A jornada do teto (issue #162) só existe se a soma passar do teto: eram 3
-    // do seed + 18 de "Atender" = 21 contra teto 20, e a tela recusava dizendo
-    // "faltam 1 vaga". Com teto 25 essas mesmas 21 passam, a recusa nunca acontece
-    // e o caso vira um clique que sempre dá certo — verde sem medir nada.
-    //
-    // A cada subida do teto a aritmética ameaçava caber de novo. Com teto 27
-    // (a proposta comercial entrou no `vender` e o teto subiu com ela) as oito
-    // reproduzem a MESMA conta: com os 3 do seed, 11 + 17 = 28 > 27, recusa por
-    // 1 vaga; desligar uma das oito deixa 10 + 17 = 27, que é o teto exato e
-    // passa. O que segura o caso é essa soma estourar por exatamente UMA vaga —
-    // estourar por 2 muda o texto da tela e o caso morre, caber no teto faz a
-    // recusa sumir e o caso virar verde sem medir nada.
-    //
-    // Os 17 são o pacote "Atender" DEPOIS da #528, e foi ela que mudou o número:
-    // a crítica que o pacote contava (o envio de WhatsApp, que o motor descarta
-    // em todo turno) deixou de ser oferecida, e com ela saiu uma vaga da conta.
-    //
-    // As escolhidas ficam FORA do pacote "Atender" de propósito — se alguma
-    // estivesse dentro, a união seria menor que a soma e a conta acima não valeria.
-    // Quatro são a família de agenda, que é o assunto do defeito que subiu o teto
-    // pela primeira vez; as quatro últimas são leitura pura de outros pacotes,
-    // para a aritmética continuar estourando a cada subida.
     "crm_find_free_slots",
     "crm_list_appointments",
     "crm_book_appointment",
@@ -149,21 +99,13 @@ async function main(): Promise<void> {
   ];
 
   // REPÕE TODAS AS VERSÕES DRAFT DESTE AGENTE, não só a de maior número.
-  //
-  // A tela SALVA criando draft novo. Depois de uma rodada do e2e o agente fica
-  // com vários drafts, e o seed — que buscava só o de `version_number` mais
-  // alto — repunha um enquanto a tela editava outro. Resultado: a segunda
-  // execução media o resto da primeira. Foi assim que a jornada do teto (issue
-  // #162) apareceu passando num banco onde o pacote já estava ligado de antes:
-  // as 3 capacidades do cenário eram na verdade 17.
   {
     const { error } = await admin
       .from("ai_agent_versions")
       .update({
         tool_ids: TOOLS_LIGADAS,
         // Coluna da 0125, e o mesmo motivo do `tool_ids`: a tela do escopo de
-        // funis SALVA aqui, então sem repor, a segunda execução acha o funil
-        // que a primeira marcou e o caso "nasce fechada" passa a medir sujeira.
+        // funis SALVA aqui, então sem repor, a segunda execução acha o funil …
         pipeline_ids: [],
         created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
       })
@@ -176,17 +118,14 @@ async function main(): Promise<void> {
   let versionId = versaoExistente?.id as string | undefined;
   if (versionId) {
     // Repõe o estado conhecido. O E2E mexe na configuração pela tela (é o que
-    // ele existe para provar), então rodar o seed de novo tem de DEVOLVER o
-    // cenário — senão o segundo `pnpm test:e2e` mede o resto do primeiro.
+    // ele existe para provar), então rodar o seed de novo tem de DEVOLVER o …
     const { error } = await admin
       .from("ai_agent_versions")
       .update({
         tool_ids: TOOLS_LIGADAS,
         pipeline_ids: [],
         // Configuração DATADA de 60 dias atrás de propósito. O painel distingue
-        // "ligada agora" (não pede decisão) de "ligada há tempo e nunca usada"
-        // (pede), e uma versão criada neste instante só alcançaria o primeiro
-        // caso — o segundo, que é o diagnóstico útil, ficaria sem prova em tela.
+        // "ligada agora" (não pede decisão) de "ligada há tempo e nunca usada" …
         created_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
       })
       .eq("id", versionId);
@@ -206,10 +145,7 @@ async function main(): Promise<void> {
         channel_session_id: fixtures.channel_session_id,
         status: "draft",
         // Ligadas de propósito: o painel só mostra a mistura real (uma
-        // saudável, uma que só falha, uma ligada e nunca usada, e uma usada
-        // sem estar ligada) se a configuração e o histórico discordarem em
-        // algum ponto. Com tool_ids vazio, TUDO vira "usada sem estar ligada"
-        // e três dos quatro sinais nunca aparecem na tela.
+        // saudável, uma que só falha, uma ligada e nunca usada, e uma usada …
         tool_ids: TOOLS_LIGADAS,
       })
       .select("id")
@@ -226,8 +162,7 @@ async function main(): Promise<void> {
     .eq("agent_id", agentId);
   const idsAntigos = (runsAntigos ?? []).map((r) => r.id as string);
   // Só os runs saem. `api_audit_log` não aceita DELETE de service_role (migration
-  // 0258), e não precisa: `fn_agent_tool_usage` conta a auditoria pelo JOIN com
-  // `ai_agent_runs`, então a linha cujo run foi apagado deixa de contar na tela.
+  // 0258), e não precisa:
   if (idsAntigos.length > 0) {
     await admin.from("ai_agent_runs").delete().in("id", idsAntigos);
   }
@@ -239,8 +174,7 @@ async function main(): Promise<void> {
   ];
 
   // O emissor real. Importado aqui (e não no topo) porque ele puxa `lib/env`,
-  // que valida o ambiente na importação — as variáveis precisam já estar em
-  // process.env.
+  // que valida o ambiente na importação — as variáveis precisam já estar em …
   const { auditMcpToolCall } = await import("../lib/mcp/audit");
 
   for (const execucao of HISTORICO) {

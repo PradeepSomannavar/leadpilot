@@ -1,22 +1,4 @@
-/**
- * O MODELO ESCOLHENDO A CAPACIDADE — a prova que faltava (IA 360 · wave 2).
- *
- * ⚠️ POR QUE ESTE ARQUIVO EXISTE. Todo o resto da wave provou que a capacidade
- * FUNCIONA QUANDO CHAMADA: o E2E, o invariante e os unitários invocam o handler
- * diretamente. Nada provava que o agente **encontra** a capacidade, **escolhe** a
- * certa entre as que estão ligadas e **monta os argumentos** sozinho — que é
- * exatamente o que o dono da clínica compra.
- *
- * Aqui o turno é real: `runAgent` (o mesmo runtime que o botão "Testar agente"
- * chama), modelo real com credencial real da organização, tools de verdade. O
- * cenário é uma situação, NÃO uma instrução: em nenhum lugar se diz "use a
- * ferramenta de agendar retorno". Se o modelo escolher outra coisa, ou não
- * escolher nada, isso é o resultado — e é o achado.
- *
- * Dry-run: nada sai para o WhatsApp.
- *
- * Run: npx tsx scripts/prova-modelo-escolhe-retorno.ts
- */
+/** O MODELO ESCOLHENDO A CAPACIDADE — a prova que faltava (IA 360 · wave 2). */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -34,9 +16,7 @@ const AGENTE_NOME = "W2 Prova do Modelo Real";
 
 /**
  * As capacidades LIGADAS neste agente: as seis do pacote `reter` mais duas de
- * leitura do funil. As de leitura entram porque o modelo precisa DESCOBRIR de
- * qual negócio se fala — dar o id mastigado no prompt esconderia metade do que
- * este teste existe para medir.
+ * leitura do funil.
  */
 const CAPACIDADES = (
   process.env.CAPACIDADES ??
@@ -81,8 +61,7 @@ async function referencia(orgId: string): Promise<{
   channelSessionId: string;
 }> {
   // Copia provider/modelo/credencial/canal de uma version que JÁ roda nesta
-  // organização — inventar valores aqui testaria a minha configuração, não o
-  // caminho que a instalação usa.
+  // organização — inventar valores aqui testaria a minha configuração, não o …
   let query = admin
     .from("ai_agent_versions")
     .select("provider, model, credential_id, channel_session_id")
@@ -92,9 +71,7 @@ async function referencia(orgId: string): Promise<{
   // `PROVIDER=openai npx tsx ...` para escolher; sem isso, a mais recente.
   if (process.env.PROVIDER) query = query.eq("provider", process.env.PROVIDER);
   // ⚠️ FIXE O MODELO. A organização é COMPARTILHADA com outras sessões, e sem
-  // isto "a version mais recente" muda debaixo do teste: entre duas rodadas o
-  // modelo trocou de gpt-4o para outro sem eu escolher, e comparar as duas
-  // saídas viraria comparar coisas diferentes. Alvo em movimento não se mede.
+  // isto "a version mais recente" muda debaixo do teste:
   const { data } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!data) throw new Error("a organização não tem version com credencial e canal");
   const r = data as {

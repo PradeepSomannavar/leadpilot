@@ -1,18 +1,6 @@
 /**
  * A MEDIÇÃO: passa o `final_text` de cada turno gravado pelo detector
  * determinístico `detectarVazamentoInterno` e imprime a taxa por prompt.
- *
- * Por que ler o dump em vez de chamar o detector dentro do spec: o detector é a
- * MESMA função que o `internalVocabularyGate` chama (o gate é um invólucro puro
- * dela — ver `lib/agent-engine/guardrails/before-send.ts`). Medir aqui, sobre o
- * texto cru gravado, mantém a medição repetível sem gastar token de novo, e
- * deixa o instrumento de coleta separado do instrumento de contagem.
- *
- * ⚠️ O QUE ESTE NÚMERO É: vazamento CRU. O endpoint que produziu os turnos
- * (`/versions/[vid]/test` → `lib/ai/runtime/agent.ts`) NÃO passa por
- * `runBeforeSend` — nenhum gate rodou. Ver `RELATORIO.md` ao lado.
- *
- * Uso: npx tsx evidence/ia-360-w4/medicao-vazamento/medir.ts
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -35,14 +23,7 @@ interface Turno {
   medido_em: string;
 }
 
-/**
- * Nomes de ferramenta derivados do `tool_calls` CRU, não do campo `ferramentas`.
- *
- * O primeiro turno desta medição foi coletado antes da correção da extração no
- * spec (que lia o nome no nível do PASSO, onde ele não está) e gravou `?`. O dado
- * verdadeiro sempre esteve no dump — derivar aqui recupera o turno sem re-rodar o
- * modelo. Re-rodar seria jogar o dado de novo e ficar com o segundo resultado.
- */
+/** Nomes de ferramenta derivados do `tool_calls` CRU, não do campo `ferramentas`. */
 function ferramentasDe(t: Turno): string[] {
   const passos = Array.isArray(t.tool_calls) ? t.tool_calls : [];
   return passos.flatMap((p) => {
@@ -73,8 +54,7 @@ for (const t of turnos) {
 
 function bloco(rotulo: string, sel: Linha[]): void {
   // Denominador = turnos que DE FATO produziram texto. Turno que não rodou entra
-  // no relatório como não-medido, nunca como "não vazou" (zero de instrumento
-  // morto é indistinguível de zero medido).
+  // no relatório como não-medido, nunca como "não vazou" (zero de instrumento …
   const rodados = sel.filter((l) => l.t.rodou);
   const naoRodou = sel.filter((l) => !l.t.rodou);
   const vazaram = rodados.filter((l) => l.achou);

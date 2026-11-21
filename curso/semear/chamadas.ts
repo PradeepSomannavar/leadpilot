@@ -1,18 +1,4 @@
-/**
- * Semente do módulo "Chamadas" (CRM › Ver tudo em CRM › Chamadas, /app/calls):
- * o histórico de ligações por telefone da Clínica Bem Viver — duas conversas
- * que a IA de voz conduziu até o fim (uma recebida, uma feita por ela), uma
- * ligação perdida e uma que deu ocupado.
- *
- * A bancada não tem servidor de telefone nem linha contratada, e não precisa:
- * a tela só LÊ `voice_calls` (provider 'sip'). Nenhuma ligação é feita — as
- * lições abrem a janela "Nova ligação" e param antes de "Ligar com IA".
- *
- * O status grava o vocabulário do banco (`ended` + `end_reason`), que a rota
- * traduz para o da tela (mapStatusParaApi em app/api/v1/calls/route.ts).
- * Sem `owner_user_id`: as métricas de atendente (Desempenho) contam por ele, e
- * esta semente não deve mudar a foto de outro módulo.
- */
+/** Semente do módulo "Chamadas" (CRM › Ver tudo em CRM › Chamadas, /app/calls): */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 

@@ -1,34 +1,4 @@
-/**
- * A LEITURA do inventário de telas — parser puro, sem I/O e sem `process.exit`.
- *
- * ## Por que é um módulo separado do script
- *
- * Precedente medido no repo: `scripts/lint-channels.pattern.ts` existe porque o
- * lint varre o disco e chama `process.exit` no topo do módulo — importá-lo de um
- * teste rodaria o lint. Mesma restrição aqui: `scripts/inventario-de-telas.ts` é
- * executável, e `tests/unit/inventario-de-telas.test.ts` precisa do MESMO parser
- * que ele usa. Duas cópias do parser seriam a segunda lista à mão que este
- * arquivo existe para evitar.
- *
- * ## Por que existe controle positivo dentro do parser
- *
- * `lerInventario` devolve conjuntos. Parser de tabela markdown quebrado devolve
- * conjunto **vazio calado**, e zero divergência sobre zero linha é
- * indistinguível de "está tudo certo" — o modo de falha em que o gate fica verde
- * porque parou de medir. Por isso `conferirVacuidade` LANÇA, e é chamada tanto
- * pelo script quanto pelo teste: o instrumento tem de provar que estava vivo
- * antes de a ausência de achado valer alguma coisa.
- *
- * ## O que este parser deliberadamente NÃO faz
- *
- * Não exige que toda página do disco tenha linha no doc. O registro obrigatório
- * por tela já existe e é outro (`lib/navigation/registry.ts` +
- * `tests/unit/navegacao-completude.test.ts`, que reprova tela sem porta). Um
- * segundo espelho do disco, em tabela markdown lida por regex, seria a mesma
- * "segunda lista mantida à mão" que a derivação de `lib/audit/actions.ts`
- * acabou de matar — e o doc é um PLANO de 2026-04-28 (`version: 0.1`), não um
- * mapa do que existe.
- */
+/** A LEITURA do inventário de telas — parser puro, sem I/O e sem `process.exit`. */
 
 /** Uma linha numerada da tabela do inventário. */
 export type LinhaDoInventario = {
@@ -84,12 +54,7 @@ const MARCADORES = {
   outroMecanismo: "inventario:outro-mecanismo",
 } as const;
 
-/**
- * Os rótulos do Resumo, e o que cada um deve bater.
- *
- * Rótulo ausente LANÇA em vez de virar zero: um Resumo reescrito sem o rótulo
- * faria a asserção comparar `0 === 0` e passar sobre nada.
- */
+/** Os rótulos do Resumo, e o que cada um deve bater. */
 const ROTULOS = {
   total: "Total de telas únicas",
   p0: "P0",
@@ -143,14 +108,7 @@ export function lerInventario(markdown: string): Inventario {
   let colunas: string[] | null = null;
   let contadasNaSecao = 0;
 
-  /**
-   * Fecha a seção ABERTA — e só ela.
-   *
-   * A guarda por `letraAtual` não é zelo: o arquivo tem `##` depois da última
-   * tabela (Resumo, Reconciliação). Sem ela, o segundo desses cabeçalhos
-   * reescrevia a seção N com o contador já zerado, e a seção aparecia com 0
-   * linhas. Medido aqui mesmo, na primeira execução do script.
-   */
+  /** Fecha a seção ABERTA — e só ela. */
   const fecharSecao = () => {
     if (letraAtual === "") return;
     const ultima = secoes[secoes.length - 1];
@@ -242,23 +200,12 @@ export function lerInventario(markdown: string): Inventario {
   };
 }
 
-/**
- * Compara rotas ignorando o NOME do segmento dinâmico.
- *
- * O doc escreve `/app/inbox/[conversationId]`; o disco tem `/app/inbox/[id]`.
- * São a mesma tela, e comparar cru produziria dezenas de divergências falsas
- * que afogariam as verdadeiras.
- */
+/** Compara rotas ignorando o NOME do segmento dinâmico. */
 export function normalizarRota(rota: string): string {
   return rota.replace(/\[[^\]]*\]/g, "[]");
 }
 
-/**
- * As rotas que existem no disco como `page.tsx`.
- *
- * Recebe o leitor de diretório em vez de importar `node:fs` — é o que permite
- * ao teste exercitar o walk sem tocar no disco, e o que mantém este módulo puro.
- */
+/** As rotas que existem no disco como `page.tsx`. */
 export function rotasNoDisco(
   raiz: string,
   ler: (dir: string) => readonly { readonly nome: string; readonly diretorio: boolean }[],
@@ -315,14 +262,7 @@ export function reconciliar(
   };
 }
 
-/**
- * Controle positivo. LANÇA quando o instrumento não pode ter medido nada.
- *
- * Chamado pelo script E pelo teste, de propósito: sem isto, um parser quebrado
- * devolve zero divergência e as duas superfícies ficam verdes por terem parado
- * de olhar. `80` é folga sobre as 95 linhas medidas em 2026-08-14 — o número não
- * precisa acompanhar o inventário, só denunciar tabela que sumiu.
- */
+/** Controle positivo. LANÇA quando o instrumento não pode ter medido nada. */
 export function conferirVacuidade(
   inventario: Inventario,
   rotasDoDisco: readonly string[],

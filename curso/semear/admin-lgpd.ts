@@ -1,27 +1,6 @@
 /**
  * Semente do módulo "LGPD (Admin)": pedidos de titular de várias empresas do
- * servidor, para a lista da plataforma mostrar os tipos, os selos de risco, os
- * status e o aviso vermelho.
- *
- *  - Clínica Bem Viver: os 4 pedidos do módulo "LGPD" da empresa (a semente
- *    dele, chamada aqui para a lista não depender de qual módulo rodou antes;
- *    ela só apaga e recria os 4 pedidos de id fixo dela).
- *  - Odonto Sorriso Leve: exportação em "Revisão" — o arquivo foi gerado, mas a
- *    instalação não tem e-mail configurado (o que o worker grava,
- *    workers/lgpd-export-worker.ts). É o pedido que a lição 3 abre.
- *  - NutriBem Consultório: exportação recebida e não aprovada, prazo vencido.
- *  - FisioVida Reabilitação: uma exclusão em andamento com mais da metade do
- *    prazo gasta ("Alerta") e uma exportação já concluída.
- *
- * As empresas são de exemplo (ids fixos, sem Helena/Ana/Carlos como membros) e a
- * base apaga organizações extras antes de cada lição — os pedidos delas vão
- * junto. O pedido da Odonto ganha id NOVO a cada rodada: abrir a ficha grava uma
- * linha de "visualizado" na trilha de auditoria, que é só-acréscimo, e com id
- * fixo a trilha da foto cresceria a cada captura.
- *
- * Os prazos saem de `computeDueAt` (7 dias úteis para exportação, 15 para
- * exclusão, como nos webhooks da Nuvemshop) e o dia de recebimento é escolhido
- * com `computeRiskLevel`, a régua da própria tela.
+ * servidor, para a lista da plataforma mostrar os tipos, os selos de risco, os …
  */
 import { randomUUID } from "node:crypto";
 

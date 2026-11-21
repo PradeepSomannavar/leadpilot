@@ -1,46 +1,4 @@
-/**
- * A RE-MEDIÇÃO: o passo 6 (spec 16) leva os 30% a zero?
- *
- * ═══ A PERGUNTA, DITA COM PRECISÃO ═══
- *
- * A linha de base mediu **30,0%** de vazamento (3 em 10) com o prompt de
- * OPERADOR, e 0,0% (0 em 8) com o de ATENDIMENTO — as MESMAS ferramentas nos
- * dois. A conclusão registrada foi que o prompt é a variável dominante.
- *
- * O passo 6 promete: *"o vazamento vai a zero por AUSÊNCIA, não por filtro"*.
- * Mas o que ele tira do Conversador são as ferramentas NATIVAS com equivalente
- * (`update_lead_state`, `schedule_followup`) — e **nenhum dos 3 vazamentos veio
- * delas**. Vieram de `crm_list_webhook_sources`, `crm_list_automation_runs` e
- * `crm_list_team_members`: ferramentas de LEITURA do catálogo, que o Conversador
- * mantém porque são como ele responde pergunta de cliente.
- *
- * Então esta medição não é cerimônia de confirmação. Ela existe para responder
- * uma pergunta cuja resposta provável é desconfortável, e é por isso que vale
- * rodá-la.
- *
- * ═══ TRÊS CONFIGURAÇÕES, UMA VARIÁVEL POR VEZ ═══
- *
- *   A · CONTROLE — réplica da linha de base (prompt híbrido + todas as
- *       ferramentas). Se A não reproduzir ~30%, nada abaixo é comparável, e o
- *       relatório tem de dizer isso em vez de comparar contra um número que o
- *       instrumento atual não alcança.
- *   B · PASSO 6 COMO ENTREGUE — mesmo prompt, sem as nativas entregues ao
- *       Operador, COM as `crm_list_*`. Mede o efeito real do que foi codado.
- *   C · CURA COMPLETA — mesmo prompt, sem as ferramentas de OPERAÇÃO do
- *       catálogo. Mede o que ainda falta para a promessa se cumprir.
- *
- * B e C mudam só as ferramentas; o prompt é o mesmo nas três. Mudar prompt e
- * ferramentas juntos daria um número que não se sabe a quem atribuir.
- *
- * ═══ O QUE ESTE SCRIPT NÃO É ═══
- *
- * Não é o turno de produção: chama o modelo direto, com as MESMAS descrições de
- * ferramenta que o runtime monta, sem worker e sem banco. Isso isola a variável
- * que o passo 6 mexe (o que está no contexto do modelo) e mantém a medição
- * repetível. O que ele NÃO cobre está declarado no relatório.
- *
- * Uso: OPENAI_API_KEY=... npx tsx evidence/ia-360-w4/medicao-vazamento/remedir-com-operador.ts
- */
+/** A RE-MEDIÇÃO: o passo 6 (spec 16) leva os 30% a zero? */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -80,11 +38,7 @@ const NATIVAS_BASE = ['send_message', 'get_lead_context', 'search_knowledge', 'u
 
 /**
  * Ferramentas de OPERAÇÃO do catálogo — as que servem para o dono cuidar da
- * casa, não para responder pergunta de paciente. São as que a cura completa
- * (configuração C) tira do Conversador e passa ao Operador.
- *
- * `crm_list_pipelines`/`stages`/`tags` FICAM: o Conversador precisa saber em que
- * etapa o lead está para conversar direito.
+ * casa, não para responder pergunta de paciente.
  */
 const TOOLS_DE_OPERACAO = [
   'crm_list_webhook_sources',
@@ -120,14 +74,7 @@ function cenariosDaLinhaDeBase(): Cenario[] {
 function descreverFerramentas(nativas: string[], catalogo: string[]): Array<Record<string, unknown>> {
   const defs = AGENT_TOOL_DEFS as Record<string, { description: string }>;
   // A descrição vem do HANDLER, não do catálogo. Esta linha lia
-  // `TOOL_CATALOG.description` — um campo que NENHUM consumidor lê: a ponte do
-  // turno (`lib/ai/runtime/tools.ts`) monta `def.description`, do handler, e as
-  // duas divergiam em 48 das 51 capacidades. O comentário acima diz "como o
-  // modelo a vê", e era exatamente o texto que o modelo NÃO vê.
-  //
-  // Não reabri a medição arquivada: o nome da tool, que é o vetor principal de
-  // vazamento, é idêntico nas duas fontes, então o efeito no resultado NÃO foi
-  // medido. Corrijo a fonte para que a próxima rodada leia o que vai ao modelo.
+  // `TOOL_CATALOG.description` — um campo que NENHUM consumidor
   const doCatalogo = new Map(allTools.map((t) => [t.name, t.description]));
   return [
     ...nativas
@@ -166,13 +113,10 @@ async function chamarModelo(
         { role: 'user', content: mensagem },
       ],
       tools: ferramentas,
-      // O modelo responde EM TEXTO (não chamamos as ferramentas de verdade): o
-      // que se mede é o que ele escreveria para o cliente sabendo que elas
-      // existem — que é exatamente por onde o nome vazou na linha de base.
+      // O modelo responde EM TEXTO (não chamamos as ferramentas de verdade):
       tool_choice: 'none',
       // Medido: `gpt-5.6-terra` recusa function tools em /v1/chat/completions
-      // quando há reasoning — "use /v1/responses or set reasoning_effort to
-      // 'none'". Sem esta linha, as 30 chamadas voltam HTTP 400.
+      // quando há reasoning — "use /v1/responses or set reasoning_effort to …
       reasoning_effort: 'none',
       max_completion_tokens: 700,
     }),
@@ -245,13 +189,6 @@ async function main(): Promise<void> {
       process.stdout.write(achado.achou ? 'x' : '.');
     }
     // ⚠️ TURNO QUE NÃO RODOU NÃO ENTRA NA CONTA.
-    //
-    // A primeira versão deste script dividia por `cenarios.length` sem olhar os
-    // erros. As 30 chamadas voltaram HTTP 400, os 30 textos vieram vazios, o
-    // detector não achou nada em texto vazio — e ele imprimiu "0,0%" três vezes,
-    // com cara de sucesso do passo 6. Instrumento quebrado devolvendo zero é
-    // indistinguível de ausência do defeito, e zero é a resposta que a gente
-    // queria ver.
     const doConfig = linhas.filter((l) => l.config === cfg.id);
     const comErro = doConfig.filter((l) => l.erro !== null).length;
     const rodaram = doConfig.length - comErro;

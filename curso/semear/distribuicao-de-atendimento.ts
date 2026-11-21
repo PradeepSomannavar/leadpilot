@@ -1,14 +1,6 @@
 /**
  * Semente do módulo "Distribuição de atendimento": a tela parte do padrão de
- * fábrica. As escolhas da organização (modo, visibilidade, assinatura, telefone)
- * moram em organizations.settings, que a base já devolve ao estado de fábrica.
- * O que sobra é a regra POR NÚMERO, que a lição "Responsáveis por número" grava
- * de verdade: ela mora em channel_routing_policies, fora do alcance da base.
- *
- * A tabela só aceita escrita pela RPC fn_set_channel_routing (nem a service role
- * tem DELETE), e a RPC exige uma sessão de manager+. Então a semente entra como
- * a Helena e pede "Voltar ao padrão da organização" — o mesmo caminho do botão
- * da tela. Só entra quando há regra a desfazer.
+ * fábrica.
  */
 import { createClient } from "@supabase/supabase-js";
 

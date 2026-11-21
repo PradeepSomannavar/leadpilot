@@ -1,29 +1,6 @@
 /**
  * Seed E2E do GATE DE ELEGIBILIDADE DA IA (J20) — fixtures que as três specs
  * compartilham:
- *
- *   tests/e2e/j20-elegibilidade-respondi.spec.ts           (J20.6)
- *   tests/e2e/j20-elegibilidade-followup.spec.ts           (J20.12)
- *   tests/e2e/j20-elegibilidade-atendimento-manual.spec.ts (J20.18)
- *
- * O que cria (idempotente por nome/label/session_name únicos, service role,
- * grava o bloco `elegibilidade` em .e2e-creds.json — mesmo padrão de
- * scripts/seed-e2e-followup-agent.ts):
- *
- *   1. `channel_sessions` "e2e-elegibilidade-session" com
- *      `metadata.ai_gate = 'allowlist'` — o CANAL onde o gate está LIGADO.
- *      É o único lugar em que as specs escrevem `ai_gate`: nenhum contato é
- *      autorizado em massa. `status='WORKING'`, warmup completo.
- *   2. `ai_provider_credentials` validada (bytea placeholder — nunca decifrada
- *      nos caminhos que a suíte exercita; `validated_at` só destrava o publish
- *      do agente, igual ao `prepare-agent-fixtures` do followup-journey).
- *   3. `webhook_sources` (kind lead_capture) apontando para o 1º funil da org —
- *      a URL onde J20.6 posta a submissão do Respondi.
- *
- * NÃO cria agente nem fluxo de follow-up: cada spec publica o seu pela API
- * REAL depois do login (é o caminho de produção; ver followup-journey.spec.ts).
- *
- * Run: npx tsx scripts/seed-e2e-elegibilidade.ts
  */
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";

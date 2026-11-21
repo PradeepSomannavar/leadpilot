@@ -1,29 +1,12 @@
 /**
  * O prazo total do desligamento do worker (#2823) — num módulo, e não inline no
- * `main.ts`, por um motivo de prova: o que está errado aqui não é aritmética, é
- * ONDE o relógio começa. Inline, o único jeito de medir seria subir o worker
- * contra um Postgres de verdade e pendurar um laço — e um teste que precisa de
- * banco para provar prazo não roda no CI.
- *
- * O que a issue #2823 mediu: com o prazo armado DEPOIS de `await` nos laços (e
- * no `workerLoop`), um laço preso numa chamada de rede fica FORA da contagem —
- * 19,6 s numa parada ociosa sem PostgREST, e o `docker stop` continua esperando
- * depois disso. O desenho aqui é o inverso: o relógio arma no SINAL e o que for
- * aguardado entra dentro dele.
- *
- * E o prazo tem de CABER no que o kit dá: o Docker manda SIGKILL no
- * `stop_grace_period` (padrão de 10 s, e nem `docker-compose.prod.yml` nem
- * `hostgator-setup-kit/` declaravam um) — abaixo dos 30 s de `SHUTDOWN_GRACE_MS`.
- * Não é este módulo que resolve isso; quem resolve é o `stop_grace_period` do
- * compose, pela mesma issue. Aqui a garantia é só a de que o prazo não começa
- * tarde e não vaza: vencido, o processo sai e quem manda é ele, não o SIGKILL.
+ * `main.ts`, por um motivo de prova:
  */
 import type { Logger } from "@/lib/agent-engine/obs/logger";
 
 /**
  * `encerrado` = laços, drain e pool fecharam dentro do prazo, exit limpo.
- * `prazo-estourado` = o prazo venceu com trabalho ainda em curso; o chamador
- * encerra o processo (exit ≠ 0) — o reaper devolve o lease depois.
+ * `prazo-estourado` = o prazo venceu com trabalho ainda em curso;
  */
 export type FimDoDesligamento = "encerrado" | "prazo-estourado";
 
@@ -41,8 +24,7 @@ export interface DepsDoDesligamento {
   aoSinal: () => void;
   /**
    * O que o prazo TEM de cobrir, na ordem do chamador: laços, `workerLoop`,
-   * drain dos jobs em voo e `pool.end()`. Se isto pendurar, é o prazo quem
-   * decide — nunca a espera.
+   * drain dos jobs em voo e `pool.end()`.
    */
   encerrar: () => Promise<void>;
   log: Logger;
@@ -55,9 +37,7 @@ export async function desligarNoPrazo(deps: DepsDoDesligamento): Promise<FimDoDe
   const inicio = agora();
 
   // (1) O RELÓGIO ARMA AQUI — antes do `aoSinal` e de qualquer `await`. É a
-  // linha inteira da issue: armado depois de esperar os laços, o prazo não
-  // cobria os laços, e a parada ociosa de 19,6 s (laço do event_log preso numa
-  // chamada de rede) passava por fora dele.
+  // linha inteira da issue:
   let timer: NodeJS.Timeout | undefined;
   const prazo = new Promise<"prazo-estourado">((resolve) => {
     timer = setTimeout(() => resolve("prazo-estourado"), deps.prazoMs);
@@ -74,9 +54,7 @@ export async function desligarNoPrazo(deps: DepsDoDesligamento): Promise<FimDoDe
 
   const encerramento = deps.encerrar();
   // O prazo pode vencer primeiro, e aí o processo sai no `process.exit` do
-  // chamador com a promessa de encerramento ainda em voo: sem este `catch`, uma
-  // rejeição tardia viraria `unhandledRejection` — e o exit code deixaria de ser
-  // o que o desligamento escolheu.
+  // chamador com a promessa de encerramento ainda em voo:
   void encerramento.catch(() => undefined);
   const fim = await Promise.race([encerramento.then(() => "encerrado" as const), prazo]);
   clearTimeout(timer);

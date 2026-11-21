@@ -1,51 +1,10 @@
-/**
- * Seed E2E da atualização self-service (task 9). Garante:
- *   - o usuário `dono` do seed base é dono do servidor (`platform_admins`,
- *     não `role` de organização — são superfícies diferentes);
- *   - o usuário `admin` do seed base NÃO é dono do servidor;
- *   - `system_version`/`system_update_runs` num estado limpo, sem run pendente,
- *     pra o teste poder disparar sua própria atualização sem colidir com o
- *     índice único `uniq_system_update_runs_dispatched` (migration 0090).
- *
- * ═══ POR QUE A REVOGAÇÃO EXPLÍCITA ESTÁ AQUI ═══
- *
- * Até a Onda 1 do épico de marca, este seed promovia o `e2e-admin` — o mesmo
- * usuário que 10 outras specs usam como *admin de tenant* — e nenhum seed
- * revogava. As duas partes do job `e2e` compartilham banco SEM reset, então a
- * parte 2 inteira rodava com um admin promovido.
- *
- * O tamanho do estrago, MEDIDO (2026-08-14), porque a versão forte da frase é
- * falsa e valia mais medir que assumir: com rank `admin` (5, o teto de
- * `ROLE_RANK`), a promoção NÃO muda a navegação (`canSee` já devolvia `true` por
- * rank) nem os ~20 gates `!is_platform_admin && ROLE_RANK[role] < X`. Ela muda
- * só as superfícies EXCLUSIVAS do dono — `/app/settings/atualizacao`, `/admin/*`,
- * `updateBranding`, `setActiveOrg` fora das orgs de que a pessoa é membro.
- * Medido com `grep -ln '"/admin\|/app/settings/atualizacao' tests/e2e/*.spec.ts`:
- * a única spec que abre uma dessas é ESTA — as outras 10 que usam o admin
- * compartilhado, nenhuma. Ou seja: a contaminação é uma MINA, não um falso-verde
- * em curso. Ela detona na primeira spec que abrir `/admin/*` — que é o que o
- * épico de marca vai fazer.
- *
- * A revogação não é limpeza de cortesia, é AUTO-CURA: bancos locais e de clones
- * já contaminados voltam ao estado certo na próxima execução, sem ninguém
- * lembrar. Teardown em `afterAll` foi descartado de propósito — não roda quando
- * a spec estoura, e este seed rodava duas vezes por execução.
- *
- * Idempotente e auto-reset (mesmo padrão de scripts/seed-e2e-radar.ts). Depende
- * de .e2e-creds.json (rode scripts/seed-e2e-credentials.ts antes).
- *
- * Run: npx tsx scripts/seed-e2e-system-update.ts
- */
+/** Seed E2E da atualização self-service (task 9). Garante: */
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-system-update", credenciais);
 const env = {
@@ -101,18 +60,11 @@ async function ensurePlatformAdmin(userId: string): Promise<void> {
 
 /**
  * Devolve o `e2e-admin` ao que ele deve ser: admin de TENANT, sem escape de
- * plataforma. Roda sempre, mesmo quando a linha já está revogada — é o que cura
- * um banco contaminado por uma execução anterior deste seed.
- *
- * Revoga em vez de deletar: `platform_admins` é auditável (`revoked_at`,
- * `revoked_by`, `revoke_reason`), e apagar a linha esconderia que a promoção
- * chegou a existir.
+ * plataforma.
  */
 async function revogarPlatformAdmin(userId: string, razao: string): Promise<void> {
   // O `error` é checado de propósito: sem isso, um select que falha devolve
-  // `data: null`, a função retorna cedo, NADA é revogado — e o seed ainda
-  // imprime sucesso. É a mesma classe que este arquivo conserta em
-  // `seed-e2e-invite.ts`, e a palavra "auto-cura" só é verdade com o erro lido.
+  // `data:
   const { data: existing, error: erroLeitura } = await admin
     .from("platform_admins")
     .select("user_id, revoked_at")

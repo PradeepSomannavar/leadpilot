@@ -1,9 +1,6 @@
 /**
  * Spike da Fase 3a: roda `deriveTemplateContract` contra os 5 templates REAIS da
- * WABA de teste e imprime o contrato de cada um. Serve para eyeball do desenho
- * antes de escrever o plano — não é teste, é instrumento de decisão.
- *
- *   pnpm exec tsx scripts/spike-template-contract.ts
+ * WABA de teste e imprime o contrato de cada um.
  */
 import { readFileSync } from "node:fs";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";

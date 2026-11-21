@@ -1,28 +1,4 @@
-/**
- * As skills embutidas têm UMA fonte e um espelho.
- *
- * Fonte: `.agents/skills/<nome>/` — a pasta do padrão aberto "Agent Skills",
- * que Codex, Cursor, OpenCode e Antigravity leem sozinhos (medido nas docs
- * oficiais e nos binários em 2026-09-10). Espelho: `.claude/skills/<nome>/` —
- * o Claude Code só lê aqui e não lê `.agents/`.
- *
- * ## Por que cópia vigiada, e não link simbólico nem duas cópias à mão
- *
- * Duas cópias à mão já divergiram neste repo por 35 dias: a de Claude foi
- * reescrita em 2026-08-04 (#123) e a de Codex continuou sendo a gerada
- * automaticamente em julho — que ensinava `snake_case` e imports relativos,
- * o contrário da base — com invocação implícita ligada. Nenhum teste comparava.
- *
- * Link simbólico resolveria a divergência e criaria outra: o git só reproduz
- * o link onde `core.symlinks` está ligado, e no Windows (o instalador padrão
- * desliga) o link vira um ARQUIVO de texto com o caminho dentro — a skill some
- * do Claude Code em silêncio, sem erro. Cópia é o único formato que chega
- * igual em todo clone; o preço é precisar de um gate, e ele existe em
- * `tests/unit/skills-embutidas.test.ts`.
- *
- * `agents/openai.yaml` fica só na fonte: é metadado de interface do Codex
- * (nome de exibição, prompt sugerido); no espelho seria ruído.
- */
+/** As skills embutidas têm UMA fonte e um espelho. */
 import {
   copyFileSync,
   existsSync,
@@ -113,12 +89,7 @@ export function espelhar(raiz: string, nome: string): void {
   }
 }
 
-/**
- * Diretórios RASTREADOS pelo git em `.claude/skills` que não têm fonte.
- *
- * Só os rastreados: `.claude/skills/` também abriga skills locais de outros
- * apps (o `.gitignore` explica), e essas não são órfãs — são de quem clonou.
- */
+/** Diretórios RASTREADOS pelo git em `.claude/skills` que não têm fonte. */
 export function orfasNoEspelho(raiz: string): string[] {
   const rastreados = execFileSync("git", ["ls-files", ESPELHO], { cwd: raiz, encoding: "utf8" })
     .split("\n")

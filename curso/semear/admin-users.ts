@@ -1,20 +1,6 @@
 /**
  * Semente do módulo Users (Admin): duas clínicas de exemplo com equipe própria,
  * para a lista de pessoas da instalação ter o que filtrar.
- *
- *  - Odonto Sorriso Leve: Fernando Costa (Admin) e Juliana Martins (Agente).
- *  - FisioVida Reabilitação: Patrícia Nogueira (Admin) e Rafael Torres (Agente,
- *    com o acesso revogado: saiu da clínica).
- *  - Marina Lopes, consultora, está nas DUAS: Manager na FisioVida e Viewer na
- *    Odonto — a lista mostra uma linha por pessoa em cada empresa.
- *
- * As contas (auth) ficam de uma rodada para a outra; os vínculos somem com as
- * empresas, que a base apaga antes de cada lição e esta semente recria pelos ids
- * fixos. Nenhuma tem Helena, Ana ou Carlos como membro. Ninguém daqui entra no
- * sistema: o "Último acesso" delas fica vazio ("—").
- *
- * `created_at` das empresas fica depois do da Clínica Bem Viver. Convite e aceite
- * são gravados depois da criação da conta, para a ficha não mostrar cronologia impossível.
  */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 

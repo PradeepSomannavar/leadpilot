@@ -1,20 +1,6 @@
 /**
  * OBSERVAÇÃO (não é teste): um agente de verdade, com as capacidades de
  * escalação ligadas, atendendo pelo caminho de produção.
- *
- * Por que existe: o E2E prova o ENCANAMENTO (o que a pessoa decidiu chega ao
- * contexto de abertura do turno, medido pela função real do motor). Ele não
- * responde se as capacidades são BOAS de usar — se o modelo escolhe a tool
- * certa, se consulta quem está disponível antes de escalar, se o payload que eu
- * devolvo ajuda ou entope o contexto. Isso só se descobre olhando um turno real.
- *
- * Isolamento: cria uma channel_session PRÓPRIA e amarra a versão publicada a
- * ela. `loadPublishedAgentConfig` filtra por `channel_session_id`, então nenhum
- * agente de outra sessão do time é afetado.
- *
- * Uso:
- *   pnpm exec tsx --env-file=.env.local scripts/observar-escalacao-turno-real.ts
- *   (depois: pnpm worker, e scripts/provoke-agent-turn.ts --session w3-observacao)
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -96,14 +82,7 @@ async function main(): Promise<void> {
   }
 
   // --- credencial real (o turno morre sem ela) ---
-  // A chave Anthropic desta máquina está SEM CRÉDITO (medido direto no provedor:
-  // 400 invalid_request_error "credit balance is too low"), então a observação
-  // roda em OpenAI, no `gpt-5.6-terra` — o padrão que a migration 0101 passou a
-  // oferecer. Roda no PADRÃO de propósito: se o catálogo aponta para um modelo
-  // que o motor não consegue usar, é o self-hoster que descobre, atendendo.
-  // LIMITAÇÃO declarada: o padrão de produção da Anthropic (Sonnet 5) não pôde
-  // ser exercitado — a chave Anthropic desta máquina está sem crédito.
-  // process.env vence o arquivo: dá para rodar com outra chave sem escrevê-la em disco.
+  // A chave Anthropic desta máquina está SEM CRÉDITO (medido direto no provedor …
   const key = process.env.OPENAI_API_KEY ?? env.OPENAI_API_KEY;
   if (!key) throw new Error("OPENAI_API_KEY ausente — sem ela não há turno real");
   const label = "Observacao W3 (chave real openai)";
@@ -159,8 +138,7 @@ async function main(): Promise<void> {
   }
 
   // Versões antigas ficam: `ai_agent_runs` referencia a versão que rodou, e
-  // apagar isso apagaria o histórico do que já foi observado. Nova versão a cada
-  // execução (o número cresce), e o ponteiro publicado passa a apontar para ela.
+  // apagar isso apagaria o histórico do que já foi observado.
   const { rows: proxima } = await pool.query<{ n: number }>(
     `select coalesce(max(version_number), 0) + 1 as n from ai_agent_versions where agent_id = $1`,
     [agenteId],
@@ -209,9 +187,7 @@ async function main(): Promise<void> {
     [orgId, sessaoId],
   );
   // A memória durável do lead TAMBÉM entra no reset. Sem isto, uma observação
-  // herda o que a anterior aprendeu (medido: o "15% aprovado" de uma corrida
-  // reapareceu na seguinte, via `lead_notes`) — e aí não são mais duas corridas
-  // comparáveis, são uma continuação disfarçada de repetição.
+  // herda o que a anterior aprendeu (medido:
   await pool.query(
     `delete from lead_notes where organization_id = $1 and contact_id in
        (select id from contacts where organization_id = $1 and phone_number = $2)`,
@@ -234,14 +210,7 @@ async function main(): Promise<void> {
         versao_id: versao[0]!.id,
         tools: TOOLS.length,
         telefone: TELEFONE,
-        // PREFIXO, não o token. `webhook_path_token` é credencial viva: é o que
-        // autentica o webhook do WAHA e resolve o tenant (o CLAUDE.md o lista
-        // como fonte confiável de `organization_id`), então imprimi-lo em claro
-        // põe uma chave de tenant no stdout de um script que se roda à mão e
-        // cuja saída se cola em canal de conversa. O prefixo responde à única
-        // pergunta que o log precisava responder — "a sessão nasceu com token?"
-        // —, e quem consome não precisa do valor: `provoke-agent-turn.ts:120-123`
-        // busca o token sozinho pelo nome da sessão.
+        // PREFIXO, não o token. `webhook_path_token` é credencial viva:
         webhook_token_prefixo: `${(sessaoFinal as { webhook_path_token: string }).webhook_path_token.slice(0, 8)}…`,
       },
       null,

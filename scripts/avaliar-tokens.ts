@@ -1,31 +1,4 @@
-/**
- * Roteiro das avaliações que ainda seguram três escolhas das frentes de tokens:
- * C (LLM_TOOL_SCHEMA_SEM_PADRAO), F5 (LEAD_CONTEXT_HISTORY_FORMAT=linhas) e G
- * (fechamento no modelo econômico). Procedimento, corpus, critérios e custo:
- * docs/runbooks/avaliacoes-de-tokens.md.
- *
- *   plano      — execuções previstas, tokens contados (o200k) e custo por modelo,
- *                com e sem o cache dos Claude. Sem rede e sem banco.
- *   executar   — C e F5: cada conversa do corpus vira um turno REAL do motor em
- *                modo prévia (`runAgentPreview`, o caminho do "Testar"), no banco
- *                LOCAL, com o knob do braço no ambiente do processo. GASTA TOKENS.
- *   julgar     — F5: o juiz par a par (json × linhas), direto no provedor. GASTA.
- *   corpus-g   — escreve o corpus do G no formato de scripts/avaliar-fechamento.ts.
- *   relatorio  — lê os resultados e imprime o veredito. Sem rede e sem banco.
- *
- * Uso (sempre com o .env.local do ambiente fresco local):
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts plano --avaliacao C --precos precos.json
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts executar --avaliacao C --braco off \
- *     --modelo anthropic:claude-sonnet-5 --agentes clinica=<id>,loja=<id>,imobiliaria=<id>,curso=<id> \
- *     --k 3 --saida c.jsonl --precos precos.json --teto-usd 20 [--conversas C01,C02]
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts julgar --entrada f5.jsonl --saida juizo.jsonl \
- *     --precos precos.json --teto-usd 5
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts corpus-g --saida corpus-g.json
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-tokens.ts relatorio --avaliacao C --entrada c.jsonl
- *
- * `executar` só fala com banco LOCAL: o `.env.local` de um checkout de trabalho
- * aponta para produção, e esta avaliação nunca roda lá.
- */
+/** Roteiro das avaliações que ainda seguram três escolhas das frentes de tokens: */
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
@@ -265,13 +238,7 @@ function agentesPedidos(): Map<PersonaId, string> {
   return m;
 }
 
-/**
- * O que o modelo pediu e recebeu em cada chamada, gravado no SEAM do provedor:
- * é ali que se vê a chamada de ferramenta ANTES da validação do AI SDK (que
- * descarta a entrada inválida sem passar pelo `execute`, e por isso o traço do
- * turno nunca a vê). Só `doGenerate`: o provedor por assinatura usa streaming e
- * fica fora da avaliação, com erro, em vez de passar sem medida.
- */
+/** O que o modelo pediu e recebeu em cada chamada, gravado no SEAM do provedor: */
 // Leitura tolerante do que o provedor recebeu e devolveu (o formato é do AI SDK, V3 ou V4).
 const campo = (v: unknown, k: string): unknown => (v !== null && typeof v === "object" ? Reflect.get(v, k) : undefined);
 const lista = (v: unknown, k: string): unknown[] => {

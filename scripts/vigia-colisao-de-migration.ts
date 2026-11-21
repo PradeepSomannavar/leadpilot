@@ -1,30 +1,6 @@
 /**
  * O VIGIA: o verde de um PR de schema é uma foto, e o número dele pode ser
  * tomado depois.
- *
- * O `verify` mede colisão no minuto em que roda. Medido em 19/09/2026: o
- * `verify` do #965 terminou em 16/09 às 20:09Z e seguia VERDE com cinco números
- * que a `main` ganhou depois — nenhuma lógica dentro do job conserta um job de
- * três dias atrás. Este script é o que fecha a classe: ele remede os PRs de
- * schema abertos contra a `main` de AGORA e avisa quem foi atropelado.
- *
- * Quatro limites, cada um pago numa madrugada de triagem:
- *
- *   (a) NÃO dispara CI. Mede por `git` e pela API — a cura não pode custar mais
- *       fila que a doença.
- *   (b) UM comentário por PR, editado quando o estado muda. O marcador
- *       `MARCADOR` reencontra o comentário anterior. Bot que comenta de novo a
- *       cada rodada polui o PR de quem contribuiu de graça.
- *   (c) Só fala com colisão REAL medida no minuto, dizendo QUAL número, tomado
- *       por QUEM, e a quem pedir o próximo.
- *   (d) Declara o que NÃO mede (ordem semântica), no próprio comentário.
- *
- * O que ele NÃO mede, e nenhum script infere: **ordem semântica**. Duas
- * migrations podem não colidir em número e mesmo assim depender da ordem entre
- * si (uma refaz o que a outra fez). Isso é leitura humana.
- *
- * Uso: `pnpm tsx scripts/vigia-colisao-de-migration.ts [--escrever]`
- *   sem `--escrever`, imprime o que faria e não toca em PR nenhum.
  */
 import { execFileSync } from "node:child_process";
 
@@ -89,8 +65,7 @@ export function corpoDoAviso(achados: Colisao[], naBase: string[]): string {
 
 /**
  * O comentário quando a colisão SUMIU. Deixar o aviso antigo afirmando "o número
- * foi tomado" num PR que já renumerou é prosa de estado vencida — quem abre o PR
- * lê uma acusação que não vale mais (achado 8 da revisão do #1268).
+ * foi tomado" num PR que já renumerou é prosa de estado vencida — quem abre o PR …
  */
 export function corpoResolvido(): string {
   return [
@@ -105,8 +80,7 @@ export function corpoResolvido(): string {
 
 /**
  * A decisão idempotente: um comentário por PR, editado, nunca repetido.
- * `corpo === null` = sem colisão agora. Se havia aviso, ele vira "resolvido" UMA
- * vez; se já é o "resolvido", nada. Sem aviso anterior e sem colisão, silêncio.
+ * `corpo === null` = sem colisão agora.
  */
 export function acao(
   anterior: { id: number; body: string } | null,
@@ -125,10 +99,7 @@ export function acao(
 
 /**
  * `gh api --paginate` com `--jq` de ARRAY emite **um array por página**, e o
- * `JSON.parse` morre no segundo. Medido em 19/09/2026 no #677 (112 comentários,
- * 2 páginas): "Unexpected non-whitespace character after JSON at position 1".
- * Achado do @Maestro PRs na revisão do #1268 — a primeira versão deste script
- * morria no 16º PR da fila, ANTES dos que motivaram o trabalho.
+ * `JSON.parse` morre no segundo.
  */
 export function juntaPaginas<T>(saida: string): T[] {
   const itens: T[] = [];

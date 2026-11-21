@@ -1,23 +1,4 @@
-/**
- * ai-sentiment-worker — classifies the sentiment of inbound messages.
- *
- * Consumes `message.received` events (parallel to ai-response-worker).
- * Uses `anthropic/claude-haiku-4-5` via Vercel AI Gateway with generateObject
- * and a strict Zod schema so the result is always typed.
- *
- * Com o Jev (System One) ligado em `organizations.settings.jev`, ele mede
- * primeiro — ver o bloco "O Jev primeiro" no meio do arquivo. E, na mesma
- * mensagem, pergunta a ele pelos pedidos do cliente (uma pessoa, parar de
- * receber mensagens) onde a regra de hoje não os pegou — ver "Os pedidos do
- * cliente", logo antes, e `./ai-sentiment-worker.pedidos.ts`.
- *
- * Design principles (CLAUDE.md):
- * - Service-role admin client bypasses RLS → EVERY query filters `organization_id`
- *   programmatically from the trusted event_log row, never from user input.
- * - Any failure is swallowed (try/catch global) so the bot path in
- *   ai-response-worker keeps running unaffected.
- * - `console.log` is forbidden — only `console.warn`/`console.error` with prefix.
- */
+/** ai-sentiment-worker — classifies the sentiment of inbound messages. */
 
 import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
@@ -57,18 +38,7 @@ const SENTIMENT_MODEL = DEFAULT_CLASSIFIER_MODEL; // "anthropic/claude-haiku-4-5
 const CLASSIFY_TIMEOUT_MS = 5_000;
 
 // As descrições NÃO são decoração: viram o JSON Schema da ferramenta que o
-// provider manda ao modelo. Sem elas o `.max(100)` existia só no validador — o
-// modelo nunca ficava sabendo do limite e escrevia 223, 297, 340 caracteres
-// (medido com mensagens reais desta instalação). Com a descrição, o mesmo
-// conjunto caiu para 59–102.
-//
-// O teto do Zod é FOLGADO de propósito. Modelo não conta caractere: mesmo
-// avisado, uma amostra bateu 102. Reprovar a classificação inteira por 2
-// caracteres a mais seria péssimo negócio — ainda mais porque
-// `reasoning_short` é DESCARTADO (só `sentiment_score` e a latência vão para
-// messages.metadata). Ele existe para o modelo raciocinar antes de pontuar,
-// não para ser guardado. A descrição segura a verbosidade (e o custo); o teto
-// só impede resposta absurda.
+// provider manda ao modelo.
 const sentimentSchema = z.object({
   sentiment_score: z
     .number()
@@ -98,11 +68,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
 
     const admin = createAdminClient();
 
-    // ── O Jev nesta tarefa ────────────────────────────────────────────────
     // Lido aqui, além de dentro do ponto (`chaveDaOrganizacao`, que com a
-    // tarefa desligada não manda nada), porque o ESTADO do clima muda quem
-    // decide. Leitura que falha vale como desligada (`lerConfigDoJev`
-    // nunca lança). Sem `tarefas.clima` gravado, o estado é o `modo` da onda 1.
+    // tarefa desligada não manda nada), porque o ESTADO do clima muda quem …
     const { data: org } = await admin
       .from("organizations")
       .select("settings, locale")
@@ -131,23 +98,15 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       return { skipped: true, reason: "not_inbound" };
     }
 
-    // ── Guard: non-empty body ─────────────────────────────────────────────
     // Os pedidos do cliente também ficam de fora aqui: um pedido por ÁUDIO chega
-    // com o corpo vazio, e a transcrição (que o turno lê) só é gravada depois
-    // (`workers/media-derive-worker.ts`). O Jev não é perguntado sobre ele.
+    // com o corpo vazio, e a transcrição (que o turno lê) só é gravada depois …
     const body = (message.body ?? "").trim();
     if (!body) {
       return { skipped: true, reason: "empty_body" };
     }
 
-    // ── Guard: elegibilidade da IA ────────────────────────────────────────
     // Os efeitos deste worker são o handoff por sentimento (`ai.sentiment_alert`
-    // → `triggerHandoff`) e os pedidos do cliente. Com `!permite` os dois são
-    // nada: `triggerHandoff` recusa pela MESMA régua (orchestrator.ts, "GATE DE
-    // ELEGIBILIDADE") e `perguntarOsPedidosDoCliente` devolve `null` sem
-    // `iaPodeResponder`. Classificar seria pagar o modelo por um alerta que
-    // ninguém consome — conversa com uma pessoa, silenciada, contato passado a
-    // humano, trava da lista. Fail-closed: erro de leitura → pula.
+    // → `triggerHandoff`) e os pedidos do cliente.
     const convIdParaGate = conversationId ?? (message.conversation_id as string | null);
     let elegib: DecisaoDaConversa | null = null;
     if (convIdParaGate) {
@@ -166,37 +125,14 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       }
     }
 
-    // ── Guard: contato da EQUIPE (#3534) ──────────────────────────────────
-    //
     // A régua de equipe (`settings.crm.team_contact_tags`) significa
-    // "atende, mas não repassa sozinho". Ela NÃO entra no `!permite` acima: o
-    // contato é elegível de propósito (o agente fala com o sócio como colega, e
-    // isso já é o comportamento do turno). O que este worker não pode fazer
-    // para ele é ABRIR PASSAGEM — `ai.sentiment_alert` vira
-    // `triggerHandoff('low_sentiment')`, que silencia a conversa em
-    // `bot_silenced_until='infinity'` e manda "já acionei o time" para quem É o
-    // time. Medir e registrar continua valendo: a nota entra em
-    // `messages.metadata` como para qualquer conversa, e o cartão do clima
-    // segue medindo. Só o repasse automático não sai.
+    // "atende, mas não repassa sozinho". Ela NÃO entra no `!permite`
     const contatoDaEquipe = elegib?.contatoDaEquipe === true;
-    // Os pedidos do cliente também não se aplicam a quem É a equipe: "pediu
-    // para falar com uma pessoa" e "pare de me mandar mensagens" são pedidos de
-    // CLIENTE, e o aviso resultante seria ruído sobre o próprio dono. Não é
-    // repasse (os pedidos abrem item na Central, não silenciam), mas é o mesmo
-    // princípio: para a equipe, o medidor não chama ninguém.
+    // Os pedidos do cliente também não se aplicam a quem É a equipe:
     const pedidosParaEsteContato = pedidosRodam && !contatoDaEquipe;
 
-    // ── Qual agente atende ESTA conversa? ─────────────────────────────────
-    //
     // Antes, a resposta era "o primeiro da organização que atende", ordenado por
-    // `is_default` e depois `created_at` — e a conversa que disparou o evento não
-    // entrava na consulta em lugar nenhum. Com um agente só, certo por acidente.
-    // Com dois, o limiar em vigor passava a depender da ORDEM DE CRIAÇÃO: numa
-    // clínica, cliente triste é sinal de problema; numa assistência técnica, é o
-    // cliente normal. O mesmo limiar erra nos dois sentidos, e quem configurou o
-    // campo do agente B ficava vendo o comportamento do agente A sem pista
-    // nenhuma na tela — os dois campos existem, os dois aceitam valor, e um
-    // deles não fazia nada. (issue #486)
+    // `is_default` e depois `created_at` — e a conversa que disparou o evento não …
     const { data: conversa } = await admin
       .from("conversations")
       .select("id, channel_session_id, active_ai_agent_id, contact_id, is_group")
@@ -205,9 +141,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       .maybeSingle();
 
     // As versões PUBLICADAS ligadas ao número em que a conversa acontece — é
-    // quem de fato responde ao cliente por aquela sessão. `null` (não consegui
-    // consultar) e `[]` (consultei, não há) levam ao mesmo desfecho na régua,
-    // mas quem lê o log precisa distinguir os dois.
+    // quem de fato responde ao cliente por aquela sessão.
     let versoesPublicadasNaSessao: string[] | null = null;
     if (conversa?.channel_session_id) {
       const { data: versoes } = await admin
@@ -227,39 +161,13 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       .eq("organization_id", event.organization_id)
       .is("archived_at", null);
 
-    // ── Guard: há automático no ar? ───────────────────────────────────────
     // Sem nenhum agente atendendo (todos pausados/despublicados), não há o que
-    // passar de bot para humano: o handoff por sentimento mandava ao cliente
-    // "não há atendente disponível… sua conversa entrou na fila" enquanto a
-    // equipe já respondia pelo celular. Medido numa VPS em set/2026: 3 avisos
-    // assim com os três agentes pausados, e o classificador seguia cobrando
-    // cada mensagem recebida. Mesma régua de `resolverAgenteDaConversa`.
+    // passar de bot para humano:
     if (!(candidatos ?? []).some((c) => agenteAtende(c) || precisaRecuperarLegado(c))) {
       return { skipped: true, reason: "nenhum_agente_no_ar" };
     }
 
-    // ── O modelo do clima, depois das guardas baratas ─────────────────────
     // Três leituras e uma decifragem: fica atrás de tudo que pula sem ele.
-    //
-    // Sem portão de `.env` na frente: `isAiGatewayConfigured()` só olhava três
-    // variáveis de ambiente e barrava a chave colada pela tela (IA ›
-    // Credenciais) e a OpenAI. Quem sabe se existe modelo é o resolver abaixo,
-    // que devolve `null` quando nada existe.
-    //
-    // Passar SENTIMENT_MODEL como string cai no gateway da Vercel mesmo sem
-    // chave (plano anônimo) e devolve "Unauthenticated ... Configure
-    // AI_GATEWAY_API_KEY" — o que quebrava este worker em toda instalação que
-    // só tem ANTHROPIC_API_KEY, ou seja, o padrão do install.sh. O resolver
-    // devolve o provider certo para a chave que existir.
-    // O painel de provedores manda AQUI também. Sem esta linha, a tela
-    // oferecia "Medir o clima da conversa", aceitava a escolha e dizia
-    // "salvo" — e este worker seguia usando o modelo padrão. Botão que não
-    // controla nada é pior que botão ausente: gasta a confiança de quem clicou.
-    // O id padrão é da Anthropic: numa empresa que atende pela OpenAI, Google
-    // ou DeepSeek sem modelo escolhido para o clima, ninguém o executa, e o
-    // clima ficava mudo enquanto o painel dizia "Usando o padrão da
-    // organização". A queda para o padrão da organização é o que torna isso
-    // verdade. A rota do cartão do Jev faz a MESMA pergunta.
     const resolvido = await resolverModeloDoPonto(
       "sentiment_classify",
       event.organization_id,
@@ -268,8 +176,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
     );
 
     // Sem IA de linguagem e sem o Jev, não há quem meça nem o que perguntar.
-    // Para contato da equipe, `pedidosParaEsteContato` já é `false`: nada a
-    // fazer neste worker.
+    // Para contato da equipe, `pedidosParaEsteContato` já é `false`:
     if (!resolvido && climaDoJev === "desligada" && !pedidosParaEsteContato) {
       return { skipped: true, reason: "ai_gateway_key_missing" };
     }
@@ -285,8 +192,6 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
     );
 
     // Sem agente resolvido, o padrão do PRODUTO — nunca o limiar do vizinho.
-    // Chutar a configuração de outro agente é o defeito de novo, agora com cara
-    // de configuração deliberada.
     const agentConfig = (agent?.config as Record<string, unknown> | null) ?? {};
     const threshold =
       typeof agentConfig["sentiment_threshold"] === "number"
@@ -296,30 +201,15 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
     const comum = {
       organization_id: event.organization_id,
       // `null`, não `""` (issue #160): o worker roda mesmo sem agente ativo — lê
-      // o agente só para o threshold e cai no default —, e string vazia numa
-      // coluna uuid fazia o insert de auditoria falhar em silêncio. O custo
-      // existe; a linha precisa entrar.
+      // o agente só para o threshold e cai no default —, e string vazia numa …
       agent_id: agent?.id ?? null,
       conversation_id: conversationId ?? message.conversation_id ?? null,
       message_id: messageId,
       invocation_kind: "sentiment_classify",
     } satisfies Partial<LogInvocationInput>;
 
-    // ── O teto de gasto de IA, ANTES de qualquer chamada paga ─────────────
-    //
     // Este worker roda a cada mensagem recebida e não passa pelo seam do engine
-    // nem pelo guard do caminho legado — os dois lugares onde o teto vinculava.
-    // Com a organização em "parar a IA" e o teto estourado, o turno ia para a
-    // fila humana e o clima seguia cobrando cada mensagem. A pergunta é a MESMA
-    // decisão pura dos outros dois (`podeGastarComIa` → `decidirOrcamento`):
-    // "só avisar" e "desligado" seguem; só o veredito `bloquear` pula.
-    //
-    // Aqui, e não mais abaixo, porque daqui para baixo TUDO é pago: o Jev do
-    // clima, o Jev dos pedidos e o LLM de reserva. E depois dos guards baratos
-    // (mensagem, direção, elegibilidade, agente no ar), para a leitura do
-    // orçamento não rodar à toa em mensagem que nem seria classificada.
-    // Pular não deixa linha em `llm_calls` — não houve chamada —, e o motivo
-    // fica no resultado do consumidor do event_log e no log.
+    // nem pelo guard do caminho legado — os dois lugares onde o teto vinculava. …
     const orcamento = await podeGastarComIa(event.organization_id, "sentiment_classify");
     if (!orcamento.pode) {
       logger.info("[ai-sentiment-worker] clima não medido: teto de gasto de IA atingido", {
@@ -331,13 +221,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       return { skipped: true, reason: "orcamento_de_ia_estourado" };
     }
 
-    // ── Os pedidos do cliente, ao lado do clima ────────────────────────────
-    //
     // Numa chamada PRÓPRIA ao Jev, começada aqui e esperada só no fim
-    // (`finally`): corre EM PARALELO à do clima, nunca muda o desfecho dele, e o
-    // dreno não segue com ela ainda no ar. Nunca rejeita. O aviso de "Avisar a
-    // equipe" sai no `finally`, depois de se saber o que o clima fez e de reler
-    // a conversa (`aConversaAgora`).
+    // (`finally`):
     const pedidos: Promise<PedidosObservados | null> = pedidosParaEsteContato
       ? perguntarOsPedidosDoCliente(admin, {
           organizationId: event.organization_id,
@@ -348,8 +233,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           grupo: conversa?.is_group === true,
           iaPodeResponder: elegib?.permite === true,
           // O dreno descarta o turno do modo externo antes de tudo (spec 14), e
-          // a regra de hoje não roda. O turno cedido ao follow-up de retorno
-          // (`deveCederTurnoAoRetorno`) fica declarado, não espelhado — ver a cola.
+          // a regra de hoje não roda.
           atendimentoExterno:
             aiDispatchModeSchema.parse((daOrg?.settings as { ai_dispatch_mode?: unknown } | null | undefined)?.ai_dispatch_mode) ===
             "external",
@@ -369,22 +253,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         return { skipped: true, reason: "ai_gateway_key_missing" };
       }
 
-      // ── O Jev primeiro, quando ligado ──────────────────────────────────────
-      //
       // Três desfechos, e o estado do clima (`./tarefas`) só pesa no primeiro:
-      //  - mediu: em "decide" (ou sem IA de linguagem para comparar) a nota dele
-      //    vale e o LLM nem roda; em "observacao" o LLM roda e decide, e as duas
-      //    notas ficam em `messages.metadata` para o cartão medir a concordância
-      //    (se o LLM falhar, a nota do Jev vale);
-      //  - falhou na rede: a IA de sempre mede como reserva, e a linha dela diz
-      //    isso (`reserva_do_jev`). Linha de erro do Jev só quando NINGUÉM mediu —
-      //    uma falha que a reserva cobriu não é erro para quem opera;
-      //  - não tentou (sem chave, disjuntor aberto): nada sai para a rede, e sem
-      //    chave o caminho é exatamente o de antes do Jev.
-      // Falha que não passa sozinha (chave recusada, sem crédito, pergunta nossa
-      // recusada) abre aviso na Central, com ou sem reserva — DEPOIS de se saber
-      // se a reserva mediu, porque é isso que o aviso afirma. O aviso se fecha
-      // sozinho quando o Jev volta a medir.
+      // - mediu:
       const clima: ClimaMedido | null = climaDoJev !== "desligada"
         ? await medirClima({ organizationId: event.organization_id, mensagem: body })
         : null;
@@ -394,9 +264,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
       }
       /**
        * A linha da medição do Jev sai DEPOIS da decisão, com a origem do que
-       * aconteceu: "jev" quando a nota dele decidiu, "jev_observacao" quando a IA
-       * de sempre decidiu. Antes da decisão a linha não sabia — em observação com a
-       * IA de sempre caída, é a nota do Jev que decide.
+       * aconteceu:
        */
       const registrarMedicaoDoJev = (decidiu: boolean): void => {
         if (!clima?.ok) return;
@@ -409,8 +277,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           completion_tokens: clima.tokensDeSaida,
           latency_ms: clima.latenciaMs,
           // Fracionário, sem o `Math.ceil` de `computeCost`: a centavo por
-          // chamada, o Jev custaria ~600x o preço real (D4). Versão sem preço na
-          // tabela sai `null`, nunca o preço de outra.
+          // chamada, o Jev custaria ~600x o preço real (D4).
           cost_cents: costCents(clima.modelo, {
             inputTokens: clima.tokensDeEntrada,
             outputTokens: clima.tokensDeSaida,
@@ -457,9 +324,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         if (jevFalhouNaRede) {
           await avisarSeExigeAcao(false);
           // Sem IA de linguagem, a falha que "passa sozinha" (fora do ar, lento,
-          // ilegível) deixa o clima sem medição do mesmo jeito — e enquanto ela
-          // não passa, ninguém sabe. Várias seguidas é queda, não tropeço: vira o
-          // MESMO aviso (mesmo título, mesmo dedupe, fecha no próximo sucesso).
+          // ilegível) deixa o clima sem medição do mesmo jeito — e enquanto ela …
           if (
             !jevFalhouNaRede.exigeAcao &&
             falhasSeguidas({ organizationId: event.organization_id, tarefa: TAREFA_DO_CLIMA.id }) >=
@@ -476,8 +341,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           return { skipped: true, reason: "jev_falhou_sem_reserva" };
         }
         // O Jev está ligado aqui (desligado e sem IA de linguagem, o worker já saiu
-        // lá em cima), então o motivo é o dele: `ai_gateway_key_missing` mandava
-        // quem lê o log caçar uma chave que não falta quando o disjuntor só segura.
+        // lá em cima), então o motivo é o dele:
         return {
           skipped: true,
           reason: clima?.ok === false ? `jev_${clima.motivo}` : "ai_gateway_key_missing",
@@ -494,22 +358,12 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         } catch (err) {
           erroDaIa = err;
           // A FALHA também vira linha em `llm_calls`. A 0128 fez isso para o seam do
-          // agent-engine, e este worker não passa por lá — então, até aqui, escolher
-          // no painel um modelo que não existe fazia toda classificação falhar sem
-          // deixar rastro nenhum: a tela de Execuções, cuja razão de existir é
-          // responder "por que falhou", não mostrava nada para este ponto, com o
-          // painel dizendo que estava configurado.
-          //
-          // A linha de ERRO não leva `reserva_do_jev`: essa origem diz "a IA de
-          // sempre mediu no lugar dele", e aqui ela não mediu. Quando o Jev já
-          // tinha medido (observação), leva `jev_cobriu` — a tela não mostra a
-          // consequência de um clima que foi medido.
+          // agent-engine, e este worker não passa por lá — então, até aqui, escolher …
           logInvocation({
             ...comum,
             ...(clima?.ok ? ({ origem_da_escolha: "jev_cobriu" } as const) : {}),
             // O provedor EFETIVO do binding — sem ele, o palpite por barra
-            // carimbaria `openrouter` num id de modelo de provedor personalizado
-            // (issue #3098).
+            // carimbaria `openrouter` num id de modelo de provedor personalizado …
             provider: resolvido.provider,
             model: resolvido.modelId,
             prompt_tokens: 0,
@@ -526,8 +380,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
             ...comum,
             ...origem,
             // O provedor EFETIVO do binding (issue #3098): o id do modelo pode
-            // trazer barra sem ser da OpenRouter — o provedor personalizado da
-            // empresa serve `qwen/qwen3.8-27b`, e o palpite diria `openrouter`.
+            // trazer barra sem ser da OpenRouter — o provedor personalizado da …
             provider: resolvido.provider,
             model: resolvido.modelId,
             prompt_tokens: medido.promptTokens,
@@ -544,8 +397,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
           await avisarSeExigeAcao(true);
         } else if (clima?.ok) {
           // Observação com a IA de sempre caída: o Jev já mediu, e a nota dele é a
-          // única que existe. Descartá-la deixaria o cliente irritado passar sem
-          // ninguém ser chamado, com a medição na mão.
+          // única que existe.
           decisao = { score: clima.score01, engine: "jev", latenciaMs: clima.latenciaMs };
         } else {
           // Ninguém mediu. O `throw` mantém o desfecho de antes — quem decide o
@@ -566,11 +418,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         sentiment_latency_ms: decisao.latenciaMs,
         [CHAVES_DO_CLIMA.motor]: decisao.engine,
         // O limiar COM O QUAL esta nota foi cortada (#2219): é o do agente da
-        // conversa, e não o default. A concordância do cartão do Jev lê daqui —
-        // sem gravá-lo, um agente em 0,1 tinha a conta dele medida contra 0,3.
-        // Vai junto com a nota (não só no alerta) porque as mensagens ACIMA do
-        // limiar também entram na concordância, e são justamente as que o
-        // alerta não emite.
+        // conversa, e não o default.
         [CHAVES_DO_CLIMA.limiar]: threshold,
         ...(clima?.ok
           ? { [CHAVES_DO_CLIMA.notaDoJev]: clima.score01, [CHAVES_DO_CLIMA.modeloDoJev]: clima.modelo }
@@ -595,10 +443,8 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
         });
       }
 
-      // ── Emit alert if below threshold ────────────────────────────────────
       // #3534: o contato da equipe é medido e registrado, mas o alerta não sai
-      // — é ele que dispara o handoff e o silêncio. O limiar não muda; o que
-      // muda é que, para este contato, ninguém é "acionado".
+      // — é ele que dispara o handoff e o silêncio. O limiar não muda;
       if (decisao.score < threshold && !contatoDaEquipe) {
         const { error: emitErr } = await admin.rpc(
           "emit_event" as never,
@@ -615,9 +461,7 @@ export async function processSentiment(event: EventRow): Promise<SentimentResult
               [CHAVES_DO_CLIMA.motor]: decisao.engine,
             },
             // `agent_id` e `motivo` viajam com o alerta porque o limiar é o número
-            // que decidiu emiti-lo: sem eles, "por que este alerta saiu?" recomeça
-            // do zero, e foi essa ausência que deixou o defeito da #486 invisível
-            // pela tela — os dois campos existiam e um não fazia nada.
+            // que decidiu emiti-lo:
             p_metadata: {
               source: "ai-sentiment-worker",
               threshold,
@@ -676,13 +520,7 @@ async function classificarComLlm(
       prompt: body,
       temperature: 0,
       // 80 era pequeno demais e nunca tinha sido exercitado (o worker morria
-      // antes, na autenticação). `generateObject` com Anthropic usa modo
-      // FERRAMENTA: o JSON vai dentro de um tool_use, que custa bem mais que
-      // texto puro. Medido com mensagens reais desta instalação: 2 de 3
-      // paravam em `stop_reason: max_tokens` com o JSON cortado no meio —
-      // daí o "No object generated: response did not match schema", que
-      // parecia erro de esquema e era truncamento. Pico observado: 146 sem
-      // as descrições, 84 com elas. 256 dá folga sem virar cheque em branco.
+      // antes, na autenticação).
       maxOutputTokens: 256,
       abortSignal: abortController.signal,
     });
@@ -699,10 +537,5 @@ async function classificarComLlm(
   }
 }
 
-/**
- * Quantas falhas seguidas, sem IA de linguagem, fazem de um tropeço uma queda.
- * O disjuntor abre na 3ª e deixa passar uma tentativa a cada 5 minutos, então a
- * 5ª chega depois de uns 10 minutos de clima sem medição — tempo de sobra para
- * não avisar por um soluço, e pouco para o dono não saber.
- */
+/** Quantas falhas seguidas, sem IA de linguagem, fazem de um tropeço uma queda. */
 const FALHAS_SEGUIDAS_PARA_AVISAR_SEM_RESERVA = 5;

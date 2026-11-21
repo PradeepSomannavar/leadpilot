@@ -1,21 +1,6 @@
 /**
  * Semente do módulo "Execuções" (Agente de IA › Ver tudo em IA › Execuções,
- * /app/ai/runs): o dia da Bia em `llm_calls`, a tabela que o motor grava a cada
- * chamada de IA — inclusive quando ela falha (migration 0128). Cinco chamadas
- * que deram certo e três que falharam, com os dois motivos mais comuns: a
- * chave recusada pelo provedor e o provedor fora do ar.
- *
- * Os códigos de erro e as origens da escolha são os do vocabulário da rota
- * (`O_QUE_FAZER` em app/api/v1/ai/runs/route.ts e `EXPLICACAO_DA_ORIGEM` em
- * lib/ai/pontos/resolver.ts): é por
- * eles que a tela escreve "O que fazer" e "por que este modelo".
- *
- * `limpar` é exportado: a tela de Uso e orçamento soma estas mesmas linhas, e
- * uma sobra mudaria o gasto do mês nas fotos dela. O gatilho de orçamento
- * (`trg_llm_calls_budget`) soma cada inserção num contador acumulado que nada
- * zera; por isso o custo daqui é de poucos centavos de dólar por rodada.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria.
+ * /app/ai/runs):
  */
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 

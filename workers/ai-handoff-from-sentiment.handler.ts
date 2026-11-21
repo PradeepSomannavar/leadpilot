@@ -1,13 +1,5 @@
 import { serviceFromMessage } from "@/lib/atendimento/origem-mensagem";
-/**
- * Handler: ai-handoff-from-sentiment.v1
- *
- * Consume `ai.sentiment_alert` (emitido por `ai-sentiment-worker` quando
- * sentiment_score < threshold) e dispara handoff via orquestrador central
- * com reason='low_sentiment' (gate G2 do EPIC-06).
- *
- * Service-role bypassa RLS → toda query filtra `organization_id` programático.
- */
+/** Handler: ai-handoff-from-sentiment.v1 */
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
 import { CHAVES_DO_CLIMA } from "@/lib/ai/decisao/metadados-do-clima";
@@ -50,8 +42,7 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
     const contactId = boundary.contact_id;
 
     // Best-effort: resolve the most recent open lead for this contact so the
-    // orchestrator can write a timeline activity. If unavailable we still
-    // proceed — handoff itself doesn't depend on having a lead.
+    // orchestrator can write a timeline activity.
     let leadId: string | null = null;
     if (contactId) {
       const { data: lead } = await admin

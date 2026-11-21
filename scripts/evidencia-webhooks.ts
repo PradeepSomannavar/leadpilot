@@ -1,12 +1,4 @@
-/**
- * Fotografa as telas desta entrega para a evidência do PR.
- *
- * Não é teste: é o instrumento que produz as imagens que a doutrina de QA
- * Visual cobra (`evidence/`, que é versionado — `.superpowers/evidence/` é
- * gitignored). Roda contra o app já de pé, com o banco já semeado.
- *
- * Run: E2E_PORT=3021 npx tsx scripts/evidencia-webhooks.ts
- */
+/** Fotografa as telas desta entrega para a evidência do PR. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 

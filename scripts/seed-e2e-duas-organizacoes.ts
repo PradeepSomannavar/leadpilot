@@ -1,31 +1,4 @@
-/**
- * Seed do cenário que fez o defeito aparecer: UM usuário em DUAS organizações.
- *
- * ─── Por que este seed existe ────────────────────────────────────────────────
- * O dono do produto instalou a v1.7.0, abriu a Agenda e viu SEIS tipos de
- * agendamento onde há três. Não havia duplicata nenhuma: ele é admin de duas
- * organizações na mesma instalação, e a Agenda consultava sem filtrar a org
- * ativa. Toda a suíte E2E até aqui roda com usuário de UMA organização — e um
- * cenário de uma org não consegue, por construção, enxergar esse defeito.
- *
- * ⚠️ NÃO é o `seed-e2e-tenant-b`. Aquele cria uma org B com um usuário PRÓPRIO,
- * para provar que o realtime não vaza entre inquilinos — dois usuários, duas
- * orgs. Aqui é o oposto: o MESMO usuário nas duas, que é a configuração que a
- * RLS permite de propósito e que o escopo de tela tem de resolver.
- *
- * Estado deixado no banco:
- *   - a org A é a do `.e2e-creds.json` (a que já existe);
- *   - uma org B, com o usuário `manager` do e2e como admin dela;
- *   - um tipo de agendamento EXCLUSIVO em cada org, de nome inconfundível.
- *
- * Os nomes são exclusivos de propósito: contar chips não prova nada (a org B
- * também recebe os três tipos semeados no provisionamento, com os MESMOS nomes),
- * e a asserção precisa ser sobre o CONJUNTO de nomes.
- *
- * Idempotente: reusa org por slug, tipo por slug, membership por par.
- *
- * Run: npx tsx scripts/seed-e2e-duas-organizacoes.ts
- */
+/** Seed do cenário que fez o defeito aparecer: UM usuário em DUAS organizações. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -42,26 +15,7 @@ const admin = createClient(credenciais.url, credenciais.serviceRole, {
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
-/**
- * ⚠️ SLUG PRÓPRIO, e a troca dele é o conserto de um CI vermelho.
- *
- * Isto era `"e2e-segunda-org"` — o MESMO slug que `scripts/seed-e2e-funis.ts:50`
- * usa. Os dois seeds construíam estados diferentes na mesma linha de
- * `organizations`, e quem rodava primeiro vencia: o de funis cria a org **sem
- * `onboarded_at`** (ele só quer o funil homônimo), e este aqui, ao encontrar a
- * linha por slug, devolvia o id sem corrigir nada.
- *
- * Na parte 2 do e2e o `pipelines-gestao` roda antes do `agenda-escopo`, então a
- * org B chegava sem onboarding — e `app/app/layout.tsx` manda para `/onboarding`
- * toda org nesse estado. A troca de organização terminava num redirect, o shell
- * saía da árvore junto com o seletor, e a spec reprovava com `element(s) not
- * found` depois de alguns `unexpected value "disabled"`. Medido no run
- * 33164258175 e reproduzido aqui zerando o `onboarded_at` à mão.
- *
- * Dois seeds disputando uma linha é o defeito; corrigir o `onboarded_at` no
- * caminho de "já existe" trataria o sintoma e deixaria a disputa de pé, para o
- * próximo campo que divergisse. Slug próprio remove a disputa.
- */
+/** ⚠️ SLUG PRÓPRIO, e a troca dele é o conserto de um CI vermelho. */
 const ORG_B_SLUG = "e2e-org-b";
 const ORG_B_NOME = "E2E Segunda Organização";
 
@@ -88,11 +42,6 @@ async function orgB(): Promise<string> {
     /**
      * O SEED GARANTE A PRECONDIÇÃO QUE ELE PRÓPRIO EXIGE — mesmo reencontrando a
      * org de uma corrida anterior.
-     *
-     * Defesa em profundidade ao lado do slug próprio: o que quebrou o CI foi uma
-     * org **sem `onboarded_at`**, e um seed que devolve o id sem olhar o estado
-     * herda qualquer coisa que estivesse ali. `update` e não `upsert` porque a
-     * linha existe; e só este campo, para não pisar no que outra spec configurou.
      */
     const { error: fixErr } = await admin
       .from("organizations")

@@ -8,36 +8,10 @@ import { withServiceJob } from "@/lib/atendimento/fronteira-server";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 /**
  * Worker 24/7 do agent-engine (fusão Vendaval → DeskcommCRM) — o processo
- * long-running que o CRM não tinha: fila durável, cron/follow-up, drain do
- * event_log e os turnos do agente rico.
- *
- * Ritual de boot: env (Zod) → check do schema do harness (recusa subir sem a
- * migration 0050 aplicada — aplicar é ato de deploy) → solta órfãos → healthz →
- * loops (worker, drain, cron, holds, saúde do número).
- *
- * Graceful shutdown: SIGTERM/SIGINT → para de claimar e o prazo TOTAL começa no
- * sinal (#2823), cobrindo laços, drain e pool até SHUTDOWN_GRACE_MS: dentro do
- * prazo, fecha healthz e pool e sai 0; vencido, sai ≠ 0 sem esperar (o reaper
- * devolve o lease). Morte súbita — SIGKILL do Docker no `stop_grace_period` — é
- * o caso do reaper: lease expira e o job volta.
- *
- * Rodar: `pnpm worker` (tsx) — dev com --env-file=.env.local; container via
- * Dockerfile.worker (serviço `worker` do docker-compose).
+ * long-running que o CRM não tinha:
  */
 
-// Sentry precisa iniciar antes de qualquer import de lógica de negócio: os
-// imports abaixo são avaliados em ordem textual, e cada `import` só avança
-// para o próximo depois de o módulo importado terminar de rodar — então
-// colocar o `Sentry.init` aqui (antes dos imports do agent-engine) garante
-// que ele está de pé antes de qualquer código do worker executar.
-//
-// Mesma lógica de `sentry.server.config.ts`/`sentry.edge.config.ts`
-// (reaproveitada, não duplicada): DSN resolvido por `resolveSentryDsn`,
-// amostragem de trace condicionada ao Sentry da comunidade via
-// `isCommunityDsn` (issue #100), e a coleta restrita + scrub de
-// `lib/sentry/privacidade.ts`.
-// O `@sentry/nextjs` funciona fora do Next — aqui é só `Sentry.init` puro,
-// sem `instrumentation.ts` porque o worker não é um processo Next.
+// Sentry precisa iniciar antes de qualquer import de lógica de negócio:
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, DEFAULT_SENTRY_DSN } from "@/lib/sentry/dsn";
 import { opcoesDePrivacidade } from "@/lib/sentry/privacidade";
@@ -56,8 +30,7 @@ Sentry.init({
 });
 
 // Transparência de telemetria (mesma mensagem de sentry.server.config.ts,
-// adaptada para o processo worker): uma linha no boot dizendo o que está
-// ativo e como desligar.
+// adaptada para o processo worker):
 if (!sentryDsn) {
   console.info("[telemetria] worker: Desligada (SENTRY_DSN=off) — nenhum erro é enviado.");
 } else if (sentryDsn === DEFAULT_SENTRY_DSN) {
@@ -140,41 +113,7 @@ function errMsg(err: unknown): string {
   return (message.split("\n", 1)[0] ?? "").slice(0, 300);
 }
 
-/**
- * VETO PERMANENTE DE NEGÓCIO × INCIDENTE DE SISTEMA — a fila precisa distinguir.
- *
- * O erro é lido pela PROPRIEDADE `terminal`, e não pela classe, porque o
- * contrato é da fila e não do seam que o produziu: quem sabe que "tentar de novo
- * daqui a um minuto dá o mesmo resultado" é quem lança. Hoje o único produtor é
- * `LlmBudgetExceededError` (`lib/agent-engine/edge/llm/run-model-call.ts`), que
- * declara a propriedade com a razão escrita ao lado.
- *
- * Sem esta distinção, um bloqueio por orçamento ia para `failJob`, que reagenda
- * até `max_attempts` (5) e então insere um `job_dead` **crítico por job, sem
- * dedup**: N conversas × 5 tentativas viravam N alertas críticos rotulados "Uma
- * tarefa do assistente falhou", afogando o único `budget_exceeded` — que é o
- * alerta que explica. O precedente está escrito no próprio `queue.ts`: "Caso
- * real desta VPS: 16 alertas críticos idênticos".
- *
- * ⚠️ ESTA DECISÃO SÓ É SEGURA PORQUE O TRABALHO NÃO FICA ÓRFÃO — e essa parte
- * mora em OUTRO arquivo, então ela é dita aqui com o escopo exato:
- *
- *   * `inbound_turn`, `followup_turn` e `case_reply_turn` passam por
- *     `runAgentTurn` (`lib/agent-engine/agent/inbound-turn.ts`), que envolve o
- *     turno INTEIRO em `comHandoffSeOrcamentoAcabar`. Qualquer chamada de modelo
- *     do turno — inclusive as indiretas (`classifyStage`, `maybeCompact`), que
- *     rodam ANTES da principal — cai na escolta, e a conversa é devolvida à fila
- *     humana antes do relance. Nesses três, o job termina porque OUTRA PESSOA
- *     assumiu, não porque foi descartado. (A versão anterior desta frase era
- *     falsa: a escolta cobria só as duas chamadas diretas, o classificador
- *     estourava primeiro, e este `cancelJob` descartava o job com o lead no
- *     vácuo — a frase falsa era a justificativa da decisão irreversível.)
- *   * `operator_turn` NÃO tem handoff, e não deve ter: o lead já foi respondido
- *     pelo Conversador, e o Operador é retaguarda. O que se perde ali é o
- *     `registrarDesfecho` daquele turno — perda real, limitada e sem conserto
- *     por retry (o teto continua estourado no minuto seguinte). O sinal que
- *     sobra é o `budget_exceeded` na Central, que é o alerta que explica.
- */
+/** VETO PERMANENTE DE NEGÓCIO × INCIDENTE DE SISTEMA — a fila precisa distinguir. */
 function ehVetoPermanenteDeNegocio(err: unknown): boolean {
   return (
     typeof err === "object" && err !== null && (err as { terminal?: unknown }).terminal === true
@@ -200,12 +139,7 @@ async function assertHarnessSchema(pool: pg.Pool): Promise<void> {
   }
 }
 
-/**
- * O `/healthz` + `/metrics` do worker moram em `./healthz` desde a #2505: o
- * `main()` no topo deste módulo impede importá-lo num teste, e o caso de aceite
- * da issue precisa subir o servidor de verdade para provar o 503 com o laço
- * travado.
- */
+/** O `/healthz` + `/metrics` do worker moram em `./healthz` desde a #2505: */
 
 export async function startWorker(
   env: Env,
@@ -219,9 +153,7 @@ export async function startWorker(
 
   await assertHarnessSchema(pool);
 
-  // Self-host limpo: sem ponteiro platform, TODO inbound_turn morre. O seed só
-  // age quando não existe ponteiro nenhum (regra dura nº 10 — nunca move
-  // ponteiro existente) e é concorrência-safe (advisory lock).
+  // Self-host limpo: sem ponteiro platform, TODO inbound_turn morre.
   const playbookSeed = await seedPlatformPlaybook(pool);
   if (playbookSeed === "seeded") {
     log.info("playbook platform seedado no boot (primeiro boot do self-host)");
@@ -235,10 +167,7 @@ export async function startWorker(
   }
 
   // O comportamento da INSTALAÇÃO entra no processo ANTES dos laços que
-  // consomem turnos: a releitura abaixo só acontece no primeiro tique do reaper
-  // (QUEUE_REAPER_INTERVAL_MS, 60 s por padrão), e até lá o orçamento e os knobs
-  // do turno responderiam com o piso do `.env`, não com a escolha da tela.
-  // Nunca lança: sem leitura boa, vale o piso — o comportamento de antes.
+  // consomem turnos:
   await carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env));
 
   const server = createHealthzServer(pool, log, env.METRICS_WINDOW_MS);
@@ -253,11 +182,7 @@ export async function startWorker(
   const inFlight = new Set<Promise<void>>();
 
   const reaperTimer = setInterval(() => {
-    // Recarrega o comportamento da INSTALAÇÃO no ritmo do reaper: é o que faz
-    // uma escolha feita na tela de admin alcançar ESTE processo sem restart
-    // (issue #1034). O memo de 30 s evita ir ao banco a cada tique, e o
-    // carregador nunca lança — o `.catch` cobre o caso impossível sem deixar
-    // rejeição solta (o worker morre com promise rejeitada não tratada).
+    // Recarrega o comportamento da INSTALAÇÃO no ritmo do reaper:
     carregarComportamentoPorPool(pool, pisoDoComportamentoDoMotor(env)).catch((err: unknown) =>
       log.error("comportamento da instalação: releitura falhou", { error: errMsg(err) }),
     );
@@ -267,9 +192,7 @@ export async function startWorker(
       })
       .catch((err: unknown) => log.error("reaper falhou", { error: errMsg(err) }));
     // O AVISO DE LAÇO PARADO (#2505) sai do relógio do reaper, e não do laço:
-    // um laço travado não pode ser quem avisa de si mesmo. No caso saudável o
-    // custo é um UPDATE que casa zero linhas, e `sincronizarAvisoDoDrain` nunca
-    // lança — falha da Central vira `warn`.
+    // um laço travado não pode ser quem avisa de si mesmo.
     void sincronizarAvisoDoDrain(
       pool,
       prontidaoDoDrainDaIa().parado ? "parado" : "saudavel",
@@ -289,15 +212,11 @@ export async function startWorker(
 
   const loopsAbort = new AbortController();
 
-  // A soneca do laço da fila (#3688). Nasce aqui porque DOIS laços a usam: o da
-  // fila dorme nela, e o drain a acorda ao enfileirar um turno — mesmo worker,
-  // promessa local, sem polling novo. O `signal` é o que faz o `docker stop`
-  // cortar a soneca em curso na hora.
+  // A soneca do laço da fila (#3688). Nasce aqui porque DOIS laços a usam:
   const sonecaDaFila = criarSonecaDaFila({ signal: loopsAbort.signal });
 
   // Drain do event_log (mesmo banco pós-fusão) — transforma dispatch_requested em
-  // jobs. Fase 0 (convergência, spec 2026-07-23): o drain liga SEMPRE — o
-  // dispatcher nativo EPIC-13 foi aposentado, o engine é o único consumidor.
+  // jobs. Fase 0 (convergência, spec 2026-07-23):
   if (env.AGENT_DISPATCH_CONSUMER === "native") {
     log.warn(
       "AGENT_DISPATCH_CONSUMER=native é OBSOLETO (Fase 0) — o drain do engine é o único consumidor; valor ignorado",
@@ -321,11 +240,7 @@ export async function startWorker(
   );
 
   // Handlers do event_log (mídia, branding, follow-up…) no ritmo do worker.
-  // Antes disto eles só rodavam pelo cron `event-log-drain`, 1×/min: a cadeia
-  // persist→derive de um áudio levava 103-188s contra os 120s que o drain do
-  // turno espera, e o agente respondia "não consigo ouvir" com a transcrição
-  // pronta segundos depois. O cron continua como rede de segurança — o claim
-  // otimista do `drainEventLog` torna os dois seguros em paralelo.
+  // Antes disto eles só rodavam pelo cron `event-log-drain`, 1×/min:
   const eventLogLoop = runEventLogDrainLoop(
     {
       intervalMs: env.EVENT_LOG_DRAIN_INTERVAL_MS,
@@ -359,8 +274,7 @@ export async function startWorker(
         Promise.resolve());
 
   // Ponte de eventos WaCalls (spec 18, §4.2) — chamada de voz, opt-in por
-  // org. Sem a env, fica OFF: instalação que não usa a feature não paga o
-  // custo de uma conexão SSE tentando alcançar um serviço que não existe.
+  // org. Sem a env, fica OFF:
   const voiceCallsBridgeLoop =
     env.WACALLS_API_BASE_URL !== undefined && env.WACALLS_API_TOKEN !== undefined
       ? runVoiceCallsBridgeLoop(
@@ -426,8 +340,7 @@ export async function startWorker(
         return;
       }
       // Voltou de uma espera de saldo (`espera-de-saldo.ts`): se, enquanto a IA
-      // esperava, alguém do nosso lado já respondeu o cliente, não há o que
-      // responder — sair agora seria repetir quem já atendeu.
+      // esperava, alguém do nosso lado já respondeu o cliente, não há o que …
       if (esperouPorSaldo(job) && (await jaNaoHaOQueResponder(pool, job))) {
         await completeJob(pool, job.id, workerId, undefined, claimOfJob(job)?.acquired_at);
         log.info("job encerrado: a conversa foi respondida enquanto a IA esperava saldo", {
@@ -482,8 +395,7 @@ export async function startWorker(
         return;
       }
       // Conta do provedor sem crédito: a resposta espera a recarga, sem gastar
-      // tentativa, até o teto de `espera-de-saldo.ts` — e a Central diz a causa.
-      // Passado o teto, segue o caminho comum abaixo (`failJob` → `job_dead`).
+      // tentativa, até o teto de `espera-de-saldo.ts` — e a Central diz a causa. …
       if (deveEsperarSaldo(job, err)) {
         log.warn("provedor de IA sem saldo — resposta esperando a recarga", {
           job_id: job.id,
@@ -518,10 +430,7 @@ export async function startWorker(
       } else {
         log.error("job falhou", { job_id: job.id, kind: job.kind, error: errMsg(err) });
         // Só o caminho não-terminal: veto de negócio (acima) é o sistema
-        // funcionando como configurado, não um incidente — mandar isso pro
-        // Sentry afogaria o painel com o mesmo ruído que `ehVetoPermanenteDeNegocio`
-        // existe para evitar (ver comentário da função, "16 alertas críticos
-        // idênticos"). Isto aqui é falha real e não tratada do turno/job.
+        // funcionando como configurado, não um incidente — mandar isso pro …
         Sentry.captureException(err);
       }
       try {
@@ -532,8 +441,7 @@ export async function startWorker(
           error: errMsg(failErr),
         });
         // Falha dupla: o job falhou E a fila não conseguiu registrar a falha
-        // (banco fora do ar, tipicamente). O job só se recupera pelo reaper —
-        // vale saber que isto aconteceu.
+        // (banco fora do ar, tipicamente).
         Sentry.captureException(failErr);
       }
     }
@@ -550,9 +458,7 @@ export async function startWorker(
       }
     },
     // O `{ signal }` (dentro da soneca) é o que faz o `docker stop` não esperar a
-    // espera inteira — e é por isso que `rodarLoopDaFila` trata a rejeição em vez
-    // de propagá-la: `sleep` abortado REJEITA, e essa rejeição chegaria ao `await
-    // workerLoop` logo abaixo, matando o processo antes do drain dos jobs em voo.
+    // espera inteira — e é por isso que `rodarLoopDaFila` trata a rejeição em vez …
     soneca: sonecaDaFila,
     deveParar: () => shuttingDown,
     intervalos: {
@@ -571,13 +477,7 @@ export async function startWorker(
   const shutdown = async (signal: NodeJS.Signals): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    // (#2823) O prazo TOTAL arma no SINAL e cobre laços, drain e pool. Antes, a
-    // contagem começava DEPOIS de `await Promise.all(lacos)` e de
-    // `await workerLoop`, e `pool.end()` ficava fora dela: um laço preso (o do
-    // `event_log` numa chamada de rede, sem PostgREST) levou a parada ociosa a
-    // 19,6 s MEDIDOS por fora de qualquer prazo — e o que sobrava ainda competia
-    // com o SIGKILL do Docker, que chega no `stop_grace_period`. O porquê de o
-    // relógio ter de armar aqui está em `./desligamento-no-prazo.ts`.
+    // (#2823) O prazo TOTAL arma no SINAL e cobre laços, drain e pool.
     const fim = await desligarNoPrazo({
       prazoMs: env.SHUTDOWN_GRACE_MS,
       sinal: signal,
@@ -590,8 +490,7 @@ export async function startWorker(
         loopsAbort.abort();
       },
       // A ORDEM importa: os laços param de claimar antes de o drain ser
-      // aguardado, e um claim já iniciado termina dentro de `workerLoop` (não
-      // larga lease no meio). Tudo isto é o que o prazo tem de cobrir.
+      // aguardado, e um claim já iniciado termina dentro de `workerLoop` (não …
       encerrar: async () => {
         await Promise.all([
           drainLoop,
@@ -617,10 +516,6 @@ export async function startWorker(
   process.once("SIGINT", (signal) => void shutdown(signal));
 
   // A linha que a Fase 0 exige ver: worker conectado ao Supabase, schema ok, pronto.
-  // Os três intervalos vão junto porque governam a conta de egress do banco (issues
-  // #258 e #3688) e quem os ajusta precisa conseguir CONFERIR o que está em vigor sem
-  // ler o código-fonte — foi o que os autores das issues tiveram de fazer para achar
-  // o knob.
   log.info("agent-engine pronto", {
     worker_id: workerId,
     healthz_port: port,
@@ -631,12 +526,7 @@ export async function startWorker(
     claim_retry_ms: env.QUEUE_CLAIM_RETRY_INTERVAL_MS,
   });
   // Acima de 10 s a espera ociosa passa do idleTimeoutMillis do pool (10 s, o
-  // default do pg): a conexão morre entre uma rodada e outra, e cada consulta ao
-  // relógio volta a pagar TCP+TLS+startup. Medido: 499 B por rodada depois de 12 s
-  // de sono contra 66 B depois de 2 s — subir o intervalo além daí gasta mais do
-  // que economiza. Aviso em vez de teto no schema: um `.max()` faria o worker
-  // RECUSAR subir numa máquina cujo .env já tem um valor maior, e a doutrina de
-  // packaging proíbe atualização que exija edição manual de arquivo.
+  // default do pg):
   if (env.QUEUE_POLL_INTERVAL_MS >= 10_000) {
     log.warn(
       "QUEUE_POLL_INTERVAL_MS ≥ 10s — cada rodada ociosa reconecta ao banco e gasta MAIS que um valor menor",
@@ -646,9 +536,7 @@ export async function startWorker(
     );
   }
   // Teto abaixo do piso (#3878): o laço grampeia no piso — recuo nunca acelera —
-  // mas o operador precisa saber que o valor que ele escreveu não está em vigor.
-  // Sem esta linha, `QUEUE_IDLE_MAX_INTERVAL_MS=500` com piso 2000 pareceria
-  // "recuo ligado" e não faria nada.
+  // mas o operador precisa saber que o valor que ele escreveu não está em vigor. …
   if (
     env.QUEUE_IDLE_MAX_INTERVAL_MS !== undefined &&
     env.QUEUE_IDLE_MAX_INTERVAL_MS < env.QUEUE_POLL_INTERVAL_MS
@@ -677,9 +565,7 @@ export async function main(): Promise<void> {
     knobs: turnKnobsFromEnv(env),
     log,
     // Onda 5 (Task 5.1): fecha o turno dirigido por fluxo de volta no enrollment —
-    // o worker fala pg puro (nunca Supabase client), então usa o adapter pg de
-    // lib/followup/turn-bridge.ts (equivalente ao createSupabaseAdminClient das
-    // rotas Next.js, mas pra este processo).
+    // o worker fala pg puro (nunca Supabase client), então usa o adapter pg de …
     completeFollowupTurn: (
       pool,
       { organizationId, enrollmentId, nodeId, jobId, jobClaim, result },
@@ -701,9 +587,7 @@ export async function main(): Promise<void> {
   handlers.set("followup_turn", createFollowupTurnHandler(turnDeps));
   handlers.set("case_reply_turn", createCaseReplyTurnHandler(turnDeps));
   // Spec 16 §3.2 — o papel OPERADOR. Registrado sempre; quem decide se ele age é
-  // `operator_enabled` na versão publicada (default false), lido a cada job. Um
-  // worker que não conhecesse o kind faria os jobs morrerem em 'dead' sem que
-  // ninguém entendesse por quê.
+  // `operator_enabled` na versão publicada (default false), lido a cada job.
   handlers.set("operator_turn", createOperatorTurnHandler(turnDeps));
   // Histórico importado: só checkpoint/BANT/score. O handler não recebe
   // adapter de canal nem tools, portanto não tem por onde falar com o cliente.
@@ -716,8 +600,6 @@ main().catch((err: unknown) => {
   process.stderr.write(`boot falhou: ${errMsg(err)}\n`);
   Sentry.captureException(err);
   // `captureException` só enfileira — sem o flush, o `process.exit` teria boa
-  // chance de matar o processo antes do envio sair (é exatamente o cenário:
-  // boot falhou, o processo já está de saída). 2s é o mesmo teto usado pelo
-  // `SHUTDOWN_GRACE_MS` default deste worker para não pendurar o exit.
+  // chance de matar o processo antes do envio sair (é exatamente o cenário …
   void Sentry.flush(2000).finally(() => process.exit(1));
 });

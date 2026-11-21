@@ -1,21 +1,6 @@
 /**
  * Semente do módulo "Propostas" da IA (Agente de IA › Ver tudo em IA ›
- * Propostas, /app/ai/proposals): os próximos passos que a Bia sugeriu para três
- * negócios abertos da clínica, esperando decisão, e duas decisões já tomadas
- * (uma aprovada, uma ignorada) para a aba "Já decididas".
- *
- * Grava onde o motor grava: a proposta é `lead_state.next_action` do CONTATO
- * (com o `next_action_seq` que a decisão confere), e a tela a pendura no
- * negócio aberto do contato pela mesma regra do board. As decisões passadas são
- * `crm_lead_activities` `next_action_approved`/`next_action_dismissed`, como
- * `POST /api/v1/leads/{id}/next-action` emite.
- *
- * Usa os dois negócios da base (Mariana e Fernanda, achados pelo título — a base
- * os recria com id novo a cada rodada) e cria um terceiro, da Juliana.
- *
- * Sem `limpar`: tudo aqui vive em linhas que a base apaga antes de toda aula
- * (`lead_state` cai com os contatos, as atividades com os negócios). As lições
- * que aprovam uma proposta pela tela também são desfeitas assim.
+ * Propostas, /app/ai/proposals):
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, contatoId, exigir, ha, semErro } from "../semear-demonstracao";

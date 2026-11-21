@@ -1,30 +1,4 @@
-/**
- * Semente do módulo Extensões (Admin) (/admin/extensoes).
- *
- * A tela só lê: o catálogo admitido, as extensões instaladas e, para cada uma,
- * em quantas empresas ela está vinculada e em quantas está LIGADA. Para essa
- * contagem ensinar alguma coisa, ela precisa de duas empresas e das duas
- * situações:
- *
- *  - catálogo e instalações: os mesmos da semente do módulo Extensões
- *    (curso/semear/extensoes.ts, convergente) — "Roteiro da primeira consulta"
- *    1.1.0 e "Retorno de pacientes" 1.0.0, ambas vinculadas e DESLIGADAS na
- *    Clínica Bem Viver (desligadas: ligar faria o hub do CRM das outras telas
- *    ganhar a seção de guias);
- *  - Odonto Sorriso Leve (empresa de exemplo, id fixo): "Retorno de pacientes"
- *    ligada e "Roteiro" vinculada mas desligada.
- *
- * Resultado na tela: Roteiro "0 de 2 empresa(s) com ela ligada" e Retorno
- * "1 de 2".
- *
- * Ligar numa empresa passa por fn_extensions_configure, que exige um ADMIN
- * daquela empresa como autor — e Helena não pode ser membro de empresa de
- * exemplo. O autor é Fernando Costa, a mesma conta (mesmo e-mail) que a semente
- * do Admin › Users usa como admin da Odonto, para não somar uma pessoa nova à
- * lista de usuários da instalação. A empresa (e com ela vínculos e recibos, por
- * cascata) some na limpeza da base antes de cada lição; aqui ela é apagada e
- * recriada pelo id fixo.
- */
+/** Semente do módulo Extensões (Admin) (/admin/extensoes). */
 import { randomUUID } from "node:crypto";
 
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";

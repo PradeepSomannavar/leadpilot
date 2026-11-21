@@ -1,34 +1,6 @@
 /**
  * PROVA PAGA do cache dos Claude pela OpenRouter — a condição para ligar
  * OPENROUTER_PROMPT_CACHE=on por padrão (virou o padrão depois desta prova).
- *
- * O knob nasce DESLIGADO porque a doc da OpenRouter só garante o TTL de 1 h em
- * Anthropic, Bedrock e Vertex, e um Claude dela tem de 8 a 11 provedores de
- * origem (Azure e Claude Platform on AWS inclusive). Um provedor que recuse o
- * campo com 400 deixaria o agente mudo. Esta prova manda o corpo EXATO do embrulho
- * da fábrica (`comCacheDaAnthropicNoOpenRouter`) a CADA provedor de origem que a
- * OpenRouter lista para o modelo, fixado por `provider.only`, e diz por tag:
- *
- *   - status HTTP das 2 chamadas. A tag passa com as duas em 200, a 1ª gravando
- *     cache e a 2ª lendo; a tag com região que o `only` recusa (404) é repetida
- *     pela família (`amazon-bedrock/us` → `amazon-bedrock`), e a linha diz;
- *   - `provider` da resposta, contra o `provider_name` do endpoint;
- *   - `prompt_tokens`, `cached_tokens`, `cache_write_tokens`, `cost`, `is_byok`
- *     (presente ou ausente) e `cost_details` crus;
- *   - a razão cost₁ / (prompt₁ × preço de entrada): ≈ 2 com o TTL de 1 h honrado,
- *     ≈ 1,25 com ele ignorado (gravou a 5 min).
- *
- * Sem banco e sem o seam: o seam não deixa fixar o endpoint, e o caminho inteiro
- * (seam → embrulho → custo gravado) é o trecho SMOKE_OPENROUTER de smoke-llm.ts.
- *
- * Uso (gasta dinheiro de verdade; medido em 03/11/2026: US$ 0,95 por 29 tags de
- * três modelos, PROVA_MODELOS=anthropic/claude-haiku-5.5,anthropic/claude-sonnet-4.6,
- * anthropic/claude-sonnet-5):
- *   OPENROUTER_API_KEY=sk-or-... pnpm tsx scripts/prova-cache-openrouter.ts
- *   PROVA_MODELOS=anthropic/claude-haiku-4.5,anthropic/claude-sonnet-5   (padrão)
- * Sai com 0 se toda tag passou e 1 se alguma falhou. Também sai com 1, SEM
- * veredito, quando a conta da OpenRouter responde 402 (sem saldo): isso não é o
- * provedor recusando o cache, e a prova para em vez de reprovar a tag.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -239,8 +211,7 @@ export async function rodarProva(opts: {
     for (const endpoint of endpoints) {
       const linha = await provarTag({ fetch: opts.fetch, chave: opts.chave, modelo, endpoint, salt: opts.salt });
       // 402 é a CONTA sem saldo, não o provedor recusando o cache: contá-lo como
-      // tag reprovada daria "PROVA REPROVADA" e culparia o cache_control. O
-      // `limit_remaining` de /api/v1/key é o teto da chave; saldo é /api/v1/credits.
+      // tag reprovada daria "PROVA REPROVADA" e culparia o cache_control.
       if (linha.chamadas.some((c) => c.status === 402)) {
         throw new Error(`${modelo} @ ${endpoint.tag}: HTTP 402, a conta da OpenRouter está sem saldo — a prova parou SEM veredito`);
       }

@@ -1,20 +1,4 @@
-/**
- * Semente do módulo "Comandas" (CRM › Ver tudo em CRM › Comandas, /app/comandas):
- * o balcão da Clínica Bem Viver com três comandas — uma finalizada (#41), uma
- * cancelada (#42) e uma aberta (#43) — e três atendimentos de pilates de ontem
- * que ninguém faturou, um deles com serviço sem preço.
- *
- * ⚠️ A comanda é MÓDULO DE TABELA (ADR-0002): as cinco tabelas só existem depois
- * de `fn_financeiro_provisionar()`, e a tela só abre com a linha `financeiro` em
- * `modulos_instalados`. A linha a base apaga antes de cada lição (estado de
- * fábrica); as TABELAS ficam — `create table if not exists`, sem dado de
- * ninguém, e nenhuma tela fora da comanda as lê sem a linha do módulo. Por isso
- * provisionamos só quando a API ainda não enxerga `sales`, e avisamos o
- * PostgREST para recarregar o schema (o que `fn_modulo_instalar` faz no fim).
- *
- * As contas e formas de pagamento são as da semente do Financeiro (Pix cai na
- * conta do banco): chamá-la aqui garante que existem, e é idempotente.
- */
+/** Semente do módulo "Comandas" (CRM › Ver tudo em CRM › Comandas, /app/comandas): */
 import pg from "pg";
 
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
@@ -124,8 +108,7 @@ export async function semear(c: Contexto) {
   );
 
   // ---------- ontem: três atendimentos que aconteceram e ficaram sem comanda ----------
-  // sem contato de propósito: calendar_appointments.contact_id é `on delete restrict`
-  // e a base apaga os contatos antes de cada lição (ver agenda.ts)
+  // sem contato de propósito:
   const atendimento = (n: number, tipo: string, titulo: string, minutos: number, status: string) => ({
     id: ATENDIMENTO[n - 1], organization_id: org, event_type_id: tipo, title: demo(titulo),
     starts_at: ha(minutos), ends_at: ha(minutos - 50), time_zone: "America/Sao_Paulo", status,

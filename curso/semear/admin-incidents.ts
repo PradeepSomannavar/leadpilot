@@ -1,18 +1,6 @@
 /**
  * Semente do módulo Incidents (Admin): cinco incidentes de exemplo — quatro
- * abertos (um de cada severidade, um da instalação inteira, sem empresa) e um já
- * resolvido —, mais uma empresa de exemplo para a coluna "Tenant" ter mais de
- * um nome.
- *
- * ⚠️ Nenhum código do produto grava em `incidents` (só a tela lê e resolve):
- * numa instalação de verdade a lista vem vazia. Os tipos daqui são exemplos e as
- * lições dizem isso ao aluno.
- *
- * Os incidentes ganham id NOVO a cada rodada, de propósito: a trilha de
- * auditoria da página de detalhe é o `api_audit_log` filtrado pelo id do
- * incidente, e esse registro não se apaga. Com id fixo, cada recaptura
- * empilharia mais um "incident.resolved" no mesmo incidente. As lições chegam ao
- * detalhe pelo "Ver" da linha, nunca por rota com id.
+ * abertos (um de cada severidade, um da instalação inteira, sem empresa) e um já …
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

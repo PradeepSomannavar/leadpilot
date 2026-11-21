@@ -1,28 +1,6 @@
 /**
  * Smoke LLM (gate de release / upgrade de major do AI SDK — regra dura 16 do
- * harness): valida contra o MODELO REAL que a disciplina de custo/cache da
- * regra 15 sobreviveu à stack instalada. Roda via scripts/smoke-llm.sh (que
- * sobe o Postgres efêmero) ou contra SMOKE_DB_URL já provisionado.
- *
- * Checks:
- *   1. shape do usage do SDK: inputTokens/outputTokens + inputTokenDetails.
- *      {cacheReadTokens,cacheWriteTokens} existem e são números;
- *   2. 1ª chamada ESCREVE cache (cacheWriteTokens > 0) — providerOptions
- *      cacheControl continua virando cache_control no request;
- *   3. 2ª chamada byte-idêntica LÊ cache (cacheReadTokens > 0);
- *   4. prefixo medido ≥ mínimo cacheável do modelo;
- *   5. llm_calls persistiu tokens/custo (custo > 0);
- *   6. o teto de `ai_budgets` avisa na 1ª chamada acima dele e BLOQUEIA na 2ª,
- *      antes do provider (LlmBudgetExceededError) — e o script restaura o estado.
- *
- * Requer ANTHROPIC_API_KEY real no env. Custo: ~4 chamadas curtas de Haiku (as 2
- * do teste de cache são as caras; as do passo 6 são de uma palavra).
- *
- * Com SMOKE_OPENROUTER=1 e OPENROUTER_API_KEY, repete 2, 3 e 5 pelo seam com o
- * Claude pela OpenRouter oficial e OPENROUTER_PROMPT_CACHE=on — o caminho
- * seam → embrulho da fábrica → custo gravado (`usage.cost`) — e acrescenta um laço
- * de ferramentas para provar a cauda. A prova por provedor de origem é outra:
- * scripts/prova-cache-openrouter.ts. Custo: 3 chamadas curtas de Haiku 4.5.
+ * harness):
  */
 import pg from 'pg';
 import { z } from 'zod';
@@ -60,11 +38,7 @@ function check(cond: boolean, label: string): void {
 }
 
 // Prefixo LONGO (~18k tokens de request): precisa ultrapassar o mínimo
-// cacheável do modelo. SALT por execução: força cache FRIO a cada run do smoke
-// (sem ele, o prefixo do run anterior ainda vivo no TTL de 1h faz a chamada 1
-// LER em vez de ESCREVER e o assert de write quebra). Dentro do MESMO run o
-// salt é constante — a byte-identidade entre as 2 chamadas (o que a doutrina
-// exige em produção) continua sendo exatamente o que se afere.
+// cacheável do modelo. SALT por execução:
 const RUN_SALT = process.env.SMOKE_SALT ?? `run-${Date.now()}`;
 
 function bigSystem(): string {
@@ -173,27 +147,8 @@ async function main(): Promise<void> {
   check(agg.cost > 0, `custo persistido > 0 (${agg.cost.toFixed(4)} cents)`);
   check(agg.cache_write > 0 && agg.cache_read > 0, 'cache_read/write_tokens persistidos em llm_calls');
 
-  // ── 6. O TETO QUE VINCULA: avisa antes de parar, e para ANTES do provider ──
-  //
   // Este passo gravava `'0'` em `organizations.settings.llm.monthly_budget_cents`
   // e checava a exceção. Duas coisas o tornaram uma prova vazia:
-  //
-  //   (a) o resolvedor não lê mais aquele campo do jsonb — o teto mora em
-  //       `ai_budgets`, atrás de `enforcement_mode`. O passo passaria a provar
-  //       que um campo ignorado é ignorado;
-  //   (b) `purpose: 'connection_test'` entrou em `PURPOSES_ISENTOS`. Mesmo com o
-  //       teto armado corretamente, um teste de conexão NUNCA é recusado — o
-  //       smoke ficaria verde por isenção, que é o pior verde que existe.
-  //
-  // A prova nova exercita a ESCADA inteira contra o mecanismo real: com o gasto
-  // do mês acima do teto, a 1ª chamada AVISA e segue (condição 6: ninguém é
-  // bloqueado sem ter sido avisado no mês) e só a 2ª bloqueia. Custo: uma
-  // chamada curta a mais.
-  // ⚠️ O RETRATO PRECISA SER COMPLETO, NÃO "O QUE EU LEMBREI DE OLHAR". A versão
-  // anterior lia só `exists` e devolvia `enforcement_mode='off'` no fim — o teto
-  // e o limiar que o dono configurou eram sobrescritos por 100 e 50 e ficavam
-  // assim, sem aviso. Restaurar menos do que se sobrescreve é a mesma família de
-  // defeito que esta feature conserta.
   const ESTADO_ANTERIOR = await db.query<{
     existe: boolean;
     teto: number | null;
@@ -209,12 +164,7 @@ async function main(): Promise<void> {
     [ORG],
   );
   // Gasto anterior do mês, para o teto (que tem piso de US$ 1,00) ser alcançável
-  // sem queimar US$ 1 de verdade em Haiku. É uma linha de `llm_calls` como
-  // qualquer outra — a régua `fn_gasto_de_ia_do_mes` soma exatamente isto.
-  //
-  // O `id` volta porque ela precisa ser APAGADA no fim: sem isso o smoke deixa
-  // um gasto fantasma de US$ 5,00 no mês corrente da organização, no número que
-  // passou a decidir se a IA para de responder.
+  // sem queimar US$ 1 de verdade em Haiku.
   const { rows: semeada } = await db.query<{ id: string }>(
     `insert into llm_calls (organization_id, purpose, provider, model, cost_cents)
      values ($1, 'agent_turn', 'anthropic', $2, 500)
@@ -272,8 +222,7 @@ async function main(): Promise<void> {
     [ORG],
   );
   // A recusa NÃO chama o provedor, mas GRAVA a linha de falha (`registrarFalha`)
-  // — a tela de Execuções tem que explicar por que o agente parou. Exatamente
-  // uma linha a mais que antes da recusa, e ela é a recusa por orçamento.
+  // — a tela de Execuções tem que explicar por que o agente parou.
   check(
     Number(after[0]!.n) === Number(antes[0]!.n) + 1 && after[0]!.recusas === '1',
     'recusa por teto: nenhuma chamada ao provedor, e a recusa virou linha orcamento_esgotado em llm_calls',
@@ -285,8 +234,7 @@ async function main(): Promise<void> {
   check(inbox[0]!.n === '1', 'alerta humano budget_exceeded criado (1x, sem duplicar)');
 
   // RESTAURA. Sem isto, um smoke rodado por engano contra um banco que não é o
-  // efêmero deixa a organização PARADA para sempre — a mesma família de defeito
-  // que esta feature conserta (controle que age sem quem o ligou perceber).
+  // efêmero deixa a organização PARADA para sempre — a mesma família de defeito …
   const anterior = ESTADO_ANTERIOR.rows[0]!;
   if (anterior.existe) {
     await db.query(
@@ -302,8 +250,7 @@ async function main(): Promise<void> {
     await db.query(`delete from ai_budgets where organization_id = $1`, [ORG]);
   }
   // O gasto semeado sai junto. Ele alimenta `fn_gasto_de_ia_do_mes`, que é a
-  // régua que o gate consulta: deixá-lo é deixar US$ 5,00 de gasto que ninguém
-  // teve dentro do número que decide.
+  // régua que o gate consulta:
   await db.query(`delete from llm_calls where id = $1`, [GASTO_SEMEADO_ID]);
   await db.query(
     `update agent_inbox_items set status = 'resolved'
@@ -324,8 +271,7 @@ async function main(): Promise<void> {
 
 /**
  * Claude pela OpenRouter oficial, pelo SEAM: os pontos de cache que o embrulho da
- * fábrica põe no corpo chegam e funcionam, e `cost_cents` é o que a OpenRouter
- * cobrou. Org própria, para não mexer no teto e nas linhas do bloco Anthropic.
+ * fábrica põe no corpo chegam e funcionam, e `cost_cents` é o que a OpenRouter …
  */
 async function smokeOpenRouter(db: pg.Pool): Promise<void> {
   const ORG_OR = 'ab5a0c3e-0000-4000-8000-0000000000e0';

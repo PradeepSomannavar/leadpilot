@@ -1,17 +1,6 @@
 /**
  * Monta o site do curso (curso/saida/index.html) a partir das lições, das
  * capturas medidas e do menu REAL do produto.
- *
- *   pnpm exec tsx curso/montar.ts
- *
- * Por padrão sai o corpo da página (o Artifact do claude.ai põe o esqueleto).
- * Para servir de um site — deskcomm.com.br/curso —, CURSO_BASE="/curso/" prefixa
- * o caminho das fotos e o arquivo sai como documento HTML completo.
- *
- * O menu lateral do curso é projetado de lib/navigation/catalogo.ts — o mesmo
- * array que desenha o sidebar do app —, então o aluno navega pelos mesmos
- * grupos e nomes que vai encontrar no sistema, e tela nova do produto aparece
- * no curso (como "em breve") sem ninguém lembrar de acrescentá-la.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";

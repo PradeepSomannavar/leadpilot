@@ -1,50 +1,6 @@
 /**
  * OS PEDIDOS DO CLIENTE, DO LADO DO WORKER DE CLIMA — a cola entre o Jev
- * (`lib/ai/decisao/pedidos.ts`) e o que só o worker lê: a REGRA DE HOJE e os
- * fatos do turno do agente.
- *
- * Mora fora de `lib/ai/decisao` porque a regra de hoje mora no agent-engine, e
- * o que o Jev executa não pode importar de lá. Mas é código que o Jev executa:
- * a cerca `tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts` varre este
- * arquivo inteiro — nenhuma escrita na mensagem, na conversa ou no contato, e
- * do agent-engine só os LEITORES nomeados lá (a detecção de pedido explícito,
- * as palavras de passagem, `isLeadInHandoff`, o corpo da mensagem como o turno
- * o lê). Quem lê não passa nem bloqueia.
- *
- * ═══ A REGRA DE HOJE, como o turno a aplica (`regraDeHoje`) ═══
- *
- * Sobre TODAS as mensagens do cliente ainda sem resposta, e não só esta: o
- * turno roda a regra sobre cada uma delas (`inboundsPendentes.some`), porque o
- * dreno junta a rajada num turno só. "quero falar com um atendente" seguido de
- * "por favor, alguém de verdade" é UM pedido que a regra pegou — a 2ª mensagem
- * não é um que ela deixou passar. O conjunto é o do turno
- * (`mensagensDoClienteSemResposta`).
- *
- * - pessoa: a detecção de pedido explícito, as palavras de passagem de QUALQUER
- *   agente que pode atender a conversa (`palavrasDeQuemPodeAtender`, normalizadas
- *   como o turno as lê), e o descadastro, pedido ou provável — no turno, o
- *   provável também cala o agente e passa a conversa a uma pessoa;
- * - parar de receber: `lib/opt-out/deteccao.ts`, pedido ou provável.
- *
- * ═══ ONDE O TURNO RODARIA ═══
- *
- * A organização não delegou o atendimento a um sistema de fora (o modo
- * `external` da spec 14, que o dreno descarta antes de tudo); o portão do dreno
- * (`haQuemAtendaASessao`, a mesma função que ele chama) com quem atenda NÃO
- * PAUSADO — pausar pela tela mantém a versão publicada, e o turno sai na pausa
- * antes da regra; a elegibilidade desta conversa (lida por quem chama); o
- * contato não bloqueado e sem conversa nenhuma com uma pessoa
- * (`isLeadInHandoff`, o no-op do turno); e fora de grupo.
- *
- * DECLARADO, não espelhado: o dreno também cede o turno ao follow-up de
- * retorno (`deveCederTurnoAoRetorno`, `lib/agent-engine/edge/crm/drain.ts`) —
- * o cliente que volta depois de uma sequência de follow-up é atendido pelo
- * follow-up, e a regra de hoje não roda naquela mensagem. É raro, a pergunta
- * lê o estado dos enrollments do contato (outra pilha), e ali o aviso ainda
- * ajuda: o Jev pode contar um pedido nessa mensagem.
- *
- * Leitura que falha pesa para NÃO perguntar: sem saber se a regra pegou ou se o
- * turno rodaria, o Jev não opina. Nunca rejeita.
+ * (`lib/ai/decisao/pedidos.ts`) e o que só o worker lê:
  */
 import { matchesHandoffKeyword, palavrasDePassagem } from "@/lib/agent-engine/agent/agent-config";
 import { detectHumanHandoffRequest, isLeadInHandoff } from "@/lib/agent-engine/agent/human-handoff";
@@ -69,8 +25,7 @@ type Db = Parameters<typeof haQuemAtendaASessao>[0];
 
 /**
  * O que a regra de hoje já pegou nas mensagens do cliente ainda sem resposta
- * (esta inclusa), com as palavras de passagem de quem pode atender: pegou se
- * QUALQUER uma casa — como o turno a aplica.
+ * (esta inclusa), com as palavras de passagem de quem pode atender:
  */
 export function regraDeHoje(mensagens: readonly string[], palavras: readonly string[]): RegraPegou {
   const descadastro = mensagens.some((m) => ehPedidoDeOptOut(m) || ehOptOutProvavel(m));
@@ -83,20 +38,7 @@ export function regraDeHoje(mensagens: readonly string[], palavras: readonly str
 
 /**
  * O que o cliente escreveu desde a última resposta do nosso lado — o conjunto
- * que o turno lê (`inboundsNaoRespondidos` sobre o histórico de
- * `getLeadContext`), com o MESMO critério: o atendimento em vigor (a inbound da
- * revisão e da demanda atuais da conversa, a outbound desde o início do
- * atendimento), o corte na última outbound pela mesma ordem (`sent_at`, `id`),
- * a mensagem vazia fora, e o corpo composto por `corpoDaMensagem` — a
- * transcrição de um áudio, quando há. Da mais antiga para a mais nova. A
- * paridade com o turno é provada contra um Postgres em
- * `tests/invariants/jev-regra-da-rajada-le-o-que-o-turno-le.test.ts`.
- *
- * ponytail: sem a janela do agente (`history_message_window`, 20 por padrão) e
- * sem o corte por tokens do contexto — ler MAIS mensagens que o turno só pode
- * fazer a regra pegar mais, o lado de não perguntar. O teto de 50 é de custo:
- * um agente com janela maior que isso E mais de 50 mensagens sem resposta é o
- * limite conhecido (a regra olharia menos que o turno).
+ * que o turno lê (`inboundsNaoRespondidos` sobre o histórico de …
  */
 export async function mensagensDoClienteSemResposta(
   db: Db,
@@ -148,8 +90,7 @@ export interface MensagemDoCliente {
 
 /**
  * Lê a regra e os fatos, e pergunta (`observarPedidos`). `null` quando nada
- * foi lido — fora do turno pelos fatos que o worker já tem, ou uma leitura que
- * falhou. O aviso é o passo seguinte, de quem chama (`avisarAEquipe`).
+ * foi lido — fora do turno pelos fatos que o worker já tem, ou uma leitura que …
  */
 export async function perguntarOsPedidosDoCliente(
   admin: Admin,
@@ -209,32 +150,7 @@ export async function perguntarOsPedidosDoCliente(
   }
 }
 
-/**
- * A conversa AGORA, lida logo antes de o aviso de "Avisar a equipe" abrir: o
- * aviso é gravado depois do clima (segundos), e nesse meio a conversa pode ter
- * ido para uma pessoa — o turno da rajada passou, alguém assumiu. O gatilho da
- * 0500 que fecharia o aviso já disparou quando ele ainda não existia, então o
- * aviso que nascesse ali ficaria aberto sobre um pedido já atendido. As
- * condições são as do gatilho: fora dos estados abertos, os dois; com uma
- * pessoa (`assigned_to_user_id`), passada a uma pessoa depois desta mensagem
- * (`last_handoff_at`) ou com o robô calado, só o de falar com uma pessoa — o
- * de parar de receber pede que a equipe assuma E peça o PARAR, e segue valendo
- * com a conversa assumida.
- *
- * O silêncio durável é o literal `'infinity'`, que o supabase-js devolve como
- * texto: lido como infinito, como `normalizarInstante`
- * (`lib/ai/elegibilidade/gate.ts`) o lê — `Date.parse` daria NaN, e o robô
- * calado para sempre pareceria falando. ponytail: a leitura dele numa linha, e
- * não o import: o módulo dele alcança `lib/channels`, que a cerca desta cola
- * (`tests/unit/jev-nunca-cala-bloqueia-nem-responde.test.ts`) reprova. Mover
- * `normalizarInstante` para um módulo sem esse import é o passo, se um terceiro
- * leitor aparecer.
- *
- * `null` quando não deu para ler — e aí o aviso abre: é informação, e perder o
- * pedido de um cliente esperando é pior que um aviso a mais, que o gatilho e o
- * "Marcar resolvido" fecham. Sobra a janela entre esta leitura e o insert
- * (milissegundos): uma passagem gravada exatamente ali deixa o aviso aberto.
- */
+/** A conversa AGORA, lida logo antes de o aviso de "Avisar a equipe" abrir: */
 export async function aConversaAgora(
   admin: Admin,
   organizationId: string,

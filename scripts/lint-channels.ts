@@ -1,32 +1,6 @@
 /**
  * Invariante 1 da doutrina de restrição de canal
- * (`docs/doctrine/restricao-de-canal.md`): **nenhuma feature nomeia um
- * provider**. Rodado pelo `gov:verify`.
- *
- * Varredura por walk recursivo, não `fs.globSync`: a função só existe em node
- * 22+, o repo já foi node 20, e walk custa 8 linhas e nenhuma dependência.
- *
- * O lint NÃO se auto-varre: `scripts/` está fora de `ROOTS` de propósito — este
- * arquivo precisa escrever os nomes proibidos para poder proibi-los.
- *
- * ─── Por que existe uma lista de dívida (e não uma allowlist muda) ───────────
- *
- * Na primeira execução o lint apontou **56 arquivos**, não os 4 que o plano das
- * Fases 0–2 estimava. Limpar todos exigiria reescrever cópia de UI visível,
- * renomear campo de resposta de API pública (`checks.waha`) e mover a família de
- * rotas `/api/v1/webhooks/waha/*` — tudo **mudança de comportamento**, que a
- * Global Constraint nº 1 daquele plano proíbe, e que é trabalho da Fase 3
- * (quando `lib/waha/` for absorvido por `lib/channels/`).
- *
- * Então o mecanismo é uma **catraca**, não uma anistia:
- *   - arquivo novo com nome de provider → reprova (o invariante vale daqui pra frente);
- *   - arquivo que saiu da lista mas continua sujo → reprova;
- *   - arquivo que ficou limpo e esqueceram de tirar da lista → **também reprova**,
- *     para a lista só poder encolher. Dívida sem mecanismo anti-morte é dívida
- *     que envelhece em silêncio (`docs/doctrine/sistema-vivo.md`).
- *
- * Cada entrada abaixo tem categoria e razão escrita. Entrada sem razão é dívida
- * silenciosa — se você precisar acrescentar uma, escreva o porquê junto.
+ * (`docs/doctrine/restricao-de-canal.md`):
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
@@ -39,18 +13,7 @@ const ROOTS = ["app", "lib", "components", "workers"];
 const ALLOWED = [
   /^lib\/channels\//,
   // SEGUNDA FRONTEIRA, não exceção de feature — e a diferença é o que mantém a
-  // catraca honesta. `lib/channels/` é onde vive quem ENTREGA MENSAGEM, com as
-  // capabilities que descrevem o que a plataforma deixa dizer (janela, template,
-  // ban, intervalo). Reportar conversão para a plataforma de anúncio não tem
-  // nenhuma dessas físicas, e os dois eixos são independentes: dá para receber
-  // lead de anúncio clique-para-WhatsApp num número servido por qualquer
-  // transporte. Enfiar o transporte de conversões em `lib/channels/` amarraria
-  // "reportar venda" a "ter canal oficial conectado".
-  //
-  // O que NÃO muda: continua valendo que só a fronteira nomeia o transporte.
-  // Nenhuma feature (`lib/conversoes/` inclusive) importa `meta/conversions` —
-  // ela pede ao registro pelo slug da plataforma. Ver o cabeçalho de
-  // `lib/plataformas-de-anuncio/types.ts`.
+  // catraca honesta.
   /^lib\/plataformas-de-anuncio\//,
   // O transporte que o adapter embrulha; some quando a Fase 3 o absorver.
   /^lib\/waha\//,
@@ -61,15 +24,6 @@ const ALLOWED = [
 /**
  * Dívida conhecida, medida em 2026-07-27 (Task 7 do plano de seam de canais) e
  * RE-medida em 2026-08-05 ao consertar a fronteira do padrão (issue #118).
- *
- * As 7 entradas marcadas `(#118)` não são dívida nova: elas já violavam o
- * invariante desde sempre e a catraca é que não as enxergava, porque `\b` não
- * fecha antes de `_`. Entram DECLARADAS em vez de consertadas no mesmo passo —
- * congelar o que já existia e reprovar só o novo é o que deixa o gate nascer
- * verde; limpá-las exige renomear coluna de banco e campo de API pública, que é
- * mudança de comportamento e trabalho da Fase 3 do seam.
- *
- * Ordem alfabética dentro de cada grupo, para o diff ficar legível.
  */
 const KNOWN_DEBT: { reason: string; files: string[] }[] = [
   {
@@ -94,8 +48,7 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "app/api/v1/webhooks/waha/[token]/route.ts",
       "app/api/v1/webhooks/waha/route.ts",
       // (#118) Lê `process.env.WAHA_API_BASE_URL`/`WAHA_API_KEY` só para
-      // decidir se o transporte está configurado — o nome está no ENV, não
-      // numa pergunta de identidade. Sai quando o env virar config de canal.
+      // decidir se o transporte está configurado — o nome está no ENV, não …
       "app/app/connections/page.tsx",
       "app/onboarding/connect-whatsapp/page.tsx",
       "lib/agent-engine/edge/crm/session-reconciler.ts",
@@ -143,10 +96,7 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "app/api/v1/ai/pacing/route.ts",
       "app/api/v1/cron/contact-avatars/route.ts",
       // (#573) Fixture do teste do reconciliador de sessão: monta a linha que
-      // `session-reconciler.ts` (dívida de TRANSPORTE, logo acima) seleciona, e
-      // a linha traz a coluna. É a ÚNICA menção do arquivo — medida linha a
-      // linha: `wahaBaseUrl`/`wahaApiKey` do mesmo teste não casam com o padrão
-      // (letra colada em letra não é fronteira). Sai quando a coluna sair.
+      // `session-reconciler.ts` (dívida de TRANSPORTE, logo acima) seleciona, e …
       "lib/agent-engine/edge/crm/session-reconciler.test.ts",
       // `components/connections/AntiBanSheet.tsx` SAIU desta lista: ele lia
       // `waha_session_name` como último degrau do NOME que o usuário vê, e por
@@ -175,8 +125,6 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "app/api/v1/webhook-sources/route.ts",
       "app/api/v1/webhooks/in/[token]/route.ts",
       // `app/app/ai/agents/[id]/_components/TestPanel.tsx` SAIU desta lista:
-      // o cabeçalho dizia "não toca WAHA" (prosa herdada) e o #4424 o
-      // reescreveu como "não toca o canal". A catraca só encolhe.
       "components/inbox/media/media-utils.ts",
       "lib/agent-engine/channel-adapter.ts",
       "lib/agent-engine/cron/scheduler.ts",
@@ -206,16 +154,7 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
 
 const DEBT = new Set(KNOWN_DEBT.flatMap((g) => g.files));
 
-/**
- * Caminhos SEMPRE em barra normal.
- *
- * `join()` devolve barra invertida no Windows, e as duas listas contra as
- * quais estes caminhos são comparados usam barra normal: `ALLOWED` é regex
- * ancorada em `^lib/channels/`, e `DEBT` é um Set de strings. Falhava nas
- * DUAS pontas — nada era permitido, e nada era reconhecido como dívida já
- * registrada —, e o script acusava 155 arquivos numa árvore limpa. No CI
- * (Linux) passa, então só quem contribui do Windows via.
- */
+/** Caminhos SEMPRE em barra normal. */
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
@@ -226,9 +165,7 @@ function walk(dir: string): string[] {
 
 /**
  * As linhas que nomeiam provider, para o erro dizer ONDE — sem isto, quem leva o
- * vermelho abre um arquivo de 200 linhas sabendo só que "alguma" delas nomeia.
- * Medido em 19/09: um maestro apontou a linha errada ao executor, DUAS vezes, e
- * a segunda veio marcada como urgente.
+ * vermelho abre um arquivo de 200 linhas sabendo só que "alguma" delas nomeia. …
  */
 function ondeNomeia(conteudo: string): { linha: number; texto: string }[] {
   return conteudo

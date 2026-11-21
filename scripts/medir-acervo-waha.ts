@@ -2,26 +2,6 @@
 /**
  * MEDIÇÃO do acervo do WhatsApp (#3377). Só LÊ: GET no WAHA, `docker ps`/`docker stats`
  * e leitura de disco. Não escreve em lugar nenhum.
- *
- * Contra um WAHA vivo (motor NOWEB com "Guardar o histórico" ligado), mede:
- *   - memória do contêiner do WAHA (ou de um processo, com WAHA_PID);
- *   - tamanho do diretório do store (disco);
- *   - número de sessões (números pareados) e de mensagens guardadas;
- *   - crescimento por 1000 mensagens (bytes de store / mensagens * 1000).
- *
- * Toda consulta que falha vira uma entrada em `falhas` e o programa sai com 1:
- * uma contagem incompleta nunca se passa por medição. Sem WAHA_API_BASE_URL o
- * modo é só-disco, e isso é dito no stderr.
- *
- * Uso:
- *   WAHA_API_BASE_URL=http://waha:3000 WAHA_API_KEY=... WAHA_STORE_DIR=/app/.sessions \
- *     tsx scripts/medir-acervo-waha.ts
- *
- *   # só medir um diretório:
- *   tsx scripts/medir-acervo-waha.ts /caminho/do/store
- *
- * Saída: um objeto JSON em stdout. Resumo, avisos e falhas em stderr.
- * A receita para uma VPS do kit está em docs/medir-acervo-waha.md.
  */
 import fs from "node:fs";
 import path from "node:path";

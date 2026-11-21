@@ -1,32 +1,4 @@
-/**
- * Semente do módulo "Skills" (Agente de IA › Ver tudo em IA › Skills).
- *
- * Uma instalação fresca já traz o catálogo da plataforma (`objecao-preco` e
- * `agendamento`, ponteiros com organization_id NULL, do baseline), mas nenhuma
- * skill instalada na organização — a tela vazia não ensina a lista, o editor,
- * o histórico nem o aviso de versão nova. Aqui a Clínica Bem Viver ganha:
- *
- *  - `agendamento`, instalada do catálogo há dois meses, quando o catálogo ainda
- *    estava numa versão ANTERIOR (a cópia aponta, em `forked_from_version_id`, para
- *    uma versão antiga real de plataforma, que o próprio baseline gravou). Depois a
- *    clínica editou a cópia e acrescentou duas palavras-chave. Resultado na tela:
- *    selo "do catálogo", histórico com duas versões e o aviso "Há uma versão nova
- *    desta skill no catálogo", com o comparativo do que muda ao adotar.
- *  - `preparo-primeira-consulta`, enviada pela clínica num .zip (selo "manual"),
- *    com uma etiqueta de ativação que existe na base (`primeira-consulta`, no
- *    contato da Mariana Souza).
- *  - `objecao-preco` fica SEM cópia: continua no "Catálogo", com o botão "Instalar".
- *
- * As lições instalam `objecao-preco`, editam `preparo-primeira-consulta` e adotam a
- * versão nova de `agendamento` pela tela — cada uma grava versão nova com id
- * aleatório. Por isso a limpeza apaga, desta organização, os ponteiros e as versões
- * com esses nomes (ninguém mais semeia skill: a base não tem skill instalada).
- * `skill_versions` é imutável para UPDATE, mas DELETE é permitido (o trigger só veta
- * UPDATE); nenhuma versão da organização aponta para outra da organização, então o
- * `on delete set null` de `forked_from_version_id` não toca linha nenhuma.
- *
- * As linhas de PLATAFORMA (organization_id NULL) só são lidas, nunca escritas.
- */
+/** Semente do módulo "Skills" (Agente de IA › Ver tudo em IA › Skills). */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 

@@ -1,18 +1,6 @@
 /**
  * Semente do módulo Atividades: uma semana movimentada da Clínica Bem Viver no
- * registro de acontecimentos (`crm_lead_activities`), mais algumas conversas
- * com etiqueta para a aba "Por etiqueta".
- *
- * - 6 negócios próprios (ids fixos) para pacientes da base, e os 2 negócios da
- *   base achados pelo título (a base os recria com id novo a cada rodada).
- * - 29 acontecimentos nos últimos 7 dias, divididos entre a equipe (Helena, Ana,
- *   Carlos), a agente Bia e o sistema; mais 10 entre 8 e 25 dias atrás, que só
- *   aparecem quando o período passa para 30 dias.
- * - 6 conversas próprias com etiquetas (agendamento, convenio, remarcacao,
- *   orcamento, pos-operatorio), abertas e encerradas, com espera mensurável.
- *
- * Linhas de agente levam `evidence` (a constraint exige lastro para ator `ai`).
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria.
+ * registro de acontecimentos (`crm_lead_activities`), mais algumas conversas …
  */
 import { type Contexto, contatoId, exigir, ha, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";

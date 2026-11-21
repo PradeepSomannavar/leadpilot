@@ -1,14 +1,6 @@
 /**
  * Semente do módulo Audit (Admin): seis eventos da Clínica Bem Viver, com o
- * mesmo formato que as rotas do produto gravam (ação, recurso e metadata
- * conferidos em cada emissor), para a lista e a página de um evento terem o que
- * mostrar sem depender do que as outras lições deixaram no registro.
- *
- * O registro (`api_audit_log`) é só-acréscimo — nenhum papel apaga nem altera —,
- * então cada evento tem id fixo e é gravado uma vez só, se ainda não existir.
- * Por isso o horário é o da primeira vez que a semente rodou, e envelhece.
- * Ficam presos à organização principal: as empresas extras são apagadas antes
- * de cada lição, e o evento delas perderia o vínculo.
+ * mesmo formato que as rotas do produto gravam (ação, recurso e metadata …
  */
 import { type Contexto, contatoId, conversaId, exigir, ha, semErro } from "../semear-demonstracao";
 
@@ -24,8 +16,7 @@ const DIA = 60 * 24;
 
 /**
  * A lição "Eventos mais antigos" mostra o "Carregar mais", que só existe com mais de 50 eventos.
- * Numa bancada nova o registro ainda não acumulou isso: 50 edições de contato da Ana, mais
- * antigas que os seis eventos acima, garantem a segunda página. Mesmo formato do PATCH de contato.
+ * Numa bancada nova o registro ainda não acumulou isso:
  */
 const ANTIGOS = Array.from({ length: 50 }, (_, i) => `ad100000-0000-4000-8000-0000000001${String(i).padStart(2, "0")}`);
 

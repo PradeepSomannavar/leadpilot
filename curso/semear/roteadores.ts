@@ -1,21 +1,6 @@
 /**
  * Semente do módulo "Roteadores" (Agente de IA › Ver tudo em IA › Roteadores,
- * /app/ai/routers): o roteador que a Clínica Bem Viver está montando para o
- * número da recepção, ainda DESLIGADO e sem intenções gravadas — o estado de
- * quem acabou de criar e vai configurar antes de ligar.
- *
- * Por que sem intenções gravadas: uma intenção aponta para um agente, e a base
- * só tem a Bia. Uma linha em `ai_router_members` com a Bia faz o editor DELA
- * (tela Agentes) mostrar "Este agente é acionado pelo roteador…", e a foto das
- * outras aulas mudaria. Criar agentes especialistas aqui seria pior: a aula de
- * Agentes diz que a clínica tem um só, e a base escolhe "o" agente sem ordem.
- * As lições preenchem a intenção na tela e NÃO salvam (o `clicar` não executa).
- *
- * Por que desligado: um roteador ativo muda o que outras telas leem (Aviso no
- * WhatsApp, Jev). Desligado e sem intenções, ele não muda nada fora daqui.
- *
- * Idempotente: apaga só as próprias linhas (id fixo d1130000-… e os roteadores
- * que as lições criam pela tela, pelo nome) e recria.
+ * /app/ai/routers):
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, semErro } from "../semear-demonstracao";

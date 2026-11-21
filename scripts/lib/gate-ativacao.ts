@@ -1,11 +1,6 @@
 /**
  * A bateria de PREFLIGHTS do `scripts/ativar-gate-elegibilidade-ia.ts`, separada
- * do encanamento (args, `pg.Pool`, `process.exit`) para ser testável — unit com
- * um pool falso, invariante com Postgres real.
- *
- * Cada preflight é uma função `(ctx) => Promise<Resultado>`. Nenhuma escreve
- * nada: a única escrita do fluxo (`channel_sessions.metadata`, os DOIS campos do
- * gate) mora no script, atrás de `--apply`.
+ * do encanamento (args, `pg.Pool`, `process.exit`) para ser testável — unit com …
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -26,9 +21,7 @@ import { lerModoDeAcessoDaIa } from "../../lib/ai/elegibilidade/pre-go-live";
 import { CHAVE_DA_IA_COM_DONO } from "../../lib/ai/elegibilidade/ia-com-dono";
 import { STATUS_OPERANTE } from "../../lib/organizacao/operante";
 
-// ───────────────────────────────────────────────────────────────────────────
 // Tipos
-// ───────────────────────────────────────────────────────────────────────────
 
 export type Status = "PASS" | "WARN" | "FAIL" | "INFO";
 export interface Resultado {
@@ -65,30 +58,7 @@ export interface CtxAtivacao {
 /** Os modos que o script sabe escrever. São o par `ai_gate` + `ai_gate_mode`. */
 export type ModoDaEscrita = "allowlist" | "open";
 
-/**
- * A metadata que o `--apply` deixa no canal: os DOIS campos do gate, coerentes.
- *
- * ─── Por que os dois andam juntos ──────────────────────────────────────────
- *
- * O script liga o allowlist POR ORIGEM (gate da 0206), não o pré-go-live. A
- * versão anterior escrevia só `{ai_gate}` e deixava `ai_gate_mode` como estava —
- * e um canal que já tinha passado pela tela carregava `ai_gate_mode='pre_go_live'`
- * (a RPC da 0218 gravava esse literal em TODA chamada, inclusive ao abrir ao
- * público — issue #602). Resultado: o `--apply` devolvia o canal ao PRÉ-GO-LIVE,
- * com a lista de testadores antiga, em vez da autorização por origem que o
- * operador pediu. A IA parava de responder a quem deveria atender, sem erro em
- * lugar nenhum: uma falha fechada e silenciosa.
- *
- * Quem lê `ai_gate_mode` é o motor (`montarEstadoDeElegibilidade` →
- * `preGoLiveAtivo`): o marcador 'pre_go_live' é o que faz a lista de testadores
- * valer acima das autorizações por origem. Escrever o alvo nos dois campos é o
- * que mantém motor, tela e preflight falando do mesmo canal.
- *
- * A escrita em si NÃO passa por aqui — ela é um `jsonb_set` por chave, no
- * servidor, para não apagar as demais chaves de metadata (transporte, onboarding)
- * nem perder alteração concorrente. Esta função é o CONTRATO: os valores que o
- * script grava e a simulação que o preflight imprime saem daqui.
- */
+/** A metadata que o `--apply` deixa no canal: os DOIS campos do gate, coerentes. */
 export function metadataComGate(
   metadata: Record<string, unknown> | null | undefined,
   alvoModo: ModoDaEscrita,
@@ -104,9 +74,7 @@ function parDoGate(metadata: Record<string, unknown>): {
   return { ai_gate: metadata.ai_gate, ai_gate_mode: metadata.ai_gate_mode };
 }
 
-// ───────────────────────────────────────────────────────────────────────────
 // Heurística: campanha perigosa (casa conversa comum)
-// ───────────────────────────────────────────────────────────────────────────
 
 export const TOKENS_GENERICOS = new Set([
   "oi", "ola", "opa", "hey", "bom", "boa", "dia", "tarde", "noite", "tudo", "bem",
@@ -120,8 +88,7 @@ export const TOKENS_GENERICOS = new Set([
 
 /**
  * `null` = a campanha é específica o suficiente. String = por que casa demais.
- *   - `contains`:  < 15 chars normalizados, OU < 3 palavras, OU todas genéricas;
- *   - `starts_with`: prefixo < 12 chars, OU 1 palavra só.
+ * - `contains`:
  */
 export function campanhaPerigosa(c: CampanhaWhatsapp): string | null {
   campanhaWhatsappSchema.parse(c); // sanidade — não lança (veio de parseCampanhas)
@@ -138,9 +105,7 @@ export function campanhaPerigosa(c: CampanhaWhatsapp): string | null {
   return null;
 }
 
-// ───────────────────────────────────────────────────────────────────────────
 // Helpers
-// ───────────────────────────────────────────────────────────────────────────
 
 function estado(
   r: Record<string, unknown>,
@@ -158,9 +123,7 @@ function estado(
     aiOptOut: r.ai_opt_out === true,
     assigneeKind: (r.assignee_kind as string | null) ?? null,
     // O modo "IA com o dono" (#3967) entra no preflight pela coluna que as
-    // consultas abaixo já trazem como BOOLEANO (`(cv.metadata->'ai_com_dono') =
-    // 'true'::jsonb`): `->>` devolveria texto, e `=== true` nunca casaria.
-    // Simular sem ele diria "não responde" sobre uma conversa que o motor atende.
+    // consultas abaixo já trazem como BOOLEANO (`(cv.metadata->'ai_com_dono') = …
     metadataDaConversa: { [CHAVE_DA_IA_COM_DONO]: r.ai_com_dono === true },
     botSilencedUntil: r.bot_silenced_until as string | null,
     aiAuthorizedAt: r.ai_authorized_at as string | null,
@@ -169,14 +132,7 @@ function estado(
   });
 }
 
-/**
- * O par de campos que o `--apply` DEIXA no canal — o "depois" das simulações.
- *
- * Antes isto era o literal `"allowlist"` sem `ai_gate_mode`, e era aí que o
- * preflight passava a divergir do motor (issue #602): o motor lê o jsonb real,
- * com o marcador de teste que a escrita antiga deixava para trás, e devolve
- * `fora_da_lista_de_teste` onde a simulação prometia `autorizado`.
- */
+/** O par de campos que o `--apply` DEIXA no canal — o "depois" das simulações. */
 function parDepoisDoApply(ctx: CtxAtivacao): { ai_gate: unknown; ai_gate_mode: unknown } {
   return parDoGate(metadataComGate(ctx.channelMetadata, ctx.alvoModo));
 }
@@ -205,9 +161,7 @@ function lerFonte(raiz: string, arq: string): string | null {
   }
 }
 
-// ───────────────────────────────────────────────────────────────────────────
 // Preflights
-// ───────────────────────────────────────────────────────────────────────────
 
 export async function checkSchema0203(ctx: CtxAtivacao): Promise<Resultado> {
   const { rows } = await ctx.pool.query(
@@ -274,9 +228,7 @@ export async function checkQueryElegibilidade(ctx: CtxAtivacao): Promise<Resulta
   if (real[0]) {
     const agora = new Date();
     // "HOJE" é o jsonb como ele ESTÁ no banco — inclusive o marcador de teste,
-    // que é justamente o que decide entre a lista do canal e a autorização por
-    // origem. Simular sem ele era o que fazia o preflight prometer o que o motor
-    // não executa (issue #602).
+    // que é justamente o que decide entre a lista do canal e a autorização por …
     const hoje = decidirElegibilidade(estado(real[0], parDoGate(real[0]), ctx.ttlMs, agora));
     const comGate = decidirElegibilidade(estado(real[0], parDepoisDoApply(ctx), ctx.ttlMs, agora));
     linhas.push(
@@ -383,9 +335,7 @@ export async function checkImpactoConversas(ctx: CtxAtivacao): Promise<Resultado
   );
   const agora = new Date();
   // O "hoje" é o canal COMO ELE ESTÁ (o jsonb real, com o marcador de teste que
-  // ele tiver) e o "depois" é o que o `--apply` escreve nos DOIS campos do gate.
-  // Simular os dois lados com literais fixos — `open` hoje, `allowlist` depois —
-  // fazia o preflight descrever um canal que não era o do operador (issue #602).
+  // ele tiver) e o "depois" é o que o `--apply` escreve nos DOIS campos do gate. …
   const parHoje = parDoGate(ctx.channelMetadata);
   const parDepois = parDepoisDoApply(ctx);
   const perdem: Array<Record<string, unknown>> = [];
@@ -616,12 +566,6 @@ export async function checkDenyByDefault(ctx: CtxAtivacao): Promise<Resultado> {
 /**
  * O veredito que o MOTOR dará DEPOIS do `--apply` — para um contato com
  * autorização por origem dentro do prazo e para um sem autorização nenhuma.
- *
- * Existe para o preflight PROMETER o que o motor EXECUTA. No defeito da issue
- * #602 o plano dizia `autorizado` e o runtime devolvia `fora_da_lista_de_teste`:
- * o preflight simulava um canal sem o marcador de teste que a escrita deixava
- * para trás. Aqui os dois lados saem da MESMA metadata (`metadataComGate`) —
- * a promessa só diverge se o motor mudar.
  */
 export function vereditoDepoisDoGate(
   ctx: CtxAtivacao,
@@ -643,13 +587,7 @@ export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
   const gateAtual = lerModoDoGate(ctx.channelMetadata.ai_gate);
   const acessoAtual = lerModoDeAcessoDaIa(ctx.channelMetadata);
   const marcadorAtual = ctx.channelMetadata.ai_gate_mode ?? null;
-  // O no-op é o gate já no alvo SEM o marcador de teste vencido. Comparar o
-  // marcador com o alvo (em vez de só excluir o `pre_go_live`) reprovaria um
-  // caso que já era WARN antes desta correção: canal com `ai_gate` em
-  // 'allowlist' que nunca teve marcador — canal que nunca passou pela tela do
-  // pré-go-live, e não defeito. O que NÃO é no-op é a issue #602: gate no alvo
-  // com `ai_gate_mode` ainda em `pre_go_live`, porque aí o motor reaplicaria a
-  // lista de testadores velha por cima da autorização por origem.
+  // O no-op é o gate já no alvo SEM o marcador de teste vencido.
   const marcadorVencido = marcadorAtual === "pre_go_live";
   const coerente = gateAtual === ctx.alvoModo && !marcadorVencido;
   const veredito = vereditoDepoisDoGate(ctx);
@@ -672,11 +610,7 @@ export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
       `(${veredito.semOrigem.motivo})`,
   ];
   // O sinal é o MARCADOR, não só a leitura derivada: com `ai_gate` já em 'open'
-  // (porta aberta ao público), a leitura do modo de acesso engole o
-  // `ai_gate_mode='pre_go_live'` que ficou para trás — e é justamente esse
-  // marcador esquecido que faz o motor voltar a exigir a lista de testadores
-  // (issue #602). O `ai_gate` em pré-go-live entra pelo mesmo motivo: o --apply
-  // tira o canal do teste nos dois campos.
+  // (porta aberta ao público), a leitura do modo de acesso engole o …
   if ((marcadorAtual === "pre_go_live" || acessoAtual === "pre_go_live") && ctx.alvoModo === "allowlist") {
     linhas.push(
       "⚠ o canal SAI do pré-go-live: a lista de testadores deixa de limitar as respostas e passa a valer a autorização por origem",
@@ -692,9 +626,7 @@ export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
       linhas,
     };
   }
-  // O marcador vencido sozinho já é motivo para o operador ser avisado: mesmo na
-  // transição do `ai_gate`, é ele que devolve o canal ao teste se o --apply não
-  // alinhar os dois campos (issue #602).
+  // O marcador vencido sozinho já é motivo para o operador ser avisado:
   if (marcadorAtual === "pre_go_live") {
     return {
       status: "INFO",
@@ -707,9 +639,7 @@ export function checkPlanoDeEscrita(ctx: CtxAtivacao): Resultado {
   return { status: "INFO", detalhe: `transição ${gateAtual} → ${ctx.alvoModo} nos dois campos do gate`, linhas };
 }
 
-// ───────────────────────────────────────────────────────────────────────────
 // A lista ordenada
-// ───────────────────────────────────────────────────────────────────────────
 
 export function montarPreflights(
   ctx: CtxAtivacao,

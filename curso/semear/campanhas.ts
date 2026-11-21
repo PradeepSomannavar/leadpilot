@@ -1,27 +1,4 @@
-/**
- * Semente do módulo Campanhas (CRM › Ver tudo em CRM › Campanhas).
- *
- * Cinco campanhas da Clínica Bem Viver, uma em cada estado que a lista ensina:
- * concluída, enviando, pausada, cancelada e um rascunho que a lição "Preparar a
- * lista" prepara pela tela. Mais a configuração que vale para todas: um texto
- * salvo e dois números na lista de exclusão — um deles é o da Tereza, para a
- * preparação mostrar o motivo "Está na lista de exclusão de campanhas".
- *
- * NADA aqui pode sair para o WhatsApp, nem com o worker de pé por engano:
- * - quem ainda espera envio (campanha "Enviando" e "Pausada") tem
- *   `next_attempt_at` daqui a 30 dias — a rodada só pega `pending` vencido
- *   (lib/campanhas/rodada.ts) — e não tem texto renderizado;
- * - nenhuma campanha fica "Agendada" (a tela nem oferece agendar).
- *
- * As campanhas VIVAS (Enviando e Pausada) não dividem contato entre si, como o
- * produto garante na preparação (`contatosJaEmCampanha`). A Fernanda está na
- * "Enviando": é ela que a prévia da lição de criar mostra como "Já está em outra
- * campanha ainda não concluída". A Juliana não está em nenhuma viva.
- *
- * Contatos são os da base (ids fixos de `contatoId`), só referenciados: a semente
- * nunca altera contato, conversa ou negócio. Idempotente: apaga as próprias
- * linhas (ids fixos + nomes que as lições criam pela tela) e recria.
- */
+/** Semente do módulo Campanhas (CRM › Ver tudo em CRM › Campanhas). */
 import { createHash } from "node:crypto";
 
 import { type Contexto, contatoId, ha, semErro } from "../semear-demonstracao";

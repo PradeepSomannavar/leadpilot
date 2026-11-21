@@ -1,26 +1,10 @@
-/**
- * Seed E2E do Radar de Risco (C1) e sua alça de ação. Cria:
- *   - 1 contato + 1 channel_session + 1 conversa ABERTA e SEM dono (claimável);
- *   - 1 lead ABERTO vinculado a esse contato, com última atividade há 5 dias e
- *     sem follow-up agendado → aparece no radar como "crítico / sem próximo passo",
- *     com o botão "Assumir" (porque tem conversa).
- *
- * Idempotente E auto-reset: devolve a conversa ao estado sem dono a cada run (o
- * teste de "assumir" pode rodar de novo). Depende de .e2e-creds.json
- * (rode scripts/seed-e2e-credentials.ts antes). Grava o bloco `radar`.
- *
- * Run: npx tsx scripts/seed-e2e-radar.ts
- */
+/** Seed E2E do Radar de Risco (C1) e sua alça de ação. Cria: */
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-radar", credenciais);
 const env = {

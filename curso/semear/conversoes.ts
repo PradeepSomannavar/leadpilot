@@ -1,16 +1,6 @@
 /**
  * Semente do módulo "Conversões" (Configurações): a clínica já ligou a conta de
- * anúncios da Meta e tem um mês de vendas vindas de anúncio — duas entregues,
- * uma etapa do funil entregue, e três que NÃO foram (uma sem valor, uma recusada
- * pela Meta, uma esperando nova tentativa). Mais três links rastreáveis com
- * cliques, e a regra da etapa "Consulta agendada" gravada mas desligada (é o que
- * dá nome ao envio da etapa no Histórico e deixa o "Usar o recomendado" visível).
- *
- * O token gravado é um marcador: a tela só sabe SE existe token, nunca o valor,
- * e o worker fica parado na captura — nada sai para a Meta.
- *
- * Idempotente: apaga só as próprias linhas (ids e nomes fixos) e as tabelas que
- * só esta tela escreve (conexão da Meta, regras da Meta, endereço de captura).
+ * anúncios da Meta e tem um mês de vendas vindas de anúncio — duas entregues …
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";

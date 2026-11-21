@@ -1,16 +1,6 @@
 /**
  * Semente do módulo "Webhooks": três fontes de formulário (duas ativas, uma
- * pausada), o histórico do que chegou por elas ("Leads recebidos"), três
- * automações — duas que avisam outro sistema — e o histórico delas (Atividade):
- * um aviso que chegou e um que o outro sistema recusou.
- *
- * Os endereços das automações usam o domínio reservado `.example`, que não
- * resolve: nem um worker ligado por engano conseguiria falar com alguém de fora.
- *
- * Idempotente: apaga só as linhas de ids fixos daqui, o que chegou pelas fontes
- * daqui (o "Enviar lead de teste" da lição grava captação e recebimento) e o que
- * as lições criam pela tela (fonte e automação de nome fixo). Contatos e
- * negócios a base já apaga antes de cada lição.
+ * pausada), o histórico do que chegou por elas ("Leads recebidos"), três …
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

@@ -1,25 +1,6 @@
 /**
  * Follow-ups da tela /app/ai/followups — três fluxos da Clínica Bem Viver e a
  * fila de quem está dentro deles.
- *
- *   • "Consulta · retomar quem sumiu na marcação" — instalado do modelo e
- *     PUBLICADO (Ativo);
- *   • "Falta · remarcar quem não veio" — instalado e nunca publicado (Rascunho);
- *   • "Cirurgia · acompanhar a decisão" — publicado e depois DESATIVADO.
- *
- * Instala como a rota `from-model` instala (o grafo e o gatilho do catálogo em
- * `lib/followup/modelos`, nunca um desenho à mão) e publica pela mesma função
- * do botão Publicar (`fn_publish_followup_flow_version`).
- *
- * A fila: quatro inscrições no fluxo da consulta (uma esperando resposta, uma
- * pausada porque a Ana assumiu, uma pausada pela Helena e uma encerrada porque
- * a paciente respondeu), com a linha do tempo gravada como o motor grava, e uma
- * promessa de retorno que a Bia agendou. Tudo no futuro ou parado: nada vence
- * durante a captura.
- *
- * Idempotente: apaga os fluxos com os ids daqui e os que as lições criam pelos
- * nomes do catálogo (instalar o modelo do exame); inscrições, versões e eventos
- * vão em cascata. A base já apaga os contatos, o que leva inscrições e promessas.
  */
 import { MODELOS_DE_FOLLOWUP } from "../../lib/followup/modelos";
 import { type Contexto, contatoId, conversaId, exigir, ha, semErro } from "../semear-demonstracao";

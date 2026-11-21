@@ -1,48 +1,6 @@
 /**
  * ATIVA (ou desliga) o gate de elegibilidade da IA num canal de WhatsApp —
  * `channel_sessions.metadata.ai_gate = 'allowlist'`.
- *
- * ─── Por que este script existe ────────────────────────────────────────────
- *
- * O gate ainda não tem tela (dívida declarada em J20 do user-journey-map). Até
- * ela existir, liga-se por aqui — como o `roteamento_de_formulario`. Este NÃO é
- * um `UPDATE` seco: roda uma bateria de preflights ANTES de deixar escrever, e a
- * escrita só acontece com `--apply` explícito.
- *
- * ─── O que ele garante ─────────────────────────────────────────────────────
- *
- *  - DRY-RUN é o PADRÃO; `--apply` é obrigatório para qualquer escrita;
- *  - a ÚNICA escrita possível é UMA linha de `channel_sessions.metadata`, com os
- *    DOIS campos do gate (`ai_gate` + `ai_gate_mode`) — juntos, senão o motor
- *    lê uma coisa e o operador pediu outra (issue #602);
- *  - NUNCA escreve em `contacts` — nada de autorização em massa. Um contato só
- *    fica elegível pelas quatro origens do produto (webhook do Respondi, match
- *    de campanha, ação `send_ai_message`, retomada manual pela tela);
- *  - fail-closed: qualquer preflight FAIL aborta o `--apply`;
- *  - `--rollback` desliga o gate (volta para `'open'`), com os mesmos preflights.
- *
- * ─── Uso ──────────────────────────────────────────────────────────────────
- *
- *   # listar os canais de uma organização e o estado do gate de cada um
- *   tsx --env-file=.env scripts/ativar-gate-elegibilidade-ia.ts --org <org_id>
- *
- *   # DRY-RUN (padrão) — roda todos os preflights, escreve NADA
- *   tsx --env-file=.env scripts/ativar-gate-elegibilidade-ia.ts --channel <id|telefone|nome>
- *
- *   # APLICAR — liga o gate (só se nenhum preflight for FAIL)
- *   tsx --env-file=.env scripts/ativar-gate-elegibilidade-ia.ts --channel <...> --apply
- *
- *   # ROLLBACK — dry-run de desligar / aplicar o desligamento
- *   tsx --env-file=.env scripts/ativar-gate-elegibilidade-ia.ts --channel <...> --rollback
- *   tsx --env-file=.env scripts/ativar-gate-elegibilidade-ia.ts --channel <...> --rollback --apply
- *
- * Flags de escape (cada uma afrouxa UM preflight — use com consciência):
- *   --permitir-sem-agente        segue mesmo sem agente publicado / roteador no canal
- *   --campanhas-perigosas-ok     segue mesmo com campanha de match genérico
- *   --amostra <n>                tamanho da amostra impressa (default 25)
- *
- * Conexão: `SUPABASE_DB_URL` (Postgres direto — o script conta linhas de toda a
- * organização, o que a anon/authenticated key não alcança).
  */
 import pg from "pg";
 
@@ -159,19 +117,7 @@ async function resolverCanal(ref: string): Promise<Canal> {
 
 // ─── Escrita (a ÚNICA) ────────────────────────────────────────────────────
 
-/**
- * Grava os DOIS campos do gate na mesma instrução.
- *
- * Os valores saem de `metadataComGate` — o contrato compartilhado com o
- * preflight —, mas a escrita NÃO reescreve o objeto: é um `jsonb_set` por
- * chave, no servidor, porque ler o jsonb, espalhar em memória e gravar tudo
- * apagaria uma alteração concorrente do transporte.
- *
- * A escrita antiga gravava só `{ai_gate}` e deixava `ai_gate_mode='pre_go_live'`
- * para trás: o canal voltava ao PRÉ-GO-LIVE, com a lista de testadores velha, em
- * vez da autorização por origem que o operador pediu — e o preflight prometia
- * `autorizado` enquanto o motor executava `fora_da_lista_de_teste` (issue #602).
- */
+/** Grava os DOIS campos do gate na mesma instrução. */
 async function aplicarEscrita(canal: Canal): Promise<void> {
   const depois = metadataComGate(canal.metadata, ALVO_MODO);
   const cliente = await pool.connect();
@@ -205,9 +151,7 @@ async function aplicarEscrita(canal: Canal): Promise<void> {
       [canal.id, canal.organization_id],
     );
     // A leitura que decide é a do MOTOR: `lerModoDeAcessoDaIa` é quem separa o
-    // pré-go-live do allowlist por origem. Gravar só `ai_gate` passava por este
-    // teste e ainda assim devolvia o canal ao modo de teste — por isso o commit
-    // exige os dois campos no alvo E o motor lendo o alvo.
+    // pré-go-live do allowlist por origem.
     const lido = { ai_gate: gravado.rows[0].g, ai_gate_mode: gravado.rows[0].m };
     const leituraDoMotor = lerModoDeAcessoDaIa(lido);
     if (lerModoDoGate(lido.ai_gate) !== ALVO_MODO || leituraDoMotor !== ALVO_MODO) {

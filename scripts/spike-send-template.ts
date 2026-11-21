@@ -1,18 +1,6 @@
 /**
  * Prova de ponta a ponta da Task 2: o `components[]` que `buildComponents` monta é
- * ACEITO pela Graph API real, e o que ele se recusa a montar é justamente o que a
- * Meta reprova com 132000.
- *
- *   pnpm exec tsx --env-file=.env.local scripts/spike-send-template.ts
- *
- * São DOIS envios, e só dois — cada um é uma mensagem real no celular de uma pessoa:
- *   1. contrato derivado do template VIVO + 3 valores → `buildComponents` → espera `wamid.…`
- *   2. o MESMO payload com o 3º parâmetro removido à mão (o payload que sai de quem
- *      redigita a contagem) → espera 132000.
- *
- * O passo 2 remove o parâmetro DEPOIS de `buildComponents` de propósito: o montador
- * se recusa a produzir payload incompleto, então a única forma de reproduzir o erro
- * é contornando-o — que é exatamente a demonstração desejada.
+ * ACEITO pela Graph API real, e o que ele se recusa a montar é justamente o que a …
  */
 import { graphBaseUrl } from "@/lib/channels/meta/graph-base";
 import { buildComponents, missingSlots } from "@/lib/channels/meta/build-components";
@@ -28,9 +16,7 @@ function env(name: string): string {
 }
 
 // #817 — a base vem do MESMO lugar que o canal usa, com versão e host juntos.
-// O literal daqui era o último do repositório fora da fronteira: um spike que só
-// fala com a Meta de verdade não serve de prova quando a instalação aponta
-// `META_GRAPH_BASE_URL` para um receptor local.
+// O literal daqui era o último do repositório fora da fronteira:
 const BASE = graphBaseUrl();
 const TOKEN = env("META_SYSTEM_USER_TOKEN");
 

@@ -1,14 +1,6 @@
 /**
  * `pnpm skills:sync` — regrava `.claude/skills/<nome>/` a partir de
  * `.agents/skills/<nome>/`, para cada skill embutida.
- *
- * Edite SEMPRE a fonte (`.agents/skills`). O porquê da cópia — e por que não
- * é link simbólico — está em `scripts/skills-embutidas/espelho.ts`. O gate que
- * reprova espelho desatualizado é `tests/unit/skills-embutidas.test.ts`; este
- * script é o conserto que a mensagem dele manda rodar.
- *
- *   pnpm skills:sync            # regrava os espelhos
- *   pnpm skills:sync --check    # só lista divergências; exit 1 se houver
  */
 import { divergencias, espelhar, listarSkills, orfasNoEspelho } from "./skills-embutidas/espelho";
 

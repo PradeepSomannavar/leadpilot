@@ -1,22 +1,4 @@
-/**
- * Semente do módulo "Etapas do funil" (CRM › Ver tudo em CRM › Etapas do funil).
- *
- * As lições criam, renomeiam, reordenam e arquivam etapas, mudam o papel de uma
- * coluna e gravam motivos de perda. Nada disso pode tocar o funil "Pacientes"
- * da base — ele é de todos os módulos. Por isso esta semente cria um funil
- * PRÓPRIO, "Pilates", com etapas, negócios abertos e um histórico de negócios
- * encerrados (é dele que sai a "Chance de fechamento" sugerida pela tela).
- *
- * Idempotente: apaga só as próprias linhas (ids fixos com o prefixo d111…) e
- * recria. Apaga também um funil "Pilates" que não seja o daqui: é o nome que a
- * lição "organizar-funis" do módulo Funis cria pela tela (a semente de Funis o
- * apaga pelo nome, ver FUNIS_DAS_LICOES), e uma captura interrompida lá deixaria
- * o endereço "pilates" ocupado.
- *
- * ⚠️ O FUNIL FICA NO BANCO DEPOIS DA ÚLTIMA LIÇÃO: a base não apaga funis. A
- * semente de Funis o remove (mesmo nome), mas um módulo fotografado entre este e
- * o de Funis veria um segundo funil. Ver o registro no resultado do módulo.
- */
+/** Semente do módulo "Etapas do funil" (CRM › Ver tudo em CRM › Etapas do funil). */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 
@@ -67,10 +49,7 @@ const ABERTOS: Array<{ n: number; titulo: string; nome: string; etapa: number; r
 
 /**
  * O HISTÓRICO: negócios já encerrados e o caminho de cada um pelas etapas.
- * É dele que a tela tira "N encerrados passaram por esta etapa; M foram ganhos"
- * — 13 passaram por "Aula experimental marcada" (8 ganhos, 62%), o bastante
- * para a tela sugerir a chance; "Novo" e "Aula experimental feita" ficam abaixo
- * de 10 casos e mostram "Poucos casos para sugerir".
+ * É dele que a tela tira "N encerrados passaram por esta etapa;
  */
 const ENCERRADOS: Array<{ n: number; nome: string; caminho: number[]; motivo?: string; diasAtras: number }> = [
   { n: 21, nome: "Sílvia Rangel", caminho: [1, 3, 4, 5], diasAtras: 95 },

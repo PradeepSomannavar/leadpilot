@@ -1,13 +1,6 @@
 /**
  * REPRODUÇÃO do defeito relatado: "configurei a automação de enviar WhatsApp
  * quando entra contato novo pelo webhook, e a mensagem não foi enviada".
- *
- * Monta o cenário EXATO da tela (gatilho `lead.created` → ação
- * `send_whatsapp_message`), dispara um POST real na URL pública da fonte,
- * drena o event_log pela MESMA rota de cron que o scheduler bate, e imprime o
- * que a automação REGISTROU ao lado do que a mensagem VIROU.
- *
- * Não é teste: é instrumento de medição. Some com os próprios rastros no fim.
  */
 
 import { carregarEnvLocal } from "./lib/env-de-teste";

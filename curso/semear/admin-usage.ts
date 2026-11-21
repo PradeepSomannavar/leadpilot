@@ -1,27 +1,6 @@
 /**
  * Semente do módulo Usage (Admin): três empresas de exemplo com 90 dias de uso,
  * cada uma num retrato diferente da tabela "Uso por tenant".
- *
- *  - NutriVida Consultório: a que mais usa — agente "Luna" publicado, IA
- *    respondendo todo dia desde 88 dias atrás.
- *  - FisioMove Reabilitação: começou há 40 dias, agente "Téo" publicado.
- *    Some do gráfico quando o período volta mais que isso.
- *  - OdontoVita: atende só com pessoas, sem agente publicado — a linha mostra
- *    "Nenhum agente publicado" e IA zerada.
- *
- * A Clínica Bem Viver entra com o que a base já semeia (27 mensagens, 12
- * conversas, a Bia publicada e nunca chamada: IA zerada).
- *
- * As mensagens levam `metadata.historico_importado = 'true'`: o gatilho de
- * mensagem não emite evento nem acorda atendimento para elas (mesmo corte do
- * importador de histórico). As conversas nascem fechadas pelo mesmo motivo:
- * aberta e sem dono, a conversa pede roteamento.
- *
- * O total fica abaixo de 1.000 mensagens e 1.000 chamadas de IA em 90 dias:
- * a rota soma linhas lidas de uma vez, e o banco devolve no máximo 1.000.
- *
- * ⚠️ `created_at` das empresas fica DEPOIS do da Clínica Bem Viver: a base trata
- * a org mais antiga como a da instalação e apaga as outras.
  */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 

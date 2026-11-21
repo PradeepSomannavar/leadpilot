@@ -1,22 +1,6 @@
 /**
  * Semente do módulo "Alertas" (Agente de IA › Ver tudo em IA › Alertas,
- * /app/ai/inbox): a Central de avisos da Clínica Bem Viver com o que a Bia
- * escalou para a equipe — cinco avisos abertos, um de cada gravidade e de
- * destinos diferentes, e um já resolvido para a aba "Resolvidos".
- *
- * Grava como o runtime grava (`agent_inbox_items`, `kind`/`severity`/`ref_kind`
- * do contrato em `lib/ai/inbox-destino.ts`), apontando para as conversas da
- * base: é a referência que faz cada linha mostrar o botão do destino ("Abrir
- * conversa", "Abrir uma conversa afetada"). O aviso de orçamento aponta para a
- * organização (`ai_budget`): para quem atende ele aparece SEM botão, com o
- * "Peça ao gestor…" — é a linha que ensina que nem todo aviso é seu.
- *
- * `limpar` é exportado: um aviso aberto acende o sino (contador) no topo de
- * TODAS as telas, e uma sobra mudaria a foto de qualquer outro módulo.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria. As lições que
- * marcam um aviso como resolvido mexem nestas mesmas linhas — a próxima
- * rodada da base as devolve ao estado daqui.
+ * /app/ai/inbox):
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";

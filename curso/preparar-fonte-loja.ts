@@ -1,6 +1,6 @@
-/** Fonte fictícia de pedidos: banco separado, sem migrations do aplicativo.
- * Administra apenas Postgres localhost. O endereço LAN é o caminho de leitura
- * visto pelo contêiner do app, submetido também à política real do produto.
+/**
+ * Fonte fictícia de pedidos: banco separado, sem migrations do aplicativo.
+ * Administra apenas Postgres localhost.
  */
 import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";

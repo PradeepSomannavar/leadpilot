@@ -1,10 +1,6 @@
 /**
  * O lado de BANCO da avaliação da parada após envio que decide dinheiro: o gasto
- * que o teto do `executar` soma e os retornos que o lote deixa agendados. Fica
- * fora do roteiro para ser provado contra Postgres real
- * (tests/invariants/avaliacao-parada-lote-so-o-dele.test.ts); a parte pura mora em
- * `./avaliacao-parada-apos-envio.ts`, e quem chama é
- * `scripts/avaliar-parada-apos-envio.ts`.
+ * que o teto do `executar` soma e os retornos que o lote deixa agendados.
  */
 import type pg from "pg";
 
@@ -17,15 +13,7 @@ export const NOME_DO_AGENTE = "Avaliação da parada após envio";
 
 /**
  * O gasto do lote em `llm_calls`: as chamadas dos contatos do lote (este e os
- * `executar` anteriores do mesmo lote) e, das sem contato, só as do agente da
- * avaliação desde o início desta invocação — o classificador de sentimento do
- * turno grava `agent_id` e não grava `contact_id`.
- *
- * Sem contato e sem agente é de OUTRO processo: a prévia dos agentes da
- * avaliação de tokens (`agent_preview` e seus auxiliares, medido no piloto de
- * 03/11) roda na mesma organização ao mesmo tempo, e somada aqui faria o teto do
- * lote parar pelo gasto alheio — ou, com custo nulo, acusar cegueira que não é
- * dele. O agente é achado pelo nome na organização da sessão, como no `preparar`.
+ * `executar` anteriores do mesmo lote) e, das sem contato, só as do agente da …
  */
 export async function gastoDoLote(pool: pg.Pool, lote: number, desde: Date, sessao: string): Promise<GastoDoLote> {
   const { rows } = await pool.query<{ centavos: number; cegas: number }>(
@@ -48,12 +36,7 @@ export const MOTIVO_DO_CANCELAMENTO = "avaliação da parada: retorno de contato
 
 /**
  * Cancela os retornos que os turnos do lote agendaram. S2 pede "me chama amanhã
- * às 10h", o modelo agenda de verdade (`cron_jobs` followup_turn), e o worker os
- * dispararia no dia seguinte como turnos PAGOS, fora de qualquer teto.
- *
- * Pela regra do produto (`cancelaRetorno`, a mesma da tela e do agente, sobre o
- * adaptador `pg` do motor), nunca por UPDATE próprio. Só retornos de contato do
- * lote; os de qualquer outro contato ficam. Devolve quantos cancelou.
+ * às 10h", o modelo agenda de verdade (`cron_jobs` followup_turn), e o worker os …
  */
 export async function cancelarRetornosDoLote(pool: pg.Pool, lote: number, agora: Date): Promise<number> {
   const { rows } = await pool.query<{ id: string; organization_id: string }>(

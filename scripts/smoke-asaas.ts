@@ -1,18 +1,6 @@
 /**
  * Smoke do Asaas, FORA do CI: prova o adaptador contra o SANDBOX real e confere,
- * no dia, o que a spec da cobrança manda conferir antes do merge (§6.2, risco 11
- * da §15 e §16 3.10): as duas bases, o User-Agent, o webhook por API (ou o ramo
- * manual) e a reconexão com a MESMA URL, o `includeDeleted`, as datas civis e o
- * `nextDueDate` além de TODA cobrança gerada, inclusive numa assinatura que nasce
- * a 35 dias do 1º vencimento. Também confere contra o Asaas de verdade o que o
- * dublê do e2e inventou: o `somarCiclo` e quantas cobranças nascem logo de saída.
- * Recusa chave de produção — sempre.
- *
- * Uso: ASAAS_SANDBOX_API_KEY="$(cat ~/.config/deskcomm/asaas-sandbox.key)" pnpm exec tsx scripts/smoke-asaas.ts
- *
- * Efeito no sandbox: cria e remove clientes, uma assinatura (e as cobranças dela)
- * e um webhook de example.com com uma URL própria do smoke, removido no fim.
- * Falha não pula a limpeza: `falha` lança, e o `finally` sempre roda.
+ * no dia, o que a spec da cobrança manda conferir antes do merge (§6.2, risco 11 …
  */
 import { randomUUID } from "node:crypto";
 

@@ -14,7 +14,8 @@ export type Manifesto = {
   gerado_em?: string;
 };
 
-/** Invalida o recorte antes de conectar à bancada; libera só cada foto concluída.
+/**
+ * Invalida o recorte antes de conectar à bancada; libera só cada foto concluída.
  * Metadados vêm da captura real, nunca de git ou de um default ao abrir o arquivo.
  */
 export function abrirManifestoDaRodada(arquivo: string, chaves: string[]) {

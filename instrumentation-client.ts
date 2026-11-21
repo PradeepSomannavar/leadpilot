@@ -1,6 +1,4 @@
 // This file configures the initialization of Sentry on the client.
-// The added config here will be used whenever a users loads a page in their browser.
-// https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, integracoesDoCliente } from "./lib/sentry/dsn";
@@ -16,9 +14,7 @@ Sentry.init({
   dsn: sentryDsn,
 
   // FORMA DE FUNÇÃO, não de array: array SOMA aos defaults do SDK, e era assim
-  // que a `BrowserSession` (default) seguia ligada apesar da política abaixo. A
-  // função RECEBE os defaults e o retorno os substitui — é o único jeito de tirar
-  // uma integração default sem enumerar as outras dez à mão.
+  // que a `BrowserSession` (default) seguia ligada apesar da política abaixo.
   integrations: (padraoDoSdk) => [
     ...integracoesDoCliente(padraoDoSdk, community),
     // Com o scrub de URL do projeto, e sem gravar a página que tem credencial na
@@ -30,9 +26,7 @@ Sentry.init({
   ],
 
   // No Sentry da comunidade, só erro (issue #100): sem trace, sem replay de
-  // sessão e sem sessão de release health (ver integracoesDoCliente). O replay DE
-  // ERRO continua, porque é o que explica o stack trace — e o replayIntegration()
-  // mantém os defaults maskAllText/blockAllMedia.
+  // sessão e sem sessão de release health (ver integracoesDoCliente).
   tracesSampleRate: community ? 0 : 1,
 
   replaysSessionSampleRate: community ? 0 : 0.1,

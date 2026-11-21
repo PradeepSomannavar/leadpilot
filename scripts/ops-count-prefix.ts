@@ -1,31 +1,4 @@
-/**
- * De que é feito o pedido de um agente — só leitura.
- *
- *   pnpm ops:count-prefix --org <uuid> --agent <uuid> [--dias 7]
- *
- * Na VPS (a imagem do worker tem o código e o tsx; o `.env` entra por env_file):
- *
- *   docker compose -f docker-compose.prod.yml run --rm --no-deps worker \
- *     node --import tsx scripts/ops-count-prefix.ts --org <uuid> --agent <uuid>
- *
- * `run`, e não `exec`: o `exec` roda DENTRO do contêiner do worker, que tem teto de
- * 512 MB (`mem_limit`), e este script sozinho chegou a 257–336 MB de pico (medido
- * em 31/10/2026); somado aos ~230 MB do worker, o OOM pode matar o atendimento.
- * O `run --rm` sobe um contêiner à parte, com o próprio teto, e o apaga no fim.
- *
- * Três seções:
- *  1. PRODUÇÃO — o que `llm_calls` gravou (migration 9105) nas chamadas `ok` do
- *     agente: passos, entrada real do 1º passo, caracteres por parte, rateio
- *     estimado dos tokens (só chamadas sem mídia) e prefixos distintos.
- *  2. SISTEMA POR BLOCO — os blocos fixos do sistema, montados pelas MESMAS
- *     funções e constantes do turno, em caracteres e tokens o200k.
- *  3. FERRAMENTAS CANDIDATAS — as ferramentas do agente serializadas como o
- *     provedor as recebe. Candidatas, não as enviadas: as regras de inclusão do
- *     turno não são reproduzidas; a diferença contra a produção sai como número.
- *
- * Imprime NOMES e NÚMEROS, nunca o texto de um bloco nem dado de lead. O pool
- * abre em `default_transaction_read_only`: uma escrita acidental vira erro.
- */
+/** De que é feito o pedido de um agente — só leitura. */
 import { tool, type ToolSet } from "ai";
 import pg from "pg";
 import { z } from "zod";
@@ -173,9 +146,7 @@ async function main(): Promise<void> {
     escrever("");
 
     // O sistema reconstruído pelo MESMO caminho do turno, contra a produção. A
-    // diferença tem causas conhecidas: o contexto de prospecção por conversa e os
-    // blocos de prévia entram no turno e não aqui; e `chars_ferramentas` da
-    // produção inclui o rótulo `=== system ===\n` e o separador `\n\n` (17 caracteres).
+    // diferença tem causas conhecidas:
     const reconstruido = [
       composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memoria, skillIndex: indice }),
       TRANSPARENCIA_SYSTEM_BLOCK,

@@ -1,22 +1,6 @@
 /**
  * Semente do módulo "LGPD": quatro pedidos de titular, como chegam pela loja
- * virtual (Nuvemshop) da clínica — o único caminho que cria pedido hoje
- * (app/api/v1/webhooks/nuvemshop/*). Cada um num balde de prazo diferente, para a
- * lista mostrar os selos e o aviso vermelho:
- *
- *   1. exclusão (anonimização) da Juliana, recebida, prazo já passou → "Vencido"
- *      (e não "Crítico": num sábado nenhum prazo em dia útil cai em menos de 2 dias)
- *   2. exportação da Mariana, recebida, mais da metade do prazo gasta → "Alerta"
- *   3. exportação do Pedro, recebida ontem → "OK"
- *   4. exclusão de um cliente antigo, já concluída → "Concluído"
- *
- * O prazo sai de `computeDueAt` (o mesmo do produto), e a busca pelo dia de
- * recebimento usa `computeSlaBucket` (a mesma régua da tela): o balde é o da
- * tela em qualquer dia em que a captura rodar.
- *
- * Idempotente: apaga e recria só os 4 pedidos de id fixo. A trilha de auditoria
- * (`api_audit_log`) é só-acréscimo — nenhum papel apaga —, então cada entrada é
- * gravada uma vez só, se ainda não existir.
+ * virtual (Nuvemshop) da clínica — o único caminho que cria pedido hoje …
  */
 import { computeSlaBucket } from "../../lib/lgpd/balde-de-sla";
 import { computeDueAt } from "../../lib/lgpd/sla";

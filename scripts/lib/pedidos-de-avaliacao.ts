@@ -1,9 +1,6 @@
 /**
  * O que o motor mandaria ao modelo para cada conversa do corpus, montado pelas
- * MESMAS funções de produção: a abertura (`buildOpeningMessage`, nos dois
- * formatos do histórico), o bloco `## Agora` e o peso de cada ferramenta como vai
- * ao fio (`esquemaParaOProvedor`, nos dois braços do knob C). É daqui que saem
- * as contas do plano e o corpus do G. Carrega o motor — e por isso `lib/env.ts`.
+ * MESMAS funções de produção:
  */
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 import { z } from "zod";
@@ -42,8 +39,7 @@ export async function pesoDasFerramentas(persona: PersonaId, semPadrao: boolean)
 
 /**
  * O corpus do G no formato de `scripts/avaliar-fechamento.ts`: o `system` do
- * agente, a abertura do turno e a fita do turno — as ações que voltaram ok e
- * cada envio, como o fechamento os leria (em texto: o corpus é de strings).
+ * agente, a abertura do turno e a fita do turno — as ações que voltaram ok e …
  */
 export function pedidosDoFechamento(conversas: readonly Conversa[]) {
   return corpusSchema.parse(

@@ -1,20 +1,4 @@
-/**
- * Bootstrap do 1º dono de uma instância self-host do DeskcommCRM.
- *
- * O app NÃO tem tela de cadastro — este script cria, de forma idempotente:
- *   1. o usuário dono (auth) com e-mail confirmado
- *   2. a organização (tenant)
- *   3. a associação do dono como `admin`
- *   4. a linha em `platform_admins` (super-admin de plataforma)
- *
- * Depois disso o dono faz login e o onboarding do app cuida do resto
- * (WhatsApp, IA, time). A verificação em duas etapas é OPCIONAL e se liga em
- * Configurações › Segurança — ver `lib/auth/politica-mfa.ts`.
- *
- * Uso (o install.sh exporta as vars; localmente lê .env/.env.local):
- *   OWNER_EMAIL=dono@empresa.com OWNER_PASSWORD='senha-forte' \
- *   OWNER_ORG_NAME='Minha Empresa' npx tsx scripts/bootstrap-owner.ts
- */
+/** Bootstrap do 1º dono de uma instância self-host do DeskcommCRM. */
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
@@ -43,19 +27,7 @@ const SERVICE_ROLE = env.SUPABASE_SERVICE_ROLE_KEY;
 const OWNER_EMAIL = env.OWNER_EMAIL;
 const OWNER_PASSWORD = env.OWNER_PASSWORD;
 const ORG_NAME = env.OWNER_ORG_NAME || "Minha Empresa";
-/**
- * O idioma que quem instalou escolheu, gravado na ORGANIZAÇÃO.
- *
- * Na organização, e não só no usuário dono, porque é ela que responde por quem
- * ainda não existe: o segundo, o terceiro e o décimo convidado entram sem
- * preferência própria e caem no idioma da empresa
- * (`AuthUser.idioma`, resolvido em `lib/auth/server.ts`). Gravar apenas no dono
- * faria uma instalação inteira em espanhol entregar o sistema em português para
- * todo mundo que o dono convidasse.
- *
- * Fecha para o padrão diante de qualquer valor desconhecido: um `.env` com
- * `APP_LOCALE=en` não pode derrubar a instalação nem escrever lixo no banco.
- */
+/** O idioma que quem instalou escolheu, gravado na ORGANIZAÇÃO. */
 const IDIOMAS_SERVIDOS = ["pt-BR", "es"] as const;
 const APP_LOCALE = (IDIOMAS_SERVIDOS as readonly string[]).includes(
   (env.APP_LOCALE ?? "").trim(),
@@ -135,30 +107,7 @@ async function ensureOrg(ownerId: string): Promise<string> {
   return orgId;
 }
 
-/**
- * O provedor que a pessoa ESCOLHEU no instalador passa a valer no banco.
- *
- * `fn_seed_org_llm_defaults` (trigger de insert em `organizations`) semeia
- * `settings.llm.provider = 'anthropic'`, fixo. Enquanto a Anthropic era a única
- * chave que o `install.sh` pedia, isso estava certo. Desde que o instalador
- * pergunta qual IA vai atender, a resposta era simplesmente ignorada pelo
- * banco: quem escolhia OpenRouter instalava, cadastrava a chave, e todo caminho
- * que passa pelo agent-engine resolvia `provider='anthropic'` — sem chave da
- * Anthropic, `LlmNotConfiguredError` em tudo, com a mensagem mandando cadastrar
- * justamente a chave que ele decidiu não usar.
- *
- * O par vai INTEIRO (`lib/ai/pontos/padrao-da-organizacao.ts`): o gatilho
- * semeia `provider` e `default_model` da Anthropic juntos, e trocar só o
- * provedor deixava `{openai, claude-sonnet-5}` — um id que a OpenAI não
- * conhece, pedido por todo ponto que cai no padrão da empresa. O modelo sai do
- * catálogo do provedor escolhido pela MESMA régua do onboarding
- * (`escolherModeloNoCatalogo`), então nada aqui é inventado.
- *
- * Catálogo vazio (a OpenRouter chega com zero linhas até o cron de catálogo
- * rodar) ou ilegível: grava só o `provider`, como antes. O par incoerente que
- * sobra é resolvido na LEITURA por `lib/ai/gateway-binding.ts`, que troca o
- * modelo pelo do catálogo assim que ele existir.
- */
+/** O provedor que a pessoa ESCOLHEU no instalador passa a valer no banco. */
 async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
   const escolhido = (process.env.AI_PROVIDER ?? "").trim().toLowerCase();
   if (escolhido === "" || escolhido === "anthropic") return;
@@ -190,8 +139,7 @@ async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
     .eq("id", orgId);
   if (error) {
     // Não derruba a instalação: a org existe e o operador consegue trocar o
-    // provedor pela tela. Mas o aviso precisa aparecer, senão ele descobre
-    // pelo agente mudo.
+    // provedor pela tela.
     console.warn(
       `[bootstrap] não consegui gravar o provedor "${escolhido}" na organização: ${error.message}. ` +
         `Ajuste em Agente de IA → Provedores depois de entrar.`,
@@ -239,17 +187,6 @@ async function ensurePlatformAdmin(userId: string): Promise<void> {
     return;
   }
   // granted_by = o próprio dono (auto-concessão no bootstrap).
-  //
-  // ⚠️ `mfa_required: false` EXPLÍCITO, contra o default `true` da coluna. A
-  // coluna nunca era lida pelo gate — ele olhava só `is_platform_admin` —, então
-  // o default nunca teve efeito e ninguém percebeu. Agora ela decide, e deixá-la
-  // em `true` significaria o oposto do que se pediu: TODA instalação nova
-  // voltaria a receber o bloqueador de tela cheia logo depois do onboarding,
-  // porque o `install.sh` cria o dono como platform admin.
-  //
-  // Instalações que JÁ EXISTEM ficam como estão — mudar o default não reescreve
-  // linha, e ninguém tem a proteção desligada pelas nossas costas. Quem quiser
-  // exigir liga em Configurações › Segurança.
   const { error } = await admin.from("platform_admins").insert({
     user_id: userId,
     granted_by: userId,

@@ -1,16 +1,4 @@
-/**
- * Semente do módulo "Modelos de proposta" (Configurações › Modelos de proposta).
- *
- * A tela só existe com Propostas ligado nos DOIS níveis: o módulo da instalação
- * (`platform_config.MODULO_PROPOSTAS`, o que `gravarModulo` grava) e a chave da
- * empresa (`organizations.settings.proposals.enabled`, o que o PATCH de
- * Configurações › Propostas grava por merge). A base devolve as duas ao estado de
- * fábrica antes de cada lição, então ligamos aqui a cada vez.
- *
- * Cria um modelo da empresa ("Pacote de nutrição — 3 meses") e apaga, antes, o
- * que as lições criam pela tela: o modelo em branco da fisioterapia e a cópia
- * personalizada de "Projeto personalizado".
- */
+/** Semente do módulo "Modelos de proposta" (Configurações › Modelos de proposta). */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 
 const MODELO_DA_CLINICA = "empresa_pacote_de_nutricao_3_meses";

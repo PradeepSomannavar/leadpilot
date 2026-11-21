@@ -1,16 +1,6 @@
 /**
  * Casos da tela /app/ai/cases — os bloqueios que a Bia (a IA da clínica) abriu
- * para a equipe resolver. Três abertos (dois esperando a equipe, um esperando o
- * paciente) e três já encerrados, um de cada desfecho.
- *
- * Grava como o motor grava (`lib/agent-engine/agent/human-cases.ts`): a linha
- * em `agent_cases` + os eventos da linha do tempo em `agent_case_events`, com
- * os mesmos `kind`/`actor_kind`/`human_action` de cada transição. Insere já no
- * status final, então os gatilhos de FECHAMENTO não rodam (só o de abertura,
- * que só emite evento).
- *
- * Idempotente: apaga só os casos com os ids daqui (os eventos vão em cascata).
- * A base já apaga as conversas, o que também leva os casos junto.
+ * para a equipe resolver.
  */
 import { type Contexto, conversaId, exigir, ha, ontemAs, semErro } from "../semear-demonstracao";
 

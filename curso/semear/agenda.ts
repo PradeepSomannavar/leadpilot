@@ -1,18 +1,6 @@
 /**
  * Semente do módulo Agenda: três tipos de atendimento da clínica, a jornada da
- * Ana (fisioterapia) e do Carlos (odontologia), e três semanas de compromissos
- * em volta de "agora" — a passada, a corrente e a que vem —, com realizados,
- * uma falta, um cancelado e um aguardando confirmação.
- *
- * ⚠️ Os compromissos NÃO têm contato vinculado, e é de propósito:
- * `calendar_appointments.contact_id` é `on delete restrict`, e a base apaga
- * todos os contatos da organização antes de cada lição. Um compromisso com
- * cliente travaria a semente da base de TODOS os módulos. O nome do paciente
- * vai no título. (E o gatilho `trg_agendamento_marca_cliente` ainda mudaria as
- * etiquetas dos contatos que a Inbox fotografa.)
- *
- * Idempotente: tipos e jornada por upsert; compromissos apagados e recriados
- * pelos ids fixos desta semente.
+ * Ana (fisioterapia) e do Carlos (odontologia), e três semanas de compromissos …
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 import { limparTiposDasLicoes } from "./tipos-de-agendamento";
@@ -30,10 +18,7 @@ function naSemana(dia: number, h: number, m: number) {
 type Quem = "ana" | "carlos" | "helena";
 type Desejo = "realizado" | "faltou" | "pendente" | "cancelado" | "normal";
 // [dia, hora, minuto, duração, quem, tipo (1..3 ou null), título, desejo]
-// `dia` conta a partir do domingo da semana CORRENTE: 1..6 é esta semana, 8..13
-// a que vem e -6..-1 a passada. As lições que precisam de "passados" voltam uma
-// semana e as que precisam de "próximos" avançam uma — assim a captura dá o
-// mesmo resultado em qualquer dia, inclusive no sábado à noite e no domingo.
+// `dia` conta a partir do domingo da semana CORRENTE:
 const SEMANA: Array<[number, number, number, number, Quem, number | null, string, Desejo]> = [
   // semana passada: tudo já aconteceu
   [-6, 8, 0, 50, "ana", 1, "Sessão de fisioterapia — Lucas Martins", "realizado"],

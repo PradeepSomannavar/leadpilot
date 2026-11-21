@@ -1,30 +1,6 @@
 /**
  * As inscrições de follow-up que o seed de demonstração grava — o estado de cada
  * uma e a TRILHA que levou a ele.
- *
- * ⚠️ VIVE FORA DO SEEDER PELO MESMO MOTIVO DO GRAFO (`grafo-de-demonstracao.ts`):
- * o seeder roda `main()` ao ser importado, e aqui é só dado. É o que deixa
- * `tests/unit/followups-de-demonstracao-sao-possiveis.test.ts` reencenar cada
- * trilha com o motor DE VERDADE (`runFollowupTick`, `completeTurnForEnrollment`,
- * `applyReactivityEvent`) e reprovar o passo que ele não gravaria.
- *
- * A primeira versão mostrava, no dossiê de "Follow-up · esperando resposta":
- * "Começou 15/09" com passos de 12/09 e 13/09; os passos como "código: enrolled"
- * e "código: node_entered" — este nenhum código do repositório emite, e o
- * primeiro só a falta à consulta do `baseline.sql`; e "Aguardando resposta" no nó
- * da mensagem sem nenhum envio antes. `followup_enrollment_events` é texto livre
- * no banco, e a tela traduz o que não conhece com o `default` de
- * `descreveEvento` — então a trilha impossível era gravada sem erro e mostrada
- * como se fosse história.
- *
- * O que vale aqui, e o teste cobra:
- *   • só códigos que o motor grava, com o payload que ele grava;
- *   • a chave de idempotência que ele grava (`${nó}:${passos}`) — não é
- *     cosmético: o motor decide "a espera já começou?" procurando essa chave, e
- *     sem ela a inscrição "aguardando o relógio" recomeçaria a espera em vez de
- *     seguir quando o relógio vencer;
- *   • datas em ordem, a partir do início da inscrição, e nada no futuro;
- *   • o estado da linha é o que o motor deixa depois do último passo.
  */
 import {
   ESPERA_MS,
@@ -91,14 +67,7 @@ const ENVIO = 30_000;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
-/**
- * Monta a trilha passo a passo, no relógio do mundo em que ela aconteceu.
- *
- * Passo do motor e do envio SOMA em `steps_taken` e usa a chave `${nó}:${passos}`;
- * reação a atendimento humano NÃO soma e usa a chave da reatividade. É a regra
- * de `applyResult` (engine.ts), `completeTurnForEnrollment` (turn-bridge.ts) e
- * `applyStep` (reactivity.ts) — escrita aqui, conferida lá pelo teste.
- */
+/** Monta a trilha passo a passo, no relógio do mundo em que ela aconteceu. */
 class Trilha {
   private relogio: number;
   private dados = 0;
@@ -179,13 +148,7 @@ function mandaEEsperaResposta(trilha: Trilha): Trilha {
     }));
 }
 
-/**
- * As quatro inscrições, uma por estado que a Fila distingue.
- *
- * `idDoEventoDeAtendimento` é o id da linha de `event_log` que teria pausado a
- * inscrição — a reatividade o grava na chave. O seed passa um uuid novo; o
- * teste, um fixo.
- */
+/** As quatro inscrições, uma por estado que a Fila distingue. */
 export function inscricoesDeDemonstracao(agoraMs: number, idDoEventoDeAtendimento: string): InscricaoDeDemonstracao[] {
   // Aguardando o relógio: a espera começou há 18 h e vence daqui a ~6 h.
   const relogio = comecaAEsperar(agoraMs - 18 * HORA);

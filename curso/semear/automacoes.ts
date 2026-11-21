@@ -1,19 +1,6 @@
 /**
  * Semente do módulo "Automações" (Configurações): uma regra que tem o passo
- * "A IA decide" — o único que o interruptor da tela desliga — e uma execução
- * dela em que esse passo foi pulado porque a empresa tinha desligado a IA.
- *
- * Sem regra com esse passo o interruptor fica abstrato: a lição mostra onde o
- * passo mora (designer) e o que aparece na aba Atividade quando ele é pulado.
- *
- * A execução tem DUAS ações (etiqueta que deu certo + passo pulado) e por isso
- * é "Parcial", como o motor gravaria (lib/automation/engine.ts): um "Falhou"
- * aqui colidiria com o alvo `texto: "Falhou"` da lição de Webhooks, que roda no
- * mesmo banco. Ela nasce 3 h atrás para ficar abaixo das execuções daquele
- * módulo (35 e 90 min).
- *
- * Idempotente: apaga só a regra de id fixo (a execução cai junto, on delete
- * cascade) e recria. O interruptor em si a base já devolve ao padrão de fábrica.
+ * "A IA decide" — o único que o interruptor da tela desliga — e uma execução …
  */
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 

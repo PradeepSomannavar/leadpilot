@@ -1,34 +1,4 @@
-/**
- * AVALIAÇÃO OFFLINE DO FECHAMENTO NUM MODELO MAIS BARATO (Frente G).
- *
- * Para cada conversa de um corpus local (JSON), roda o fechamento do turno três
- * vezes com o MESMO pedido: no modelo do agente (`atual`), de novo no modelo do
- * agente (`controle`, A/A) e no modelo econômico (`sombra`). Mede cada braço contra
- * o atual com a régua pura de `lib/agent-engine/agent/abertura/comparar-fechamentos.ts`
- * e grava um JSON local só com números: o resumo (formatos e não-inferioridade da
- * sombra contra o controle em promessas, prazos, intenções e retenção) e a medida
- * de cada conversa.
- *
- * Fala direto com o provedor e não consulta o banco: nada vai para `llm_calls`,
- * nada é cobrado de organização nenhuma — a conta é a da chave passada aqui. O
- * corpus é o pedido do fechamento ANTES de `CHECKPOINT_INSTRUCTION` (formato em
- * `corpusSchema`); use conversas inventadas, nunca dado de cliente.
- *
- * Não precisa das variáveis do Supabase: nada aqui carrega `lib/env.ts` (é por
- * isso que a fábrica do modelo vem de `scripts/lib/fabricas-diretas.ts`, e não do
- * registry do motor). `tests/unit/comparar-fechamentos.test.ts` roda este arquivo
- * com o ambiente limpo.
- *   CORPUS=corpus.json SAIDA=resultado.json PROVEDOR=anthropic \
- *   MODELO_AGENTE=claude-sonnet-5 MODELO_ECONOMICO=claude-haiku-5-5 \
- *   PRECOS=precos-openrouter.json TETO_USD=10 \
- *   ANTHROPIC_API_KEY=... pnpm exec tsx scripts/avaliar-fechamento.ts
- *
- * A chave é lida de `<PROVEDOR>_API_KEY` (maiúsculas, `-` vira `_`). GASTA: o
- * custo de cada chamada sai do uso que o provedor devolve × o preço de `PRECOS`
- * (a resposta de GET https://openrouter.ai/api/v1/models), e o roteiro para — e
- * grava o que mediu — quando o gasto chega a `TETO_USD`. O corpus inventado e o
- * procedimento estão em docs/runbooks/avaliacoes-de-tokens.md.
- */
+/** AVALIAÇÃO OFFLINE DO FECHAMENTO NUM MODELO MAIS BARATO (Frente G). */
 import { readFileSync, writeFileSync } from "node:fs";
 
 import { generateText } from "ai";

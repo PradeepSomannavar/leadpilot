@@ -1,38 +1,4 @@
-/**
- * O INDEXADOR — transforma o material do tenant em trechos buscáveis.
- *
- * ## O que mudou na 0181, e por quê
- *
- * Antes, este worker **resolvia o agente pela ORGANIZAÇÃO**
- * (`resolveAgent(row.organization_id)` → o agente `is_default` mais antigo) e
- * ignorava o `agent_id` que os três emissores já mandavam no payload. Numa
- * organização com dois assistentes, o material do segundo nunca virava trecho e
- * a versão ativada era a do primeiro — em silêncio, sem erro em lugar nenhum.
- *
- * Agora ele indexa **a FONTE que o evento nomeia**. Nem precisa de agente: o
- * acervo é da organização, e quem lê o quê é escolha da versão publicada de
- * cada assistente (`ai_agent_versions.knowledge_source_ids`).
- *
- * Consequência boa e não-óbvia: reindexar a FAQ deixou de derrubar o catálogo.
- * Enquanto a versão era do agente e havia uma ativa por agente, duas rotinas
- * competiam pelo mesmo ponteiro — a que indexasse por último apagava o acervo da
- * outra.
- *
- * ## Falta de chave é ESTADO, não acidente
- *
- * Sem chave de embedding o worker devolvia `skipped: openai_key_missing` para o
- * próprio log. O drain trata `skipped` como sucesso e marca o evento como
- * consumido para sempre — então cadastrar a chave depois não reprocessava nada,
- * e a linha da fonte continuava dizendo `ready`. Agora:
- *
- *   * a fonte fica `last_index_status='sem_credencial'` com o motivo escrito;
- *   * a Central de avisos ganha um item (`conhecimento_nao_indexado`);
- *   * o evento volta como `retry`, para a chave que chegar amanhã encontrar
- *     trabalho esperando.
- *
- * Isolamento: toda query filtra `organization_id` vindo da ROW do evento —
- * fonte confiável — e nunca de conteúdo de usuário (CLAUDE.md §multi-tenancy).
- */
+/** O INDEXADOR — transforma o material do tenant em trechos buscáveis. */
 
 import { embedTexts, SemChaveDeEmbeddingError } from "@/lib/ai/embed";
 import {
@@ -62,9 +28,7 @@ const LAG_WARN_MS = 5 * 60 * 1000;
 /** Sem chave, o evento volta daqui a uma hora. Tempo de alguém cadastrar. */
 const RETRY_SEM_CHAVE_MS = 60 * 60 * 1000;
 
-// ---------------------------------------------------------------------------
 // Tipos
-// ---------------------------------------------------------------------------
 
 interface FonteRow {
   id: string;
@@ -97,9 +61,7 @@ type Resultado =
   | { tipo: "erro"; detalhe: string }
   | { tipo: "sem_chave" };
 
-// ---------------------------------------------------------------------------
 // Leitura
-// ---------------------------------------------------------------------------
 
 async function carregarFonte(
   organizationId: string,
@@ -179,14 +141,11 @@ async function avisarNaCentral(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Montagem dos pedaços, por tipo de material
-// ---------------------------------------------------------------------------
 
 /**
  * FAQ: **um chunk por par pergunta/resposta**. A unidade de recuperação é a
- * resposta inteira; `chunkText` só entra quando ela é longa demais, para uma
- * FAQ curta nunca ser picada no meio.
+ * resposta inteira;
  */
 async function pedacosDeFaq(fonte: FonteRow): Promise<Pedaco[]> {
   const admin = createAdminClient();
@@ -210,14 +169,7 @@ Answer: ${it.answer}`;
   return pedacos;
 }
 
-/**
- * Documento: baixa o arquivo do Storage, extrai o texto e chunka.
- *
- * Antes da 0181, `ingestPolicyFile` fazia exatamente isto na hora do upload,
- * **logava a contagem e descartava os chunks**. O material subia, a fonte
- * nascia, e não havia caminho nenhum que transformasse aquele PDF em trecho —
- * o worker só sabia ler `ai_faq_items`.
- */
+/** Documento: baixa o arquivo do Storage, extrai o texto e chunka. */
 async function pedacosDeDocumento(fonte: FonteRow): Promise<Pedaco[]> {
   const meta = (fonte.source_metadata ?? {}) as {
     blob_path?: string;
@@ -241,10 +193,7 @@ async function pedacosDeDocumento(fonte: FonteRow): Promise<Pedaco[]> {
 /** Catálogo: os produtos já sincronizados desta organização. */
 async function pedacosDeCatalogo(fonte: FonteRow): Promise<Pedaco[]> {
   // SEMPRE a loja INTEIRA, e isso é o invariante desta fonte: cada indexação
-  // publica uma versão nova que substitui a anterior, e a busca só enxerga a
-  // ativa. Uma versão montada com um produto só apagaria os outros do acervo,
-  // sem erro nenhum. A função nem aceita um produto avulso para que não exista
-  // caminho que leve a isso.
+  // publica uma versão nova que substitui a anterior, e a busca só enxerga a …
   const produtos = await listarCatalogoDaLoja(fonte.organization_id);
 
   const pedacos: Pedaco[] = [];
@@ -259,48 +208,11 @@ async function pedacosDeCatalogo(fonte: FonteRow): Promise<Pedaco[]> {
   return pedacos;
 }
 
-/**
- * O catálogo inteiro, para a carga inicial de uma loja recém-conectada.
- *
- * Paginado, com teto de propósito. O limite não é a API da loja: é o reaper do
- * drain, que devolve à fila evento em `processing` há mais de 10 minutos.
- * Passar dessa janela não deixa a carga lenta — faz DOIS workers indexarem a
- * mesma fonte, com o embedding pago em dobro e corrida na ativação da versão.
- *
- * A primeira versão deste teto declarava 2 mil produtos e NÃO os entregava: os
- * embeddings saíam um a um, a 200-400 ms por pedaço, e cada produto rende um ou
- * dois pedaços. Dá de 6,7 min (2000 × 1 × 0,2 s) a 26,7 min (2000 × 2 × 0,4 s)
- * contra uma janela de 10. No pior caso a janela só comportava ~750 produtos, e
- * menos que isso contando a ida ao banco por trecho, que o laço antigo também
- * fazia uma a uma.
- *
- * Agora os embeddings vão em lote (`TRECHOS_POR_LOTE`), que é o que faz 2 mil
- * produtos caberem de fato: ~40 chamadas de 100 textos, da ordem de segundos
- * cada (o 200-400 ms era o custo de UM texto), mais ~40 idas ao banco. Sobra
- * folga larga nos 10 minutos.
- *
- * O teto segue em 10 páginas porque a janela não mudou, e o que passar disso
- * FALHA com a conta na mensagem, em vez de virar catálogo pela metade publicado
- * como completo. Loja maior precisa de carga com cursor entre execuções, que é
- * trabalho próprio e está registrado como tal.
- */
+/** O catálogo inteiro, para a carga inicial de uma loja recém-conectada. */
 /** 10 páginas de 200 = 2 mil produtos. Ver o porquê do teto acima. */
 const TETO_DE_PAGINAS = 10;
 
-/**
- * Trechos por chamada de embedding.
- *
- * É o que faz o teto de 2 mil produtos ser verdadeiro em vez de declarado: o
- * `embedMany` do AI SDK divide a lista conforme o limite do provedor e
- * paraleliza as partes, então o lote de 100 troca ~4 mil chamadas HTTP em série
- * por ~40, e isso cabe na janela de 10 minutos do reaper — o limite que o teto
- * pequeno existia para respeitar.
- *
- * 100 não é número redondo: é o `maxEmbeddingsPerCall` do `@ai-sdk/google`
- * (o da OpenAI é 2048). Ou seja, é o maior valor que ainda é UMA chamada HTTP
- * nos dois provedores, e é disso que as ~40 chamadas dependem. Subir daqui não
- * quebra, porque o `embedMany` fatia sozinho, mas invalida a conta acima.
- */
+/** Trechos por chamada de embedding. */
 const TRECHOS_POR_LOTE = 100;
 
 async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopProduct[]> {
@@ -320,17 +232,6 @@ async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopPr
       lote = await client.get<NuvemshopProduct[]>(`/products?per_page=200&page=${pagina}`);
     } catch (err) {
       // ERRO SOBE, e não `break`.
-      //
-      // O `break` fazia pior do que parecia: com a página 1 falhando (429, 5xx,
-      // rede), `[]` é indistinguível de "loja sem produtos" e o evento era
-      // marcado consumido para sempre; com uma página do meio falhando, um
-      // catálogo truncado era ATIVADO como se estivesse completo, e o
-      // `content_hash` do truncado fazia a carga seguinte ser pulada por
-      // "sem_mudanca". Não existe "próxima sincronização completa o resto": o
-      // único emissor de carga inteira é a conexão.
-      //
-      // Deixando subir, o drain reagenda com backoff e, no limite, abre aviso
-      // crítico. Barulho é o desfecho certo aqui.
       throw new Error(
         `incomplete catalog: page ${pagina} failed (${err instanceof Error ? err.message : String(err)})`,
       );
@@ -340,9 +241,6 @@ async function listarCatalogoDaLoja(organizationId: string): Promise<NuvemshopPr
     if (lote.length < 200) return todos;
   }
   // Chegou ao teto com a página cheia: há mais loja do que esta carga alcança.
-  // Devolver o que veio publicaria um catálogo truncado como se fosse a loja
-  // inteira, e o `content_hash` do truncado faria a carga seguinte ser pulada
-  // por "sem_mudanca" — o erro que se conserta sozinho nunca, porque ninguém vê.
   throw new Error(
     `catalog larger than this load's cap: ${todos.length} products in ${TETO_DE_PAGINAS} pages. A store this size needs a load with a cursor between runs.`,
   );
@@ -373,15 +271,6 @@ async function credenciaisDaLoja(
   if (!storeId) return null;
 
   // `fn_decrypt_oauth(ciphertext bytea)` — UM argumento, e é o texto cifrado.
-  //
-  // Aqui se pedia `p_organization_id` e `p_integration_id`, que não existem em
-  // assinatura nenhuma: o PostgREST devolvia "função não encontrada", a
-  // credencial voltava nula e o catálogo ficava vazio pelo mesmo silêncio que
-  // esta correção veio matar — um nível abaixo. Quem escondeu isso do
-  // compilador foi o `as never`, por isso ele saiu junto.
-  //
-  // O mesmo padrão está em `webhooks/nuvemshop/[event]/route.ts` e em
-  // `lib/webhooks/secrets.ts`.
   const cifrado = (data as { oauth_access_token_encrypted: string | null })
     .oauth_access_token_encrypted;
   if (!cifrado) return null;
@@ -394,25 +283,9 @@ async function credenciaisDaLoja(
   return accessToken ? { accessToken, storeId } : null;
 }
 
-// ---------------------------------------------------------------------------
 // O ciclo de uma fonte
-// ---------------------------------------------------------------------------
 
-/**
- * Indexa UMA fonte, do zero, numa versão nova.
- *
- * A versão só é ATIVADA depois de todos os trechos entrarem: se algo falhar no
- * meio, a versão anterior continua valendo e o agente segue respondendo com o
- * material antigo em vez de ficar sem material nenhum. E **nunca ativa versão
- * vazia** — trocar um acervo que funcionava por um acervo vazio é pior que a
- * indexação ter falhado.
- *
- * O "se algo falhar" inclui o UPSERT de um trecho: antes, o erro de gravação
- * virava só `console.warn` e, com pelo menos um trecho gravado, a versão era
- * marcada pronta e ativada — um índice com buracos entrava no ar sem ninguém
- * saber. Agora qualquer trecho não gravado derruba a indexação inteira: a
- * versão falha com o motivo e a anterior segue ativa.
- */
+/** Indexa UMA fonte, do zero, numa versão nova. */
 export async function indexarFonte(
   fonte: FonteRow,
   chave: ChaveDeEmbedding,
@@ -441,16 +314,7 @@ export async function indexarFonte(
     }
   } catch (err) {
     if (err instanceof ErroDeExtracao) {
-      // A mensagem é a chave estável; a causa mora em `detalhe`. Aqui é o
-      // único registro da falha numa reindexação — o cartão da fonte e o aviso
-      // da Central mostram este texto como está, sem traduzir —, então gravar
-      // só a chave apagaria a causa.
-      //
-      // Quem preenche `detalhe` hoje é o erro do Storage e a extensão
-      // desconhecida (`lib/ai/rag/ingest/documento.ts:78-92`). A mensagem do
-      // parser de PDF não chega: `extractPdfText` embrulha toda falha em
-      // `PdfExtractError`, e o ramo que casa com ela (`documento.ts:103-108`)
-      // não repassa causa — é o #1061 que abre esse ramo, não este código.
+      // A mensagem é a chave estável; a causa mora em `detalhe`.
       return {
         tipo: "erro",
         detalhe: err.detalhe ? `${err.message} (${err.detalhe})` : err.message,
@@ -463,11 +327,8 @@ export async function indexarFonte(
     return { tipo: "pulado", motivo: "sem_conteudo_para_indexar" };
   }
 
-  // ─── Pulo incremental ──────────────────────────────────────────────────────
   // Se o conteúdo NÃO mudou, já está `success` e a versão ativa foi indexada com
-  // o MESMO modelo de embedding, não há nada a fazer — e "Preparar tudo" deixa de
-  // reembedar o que não mudou. Trocar de modelo cai fora da condição e reindexa:
-  // é isto que faz a troca de provedor refazer a base inteira.
+  // o MESMO modelo de embedding, não há nada a fazer — e "Preparar tudo" deixa de …
   const modelo = modeloDeEmbedding(chave.provedor);
   const hashDoConteudo = computeContentHash(pedacos.map((p) => p.content).join("\n---\n"));
   if (
@@ -505,11 +366,6 @@ export async function indexarFonte(
   const falhas: Array<{ de: number; ate: number; mensagem: string }> = [];
 
   // EM LOTES, e nao um-a-um. O laco sequencial era o teto real da indexacao:
-  // a 200-400 ms por pedaco, mil produtos passavam da janela de 10 minutos que
-  // o reaper do drain usa para devolver evento a fila, e o efeito nao era carga
-  // lenta — eram DOIS workers na mesma fonte, embedding pago em dobro e corrida
-  // na ativacao da versao. `embedTexts` manda o lote numa chamada e o upsert vai
-  // junto, com uma ida ao banco por lote em vez de uma por trecho.
   for (let inicio = 0; inicio < pedacos.length; inicio += TRECHOS_POR_LOTE) {
     const lote = pedacos.slice(inicio, inicio + TRECHOS_POR_LOTE);
 
@@ -525,8 +381,7 @@ export async function indexarFonte(
     } catch (err) {
       const detalhe = err instanceof Error ? err.message : String(err);
       // A FAIXA, não `inicio`: em lote não se sabe qual trecho o provedor
-      // recusou, e este texto aparece para o cliente no cartão da fonte.
-      // Dizer "trecho 100" quando a culpa pode ser do 173 é mentir com número.
+      // recusou, e este texto aparece para o cliente no cartão da fonte. …
       const faixa = `${inicio}-${inicio + lote.length - 1}`;
       await markVersionFailed(versionId, fonte.organization_id, `embed@lote ${faixa}: ${detalhe}`);
       return { tipo: "erro", detalhe: `embedding failed in batch ${faixa}: ${detalhe}` };
@@ -547,16 +402,12 @@ export async function indexarFonte(
     const { error: upErr } = await admin.from("ai_chunks").upsert(
       linhas,
       // A constraint que EXISTE e `ai_chunks_position_unique`
-      // (knowledge_source_id, kb_version_id, position). Como cada indexacao cria
-      // uma versao nova, na pratica nunca ha conflito — o alvo certo e o que faz
-      // o insert passar.
+      // (knowledge_source_id, kb_version_id, position).
       { onConflict: "knowledge_source_id,kb_version_id,position", ignoreDuplicates: true },
     );
 
     if (upErr) {
-      // O lote e atomico: se deu erro, nenhuma linha dele entrou. Guardar a
-      // FAIXA, e nao cada posicao, porque com lote de 100 a mensagem de falha
-      // viraria uma lista de cem numeros iguais.
+      // O lote e atomico: se deu erro, nenhuma linha dele entrou.
       falhas.push({ de: inicio, ate: inicio + linhas.length - 1, mensagem: upErr.message });
     } else {
       gravados += linhas.length;
@@ -590,17 +441,9 @@ export async function indexarFonte(
   return { tipo: "ok", versionId, chunks: gravados, contentHash: hashDoConteudo };
 }
 
-// ---------------------------------------------------------------------------
 // Entrada do dispatcher
-// ---------------------------------------------------------------------------
 
-/**
- * Resolve QUAL fonte o evento nomeia.
- *
- * `knowledge_source.updated` traz `knowledge_source_id` desde sempre — era esse
- * o dado que o worker antigo ignorava. Para o catálogo, o evento é de produto e
- * a fonte é a de catálogo da organização, criada na primeira sincronização.
- */
+/** Resolve QUAL fonte o evento nomeia. */
 async function fonteDoEvento(row: EventRow): Promise<{
   fonte: FonteRow | null;
   motivo?: string;
@@ -613,42 +456,17 @@ async function fonteDoEvento(row: EventRow): Promise<{
   }
 
   // nuvemshop.product_synced — o evento diz O QUE mudou, não o que indexar:
-  // a reindexação é sempre da loja inteira (ver `pedacosDeCatalogo`). O
-  // `product_id` serve só para separar evento legítimo de evento malformado.
-  //
-  // `catalogo_inteiro` é a carga inicial, emitida quando a loja acaba de
-  // conectar: ali não existe produto nenhum em mãos, e exigir `product_id`
-  // deixava a conexão nova com um acervo vazio até alguém editar um produto.
+  // a reindexação é sempre da loja inteira (ver `pedacosDeCatalogo`).
   const catalogoInteiro = row.payload["catalogo_inteiro"] === true;
   const temProduto = String(row.payload["product_id"] ?? "") !== "";
   if (!temProduto && !catalogoInteiro) return { fonte: null, motivo: "evento_sem_product_id" };
   const fonte = await garantirFonteDeCatalogo(row.organization_id);
-  // ── A VERSÃO ATIVA DO CATÁLOGO NUNCA PODE ENCOLHER ───────────────────────
-  //
   // `indexarFonte` cria uma versão com os pedaços que receber e a ATIVA, e
-  // `activateVersion` desliga a anterior; a busca só enxerga o ponteiro ativo
-  // (`fn_buscar_trechos_das_fontes` filtra `c.kb_version_id =
-  // s.active_kb_version_id`). Indexar UM produto na fonte do catálogo
-  // publicaria uma versão com um item só, e os outros ficariam invisíveis ao
-  // agente — a loja inteira apagada pela edição de um preço, sem erro nenhum.
-  //
-  // Por isso todo evento de produto reindexa o catálogo inteiro. O debounce
-  // junta a rajada de quem edita vários produtos seguidos. Indexação
-  // incremental de verdade (herdar os pedaços da versão ativa e trocar só os do
-  // produto tocado) é o desenho que economiza embedding, e é trabalho próprio.
-  //
-  // `product_id` segue no payload de propósito: o log do turno diz qual edição
-  // disparou a carga.
+  // `activateVersion` desliga a anterior;
   return { fonte, ...(fonte ? {} : { motivo: "fonte_de_catalogo_indisponivel" }) };
 }
 
-/**
- * A fonte de catálogo da organização, criada na primeira sincronização.
- *
- * Antes da 0181 o caminho de produto gravava `knowledge_source_id: null` numa
- * coluna NOT NULL — todo trecho de catálogo era recusado pelo banco, e o
- * `console.warn` de cada recusa era a única evidência.
- */
+/** A fonte de catálogo da organização, criada na primeira sincronização. */
 async function garantirFonteDeCatalogo(organizationId: string): Promise<FonteRow | null> {
   const admin = createAdminClient();
 
@@ -728,8 +546,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
         "An embedding key is missing to prepare the material. Add one in AI › Credentials and indexing restarts on its own — nothing you sent was lost.",
       );
       // `retry` e não `skipped`: o drain conta `skipped` como sucesso e marca o
-      // evento consumido para sempre. Quem cadastrasse a chave amanhã não teria
-      // mais nada esperando.
+      // evento consumido para sempre.
       return {
         consumer_key: consumerKey,
         status: "retry",
@@ -759,8 +576,7 @@ export async function processRagIndexer(row: EventRow): Promise<HandlerResult> {
 
     if (resultado.tipo === "pulado") {
       // Não é falha. `sem_mudanca` RESTAURA o `success` (o material já estava
-      // pronto e continua pronto — limpar para null o faria parecer "nunca
-      // indexado"); os demais pulos limpam o `indexando` para a tela não girar.
+      // pronto e continua pronto — limpar para null o faria parecer "nunca …
       await marcarFonte(row.organization_id, fonte.id, {
         last_index_status: resultado.motivo === "sem_mudanca" ? "success" : null,
       });

@@ -1,17 +1,6 @@
 /**
  * Captura as fotos do curso ilustrado: executa cada passo das lições no app
  * REAL e grava a foto + a posição medida de cada destaque.
- *
- * Pré-requisito: app de pé (`next start`) sobre um banco com o seed de
- * demonstração (curso/semear-demonstracao.ts), que grava curso/saida/contas.json.
- *
- *   CURSO_URL=http://127.0.0.1:3460 pnpm exec tsx curso/capturar.ts [modulo] [licao]
- *
- * CURSO_ANTES_DA_LICAO (opcional): comando rodado antes de cada lição — em
- * geral o seed de demonstração, para toda lição partir do mesmo estado.
- *
- * Saída: curso/saida/capturas/<licao>--<passo>.jpg e curso/saida/capturas.json.
- * Sai com 1 se algum alvo não foi achado — a lista diz qual passo quebrou.
  */
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -126,8 +115,7 @@ export async function esperarCarregar(page: Page) {
 
 /**
  * O clique deixa um anel de foco no botão, que na foto parece uma caixa sem
- * explicação. Tira o foco — menos de campo de texto e de menu/diálogo/lista
- * aberta, que fecham ou mudam de cara sem ele.
+ * explicação.
  */
 export async function tirarFocoDeClique(page: Page) {
   await page.evaluate(() => {

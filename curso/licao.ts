@@ -1,13 +1,4 @@
-/**
- * Contrato de uma lição do curso ilustrado.
- *
- * Uma lição é DADO (curso/licoes/*.json), nunca print desenhado à mão: o
- * capturador (capturar.ts) executa cada passo no app real, fotografa a tela e
- * mede onde está cada destaque; o montador (montar.ts) desenha setas e caixas
- * POR CIMA da foto a partir dessas medidas. Quando a tela muda, o próximo
- * capturar refaz as fotos — e um alvo que sumiu falha alto, em vez de virar
- * uma seta apontando para o nada.
- */
+/** Contrato de uma lição do curso ilustrado. */
 import { z } from "zod";
 
 const umaEstrategia = (a: Record<string, unknown>) =>
@@ -111,7 +102,6 @@ export type Modulo = z.infer<typeof Modulo>;
 
 /**
  * Chave estável de um passo — nome da foto. Leva o MÓDULO: ids de lição se
- * repetem entre módulos ("conhecendo-a-tela" existe em vários), e sem ele a foto
- * de um módulo sobrescrevia a de outro.
+ * repetem entre módulos ("conhecendo-a-tela" existe em vários), e sem ele a foto …
  */
 export const chaveDoPasso = (modulo: string, licao: string, passo: string) => `${modulo}--${licao}--${passo}`;

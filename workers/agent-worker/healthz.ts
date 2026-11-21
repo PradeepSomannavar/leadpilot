@@ -1,24 +1,4 @@
-/**
- * `/healthz` + `/metrics` do worker do agent-engine.
- *
- * ─── Por que isto mora num módulo próprio (#2505) ───────────────────────────
- *
- * O `main.ts` chama `main()` no TOPO do módulo (é entrypoint do `tsx`), então
- * importá-lo num teste subiria o worker inteiro — pool, loops, portas. Extrair
- * o servidor de saúde é o que permite o caso de aceite da #2505 existir: travar
- * o tick do drain e provar, pela porta de verdade, que o `/healthz` responde
- * não saudável depois do limite.
- *
- * ─── O laço da IA é informação de PRIMEIRA classe (#2505) ───────────────────
- *
- * O caso real (#2501): o drain do `ai_agent.dispatch_requested` ficou dois dias
- * esperando uma consulta que nunca voltou, o `/healthz` dizia `ok` o tempo
- * todo, e os eventos se acumulavam com `attempts=0`. O `event_log_drain` já
- * tinha o precedente (#604/#648: dez dias de laço parado com 200 no healthz) e
- * virou CAMPO em ambos os ramos; aqui, além do campo, o carimbo vencido vira
- * **503** — o pedido da issue é "responder não saudável", que é o que faz o
- * healthcheck do container e o operador agirem.
- */
+/** `/healthz` + `/metrics` do worker do agent-engine. */
 import http from "node:http";
 
 import type pg from "pg";
@@ -66,14 +46,10 @@ export function createHealthzServer(
     try {
       const queue = await profundidadeDaFilaViva(pool);
       const sessions = await sessionHealthMetrics(pool);
-      // O laço do event_log é informação de saúde de PRIMEIRA classe (#604): na
-      // #648 este mesmo handler respondia 200 com o laço parado havia dez dias.
-      // `event_log_drain` vai nos DOIS ramos, de propósito — a prontidão do laço
-      // não depende do banco estar de pé.
+      // O laço do event_log é informação de saúde de PRIMEIRA classe (#604):
       if (ia_drain.parado) {
         // Carimbo vencido = o laço travou NO MEIO de um tick (#2505): as
-        // mensagens chegam e nenhum turno é enfileirado. Isto é 503 de propósito
-        // — é o sinal que o healthcheck do container e o operador leem.
+        // mensagens chegam e nenhum turno é enfileirado.
         respond(res, 503, {
           status: "degraded",
           db: "ok",

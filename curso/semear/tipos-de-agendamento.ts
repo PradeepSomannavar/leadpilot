@@ -1,17 +1,6 @@
 /**
  * Semente do módulo "Tipos de agendamento" (/app/settings/tenant/agenda): os
  * tipos que as lições mostram, editam, desativam e transformam em serviço.
- *
- * Idempotente e só sobre as próprias linhas: apaga e recria os tipos de ids
- * fixos desta semente, o tipo que a lição de criar cria (por slug) e o dia
- * fechado que a lição de regras grava (Helena, data fixa). Os três tipos que a
- * organização ganha ao nascer (Consulta, Reunião, Atendimento) e os do módulo
- * Agenda ficam como estão.
- *
- * Ordem da limpeza: a programação de serviço (horários, profissionais) aponta
- * para o tipo, e o gatilho `trg_calendar_service_type_guard` recusa tipo de
- * serviço ativo sem horário — então apaga-se o tipo inteiro (as tabelas filhas
- * caem em cascata), nunca se "desliga" campo a campo.
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

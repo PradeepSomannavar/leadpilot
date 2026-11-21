@@ -1,26 +1,4 @@
-/**
- * lgpd-redact-worker — consumes `lgpd.redact_received` events.
- *
- * Pipeline (S-08.05):
- *   1. Load lgpd_requests row (programmatic org filter).
- *   2. Status guard (skip when already completed/failed beyond cap).
- *   3. attempts++ (cap 3 → status='failed').
- *   4. Branch by scope:
- *      - 'contact': resolve contactId (req.contact_id || external_customer_id);
- *        if absent → status='pending_review' (L-03 no local footprint).
- *        Else call RPC fn_lgpd_cascade_redact_contact (atomic TX).
- *      - 'tenant' (emergency=true, store-level uninstall): batch loop of 100
- *        contacts with checkpointed offset persisted in
- *        request_payload.progress. On finish: organizations.status='redacted'
- *        + redacted_at=now().
- *   5. Mark status='completed' (or 'partial_failure' for tenant).
- *   6. Try Nuvemshop callback (stub when adapter missing).
- *   7. Emit lgpd.redact_applied (success) or lgpd.redact_failed (error).
- *   8. Audit at request-level (the per-contact dense audit row is already
- *      inserted by the RPC).
- *
- * Zero PII in logs / Sentry — only ids + sha256 of error messages.
- */
+/** lgpd-redact-worker — consumes `lgpd.redact_received` events. */
 
 import { createHash } from "node:crypto";
 
@@ -69,10 +47,7 @@ async function tryNuvemshopCallback(
   payload: Record<string, unknown>,
 ): Promise<{ called: boolean; status: string }> {
   // Best-effort: NuvemshopAdapter.redactCustomer is not yet implemented — the
-  // Nuvemshop App API does not currently expose a confirmation endpoint for
-  // GDPR/LGPD callbacks; receiving the webhook is the contract. We log a
-  // structured warn so observability tools surface the gap and the audit log
-  // marks the callback as 'not_implemented'.
+  // Nuvemshop App API does not currently expose a confirmation endpoint for …
   logger.warn("[lgpd-redact-worker] nuvemshop_callback_not_implemented", {
     organization_id: organizationId,
     has_store_id: typeof payload["store_id"] !== "undefined",
@@ -176,9 +151,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
   const scope = req.scope ?? scopeFromEvent;
 
   try {
-    // ---------------------------------------------------------------------
     // CONTACT scope
-    // ---------------------------------------------------------------------
     if (scope === "contact") {
       let contactId = req.contact_id;
 
@@ -215,31 +188,8 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
         };
       }
 
-      // ─── A GUARDA DO PAÍS GOVERNA O AVISO E O ATESTADO ─────────────────
-      //
       // Decisão de produto de 2026-10-16: os avisos novos valem só para
-      // organizações de FORA do Brasil (Portugal, por exemplo). No Brasil nada
-      // muda por enquanto — a promessa feita quando Portugal entrou foi "o
-      // Brasil fica exatamente igual", e texto jurídico com o artigo errado
-      // chegando a titular real é pior que nenhum texto.
-      //
-      // O CR do PR #3321 (item 3) estendeu a MESMA guarda ao atestado: no Brasil
-      // não sai papel — ele é texto novo chegando ao titular brasileiro, que é
-      // exatamente o que a decisão de 16/10 manda segurar —, e com isso a
-      // LEITURA da identidade do contato também fica atrás dela. Sem o atestado,
-      // nada mais no caminho lê nome, documento ou contato do titular: o único
-      // consumidor que sobra é o endereço de e-mail do aviso, e ele não existe
-      // no Brasil. O que a organização brasileira lê, grava e emite segue igual
-      // à main (#2342), provado em
-      // `tests/invariants/lgpd-aviso-do-artigo-12-so-fora-do-brasil.test.ts`;
-      // a rota `/art12` tem a guarda dela, e a rota do atestado devolve
-      // `atestado_ausente` porque não há papel emitido.
-      //
-      // A ordem, para quem PODE avisar, continua a de sempre: o endereço é lido
-      // ANTES da cascata (o passo 1 zera `contacts.email` — é o dado que está
-      // sendo apagado) e o aviso sai DEPOIS do apagamento (art. 12.º, n.º 3 do
-      // RGPD). O payload do pedido serve de fallback para o pedido que veio de
-      // plataforma, onde o contato pode nem ter e-mail.
+      // organizações de FORA do Brasil (Portugal, por exemplo).
       const perfil = await perfilDaOrganizacao(admin, orgId);
       // A regra mora em `exclusaoForaDoBrasil`, a mesma que a rota de aprovação
       // lê para decidir se grava a evidência do ato: uma pergunta, uma resposta.
@@ -248,9 +198,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       let emailTitular: string | null = null;
       if (avisaTitular) {
         // Só o ENDEREÇO: era o único campo do contato que o aviso consome, e o
-        // atestado deixou de ler identidade (item 1 do CR) — trazer nome,
-        // telefone e `custom_fields` "por via das dúvidas" seria carregar PII do
-        // titular por um caminho que não a usa.
+        // atestado deixou de ler identidade (item 1 do CR) — trazer nome …
         const { data: contatoAntes } = await admin
           .from("contacts")
           .select("email")
@@ -259,8 +207,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
           .maybeSingle();
         const emailNoPayload = req.request_payload?.["email"];
         // Duas checagens `typeof` em vez de uma pilha de `??`: o endereço vem do
-        // contato (lido antes do apagamento) ou do payload, e o tipo de cada um
-        // é tratado de forma explícita — mesma ordem de preferência de antes.
+        // contato (lido antes do apagamento) ou do payload, e o tipo de cada um …
         const emailDoContato = (contatoAntes as { email?: string | null } | null)?.email;
         if (typeof emailDoContato === "string") {
           emailTitular = emailDoContato;
@@ -308,10 +255,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       const callback = await tryNuvemshopCallback(orgId, req.request_payload ?? {});
 
       // O art. 12.º, n.º 3 (RGPD): avisar o titular DEPOIS de apagar — e só
-      // fora do Brasil (ver a guarda do país acima). Best-effort de propósito:
-      // o pedido já está cumprido quando aqui, e derrubar `completed` por causa
-      // de um e-mail trocaria um direito exercido por uma falha que o SLA
-      // registraria como atraso (#2342).
+      // fora do Brasil (ver a guarda do país acima).
       const aviso = avisaTitular
         ? await avisarTitularAposApagamento(admin, {
             organizationId: orgId,
@@ -321,28 +265,11 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
           })
         : null;
       // `null` = o aviso não é do país: a chave `art12_notice` não entra nem no
-      // pedido nem na auditoria, e é essa ausência que mantém o Brasil igual à
-      // main.
+      // pedido nem na auditoria, e é essa ausência que mantém o Brasil igual à …
       const art12Notice = aviso ? (aviso.enviado ? "sent" : aviso.motivo) : null;
 
-      // ─── O ATESTADO DE ANONIMIZAÇÃO (o papel do pedido) ──────────────────
-      //
       // O aviso diz que apagou; o atestado é o PAPEL: datado, com o IP de quem
-      // executou, quem executou e um código de autenticidade. Nasce DEPOIS da
-      // cascata e — como o aviso, e pelo mesmo motivo (item 3 do CR do #3321) —
-      // só FORA do Brasil: no Brasil a decisão de 16/10 mantém tudo igual à
-      // main, e o papel é texto novo chegando ao titular brasileiro.
-      //
-      // O que ele NÃO carrega, pelo mesmo CR: a identidade do titular (item 1 —
-      // nome, documento e contatos, mesmo mascarados, seriam cópia nova de dado
-      // reidentificável sobrevivendo ao apagamento que o papel atesta) e citação
-      // de lei (item 2 — a citação do perfil é a do direito de ACESSO).
-      //
-      // Best-effort por decisão: o pedido do titular não pode virar `failed`
-      // porque o Storage, o renderizador ou a chave caíram. A falha fica dita
-      // em `result.atestado.erro` e no log — uma ausência silenciosa, aqui,
-      // leria-se como "não é para emitir". (No Brasil a AUSÊNCIA é a decisão, e
-      // é por isso que ela não deixa rastro: não houve falha nenhuma.)
+      // executou, quem executou e um código de autenticidade.
       let atestadoDoPedido: AtestadoEmitido | { erro: string } | null = null;
       const instanteDaExecucao = new Date().toISOString();
       if (avisaTitular) {
@@ -410,8 +337,7 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
             // fica no resultado (`result.art12_notice`), com o POR QUÊ quando não saiu.
             ...(art12Notice ? { art12_notice: art12Notice } : {}),
             // O PAPEL do pedido: código de autenticidade, caminho no Storage e
-            // hash do arquivo — ou o motivo de não ter saído. Omitir a chave
-            // quando falha faria o resultado mentir por ausência.
+            // hash do arquivo — ou o motivo de não ter saído.
             ...(atestadoDoPedido ? { atestado: atestadoDoPedido } : {}),
           },
           cascaded_to: cascade.counts,
@@ -461,16 +387,12 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       return { consumer_key: "lgpd-redact-worker.v1", status: "ok", detail: "completed" };
     }
 
-    // ---------------------------------------------------------------------
     // TENANT scope (store-level uninstall)
-    // ---------------------------------------------------------------------
     if (scope === "tenant") {
       const progress = readTenantProgress(req.request_payload);
       const aggregate = { contacts: 0, conversations: 0, messages: 0 };
 
       // Loop until empty batch — each iteration checkpoints progress.
-      // Uses keyset-style ordering by id with offset (small batches, full table
-      // is bounded by tenant size).
       while (true) {
         const { data: batch, error: batchErr } = await admin
           .from("contacts")

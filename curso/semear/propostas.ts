@@ -1,13 +1,4 @@
-/**
- * Semente do módulo "Propostas" (Configurações › Propostas).
- *
- * A tela só existe com o recurso opcional Propostas ligado NA INSTALAÇÃO
- * (`/admin/sistema`), e a base devolve a instalação ao estado de fábrica antes
- * de cada lição — então ligamos aqui, pela mesma linha que `gravarModulo`
- * (lib/instalacao/modulos.ts) grava. A chave da EMPRESA (organizations.settings
- * .proposals) fica desligada, como numa instalação recém-liberada: é ela que as
- * lições ensinam a ligar pela tela.
- */
+/** Semente do módulo "Propostas" (Configurações › Propostas). */
 import { type Contexto, semErro } from "../semear-demonstracao";
 
 export async function semear(c: Contexto) {

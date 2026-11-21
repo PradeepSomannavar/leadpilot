@@ -1,9 +1,4 @@
-/**
- * Prova do contrato de áudio: ingestão, eventos, Storage e workers REAIS.
- * Só os dois servidores HTTP do canal/fornecedor são sintéticos e locais.
- * Não valida a aceitação/qualidade do fornecedor público nem o agendador.
- * Executado pelo E2E da parte 6, nunca carrega arquivo de ambiente.
- */
+/** Prova do contrato de áudio: ingestão, eventos, Storage e workers REAIS. */
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";

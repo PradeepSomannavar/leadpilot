@@ -1,10 +1,6 @@
 /**
  * Semente do módulo Meta de vendas: nove negócios GANHOS no funil Pacientes,
- * fechados dentro do mês corrente, para o painel "Meta do mês" do Desempenho
- * ter um realizado contra o alvo que a lição cadastra pela tela.
- *
- * Apaga a meta da organização (as lições a gravam pela tela, e cada lição parte
- * de "sem meta") e os próprios negócios (ids fixos), e recria os negócios.
+ * fechados dentro do mês corrente, para o painel "Meta do mês" do Desempenho …
  */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 

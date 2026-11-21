@@ -1,10 +1,6 @@
 /**
  * Semente do módulo "Respostas rápidas": além das 3 compartilhadas da base,
- * uma pessoal da Helena, uma compartilhada com imagem e uma de áudio — os quatro
- * selos que a lista mostra. A imagem e o áudio sobem de verdade para o bucket, no caminho que a rota de upload geraria: a prévia do
- * formulário de edição busca os bytes pela rota GET /midias/:indice.
- *
- * Idempotente: apaga só as linhas de ids fixos daqui; o arquivo sobe com upsert.
+ * uma pessoal da Helena, uma compartilhada com imagem e uma de áudio — os quatro …
  */
 import { deflateSync } from "node:zlib";
 

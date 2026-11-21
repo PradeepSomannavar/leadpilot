@@ -1,21 +1,6 @@
 /**
  * Semeia a empresa de demonstração do curso ("Clínica Bem Viver") numa
- * instalação FRESCA (baseline.sql + scripts/bootstrap-owner.ts): equipe, número
- * de WhatsApp, agente de IA publicado, respostas rápidas e 12 conversas nos
- * estados que as lições fotografam. Grava curso/saida/contas.json.
- *
- *   set -a; . ./.env.e2e; set +a; pnpm exec tsx curso/semear-demonstracao.ts [modulo]
- *
- * Com [modulo], depois da base roda curso/semear/<modulo>.ts — os dados que só
- * aquela tela precisa (agenda, tarefas, casos…). Ela recebe o Contexto abaixo,
- * limpa SÓ as próprias linhas e recria: um módulo nunca apaga o dado de outro.
- *
- * Idempotente: apaga as conversas e os contatos da organização e recria tudo
- * com os mesmos ids — as lições mudam o estado (assumir, fechar, transferir),
- * então o capturador roda isto antes de cada lição (CURSO_ANTES_DA_LICAO).
- *
- * Recusa qualquer Supabase que não seja local. Rode com o worker PARADO: com ele
- * de pé, as mensagens semeadas acordam a IA. Horários são relativos ao seed.
+ * instalação FRESCA (baseline.sql + scripts/bootstrap-owner.ts):
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -341,10 +326,7 @@ export type Contexto = {
 
 /**
  * Estado de fábrica da instalação: o que um módulo pode ligar/desligar e que vale
- * para TODAS as telas (recursos opcionais, marca, cadastro, credenciais da
- * instalação, configurações da organização). A primeira rodada numa instalação
- * fresca guarda; as seguintes devolvem tudo a ele antes de cada lição. Sem isto,
- * o módulo que liga "Propostas" muda o menu nas fotos de todos os outros.
+ * para TODAS as telas (recursos opcionais, marca, cadastro, credenciais da …
  */
 const DA_INSTALACAO = {
   platform_config: "chave",
@@ -459,9 +441,7 @@ async function voltarAoEstadoDeFabrica(org: string, saida: string) {
 
 /**
  * A bancada não tem o agente do servidor, então o rodapé diria "Execução não confirmada" em toda
- * foto. Grava a observação que o agente de uma instalação saudável envia (lib/system/runtime-identity):
- * a versão das fotos, nos três serviços, recolhida agora. Ela vale 15 minutos, e a semente roda
- * antes de cada aula. A aula da Atualização muda este estado na própria semente.
+ * foto.
  */
 export function versaoDasFotos(): string {
   const versao = (process.env.CURSO_VERSAO_FOTOS ?? "").replace(/^v/, "");
@@ -523,11 +503,8 @@ export async function confirmarVersaoDaInstalacao(
 
 export async function semearBase(): Promise<Contexto> {
   db = criarBanco();
-  // ---------- organização ----------
-  // A da instalação é a do dono (a Helena), NUNCA "a mais antiga": sementes do Admin criam empresas
-  // e admins de exemplo com datas no passado, e por created_at a base chegou a escolher uma delas e
-  // tentar apagar a Clínica. O dono é achado pelo e-mail que a própria base grava; na primeira rodada
-  // de uma instalação fresca (antes da troca de e-mail) ele é o único admin da plataforma.
+  // ---------- organização ---------- A da instalação é a do
+  // dono (a Helena), NUNCA "a mais antiga":
   const helena = (await todosOsUsuarios()).find((u) => u.email === EMAIL.helena);
   const donoId =
     helena?.id ??
@@ -551,8 +528,7 @@ export async function semearBase(): Promise<Contexto> {
     );
   const org = vinculos[0]!.organization_id;
   // as outras são de sementes de módulo e somem aqui — senão apareceriam no seletor de empresa de
-  // todas as fotos. Saem pelo caminho do produto (fn_excluir_organizacao desarma as armadilhas da
-  // cascata), depois de tirar a assinatura de exemplo que trava a exclusão.
+  // todas as fotos.
   const extras = exigir(
     await db.from("organizations").select("id, slug").neq("id", org),
     "organizações extras",
@@ -632,9 +608,8 @@ export async function semearBase(): Promise<Contexto> {
     carlos: await membro(EMAIL.carlos, "Carlos Mendes", "manager", org),
   };
 
-  // ---------- recomeça do zero ----------
-  // O plaintext desta chave aparece numa foto pública. Mesmo numa rodada parcial ela não
-  // pode continuar válida depois que a bancada for preparada para a próxima lição.
+  // ---------- recomeça do zero ---------- O plaintext desta
+  // chave aparece numa foto pública.
   semErro(
     await db
       .from("api_tokens")
@@ -1077,10 +1052,7 @@ export async function semearBase(): Promise<Contexto> {
 
 /**
  * A semente de um módulo fica no banco depois da aula dele, e uma linha que sobra
- * pode mudar a tela de outro módulo (o acervo de Conhecimento apagava o aviso de
- * "sem acervo" da aula de Agentes). A base não conhece as tabelas de cada módulo,
- * então quem sabe o que apagar é a própria semente: a que exporta `limpar` tem a
- * limpeza chamada antes de QUALQUER aula. Cada `limpar` apaga só as próprias linhas.
+ * pode mudar a tela de outro módulo (o acervo de Conhecimento apagava o aviso de …
  */
 async function limparSementesDeModulo(ctx: Contexto) {
   const pasta = path.join(path.dirname(new URL(import.meta.url).pathname), "semear");

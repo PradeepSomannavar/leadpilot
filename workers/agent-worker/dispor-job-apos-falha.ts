@@ -6,7 +6,8 @@ import { avisarRespostaDeCasoObsoleto } from "@/lib/atendimento/aviso-caso-obsol
 import { descartarFollowupObsoleto } from "@/lib/atendimento/descartar-followup-obsoleto";
 import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
 
-/** Disposição usada pelo catch real do worker, sem iniciar seus loops no teste.
+/**
+ * Disposição usada pelo catch real do worker, sem iniciar seus loops no teste.
  * O lease original protege toda escrita; nunca cancela o trabalho de outro ciclo.
  */
 export async function disporJobAposFalha(

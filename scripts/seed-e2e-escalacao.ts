@@ -1,18 +1,4 @@
-/**
- * Cenário do ciclo agente ↔ pessoa (W3 do épico IA 360).
- *
- * Monta o estado que existe DEPOIS de o agente passar a conversa para um humano —
- * não simulando as escritas na mão, mas chamando a função REAL
- * `performHumanHandoff`: é ela que liga as três travas, e um seed que as ligasse
- * com UPDATE próprio provaria o teste contra a minha cópia da regra, não contra a
- * regra. O chamado também nasce pela função real (`openCase`).
- *
- * Idempotente: reexecutar zera o episódio anterior (chamado + travas) e refaz.
- * Escreve o bloco `escalacao` em `.e2e-creds.json`.
- *
- * Uso (depois de scripts/seed-e2e-credentials.ts):
- *   pnpm exec tsx --env-file=.env.local scripts/seed-e2e-escalacao.ts
- */
+/** Cenário do ciclo agente ↔ pessoa (W3 do épico IA 360). */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -25,10 +11,6 @@ import { montarBriefingDaPassagem } from "../lib/escalacao/briefing-da-passagem"
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-escalacao", credenciais);
 const env = {
@@ -204,12 +186,7 @@ async function main(): Promise<void> {
     contatoId,
   ]);
   // OS DOIS `ref_kind`, e não só o novo. O aviso de passagem passou a nascer com
-  // `ref_kind='conversation'` (é o que dá o botão "Abrir conversa" na Central);
-  // um `delete` que só olhasse `'contact'` viraria NO-OP e o item sobreviveria
-  // entre corridas — e a asserção "a segunda passagem nasce" passaria POR SOBRA,
-  // que é exatamente o defeito que este bloco de reset existe para impedir.
-  // Trocar em vez de somar teria o mesmo problema ao contrário: item de clone
-  // antigo continua gravado com `'contact'`.
+  // `ref_kind='conversation'` (é o que dá o botão "Abrir conversa" na Central) …
   await pool.query(
     `delete from agent_inbox_items
       where organization_id = $1
@@ -217,16 +194,13 @@ async function main(): Promise<void> {
     [orgId, contatoId, conversaId],
   );
   // A passagem em si também entra no reset: ela é o FATO, e um fato de ontem na
-  // tela de hoje faria o cartão aparecer antes de esta corrida ter produzido
-  // passagem nenhuma.
+  // tela de hoje faria o cartão aparecer antes de esta corrida ter produzido …
   await pool.query(
     `delete from passagens_de_atendimento where organization_id = $1 and conversation_id = $2`,
     [orgId, conversaId],
   );
   // As atividades TAMBÉM entram no reset, e antes de `performHumanHandoff`.
-  // Sem isto o E2E passaria com sobra da corrida anterior: a asserção "a volta
-  // aparece na linha do tempo" é `toContain`, e uma linha de ontem a satisfaz
-  // sem que esta corrida tenha emitido nada.
+  // Sem isto o E2E passaria com sobra da corrida anterior:
   if (negocioId) {
     await pool.query(`delete from crm_lead_activities where organization_id = $1 and lead_id = $2`, [
       orgId,
@@ -321,29 +295,7 @@ async function main(): Promise<void> {
   await pool.end();
 }
 
-/**
- * O CENÁRIO DA PASSAGEM COM CONTEXTO — contato PRÓPRIO, de propósito.
- *
- * ## Por que não reusar o contato do bloco `escalacao`
- *
- * Aquele bloco é lido por `escalacao-ciclo.spec.ts` e por
- * `encerramento-atendimento.spec.ts`, e a chamada dele a `performHumanHandoff`
- * é a ANTIGA, sem `passagem` — ou seja, sem linha em
- * `passagens_de_atendimento` e sem cartão no fio da conversa. Acrescentar o
- * cartão lá mudaria o que aquelas duas specs veem dentro da mesma conversa.
- * Um contato só para este cenário custa quatro linhas e não move nada.
- *
- * ## O que aqui é REAL
- *
- * Tudo o que decide o conteúdo do cartão: `montarBriefingDaPassagem` (a mesma
- * função que o motor chama) e `performHumanHandoff` com o argumento
- * `passagem` (que grava por `registrarPassagem`, com o schema e as colunas de
- * produção). O que está encurtado é só o GATILHO — a decisão do modelo de
- * chamar `request_human_handoff` —, e ele exigiria provedor e canal de verdade
- * para produzir exatamente o mesmo `declaradoPeloModelo` que está escrito aqui.
- *
- * Idempotente: reexecutar apaga o episódio anterior deste contato e refaz.
- */
+/** O CENÁRIO DA PASSAGEM COM CONTEXTO — contato PRÓPRIO, de propósito. */
 async function semearPassagemComContexto(
   orgId: string,
   sessaoId: string,

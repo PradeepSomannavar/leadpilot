@@ -1,16 +1,6 @@
 /**
  * Semente do módulo Contatos: cinco cadastros que a base (as 12 conversas da
- * Inbox) não tem e que as lições fotografam — um contato vindo do site sem
- * conversa ainda (o ícone "Iniciar conversa"), dois vindos de planilha (filtro
- * de origem), um só com e-mail, um pessoal (filtro "Pessoais") e a mesma
- * Juliana da base cadastrada de novo com o número antigo, sem o nono dígito (a
- * tela de duplicados).
- *
- * Mais três linhas na Timeline da Fernanda (a ficha que a lição abre), presas
- * ao negócio que a base cria para ela.
- *
- * Só INSERT, com ids fixos `be2c…`/`be2d…`; apaga e recria só as próprias
- * linhas. A base já limpa contatos e negócios da organização a cada lição.
+ * Inbox) não tem e que as lições fotografam — um contato vindo do site sem …
  */
 import { type Contexto, contatoId, exigir, ha, ontemAs, semErro } from "../semear-demonstracao";
 

@@ -1,23 +1,6 @@
 /**
  * Semente do módulo "Propostas do CRM" (CRM › Ver tudo em CRM › Propostas,
  * /app/proposals): a lista de propostas de uma clínica que já usa o recurso.
- *
- * - um rascunho que a IA preparou para a Mariana, ainda sem modelo confirmado
- *   (o selo "Aguardando revisão" e o aviso "A IA sugeriu o modelo");
- * - uma proposta enviada à Fernanda, esperando a resposta;
- * - uma aceita e uma recusada, mais antigas, de negócios que já saíram do funil.
- *
- * Liga Propostas nos DOIS níveis, como `modelos-de-proposta.ts`: o módulo da
- * instalação (`platform_config.MODULO_PROPOSTAS`) e a chave da empresa
- * (`organizations.settings.proposals.enabled`). A base devolve as duas ao
- * estado de fábrica antes de cada lição, então `limpar` não precisa desligá-las.
- *
- * O modelo do documento é da própria semente, e não "Pacote de nutrição"
- * (de modelos-de-proposta.ts, que não tem `limpar` e pode não estar no banco):
- * só usa variáveis que a proposta preenche, para a proposta enviada não abrir
- * com "Não é possível enviar — N pendência(s)".
- *
- * Os negócios vêm da base (ids novos a cada rodada); acha-os pelo contato.
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, contatoId, exigir, ha, semErro } from "../semear-demonstracao";

@@ -1,16 +1,6 @@
 /**
  * Semente do módulo Funis: os negócios da Clínica Bem Viver no funil
- * "Pacientes" (o funil padrão que a base renomeia), espalhados pelas etapas e
- * pelos estados que as lições fotografam — com e sem responsável (pessoa e a
- * Bia), com conversa e sem, ganho, perdido, um atrasado e etiquetas para filtrar.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria. A base já apaga
- * todos os negócios e contatos da organização antes de cada lição; o que esta
- * semente apaga a mais é o funil que a lição "organizar-funis" cria pela tela,
- * caso uma captura tenha parado antes do passo que o exclui.
- *
- * Não grava em tabela que a base não limpa (tarefas, funis, etapas): o que
- * ficasse lá apareceria nas fotos de outros módulos.
+ * "Pacientes" (o funil padrão que a base renomeia), espalhados pelas etapas e …
  */
 import { type Contexto, contatoId, exigir, semErro } from "../semear-demonstracao";
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
@@ -70,11 +60,8 @@ export async function semear(c: Contexto) {
     semErro(await db.from("crm_pipelines").delete().eq("organization_id", org).eq("id", f.id), "funil da lição");
   }
 
-  // ---------- o que a base deixa com cara de loja ----------
-  // A base renomeia o funil e as 4 primeiras etapas; o endereço ("/pedidos") e
-  // as etapas 5-7 ("Enviado", "Entregue", "Pós-venda") continuam de loja e
-  // aparecem nas fotos. Só troca rótulos (por posição, idempotente).
-  // ponytail: altera linhas da base; o lugar certo é semear-demonstracao.ts.
+  // ---------- o que a base deixa com cara de loja ---------- A
+  // base renomeia o funil e as 4 primeiras etapas;
   semErro(await db.from("crm_pipelines").update({ slug: "pacientes" }).eq("organization_id", org).eq("id", funil.id), "endereço do funil");
   const todas = exigir(
     await db.from("crm_stages").select("id, is_lost").eq("pipeline_id", funil.id).order("position"),

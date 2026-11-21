@@ -1,16 +1,4 @@
-/**
- * Semente do módulo "Produtos" (CRM › Ver tudo em CRM › Produtos).
- *
- * O catálogo da Clínica Bem Viver: serviços vendidos em pacote (sem controle de
- * estoque) e itens de prateleira (com estoque, um deles zerado), mais um produto
- * desativado — os três jeitos que a linha da lista aparece. O whey tem duas fotos
- * de verdade no bucket `catalog-photos`, no caminho que a rota de upload geraria
- * (`<org>/<produto>/<uuid>.png`): é o que o painel "Fotos" e a capa da linha mostram.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos + os códigos que as lições
- * criam pela tela) e recria; as fotos sobem com upsert. A moeda vem da
- * organização, como no cadastro pela tela (`moedaDaOrganizacao`).
- */
+/** Semente do módulo "Produtos" (CRM › Ver tudo em CRM › Produtos). */
 import { deflateSync } from "node:zlib";
 
 import { type Contexto, semErro } from "../semear-demonstracao";

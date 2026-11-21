@@ -1,14 +1,6 @@
 /**
  * Semente do módulo Google Agenda (Admin): não cria nada. Ela só GARANTE que a
- * instalação está sem o aplicativo do Google cadastrado, que é o estado que as
- * lições fotografam (campos vazios, "Nunca configurado por aqui.").
- *
- * `platform_google_oauth` não entra no estado de fábrica da base, e uma linha
- * preenchida mudaria as fotos de outros módulos (o quadro "Sincronizar com o
- * Google ainda não está disponível" da Agenda, o Google Agenda dos Recursos
- * opcionais). As lições nunca clicam em "Salvar"; isto é a rede de segurança.
- * Sem DELETE: o `service_role` só tem select/insert/update nessa tabela, então
- * uma linha que exista é esvaziada, nunca apagada.
+ * instalação está sem o aplicativo do Google cadastrado, que é o estado que as …
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

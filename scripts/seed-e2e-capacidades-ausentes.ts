@@ -1,19 +1,4 @@
-/**
- * Semeia o aviso de capacidades ausentes CHAMANDO O EMISSOR REAL.
- *
- * `avisarCapacidadesAusentes` é a mesma função que `inbound-turn.ts` chama no
- * `catch` quando as tools da tela não montam. Um INSERT à mão aqui provaria que
- * a tela sabe renderizar uma linha — não que o caminho que a produz existe. O
- * que se quer provar é a costura inteira: emissor real → banco → tela.
- *
- * **O que este seed NÃO exercita, e está declarado no spec:** o GATILHO (a falha
- * do mint). Ela era garantida em toda retentativa e foi consertada
- * (`buildEphemeralPrefix`); reproduzi-la de propósito aqui exigiria desfazer o
- * conserto. O gatilho e o emissor têm cobertura própria em
- * `tests/invariants/capacidades-ausentes.test.ts`, contra Postgres real.
- *
- * Uso: pnpm exec tsx --env-file=.env.local scripts/seed-e2e-capacidades-ausentes.ts
- */
+/** Semeia o aviso de capacidades ausentes CHAMANDO O EMISSOR REAL. */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -23,10 +8,6 @@ import { avisarCapacidadesAusentes } from "../lib/agent-engine/agent/inbound-tur
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-capacidades-ausentes", credenciais);
 const env = {

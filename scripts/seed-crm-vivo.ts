@@ -1,25 +1,6 @@
 /**
  * Seed de demonstração do CRM Vivo (Wave 0) — board determinístico em estados
  * variados. Sem isto, toda verificação visual passa num board vazio e não prova nada.
- *
- * Cria um pipeline PRÓPRIO ("CRM Vivo — Clínica") em vez de sujar o "Pedidos" da org
- * de teste, por três motivos:
- *   1. determinismo — "Pedidos" acumulou dezenas de leads órfãos de e2e antigos; um
- *      board poluído não prova "altura constante" nem passa no teste do metro;
- *   2. `expected_duration_hours` — nenhum estágio de "Pedidos" tem o campo preenchido,
- *      e o estado "Esfriando" (CORE 5) depende dele;
- *   3. promessa multi-nicho — estágios de clínica exercitam o mapa configurável
- *      enum→estágio que a ponte (Wave 8) precisa provar.
- *
- * Idempotente: upsert por (organization_id, title). Rodar N vezes dá o mesmo board.
- * Incremental: ganha um bloco a cada wave que adiciona coluna (owner_agent_id na
- * Wave 1, ai_probability na Wave 5, …). Aqui só entra o que o schema de hoje aceita.
- *
- * Depende de .e2e-creds.json (rode scripts/seed-e2e-credentials.ts antes).
- * Não colide com scripts/seed-e2e-kanban.ts — títulos e pipeline são outros, e
- * kanban-owner-filter.spec.ts continua enxergando os leads dele.
- *
- * Run: npx tsx scripts/seed-crm-vivo.ts
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -183,9 +164,7 @@ const LEADS = [
   },
   {
     // O caso que faltava e é o mais importante do CORE 5: o agente É O DONO e o
-    // lead ESFRIOU MESMO ASSIM. Não é "ninguém está olhando" — é "quem está
-    // olhando não conseguiu destravar". É aqui que o humano precisa decidir se
-    // assume, e é o único estado em que o Radar tem de mostrar um dono-agente.
+    // lead ESFRIOU MESMO ASSIM.
     key: "agente_esfriando",
     title: "Sônia Vasconcelos — implante unitário",
     stage: "proposta", // janela de 72h
@@ -198,11 +177,7 @@ const LEADS = [
   },
   {
     // O ESPÉCIME. Este contato existe de verdade no banco e o agente já
-    // conversou 33 turnos com ele (lead_checkpoints) e decidiu 87 vezes se
-    // enviava (before_send_traces), com lead_state.stage='qualified' — e o CRM
-    // NÃO tinha negócio nenhum para ele. É a doença dos dois funis paralelos em
-    // estado puro. Ligar um crm_lead a este contato é o que dá à Wave 3 um caso
-    // com histórico REAL para traduzir contato→negócio, em vez de dado sintético.
+    // conversou 33 turnos com ele (lead_checkpoints) e decidiu 87 vezes se …
     key: "ponte_real",
     title: "Carlos — Clínica Vida Odonto · manutenção de protocolo",
     stage: "negociacao",
@@ -313,11 +288,7 @@ async function ensureStages(
   return ids;
 }
 
-/**
- * Agentes resolvidos por NOME, nunca por uuid fixo: um clone tem outros ids.
- * Devolve mapa nome→id só dos que existirem — o seed continua válido numa org
- * sem nenhum agente (os leads correspondentes ficam sem dono).
- */
+/** Agentes resolvidos por NOME, nunca por uuid fixo: um clone tem outros ids. */
 async function resolveAgents(orgId: string, names: string[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
   if (names.length === 0) return found;
@@ -338,8 +309,7 @@ async function resolveAgents(orgId: string, names: string[]): Promise<Map<string
 
 /**
  * Contatos resolvidos por NOME — mesma razão dos agentes: um clone tem outros
- * ids. Um contato que o harness já conhece (tem `lead_state`/`lead_checkpoints`)
- * é o que dá à ponte um caso com histórico real em vez de dado sintético.
+ * ids.
  */
 async function resolveContacts(orgId: string, names: string[]): Promise<Map<string, string>> {
   const found = new Map<string, string>();
@@ -430,19 +400,7 @@ async function upsertLead(
 }
 
 
-/**
- * Garante que o board da demo TENHA o que a Wave 4 mostra.
- *
- * O `@QAVivo` mediu a interseção "contato com `next_action`" × "negócio aberto" e
- * ela oscilou 0 → 1 → 1 → 0 entre rodadas: os testes movem e fecham leads, e o
- * caso da demo evaporava. **Feature que passa no teste e some do board não está
- * entregue** — quem abrir o Kanban precisa ver a próxima ação, não só o CI.
- *
- * REGRA: só preenche quando está VAZIO. Nunca sobrescreve o que o agente
- * realmente decidiu — o Carlos tem 33 turnos e 87 decisões de envio reais, e
- * apagar a proposta dele para pôr uma de semente seria trocar dado por cenário,
- * que é o oposto do que esta entrega defende.
- */
+/** Garante que o board da demo TENHA o que a Wave 4 mostra. */
 async function garantirProximaAcao(
   orgId: string,
   contactIds: Map<string, string>,
@@ -459,11 +417,6 @@ async function garantirProximaAcao(
     const contactId = contactIds.get(nome) ?? (await resolverPorExibicao(orgId, nome));
     if (!contactId) {
       // GRITA. A versão anterior fazia `continue` calado, e o @QAVivo achou:
-      // o alvo "Sônia Vasconcelos" não existe como contato (o lead dela está
-      // com contact_id nulo), então metade desta garantia era INERTE — e o
-      // board parecia protegido com 3 propostas quando só UMA era garantida.
-      // A função vizinha (`resolveContacts`) avisa quando um alvo não existe;
-      // este laço pulava em silêncio, no arquivo ao lado do que faz certo.
       naoResolvidos.push(nome);
       continue;
     }
@@ -496,13 +449,7 @@ async function garantirProximaAcao(
   }
 }
 
-/**
- * Segunda tentativa de resolver o alvo: por `display_name`.
- *
- * Contato do WhatsApp costuma chegar com `name` nulo e só o `display_name`
- * preenchido — foi o caso do "P A N A R O Especialista", que tem proposta viva
- * do agente e ficava fora da garantia por causa da coluna consultada.
- */
+/** Segunda tentativa de resolver o alvo: por `display_name`. */
 async function resolverPorExibicao(orgId: string, nome: string): Promise<string | null> {
   const { data } = await admin
     .from("contacts")

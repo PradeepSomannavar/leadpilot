@@ -1,15 +1,6 @@
 /**
  * Semente do módulo Inbox (Admin): duas empresas de exemplo na instalação, com
  * conversas próprias, para a lista do Admin misturar empresas diferentes.
- *
- *  - Rede Sorriso Pleno (odontologia): a Rafaela Duarte escreveu há 2 minutos
- *    e vira a primeira da lista; tem e-mail cadastrado (o painel mostra mascarado).
- *  - NutriVida Consultório (nutrição): uma conversa com a IA e uma encerrada.
- *
- * Nenhuma tem Helena, Ana ou Carlos como membro: a Helena enxerga tudo por ser
- * admin da plataforma. A base apaga organizações extras antes de cada lição;
- * mesmo assim esta semente apaga as suas pelos ids fixos antes de recriar
- * (o cascade leva número, contatos, conversas e mensagens junto).
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

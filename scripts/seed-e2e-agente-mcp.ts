@@ -1,27 +1,4 @@
-/**
- * Emite um token MCP de AGENTE para o E2E de "organizar a operação" (IA 360 W4).
- *
- * ⚠️ POR QUE UM TOKEN DE VERDADE, E NÃO UM MOCK. O que o teste precisa provar é
- * que a mudança feita pelo AGENTE chega à tela marcada como dele. Isso depende
- * de três coisas que só existem no caminho real: o scope `actor:ai_agent` (que
- * `deriveActor` lê para montar o `Actor`), a espécie gravada por
- * `autoriaDaMudanca`, e a leitura da tela. Um handler chamado direto no processo
- * de teste pularia a primeira e provaria menos do que parece.
- *
- * ⚠️ O PAPEL É `manager` PORQUE A OPERAÇÃO É CONFIGURAÇÃO. As seis escritas do
- * pacote `organizar` são `apenasHumano`: as rotas HTTP que elas espelham exigem
- * `manager`, e um agente publicado (papel `agent`) não as alcança de propósito —
- * paridade com o que o produto já pratica, não lacuna. O caminho exercitado aqui
- * é o do cliente MCP externo (server-to-server), que é real, suportado e o ÚNICO
- * por onde uma escrita de configuração chega ao banco vinda de um ator
- * `ai_agent`. O que faz a autoria sair como `ai` é o scope `actor:ai_agent`, não
- * o papel — por isso o teste continuaria válido se o papel mudasse.
- *
- * Idempotente: revoga tokens anteriores com o mesmo nome antes de emitir.
- *
- * Run: npx tsx scripts/seed-e2e-agente-mcp.ts
- * Output: .e2e-agente-mcp.json (gitignored)
- */
+/** Emite um token MCP de AGENTE para o E2E de "organizar a operação" (IA 360 W4). */
 import { createHash, randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -30,10 +7,6 @@ import { createClient } from "@supabase/supabase-js";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-agente-mcp", credenciais);
 const env = {
@@ -81,14 +54,7 @@ async function main(): Promise<void> {
   if (!dono) throw new Error("nenhum admin ativo na org de E2E");
 
   // ⚠️ SÓ O LIXO VELHO MORRE, e a janela existe por um defeito que este seed
-  // causou: a versão anterior revogava TODO token vivo do mesmo nome antes de
-  // emitir. Duas execuções próximas (um rerun, dois specs em sequência) faziam a
-  // segunda matar o token que a primeira estava usando no meio da corrida — e o
-  // sintoma chegava como `Token revoked` numa chamada MCP, parecendo defeito do
-  // produto. Medido: quatro tokens emitidos em 35s, três revogados em cascata.
-  //
-  // Dez minutos é maior que qualquer execução do spec e muito menor que o TTL de
-  // 6h, então o lixo continua sendo limpo sem atropelar quem está correndo.
+  // causou:
   const CORTE_MIN = 10;
   await admin
     .from("api_tokens")

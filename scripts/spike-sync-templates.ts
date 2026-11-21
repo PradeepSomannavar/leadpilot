@@ -1,8 +1,6 @@
 /**
  * Spike: roda `syncTemplates` contra a WABA REAL e imprime o espelho resultante.
  * Instrumento de prova da Fase 3a Task 3/4, não teste automatizado.
- *
- *   pnpm exec tsx --env-file=.env.local scripts/spike-sync-templates.ts
  */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { graphVersion } from "@/lib/graph-version";

@@ -1,18 +1,6 @@
 /**
  * Semente do módulo Platform Admins (Admin): além da Helena (a dona, que a
  * instalação já cria), dois acessos de exemplo para a tabela ter um de cada:
- *
- *  - Carlos Mendes: ativo, só de leitura (`support_readonly`), obrigado a usar
- *    a verificação em duas etapas.
- *  - Marcos Teixeira: o técnico de TI que teve acesso total e foi revogado.
- *    É o mesmo ex-funcionário da semente da Equipe (achado pelo e-mail).
- *
- * Datas entre a concessão da Helena (a instalação) e agora, para a ordem da
- * tabela (mais novo primeiro) contar uma história coerente.
- *
- * Idempotente: upsert pela chave (`user_id`). A base devolve `platform_admins`
- * ao estado de fábrica antes de cada lição, então estas linhas nunca vazam para
- * outro módulo — e ninguém daqui entra logado como Carlos nem como Marcos.
  */
 import { type Contexto, exigir, semErro } from "../semear-demonstracao";
 

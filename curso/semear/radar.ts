@@ -1,13 +1,6 @@
 /**
  * Semente do módulo Radar: cinco negócios abertos que esfriaram, um em cada
- * situação que a tela distingue — crítico sem dono, crítico com atendente, em
- * risco com o assistente na conversa, em voo (retorno agendado, dono agente) e
- * um sem conversa nenhuma (o clique leva ao funil). Sem propostas: a
- * capacidade "Propostas" vem desligada numa instalação fresca.
- *
- * Roda depois da base, que já apaga contatos/conversas/negócios da organização;
- * mesmo assim apaga antes as próprias linhas pelos ids fixos (idempotente).
- * Datas relativas ao seed: o radar mede horas de silêncio, não datas.
+ * situação que a tela distingue — crítico sem dono, crítico com atendente, em …
  */
 import { type Contexto, ha, semErro } from "../semear-demonstracao";
 

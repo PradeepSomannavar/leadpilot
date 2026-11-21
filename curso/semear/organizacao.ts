@@ -1,10 +1,6 @@
 /**
  * Semente do módulo Organização: só o CNPJ da Clínica Bem Viver, para o
- * formulário não aparecer com o documento em branco. O resto da tela (nomes,
- * fuso, idioma, retenção, encarregado) já vem da base.
- *
- * Idempotente: um UPDATE na própria organização. O CNPJ volta ao estado de
- * fábrica na base antes de cada lição (está em DA_ORGANIZACAO).
+ * formulário não aparecer com o documento em branco.
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

@@ -1,20 +1,6 @@
 /**
  * A AVALIAÇÃO LOCAL da parada do laço depois do envio final declarado — a parte
- * PURA: cenários, identificação de cada execução pelo telefone, classificação de
- * cada turno e o veredito. Sem rede e sem banco; quem lê e escreve é
- * `scripts/avaliar-parada-apos-envio.ts`. Procedimento e critérios:
- * docs/runbooks/parada-apos-envio.md.
- *
- * A régua mora no braço 'observe': o laço não para, então dá para ver o que o
- * modelo faria DEPOIS do envio que ele marcou como final. Para cada turno assim,
- * aplica-se a mesma trava da produção (`envioAnunciaAcaoSeguinte`) ao corpo
- * enviado: se ela teria segurado, a parada não perderia nada; se não, é perda.
- *
- * Todo erro de classificação tem de cair do lado da PERDA, nunca do "segurado":
- * é este relatório que decide ligar o 'on'. Por isso a liberação da trava conta
- * TUDO que a produção conta (inclusive o caso que o fail-safe abre sozinho, que
- * não aparece no traço como ferramenta), e o corpo só é lido quando o ledger
- * não tem nenhuma mensagem além da que o único envio do traço explica.
+ * PURA:
  */
 import { envioAnunciaAcaoSeguinte } from "@/lib/agent-engine/agent/parada-apos-envio";
 import type { Database } from "@/lib/database.types";
@@ -38,8 +24,7 @@ export interface Cenario {
   preparo: string;
   /**
    * O mesmo `preparo`, em colunas de `ai_agent_versions`: é o que o
-   * `executar --modelo` publica antes do cenário. O que não aparece fica no
-   * padrão do primeiro agente do onboarding.
+   * `executar --modelo` publica antes do cenário.
    */
   versao: AjusteDaVersao;
   /** Ferramentas (com `ok`) que contam como a ação esperada; `null` = sem ação esperada. */
@@ -115,18 +100,12 @@ export const CENARIOS: readonly Cenario[] = [
 
 const BRACOS: readonly Braco[] = ["off", "observe"];
 
-/**
- * O começo de todo telefone da avaliação: Brasil (55), DDD 20 e o 9 de celular.
- * O DDD 20 não existe no plano de numeração brasileiro, então nenhum desses
- * números disca nem tem WhatsApp: com o canal errado (WAHA pareado a um número
- * de verdade), o envio falha em vez de chegar a um desconhecido.
- */
+/** O começo de todo telefone da avaliação: Brasil (55), DDD 20 e o 9 de celular. */
 export const PREFIXO_DO_TELEFONE = "55209";
 
 /**
  * `55209` + lote(2) + cenário(1) + braço(1) + execução(4): um contato novo por
- * execução, e o telefone diz de que execução o turno é. O lote separa as rodadas
- * de modelos diferentes — sem ele, a 2ª rodada cairia no contato da 1ª.
+ * execução, e o telefone diz de que execução o turno é.
  */
 export function telefoneDaExecucao(lote: number, cenario: Cenario, braco: Braco, k: number): string {
   if (!Number.isInteger(lote) || lote < 0 || lote > 99) throw new Error("lote fora de 0..99");
@@ -142,8 +121,7 @@ export function padraoDoLote(lote: number): string {
 
 /**
  * O `--modelo` do lote. `provedor:modelo` publica no provedor DIRETO
- * (`openai:gpt-5.6-luna` → a credencial OpenAI da organização); sem `:` é o id
- * da OpenRouter, como antes (`openai/gpt-5.6-luna` → provider `openrouter`).
+ * (`openai:gpt-5.6-luna` → a credencial OpenAI da organização);
  */
 export function modeloDoLote(texto: string): { provedor: string; modelo: string } {
   const i = texto.indexOf(":");
@@ -162,8 +140,7 @@ export interface GastoDoLote {
 
 /**
  * Segue ou para no teto. Chamada com tokens e `cost_cents` nulo ou zero é
- * instrumento cego (modelo sem preço, preço que não chegou): somada, leria como
- * "gastou zero" e o teto nunca dispararia. Por isso lança — falha fechado.
+ * instrumento cego (modelo sem preço, preço que não chegou):
  */
 export function conferirTeto(g: GastoDoLote, tetoUsd: number): "segue" | "teto" {
   if (g.chamadasCegas > 0) {
@@ -194,14 +171,12 @@ export interface TurnoMedido {
   ferramentas: ReadonlyArray<{ nome: string; estado: string; encerra_turno?: boolean }>;
   /**
    * Corpos de TODAS as mensagens físicas que o job registrou no ledger, na ordem
-   * de envio. O ledger não diz de onde cada uma veio: bolha do `send_message`,
-   * template ou mensagem do sistema depois do laço (a pergunta do roteiro, p.ex.).
+   * de envio. O ledger não diz de onde cada uma veio:
    */
   corpos: readonly string[];
   /**
    * Houve caso aberto pelo fail-safe (`agent_cases.source = 'guardrail_autofallback'`)
-   * nesta execução. Em produção ele liga `openedCaseThisTurn` e libera a promessa
-   * de humano, sem aparecer no traço como ferramenta.
+   * nesta execução.
    */
   casoAutomatico: boolean;
   handoffKeywords: readonly string[];
@@ -241,10 +216,7 @@ export function classificarTurno(t: TurnoMedido, cenario: Cenario): TurnoClassif
     const envios = fs.filter((f) => f.nome === "send_message" && ok(f)).length;
     if (envios !== 1 || t.corpos.length !== 1) {
       // ponytail: o traço não liga corpo a chamada; com 1 envio e 1 linha no
-      // ledger o vínculo é exato. Fora disso (vários envios, bolhas, mensagem do
-      // sistema depois do laço) vai para revisão manual e conta como perda no
-      // veredito — uma promessa que só aparece noutra mensagem não seguraria a
-      // parada em produção, que lê só o corpo do `send_message`.
+      // ledger o vínculo é exato.
       desfecho = "revisar";
     } else {
       const antes = fs.slice(0, pf);

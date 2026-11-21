@@ -1,26 +1,4 @@
-/**
- * Semente do módulo "Planos de tarefa" (CRM › Ver tudo em CRM › Planos de tarefa).
- *
- * Sem plano nenhum a tela é uma frase ("Nenhum plano cadastrado ainda.") e o
- * seletor da ação "Aplicar um plano de tarefas ao negócio", no editor de
- * automações, fica vazio. Por isso a clínica ganha dois planos prontos: um com
- * todos os passos no dono do negócio e outro com passos de uma pessoa fixa
- * (a Ana, da recepção), para as lições mostrarem as duas formas de "Atribuir a".
- *
- * ═══ Onde o plano mora ═══
- *
- * Não há tabela: os planos são a chave `task_plans` do jsonb
- * `organizations.settings` (lib/tarefas/plano.ts), a mesma que o PATCH de
- * `/api/v1/settings/task-plans` grava. Esta semente regrava SÓ essa chave com
- * os dois planos de ids fixos — o que as lições criam, editam ou excluem pela
- * tela some na próxima lição, e as outras chaves de `settings` (propostas,
- * tags, régua…) ficam intactas.
- *
- * A gravação é atômica (`jsonb_set` no Postgres local) quando há
- * SUPABASE_DB_URL: numa bancada em que outras sementes também regravam
- * `settings`, ler-mudar-gravar pelo client apagaria a chave de quem gravou no
- * meio. Sem a URL, cai no ler-mudar-gravar das outras sementes.
- */
+/** Semente do módulo "Planos de tarefa" (CRM › Ver tudo em CRM › Planos de tarefa). */
 import pg from "pg";
 
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";

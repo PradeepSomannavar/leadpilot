@@ -1,25 +1,6 @@
 /**
  * Semente do módulo "Aviso no WhatsApp" (Agente de IA › Ver tudo em IA › Aviso
- * no WhatsApp, /app/ai/cases/avisos): o aviso de caso já configurado — saindo
- * pela "Recepção Bem Viver" para o celular do plantão da recepção — e os
- * últimos avisos que ele mandou, um de cada situação que a lista sabe mostrar
- * (entregue, não saiu, tentando enviar).
- *
- * Toda entrega aponta para um caso (`entregas_de_aviso_de_caso.case_id` é FK),
- * então a semente abre quatro casos da Bia nas conversas da base. Eles nascem
- * já no status final e com `opened_at` antigo; a base apaga as conversas antes
- * de toda aula, e os casos e as entregas vão junto, em cascata.
- *
- * O número que recebe é fictício e não é de nenhum contato: a configuração
- * transforma esse número em "interno" (o que ele manda deixa de virar
- * atendimento), e um contato da base aqui mudaria a Inbox.
- *
- * `limpar` é exportado porque a configuração é UMA linha por organização e
- * outras aulas dependem do estado de fábrica (sem linha): "Aviso de
- * agendamento" mostra a chave "Usar o mesmo número do aviso de caso" travada, e
- * a ação "Mensagem para a equipe" das automações lê este número.
- *
- * Idempotente: upsert da configuração e ids fixos para casos e entregas.
+ * no WhatsApp, /app/ai/cases/avisos):
  */
 import { textoDaDemonstracao as demo } from "../espanhol-demonstracao";
 import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";

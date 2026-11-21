@@ -1,18 +1,4 @@
-/**
- * Segundo tenant para o NEGATIVO de realtime (cenário 9 da §7).
- *
- * Sem ele, o teste de duas abas prova que o evento CHEGA — e não prova que ele
- * não vaza. Realtime que atravessa tenant é pior que realtime que não funciona:
- * o primeiro é vazamento de dado de cliente, o segundo é só uma feature morta.
- *
- * Cria org B + 1 usuário manager (senha conhecida) + pipeline com 1 lead, para
- * que o board dele renderize e ASSINE o canal — uma aba que não assina não prova
- * isolamento nenhum, só prova que não estava escutando.
- *
- * Idempotente: upsert por slug/e-mail. Grava o bloco `tenant_b` em .e2e-creds.json.
- *
- * Run: npx tsx scripts/seed-e2e-tenant-b.ts
- */
+/** Segundo tenant para o NEGATIVO de realtime (cenário 9 da §7). */
 
 import { createClient } from "@supabase/supabase-js";
 import * as crypto from "node:crypto";
@@ -21,10 +7,6 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-tenant-b", credenciais);
 const env = {
@@ -64,8 +46,7 @@ function gerarTotp(secretBase32: string): string {
 
 /**
  * Enrola TOTP para o admin do tenant B. Sem isto o produto — corretamente —
- * prende o admin na tela "sua conta exige 2FA", com o menu vazio, e nenhuma
- * tela do app é alcançável. Mesma receita de scripts/seed-e2e-credentials.ts.
+ * prende o admin na tela "sua conta exige 2FA", com o menu vazio, e nenhuma …
  */
 async function ensureTotp(
   userId: string,
@@ -181,8 +162,7 @@ async function ensureMembership(userId: string, orgId: string): Promise<void> {
 
 async function ensureBoard(orgId: string): Promise<{ pipelineId: string; leadId: string }> {
   // A plataforma já provisiona um pipeline default ao criar a org (e há unique
-  // parcial em (organization_id) where is_default). Reusar o que existe é o certo:
-  // criar outro colide, e duplicar pipeline padrão seria inventar um segundo funil.
+  // parcial em (organization_id) where is_default).
   const { data: pipe, error: pErr } = await admin
     .from("crm_pipelines")
     .select("id")
@@ -236,11 +216,7 @@ async function ensureBoard(orgId: string): Promise<{ pipelineId: string; leadId:
 
 /**
  * Pegada de LGPD DESCARTÁVEL no tenant B — para ensaiar o ciclo de anonimização
- * sem tocar na org compartilhada, onde um `store_redact` atingiria 55 contatos,
- * 132 mensagens e 51 leads de forma irreversível.
- *
- * Sem mensagens de propósito: o tenant B não tem `channel_session`, e criar uma
- * seria inventar um número de WhatsApp que não existe.
+ * sem tocar na org compartilhada, onde um `store_redact` atingiria 55 contatos …
  */
 async function ensurePegadaLgpd(
   orgId: string,

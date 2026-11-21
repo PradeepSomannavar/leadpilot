@@ -1,22 +1,4 @@
-/**
- * Caso de anonimização LGPD para prova NA TELA (não no RPC).
- *
- * Monta um titular com rastro em todas as superfícies que o cascade tem de
- * varrer — e, de propósito, com dados que **NÃO podem sumir**:
- *
- *   DEVE SUMIR                          DEVE SOBREVIVER
- *   contato: nome, e-mail, telefone     activity.actor_kind (fato de auditoria)
- *   mensagens: body, metadata           activity.evidence (só ids, não é PII)
- *   activity.payload / metadata         timestamps (histórico preservado)
- *   activity.reason (texto de LLM)
- *
- * Um redact que apaga demais é tão errado quanto um que apaga de menos, e só o
- * teste dos DOIS lados pega isso.
- *
- * Idempotente: upsert por e-mail do contato. Grava `lgpd` em .e2e-creds.json.
- *
- * Run: npx tsx scripts/seed-e2e-lgpd.ts
- */
+/** Caso de anonimização LGPD para prova NA TELA (não no RPC). */
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
@@ -24,10 +6,6 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-lgpd", credenciais);
 const env = {

@@ -1,10 +1,7 @@
 /* eslint-disable no-console */
 /**
  * Wave 7 (EPIC-13) QA — agent-dispatcher cron worker.
- * Backend-only feature (no UI). Tests endpoint auth + summary shape +
- * audit emission + idempotent re-run.
- *
- * Run: npx tsx scripts/qa-wave-13-07.ts
+ * Backend-only feature (no UI).
  */
 import * as fs from "fs";
 import * as path from "path";

@@ -1,19 +1,6 @@
 /**
  * Seed E2E da gestão de funis: uma SEGUNDA organização com o mesmo manager
  * dentro dela.
- *
- * ⚠️ ESTA SEGUNDA ORGANIZAÇÃO É O TESTE, não cenário de enfeite. O bug que a
- * feature conserta só aparece com o usuário participando de mais de uma org: a
- * policy `crm_pipelines_select` libera TODAS as orgs de quem consulta, e a tela
- * do Kanban não filtrava pela ativa. Como `trg_seed_default_pipeline_for_org`
- * semeia um funil "Pedidos" em toda org nova, as duas listas se misturavam em
- * linhas idênticas. Com uma org só, o spec passaria mesmo com o filtro apagado —
- * mediria o seed, não o código.
- *
- * Idempotente: upsert por slug da organização. Depende de .e2e-creds.json
- * (rode scripts/seed-e2e-credentials.ts antes). Grava o bloco `funis`.
- *
- * Run: npx tsx scripts/seed-e2e-funis.ts
  */
 
 import { createClient } from "@supabase/supabase-js";
@@ -22,10 +9,6 @@ import * as path from "node:path";
 import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
 
 // `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
 const credenciais = credenciaisSupabaseDeTeste();
 anunciarDestino("seed-e2e-funis", credenciais);
 const env = {
@@ -67,26 +50,7 @@ async function main(): Promise<void> {
 
   let segundaOrgId = (existente as { id: string } | null)?.id ?? null;
 
-  /**
-   * ⚠️ O SEED GARANTE O FIXTURE QUE ELE DECLARA — inclusive na org que reencontra.
-   *
-   * Esta organização existe **sem `onboarded_at`** de propósito (ver o `insert`
-   * abaixo): depois da separação dos slugs ela é o único lugar do harness com
-   * uma organização legitimamente não configurada, e é dela que
-   * `troca-de-organizacao-tem-volta.spec.ts` precisa para provar a saída do
-   * wizard.
-   *
-   * Só que "criar sem a coluna" não é o mesmo que "garantir sem a coluna". Num
-   * banco onde outro seed carimbou a linha primeiro — foi o que aconteceu no
-   * ambiente do autor da spec de escopo, com `onboarded_at` de 27/08 21:40 —
-   * este seed rodava, não olhava o estado, e a spec da saída quebrava com um
-   * `page.waitForURL` estourando por 60s: mensagem opaca, causa invisível.
-   *
-   * É a MESMA classe que `tests/unit/seeds-nao-disputam-organizacao.test.ts`
-   * fecha do lado de quem cria, reaparecendo do lado de quem reusa. A regra que
-   * vale para os dois: o seed é dono do estado que ele promete, não só da
-   * primeira escrita dele.
-   */
+  /** ⚠️ O SEED GARANTE O FIXTURE QUE ELE DECLARA — inclusive na org que reencontra. */
   if (segundaOrgId) {
     const { error: fixErr } = await admin
       .from("organizations")

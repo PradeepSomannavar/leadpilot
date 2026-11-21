@@ -185,8 +185,7 @@ async function main() {
   }
 
   // AC-API-6 (RLS — admin can only mutate own org). The session JWT already
-  // scopes activeOrg to ORG_ID; verify by patching limit and ensuring no
-  // other org row was touched. We look at the count of rows with limit==12345.
+  // scopes activeOrg to ORG_ID;
   try {
     await adminApi.patch(`${BASE_URL}/api/v1/ai/budget`, {
       data: { monthly_limit_cents: 12345 },
@@ -224,10 +223,7 @@ async function main() {
     const d = body?.data;
     const singleWrap = !!d && !("data" in (d as object));
     // O contrato do GET mudou com a 0159: `is_throttled`/`is_disabled` perderam o
-    // escritor (o cron morto) e saíram do tipo, e `action_at_100pct` saiu porque
-    // o produto nunca distinguiu "pausar" de "desabilitar". Exigi-los aqui fazia
-    // o caso reprovar por defeito DO INSTRUMENTO. No lugar entram os quatro
-    // campos que a tela passou a consumir de verdade.
+    // escritor (o cron morto) e saíram do tipo, e `action_at_100pct` saiu porque …
     const requiredFields = [
       "organization_id",
       "monthly_limit_cents",
@@ -246,10 +242,7 @@ async function main() {
     const missing = requiredFields.filter((k) => !(d && k in (d as object)));
     const limitOk = d?.monthly_limit_cents === 5000;
     // ⚠️ O GASTO NÃO VEM MAIS DA COLUNA SEMEADA. Ele vem de
-    // `fn_gasto_de_ia_do_mes`, que soma `llm_calls` do mês corrente — semear
-    // `current_month_consumed_cents: 0` deixou de ter efeito sobre a resposta.
-    // Por isso a asserção passou a ser sobre a FORMA (número não-negativo e um
-    // `pct` coerente com o teto), não sobre o valor que este script escreveu.
+    // `fn_gasto_de_ia_do_mes`, que soma `llm_calls` do mês corrente — semear …
     const consumido = Number(d?.current_month_consumed_cents ?? Number.NaN);
     const consumedOk = Number.isFinite(consumido) && consumido >= 0;
     const pctOk = d?.pct === Math.round((consumido * 10000) / 5000) / 100;
@@ -390,14 +383,7 @@ async function main() {
   await browser.close();
 
   // ============== WORKER tests ==============
-  // AC-WORKER-1/2/3 SAÍRAM junto com os workers que exercitavam:
-  // `workers/ai-budget-checker.cron.ts` e `workers/ai-budget-reset.cron.ts`
-  // foram apagados — nenhum dos dois teve agendador algum dia (nada em
-  // `docker/scheduler/entrypoint.sh`, nenhuma rota em `app/api/v1/cron/`), e o
-  // que eles escreviam (`is_throttled`/`is_disabled`) deixou de ter leitor.
-  // Quem aplica o teto hoje é `aplicarOrcamento` (seam do engine) e
-  // `vetoPorTetoDeGasto` (caminho legado do ai-response-worker); a prova deles
-  // são `tests/unit/orcamento-*.test.ts` e o passo 6 de `scripts/smoke-llm.ts`.
+  // AC-WORKER-1/2/3 SAÍRAM junto com os workers que exercitavam …
 
   // AC-IA-10 (handoff guard inspection — source review)
   try {

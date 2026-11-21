@@ -74,8 +74,6 @@ async function main() {
     .limit(1)
     .maybeSingle();
   // NOTE: last_index_status check constraint allows only NULL/'failed'/'partial'.
-  // status (separate column added in 0013) is what the spec used "ready" for.
-  // Seed with both to satisfy the route + give the badge logic something to render.
   if (existingFaq) {
     faqSourceId = existingFaq.id;
     await sb

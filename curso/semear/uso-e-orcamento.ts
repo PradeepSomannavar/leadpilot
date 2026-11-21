@@ -1,28 +1,6 @@
 /**
  * Semente do módulo "Uso e orçamento" (Agente de IA › Ver tudo em IA › Uso e
  * orçamento, /app/ai/usage): 30 dias da Bia atendendo, para a foto ter números.
- *
- * A tela lê três coisas, e a semente escreve nas três:
- *  - `llm_calls` — a ÚNICA tabela de telemetria (`fn_uso_de_ia` soma custo,
- *    chamadas, tokens, cache e tempo; `fn_gasto_de_ia_do_mes` soma o mês para o
- *    card de orçamento). Cada turno da Bia é uma chamada `agent_turn` (Sonnet) e
- *    uma `sentiment_classify` (Haiku); um em três ainda identifica a etapa do
- *    lead, um em cinco fecha o atendimento. Toda linha tem custo: custo nulo
- *    acenderia o aviso "Parte do que a IA gastou este mês não entra nesta conta".
- *  - `job_queue` — "Turnos do agente" conta JOBS distintos com `agent_turn` ok.
- *    ponytail: os jobs nascem `watchdog` e `done`, como o invariante
- *    `tests/invariants/uso-de-ia-agregado-no-banco.test.ts` faz: um job de turno
- *    (`inbound_turn`) exige contato e fronteira de atendimento, e a tela não
- *    mostra o tipo do job. `done` = nenhum worker pega.
- *  - `event_log` — dois `ai.handoff_triggered` já `done` na última conversa,
- *    para "Passaram para uma pessoa" não ficar em zero.
- * E o teto: `ai_budgets` da clínica em "Me avisar ao passar de 80%" de US$ 15.
- *
- * A base apaga conversas e mensagens a cada aula, mas não estas tabelas — e a
- * aula de Uso (Admin) diz que a Bia "nunca foi chamada". Por isso `limpar`.
- * Idempotente: ids fixos `f1c002…` (jobs), `f1c003…` (chamadas), `f1c004…`
- * (eventos), apagados por faixa e recriados. Os números variam por uma conta
- * fixa, sem acaso: a foto não muda entre capturas.
  */
 import { type Contexto, conversaId, ha, semErro } from "../semear-demonstracao";
 

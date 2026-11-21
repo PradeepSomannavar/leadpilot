@@ -4,43 +4,17 @@ import { dirname, join, relative, sep } from "node:path";
 import ts from "typescript";
 
 // Mora na RAIZ, e não em tests/, porque vitest.config.ts o importa e o `next
-// build` da imagem Docker typecheca todo `**/*.ts` do contexto — onde `tests/`
-// não entra (.dockerignore). Em tests/ ele derrubou a imagem do app no #1190
-// (TS2307), e só o gate `imagens-ok` viu.
-//
-// Quem é CERCA: o arquivo de teste que só importa builtin do Node, o próprio
-// vitest, os parsers que as cercas usam — e módulo do próprio repositório
-// (`@/`, caminho relativo) que, por sua vez, só importa isso, até o fim da
-// cadeia. Ele lê arquivo do repositório (baseline, migrations, MANIFEST, docs,
-// workflows, compose, dicionário de i18n, fragmentos de release…) e não toca
-// DOM — por isso não precisa de jsdom, e a suíte inteira dele cabe em segundos.
-//
-// A regra transitiva existe desde 24/09/2026: `i18n-espanhol-cobre-a-tela` e
-// `fragmentos-de-release` importam dados puros (`@/lib/i18n/*`,
-// `@/lib/release/fragmento`), ficavam fora da seleção e reprovavam PR aos
-// 5–6 min da suíte longa (#1604, #1587, #1598) em vez de no primeiro minuto.
-//
-// A lista é CALCULADA, nunca escrita à mão: uma lista fixa envelhece no primeiro
-// teste estrutural novo, e ele voltaria a ser descoberto só no fim da suíte
-// longa — que é exatamente o defeito que `pnpm cercas` existe para fechar.
-// Qualquer import de pacote de terceiro fora da lista abaixo (react, testing
-// library, supabase…) — direto ou por um módulo do repositório no meio do
-// caminho — tira o arquivo da seleção; na dúvida ele fica no projeto `produto`
-// (jsdom), que é só mais lento — cobertura nenhuma se perde. Os dois projetos
-// estão em vitest.config.ts.
+// build` da imagem Docker typecheca todo `**/*.ts` do contexto — onde `tests/` …
 const MODULOS_DE_CERCA = new Set(["vitest", "typescript", "yaml", "zod"]);
 const BUILTINS = new Set(["fs", "path", "child_process", "os", "url", "crypto", "util"]);
 
 // Os mesmos diretórios que `vitest.config.ts` exclui (e os ocultos, que o glob
-// do vitest também não visita), mais os que só têm teste
-// de outra suíte (invariantes de banco, Playwright).
+// do vitest também não visita), mais os que só têm teste …
 const FORA = new Set(["node_modules", "dist", "experiments"]);
 const SUITES_DE_OUTRO_RUNNER = ["tests/e2e/", "tests/invariants/", "tests/journeys/"];
 const EXTENSOES = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 // O projeto `cercas` roda em `node`: sem `document`/`window`. Import nenhum
-// denuncia o módulo que chama `document.execCommand` (lib/clipboard.ts), então
-// quem cita um global do browser — no teste ou em qualquer módulo da cadeia,
-// até em comentário — fica no `produto`, com jsdom.
+// denuncia o módulo que chama `document.execCommand` (lib/clipboard.ts), então …
 const USA_DOM = /\b(?:document|window|navigator|localStorage|sessionStorage|HTMLElement)\b/;
 
 function ehModuloDeCerca(especificador: string): boolean {
@@ -55,8 +29,7 @@ export function ehCerca(
   moduloDoRepoEhCerca: (especificador: string) => boolean = () => false,
 ): boolean {
   // O parser do TypeScript, e não uma regex: a regex casava `import … from
-  // "@/lib/..."` escrito em COMENTÁRIO (tests/unit/helpers/chave-dinamica.ts) e
-  // tirava da seleção o teste de i18n que motivou a regra transitiva.
+  // "@/lib/..."` escrito em COMENTÁRIO (tests/unit/helpers/chave-dinamica.ts) e …
   return ts
     .preProcessFile(fonte, true, true)
     .importedFiles.every(
@@ -123,10 +96,7 @@ function importa(fonte: string, modulos: string[]): boolean {
 }
 
 // A regra transitiva só vale para teste que LÊ o repositório (importa `fs`):
-// é a guarda estrutural que reprova PR. Teste unitário de função pura que não
-// lê arquivo nenhum segue no `produto` — mudá-lo de projeto não antecipa
-// vermelho nenhum e só deslocaria tempo para a parte do `verify` que roda as
-// cercas.
+// é a guarda estrutural que reprova PR.
 export function selecionarCercas(raiz: string): string[] {
   const classificar = classificador(raiz);
   return [...arquivosDeTeste(raiz, raiz)]

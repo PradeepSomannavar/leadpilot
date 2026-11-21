@@ -23,8 +23,6 @@ export function exigirBancoLocal(valor: string | undefined): string {
     throw new Error("recusado: o Postgres direto da semente precisa ser local");
   }
   // pg-connection-string deixa ?host= e ?port= vencerem a autoridade do URL.
-  // Aceitar só o ajuste de TLS impede também variantes codificadas e opções novas
-  // de redirecionamento de passarem despercebidas por uma lista de bloqueio.
   for (const parametro of url.searchParams.keys()) {
     if (parametro !== "sslmode") {
       throw new Error("recusado: parâmetros de conexão além de sslmode não são permitidos na semente");

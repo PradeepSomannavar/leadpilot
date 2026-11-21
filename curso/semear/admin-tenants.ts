@@ -1,21 +1,6 @@
 /**
  * Semente do módulo Tenants (Admin): cinco empresas de exemplo, uma em cada
  * situação que a lista e a ficha mostram.
- *
- *  - Odonto Sorriso Leve: ativa, com número conectado e agente publicado.
- *  - FisioVida Reabilitação: ativa, com o número desligado (saúde "Crítico"),
- *    gasto de IA em 92% do teto e um agente só em rascunho.
- *  - NutriBem Consultório: sem a configuração inicial feita (selo "Onboarding").
- *  - Studio Movimento Pilates: suspensa pelo admin (suspensão administrativa).
- *  - Espaço Equilíbrio Psicologia: anonimizada (selo "Redigido").
- *
- * Nenhuma tem Helena, Ana ou Carlos como membro: a Helena enxerga todas por ser
- * admin da plataforma. A base apaga organizações extras antes de cada lição;
- * mesmo assim esta semente apaga as suas pelos ids fixos antes de recriar.
- *
- * ⚠️ `created_at` de toda empresa daqui fica DEPOIS do da Clínica Bem Viver: a
- * base trata a org mais antiga como a da instalação e apaga as outras. Uma
- * empresa de exemplo "criada há 60 dias" fez a base mirar na Clínica Bem Viver.
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

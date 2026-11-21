@@ -1,11 +1,6 @@
 /**
  * Semente do módulo "API Tokens": três chaves de integração da Clínica Bem
- * Viver — a da agenda online (ativa, com validade), a do assistente de IA da
- * recepção (ativa, sem validade) e a de uma planilha antiga (revogada).
- *
- * O hash guardado é de um texto que ninguém conhece: estas chaves não abrem
- * nada, só aparecem na lista. Idempotente: apaga as linhas de ids fixos daqui e
- * a chave que a lição "criar-um-token" cria pela tela (nome fixo).
+ * Viver — a da agenda online (ativa, com validade), a do assistente de IA da …
  */
 import { createHash, randomBytes } from "node:crypto";
 

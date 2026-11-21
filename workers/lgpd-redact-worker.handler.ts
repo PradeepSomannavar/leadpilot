@@ -1,9 +1,4 @@
-/**
- * Handler adapter exposing lgpd-redact-worker to the event_log dispatcher.
- *
- * Consumed key: `lgpd-redact-worker.v1` — recorded in
- * `event_log.consumed_by[]` so retries skip already-completed runs.
- */
+/** Handler adapter exposing lgpd-redact-worker to the event_log dispatcher. */
 
 import type { EventHandler } from "@/lib/event-log/dispatcher";
 import { processLgpdRedact } from "@/workers/lgpd-redact-worker";

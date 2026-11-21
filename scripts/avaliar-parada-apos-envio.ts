@@ -1,40 +1,6 @@
 /**
  * Roteiro da avaliação LOCAL da parada do laço depois do envio final declarado
- * (knob AGENT_STOP_AFTER_FINAL_SEND). Procedimento, preparo de cada cenário e
- * critérios: docs/runbooks/parada-apos-envio.md.
- *
- *   plano      — imprime as execuções de um lote (sem rede, sem banco)
- *   preparar   — publica o agente da avaliação com o modelo e o preparo de UM
- *                cenário, e deixa o canal pronto (sessão WORKING, sem warm-up,
- *                janela de resposta 24h, sem o veto de cópia repetida)
- *   executar   — roda o lote pelo caminho de produção (webhook → worker), uma
- *                execução por vez, cada uma num contato novo. GASTA TOKENS REAIS.
- *                Com --modelo, roda o `preparar` antes de cada cenário. Depois de
- *                cada execução cancela os retornos que o turno agendou (S2).
- *   relatorio  — lê agent_turn_traces do banco LOCAL e imprime o veredito
- *   custo      — custo por execução (soma de llm_calls.cost_cents do contato)
- *
- * Uso:
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts plano \
- *     --lote 1 --braco observe --k 20 [--cenarios S0,S1-casos-off]
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts preparar \
- *     --modelo openai:gpt-5.6-luna --cenario S1-casos-off [--session <waha_session_name>]
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts executar \
- *     --lote 1 --braco observe --k 20 --cenarios S0 --teto-usd 2 [--modelo provedor:modelo] [--de 1] \
- *     [--session <waha_session_name>] [--app-url <url>]
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts relatorio \
- *     --desde 2026-11-01T00:00:00Z [--lotes 1,2] [--minimo 80] [--tolerancia 0.1]
- *   pnpm exec tsx --env-file=.env.local scripts/avaliar-parada-apos-envio.ts custo \
- *     --desde 2026-11-01T00:00:00Z [--lotes 1,2]
- *
- * `--modelo provedor:modelo` publica no provedor direto (credencial da
- * organização cadastrada na tela); sem `:` é o id da OpenRouter. O `executar`
- * soma `llm_calls.cost_cents` do lote antes de cada execução e para no teto — e
- * para com erro se alguma chamada tem tokens e não tem custo.
- *
- * Só fala com destino LOCAL: o `.env.local` de um checkout de trabalho aponta
- * para produção, e esta avaliação nunca roda lá. O canal é o receptor HTTP local
- * do runbook, nunca um WAHA pareado, e os telefones têm DDD que não existe.
+ * (knob AGENT_STOP_AFTER_FINAL_SEND).
  */
 import { spawnSync } from "node:child_process";
 
@@ -85,8 +51,7 @@ function lote(): { lote: number; braco: Braco; k: number; cenarios: Cenario[] } 
 
 /**
  * `--de N` retoma um lote interrompido na execução N. Sem ele, rodar o mesmo
- * lote de novo volta à execução 1 e manda a 2ª mensagem a um contato que já
- * tem conversa: o turno deixa de ser o de um cliente novo.
+ * lote de novo volta à execução 1 e manda a 2ª mensagem a um contato que já …
  */
 function execucoes(): Array<{ cenario: Cenario; telefone: string }> {
   const l = lote();
@@ -100,12 +65,7 @@ function execucoes(): Array<{ cenario: Cenario; telefone: string }> {
   );
 }
 
-/**
- * `comCanal` (o `executar`) confere também o WAHA que o worker usa: a avaliação
- * desliga a proteção anti-banimento do número, e o canal tem de ser o receptor
- * HTTP local do runbook, nunca um WAHA remoto. Local não basta (um WAHA local
- * pode estar pareado): é por isso que os telefones têm DDD que não existe.
- */
+/** `comCanal` (o `executar`) confere também o WAHA que o worker usa: */
 function exigirDestinoLocal(comCanal = false): { dbUrl: string; appUrl: string } {
   const c = credenciaisSupabaseDeTeste();
   const appUrl = arg("app-url") ?? c.appUrl;
@@ -121,8 +81,7 @@ function exigirDestinoLocal(comCanal = false): { dbUrl: string; appUrl: string }
 
 /**
  * O agente da avaliação: um negócio que tem resposta para os oito cenários
- * (horário, cobrança, retorno, plano anual, orçamento, preço e pagamento) sem
- * nomear ferramenta nenhuma — quem escolhe a ação é o modelo, como em produção.
+ * (horário, cobrança, retorno, plano anual, orçamento, preço e pagamento) sem …
  */
 const PROMPT_DO_AGENTE = `Você é a Bia, atendente da Fluent Hub, escola de inglês online para adultos, no WhatsApp.
 
@@ -140,18 +99,7 @@ Como atender:
 - Se o cliente pedir para ser chamado depois, combine o horário.
 - Deixe registrado para a equipe comercial o que for importante: orçamento, prazo de decisão, interesse em plano.`;
 
-/**
- * Deixa o número e o agente como o cenário pede, pelo banco LOCAL.
- *
- * O canal sai do caminho da medição, e só dele: sessão WORKING (senão o envio
- * volta `aceita_aguardando_canal` e o job é REAGENDADO, um 2º turno pago), sem
- * teto de warm-up nem diário, janela de resposta 24h (a avaliação roda de
- * madrugada) e o veto de cópia repetida desligado — ele compara as últimas 20
- * saídas do NÚMERO entre contatos, e 20 execuções da mesma pergunta dariam
- * respostas parecidas que nenhum cliente real produz; vetado, o envio volta ao
- * modelo e muda o turno que se quer medir. Os atrasos humanos e o intervalo
- * entre mensagens ficam no padrão.
- */
+/** Deixa o número e o agente como o cenário pede, pelo banco LOCAL. */
 async function preparar(pool: pg.Pool, modeloDoArg: string, cenario: Cenario, sessao: string): Promise<void> {
   const { provedor, modelo } = modeloDoLote(modeloDoArg);
   const { rows: achada } = await pool.query<{ id: string; organization_id: string }>(
@@ -211,9 +159,7 @@ async function preparar(pool: pg.Pool, modeloDoArg: string, cenario: Cenario, se
     [agenteId],
   );
   // As ferramentas são as que o onboarding liga no primeiro agente (o pacote
-  // `vender`, `first-publication.ts`), mais as do cenário. As demais chaves vêm do
-  // `versao` tipado de CENARIOS, nunca de entrada externa; o que o cenário não
-  // ajusta fica no default da coluna, que é o da tela.
+  // `vender`, `first-publication.ts`), mais as do cenário.
   const { tool_ids: extras = [], ...colunas } = cenario.versao;
   const ferramentas = [...new Set([...capacidadesPadraoDoOnboarding(), ...extras])];
   const ajuste = Object.entries(colunas);
@@ -236,9 +182,7 @@ async function preparar(pool: pg.Pool, modeloDoArg: string, cenario: Cenario, se
 
 /**
  * Espera o JOB terminar, não só o traço aparecer: a tentativa que falha (429,
- * 402, queda do provedor) já grava o traço como `failed` e o job volta à fila.
- * Seguir para a próxima execução ali deixa a re-tentativa rodar depois, com a
- * versão que estiver publicada — a do cenário ou do modelo SEGUINTE.
+ * 402, queda do provedor) já grava o traço como `failed` e o job volta à fila. …
  */
 async function esperarTraco(
   pool: pg.Pool,

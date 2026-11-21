@@ -1,18 +1,6 @@
 /**
  * Semente do módulo "Conexões": um SEGUNDO número, "Fisioterapia Bem Viver",
- * que caiu (status FAILED) e ainda está em modo de teste da IA, sem nenhum
- * número autorizado — o estado de todo canal novo. É nele que as lições pausam,
- * renomeiam e autorizam números; o "Recepção Bem Viver" da base só é lido.
- *
- * Mais uma janela de manutenção agendada para daqui a alguns dias, só para este
- * número (nunca "para todas": o cron pausaria o número da base).
- *
- * Por que um canal à parte: a base arquiva todo canal que não seja o primeiro,
- * então este some sozinho antes da captura de qualquer outro módulo — uma lição
- * que falhe no meio de um "Pausar" não deixa a Inbox dos outros sem conversas.
- *
- * Idempotente: upsert por id fixo (desarquiva, repõe nome, estado e metadata) e
- * apaga só as janelas e os avisos da Central deste canal.
+ * que caiu (status FAILED) e ainda está em modo de teste da IA, sem nenhum …
  */
 import { type Contexto, semErro } from "../semear-demonstracao";
 

@@ -2,11 +2,7 @@ import type { LanguageModelUsage } from "ai";
 
 /**
  * Num laço de ferramentas, o passo seguinte tem de ler do cache TUDO o que o
- * passo anterior deixou nele: o que ele leu mais o que ele escreveu. A régua não
- * é o `inputTokens` do passo anterior — ele inclui a cauda depois do último ponto
- * de cache, que nunca é cacheada (medido contra o modelo real em 03/11: a leitura
- * do passo 2 é igual à escrita do passo 1, e o prompt do passo 1 passa dela por 1
- * a 4 tokens estruturais). Usado pelo smoke da OpenRouter (scripts/smoke-llm.ts).
+ * passo anterior deixou nele: o que ele leu mais o que ele escreveu.
  */
 export function passoSeguinteLeuOCache(
   anterior: Pick<LanguageModelUsage, "inputTokenDetails">,

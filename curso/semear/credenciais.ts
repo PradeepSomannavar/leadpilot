@@ -1,41 +1,6 @@
 /**
  * Semente do módulo Credenciais (/app/ai/credentials): as chaves de IA da
  * Clínica Bem Viver, uma em cada selo que o cartão mostra.
- *
- *  - "Chave de testes" (DeepSeek): guardada há dias sem resultado da
- *    conferência — selo "Não validada" (passou a janela de 2 minutos de
- *    `hooks/ai/useCredentials.ts`).
- *  - "Chave antiga da recepção" (Requesty): recusada na conferência
- *    (`auth_failed_401`, o código que `lib/ai/provider-validators.ts` grava
- *    quando o provedor responde 401/403) — selo "Inválida" e a frase da recusa.
- *  - "Chave principal" (Provedor personalizado): aceita na conferência — selo
- *    "Validada", com a lista de modelos que o endereço devolveu.
- *
- * As chaves são FICTÍCIAS e cifradas como o produto cifra (AES-256-GCM com a
- * AI_CRED_AES_KEY do app, o envelope de `lib/crypto/aes_gcm.ts`): nenhuma vale
- * em provedor nenhum, e as lições não clicam em "Salvar e validar", nem em
- * "Revalidar", nem salvam chave nova — os três chamariam o provedor. O único
- * clique que grava é renomear (PATCH só com o nome, que não testa nada).
- *
- * POR QUE ESTES PROVEDORES, e não a Anthropic: a semente fica no banco depois
- * da aula, e outras telas leem estas linhas.
- *  - Nenhuma da Anthropic: o editor da Bia (aula Agentes) mostra "Cadastrar
- *    credencial anthropic" justamente porque não há chave anthropic nenhuma.
- *  - Nenhuma da OpenAI, da OpenRouter nem do Google: elas preparam o material do
- *    Conhecimento (`lib/ai/embeddings/chave.ts`), e aquela aula fotografa a
- *    clínica SEM chave de embedding.
- *  - A única VALIDADA é a do provedor personalizado, que não tem modelo no
- *    catálogo (`ai_models`): o seletor do classificador dos Roteadores
- *    (`lib/ai/classifier-models.ts`) continua sem opção, como aquela aula diz.
- *  - Nenhuma do Jev (TypeSafe): o cartão do Jev em Provedores muda com ela.
- * O que NÃO dá para evitar: a tela Provedores esconde o aviso "Você ainda não
- * cadastrou a chave..." quando existe QUALQUER chave ativa. Por isso `limpar`
- * apaga estas linhas antes de toda aula, e elas só existem durante esta.
- *
- * Idempotente: apaga só as próprias linhas (ids fixos) e recria — a lição que
- * renomeia uma chave volta ao nome original na próxima rodada. Nenhuma versão de
- * agente aponta para estas chaves (a Bia usa a chave da instalação), então o
- * apagar não esbarra na FK `ON DELETE RESTRICT`.
  */
 import { createCipheriv, randomBytes } from "node:crypto";
 

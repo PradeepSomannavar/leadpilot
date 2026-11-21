@@ -1,18 +1,4 @@
-/**
- * Gera `extensoes/catalogo.json` a partir dos pacotes em `extensoes/pacotes/`.
- *
- * O catálogo é DERIVADO, nunca escrito à mão: o `sha256` e o `byte_length` de cada entrada
- * têm de ser os bytes exatos do pacote publicado, e é isso que o host confere ao baixar
- * (`validateArtifact`). Um catálogo digitado à mão diverge no primeiro pacote corrigido, e
- * o sintoma seria `extension_digest_mismatch` numa instalação de cliente — longe daqui.
- *
- * Cada pacote é validado pelo SCHEMA REAL (`parseManifest` + `checkCompatibility`), não por
- * uma cópia das regras: um gerador com regras próprias publicaria pacote que o host recusa.
- *
- * Uso:
- *   pnpm tsx scripts/gerar-catalogo-de-extensoes.ts            # grava
- *   pnpm tsx scripts/gerar-catalogo-de-extensoes.ts --conferir # só confere (é o que o CI roda)
- */
+/** Gera `extensoes/catalogo.json` a partir dos pacotes em `extensoes/pacotes/`. */
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -23,18 +9,7 @@ const RAIZ = join(__dirname, "..");
 const PACOTES = join(RAIZ, "extensoes", "pacotes");
 const DESTINO = join(RAIZ, "extensoes", "catalogo.json");
 
-/**
- * A origem de onde o host baixa os bytes.
- *
- * MEDIDO, e não óbvio: o host recusa origem COM CAMINHO — `parseCatalog` só aceita origem
- * exata, sem caminho, query ou fragmento, porque ele mesmo monta `/packages/<sha256>.json`
- * em cima dela. Consequência prática: **GitHub Pages de projeto não serve**
- * (`https://usuario.github.io/REPO` é recusado), e a hospedagem precisa ser um domínio ou
- * subdomínio dedicado. Provado nos três casos em `tests/unit/catalogo-de-extensoes-em-dia.test.ts`.
- *
- * Qual subdomínio é decisão do dono (DEC-007). Até lá o valor abaixo é o padrão declarado,
- * e `EXTENSOES_ORIGEM` troca sem tocar em código. Publicar de fato continua sendo ato dele.
- */
+/** A origem de onde o host baixa os bytes. */
 const ORIGEM = process.env.EXTENSOES_ORIGEM ?? "https://extensoes.deskcomm.com.br";
 
 function arquivosDePacote(dir: string): string[] {

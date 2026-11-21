@@ -1,17 +1,6 @@
 /**
  * Semente do módulo Dashboard (Admin): três empresas de exemplo na instalação,
  * cada uma acendendo um sinal diferente do painel.
- *
- *  - Rede Sorriso Pleno: 54 conversas na fila esperando uma pessoa (cartão
- *    "Pendentes >10min" e o alerta "Overflow", que exige mais de 50) e um
- *    pedido de LGPD já vencido (alerta "Crítico").
- *  - FisioMove Reabilitação: pedido de LGPD que vence em 3 dias e gasto de IA
- *    em 92% do teto, no modo "avisar".
- *  - NutriVida Consultório: gasto de IA em 87% do teto, no modo "bloquear".
- *
- * Nenhuma tem Helena, Ana ou Carlos como membro: a Helena enxerga todas por ser
- * admin da plataforma. A base apaga organizações extras antes de cada lição;
- * mesmo assim esta semente apaga as suas pelos ids fixos antes de recriar.
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

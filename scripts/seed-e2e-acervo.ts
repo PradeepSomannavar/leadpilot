@@ -1,19 +1,4 @@
-/**
- * Fixtures do E2E do acervo de conhecimento (0181).
- *
- * Cria DOIS assistentes `mcp_agent` publicados na mesma organização. Dois, e
- * não um, porque o defeito que esta frente conserta só aparece com dois: o
- * indexador resolvia o agente pela organização (`is_default desc, created_at
- * asc, limit 1`), então o material de qualquer assistente que não fosse o
- * primeiro nunca virava trecho — e a tela de conhecimento, presa a
- * `is_default = true`, sequer o mostrava.
- *
- * NENHUM material é semeado aqui de propósito: quem cadastra é a spec, pela
- * tela, como um usuário faria. O que este script prepara é só o que a tela não
- * tem como criar (assistentes publicados com credencial e número).
- *
- * Run: npx tsx scripts/seed-e2e-acervo.ts
- */
+/** Fixtures do E2E do acervo de conhecimento (0181). */
 import { createClient } from "@supabase/supabase-js";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -70,8 +55,7 @@ async function garantirAgentePublicado(
         system_prompt: "Você atende clientes com educação e objetividade.",
         is_active: true,
         // `is_default: false` DE PROPÓSITO, nos dois: é o estado de todo
-        // assistente criado pela interface, e era o estado que a tela antiga
-        // tornava invisível.
+        // assistente criado pela interface, e era o estado que a tela antiga …
         is_default: false,
         priority: prioridade,
       })

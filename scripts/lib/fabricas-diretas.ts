@@ -1,9 +1,6 @@
 /**
  * Os SDKs dos provedores montados direto, para os roteiros de avaliação que
- * falam com o modelo SEM o motor (o fechamento offline da frente G e o juiz do
- * F5). Montados como em `createDefaultRegistry` (providers.ts), que não pode ser
- * importado por eles: carrega `lib/env.ts`, e esses roteiros rodam sem as
- * variáveis do Supabase.
+ * falam com o modelo SEM o motor (o fechamento offline da frente G e o juiz do …
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";

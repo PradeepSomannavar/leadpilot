@@ -1,17 +1,4 @@
-/**
- * Semente do módulo "Dados externos" (/app/integracao-dados).
- *
- * A tela só existe com o recurso opcional "Banco de dados externo" ligado NA
- * INSTALAÇÃO, e a base devolve a instalação ao estado de fábrica antes de cada
- * lição — então ligamos aqui, pela mesma linha que `gravarModulo`
- * (lib/instalacao/modulos.ts) grava.
- *
- * Duas conexões de exemplo, apontando para endereços da rede local que não
- * respondem: o "Testar" da lição é REAL (espera 5 s e grava a falha), sem fingir
- * um banco conectado. A senha é cifrada como `cifrarSenha`
- * (lib/external-db/credenciais.ts) cifra, com a mesma AI_CRED_AES_KEY do app —
- * sem isso o teste pararia em "chave indisponível" antes de tentar a rede.
- */
+/** Semente do módulo "Dados externos" (/app/integracao-dados). */
 import { createCipheriv, randomBytes } from "node:crypto";
 
 import { type Contexto, semErro } from "../semear-demonstracao";

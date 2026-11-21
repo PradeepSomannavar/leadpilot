@@ -1,17 +1,4 @@
-/**
- * Estreia do estado de risco numa organização (wave 7, peça 4).
- *
- *   npx tsx scripts/seed-risk-states.ts [organization_id]
- *
- * Sem argumento, roda na org do primeiro negócio aberto que encontrar — útil em
- * desenvolvimento, INADEQUADO em produção com mais de um tenant. Em produção,
- * passe o id: escolher a org sozinho é o tipo de conveniência que vira acidente
- * multi-tenant.
- *
- * É IDEMPOTENTE (upsert por lead) e pode ser re-executado. O que ele NÃO faz:
- * emitir atividade de timeline — o acervo esfriou há dias e "esfriou agora"
- * seria falso. Ver `lib/leads/risk-seed.ts` para as três decisões.
- */
+/** Estreia do estado de risco numa organização (wave 7, peça 4). */
 
 import { createClient } from "@supabase/supabase-js";
 

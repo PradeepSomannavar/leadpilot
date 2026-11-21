@@ -1,57 +1,4 @@
-/**
- * Seed de demonstração: AUTOMAÇÕES e FOLLOW-UPS em estados variados.
- *
- * ─── Por que existe ─────────────────────────────────────────────────────────
- *
- * Uma auditoria de VPS não conseguiu validar execução ponta a ponta de nenhum
- * dos dois: "não há automações cadastradas", "não há inscrições de Follow-up
- * para validar disparos reais". A lacuna não era só da instalação — era do
- * repositório: dos 27 seeders em `scripts/`, **nenhum** cria `automation_rules`
- * nem fluxo de follow-up. O único script que insere regra
- * (`scripts/repro-automacao-nao-envia.ts`) a apaga no fim, e as dez specs de
- * follow-up constroem tudo pela UI — o que prova o construtor e deixa as telas
- * de LISTA nascendo vazias em toda verificação visual.
- *
- * Tela vazia passa em qualquer teste. É o falso verde mais barato que existe.
- *
- * ─── O que ele NÃO faz, e o que o estado dele FAZ ───────────────────────────
- *
- * O script não dispara nada nem envia mensagem. Mas o estado que ele deixa é
- * ATIVO — é o padrão dos seeds irmãos (`seed-e2e-acervo`, `seed-e2e-agenda`,
- * `seed-e2e-credentials`, `seed-e2e-followup-agent` gravam `is_active: true`), e
- * uma demonstração desligada não demonstra execução. Então, quando o motor rodar
- * na organização do `.e2e-creds.json`:
- *   • lead criado com a etiqueta `vip` ganha `prioridade` e vai para o gerente;
- *   • mensagem com "orçamento" etiqueta o contato;
- *   • a inscrição `active` chega ao nó de mensagem em ~6 h, e a
- *     `waiting_reply` segue por "sem resposta" em ~1 dia e meio. O contato de
- *     demonstração não tem conversa, e o que o motor faz com isso não foi medido.
- *
- * ─── Onde grava, e por que recusa destino remoto ────────────────────────────
- *
- * Grava onde `credenciaisSupabaseDeTeste()` apontar: o ambiente, ou o
- * `.env.local` — que num checkout de trabalho aponta para PRODUÇÃO. Os seeds
- * irmãos só ANUNCIAM o destino (`anunciarDestino`); este também recusa um
- * destino que não seja local, porque o que ele cria age sozinho (regras e
- * follow-up ativos) e nenhum fluxo automatizado precisa dele fora da máquina.
- * Quem quer mesmo semear um Supabase remoto (a auditoria de uma VPS, por
- * exemplo) passa `--permitir-remoto` e lê o aviso impresso antes.
- *
- * Roda SÓ por comando manual: nenhum `install.sh`, `update.sh`,
- * `bootstrap-owner.ts`, script do `package.json` ou workflow o chama.
- *
- * ─── Idempotente ────────────────────────────────────────────────────────────
- *
- * Tudo é procurado antes de ser criado, por chave natural: regra por
- * `(organization_id, name)`, ponteiro pela `unique (organization_id, name)` que
- * a tabela já tem, contato por `(organization_id, phone_number)`. Rodar N vezes
- * dá o mesmo estado.
- *
- * Roda depois de `scripts/seed-crm-vivo.ts` (precisa do `.e2e-creds.json` e do
- * pipeline dele para a ação `create_or_move_lead` apontar para algo real).
- *
- * Run: npx tsx scripts/seed-automacoes-e-followups.ts [--permitir-remoto]
- */
+/** Seed de demonstração: AUTOMAÇÕES e FOLLOW-UPS em estados variados. */
 
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -103,14 +50,11 @@ function daqui(ms: number): string {
   return new Date(Date.now() + ms).toISOString();
 }
 
-// ════════════════════════════════════════════════════════════════════════════
 // AUTOMAÇÕES
-// ════════════════════════════════════════════════════════════════════════════
 
 /**
  * As regras vêm de `scripts/lib/automacoes-de-demonstracao.ts`, onde um teste as
- * passa pelo schema da API e pelo avaliador de condições do motor. Devolve o id
- * de cada regra pelo NOME, que é a chave natural do seed, e quantas esta rodada criou.
+ * passa pelo schema da API e pelo avaliador de condições do motor.
  */
 async function semearAutomacoes(
   orgId: string,
@@ -147,15 +91,7 @@ async function semearAutomacoes(
   return { ids, criadas };
 }
 
-/**
- * Histórico com os TRÊS desfechos que a aba Atividade distingue.
- *
- * A aba Atividade (`app/app/webhooks/_components/ActivityTab.tsx`) lê
- * `automation_rule_runs`, e uma lista só com `success` não prova que a tela sabe
- * mostrar um erro — que é justamente a linha que alguém vai procurar quando
- * disser "a automação não funcionou". Cada execução descreve as ações da regra
- * a que pertence (ver `historicoDeDemonstracao`).
- */
+/** Histórico com os TRÊS desfechos que a aba Atividade distingue. */
 async function semearHistorico(
   orgId: string,
   ruleIds: Map<string, string>,
@@ -184,9 +120,7 @@ async function semearHistorico(
   return linhas.length;
 }
 
-// ════════════════════════════════════════════════════════════════════════════
 // FOLLOW-UPS
-// ════════════════════════════════════════════════════════════════════════════
 
 const NOME_DO_FLUXO = PONTEIRO_DE_DEMONSTRACAO.name;
 
@@ -261,28 +195,7 @@ async function garantirContatos(orgId: string, inscricoes: InscricaoDeDemonstrac
   return ids;
 }
 
-/**
- * ⚠️ UM CONTATO POR INSCRIÇÃO VIVA, E ISSO NÃO É ESTILO.
- *
- * `idx_followup_enrollments_one_live` é UNIQUE em
- * `(organization_id, contact_id)` onde o status está em
- * `active | waiting_reply | paused_handoff | paused_manual` — **um follow-up
- * vivo por contato na organização inteira**, não um por fluxo. É o guard
- * anti-empilhamento: sem ele o mesmo contato entra em N sequências e leva N
- * mensagens, que é o bug de spam que a doutrina anti-banimento existe para
- * impedir.
- *
- * Reusar um contato entre dois estados vivos bate `23505` — e como o
- * `silence-sweep` trata `23505` como skip silencioso, um seeder que reusasse
- * contato criaria MENOS inscrições do que anuncia, sem erro visível.
- *
- * O `completed` é o único que pode dividir contato com outro, porque está fora
- * do predicado do índice. Mesmo assim ganha contato próprio: a lista fica mais
- * legível com um nome por estado.
- *
- * E o CHECK da tabela amarra relógio a estado: `active`/`waiting_reply` EXIGEM
- * `next_eval_at`; `paused_*` e terminais exigem que ele seja nulo.
- */
+/** ⚠️ UM CONTATO POR INSCRIÇÃO VIVA, E ISSO NÃO É ESTILO. */
 async function semearInscricoes(
   orgId: string,
   pointerId: string,
@@ -298,9 +211,7 @@ async function semearInscricoes(
   if ((count ?? 0) > 0) return 0; // já semeado
 
   // Estado e trilha vêm de `scripts/lib/followups-de-demonstracao.ts`, onde o
-  // teste os reencena com o motor de verdade: sem trilha a tela de uma inscrição
-  // mostra estado sem história, e com trilha inventada mostra uma história que
-  // não aconteceu.
+  // teste os reencena com o motor de verdade:
   const linhas = inscricoes.map((inscricao, i) => ({
     organization_id: orgId,
     pointer_id: pointerId,
@@ -331,8 +242,6 @@ async function semearInscricoes(
   return linhas.length;
 }
 
-// ════════════════════════════════════════════════════════════════════════════
-
 async function contar(consulta: PromiseLike<{ count: number | null; error: { message: string } | null }>, oQue: string) {
   const { count, error } = await consulta;
   if (error) throw new Error(`contar ${oQue}: ${error.message}`);
@@ -341,8 +250,7 @@ async function contar(consulta: PromiseLike<{ count: number | null; error: { mes
 
 /**
  * O que EXISTE depois da rodada — relido do banco, não somado do que ela gravou.
- * Numa rodada repetida nada é criado e tudo continua lá; o resumo tem de dizer
- * as duas coisas.
+ * Numa rodada repetida nada é criado e tudo continua lá;
  */
 async function lerEstado(
   orgId: string,

@@ -1,8 +1,4 @@
-/**
- * Triagem conservadora do curso entre dois commits. O mapa sugere candidatos;
- * não é um grafo de dependências nem prova de que uma foto continua atual.
- * Só lê objetos do Git: não abre .env, contas da demonstração ou capturas.
- */
+/** Triagem conservadora do curso entre dois commits. O mapa sugere candidatos; */
 import { execFileSync, spawnSync } from "node:child_process";
 import { z } from "zod";
 
@@ -197,8 +193,7 @@ export function planejarAtualizacao(opcoes: {
       continue;
     }
     // A pasta de uma rota não confina seus componentes: ListaDeTarefas, por
-    // exemplo, também é importada pela Inbox e pelo Funil. Só entradas do
-    // framework usam a inferência local; os demais arquivos caem no mapa global.
+    // exemplo, também é importada pela Inbox e pelo Funil.
     if (/^app\/(app|admin)\//.test(arquivo) && /\/(?:page|layout|loading|error|not-found|template)\.[jt]sx?$/.test(arquivo)
       && !arquivo.split("/").some((p) => p.startsWith("_"))) {
       const partes = arquivo.slice(4).split("/").slice(0, -1).filter((p) => !/^\(.*\)$/.test(p));

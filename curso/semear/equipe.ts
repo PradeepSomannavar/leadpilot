@@ -1,17 +1,6 @@
 /**
  * Semente do módulo Equipe: a disponibilidade de cada atendente (plantão,
- * capacidade, jornada e sinal de tela), um ex-funcionário com acesso revogado e
- * quatro convites em estados diferentes (pendente sem e-mail, pendente reenviado,
- * expirado e aceito).
- *
- * Idempotente: disponibilidade por upsert; convites apagados e recriados pelos
- * ids fixos desta semente; o Marcos é criado uma vez e tem o vínculo regravado.
- *
- * ⚠️ O que sobra depois da última lição: o Marcos fica na organização como
- * membro REVOGADO (fora do roteamento e das listas de quem atende), e a
- * disponibilidade do trio fica como abaixo. A jornada da Ana e do Carlos é
- * reescrita pela semente da Agenda; a da Helena fica vazia, como numa
- * instalação nova.
+ * capacidade, jornada e sinal de tela), um ex-funcionário com acesso revogado e …
  */
 import { type Contexto, exigir, ha, semErro } from "../semear-demonstracao";
 

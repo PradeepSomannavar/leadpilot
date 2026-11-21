@@ -1,30 +1,4 @@
-/**
- * workers/voice-agent/agenda-da-voz.ts
- *
- * A AGENDA DENTRO DA LIGAÇÃO — o que o agente de voz pode fazer com ela.
- *
- * O agente de TEXTO já marca consulta pelo MCP (`lib/mcp/tools/agendamento.ts`),
- * mas a voz não tinha nenhuma dessas ferramentas: quem ligava ouvia "vou
- * verificar" e o horário não era marcado. Este arquivo é a PONTE, e ele não
- * reimplementa nada: cada operação chama o `handler` de verdade da tool de
- * texto, com o `McpContext` montado a partir da LIGAÇÃO.
- *
- * Por que aqui (worker) e não no bridge:
- * - o bridge (`audioSocketBridge.ts`) fala com a OpenAI e não conhece banco —
- *   ele só declara as tools, guarda o preparo pendente da ligação e devolve
- *   TEXTO curto para o modelo falar;
- * - `supabase`, `organizationId` e `contactId` vêm da linha de `voice_calls`
- *   (workers/voice-agent/index.ts), nunca dos argumentos da tool.
- *
- * ⚠️ AUTORIZAÇÃO: os handlers são chamados DIRETO, sem passar pelo
- * `requiresRole`/`requiresScope` do MCP (`lib/mcp/types.ts`). Isso é de
- * propósito e é o desenho: numa ligação não existe token de API nem papel de
- * usuário — a autorização é ter entrado na fila do SIP, o agente estar
- * configurado para aquela organização e quem administra ter ligado
- * `config.agenda_na_ligacao` (desligada de fábrica; tudo checado em
- * `handleAudioSocketConnection` antes de abrir a sessão paga). O caminho de TEXTO continua com a régua dele,
- * intacta: nada aqui afrouxa o `guard` do MCP.
- */
+/** workers/voice-agent/agenda-da-voz.ts */
 
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -208,15 +182,7 @@ interface PayloadDeHorarios {
 // ─── a ponte ─────────────────────────────────────────────────────────────────
 
 export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
-  /**
-   * O contexto de TODA chamada de tool nasce daqui, e só daqui.
-   *
-   * `organizationId` e `contatoDoTurno` são da LIGAÇÃO; `supabase` é o admin
-   * client do worker. Nenhum argumento vindo do modelo alcança estes campos —
-   * é o que impede uma ligação de uma organização ler ou escrever na agenda de
-   * outra. (`contatoDoTurno` faz `crm_list_appointments` recusar consulta de
-   * outro contato sem que este arquivo repita a régua.)
-   */
+  /** O contexto de TODA chamada de tool nasce daqui, e só daqui. */
   function contextoDaTool(): McpContext {
     return {
       organizationId: entrada.organizationId,
@@ -496,9 +462,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
 
   /**
    * A escrita, com o MESMO rastro que o turno de texto deixa (`mcp.tool_called`
-   * de `wrapMcpTool`), que esta ponte pula ao chamar o handler direto: ator = o
-   * agente de voz, `voice_call_id` = a ligação de onde veio. Recusa do handler
-   * (`{ marcado: false, motivo }`) entra como recusa, não como sucesso.
+   * de `wrapMcpTool`), que esta ponte pula ao chamar o handler direto:
    */
   async function escritaAuditada<I>(
     def: { name: string; handler: (input: I, ctx: McpContext) => Promise<unknown> },
@@ -531,9 +495,7 @@ export function montarAgendaDaVoz(entrada: ContextoDaAgendaNaVoz): AgendaDaVoz {
 
   /**
    * Recusa de ESCRITA: a mensagem do handler já é a face do cliente, mas em voz
-   * ela vem com instrução de modelo ("chame `crm_find_free_slots`"). Quando o
-   * motivo é choque de horário, a fala certa é oferecer alternativas — nunca
-   * repetir o horário que acabou de ser recusado.
+   * ela vem com instrução de modelo ("chame `crm_find_free_slots`").
    */
   async function recusaDeEscrita(
     r: { mensagem?: string; motivo?: string },
