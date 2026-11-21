@@ -1,0 +1,14 @@
+# W1-D10 — exact files owned by this ticket (do not edit other files)
+# areas: docs/specs/
+docs/specs/01-spec-platform-base.md
+docs/specs/02-spec-customer-360.md
+docs/specs/03-spec-whatsapp-waha.md
+docs/specs/04-spec-pipeline-attendance.md
+docs/specs/05-spec-ai-rag-handoff.md
+docs/specs/06-spec-nuvemshop-lgpd.md
+docs/specs/07-spec-events-workers.md
+docs/specs/08-spec-deploy-observability.md
+docs/specs/09-spec-frontend-backend-integration.md
+docs/specs/10-spec-ai-agents-runtime.md
+docs/specs/11-spec-mcp-server-internal.md
+docs/specs/12-spec-ai-agents-ui.md

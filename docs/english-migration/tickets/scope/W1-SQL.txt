@@ -1,0 +1,14 @@
+# W1-SQL — exact files owned by this ticket (comments only)
+evidence/triagem-15set-l10/883-preparo-google-do-dono.sql
+evidence/triagem-15set-l11/897-preparo-google-do-dono.sql
+experiments/extensoes/events/fixture.sql
+experiments/extensoes/state/additive.sql
+experiments/extensoes/state/fixture.sql
+experiments/extensoes/state/incompatible.sql
+scripts/selfhost-prelude.sql
+supabase/baseline.sql
+supabase/diagnostico/demandas-derivadas-de-arquivada.sql
+tests/invariants/rbac-avaliacao-unica-count-context.sql
+tests/invariants/rbac-avaliacao-unica-count-role.sql
+tests/invariants/rbac-avaliacao-unica.fixture.sql
+tests/invariants/visibilidade-papel-unico.sql

@@ -89,8 +89,16 @@ const isPtText = (s) => {
 };
 
 const SKIP = [/^node_modules\//, /^tools\/english-migration\//, /^docs\/english-migration\//, /^supabase\/(legacy-)?migrations\//, /(^|\/)node_modules\//];
+// --prefix <path> (repeatable) limits every mode to those paths: a ticket checks only its own scope.
+// --scope <file> reads one path prefix (or exact file) per line, e.g. docs/english-migration/tickets/scope/W1-07.txt
+const PREFIXES = process.argv.flatMap((a, i, all) =>
+  all[i - 1] === "--prefix" ? [a]
+  : all[i - 1] === "--scope" ? readFileSync(join(ROOT, a), "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
+  : []);
 const files = () =>
-  execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(Boolean).filter((f) => !SKIP.some((r) => r.test(f)));
+  execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(Boolean)
+    .filter((f) => !SKIP.some((r) => r.test(f)))
+    .filter((f) => !PREFIXES.length || PREFIXES.some((p) => f.startsWith(p)));
 const isCode = (f) => /\.(ts|tsx|mts|cts)$/.test(f) && !f.endsWith(".d.ts") && f !== "lib/database.types.ts";
 const save = (name, data) => { writeFileSync(join(OUT, name), JSON.stringify(data, null, 1)); return join(OUT, name); };
 
@@ -182,5 +190,11 @@ const mode = process.argv[2] ?? "summary";
 if (mode === "paths") console.log(scanPaths());
 else if (mode === "identifiers") console.log(scanIdentifiers());
 else if (mode === "comments") console.log(scanComments());
-else if (mode === "text") console.log(scanText(process.argv[3]));
+else if (mode === "text") console.log(scanText(process.argv[3]?.startsWith("--") ? "" : process.argv[3]));
+else if (mode === "local-identifiers") {
+  // non-exported declarations only: what a parallel ticket may rename inside its own files
+  const r = scanIdentifiers();
+  const all = JSON.parse(readFileSync(r.file, "utf8")).filter((x) => !x.exported);
+  console.log({ localDeclarations: all.length, files: new Set(all.map((x) => x.file)).size, file: save("local-identifiers.json", all) });
+}
 else console.log({ vocab: VOC.size, paths: scanPaths(), identifiers: scanIdentifiers(), comments: scanComments(), text: scanText() });

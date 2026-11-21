@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Temporary tools for the LeadPilot English migration (docs/english-migration/PLAN.md). Own node_modules so the app's package.json stays untouched.",
   "dependencies": {
+    "@anthropic-ai/sdk": "1.6.0",
     "ts-morph": "28.0.0"
   }
 }

@@ -1,0 +1,114 @@
+# G1 and W3 — integrate the maps, then apply renames (mostly SERIAL)
+
+W3 tickets change names across the whole repo.
+- **Run them one at a time, in this order.** Merge each before starting the next, and start each from the latest `feat/english-code`.
+- The exception is **W3-04a…h**, which run in parallel.
+- Each ticket ends with a green typecheck. A W3 ticket may edit any file; that is why W3 tickets are serial.
+
+**Prompt:**
+> Do ticket W3-02 of the LeadPilot English migration. Read `docs/english-migration/AGENT-BRIEF.md` (§1–§3 and §6 apply; §4 "never change" is lifted for exactly the names your ticket renames), then `docs/english-migration/tickets/W3-apply.md`, section W3-02.
+
+---
+
+## G1 — wave 1/2 gate and map check (one agent)
+1. On `feat/english-code`, with all W1 and W2 PRs merged:
+   - `pnpm install`
+   - typecheck (0 errors)
+   - `pnpm lint` (0 errors)
+   - `pnpm test:unit`
+   Fix any break from merges, as minimal fixes.
+2. Write `tools/english-migration/check-maps.mjs`. It loads every map in `docs/english-migration/maps/` and reports:
+   - the same `old` mapped to different `new` names (across tickets)
+   - two different `old` names mapped to the same `new` inside one file or one table
+   - entries whose `old` no longer exists
+   - `new` names that are still Portuguese (reuse `scan.mjs` vocabulary)
+   - terms in `terms.json` that conflict
+3. Resolve every report by editing the maps. Commit `en(G1): reconcile maps`.
+4. Tag `en-w1`.
+
+## W3-01 — apply exported identifier maps
+1. For each `maps/04-identifiers/*.json`:
+   ```bash
+   NODE_OPTIONS=--max-old-space-size=8192 node tools/english-migration/rename.mjs symbols <map> --dry
+   ```
+   then the same command without `--dry`. One commit per map file.
+2. After each map run typecheck. Fix collisions by adjusting the map (not by hand edits that the map doesn't record), then re-run.
+3. `rg` each old name to catch string-keyed references and fix them in the same commit: registries, `vitest.cercas.ts`, guard tests that grep source for a name, dynamic `import()` maps.
+4. Gate: typecheck, `pnpm lint`, `pnpm test:unit`.
+
+## W3-02 — apply folder and file moves
+1. Split `maps/03-paths.json` into chunks of about 10 folders, keeping its order. Per chunk:
+   - `node tools/english-migration/rename.mjs moves <chunk> --dry`
+   - then the same command without `--dry`
+   - then typecheck
+   - one commit per chunk
+2. Then fix what the tool can't see, and `rg` the old folder names to confirm none remain:
+   - `tsconfig*.json` paths
+   - `vitest.config.ts`, `vitest.cercas.ts` globs
+   - `Dockerfile*`, compose files, `.dockerignore`
+   - GitHub workflows
+   - `docs/architecture/*.json`
+   - guard tests that list paths: `tests/unit/navegacao-completude.test.ts`, `tests/unit/mapas-de-arquitetura.test.ts`, `tests/unit/branding.test.ts` allowlists
+   - `package.json` scripts
+3. Gate: typecheck, lint, unit, `pnpm build`.
+
+## W3-03 — fresh English schema
+1. Merge the five `maps/05-db/*.json` files. Write `tools/english-migration/sql-rename.mjs`:
+   - word-boundary rename of identifiers in SQL, outside string literals except `values`
+   - derives policy, index and constraint names from the table map
+2. Build the new `supabase/baseline.sql` as a **clean schema**:
+   - Install the current baseline into a throwaway Postgres 15 and `pg_dump --schema-only --no-owner`. Keep the grants, RLS, functions and appended `revoke`s the baseline relies on. Compare with the original to make sure nothing is lost, especially `revoke execute … from public, anon`, RLS enables and policies.
+   - Apply the renamer.
+   - Re-check that it installs with `psql -v ON_ERROR_STOP=1`.
+3. `git mv supabase/migrations supabase/legacy-migrations`. Add `supabase/migrations/README.md` saying the new chain starts here.
+4. Regenerate `lib/database.types.ts` from the new schema (see `scripts/gerar-tipos-do-banco-e2e.sh` for the method).
+5. Update `scripts/bootstrap-owner.ts`, `scripts/local-supabase.sh` seeds and the `test:db` harness so they use the new names.
+6. Typecheck will now fail across the code; that is expected and fixed in W3-04. Commit with the failing count in the message.
+
+## W3-04a … h — fix code against the new schema (PARALLEL, disjoint folders)
+- **Each ticket** fixes typecheck errors and string references in its folders:
+  - `.from("…")`, `.select("…")` (including PostgREST embeds `tabela(coluna)`)
+  - `.eq/.in/.order("col")`, `.rpc("fn")`
+  - raw SQL strings
+  - status literals from `values`
+  - Realtime channel/table names
+- `rg` the old table and column names to catch what types can't see. Select strings are not type-checked when cast.
+
+| Ticket | Folders |
+|---|---|
+| W3-04a | `lib/agent-engine/` |
+| W3-04b | `lib/ai/` |
+| W3-04c | `lib/a*`–`lib/l*` (other) |
+| W3-04d | `lib/m*`–`lib/z*` (other) |
+| W3-04e | `app/api/` |
+| W3-04f | `app/` (rest), `components/`, `hooks/` |
+| W3-04g | `workers/`, `scripts/`, `curso/` |
+| W3-04h | `tests/` (fixtures and invariants) |
+
+## W3-05 — database verification and doctrine
+1. `pnpm test:db` green: RLS isolation invariants must pass.
+2. Fresh local DB from the new baseline, then `scripts/bootstrap-owner.ts`. Log in and create a contact, a deal and an agent.
+3. Update the migration doctrine (no clone compatibility promise any more, new chain): `CLAUDE.md`, `AGENTS.md` §Migrations, `docs/doctrine/migrations.md`, `scripts/checar-colisao-de-migration.sh` (or its renamed path), and invariants that read migration files.
+4. Tag `en-w3-db`.
+
+## W3-06 — apply route map
+1. Per route group (one commit each):
+   - `git mv` the folder
+   - update every `href`, `router.push`, `redirect`, `fetch`, `revalidatePath`
+   - update `lib/navigation/catalogo.ts`, `lib/auth/public-paths.ts`, `proxy.ts`
+   - update `scripts/dev-crons.ts` and the scheduler's cron list
+   - update e2e specs
+2. Update every registration of the `external` URLs: webhook setup code for WAHA/Meta/Stripe/Asaas, OAuth redirect URIs, docs.
+3. Confirm with `rg` that no old URL string is left.
+4. Gate: typecheck, lint, unit, `pnpm test:e2e`.
+
+## W3-07 — apply contracts map
+Producer and consumer change in the same commit. One commit per section of `maps/07-contracts.json`:
+1. `aiFields`: Zod schemas, tool definitions, prompt text that names the fields, parsers, tests. Remove prompt lines saying "field names stay in Portuguese".
+2. `mcpTools` / `mcpParams`
+3. `eventKinds`, `auditActions`, `errorCodes`
+4. `storageKeys`
+
+`envVars` and `images` are done in W4-BRAND.
+
+Gate: typecheck, lint, unit, test:db. Tag `en-w3`.

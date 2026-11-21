@@ -1,0 +1,6 @@
+# W1-D04 — exact files owned by this ticket (do not edit other files)
+# areas: docs/handoffs/
+docs/handoffs/2026-08-24-historico-de-captacao-e-abordagem-por-ia.md
+docs/handoffs/BRIEFING-crm-vivo.md
+docs/handoffs/BRIEFING-ia-360.md
+docs/handoffs/CONTRATO-wave5.md

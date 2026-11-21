@@ -1,0 +1,32 @@
+# W1-D09 — exact files owned by this ticket (do not edit other files)
+# areas: docs/runbooks/, docs/saas/, docs/security/
+docs/runbooks/ai-credentials-rotation.md
+docs/runbooks/ativar-packaging.md
+docs/runbooks/atualizar-curso.md
+docs/runbooks/avaliacoes-de-tokens.md
+docs/runbooks/cloudpanel.md
+docs/runbooks/conversoes-de-anuncios.md
+docs/runbooks/css-personalizado.md
+docs/runbooks/custo-e-cota-do-supabase.md
+docs/runbooks/deploy.md
+docs/runbooks/logo-por-tema.md
+docs/runbooks/medir-custo-e-latencia-da-ia.md
+docs/runbooks/oracle-arm64.md
+docs/runbooks/parada-apos-envio.md
+docs/runbooks/postgrest-replay-do-gateway.md
+docs/runbooks/relogio-http.md
+docs/runbooks/remediar-worker-congelado.md
+docs/runbooks/rodar-sql-na-vps.md
+docs/runbooks/supabase-compute-insuficiente-free.md
+docs/runbooks/waha-hostgator.md
+docs/saas/README.md
+docs/saas/aulas/01-servidor-e-coolify.md
+docs/saas/aulas/02-instalar-o-crm.md
+docs/saas/aulas/03-primeiro-cliente.md
+docs/saas/aulas/04-cobrar.md
+docs/saas/aulas/05-manter.md
+docs/saas/aulas/README.md
+docs/saas/cobranca.md
+docs/saas/contrato-e-lgpd.md
+docs/saas/coolify.md
+docs/security/tags-vocabulary-security-evidence.md

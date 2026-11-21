@@ -1,0 +1,15 @@
+# W1-D12 — exact files owned by this ticket (do not edit other files)
+# areas: docs/stories/epics/
+docs/stories/epics/EPIC-00-foundation.md
+docs/stories/epics/EPIC-01-auth-app-shell.md
+docs/stories/epics/EPIC-02-onboarding.md
+docs/stories/epics/EPIC-03-inbox-messaging.md
+docs/stories/epics/EPIC-04-kanban.md
+docs/stories/epics/EPIC-05-customer-360.md
+docs/stories/epics/EPIC-06-ai-rag.md
+docs/stories/epics/EPIC-07-nuvemshop.md
+docs/stories/epics/EPIC-08-lgpd.md
+docs/stories/epics/EPIC-09-team.md
+docs/stories/epics/EPIC-10-audit-settings.md
+docs/stories/epics/EPIC-11-admin-platform.md
+docs/stories/epics/EPIC-12-hardening.md

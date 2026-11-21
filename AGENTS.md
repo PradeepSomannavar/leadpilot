@@ -1,5 +1,12 @@
 # Repository Guidelines
 
+> **ACTIVE PROJECT — English migration.** If your task is an English-migration ticket (IDs like
+> `W1-C07`, `W2-EXP-03`, `W3-02`), read [`docs/english-migration/AGENT-BRIEF.md`](docs/english-migration/AGENT-BRIEF.md)
+> and your ticket in [`docs/english-migration/tickets/`](docs/english-migration/tickets/) first. For those
+> tickets the brief overrides the Portuguese doctrine below where they disagree (no `.changes/` fragment,
+> no migration triple, scoped checks instead of the full suite). Branch from and open PRs into
+> `feat/english-code` on `PradeepSomannavar/leadpilot` only.
+
 > Contrato portável para **qualquer** agente de código (Codex, Cursor, OpenCode, Antigravity, Copilot).
 > Este arquivo é o núcleo. A **doutrina completa e não-negociável vive em [`CLAUDE.md`](CLAUDE.md)** —
 > leia-o antes de tocar em código. Seções longas dele (testes, migrations, auditoria, WAHA, QA visual)

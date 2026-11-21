@@ -1,0 +1,11 @@
+# W1-C36 — exact files owned by this ticket (do not edit other files)
+# areas: tests/unit/helpers/
+tests/unit/helpers/cabecalhos-do-proxy.ts
+tests/unit/helpers/caminho.ts
+tests/unit/helpers/chave-dinamica.ts
+tests/unit/helpers/cliente-admin-falso.test.ts
+tests/unit/helpers/cliente-admin-falso.ts
+tests/unit/helpers/cliente-admin.ts
+tests/unit/helpers/fake-ai-credentials.ts
+tests/unit/helpers/motivos-de-parada.ts
+tests/unit/helpers/varrer-codigo.ts
